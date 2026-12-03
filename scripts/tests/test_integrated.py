@@ -22,6 +22,14 @@ class MatrixTests(unittest.TestCase):
             for e in engines.values():e["args"][-1]="[2,1]"
             self.assertNotEqual(run("bad").returncode,0)
             self.assertTrue(json.loads((p/"bad"/"matrix-summary.json").read_text())["pairs"][0]["summary"]["semantic_mismatch"])
+            # A mandatory unsupported comparison cannot turn the matrix green.
+            exe.write_text("import json; print(json.dumps({'status':'unsupported','reason':'fixture'}))")
+            self.assertNotEqual(run("unsupported").returncode,0)
+            data=json.loads((p/"unsupported"/"matrix-summary.json").read_text())
+            self.assertEqual(data["coverage"]["required_incomplete"],["pair"])
+            self.assertEqual(data["coverage"]["unsupported"],1)
+            spec["pairs"][0]["required"]=False
+            self.assertEqual(run("optional").returncode,0)
             spec["pairs"][0]["mode"]="index"
             self.assertNotEqual(run("invalid").returncode,0)
 if __name__=="__main__":unittest.main()

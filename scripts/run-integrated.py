@@ -64,8 +64,15 @@ def main():
             if scratch.is_dir() and not scratch.is_symlink():
                 shutil.rmtree(scratch)
         summary=json.loads(output.with_suffix(".summary.json").read_text()) if output.with_suffix(".summary.json").exists() else {}
-        results.append({"id":label,"mode":mode,"case":case["id"],"metric":metric,"baseline":pair["baseline"],"candidate":pair["candidate"],
+        required=pair.get("required",True)
+        if type(required) is not bool:raise ValueError("required must be boolean")
+        results.append({"required":required,"id":label,"mode":mode,"case":case["id"],"metric":metric,"baseline":pair["baseline"],"candidate":pair["candidate"],
                         "exit":proc.returncode,"summary":summary})
-    (a.output/"matrix-summary.json").write_text(json.dumps({"corpus_sha256":corpus_sha,"plan_sha256":plan_sha,"pairs":results},indent=2)+"\n")
-    if not results or any(r["exit"] for r in results):raise SystemExit("matrix failed or empty; evidence retained")
+    comparable=[r for r in results if r["summary"].get("comparable") is True and not r["exit"]]
+    unsupported=[r for r in results if r["summary"].get("status_counts",{}).get("unsupported",0)>0]
+    required_incomplete=[r["id"] for r in results if r["required"] and r not in comparable]
+    coverage={"registered":len(results),"comparable":len(comparable),"unsupported":len(unsupported),
+              "required_incomplete":required_incomplete}
+    (a.output/"matrix-summary.json").write_text(json.dumps({"corpus_sha256":corpus_sha,"plan_sha256":plan_sha,"coverage":coverage,"pairs":results},indent=2)+"\n")
+    if not results or required_incomplete or any(r["exit"] for r in results):raise SystemExit("matrix failed, incomplete or empty; evidence retained")
 if __name__=="__main__":main()
