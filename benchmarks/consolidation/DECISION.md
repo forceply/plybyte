@@ -120,3 +120,32 @@ strong single-engine alternative with better isolated edits, filtered
 aggregate and footprint in the current controls. Keep both as experimental
 comparators until the new measured traces and storage gates are complete.
 No production migration or competing backend commitment.
+
+## Completed first mixed trace: 25k, revision 3fc9369
+
+Run 47214547993 smoke succeeded. Archived raw results:
+evidence/3fc9369-trace-smoke. Fifteen process records, 24,000 operations,
+identical initial, trace and final state digests. This initial trace uses
+the same conditional read mix across profiles; the e02f22b profile-specific
+read mix and read-only phase remain distinct, pending evidence.
+
+| 400 operations, median service ms | LMDB | SQLite indexed KV | SQLite typed |
+|---|---:|---:|---:|
+| Professional 95/5 | 2463.09 | 3757.41 | 3676.21 |
+| Personal 80/20 | 2185.17 | 3486.97 | 3442.01 |
+| Editing 50/50 | 1795.54 | 2693.78 | 2820.37 |
+| Reference 99/1 | 3292.94 | 4972.37 | 4978.96 |
+
+Median paired LMDB speedups relative to indexed KV: 1.511, 1.572,
+1.502, 1.510; relative to typed SQL: 1.494, 1.590, 1.587, 1.505.
+All 40 paired profile ratios exceed one. These measure service-time sums,
+not interactive latency or a production GUI. Serial write-operation p95:
+professional 1.757/1.532/1.604 ms; personal 5.311/13.157/22.577 ms;
+editing 6.544/17.280/30.495 ms (LMDB/KV/typed). Reference has only 20
+batch writes per configuration, so report median not p95.
+Compacted mutable scratch: LMDB 202596352 bytes, KV 123904000 bytes,
+typed 126701568 bytes. LMDB compact copy 232.0 ms; SQLite maintenance
+871.6/883.7 ms; compare these as differing maintenance operations, not
+identical publication semantics. This strengthens LMDB as the leading
+single-engine candidate, but footprint, larger profiles, compact
+transactional index and complete semantics remain decision gates.
