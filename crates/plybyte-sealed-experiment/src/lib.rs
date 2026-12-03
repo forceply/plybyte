@@ -38,17 +38,20 @@ fn digest(p: &Path) -> Result<String> {
     }
     Ok(format!("{:x}", h.finalize()))
 }
+#[cfg(unix)]
 fn sync_dir(p: &Path) -> Result<()> {
-    #[cfg(unix)]
-    {
-        File::open(p).map_err(io)?.sync_all().map_err(io)?;
+    File::open(p).map_err(io)?.sync_all().map_err(io)
+}
+#[cfg(not(unix))]
+fn sync_dir(_: &Path) -> Result<()> {
+    Err(Error::Unsupported("directory durability"))
+}
+fn ensure_publication_supported() -> Result<()> {
+    if cfg!(unix) {
+        Ok(())
+    } else {
+        Err(Error::Unsupported("directory durability"))
     }
-    #[cfg(not(unix))]
-    {
-        let _ = p;
-        return Err(Error::Unsupported("directory durability"));
-    }
-    Ok(())
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct Segment {
@@ -638,6 +641,7 @@ fn publish(root: &Path, m: &Manifest) -> Result<()> {
 /// Seal a streaming snapshot; caller must supply source-local monotonic IDs.
 /// Original source snapshot ID is preserved. No replacement of an existing target.
 pub fn seal(root: &Path, source: &dyn Snapshot, high_water: u64, cancel: &Cancel) -> Result<()> {
+    ensure_publication_supported()?;
     fs::create_dir_all(root).map_err(io)?;
     let _lock = Lock::acquire(root)?;
     if root.join("manifest.json").exists() {
@@ -687,6 +691,7 @@ pub fn create_from_producer(
     cancel: &Cancel,
     produce: impl FnOnce(&mut dyn FnMut(Game) -> Result<()>) -> Result<()>,
 ) -> Result<()> {
+    ensure_publication_supported()?;
     fs::create_dir_all(root).map_err(io)?;
     let _lock = Lock::acquire(root)?;
     if root.join("manifest.json").exists() {
@@ -738,6 +743,7 @@ pub fn append(
     games: impl IntoIterator<Item = Result<Game>>,
     cancel: &Cancel,
 ) -> Result<SnapshotId> {
+    ensure_publication_supported()?;
     let _lock = Lock::acquire(root)?;
     let mut m = Sealed::open(root)?.manifest.clone();
     if m.snapshot != expected {
@@ -770,6 +776,7 @@ pub fn append(
 /// Rewrites active records in ID order without changing identities. Retains old
 /// segments for pinned readers; explicit lease-protected reclaim is separate.
 pub fn compact(root: &Path, expected: SnapshotId, cancel: &Cancel) -> Result<SnapshotId> {
+    ensure_publication_supported()?;
     let _lock = Lock::acquire(root)?;
     let old = Sealed::open(root)?;
     if old.id() != expected {

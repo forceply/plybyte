@@ -1,0 +1,51 @@
+name: P2 portable sealed reader
+on:
+  push:
+    branches: ['research/immutable-reference-storage']
+    paths:
+      - 'crates/plybyte-sealed-experiment/**'
+      - '.github/workflows/p2-windows-read.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish-fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - run: |
+          mkdir -p "$RUNNER_TEMP/p2-portable"
+          manifest=crates/plybyte-sealed-experiment/Cargo.toml
+          cargo +1.88.0 run --release --locked --manifest-path "$manifest" --example generate -- "$RUNNER_TEMP/p2-portable/store" 256
+          cargo +1.88.0 run --release --locked --manifest-path "$manifest" --example cross_read -- "$RUNNER_TEMP/p2-portable/store" > "$RUNNER_TEMP/p2-portable/expected.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: portable-original-fixture
+          path: ${{ runner.temp }}/p2-portable/
+          retention-days: 7
+  windows-reader:
+    needs: publish-fixture
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: portable-original-fixture
+          path: portable
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - shell: pwsh
+        run: |
+          cargo +1.88.0 build --release --locked --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --example cross_read
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $expected = Get-Content portable/expected.json | ConvertFrom-Json
+          $actual = & crates/plybyte-sealed-experiment/target/release/examples/cross_read.exe portable/store | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($expected.games -ne $actual.games -or $expected.canonical_sha256 -ne $actual.canonical_sha256) { throw "cross-platform canonical digest differs" }
+          $actual | ConvertTo-Json | Write-Output

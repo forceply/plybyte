@@ -110,3 +110,25 @@ references/offsets); not logical deduplication or a production format.
 The P3 join is updated to 40e6d2a; a real canonical P2+P3 paired test checks
 full and timed outputs against P0 independent plan, with both index modes
 on identical sealed storage. New CI still required.
+
+## Completed native standard and composed gates
+
+- Run 47201016732: all four native engines passed the 1M canonical corpus.
+  Full raw samples and resource evidence in canonical-standard/.
+- Run 47203273173: actual sealed storage + P3 index passed independent
+  full and timed digests; 5 pairs x 30 samples, in composed/.
+- Run 47203273499: both native corpus jobs passed exact 8-query metadata
+  comparison and physical dictionary experiment. Linux x86-64/ARM64
+  jobs passed, including isolated ENOSPC on x86-64. macOS final job
+  queued at evidence capture (previous macOS revision passed).
+  New complete reports in metadata-complete-smoke/ and -rich/.
+- P1 now supplies native read-only opens and secondary indexes.
+  P2 removed its temporary adapter, pins 6dd1d03 and retains older
+  evidence with its original provenance. Updated startup measurements
+  and fixed-index SQLite/LMDB pair are newly implemented, not verified.
+  See ../decision-shortlist.md for the decision and remaining gates.
+
+- Run 47201008721: verified scale physical screen; canonical-scale/
+  includes complete physical evidence and explicitly partial metadata
+  evidence. Scale rerun supports metadata-only mode to avoid repeating
+  the already validated 3.41M physical screen.

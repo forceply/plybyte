@@ -1,0 +1,5 @@
+Run 47201008721: verified 3,410,497 games and 227,472,245 plies.
+Physical screen passed full record digests on Arrow, Vortex, hybrid-zstd.
+Metadata report is partial: residual text filter failed with string_view
+take kernel bug on the older ee6ba49 revision. Corrected on b47f08c
+and verified at 25k/100k. Rerun only metadata at scale.

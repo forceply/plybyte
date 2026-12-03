@@ -79,7 +79,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 726f0d198cf707511268f61cd1d84df10f720090
+          ref: 6dd1d03191881359d72089db5f0df29641976177
           path: integration-p1
           persist-credentials: false
       - run: rustup toolchain install 1.97.1 --profile minimal
@@ -114,8 +114,8 @@ jobs:
           bin=integration-p1/crates/plybyte-sealed-experiment/target/release/examples
           "$bin/read_screen" "$RUNNER_TEMP/p2-packed" > results/packed-read.json
           failed=0
-          engines=(sqlite-optimized redb lmdb duckdb)
-          if [[ "${{ matrix.tier }}" == scale ]]; then engines=(sqlite-optimized lmdb); fi
+          engines=(sqlite-optimized lmdb sqlite-optimized+idx lmdb+idx redb duckdb)
+          if [[ "${{ matrix.tier }}" == scale ]]; then engines=(sqlite-optimized lmdb sqlite-optimized+idx lmdb+idx); fi
           for engine in "${engines[@]}"; do
             if /usr/bin/time -v -o "results/$engine-resources.txt" "$bin/p1_read" "$RUNNER_TEMP/p2-packed" "$RUNNER_TEMP/p1-$engine" "$engine" > "results/$engine.json" 2> "results/$engine.stderr"; then
               echo "$engine passed"
@@ -130,5 +130,58 @@ jobs:
         if: always()
         with:
           name: p2-native-paired-${{ matrix.tier }}
+          path: results/
+          retention-days: 14
+
+  fixed-index-storage:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 6dd1d03191881359d72089db5f0df29641976177
+          path: combined-p1
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 40e6d2a6077513fbcd7c03656173a6cb360c7d3c
+          path: combined-p3
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: python3 benchmarks/p2/integration/prepare.py combined combined-p1 --index-checkout combined-p3
+      - name: Fixed Hybrid index on native SQLite and LMDB
+        run: |
+          mkdir -p results
+          cargo +1.97.1 build --release --locked -p plybyte --features cbvault --example canonical_prepare
+          cargo +1.97.1 build --release --locked -p plybyte-conformance --example oracle_plan
+          cargo +1.97.1 build --release --manifest-path combined-p1/crates/plybyte-sealed-experiment/Cargo.toml --features native-corpus --example native_seal --example p1_p3_composed
+          python3 scripts/verify-corpus.py smoke "$RUNNER_TEMP/p2-corpus"
+          python3 scripts/prepare-canonical.py target/release/examples/canonical_prepare smoke "$RUNNER_TEMP/p2-corpus/native" "$RUNNER_TEMP/p2-canonical" > results/identity.json
+          python3 scripts/build-workload-plan.py target/release/examples/oracle_plan "$RUNNER_TEMP/p2-canonical" results/plan.json
+          bin=combined-p1/crates/plybyte-sealed-experiment/target/release/examples
+          read -r stem games plies sha < <(python3 -c 'import json; m=json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"]["smoke"];print(m["stem"],m["games"],m["mainline_plies"],m["sha256"])')
+          "$bin/native_seal" "$RUNNER_TEMP/p2-corpus/native/$stem.2cbh" "$RUNNER_TEMP/p2-packed" "$games" "$plies" "$sha" > results/generation.json
+          { git rev-parse HEAD; git -C combined-p1 rev-parse HEAD; git -C combined-p3 rev-parse HEAD; rustc +1.97.1 -vV; lscpu; } > results/environment.txt
+          raw=()
+          for i in 0 1 2 3 4; do
+            modes=(sqlite-optimized lmdb)
+            if (( i % 2 )); then modes=(lmdb sqlite-optimized); fi
+            for mode in "${modes[@]}"; do
+              f="$RUNNER_TEMP/combined-$i-$mode.json"
+              scratch="$RUNNER_TEMP/combined-db-$i-$mode"
+              /usr/bin/time -v -o "results/resources-$i-$mode.txt" "$bin/p1_p3_composed" "$RUNNER_TEMP/p2-packed" results/plan.json results/generation.json "$mode" "$scratch" > "$f"
+              raw+=("$f")
+              rm -rf "$scratch"
+            done
+          done
+          python3 benchmarks/p2/integration/check_composed.py results/plan.json results/combined-report.json "${raw[@]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: p2-fixed-index-storage
           path: results/
           retention-days: 14
