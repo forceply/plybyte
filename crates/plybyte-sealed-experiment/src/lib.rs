@@ -71,27 +71,24 @@ struct Sidecar {
     nodes: Vec<(Annotation, Vec<Line>)>,
 }
 
-struct Lock(PathBuf);
+// The lock inode is never removed; the OS releases its advisory lock on exit.
+struct Lock {
+    _file: File,
+}
 impl Lock {
     fn acquire(root: &Path) -> Result<Self> {
-        let p = root.join("publisher.lock");
-        OpenOptions::new()
+        let f = OpenOptions::new()
+            .read(true)
             .write(true)
-            .create_new(true)
-            .open(&p)
-            .map_err(|e| {
-                if e.kind() == std::io::ErrorKind::AlreadyExists {
-                    Error::Conflict
-                } else {
-                    io(e)
-                }
-            })?;
-        Ok(Self(p))
-    }
-}
-impl Drop for Lock {
-    fn drop(&mut self) {
-        let _ = fs::remove_file(&self.0);
+            .create(true)
+            .truncate(false)
+            .open(root.join("publisher.lock"))
+            .map_err(io)?;
+        fs4::FileExt::try_lock(&f).map_err(|e| match e {
+            fs4::TryLockError::WouldBlock => Error::Conflict,
+            other => Error::Io(other.to_string()),
+        })?;
+        Ok(Self { _file: f })
     }
 }
 
@@ -475,16 +472,31 @@ pub fn create(
     games: impl IntoIterator<Item = Result<Game>>,
     cancel: &Cancel,
 ) -> Result<()> {
+    create_from_producer(root, snapshot, high_water, cancel, |emit| {
+        for game in games {
+            emit(game?)?;
+        }
+        Ok(())
+    })
+}
+/// Stream from a push-based decoder without materializing the collection.
+pub fn create_from_producer(
+    root: &Path,
+    snapshot: SnapshotId,
+    high_water: u64,
+    cancel: &Cancel,
+    produce: impl FnOnce(&mut dyn FnMut(Game) -> Result<()>) -> Result<()>,
+) -> Result<()> {
     fs::create_dir_all(root).map_err(io)?;
     let _lock = Lock::acquire(root)?;
     if root.join("manifest.json").exists() {
         return Err(Error::Conflict);
     }
     let mut w = SegmentWriter::new(root, snapshot.generation)?;
-    for g in games {
+    produce(&mut |game| {
         cancel.check()?;
-        w.add(g?)?
-    }
+        w.add(game)
+    })?;
     if w.last > high_water {
         return Err(Error::Invalid("high water below existing ID".into()));
     }

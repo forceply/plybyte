@@ -194,3 +194,50 @@ fn invalid_and_cancelled_publications() {
     );
     assert!(!t.0.join("manifest.json").exists());
 }
+
+#[cfg(unix)]
+#[test]
+fn child_interrupted_writer() {
+    let Some(root) = std::env::var_os("PLYBYTE_P2_CRASH_ROOT") else {
+        return;
+    };
+    let root = PathBuf::from(root);
+    let games = std::iter::once(Ok(game(2))).chain(std::iter::once_with(|| {
+        fs::write(root.join("child-ready"), b"ready").unwrap();
+        loop {
+            std::thread::park();
+        }
+    }));
+    append(&root, sid(), games, &Cancel::default()).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn killed_publisher_releases_lock_and_preserves_snapshot() {
+    let t = Temp::new();
+    let c = Cancel::default();
+    create(&t.0, sid(), 1, [Ok(game(1))], &c).unwrap();
+    let pinned = Sealed::open(&t.0).unwrap();
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "child_interrupted_writer"])
+        .env("PLYBYTE_P2_CRASH_ROOT", &t.0)
+        .spawn()
+        .unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while !t.0.join("child-ready").exists() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let ready = t.0.join("child-ready").exists();
+    let blocked = append(&t.0, sid(), [Ok(game(3))], &c);
+    child.kill().unwrap();
+    assert!(!child.wait().unwrap().success());
+    assert!(ready);
+    assert_eq!(blocked, Err(Error::Conflict));
+    assert_eq!(Sealed::open(&t.0).unwrap().id(), sid());
+    let next = append(&t.0, sid(), [Ok(game(2))], &c).unwrap();
+    assert_eq!(pinned.count(), 1);
+    let reopened = Sealed::open(&t.0).unwrap();
+    assert_eq!(reopened.id(), next);
+    assert_eq!(reopened.game(GameId(2), &c).unwrap(), game(2));
+    assert_eq!(reopened.verify(&c).unwrap().games, 2);
+}

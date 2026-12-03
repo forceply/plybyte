@@ -136,7 +136,7 @@ def open_reader(kind,path):
 def projected_rows(reader,columns):
     for batch in reader.scan(columns):yield from batch.to_pylist()
 
-def filter_ids(reader,selectivity):
+def filter_ids(reader,selectivity,low=("åsa","東京")):
     result=[]
     for batch in reader.scan(META):
         def col(name):
@@ -149,17 +149,17 @@ def filter_ids(reader,selectivity):
         mask=pc.and_kleene(pc.greater_equal(y,1980),pc.and_kleene(pc.greater_equal(w,1800),pc.greater_equal(b,1800)))
         if selectivity=="high":mask=pc.is_valid(y)
         elif selectivity=="low":
-            player=pc.or_kleene(pc.equal(col("white"),"åsa"),pc.equal(col("black"),"åsa"))
-            mask=pc.and_kleene(mask,pc.and_kleene(player,pc.equal(col("site"),"東京")))
+            player=pc.or_kleene(pc.equal(col("white"),low[0]),pc.equal(col("black"),low[0]))
+            mask=pc.and_kleene(mask,pc.and_kleene(player,pc.equal(col("site"),low[1])))
         elif selectivity=="zero":mask=pc.and_kleene(mask,pc.equal(col("event"),"missing event"))
         result.extend(pc.filter(col("id"),mask).to_pylist())
     return result
 
-def expected_filter(row,selectivity):
+def expected_filter(row,selectivity,low=("åsa","東京")):
     y,w,b=(row[k] for k in ["year","white_elo","black_elo"])
     if selectivity=="high":return y is not None
     ok=y is not None and y>=1980 and w is not None and w>=1800 and b is not None and b>=1800
-    if selectivity=="low":ok=ok and "åsa" in (row["white"],row["black"]) and row["site"]=="東京"
+    if selectivity=="low":ok=ok and low[0] in (row["white"],row["black"]) and row["site"]==low[1]
     if selectivity=="zero":ok=ok and row["event"]=="missing event"
     return ok
 
@@ -167,15 +167,18 @@ def timed(fn):
     t=time.perf_counter_ns();out=fn();return time.perf_counter_ns()-t,out
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument("source",type=pathlib.Path);p.add_argument("out",type=pathlib.Path);p.add_argument("--kinds",nargs="+",default=["arrow","arrow-lz4","arrow-zstd","vortex","lance"]);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("source",type=pathlib.Path);p.add_argument("out",type=pathlib.Path);p.add_argument("--kinds",nargs="+",default=["arrow","arrow-lz4","arrow-zstd","vortex","lance"]);p.add_argument("--fixture-label",default="original-generated");a=p.parse_args()
     a.out.mkdir(parents=True,exist_ok=False)
     n=sum(s["count"] for s in json.loads((a.source/"manifest.json").read_text())["segments"])
     assert n>0
     rng=random.Random(0x504C59);ids=[rng.randrange(n) for _ in range(128)];batch_ids=sorted(rng.sample(range(n),min(n,100)))
     chosen=set(ids+batch_ids);sample={i:r for i,r in enumerate(packed_rows(a.source)) if i in chosen}
     expected=canonical_digest(packed_rows(a.source))
-    filters={sel:[r["id"] for r in packed_rows(a.source) if expected_filter(r,sel)] for sel in ("high","medium","low","zero")}
-    report={"fixture":"original-generated-or-explicit-cbvault-mainline; see workflow","games":n,"canonical_sha256":expected,"platform":platform.platform(),"versions":{k:importlib.metadata.version(k) for k in ["pyarrow","vortex-data","pylance"]},"cache":"process-warm; OS cache not dropped","scope":"Python API screen only; no native rank; shared Arrow compute filtering, no predicate pushdown; header bytes duplicated for full lossless roundtrip","packed_bytes":sum(p.stat().st_size for p in a.source.rglob("*") if p.is_file()),"backends":{}}
+    low=("åsa","東京")
+    if a.fixture_label=="cbvault-mainline-projection":
+        low=next(((r["white"],r["site"]) for r in packed_rows(a.source) if r["white"] and r["site"] and expected_filter(r,"medium")),low)
+    filters={sel:[r["id"] for r in packed_rows(a.source) if expected_filter(r,sel,low)] for sel in ("high","medium","low","zero")}
+    report={"fixture":a.fixture_label,"low_predicate":low,"filter_counts":{k:len(v) for k,v in filters.items()},"games":n,"canonical_sha256":expected,"platform":platform.platform(),"versions":{k:importlib.metadata.version(k) for k in ["pyarrow","vortex-data","pylance"]},"cache":"process-warm; OS cache not dropped","scope":"Python API screen only; no native rank; shared Arrow compute filtering, no predicate pushdown; header bytes duplicated for full lossless roundtrip","packed_bytes":sum(p.stat().st_size for p in a.source.rglob("*") if p.is_file()),"backends":{}}
     readers={}
     def persist():
         (a.out/"report.json").write_text(json.dumps(report,indent=2))
@@ -190,7 +193,7 @@ def main():
             for i in ids:
                 assert r.take([i],ALL)==[sample[i]],(kind,"random record mismatch",i)
             assert r.take(batch_ids,ALL)==[sample[i] for i in batch_ids],(kind,"batch mismatch")
-            for sel,result in filters.items():assert filter_ids(r,sel)==result,(kind,"filter mismatch",sel)
+            for sel,result in filters.items():assert filter_ids(r,sel,low)==result,(kind,"filter mismatch",sel)
             rec["status"]="ok";rec["result_digest"]=actual
         except Exception as e:
             rec["error"]=repr(e);readers.pop(kind,None)
@@ -207,7 +210,7 @@ def main():
                     got=record(label,lambda:r.take([i],cols));assert got==[{c:sample[i][c] for c in cols}]
             assert record("batch-100",lambda:r.take(batch_ids,ALL))==[sample[i] for i in batch_ids]
             assert record("stream-full-digest",lambda:canonical_digest(projected_rows(r,ALL)))==expected
-            for sel,result in filters.items():assert record("metadata-"+sel,lambda:filter_ids(r,sel))==result
+            for sel,result in filters.items():assert record("metadata-"+sel,lambda:filter_ids(r,sel,low))==result
             fresh=record("open-warm",lambda:open_reader(kind,a.out/(kind+".bin")));fresh.close()
             persist()
     for r in readers.values():r.close()
