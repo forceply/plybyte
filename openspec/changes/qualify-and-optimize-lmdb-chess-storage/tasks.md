@@ -4,8 +4,8 @@
 - [x] Inspect packaged sys source versions, data/lock-format versions and Git provenance.
 - [x] Implement native official-release build, shared annotated fixture and physical layout probes.
 - [x] Generate shared oracle-verified synthetic fixture in hosted CI.
-- [ ] Finish corrected six-platform producer/consumer/return matrix; record all failures.
-- [ ] Finish corrected 25k layout/page-size/append screen; preserve raw evidence.
+- [x] Finish corrected six-platform producer/consumer/return matrix; record all failures.
+- [x] Finish corrected 25k layout/page-size/append screen; preserve raw evidence.
 - [ ] Qualify exact runtime heed/heed3 typed-versus-raw access and live lock interoperability.
 - [ ] Qualify official release pinning through maintained Rust binding; no fork commitment.
 - [ ] Extend to actual 100k, 1M and licensed finalist scale; peak RSS/page faults and cold I/O.

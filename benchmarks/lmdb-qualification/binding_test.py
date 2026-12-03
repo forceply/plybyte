@@ -33,7 +33,7 @@ variants=[("heed","0.9.37"),("heed3","1.0.3")]
 if (root/"heed3-official").exists():variants.append(("heed3-official","1.0.3"))
 for ver,official in variants:
     rust=root/ver;native=exe(binaries,official);row={}
-    db=scratch/(ver+".pbtest")
+    db=scratch/("binding-"+ver+".pbtest")
     args=[fixture/"headers.bin"]
     row["create"]=run([rust,"create",db,*args])
     if ver=="heed3-official":
@@ -45,7 +45,7 @@ for ver,official in variants:
             row[mode].append(run([rust,mode,db,*args]))
     copy=scratch/(ver+"-official-read.pbtest");shutil.copyfile(db,copy)
     row["official_on_binding_data"]=call(native,"header-read",copy,fixture,"split-dup",check=False)
-    db2=scratch/(ver+"-official.pbtest")
+    db2=scratch/("c-release-"+ver+".pbtest")
     row["official_create"]=call(native,"header-build",db2,fixture,"split-dup",0 if official.startswith("0.") else 4096,1)
     copy=scratch/(ver+"-binding-read.pbtest");shutil.copyfile(db2,copy)
     row["binding_on_official_data"]=run([rust,"typed",copy,*args],check=False)

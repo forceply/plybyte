@@ -1,0 +1,428 @@
+{
+  "linux-x64": {
+    "0.9.37-p0": {
+      "readonly": {
+        "exit": 0,
+        "elapsed_ns": 12867133,
+        "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":0}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[3000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,1000,0,0,1000,0,1000,1000,0,1000,0,0,1000,0,1000,1000,0,1000,1000,1000,0,1000,1000,1000,0,1000,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,1000,0,0,1000,1000,1000,0,2000,1000,1000,1000,0,0,1000,0,1000,0,1000,0,0,1000,0,3000,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[17000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0,0,1000,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,0,1000,0,0,1000,0,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0,0,1000]}\n{\"last_page\":7,\"last_txn\":1}\n",
+        "stderr": ""
+      },
+      "readonly_data_unchanged": true,
+      "lock_created": true,
+      "write": {
+        "exit": 0,
+        "elapsed_ns": 22846650,
+        "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"patch_ns\":11641000,\"commit_ns\":11363000}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_verify": {
+        "exit": 0,
+        "elapsed_ns": 10762523,
+        "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":1}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[2000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,0,1000,1000,1000,0,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,1000,1000,0,1000,1000,0,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,1000,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,1000,0,1000,1000,0]}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_sha256": "7a55be2a285a6d4240e5c57c132258ffe8be62c2f3edc4ffdd009bb3c87cf6a7"
+    },
+    "1.0.3-p4096": {
+      "readonly": {
+        "exit": 0,
+        "elapsed_ns": 11055834,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":0}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[3000,1000,1000,0,0,1000,1000,1000,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,1000,0,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[18000,1000,1000,0,1000,1000,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,0,1000,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0,0,1000,1000,0,1000,0,0,1000,0,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000]}\n{\"last_page\":7,\"last_txn\":1}\n",
+        "stderr": ""
+      },
+      "readonly_data_unchanged": true,
+      "lock_created": true,
+      "write": {
+        "exit": 0,
+        "elapsed_ns": 22965194,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"patch_ns\":11859000,\"commit_ns\":11685000}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_verify": {
+        "exit": 0,
+        "elapsed_ns": 11400891,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":1}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[2000,1000,24000,0,1000,1000,1000,1000,1000,1000,1000,0,0,0,1000,1000,1000,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,0,1000,1000,0,1000,1000,0,0,1000,0,0,1000,1000,0,0,1000,1000,0,1000,1000,0,0,1000,0,0,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,1000,1000,1000,0,1000,1000,0]}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_sha256": "1d584acd0125e352f72be272ab0a1f71aff1596de02be48f3cf15ae615fddbf1"
+    },
+    "1.0.3-p16384": {
+      "readonly": {
+        "exit": 0,
+        "elapsed_ns": 10914825,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":16384,\"max_key\":8122,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":0}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[3000,1000,0,0,1000,1000,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,0,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[0,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,0,1000,1000,0,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,1000,0,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,0,1000,0,1000]}\n{\"last_page\":7,\"last_txn\":1}\n",
+        "stderr": ""
+      },
+      "readonly_data_unchanged": true,
+      "lock_created": true,
+      "write": {
+        "exit": 0,
+        "elapsed_ns": 20643732,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":16384,\"max_key\":8122,\"pointer_bytes\":8}\n{\"patch_ns\":9611000,\"commit_ns\":9336000}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_verify": {
+        "exit": 0,
+        "elapsed_ns": 14258536,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":16384,\"max_key\":8122,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":1}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[3000,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,1000,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,509000,9000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,0,0,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0]}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_sha256": "3a754cb84a9bce76037f319aa9727aff9e8fa3b056da9ed0a2011d671e6deac1"
+    }
+  },
+  "linux-arm64": {
+    "0.9.37-p0": {
+      "readonly": {
+        "exit": 0,
+        "elapsed_ns": 12809771,
+        "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":0}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[3000,1000,0,0,0,1000,1000,1000,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,1000,1000,1000,1000,0,0,0,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,1000,0,0,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,0,0,1000,0,0,1000,0,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[17000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000]}\n{\"last_page\":7,\"last_txn\":1}\n",
+        "stderr": ""
+      },
+      "readonly_data_unchanged": true,
+      "lock_created": true,
+      "write": {
+        "exit": 0,
+        "elapsed_ns": 25624985,
+        "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"patch_ns\":13767000,\"commit_ns\":13598000}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_verify": {
+        "exit": 0,
+        "elapsed_ns": 9943753,
+        "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":1}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[2000,1000,1000,0,0,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,0,1000,0,0,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,0,1000,0,0,1000,1000,0,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,0,1000,1000,0,1000,104000,3000,0,0,1000,1000,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,1000,1000,0,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000]}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_sha256": "7a55be2a285a6d4240e5c57c132258ffe8be62c2f3edc4ffdd009bb3c87cf6a7"
+    },
+    "1.0.3-p4096": {
+      "readonly": {
+        "exit": 0,
+        "elapsed_ns": 10433803,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":0}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[3000,1000,1000,1000,1000,1000,0,0,0,1000,1000,1000,1000,1000,1000,1000,1000,1000,0,0,0,1000,1000,1000,1000,1000,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,0,1000,0,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[28000,1000,0,3000,1000,1000,0,1000,0,1000,1000,1000,1000,1000,0,0,1000,0,1000,0,0,0,0,0,0,0,1000,0,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,1000,0,0,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,1000,1000,0,1000,1000,0,0,1000,0,0,1000,0,0,1000,0,0,1000,0,0,1000,1000,0,1000,0,0,1000,0,1000]}\n{\"last_page\":7,\"last_txn\":1}\n",
+        "stderr": ""
+      },
+      "readonly_data_unchanged": true,
+      "lock_created": true,
+      "write": {
+        "exit": 0,
+        "elapsed_ns": 26841844,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"patch_ns\":14667000,\"commit_ns\":14499000}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_verify": {
+        "exit": 0,
+        "elapsed_ns": 13250498,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":1}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[4000,1000,1000,1000,1000,0,3000,1000,1000,1000,1000,3000,2000,1000,1000,0,1000,1000,0,0,2000,1000,0,0,1000,1000,2000,2000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,1000,1000,0,1000,0,0,1000,0,0,1000,1000,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,0,1000,1000,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,0,1000,1000,0,1000,1000,0,0,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,0,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000]}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_sha256": "1d584acd0125e352f72be272ab0a1f71aff1596de02be48f3cf15ae615fddbf1"
+    },
+    "1.0.3-p16384": {
+      "readonly": {
+        "exit": 0,
+        "elapsed_ns": 19421293,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":16384,\"max_key\":8122,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":0}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[2000,1000,0,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,0,0,129000,1000,1000,1000,0,424000,4000,1000,1000,212000,1000,0,1000,1000,1000,0,172000,3000,1000,1000,1000,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,1000,0,1000,1000,0,1000,0,1000,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,0,1000,1000,1000,0,1000,1000,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,1000,0,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,0,1000,1000,1000,0,1000,1000,0,1000,0,0,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,1000,0,1000,1000,0]}\n{\"last_page\":7,\"last_txn\":1}\n",
+        "stderr": ""
+      },
+      "readonly_data_unchanged": true,
+      "lock_created": true,
+      "write": {
+        "exit": 0,
+        "elapsed_ns": 25150594,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":16384,\"max_key\":8122,\"pointer_bytes\":8}\n{\"patch_ns\":10470000,\"commit_ns\":10215000}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_verify": {
+        "exit": 0,
+        "elapsed_ns": 15360532,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":16384,\"max_key\":8122,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":1}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[3000,1000,1000,1000,1000,1000,1000,0,1000,1000,1000,1000,0,1000,1000,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[3000,1000,0,0,1000,1000,0,1000,0,0,1000,1000,0,1000,1000,0,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,0,0,1000,0,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,16000,2000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[17000,1000,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0,0,1000]}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_sha256": "3a754cb84a9bce76037f319aa9727aff9e8fa3b056da9ed0a2011d671e6deac1"
+    }
+  },
+  "mac-arm64": {
+    "0.9.37-p0": {
+      "readonly": {
+        "exit": 0,
+        "elapsed_ns": 15268078,
+        "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":16384,\"max_key\":511,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":0}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[4000,1000,0,3000,2000,1000,1000,2000,0,0,1000,12000,1000,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,0,0,1000,1000,0,1000,1000,1000,0,1000,1000,1000,0,1000,1000,0,1000,1000,1000,0,1000,1000,1000,0,1000,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,1000,0,1000,0,1000,0,1000,0,0,0,0,0,0,1000,0,1000,0,1000,0,0,1000,0,1000,1000,0,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,1000,0,0,1000,1000,1000,0,0,1000,1000,0,0,1000,1000,11000,1000,1000,1000,0,0,1000,1000,1000,0,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,1000,1000,0,0,1000,1000,0,0,1000,1000,0,1000,1000,1000,0,1000,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000]}\n{\"last_page\":7,\"last_txn\":1}\n",
+        "stderr": ""
+      },
+      "readonly_data_unchanged": true,
+      "lock_created": true,
+      "write": {
+        "exit": 0,
+        "elapsed_ns": 22837894,
+        "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":16384,\"max_key\":511,\"pointer_bytes\":8}\n{\"patch_ns\":10286000,\"commit_ns\":10033000}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_verify": {
+        "exit": 0,
+        "elapsed_ns": 13873547,
+        "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":16384,\"max_key\":511,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":1}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[3000,1000,1000,1000,1000,1000,1000,1000,0,0,0,0,0,0,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,1000,0,0,1000,1000,1000,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,1000,0,1000,0,0,1000,0,0,1000,0,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,0,1000,1000,0,0,1000,1000,0,0,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,0,38000,2000,0,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[3000,1000,1000,1000,0,1000,1000,1000,0,0,1000,1000,1000,0,0,1000,1000,1000,0,0,1000,1000,1000,0,0,1000,1000,1000,0,0]}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_sha256": "e001c44e8eaff3329c59da79643050154abe75c0661ec14b28df288c6a88a2cc"
+    },
+    "1.0.3-p4096": {
+      "readonly": {
+        "exit": 0,
+        "elapsed_ns": 13392562,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":0}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[3000,1000,1000,1000,1000,0,1000,1000,1000,1000,0,0,1000,2000,0,1000,1000,2000,1000,1000,1000,1000,1000,3000,1000,1000,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,0,1000,0,1000,2000,1000,0,1000,1000,0,1000,0,0,1000,0,1000,1000,0,1000,0,0,1000,0,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,1000,0,1000,1000,0,1000,1000,1000,0,0,1000,1000,1000,0,1000,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[3000,1000,1000,0,1000,1000,0,0,1000,1000,0,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000]}\n{\"last_page\":7,\"last_txn\":1}\n",
+        "stderr": ""
+      },
+      "readonly_data_unchanged": true,
+      "lock_created": true,
+      "write": {
+        "exit": 0,
+        "elapsed_ns": 27962559,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"patch_ns\":14365000,\"commit_ns\":14120000}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_verify": {
+        "exit": 0,
+        "elapsed_ns": 13653367,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":1}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[2000,0,0,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,0,1000,1000,0,1000,0,1000,1000,0,1000,0,0,1000,0,1000,0,0,1000,0,1000,2000,1000,1000,2000,1000,0,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,1000,1000,1000,0,0,1000,0,0,1000,0,1000,1000,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,2000,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,1000,0,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,0,1000,1000,1000,0,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,1000,0,1000,0,0,1000,1000,0,1000]}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_sha256": "1d584acd0125e352f72be272ab0a1f71aff1596de02be48f3cf15ae615fddbf1"
+    },
+    "1.0.3-p16384": {
+      "readonly": {
+        "exit": 0,
+        "elapsed_ns": 18616420,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":16384,\"max_key\":8122,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":0}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[3000,1000,0,0,1000,1000,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,1000,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,0,0,1000,1000,0,1000,1000,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,0,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,0,1000,1000,0,0,1000,0,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000]}\n{\"last_page\":7,\"last_txn\":1}\n",
+        "stderr": ""
+      },
+      "readonly_data_unchanged": true,
+      "lock_created": true,
+      "write": {
+        "exit": 0,
+        "elapsed_ns": 32719506,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":16384,\"max_key\":8122,\"pointer_bytes\":8}\n{\"patch_ns\":19794000,\"commit_ns\":19542000}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_verify": {
+        "exit": 0,
+        "elapsed_ns": 15144475,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":16384,\"max_key\":8122,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":1}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[3000,0,1000,1000,1000,1000,1000,0,1000,1000,1000,1000,0,9000,1000,0,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,0,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[3000,1000,3000,1000,0,0,1000,1000,1000,1000,0,0,1000,1000,1000,0,1000,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,1000,0,0,1000,0,0,1000,0,0,1000,0,1000,0,1000,1000,0,1000,0,0,1000,0,1000,0,0,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,1000,1000,0,0,1000,0,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,1000,0,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0,1000,1000,0,0]}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_sha256": "3a754cb84a9bce76037f319aa9727aff9e8fa3b056da9ed0a2011d671e6deac1"
+    }
+  },
+  "mac-x64": {
+    "0.9.37-p0": {
+      "readonly": {
+        "exit": 0,
+        "elapsed_ns": 10049250,
+        "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":0}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[3000,1000,1000,0,1000,1000,1000,1000,0,1000,1000,1000,1000,0,1000,1000,1000,1000,0,0,1000,1000,1000,1000,0,1000,1000,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,0,1000,1000,0,1000,0,0,1000,0,0,1000,0,1000,0,0,1000,0,1000,1000,0,1000,0,0,1000,0,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,0,1000,0,0,1000,0,1000,1000,0,1000,0,0,1000,0,1000,1000,2000,1000,1000,1000,1000,1000,0,1000,1000,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,2000,2000,1000,0,1000,1000,1000,1000,2000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[3000,1000,0,1000,1000,1000,3000,1000,0,1000,1000,1000,0,1000,1000,1000,1000,1000,1000,1000,1000,0,1000,0,1000,2000,1000,1000,1000,1000]}\n{\"last_page\":7,\"last_txn\":1}\n",
+        "stderr": ""
+      },
+      "readonly_data_unchanged": true,
+      "lock_created": true,
+      "write": {
+        "exit": 0,
+        "elapsed_ns": 26549056,
+        "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"patch_ns\":11814000,\"commit_ns\":11641000}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_verify": {
+        "exit": 0,
+        "elapsed_ns": 16279232,
+        "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":1}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[3000,1000,1000,1000,0,0,0,1000,1000,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,0,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[16000,1000,0,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[0,1000,1000,0,1000,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,1000,1000,0,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,0,1000,1000,0,1000,41000,1000,0,1000,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0]}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_sha256": "7a55be2a285a6d4240e5c57c132258ffe8be62c2f3edc4ffdd009bb3c87cf6a7"
+    },
+    "1.0.3-p4096": {
+      "readonly": {
+        "exit": 0,
+        "elapsed_ns": 11473623,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":0}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[3000,1000,1000,0,1000,1000,1000,1000,0,3000,1000,1000,0,0,1000,1000,1000,1000,1000,0,3000,1000,1000,1000,1000,1000,1000,1000,2000,2000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[3000,1000,1000,1000,1000,1000,0,1000,1000,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,0,1000,0,0,1000,0,1000,0,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,1000,2000,1000,1000,1000,1000,1000,2000,1000,0,0,1000,1000,1000,2000,1000,0,0,1000,0,1000,1000,0,1000,0,1000,0,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,1000,0,0,1000,0,0,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,1000,0,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0]}\n{\"last_page\":7,\"last_txn\":1}\n",
+        "stderr": ""
+      },
+      "readonly_data_unchanged": true,
+      "lock_created": true,
+      "write": {
+        "exit": 0,
+        "elapsed_ns": 21753123,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"patch_ns\":8944000,\"commit_ns\":8776000}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_verify": {
+        "exit": 0,
+        "elapsed_ns": 13391242,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":1}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[16000,1000,10000,1000,0,1000,1000,1000,0,0,1000,1000,0,0,1000,1000,0,0,1000,3000,1000,1000,1000,1000,2000,0,0,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,0,1000,0,1000,1000,0,1000,0,1000,1000,0,1000,0,0,1000,0,0,1000,0,1000,0,0,1000,0,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,0,1000,1000,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,0,1000,1000,0,1000,0,1000,0,1000,0,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,1000,0,1000,1000,0,1000,0,1000,0,1000,1000,0,1000,0,1000,0,0,1000,0,1000,1000,0,1000,0,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,1000,0,0,1000,0,1000,0,0,1000,0,1000,0,1000,0,0,1000,0,1000,0,1000,0,1000,0,0,1000,0,1000,0]}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_sha256": "1d584acd0125e352f72be272ab0a1f71aff1596de02be48f3cf15ae615fddbf1"
+    },
+    "1.0.3-p16384": {
+      "readonly": {
+        "exit": 0,
+        "elapsed_ns": 11999872,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":16384,\"max_key\":8122,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":0}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[3000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,0,0,0,1000,1000,1000,1000,1000,0,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[3000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[17000,1000,0,0,1000,0,1000,0,1000,1000,0,1000,0,1000,1000,1000,0,0,1000,1000,1000,0,1000,0,1000,1000,0,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,0,1000,0,1000,0,1000,1000,0,1000,0,1000,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000]}\n{\"last_page\":7,\"last_txn\":1}\n",
+        "stderr": ""
+      },
+      "readonly_data_unchanged": true,
+      "lock_created": true,
+      "write": {
+        "exit": 0,
+        "elapsed_ns": 23280698,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":16384,\"max_key\":8122,\"pointer_bytes\":8}\n{\"patch_ns\":12578000,\"commit_ns\":12377000}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_verify": {
+        "exit": 0,
+        "elapsed_ns": 13788517,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":16384,\"max_key\":8122,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":1}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[4000,1000,1000,0,1000,1000,1000,1000,0,0,1000,1000,9000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,1000,1000,0,0,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[3000,1000,1000,1000,1000,0,1000,0,1000,1000,1000,1000,1000,1000,41000,2000,0,1000,1000,0,0,1000,1000,0,0,1000,1000,0,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,1000,50000,1000,21000,3000,0,1000,1000,0,1000,0,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,0,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,0,1000,0,0,1000,0,1000,1000,0,0,1000,0,1000,0,0,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0]}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_sha256": "3a754cb84a9bce76037f319aa9727aff9e8fa3b056da9ed0a2011d671e6deac1"
+    }
+  },
+  "win-x64": {
+    "0.9.37-p0": {
+      "readonly": {
+        "exit": 0,
+        "elapsed_ns": 9435486,
+        "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":0}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[3000,1000,1000,0,0,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,0,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0,0,1000,0,0,1000,0,0,1000,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,0,1000,0,0,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,0,0,1000,1000,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0,0,1000,0,0,1000,0,1000,1000]}\n{\"last_page\":7,\"last_txn\":1}\n",
+        "stderr": ""
+      },
+      "readonly_data_unchanged": true,
+      "lock_created": true,
+      "write": {
+        "exit": 0,
+        "elapsed_ns": 280675269,
+        "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"patch_ns\":271392000,\"commit_ns\":271212000}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_verify": {
+        "exit": 0,
+        "elapsed_ns": 10404603,
+        "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":1}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[3000,1000,1000,1000,1000,1000,1000,1000,0,0,0,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,0,1000,0,0,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[17000,1000,1000,0,3000,1000,1000,0,1000,0,0,1000,1000,3000,1000,0,1000,1000,1000,1000,2000,1000,1000,0,1000,1000,0,1000,0,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0]}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_sha256": "1fcaee1bef468991b7ea585b5ae245d135a91efb45ba551b4ceaf5ae14e85cc9"
+    },
+    "1.0.3-p4096": {
+      "readonly": {
+        "exit": 0,
+        "elapsed_ns": 9534667,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":0}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[2000,1000,1000,1000,1000,1000,1000,1000,1000,1000,0,0,0,0,1000,1000,1000,1000,1000,1000,1000,1000,1000,0,1000,1000,1000,1000,0,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,1000,0,1000,0,1000,0,0,0,0,1000,0,1000,0,1000,0,1000,0,1000,0,1000,0,1000,0,0,0,0,0,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[20000,1000,1000,0,1000,0,0,2000,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,1000,2000,1000,1000,0,1000,0,0,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,1000,0,0,1000,0,1000,0,1000,0,1000,1000,0,1000,0,1000,0,1000,1000,0,1000,1000,0,1000,0,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,0,1000,0,1000,0,0,1000,0,1000,0,1000,1000,0,1000,0,1000,1000,0,1000,0,1000,1000,0,1000,0,1000,0]}\n{\"last_page\":7,\"last_txn\":1}\n",
+        "stderr": ""
+      },
+      "readonly_data_unchanged": true,
+      "lock_created": true,
+      "write": {
+        "exit": 0,
+        "elapsed_ns": 839973963,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"patch_ns\":832552000,\"commit_ns\":832427000}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_verify": {
+        "exit": 0,
+        "elapsed_ns": 8269741,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":1}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[2000,1000,0,0,1000,0,1000,0,1000,1000,0,1000,0,1000,0,1000,1000,0,1000,0,1000,1000,1000,0,1000,0,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,1000,0,1000,0,1000,0,1000,0,1000,0,1000,0,0,0,0,1000,1000,0,1000,0,0,1000,0,1000,0,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,1000,0,0,0,0,1000,0,1000,0,1000,0,1000,0,1000,0,1000,0,0,0,0,1000,0,1000,0,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,1000,0,1000,0,1000,0,1000,0,1000,0,0,0,0,0,0,1000,0,1000,0,1000,0,1000,0,1000,0,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[0,1000,0,1000,0,0,0,0,0,0,1000,0,1000,0,1000,0,1000,0,1000,0,1000,0,0,0,0,0,0,1000,0,1000]}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_sha256": "1d584acd0125e352f72be272ab0a1f71aff1596de02be48f3cf15ae615fddbf1"
+    },
+    "1.0.3-p16384": {
+      "readonly": {
+        "exit": 0,
+        "elapsed_ns": 10184416,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":16384,\"max_key\":8122,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":0}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[4000,2000,1000,1000,3000,1000,1000,1000,2000,2000,1000,1000,1000,1000,0,3000,1000,1000,0,1000,1000,1000,0,1000,1000,1000,1000,0,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,0,1000,0,1000,1000,0,1000,0,1000,1000,0,1000,1000,0,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0,1000,1000,2000,1000,1000,1000,0,0,1000,1000,1000,1000,0,1000,1000]}\n{\"last_page\":7,\"last_txn\":1}\n",
+        "stderr": ""
+      },
+      "readonly_data_unchanged": true,
+      "lock_created": true,
+      "write": {
+        "exit": 0,
+        "elapsed_ns": 16964533,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":16384,\"max_key\":8122,\"pointer_bytes\":8}\n{\"patch_ns\":8375000,\"commit_ns\":8167000}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_verify": {
+        "exit": 0,
+        "elapsed_ns": 9470764,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":16384,\"max_key\":8122,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":1}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[2000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,1000,1000,1000,0,1000,1000,1000,0,1000,1000,1000,0,1000,1000,1000,0,1000,1000,1000,0,0,1000,1000,0,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,1000,1000,1000,0,0,1000,1000,0,0,1000,1000,0,0,1000,1000,1000,0,1000,1000,1000,0,1000,1000,1000,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,1000,1000,1000,1000,0,1000,1000,1000,0,0,1000,1000,1000,0,1000,1000,1000,0,0,1000,1000,1000,0,1000,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[0,0,1000,1000,1000,0,1000,1000,1000,0,1000,1000,1000,0,1000,1000,1000,0,1000,1000,1000,0,0,1000,1000,0,0,1000,1000,0]}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_sha256": "3a754cb84a9bce76037f319aa9727aff9e8fa3b056da9ed0a2011d671e6deac1"
+    }
+  },
+  "win-arm64": {
+    "0.9.37-p0": {
+      "readonly": {
+        "exit": 0,
+        "elapsed_ns": 152662963,
+        "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":0}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[2000,1000,1000,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,1000,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,1000,0,1000,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,0,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,0,1000,0,1000,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,0,1000,1000,0,0,1000,1000,0,0,1000,1000,0,0,1000,1000,0,0,1000,1000,0,1000,1000,0,0,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,0,1000,0,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,1000,1000,0]}\n{\"last_page\":7,\"last_txn\":1}\n",
+        "stderr": ""
+      },
+      "readonly_data_unchanged": true,
+      "lock_created": true,
+      "write": {
+        "exit": 0,
+        "elapsed_ns": 20586425,
+        "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"patch_ns\":10298000,\"commit_ns\":8905000}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_verify": {
+        "exit": 0,
+        "elapsed_ns": 10482892,
+        "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":1}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[3000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,2000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[21000,1000,0,0,0,0,1000,0,1000,0,1000,0,0,0,1000,0,1000,0,1000,0,1000,1000,0,1000,0,1000,0,1000,2000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,0,0,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,1000,1000,0,0,1000,0,0,1000,1000,0,1000,1000,0,0,1000,0,0,1000,0,0,1000,0,1000,0,0,1000,0]}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_sha256": "1fcaee1bef468991b7ea585b5ae245d135a91efb45ba551b4ceaf5ae14e85cc9"
+    },
+    "1.0.3-p4096": {
+      "readonly": {
+        "exit": 0,
+        "elapsed_ns": 8339942,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":0}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[2000,0,1000,0,0,1000,0,1000,0,1000,0,1000,1000,0,1000,0,1000,0,1000,0,0,1000,0,1000,0,1000,0,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,1000,0,1000,0,1000,0,1000,0,0,0,0,1000,0,1000,0,1000,0,1000,0,0,0,0,1000,0,1000,0,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[0,0,0,0,1000,0,1000,0,1000,0,1000,0,1000,0,0,0,0,1000,0,1000,0,1000,0,1000,0,0,0,0,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,0,0,1000,0,1000,0,1000,0,1000,0,1000,0,1000,0,1000,0,0,0,0,1000,0,1000,0,1000,0,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[12000,1000,0,0,0,1000,0,1000,0,0,1000,0,1000,0,1000,0,0,1000,0,1000,0,0,0,0,1000,0,1000,0,0,0]}\n{\"last_page\":7,\"last_txn\":1}\n",
+        "stderr": ""
+      },
+      "readonly_data_unchanged": true,
+      "lock_created": true,
+      "write": {
+        "exit": 0,
+        "elapsed_ns": 4253792679,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"patch_ns\":4246960000,\"commit_ns\":4246849000}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_verify": {
+        "exit": 0,
+        "elapsed_ns": 9869690,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":1}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[2000,1000,1000,0,0,1000,1000,1000,0,0,1000,1000,1000,0,0,1000,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,1000,1000,0,1000,1000,0,1000,0,1000,0,0,1000,0,1000,1000,0,0,1000,0,1000,0,1000,0,0,1000,0,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,1000,0,1000,0,0,1000,0,1000,0,1000,1000,0,1000,0,1000,0,1000,0,0,1000,0,1000,0,0,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,0,0,1000,1000,0,1000,1000,1000,0,1000,1000,0,0,1000,1000,0,0,1000,1000,0,1000,1000,1000,0,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[16000,1000,1000,0,1000,0,0,1000,0,1000,1000,0,1000,0,1000,1000,0,1000,0,0,1000,0,1000,0,1000,1000,0,1000,1000,0]}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_sha256": "1d584acd0125e352f72be272ab0a1f71aff1596de02be48f3cf15ae615fddbf1"
+    },
+    "1.0.3-p16384": {
+      "readonly": {
+        "exit": 0,
+        "elapsed_ns": 9712840,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":16384,\"max_key\":8122,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":0}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[2000,1000,1000,1000,1000,0,1000,1000,1000,1000,1000,1000,0,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,0,0,1000,1000,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,0,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[2000,0,1000,1000,0,1000,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,0,1000,0,1000,1000,0,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0,0,1000,0,1000,0,1000,0,0,1000,0,0,1000,0,0,1000,0]}\n{\"last_page\":7,\"last_txn\":1}\n",
+        "stderr": ""
+      },
+      "readonly_data_unchanged": true,
+      "lock_created": true,
+      "write": {
+        "exit": 0,
+        "elapsed_ns": 17949402,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":16384,\"max_key\":8122,\"pointer_bytes\":8}\n{\"patch_ns\":8519000,\"commit_ns\":8321000}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_verify": {
+        "exit": 0,
+        "elapsed_ns": 9036991,
+        "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":16384,\"max_key\":8122,\"pointer_bytes\":8}\n{\"table\":\"headers\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"moves\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"annotations\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":11}\n{\"table\":\"dup\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":31}\n{\"table\":\"all\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":50}\n{\"verified\":true,\"patched\":1}\n{\"probe_occurrences\":7,\"verified_samples_ns\":[3000,1000,1000,0,1000,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,1000,0,0,1000,1000,1000,1000,1000,1000,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,0,0,1000,1000,0,1000,0,0,0,0,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,0,1000,1000,0,0,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000]}\n{\"probe_occurrences\":1,\"verified_samples_ns\":[1000,1000,1000,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,1000,0,1000,1000,0,1000,1000,0,1000,0,0,1000,0]}\n{\"last_page\":11,\"last_txn\":2}\n",
+        "stderr": ""
+      },
+      "modified_sha256": "3a754cb84a9bce76037f319aa9727aff9e8fa3b056da9ed0a2011d671e6deac1"
+    }
+  }
+}

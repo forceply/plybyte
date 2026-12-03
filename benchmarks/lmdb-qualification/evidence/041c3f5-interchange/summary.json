@@ -1,0 +1,100 @@
+{
+  "run": 47222891788,
+  "revision": "041c3f5da94c0dcdf7bbe8dfc0a5bf880037ae51",
+  "producer": 18,
+  "readonly": 108,
+  "writable": 108,
+  "returned": 108,
+  "artifacts": [
+    {
+      "name": "consumer-linux-arm64",
+      "id": 15783331481,
+      "manifest_sha256": "6b7da077bb46c15071ce5ee70568b3d97b93e6c7ec8c7147cb628f877b9b64c8"
+    },
+    {
+      "name": "consumer-linux-x64",
+      "id": 15783236764,
+      "manifest_sha256": "08b4cbdc265fc1b3cc4c158092e8d230a786f28dcf86ba52e8556906e5460513"
+    },
+    {
+      "name": "consumer-mac-arm64",
+      "id": 15782638147,
+      "manifest_sha256": "fc547c553b487299bede8bd7e6a50b299b7d7bcac06227c91e8f87d939c52b3a"
+    },
+    {
+      "name": "consumer-mac-x64",
+      "id": 15784360876,
+      "manifest_sha256": "6fe4a60019a4e46ae166d8f6b1dfa1a2e95bf0fbe3c83b8dedcfe424bbb3d0f0"
+    },
+    {
+      "name": "consumer-win-arm64",
+      "id": 15782458556,
+      "manifest_sha256": "f4c6f6b975087fe0ee4b01d1b32cf571fa63278f0b2ac2630e6b9894c5a62ba8"
+    },
+    {
+      "name": "consumer-win-x64",
+      "id": 15784525072,
+      "manifest_sha256": "c0d5b0c65a98eb32263bc0b596cfa53d1187a75a37b88e96daff7d1ef96d9fc2"
+    },
+    {
+      "name": "producer-linux-arm64",
+      "id": 15782852203,
+      "manifest_sha256": "abd39387610aad209d986f24d48699f33c694b3a1ffe4612049d48d49a4bf836"
+    },
+    {
+      "name": "producer-linux-x64",
+      "id": 15781683458,
+      "manifest_sha256": "d19c2f3c5f59e82ac7aafc87f95e4a78c94aeb5dcf1e1a9d4179b7b2026d410b"
+    },
+    {
+      "name": "producer-mac-arm64",
+      "id": 15780854934,
+      "manifest_sha256": "c89d19906dd3253c5698cea19a2fe8d9f4a5d8476d35199806318d314607421b"
+    },
+    {
+      "name": "producer-mac-x64",
+      "id": 15782919028,
+      "manifest_sha256": "16fdc38a1052ed48f7da86175ee15d8aa8e6b6139e87943acef71477d0a4b484"
+    },
+    {
+      "name": "producer-win-arm64",
+      "id": 15783068839,
+      "manifest_sha256": "116c59b82a726d1a02ef475fad440d28af81c30aa8f0c6623d6f3c7c34c96f03"
+    },
+    {
+      "name": "producer-win-x64",
+      "id": 15782949440,
+      "manifest_sha256": "2def660d33dda3dd72228977ac8d416296b872519888ad8b521d134b8c9ee801"
+    },
+    {
+      "name": "roundtrip-linux-arm64",
+      "id": 15784180653,
+      "manifest_sha256": "91871165a3decdf85f228d140a90790cd5ab428e71154ad5caf2a8611580022b"
+    },
+    {
+      "name": "roundtrip-linux-x64",
+      "id": 15784496354,
+      "manifest_sha256": "1df9934d04032cac99232c6828020103b129290962ef7d16b631cbc95f6dc432"
+    },
+    {
+      "name": "roundtrip-mac-arm64",
+      "id": 15783139416,
+      "manifest_sha256": "48ab777550f28404eaea46f2cdb23cbb667fcee887ef73db4e2d082e7792313b"
+    },
+    {
+      "name": "roundtrip-mac-x64",
+      "id": 15784041889,
+      "manifest_sha256": "b6bce2da7d6ce53f4c92890f30af8117bb1a0dc2cef5199c0f3d4a0f0de777e3"
+    },
+    {
+      "name": "roundtrip-win-arm64",
+      "id": 15782688895,
+      "manifest_sha256": "5e717267bd487c90cc206dd0e257c7ab67f9bbe5881c5d436a4428fa3b31eea6"
+    },
+    {
+      "name": "roundtrip-win-x64",
+      "id": 15783253188,
+      "manifest_sha256": "d59dc8326c2076bc8a614bb37020ad7620f9387509712a9dc584486f87dad4d0"
+    }
+  ]
+}

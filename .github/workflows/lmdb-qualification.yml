@@ -223,5 +223,8 @@ jobs:
         if: always()
         with:
           name: lmdb-binding-screen
-          path: evidence/
+          path: |
+            evidence/*.txt
+            evidence/*.sha256
+            evidence/results/bindings.json
           retention-days: 14
