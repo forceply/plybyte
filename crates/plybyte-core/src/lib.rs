@@ -56,16 +56,7 @@ impl Start {
     pub fn board(&self) -> Result<Board> {
         match self {
             Self::Standard => Ok(Board::startpos()),
-            Self::Fen { fen, chess960 } => {
-                let b =
-                    gigachess::fen::parse_fen(fen).map_err(|e| Error::Invalid(e.to_string()))?;
-                if b.is_chess960() != *chess960 {
-                    return Err(Error::Invalid(
-                        "FEN variant mismatch; use Board96 for explicit variant".into(),
-                    ));
-                }
-                Ok(b)
-            }
+            Self::Fen { fen, chess960 } => fen_with_variant(fen, *chess960),
             Self::Board96(bytes) => {
                 if bytes.len() != BOARD96_SIZE {
                     return Err(Error::Invalid("Board96 length".into()));
@@ -345,4 +336,49 @@ pub trait Backend: Send + Sync {
         mode: OpenMode,
         resources: ResourcePolicy,
     ) -> Result<Box<dyn Database>>;
+}
+
+pub mod pgn;
+
+pub mod projection;
+/// FEN cannot always express the variant (e.g. no castling rights). The
+/// explicit Chess960 flag is authoritative in that case.
+pub fn fen_with_variant(fen: &str, chess960: bool) -> Result<Board> {
+    use gigachess::{Board96Fields, Color, Role};
+    let b = gigachess::fen::parse_fen(fen).map_err(|e| Error::Invalid(e.to_string()))?;
+    if b.is_chess960() == chess960 {
+        b.to_board96().map_err(|e| Error::Invalid(e.to_string()))?;
+        return Ok(b);
+    }
+    if !chess960 {
+        return Err(Error::Invalid("FEN variant mismatch".into()));
+    }
+    let roles = [
+        Role::Pawn,
+        Role::Knight,
+        Role::Bishop,
+        Role::Rook,
+        Role::Queen,
+        Role::King,
+    ];
+    let rights = b.castling_rights();
+    Board::from_board96_fields(Board96Fields {
+        roles: roles.map(|r| b.piece_bb(Color::Black, r) | b.piece_bb(Color::White, r)),
+        colors: [b.occ_color(Color::Black), b.occ_color(Color::White)],
+        kings: [b.king_square(Color::Black).0, b.king_square(Color::White).0],
+        castling_rooks: std::array::from_fn(|i| {
+            if rights & (1 << i) != 0 {
+                b.castling_rook_square(i as u8).0
+            } else {
+                0
+            }
+        }),
+        turn: b.turn(),
+        rights,
+        ep: b.en_passant().map_or(gigachess::types::NO_EP, |s| s.0),
+        halfmove: b.halfmove_clock(),
+        fullmove: b.fullmove_number(),
+        chess960,
+    })
+    .map_err(|e| Error::Invalid(e.to_string()))
 }

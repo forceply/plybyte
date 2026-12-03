@@ -199,6 +199,7 @@ fn descending<T: Ord>(v: Option<T>) -> (bool, Option<std::cmp::Reverse<T>>) {
     (v.is_none(), v.map(std::cmp::Reverse))
 }
 pub fn query(games: &[Game], q: &Query, cancel: &Cancel) -> Result<Vec<Row>> {
+    cancel.check()?;
     if let Some(p) = &q.position {
         Matcher::new(&p.position)?;
     }
@@ -453,3 +454,9 @@ mod tests {
 pub mod lifecycle;
 
 pub mod memory;
+
+pub mod canonical;
+
+pub mod suite;
+
+pub mod fixtures;
