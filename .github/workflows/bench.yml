@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tier: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.tier) || github.event_name == 'schedule' && '["standard","rich","extreme"]' || '["smoke"]') }}
+        tier: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.tier) || github.event_name == 'schedule' && '["standard","rich","extreme"]' || '["smoke","rich"]') }}
     env:
       TIER: ${{ matrix.tier }}
     steps:
@@ -48,8 +48,16 @@ jobs:
             cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example native_check
             python3 scripts/check-native-mainlines.py target/release/examples/native_check "$TIER" "$RUNNER_TEMP/plybyte-corpus/native" results/native-mainlines.json
           fi
-      - name: Generate canonical benchmark input (smoke)
+      - name: Qualify annotated native compatibility projection
         if: matrix.tier == 'smoke'
+        run: |
+          cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example native_annotated_check
+          for ext in cbh 2cbh; do
+            target/release/examples/native_annotated_check "$RUNNER_TEMP/plybyte-corpus/native/realistic-25000.$ext" 25000 1648722 1710550 > "results/native-annotated-$ext.json"
+          done
+          python3 -c 'import json; a=json.load(open("results/native-annotated-cbh.json")); b=json.load(open("results/native-annotated-2cbh.json")); assert a["normalized_tree_sha256"]==b["normalized_tree_sha256"], (a,b)'
+      - name: Generate canonical benchmark input
+        if: matrix.tier == 'smoke' || matrix.tier == 'rich' || matrix.tier == 'standard'
         run: |
           cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example canonical_prepare
           python3 scripts/prepare-canonical.py target/release/examples/canonical_prepare "$TIER" "$RUNNER_TEMP/plybyte-corpus/native" "$RUNNER_TEMP/plybyte-canonical" > results/canonical-identity.json
@@ -58,6 +66,18 @@ jobs:
         run: |
           cargo +1.88.0 build --release --locked -p plybyte-conformance --example oracle_plan
           python3 scripts/build-workload-plan.py target/release/examples/oracle_plan "$RUNNER_TEMP/plybyte-canonical" results/workload-plan.json
+      - name: Generate memory-bounded oracle plan and cross-check smoke
+        if: matrix.tier == 'smoke' || matrix.tier == 'rich' || matrix.tier == 'standard'
+        run: |
+          cargo +1.88.0 build --release --locked -p plybyte-conformance --example oracle_stream
+          if [ "$TIER" = standard ]; then
+            python3 scripts/build-streaming-plan.py target/release/examples/oracle_stream "$RUNNER_TEMP/plybyte-canonical" results/streaming-workload-plan.json metadata-complex
+          else
+            python3 scripts/build-streaming-plan.py target/release/examples/oracle_stream "$RUNNER_TEMP/plybyte-canonical" results/streaming-workload-plan.json
+          fi
+          if [ "$TIER" = smoke ]; then
+            cmp results/workload-plan.json results/streaming-workload-plan.json
+          fi
       - name: Run registered integrated release comparisons
         if: matrix.tier == 'smoke' && hashFiles('benchmarks/integrated/registrations.json') != ''
         run: |

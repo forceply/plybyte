@@ -224,3 +224,130 @@ pub fn stream_projected_games(
         skipped_non_games: stats.skipped,
     })
 }
+
+/// Annotation-aware normalized native import via CBVault's annotated PGN
+/// exporter and the shared GigaChess PGN reader. This is a compatibility
+/// path, not the direct moves2 performance path or a lossless native codec.
+/// Only annotations expressible by CBVault's PGN export are covered.
+/// Native record IDs remain separate from canonical ordinals.
+pub fn stream_annotated_pgn_projection(
+    path: &Path,
+    cancel: &Cancel,
+    mut visit: impl FnMut(GameId, Game) -> Result<()>,
+) -> Result<NativeStreamReport> {
+    use cbvault::bridge::GameBuf;
+    use cbvault::pgn::PgnOptions;
+    struct Annotated<'a, F> {
+        db: &'a Database,
+        cancel: &'a Cancel,
+        visit: &'a mut F,
+        buf: GameBuf,
+        count: u64,
+        error: Option<Error>,
+    }
+    impl<F: FnMut(GameId, Game) -> Result<()>> GameSink for Annotated<'_, F> {
+        fn cancelled(&self) -> bool {
+            self.error.is_some() || self.cancel.check().is_err()
+        }
+        fn failed(&mut self, id: u32, error: &cbvault::bridge::Error) {
+            if self.error.is_none() {
+                self.error = Some(Error::Corrupt(format!("native record {id}: {error}")));
+            }
+        }
+        fn game(&mut self, g: GameRef<'_>) {
+            if self.cancelled() {
+                return;
+            }
+            let result = (|| -> Result<()> {
+                let text = self
+                    .db
+                    .game_pgn_with_options(
+                        g.id,
+                        &mut self.buf,
+                        true,
+                        PgnOptions { gui_tags: false },
+                    )
+                    .map_err(|e| Error::Corrupt(e.to_string()))?;
+                let mut parsed = None;
+                let count = pgn::read_pgn(text.as_bytes(), self.cancel, |game| {
+                    if parsed.replace(game).is_some() {
+                        return Err(Error::Corrupt(
+                            "multiple PGN games per native record".into(),
+                        ));
+                    }
+                    Ok(())
+                })?;
+                let mut game =
+                    parsed.ok_or_else(|| Error::Corrupt("missing exported PGN game".into()))?;
+                if count != 1
+                    || game
+                        .line
+                        .moves
+                        .iter()
+                        .map(|n| n.word)
+                        .ne(g.moves.iter().copied())
+                {
+                    return Err(Error::Corrupt(
+                        "annotated PGN mainline differs from direct native moves2".into(),
+                    ));
+                }
+                let direct = project_game(&g, GameId(self.count + 1))?;
+                if game
+                    .start
+                    .board()?
+                    .to_board96()
+                    .map_err(|e| Error::Corrupt(e.to_string()))?
+                    != direct
+                        .start
+                        .board()?
+                        .to_board96()
+                        .map_err(|e| Error::Corrupt(e.to_string()))?
+                {
+                    return Err(Error::Corrupt(
+                        "annotated PGN setup differs from direct native setup".into(),
+                    ));
+                }
+                // Direct normalized metadata remains authoritative, while
+                // additional PGN tags and full parsed move tree are retained.
+                let tags = std::mem::take(&mut game.header.tags);
+                game.header = direct.header;
+                game.header.tags = tags;
+                game.start = direct.start;
+                projection::validate_game(&game, self.cancel)?;
+                (self.visit)(GameId(u64::from(g.id)), game)?;
+                self.count += 1;
+                Ok(())
+            })();
+            if let Err(error) = result {
+                self.error = Some(if error == Error::Cancelled {
+                    error
+                } else {
+                    Error::Corrupt(format!("annotated native record {}: {error}", g.id))
+                });
+            }
+        }
+    }
+    cancel.check()?;
+    let db = Database::open(path).map_err(|e| Error::Io(e.to_string()))?;
+    let mut sink = Annotated {
+        db: &db,
+        cancel,
+        visit: &mut visit,
+        buf: GameBuf::new(),
+        count: 0,
+        error: None,
+    };
+    let stats = for_each_game(&db, &mut sink).map_err(|e| Error::Corrupt(e.to_string()))?;
+    if let Some(error) = sink.error {
+        return Err(error);
+    }
+    cancel.check()?;
+    if !stats.complete || stats.failures != 0 || stats.games != sink.count {
+        return Err(Error::Corrupt("incomplete annotated native stream".into()));
+    }
+    Ok(NativeStreamReport {
+        games: stats.games,
+        plies: stats.plies,
+        skipped_non_games: stats.skipped,
+    })
+}
