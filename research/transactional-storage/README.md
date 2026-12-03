@@ -42,3 +42,16 @@ claim follows from killing a process.
 Versions are locked; audit all transitive licenses and target support before
 production adoption. Linux x86_64 is the initial execution target; actual
 Windows/macOS and ARM builds and runtime durability remain unverified.
+
+## Research decision and repeatability
+
+See [DECISION.md](DECISION.md) for the completed mandatory engine screen,
+measured no-go on replacing durable SQLite, cross-agent results and explicit
+qualification gates. Use paired-write.py to reproduce five alternating
+fresh-process/fresh-database comparisons with an identical verified compressed
+PGN fixture. The native SQLite typed-column control is sqlite-native+idx;
+the shared-key baseline remains sqlite-optimized+idx. The new concurrent
+and index_recovery binaries qualify native read-generation consistency and
+atomic game/posting recovery, independently of the single-client trace.
+The transactional-platforms workflow executes engine controls on additional
+native targets; it is not a declaration that those tests already passed.
