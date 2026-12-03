@@ -1,0 +1,29 @@
+name: LMDB Rust registry distribution rehearsal
+on:
+  push:
+    branches: [integration/p0-lmdb-qualification]
+    paths: ["benchmarks/lmdb-qualification/registry_rehearsal.py", ".github/workflows/lmdb-registry.yml"]
+permissions:
+  contents: read
+jobs:
+  external-consumer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: python3 benchmarks/lmdb-qualification/registry_rehearsal.py evidence
+        env:
+          RUSTUP_TOOLCHAIN: 1.97.1
+          CARGO_BUILD_JOBS: 2
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: unpublished-external-consumer
+          path: |
+            evidence/report.json
+            evidence/*.crate
+            evidence/consumer*
+          retention-days: 14
