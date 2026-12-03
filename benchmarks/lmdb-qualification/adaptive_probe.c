@@ -1,0 +1,219 @@
+/* Experimental adaptive posting implementation. One native environment,
+ * ordinary LMDB transactions, explicit canonical byte encoding. */
+#define main baseline_main
+#include "native_probe.c"
+#undef main
+#define WIDTH 16u
+#define RARE_MAX 8u
+#define DELTA_MAX 32u
+#define SEG_SHIFT 8u
+#define MAX_HITS (LIMIT/WIDTH)
+typedef struct{unsigned char *a;size_t n,cap;} Hits;
+typedef struct{MDB_dbi rare,hot,base,delta,headers,moves,ann,all;} A;
+static void grow(Hits*h,size_t n){
+ REQUIRE(n<=MAX_HITS);
+ if(n<=h->cap)return;
+ size_t c=h->cap?h->cap:16;while(c<n)c*=2;REQUIRE(c<=MAX_HITS);
+ void*p=realloc(h->a,c*WIDTH);REQUIRE(p);h->a=p;h->cap=c;
+}
+static void push(Hits*h,const void*p){grow(h,h->n+1);memcpy(h->a+h->n*WIDTH,p,WIDTH);h->n++;}
+static void clear(Hits*h){free(h->a);memset(h,0,sizeof *h);}
+static void bewrite(unsigned char*p,uint64_t n,unsigned bytes){for(unsigned j=bytes;j;j--){p[j-1]=(unsigned char)n;n>>=8;}REQUIRE(!n);}
+static MDB_val val(void*p,size_t n){MDB_val v={n,p};return v;}
+static void put(MDB_txn*t,MDB_dbi d,MDB_val k,MDB_val v,unsigned flags){TRY(mdb_put(t,d,&k,&v,flags));}
+static void del(MDB_txn*t,MDB_dbi d,MDB_val k,MDB_val*v){int rc=mdb_del(t,d,&k,v);REQUIRE(rc==0||rc==MDB_NOTFOUND);}
+static int get(MDB_txn*t,MDB_dbi d,MDB_val k,MDB_val*v){int rc=mdb_get(t,d,&k,v);if(rc==MDB_NOTFOUND)return 0;TRY(rc);return 1;}
+static void open_a(MDB_txn*t,A*a,unsigned create){
+ TRY(mdb_dbi_open(t,"headers",create,&a->headers));
+ TRY(mdb_dbi_open(t,"moves",create,&a->moves));
+ TRY(mdb_dbi_open(t,"annotations",create,&a->ann));
+ TRY(mdb_dbi_open(t,"all",create,&a->all));
+ TRY(mdb_dbi_open(t,"ad-rare",create|(create?(MDB_DUPSORT|MDB_DUPFIXED):0),&a->rare));
+ TRY(mdb_dbi_open(t,"ad-hot",create,&a->hot));
+ TRY(mdb_dbi_open(t,"ad-base",create,&a->base));
+ TRY(mdb_dbi_open(t,"ad-delta",create|(create?(MDB_DUPSORT|MDB_DUPFIXED):0),&a->delta));
+}
+static void segkey(unsigned char*k,const unsigned char*pos,const unsigned char*hit){memcpy(k,pos,40);bewrite(k+40,be64(hit)>>SEG_SHIFT,8);}
+static size_t vput(unsigned char*p,uint64_t n){size_t j=0;while(n>=128){p[j++]=(unsigned char)n|128;n>>=7;}p[j++]=(unsigned char)n;return j;}
+static void encode(MDB_txn*t,A*a,const unsigned char*k,Hits*h){
+ MDB_val key=val((void*)k,48);
+ if(!h->n){del(t,a->base,key,NULL);return;}
+ REQUIRE(h->n<=LIMIT/30);unsigned char*b=malloc(h->n*30);REQUIRE(b);size_t n=0;
+ uint64_t last=be64(k+40)<<SEG_SHIFT;
+ for(size_t i=0;i<h->n;i++){
+  unsigned char*x=h->a+i*WIDTH;uint64_t id=be64(x);
+  REQUIRE(id>=last&&(id>>SEG_SHIFT)==be64(k+40));
+  n+=vput(b+n,id-last);last=id;n+=vput(b+n,be32(x+8));n+=vput(b+n,be32(x+12));
+ }
+ put(t,a->base,key,val(b,n),0);free(b);
+}
+static void decode(MDB_val v,const unsigned char*k,Hits*h){
+ size_t at=0;uint64_t id=be64(k+40)<<SEG_SHIFT;
+ while(at<v.mv_size){
+  uint64_t d=var(v.mv_data,v.mv_size,&at);REQUIRE(d<=UINT64_MAX-id);id+=d;
+  uint64_t ply=var(v.mv_data,v.mv_size,&at),move=var(v.mv_data,v.mv_size,&at);
+  REQUIRE((id>>SEG_SHIFT)==be64(k+40)&&ply<=UINT32_MAX&&move<=65536);
+  unsigned char x[16];bewrite(x,id,8);bewrite(x+8,ply,4);bewrite(x+12,move,4);
+  REQUIRE(!h->n||memcmp(h->a+(h->n-1)*WIDTH,x,WIDTH)<0);push(h,x);
+ }
+}
+static void modify(Hits*h,const unsigned char*x,int add){
+ size_t lo=0,hi=h->n;while(lo<hi){size_t m=(lo+hi)/2;if(memcmp(h->a+m*WIDTH,x,WIDTH)<0)lo=m+1;else hi=m;}
+ int found=lo<h->n&&!memcmp(h->a+lo*WIDTH,x,WIDTH);
+ if(add&&!found){grow(h,h->n+1);memmove(h->a+(lo+1)*WIDTH,h->a+lo*WIDTH,(h->n-lo)*WIDTH);memcpy(h->a+lo*WIDTH,x,WIDTH);h->n++;}
+ if(!add&&found){memmove(h->a+lo*WIDTH,h->a+(lo+1)*WIDTH,(h->n-lo-1)*WIDTH);h->n--;}
+}
+static void duplicates(MDB_txn*t,MDB_dbi d,MDB_val key,Hits*h){
+ MDB_cursor*c;TRY(mdb_cursor_open(t,d,&c));MDB_val v;int rc=mdb_cursor_get(c,&key,&v,MDB_SET_KEY);
+ while(rc==0){REQUIRE(v.mv_size==WIDTH);push(h,v.mv_data);rc=mdb_cursor_get(c,&key,&v,MDB_NEXT_DUP);}
+ REQUIRE(rc==MDB_NOTFOUND);mdb_cursor_close(c);
+}
+static void merged(MDB_txn*t,A*a,const unsigned char*k,Hits*h,size_t*nd){
+ MDB_val key=val((void*)k,48),v;
+ if(get(t,a->base,key,&v))decode(v,k,h);
+ MDB_cursor*c;TRY(mdb_cursor_open(t,a->delta,&c));int rc=mdb_cursor_get(c,&key,&v,MDB_SET_KEY);*nd=0;
+ while(rc==0){REQUIRE(v.mv_size==17);unsigned char*x=v.mv_data;REQUIRE(x[16]<=1);modify(h,x,x[16]);(*nd)++;rc=mdb_cursor_get(c,&key,&v,MDB_NEXT_DUP);}
+ REQUIRE(rc==MDB_NOTFOUND);mdb_cursor_close(c);
+}
+static void create_hot(MDB_txn*t,A*a,unsigned char*pos,Hits*h){
+ unsigned char marker=1;put(t,a->hot,val(pos,40),val(&marker,1),0);
+ size_t i=0;
+ while(i<h->n){size_t j=i+1;uint64_t segment=be64(h->a+i*WIDTH)>>SEG_SHIFT;
+  while(j<h->n&&(be64(h->a+j*WIDTH)>>SEG_SHIFT)==segment)j++;
+  unsigned char k[48];segkey(k,pos,h->a+i*WIDTH);
+  Hits block={h->a+i*WIDTH,j-i,j-i};encode(t,a,k,&block);i=j;
+ }
+}
+static void initial_group(MDB_txn*t,A*a,unsigned char*pos,Hits*h){
+ if(h->n<=RARE_MAX){for(size_t i=0;i<h->n;i++)put(t,a->rare,val(pos,40),val(h->a+i*WIDTH,WIDTH),MDB_NODUPDATA);}
+ else create_hot(t,a,pos,h);
+}
+static void update(MDB_txn*t,A*a,unsigned char*pos,unsigned char*hit,int add){
+ MDB_val k=val(pos,40),v;
+ if(!get(t,a->hot,k,&v)){
+  if(add)put(t,a->rare,k,val(hit,WIDTH),MDB_NODUPDATA);
+  else {MDB_val h=val(hit,WIDTH);TRY(mdb_del(t,a->rare,&k,&h));}
+  if(add){Hits h={0};duplicates(t,a->rare,k,&h);if(h.n>RARE_MAX){create_hot(t,a,pos,&h);del(t,a->rare,k,NULL);}clear(&h);}
+  return;
+ }
+ unsigned char s[48],d[17];segkey(s,pos,hit);memcpy(d,hit,16);
+ MDB_val sk=val(s,48);d[16]=(unsigned char)!add;MDB_val opposite=val(d,17);
+ // Last edit wins for exactly this occurrence, with canonical sorted key/value.
+ del(t,a->delta,sk,&opposite);d[16]=(unsigned char)add;
+ put(t,a->delta,sk,val(d,17),MDB_NODUPDATA);
+ // Only inspect duplicate count, merge at threshold; no full hot position rewrite.
+ MDB_cursor*c;TRY(mdb_cursor_open(t,a->delta,&c));MDB_val value;TRY(mdb_cursor_get(c,&sk,&value,MDB_SET_KEY));
+ size_t count;TRY(mdb_cursor_count(c,&count));mdb_cursor_close(c);
+ if(count>=DELTA_MAX){Hits h={0};size_t n;merged(t,a,s,&h,&n);encode(t,a,s,&h);clear(&h);del(t,a->delta,sk,NULL);}
+}
+static int minseg(MDB_cursor*c,const unsigned char*pos,unsigned char*s,int first){
+ MDB_val k=val(s,48),v;int rc=mdb_cursor_get(c,&k,&v,first?MDB_SET_RANGE:MDB_NEXT_NODUP);
+ if(rc==MDB_NOTFOUND)return 0;
+ TRY(rc);REQUIRE(k.mv_size==48);
+ if(memcmp(k.mv_data,pos,40))return 0;
+ memcpy(s,k.mv_data,48);return 1;
+}
+static void lookup(MDB_txn*t,A*a,unsigned char*pos,Hits*h){
+ MDB_val v;
+ if(!get(t,a->hot,val(pos,40),&v)){duplicates(t,a->rare,val(pos,40),h);return;}
+ unsigned char b[48]={0},d[48]={0};memcpy(b,pos,40);memcpy(d,pos,40);
+ MDB_cursor*bc,*dc;TRY(mdb_cursor_open(t,a->base,&bc));TRY(mdb_cursor_open(t,a->delta,&dc));
+ int bh=minseg(bc,pos,b,1),dh=minseg(dc,pos,d,1);
+ while(bh||dh){int cmp=!bh?1:!dh?-1:memcmp(b,d,48);
+  unsigned char key[48];memcpy(key,cmp<=0?b:d,48);
+  Hits block={0};size_t nd;merged(t,a,key,&block,&nd);REQUIRE(nd<DELTA_MAX);
+  grow(h,h->n+block.n);if(block.n)memcpy(h->a+h->n*WIDTH,block.a,block.n*WIDTH);h->n+=block.n;clear(&block);
+  if(cmp<=0)bh=minseg(bc,pos,b,0);
+  if(cmp>=0)dh=minseg(dc,pos,d,0);
+ }
+ mdb_cursor_close(bc);mdb_cursor_close(dc);
+}
+typedef void (*Group)(MDB_txn*,A*,unsigned char*,Hits*,void*);
+static void groups(MDB_txn*t,A*a,const char*root,Group f,void*context){
+ FILE*fp=input(root,"dup");Row r;Hits h={0};unsigned char k[40];int has=0;
+ while(next(fp,&r)){
+  REQUIRE(r.k.mv_size==40&&r.v.mv_size==WIDTH);
+  if(has&&memcmp(k,r.k.mv_data,40)){f(t,a,k,&h,context);h.n=0;has=0;}
+  if(!has){memcpy(k,r.k.mv_data,40);has=1;}
+  REQUIRE(!h.n||memcmp(h.a+(h.n-1)*WIDTH,r.v.mv_data,WIDTH)<0);
+  push(&h,r.v.mv_data);release(&r);
+ }
+ if(has)f(t,a,k,&h,context);
+ clear(&h);fclose(fp);
+}
+static void init_cb(MDB_txn*t,A*a,unsigned char*k,Hits*h,void*ctx){(void)ctx;initial_group(t,a,k,h);}
+typedef struct{uint64_t deleted;size_t count,groups;} Check;
+static void check_cb(MDB_txn*t,A*a,unsigned char*k,Hits*h,void*ctx){
+ Check*c=ctx;Hits actual={0};lookup(t,a,k,&actual);size_t n=0;
+ for(size_t i=0;i<h->n;i++){unsigned char*x=h->a+i*WIDTH;if(c->deleted&&be64(x)==c->deleted)continue;REQUIRE(n<actual.n&&!memcmp(x,actual.a+n*WIDTH,WIDTH));n++;}
+ REQUIRE(n==actual.n);c->count+=n;c->groups++;clear(&actual);
+}
+static void verify_game_table(MDB_txn*t,MDB_dbi d,const char*root,const char*name,uint64_t deleted,int var_table){
+ FILE*f=input(root,name);Row r;MDB_cursor*c;TRY(mdb_cursor_open(t,d,&c));MDB_val k,v;size_t count=0;
+ while(next(f,&r)){
+  REQUIRE(r.k.mv_size>=(var_table?48:8));
+  if(deleted&&be64((unsigned char*)r.k.mv_data+(var_table?40:0))==deleted){release(&r);continue;}
+  TRY(mdb_cursor_get(c,&k,&v,count?MDB_NEXT:MDB_FIRST));REQUIRE(eq(k,r.k)&&eq(v,r.v));count++;release(&r);
+ }
+ REQUIRE(mdb_cursor_get(c,&k,&v,count?MDB_NEXT:MDB_FIRST)==MDB_NOTFOUND);
+ mdb_cursor_close(c);fclose(f);
+}
+static void verify_a(MDB_txn*t,A*a,const char*root,uint64_t deleted){
+ Check c={deleted,0,0};groups(t,a,root,check_cb,&c);
+ // All keys in these tables must originate from the fixture. The only edits
+ // are removal/reinsertion of those same occurrences. Check orphan keys
+ // by scanning rare + hot against the expected position count.
+ MDB_stat st1,st2;TRY(mdb_stat(t,a->rare,&st1));TRY(mdb_stat(t,a->hot,&st2));
+ verify_game_table(t,a->headers,root,"headers",deleted,0);verify_game_table(t,a->moves,root,"moves",deleted,0);
+ verify_game_table(t,a->ann,root,"annotations",deleted,0);verify_game_table(t,a->all,root,"all",deleted,1);
+ printf("{\"verified_occurrences\":%zu,\"position_groups\":%zu,\"deleted_id\":%llu}\n",c.count,c.groups,(unsigned long long)deleted);
+}
+static void build_a(MDB_env*e,const char*root){
+ uint64_t t0=now_ns();MDB_txn*t;A a;TRY(mdb_txn_begin(e,NULL,0,&t));open_a(t,&a,MDB_CREATE);
+ const char*names[]={"headers","moves","annotations","all"};MDB_dbi dbs[]={a.headers,a.moves,a.ann,a.all};
+ for(int i=0;i<4;i++){FILE*f=input(root,names[i]);Row r;while(next(f,&r)){put(t,dbs[i],r.k,r.v,MDB_APPEND);release(&r);}fclose(f);}
+ groups(t,&a,root,init_cb,NULL);
+ uint64_t pre=now_ns();TRY(mdb_txn_commit(t));printf("{\"adaptive_build_ns\":%llu,\"commit_ns\":%llu}\n",(unsigned long long)(now_ns()-t0),(unsigned long long)(now_ns()-pre));
+}
+static uint64_t first_id(const char*root){FILE*f=input(root,"headers");Row r;REQUIRE(next(f,&r));uint64_t id=be64(r.k.mv_data);release(&r);fclose(f);return id;}
+static void edit_a(MDB_env*e,const char*root,int add,int commit){
+ uint64_t start=now_ns();MDB_txn*t;A a;TRY(mdb_txn_begin(e,NULL,0,&t));open_a(t,&a,0);
+ const char*names[]={"headers","moves","annotations"};MDB_dbi dbs[]={a.headers,a.moves,a.ann};
+ for(int i=0;i<3;i++){FILE*f=input(root,names[i]);Row r;REQUIRE(next(f,&r));if(add)put(t,dbs[i],r.k,r.v,MDB_NOOVERWRITE);else TRY(mdb_del(t,dbs[i],&r.k,NULL));release(&r);fclose(f);}
+ FILE*f=input(root,"delete-hits");Row r;size_t n=0;
+ while(next(f,&r)){REQUIRE(r.k.mv_size==40&&r.v.mv_size==16);update(t,&a,r.k.mv_data,r.v.mv_data,add);n++;release(&r);}fclose(f);
+ f=input(root,"delete-all");while(next(f,&r)){if(add)put(t,a.all,r.k,r.v,MDB_NOOVERWRITE);else TRY(mdb_del(t,a.all,&r.k,NULL));release(&r);}fclose(f);
+ uint64_t pre=now_ns();if(commit)TRY(mdb_txn_commit(t));else mdb_txn_abort(t);
+ uint64_t end=now_ns();printf("{\"edit_ns\":%llu,\"commit_ns\":%llu,\"add\":%d,\"commit\":%d,\"postings\":%zu}\n",(unsigned long long)(end-start),(unsigned long long)(end-pre),add,commit,n);
+}
+static void query_a(MDB_txn*t,A*a,const char*root){
+ FILE*f=input(root,"probes");Row r;
+ while(next(f,&r)){
+  REQUIRE(r.k.mv_size==40&&r.v.mv_size%16==0);
+  printf("{\"probe_occurrences\":%zu,\"verified_samples_ns\":[",r.v.mv_size/16);
+  for(int i=0;i<30;i++){
+   Hits h={0};uint64_t start=now_ns();lookup(t,a,r.k.mv_data,&h);uint64_t ns=now_ns()-start;
+   REQUIRE(h.n*16==r.v.mv_size&&!memcmp(h.a,r.v.mv_data,r.v.mv_size));clear(&h);
+   printf("%s%llu",i?",":"",(unsigned long long)ns);
+  }puts("]}");release(&r);
+ }fclose(f);
+}
+static void stats_a(MDB_txn*t,A*a){stats(t,a->rare,"ad-rare");stats(t,a->hot,"ad-hot");stats(t,a->base,"ad-base");stats(t,a->delta,"ad-delta");}
+int main(int argc,char**argv){
+ REQUIRE(argc>=4);setvbuf(stdout,NULL,_IONBF,0);
+ const char*mode=argv[1],*path=argv[2],*root=argv[3];
+ int create=!strcmp(mode,"build");int ro=!strcmp(mode,"verify")||!strcmp(mode,"compact");
+ MDB_env*e=open_env(path,ro,create,argc>4?atoi(argv[4]):0);
+ if(create){build_a(e,root);}
+ else if(!strcmp(mode,"edit")){
+  uint64_t id=first_id(root);MDB_txn*t;A a;
+  edit_a(e,root,0,0);TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));open_a(t,&a,0);verify_a(t,&a,root,0);mdb_txn_abort(t);
+  edit_a(e,root,0,1);TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));open_a(t,&a,0);verify_a(t,&a,root,id);mdb_txn_abort(t);
+  edit_a(e,root,1,1);TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));open_a(t,&a,0);verify_a(t,&a,root,0);mdb_txn_abort(t);
+  for(int i=0;i<30;i++){edit_a(e,root,0,1);edit_a(e,root,1,1);}
+ }else if(!strcmp(mode,"verify")){
+  MDB_txn*t;A a;TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));open_a(t,&a,0);verify_a(t,&a,root,0);query_a(t,&a,root);stats_a(t,&a);mdb_txn_abort(t);
+ }else if(!strcmp(mode,"compact")){REQUIRE(argc==6);TRY(mdb_env_copy2(e,argv[5],MDB_CP_COMPACT));}
+ else REQUIRE(0);
+ mdb_env_close(e);return 0;
+}

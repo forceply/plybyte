@@ -41,8 +41,11 @@ def build(out):
         assert len(built)==1,built
         path=out/("probe-"+v+(".exe" if os.name=="nt" else ""))
         shutil.copy2(built[0],path)
+        adaptive=list(bdir.rglob("adaptive_probe"+(".exe" if os.name=="nt" else "")))
+        assert len(adaptive)==1
+        shutil.copy2(adaptive[0],out/("adaptive-"+v+(".exe" if os.name=="nt" else "")))
         shutil.copyfile(src/"LICENSE",out/("LICENSE-"+v+".txt"))
-    (out/"provenance.json").write_text(json.dumps({"platform":platform.platform(),"machine":platform.machine(),"versions":VERS,"binaries":{v:sha(exe(out,v)) for v in VERS}},indent=2))
+    (out/"provenance.json").write_text(json.dumps({"platform":platform.platform(),"machine":platform.machine(),"versions":VERS,"binaries":{p.name:sha(p) for p in out.iterdir() if p.name.startswith(("probe-","adaptive-"))}},indent=2))
     shutil.rmtree(scratch)
 def config_name(v,page):return f"{v}-p{page}"
 def produce(binaries,fixture,out):
@@ -134,12 +137,36 @@ def screen(binaries,fixture,out):
                 file.unlink()
     shutil.rmtree(tmp)
     assert any(r.get("verify_compact") for r in report)
+def adaptive_screen(binaries,fixture,out):
+    out.mkdir(parents=True,exist_ok=False);tmp=out/"scratch";tmp.mkdir()
+    report=[]
+    for i in range(3):
+        for v in (["0.9.37","1.0.3"] if i%2==0 else ["1.0.3","0.9.37"]):
+            b=(binaries/("adaptive-"+v+(".exe" if os.name=="nt" else ""))).resolve()
+            if os.name!="nt":b.chmod(0o755)
+            p=tmp/"db.pbtest";compact=tmp/"compact.pbtest"
+            page=0 if v.startswith("0.") else 4096
+            row={"pair":i,"version":v,"page":page,"layout":"adaptive"}
+            row["build"]=run([b,"build",p,fixture,page],timeout=1200)
+            row["verify"]=run([b,"verify",p,fixture,0],timeout=1200)
+            row["original_bytes"]=p.stat().st_size
+            row["edit"]=run([b,"edit",p,fixture,0],timeout=1200)
+            row["verify_restored"]=run([b,"verify",p,fixture,0],timeout=1200)
+            row["postedit_bytes"]=p.stat().st_size
+            row["compact"]=run([b,"compact",p,fixture,0,compact],timeout=1200)
+            row["compacted_bytes"]=compact.stat().st_size
+            row["verify_compact"]=run([b,"verify",compact,fixture,0],timeout=1200)
+            report.append(row);(out/"adaptive.json").write_text(json.dumps(report,indent=2))
+            print(i,v,row["compacted_bytes"],flush=True)
+            for f in tmp.iterdir():f.unlink()
+    shutil.rmtree(tmp)
 def main():
-    p=argparse.ArgumentParser();p.add_argument("mode",choices=["build","produce","consume","return","screen"]);p.add_argument("paths",nargs="+")
+    p=argparse.ArgumentParser();p.add_argument("mode",choices=["build","produce","consume","return","screen","adaptive"]);p.add_argument("paths",nargs="+")
     a=p.parse_args();paths=[pathlib.Path(x).resolve() for x in a.paths]
     if a.mode=="build":build(*paths)
     elif a.mode=="produce":produce(*paths)
     elif a.mode=="consume":consume(*paths)
     elif a.mode=="return":returned(paths[0],paths[1],paths[2],a.paths[3],paths[4])
+    elif a.mode=="adaptive":adaptive_screen(*paths)
     else:screen(*paths)
 if __name__=="__main__":main()

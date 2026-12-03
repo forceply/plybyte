@@ -232,6 +232,35 @@ fn main() -> R<()> {
         rec(&mut list, &k, &packed)?;
         occurrences += hs.len() as u64;
     }
+    let mut del_hits = writer(p, "delete-hits")?;
+    let mut del_all = writer(p, "delete-all")?;
+    let mut removal = Vec::new();
+    Index::visit_game_positions(&games[0], Scope::Mainline, &c, |k, h| {
+        removal.push((k, hit(&h)));
+        Ok(())
+    })?;
+    removal.sort();
+    for (k, h) in removal {
+        rec(&mut del_hits, &k, &h)?;
+    }
+    if test_vars {
+        let mut removal = Vec::new();
+        Index::visit_game_positions(&games[0], Scope::AllVariations, &c, |k, h| {
+            let mut key = k.to_vec();
+            key.extend(hit(&h));
+            for i in h.variation {
+                key.extend(i.to_be_bytes());
+            }
+            removal.push(key);
+            Ok(())
+        })?;
+        removal.sort();
+        for k in removal {
+            rec(&mut del_all, &k, &[1])?;
+        }
+    }
+    del_hits.flush()?;
+    del_all.flush()?;
     let mut changed = games[0].clone();
     changed.header.white.name = Some("Portable edit — Å Ω".into());
     changed
