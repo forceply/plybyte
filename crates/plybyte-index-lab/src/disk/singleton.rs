@@ -52,7 +52,7 @@ pub(super) fn lookup(
     let lower = prefix(3, &wanted.to_be_bytes());
     let mut found = None;
     // First page whose upper fingerprint is >= wanted. Collisions never span pages.
-    read.scan(&lower, &[4], &mut |k, v| {
+    read.scan(&lower, &[4], &mut |k: &[u8], v: &[u8]| {
         cancel.check()?;
         if k.len() != 9 || k[0] != 3 || v.is_empty() || v.len() > MAX_BLOCK {
             return Err(err("bad singleton page"));
@@ -216,15 +216,27 @@ mod tests {
             games.insert(g.header.id, g);
         }
         let source = Mem { id, games };
-        for (bits, partitions) in [(0, 64), (8, 256), (48, 1024), (64, 1)] {
+        for (bits, partitions, external) in [
+            (0, 64, false),
+            (8, 256, false),
+            (48, 1024, false),
+            (64, 1, false),
+            (0, 1, true),
+            (48, 1, true),
+        ] {
             let mut records = Records(BTreeMap::new());
-            let stats = build_disk_hybrid_with_options(
+            let build = if external {
+                build_disk_hybrid_external
+            } else {
+                build_disk_hybrid_with_options
+            };
+            let stats = build(
                 id,
                 source.games.values().cloned(),
                 &std::env::temp_dir(),
                 BuildLimits {
                     max_scratch_bytes: 1024 * 1024,
-                    max_partition_records: 2000,
+                    max_partition_records: if external { 16 } else { 2000 },
                 },
                 DiskBuildOptions {
                     partitions,
@@ -232,13 +244,18 @@ mod tests {
                     singleton_page_entries: 128,
                 },
                 &c,
-                |k, v| {
+                |k: &[u8], v: &[u8]| {
                     assert!(records.0.insert(k.to_vec(), v.to_vec()).is_none());
                     Ok(())
                 },
             )
             .unwrap();
             assert_eq!(stats.singletons, 385);
+            if external {
+                assert_eq!(stats.scratch.merge_partitions, 1);
+                assert!(stats.scratch.merge_passes >= 2);
+                assert_eq!(stats.scratch.peak_sort_records, 16);
+            }
             if bits == 0 {
                 assert_eq!(stats.singleton_pages, 1);
             } else {

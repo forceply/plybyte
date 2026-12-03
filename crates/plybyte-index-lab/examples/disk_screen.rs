@@ -1,3 +1,4 @@
+#![recursion_limit = "256"]
 //! Physical posting-store experiment. LMDB read-only environment and redb logical read-only adapter.
 use heed::{types::Bytes, Database as HDb, EnvFlags, EnvOpenOptions};
 use plybyte_core::*;
@@ -478,13 +479,16 @@ fn run(
         id,
         games: games.into_iter().map(|g| (g.header.id, g)).collect(),
     };
+    let external_merge = std::env::var_os("P3_EXTERNAL_MERGE").is_some();
     let limits = BuildLimits {
         max_scratch_bytes: if src.games.len() > 25000 {
             480 * 1024 * 1024
         } else {
             160 * 1024 * 1024
         },
-        max_partition_records: if src.games.len() > 25000 {
+        max_partition_records: if external_merge {
+            10000
+        } else if src.games.len() > 25000 {
             320000
         } else {
             250000
@@ -527,7 +531,17 @@ fn run(
     };
     let t = Instant::now();
     let build_for = |put_record: &mut RecordWriter<'_>| {
-        if let Some(plan) = &plan {
+        if hybrid && external_merge {
+            build_disk_hybrid_external(
+                id,
+                src.games.values().cloned(),
+                &scratch.0,
+                limits,
+                options,
+                &c,
+                put_record,
+            )
+        } else if let Some(plan) = &plan {
             build_disk_hybrid_discovered(
                 id,
                 src.games.values().cloned(),
@@ -641,7 +655,7 @@ fn run(
         return Err("unknown engine".into());
     };
     Ok(
-        serde_json::json!({"engine":engine,"hybrid":hybrid,"ordered_hot":ordered_hot,"discover_hot":discover_hot,"discovery_ns":discovery_ns,"discovery":plan.as_ref().map(|p|serde_json::json!({"observations":p.observations(),"error_bound":p.error_bound(),"unselected_upper_bound":p.unselected_upper_bound(),"peak_counters":p.peak_counters(),"selected_lower_bounds":p.selected().iter().map(|p|p.lower_bound).collect::<Vec<_>>()})),"streamed_hot_positions":stats.streamed_hot_positions,"streamed_hot_hits":stats.streamed_hot_hits,"peak_hot_buffer_hits":stats.peak_hot_buffer_hits,"sidecar_bytes":stats.sidecar_bytes,"reach_bytes":stats.reach_bytes,"games":src.games.len(),"mainline_plies":mainline_plies,"all_plies":all_plies,"positions":stats.positions,"singletons":stats.singletons,"singleton_pages":stats.singleton_pages,"scratch_raw_bytes":stats.scratch.raw_bytes,"scratch_compressed_blocks":stats.scratch.compressed_blocks,"configured_partitions":stats.scratch.configured_partitions,"buffer_block_bytes":stats.scratch.buffer_block_bytes,"fingerprint_bits":bits,"singleton_page_entries":singleton_page_entries,"blocks":stats.blocks,"logical_kv_bytes":stats.kv_bytes,"scratch_bytes":stats.scratch.scratch_bytes,"max_partition_records":stats.scratch.max_partition_records,"file_bytes":file_bytes,"build_ns":build_ns,"reopen_ns":open_ns,"workloads":metrics["workloads"],"cold_probe":metrics["cold_probe"],"projection_open_ns":metrics["projection_open_ns"],"verify_seal_ns":metrics["verify_seal_ns"],"verified_records":metrics["verified_records"],"notes":"one pinned read txn; warm page, aggregation, deep page; full rows and opening oracle verified; redb logical read-only only; LMDB READ_ONLY data open uses lock file; hybrid persists numeric projection, hot bitmaps/cache; reach persisted; seal verified before timed reads"}),
+        serde_json::json!({"engine":engine,"hybrid":hybrid,"ordered_hot":ordered_hot,"discover_hot":discover_hot,"discovery_ns":discovery_ns,"discovery":plan.as_ref().map(|p|serde_json::json!({"observations":p.observations(),"error_bound":p.error_bound(),"unselected_upper_bound":p.unselected_upper_bound(),"peak_counters":p.peak_counters(),"selected_lower_bounds":p.selected().iter().map(|p|p.lower_bound).collect::<Vec<_>>()})),"streamed_hot_positions":stats.streamed_hot_positions,"streamed_hot_hits":stats.streamed_hot_hits,"peak_hot_buffer_hits":stats.peak_hot_buffer_hits,"sidecar_bytes":stats.sidecar_bytes,"reach_bytes":stats.reach_bytes,"games":src.games.len(),"mainline_plies":mainline_plies,"all_plies":all_plies,"positions":stats.positions,"singletons":stats.singletons,"singleton_pages":stats.singleton_pages,"scratch_raw_bytes":stats.scratch.raw_bytes,"scratch_compressed_blocks":stats.scratch.compressed_blocks,"configured_partitions":stats.scratch.configured_partitions,"buffer_block_bytes":stats.scratch.buffer_block_bytes,"fingerprint_bits":bits,"singleton_page_entries":singleton_page_entries,"blocks":stats.blocks,"logical_kv_bytes":stats.kv_bytes,"scratch_bytes":stats.scratch.scratch_bytes,"external_merge":external_merge,"merge_partitions":stats.scratch.merge_partitions,"merge_runs":stats.scratch.merge_runs,"merge_passes":stats.scratch.merge_passes,"peak_sort_records":stats.scratch.peak_sort_records,"peak_scratch_bytes":stats.scratch.peak_scratch_bytes,"max_partition_records":stats.scratch.max_partition_records,"file_bytes":file_bytes,"build_ns":build_ns,"reopen_ns":open_ns,"workloads":metrics["workloads"],"cold_probe":metrics["cold_probe"],"projection_open_ns":metrics["projection_open_ns"],"verify_seal_ns":metrics["verify_seal_ns"],"verified_records":metrics["verified_records"],"notes":"one pinned read txn; warm page, aggregation, deep page; full rows and opening oracle verified; redb logical read-only only; LMDB READ_ONLY data open uses lock file; hybrid persists numeric projection, hot bitmaps/cache; reach persisted; seal verified before timed reads"}),
     )
 }
 fn main() -> Any<()> {
@@ -1463,4 +1477,154 @@ fn broad_pattern_seek_filter_and_external_cancellation() {
         worker.join().unwrap();
         assert_eq!(source.n.get(), 100);
     });
+}
+
+#[test]
+fn external_merge_unordered_hot_key_preserves_oracle_and_aborts() {
+    let scratch = Scratch::new(&std::env::temp_dir()).unwrap();
+    let c = Cancel::default();
+    let id = SnapshotId {
+        source: [96; 16],
+        generation: 1,
+    };
+    let fixtures = plybyte_conformance::fixtures::semantic_games().unwrap();
+    let games: Vec<_> = (1..=600)
+        .rev()
+        .map(|i| {
+            let mut g = fixtures[i % fixtures.len()].clone();
+            g.header.id = GameId((i * 3) as u64);
+            g
+        })
+        .collect();
+    let options = DiskBuildOptions {
+        partitions: 1,
+        fingerprint_bits: 0,
+        singleton_page_entries: 32,
+    };
+    let limits = BuildLimits {
+        max_scratch_bytes: 8 * 1024 * 1024,
+        max_partition_records: 32,
+    };
+    let db = Database::create(scratch.0.join("merge.redb")).unwrap();
+    let tx = db.begin_write().unwrap();
+    let stats;
+    {
+        let mut tab = tx.open_table(TABLE).unwrap();
+        stats = build_disk_hybrid_external(
+            id,
+            games.iter().cloned(),
+            &scratch.0,
+            limits,
+            options,
+            &c,
+            |k, v| {
+                assert!(tab.insert(k, v).map_err(io)?.is_none());
+                Ok(())
+            },
+        )
+        .unwrap();
+    }
+    tx.commit().unwrap();
+    assert_eq!(stats.scratch.merge_partitions, 1);
+    assert!(stats.scratch.merge_passes >= 2);
+    assert_eq!(stats.scratch.peak_sort_records, 32);
+    assert!(stats.scratch.peak_scratch_bytes <= limits.max_scratch_bytes);
+    assert!(stats.scratch.peak_scratch_bytes > stats.scratch.scratch_bytes);
+    let src = Mem {
+        id,
+        games: games.iter().map(|g| (g.header.id, g.clone())).collect(),
+    };
+    let queries = plybyte_conformance::fixtures::semantic_queries(&fixtures);
+    let expected = queries
+        .iter()
+        .map(|q| plybyte_conformance::query(&games, q, &c).unwrap())
+        .collect::<Vec<_>>();
+    // Full oracle checks; exact and partial queries only, metadata-only uses storage fallback.
+    {
+        let tx = db.begin_read().unwrap();
+        let read = Red(tx.open_table(TABLE).unwrap());
+        let idx = DiskIndex::open_verified(&read, id, &c).unwrap();
+        for (q, rows) in queries.iter().zip(&expected) {
+            if q.position.is_none() {
+                continue;
+            }
+            assert_eq!(&idx.query(&src, q, &c).unwrap(), rows);
+            assert_eq!(
+                idx.aggregate(&src, q, &c).unwrap(),
+                plybyte_conformance::aggregate(rows)
+            );
+            let page = idx
+                .page(
+                    &src,
+                    q,
+                    &PageRequest {
+                        limit: 25,
+                        after: None,
+                        exact_total: true,
+                    },
+                    &c,
+                )
+                .unwrap();
+            assert_eq!(page.rows, rows.iter().take(25).cloned().collect::<Vec<_>>());
+            assert_eq!(page.exact_total, Some(rows.len() as u64));
+        }
+    }
+    // Scratch allowance sufficient for original compressed files, insufficient for merge runs.
+    let small = BuildLimits {
+        max_scratch_bytes: stats.scratch.scratch_bytes,
+        ..limits
+    };
+    let mut manifest = false;
+    let result = build_disk_hybrid_external(
+        id,
+        games.iter().cloned(),
+        &scratch.0,
+        small,
+        options,
+        &c,
+        |k, _| {
+            manifest |= k.starts_with(b"\x00plybyte-p3");
+            Ok(())
+        },
+    );
+    assert!(matches!(result, Err(Error::Invalid(_))));
+    assert!(!manifest);
+    // Cancel after a posting record is emitted by the merge.
+    let cancel = Cancel::default();
+    let mut manifest = false;
+    let mut wrote = false;
+    let tx = db.begin_write().unwrap();
+    {
+        let mut tab = tx
+            .open_table(TableDefinition::<&[u8], &[u8]>::new("failed-merge"))
+            .unwrap();
+        let result = build_disk_hybrid_external(
+            id,
+            games.iter().cloned(),
+            &scratch.0,
+            limits,
+            options,
+            &cancel,
+            |k, v| {
+                manifest |= k.starts_with(b"\x00plybyte-p3");
+                tab.insert(k, v).map_err(io)?;
+                if k[0] == 1 || k[0] == 2 {
+                    wrote = true;
+                    cancel.cancel();
+                }
+                Ok(())
+            },
+        );
+        assert!(matches!(result, Err(Error::Cancelled)));
+        assert!(wrote);
+        assert!(!manifest);
+    }
+    tx.abort().unwrap();
+    let tx = db.begin_read().unwrap();
+    assert!(tx
+        .open_table(TableDefinition::<&[u8], &[u8]>::new("failed-merge"))
+        .is_err());
+    let read = Red(tx.open_table(TABLE).unwrap());
+    DiskIndex::open_verified(&read, id, &c).unwrap();
+    assert_eq!(fs::read_dir(&scratch.0).unwrap().count(), 1);
 }

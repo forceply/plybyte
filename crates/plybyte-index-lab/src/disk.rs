@@ -3,6 +3,7 @@
 use super::*;
 use std::path::Path;
 mod discovery;
+mod external;
 mod hot_stream;
 mod integrity;
 mod pattern;
@@ -133,6 +134,7 @@ pub fn build_disk(
             false,
             Vec::new(),
             None,
+            false,
         ),
         cancel,
         put_record,
@@ -171,7 +173,7 @@ pub fn build_disk_hybrid_with_options(
         games,
         scratch,
         limits,
-        (options, true, Vec::new(), None),
+        (options, true, Vec::new(), None, false),
         cancel,
         put_record,
     )
@@ -217,7 +219,7 @@ pub fn build_disk_hybrid_ordered(
         games,
         scratch,
         limits,
-        (options.disk, true, keys, None),
+        (options.disk, true, keys, None, false),
         cancel,
         put_record,
     )
@@ -247,12 +249,34 @@ pub fn build_disk_hybrid_discovered(
             true,
             plan.keys(),
             Some((plan.game_count(), plan.observations())),
+            false,
         ),
         cancel,
         put_record,
     )
 }
-type BuildConfig = (DiskBuildOptions, bool, Vec<Key>, Option<(u64, u64)>);
+/// Bounded external sorting fallback for oversized partitions. Input may be unordered.
+/// Scratch cap covers original partition files and temporary merge runs simultaneously.
+pub fn build_disk_hybrid_external(
+    id: SnapshotId,
+    games: impl IntoIterator<Item = Game>,
+    scratch: &Path,
+    limits: BuildLimits,
+    options: DiskBuildOptions,
+    cancel: &Cancel,
+    put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
+) -> Result<DiskBuildStats> {
+    build_internal(
+        id,
+        games,
+        scratch,
+        limits,
+        (options, true, Vec::new(), None, true),
+        cancel,
+        put_record,
+    )
+}
+type BuildConfig = (DiskBuildOptions, bool, Vec<Key>, Option<(u64, u64)>, bool);
 fn build_internal(
     id: SnapshotId,
     games: impl IntoIterator<Item = Game>,
@@ -262,7 +286,7 @@ fn build_internal(
     cancel: &Cancel,
     mut put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
 ) -> Result<DiskBuildStats> {
-    let (options, hybrid, hot_starts, expected) = config;
+    let (options, hybrid, hot_starts, expected, external_merge) = config;
     let bits = options.fingerprint_bits;
     if bits > 64 {
         return Err(Error::Invalid("fingerprint width".into()));
@@ -271,6 +295,9 @@ fn build_internal(
         return Err(Error::Invalid("singleton page capacity".into()));
     }
     let mut spill = spill::Spill::with_config(scratch, limits, bits, options.partitions)?;
+    if external_merge {
+        spill.enable_merge();
+    }
     let mut ids = BTreeSet::new();
     let mut meta = hybrid.then(metadata::Metadata::default);
     let mut projection = Vec::new();
@@ -363,6 +390,20 @@ fn build_internal(
         drop(projection);
     }
     for part in 0..spill.partitions() {
+        if spill.oversized(part) {
+            let mut output = external::Output::new(
+                options.singleton_page_entries,
+                bits,
+                meta.as_ref()
+                    .ok_or_else(|| err("external metadata missing"))?,
+                cancel,
+                &mut write,
+                &mut stats,
+            );
+            spill.merge(part, cancel, |key, hit| output.push(key, hit))?;
+            output.finish()?;
+            continue;
+        }
         let mut singletons = Vec::new();
         for (key, mut hits) in spill.read(part, cancel)? {
             cancel.check()?;
@@ -431,6 +472,7 @@ fn build_internal(
             &mut write,
         )?;
     }
+    stats.scratch = spill.stats();
     let mut manifest = VERSION.to_vec();
     manifest.extend(id.source);
     manifest.extend(id.generation.to_le_bytes());

@@ -25,6 +25,11 @@ pub struct SpillStats {
     pub compressed_blocks: u64,
     pub configured_partitions: usize,
     pub buffer_block_bytes: usize,
+    pub merge_partitions: u64,
+    pub merge_runs: u64,
+    pub merge_passes: u64,
+    pub peak_scratch_bytes: u64,
+    pub peak_sort_records: usize,
 }
 fn io(e: std::io::Error) -> Error {
     Error::Io(e.to_string())
@@ -49,6 +54,7 @@ pub(super) struct Spill {
     block_bytes: usize,
     partition_bits: u32,
     root: Scratch,
+    allow_overflow: bool,
 }
 fn flush(
     part: &mut Partition,
@@ -135,7 +141,16 @@ impl Spill {
             block_bytes,
             partition_bits: partitions.trailing_zeros(),
             root: Scratch(path),
+            allow_overflow: false,
         })
+    }
+    #[cfg(feature = "persistent")]
+    pub fn enable_merge(&mut self) {
+        self.allow_overflow = true;
+    }
+    #[cfg(feature = "persistent")]
+    pub fn oversized(&self, i: usize) -> bool {
+        self.parts[i].count > self.limits.max_partition_records
     }
     pub fn partitions(&self) -> usize {
         self.parts.len()
@@ -158,7 +173,7 @@ impl Spill {
         } else {
             (aligned >> (64 - self.partition_bits)) as usize
         };
-        if self.parts[i].count >= self.limits.max_partition_records {
+        if !self.allow_overflow && self.parts[i].count >= self.limits.max_partition_records {
             return Err(Error::Invalid(
                 "partition observation limit exceeded".into(),
             ));
@@ -202,13 +217,30 @@ impl Spill {
         Ok(())
     }
     pub fn stats(&self) -> SpillStats {
-        self.stats
+        let mut stats = self.stats;
+        stats.peak_scratch_bytes = stats.peak_scratch_bytes.max(stats.scratch_bytes);
+        stats
     }
     pub fn read(&self, i: usize, cancel: &Cancel) -> Result<BTreeMap<Key, Vec<Hit>>> {
         let mut groups = BTreeMap::<Key, Vec<Hit>>::new();
+        self.visit(i, cancel, |key, hit| {
+            groups.entry(key).or_default().push(hit);
+            Ok(())
+        })?;
+        if self.parts[i].count != 0 {
+            fs::remove_file(self.path(i)).map_err(io)?;
+        }
+        Ok(groups)
+    }
+    fn visit(
+        &self,
+        i: usize,
+        cancel: &Cancel,
+        mut visit: impl FnMut(Key, Hit) -> Result<()>,
+    ) -> Result<()> {
         let count = self.parts[i].count;
         if count == 0 {
-            return Ok(groups);
+            return Ok(());
         }
         let path = self.path(i);
         let mut f = BufReader::with_capacity(BLOCK, File::open(&path).map_err(io)?);
@@ -270,12 +302,15 @@ impl Spill {
                 } else {
                     Some(u16::try_from(m - 1).map_err(|_| Error::Corrupt("scratch move".into()))?)
                 };
-                groups.entry(key).or_default().push(Hit {
-                    game,
-                    ply,
-                    variation,
-                    next,
-                });
+                visit(
+                    key,
+                    Hit {
+                        game,
+                        ply,
+                        variation,
+                        next,
+                    },
+                )?;
                 seen += 1;
             }
         }
@@ -283,8 +318,9 @@ impl Spill {
         if f.read(&mut extra).map_err(io)? != 0 {
             return Err(Error::Corrupt("trailing scratch bytes".into()));
         }
-        drop(f);
-        fs::remove_file(path).map_err(io)?;
-        Ok(groups)
+        Ok(())
     }
 }
+
+#[cfg(feature = "persistent")]
+mod external;

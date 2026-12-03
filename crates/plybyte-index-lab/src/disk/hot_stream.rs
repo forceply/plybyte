@@ -3,11 +3,11 @@ use super::*;
 pub(super) const MAX_KEYS: usize = 32;
 const MAX_BUFFER_HITS: usize = 16384;
 #[derive(Default)]
-struct State {
-    hits: Vec<Hit>,
+pub(super) struct State {
+    pub(super) hits: Vec<Hit>,
     last: Option<GameId>,
     games: usize,
-    observations: u64,
+    pub(super) observations: u64,
     blocks: u64,
     accumulator: sidecar::HotAccumulator,
 }
@@ -24,7 +24,7 @@ impl State {
         self.blocks += 1;
         Ok(())
     }
-    fn push(
+    pub(super) fn push(
         &mut self,
         key: &Key,
         hit: Hit,
@@ -48,11 +48,12 @@ impl State {
         self.hits.push(hit);
         Ok(())
     }
-    fn finish(
+    pub(super) fn finish(
         mut self,
         key: &Key,
         write: &mut impl FnMut(&[u8], &[u8]) -> Result<()>,
         stats: &mut DiskBuildStats,
+        selected_hot: bool,
     ) -> Result<()> {
         if self.observations == 0 {
             return Ok(());
@@ -82,8 +83,10 @@ impl State {
             }
         }
         stats.positions += 1;
-        stats.streamed_hot_positions += 1;
-        stats.streamed_hot_hits += self.observations;
+        if selected_hot {
+            stats.streamed_hot_positions += 1;
+            stats.streamed_hot_hits += self.observations;
+        }
         stats.blocks += self.blocks;
         Ok(())
     }
@@ -130,7 +133,7 @@ impl HotStreams {
     ) -> Result<()> {
         for (k, state) in self.0 {
             c.check()?;
-            state.finish(&k, write, stats)?;
+            state.finish(&k, write, stats, true)?;
         }
         Ok(())
     }
