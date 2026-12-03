@@ -43,6 +43,22 @@ fn main() -> R<()> {
         .to_str()
         .ok_or("invalid count")?
         .parse()?;
+    let subset = a
+        .next()
+        .map(|v| v.into_string().map_err(|_| "invalid case names"))
+        .transpose()?;
+    if a.next().is_some() {
+        return Err("unexpected oracle argument".into());
+    }
+    let mut requested = subset
+        .as_deref()
+        .map(|v| v.split(',').collect::<std::collections::BTreeSet<_>>());
+    if requested
+        .as_ref()
+        .is_some_and(|s| s.is_empty() || s.contains(""))
+    {
+        return Err("empty oracle case selection".into());
+    }
     if count == 0 {
         return Err("empty corpus".into());
     }
@@ -77,6 +93,11 @@ fn main() -> R<()> {
     drop(refs);
     drop(sampled);
     for (id, q) in cases {
+        if let Some(wanted) = requested.as_mut() {
+            if !wanted.remove(id) {
+                continue;
+            }
+        }
         emit(
             &mut out,
             &json!({"event":"begin","id":id,"kind":"query","query":q,"page_sizes":[50,200]}),
@@ -106,6 +127,9 @@ fn main() -> R<()> {
             &mut out,
             &json!({"event":"end","exact_total":total,"opening":opening}),
         )?;
+    }
+    if requested.is_some_and(|s| !s.is_empty()) {
+        return Err("requested oracle case absent".into());
     }
     out.flush()?;
     Ok(())

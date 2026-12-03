@@ -69,7 +69,10 @@ def consume(lines,scratch):
     finally:
         if db is not None:db.close()
 def main():
-    exe,corpus_dir,dest=sys.argv[1:]
+    if len(sys.argv) not in (4,5):raise SystemExit("usage: build-streaming-plan.py EXE CORPUS_DIR DEST [comma-separated-query-cases]")
+    exe,corpus_dir,dest=sys.argv[1:4]
+    selected=sys.argv[4].split(",") if len(sys.argv)==5 else None
+    if selected is not None and (not all(selected) or len(set(selected))!=len(selected)):raise SystemExit("invalid case subset")
     root=pathlib.Path(corpus_dir);identity=json.loads((root/"identity.json").read_text())
     source=root/"games.jsonl";count=identity["record_count"]
     if file_sha(source)!=identity["canonical_sha256"]:raise SystemExit("canonical hash mismatch")
@@ -77,12 +80,14 @@ def main():
     if shutil.disk_usage(root).free<max(256*1024**2,count*2048):
         raise SystemExit("insufficient scratch for external oracle sort")
     with tempfile.TemporaryDirectory(dir=root,prefix="oracle-sort-") as tmp:
-        with subprocess.Popen([exe,str(source),str(count)],stdout=subprocess.PIPE,text=True,encoding="utf-8") as proc:
+        with subprocess.Popen([exe,str(source),str(count)]+([",".join(selected)] if selected is not None else []),stdout=subprocess.PIPE,text=True,encoding="utf-8") as proc:
             try:cases=consume(proc.stdout,pathlib.Path(tmp)/"rows.sqlite")
             except BaseException:
                 proc.kill();raise
             if proc.wait():raise SystemExit("streaming oracle failed")
-    if len(cases)<15 or len({c["id"] for c in cases})!=len(cases):raise SystemExit("incomplete or duplicate workload plan")
+    found={c["id"] for c in cases}
+    if len(found)!=len(cases) or (selected is None and len(cases)<15):raise SystemExit("incomplete or duplicate workload plan")
+    if selected is not None and found!=set(selected)|{"header-random","game-random"}:raise SystemExit("selected workload plan differs")
     plan={"version":1,"contract_version":1,"seed":20261203,"canonical_sha256":identity["canonical_sha256"],
           "projection":identity["projection"],"record_count":count,"cases":cases}
     # Match the in-memory generator's key ordering so the plan SHA is stable.
