@@ -10,7 +10,7 @@ publish = false
 [features]
 default = []
 experiments = ["dep:roaring"]
-persistent = ["experiments", "dep:redb", "dep:heed"]
+persistent = ["experiments", "dep:redb", "dep:heed", "dep:sha2"]
 
 [dependencies]
 gigachess.workspace = true
@@ -19,6 +19,8 @@ serde_json.workspace = true
 roaring = { version = "=0.10.12", optional = true }
 redb = { version = "=2.6.4", optional = true }
 heed = { version = "=0.22.1", default-features = false, optional = true }
+
+sha2 = { version = "=0.10.9", optional = true }
 
 [dev-dependencies]
 sha2 = "=0.10.9"

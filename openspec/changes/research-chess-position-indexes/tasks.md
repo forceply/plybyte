@@ -12,12 +12,16 @@
 - [x] Implement persistent sparse/blocked posting codec and actual redb/LMDB adapters.
 - [x] Persist numeric projections and hot bitmaps/aggregates; real annotated 25k physical comparison.
 - [x] Exercise abort and actual pre-commit process termination on both engines.
-- [ ] Qualify persistent integrity, disk-full and atomic publication, and Tantivy comparison.
+- [x] Implement full-record integrity seal and verified open.
+- [x] Test LMDB map capacity failure and preservation of old sealed data.
+- [ ] Qualify OS disk-full, power loss, atomic publication and Tantivy comparison.
 - [x] Bounded ID-sorted exact first-page/deep pagination.
 - [x] Implement material/pawn pattern API and conservative reachability pruning with exact replay.
 - [x] Screen integrated hybrid and capped scratch partition construction.
 - [x] Stream partition groups directly to persistent output.
-- [ ] Qualify broad pattern workloads, bounded other sorts and recursive spill/merge.
+- [x] Persist reachability summaries and implement bounded ranked pagination.
+- [x] Qualify annotated 100k prefix with full seal verification.
+- [ ] Qualify broad pattern workloads and recursive spill/merge at full scale.
 - [x] Implement in-memory generation deltas, tombstones, compaction and update conformance.
 - [ ] Integrate durable cross-store transactional publication and fault tests with P1.
 - [x] Screen in-memory update, concurrent read throughput and mid-flight cancellation.

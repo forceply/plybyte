@@ -1,55 +1,22 @@
 //! Physical posting-store experiment. LMDB read-only environment and redb logical read-only adapter.
-use heed::{types::Bytes, Database as HDb, EnvFlags, EnvOpenOptions, RoTxn};
+use heed::{types::Bytes, Database as HDb, EnvFlags, EnvOpenOptions};
 use plybyte_core::*;
 use plybyte_index_lab::{disk::*, BuildLimits, Source};
-use redb::{Database, ReadOnlyTable, TableDefinition};
+use redb::Database;
+#[cfg(test)]
+use redb::TableDefinition;
 use std::{
     collections::BTreeMap,
     fs,
     io::BufReader,
-    ops::Bound,
     path::{Path, PathBuf},
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
 type RecordWriter<'a> = dyn FnMut(&[u8], &[u8]) -> Result<()> + 'a;
 type Any<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-const TABLE: TableDefinition<&[u8], &[u8]> = TableDefinition::new("p3");
+use plybyte_index_lab::disk_readers::{Lmdb, Red, TABLE};
 fn io(e: impl std::fmt::Display) -> Error {
     Error::Io(e.to_string())
-}
-struct Red(ReadOnlyTable<&'static [u8], &'static [u8]>);
-impl DiskRead for Red {
-    fn get(&self, k: &[u8]) -> Result<Option<Vec<u8>>> {
-        Ok(self.0.get(k).map_err(io)?.map(|v| v.value().to_vec()))
-    }
-    fn scan(&self, a: &[u8], b: &[u8], visit: &mut RecordVisitor<'_>) -> Result<()> {
-        for r in self.0.range(a..b).map_err(io)? {
-            let (k, v) = r.map_err(io)?;
-            if !visit(k.value(), v.value())? {
-                break;
-            }
-        }
-        Ok(())
-    }
-}
-struct Lmdb<'a> {
-    table: HDb<Bytes, Bytes>,
-    tx: &'a RoTxn<'a>,
-}
-impl DiskRead for Lmdb<'_> {
-    fn get(&self, k: &[u8]) -> Result<Option<Vec<u8>>> {
-        Ok(self.table.get(self.tx, k).map_err(io)?.map(<[u8]>::to_vec))
-    }
-    fn scan(&self, a: &[u8], b: &[u8], visit: &mut RecordVisitor<'_>) -> Result<()> {
-        let range = (Bound::Included(a), Bound::Excluded(b));
-        for r in self.table.range(self.tx, &range).map_err(io)? {
-            let (k, v) = r.map_err(io)?;
-            if !visit(k, v)? {
-                break;
-            }
-        }
-        Ok(())
-    }
 }
 struct Scratch(PathBuf);
 impl Scratch {
@@ -107,6 +74,9 @@ fn verify(
     let start = Instant::now();
     let idx = DiskIndex::open(read, src.id, &c)?;
     let projection_open_ns = start.elapsed().as_nanos() as u64;
+    let start = Instant::now();
+    let seal = idx.verify_seal(&c)?;
+    let verify_seal_ns = start.elapsed().as_nanos() as u64;
     let mut metrics = vec![];
     for (q, rows) in queries.iter().zip(expected) {
         assert_eq!(idx.query(src, q, &c)?, *rows);
@@ -121,6 +91,29 @@ fn verify(
         assert_eq!(p.rows, rows.iter().take(25).cloned().collect::<Vec<_>>());
         assert_eq!(p.exact_total, Some(rows.len() as u64));
         assert_eq!(p.next.is_some(), rows.len() > 25);
+        if src.games.len() <= 1000 {
+            let mut after = None;
+            let mut all = vec![];
+            loop {
+                let page = idx.page(
+                    src,
+                    q,
+                    &PageRequest {
+                        limit: 17,
+                        after,
+                        exact_total: true,
+                    },
+                    &c,
+                )?;
+                assert_eq!(page.exact_total, Some(rows.len() as u64));
+                all.extend(page.rows);
+                after = page.next;
+                if after.is_none() {
+                    break;
+                }
+            }
+            assert_eq!(&all, rows);
+        }
         let deep = if rows.len() > 100 {
             let first = idx.page(
                 src,
@@ -150,7 +143,27 @@ fn verify(
         } else {
             None
         };
-        metrics.push(serde_json::json!({"count":rows.len(),"page_ns":samples(&p,||idx.page(src,q,&req,&c))?,"aggregate_ns":samples(&stats,||idx.aggregate(src,q,&c))?,"deep_ns":deep}));
+        let candidates = if let Some(PositionQuery {
+            position: Position::Partial { masks, turn },
+            ..
+        }) = &q.position
+        {
+            Some(
+                idx.pattern_candidates(
+                    src,
+                    &plybyte_index_lab::Pattern {
+                        masks: masks.clone(),
+                        turn: *turn,
+                        ..Default::default()
+                    },
+                    &c,
+                )?
+                .len(),
+            )
+        } else {
+            None
+        };
+        metrics.push(serde_json::json!({"count":rows.len(),"candidates":candidates,"page_ns":samples(&p,||idx.page(src,q,&req,&c))?,"aggregate_ns":samples(&stats,||idx.aggregate(src,q,&c))?,"deep_ns":deep}));
     }
     let mut stale = src.id;
     stale.generation += 1;
@@ -158,7 +171,9 @@ fn verify(
         DiskIndex::open(read, stale, &c),
         Err(Error::Conflict)
     ));
-    Ok(serde_json::json!({"workloads":metrics,"projection_open_ns":projection_open_ns}))
+    Ok(
+        serde_json::json!({"workloads":metrics,"projection_open_ns":projection_open_ns,"verify_seal_ns":verify_seal_ns,"verified_records":seal.records}),
+    )
 }
 fn run(
     games: Vec<Game>,
@@ -231,6 +246,68 @@ fn run(
             }
         }
     }
+    if hybrid {
+        // Selective partial query: same piece placement, regardless of castling/EP/turn.
+        let mut masks = vec![];
+        for (color, c) in [gigachess::Color::White, gigachess::Color::Black]
+            .into_iter()
+            .enumerate()
+        {
+            for (role, r) in [
+                gigachess::Role::Pawn,
+                gigachess::Role::Knight,
+                gigachess::Role::Bishop,
+                gigachess::Role::Rook,
+                gigachess::Role::Queen,
+                gigachess::Role::King,
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let bb = b.piece_bb(c, r);
+                masks.push(PieceMask {
+                    color: color as u8,
+                    role: role as u8,
+                    required: bb,
+                    forbidden: !bb,
+                });
+            }
+        }
+        queries.push(Query {
+            filter: Filter::All,
+            position: Some(PositionQuery {
+                position: Position::Partial { masks, turn: None },
+                scope: Scope::AllVariations,
+                occurrences: Occurrences::All,
+            }),
+            sort: Sort::Id,
+        });
+    }
+    if hybrid && games.len() <= 1000 {
+        for sort in [
+            Sort::YearAscending,
+            Sort::YearDescending,
+            Sort::WhiteEloDescending,
+        ] {
+            for position in [
+                Position::Exact(Start::Standard),
+                Position::Partial {
+                    masks: vec![],
+                    turn: Some(0),
+                },
+            ] {
+                queries.push(Query {
+                    filter: Filter::All,
+                    position: Some(PositionQuery {
+                        position,
+                        scope: Scope::AllVariations,
+                        occurrences: Occurrences::All,
+                    }),
+                    sort,
+                });
+            }
+        }
+    }
     let expected = queries
         .iter()
         .map(|q| plybyte_conformance::query(&games, q, &c))
@@ -240,9 +317,36 @@ fn run(
         games: games.into_iter().map(|g| (g.header.id, g)).collect(),
     };
     let limits = BuildLimits {
-        max_scratch_bytes: 160 * 1024 * 1024,
-        max_partition_records: 250000,
+        max_scratch_bytes: if src.games.len() > 25000 {
+            480 * 1024 * 1024
+        } else {
+            160 * 1024 * 1024
+        },
+        max_partition_records: if src.games.len() > 25000 {
+            320000
+        } else {
+            250000
+        },
     };
+    let map_size = 512 * 1024 * 1024;
+    if src.games.len() > 100000 {
+        return Err("scale screen capped at 100000 games".into());
+    }
+    fn plies(line: &Line) -> usize {
+        line.moves.len()
+            + line
+                .moves
+                .iter()
+                .flat_map(|n| &n.alternatives)
+                .map(plies)
+                .sum::<usize>()
+    }
+    let mainline_plies = src
+        .games
+        .values()
+        .map(|g| g.line.moves.len())
+        .sum::<usize>();
+    let all_plies = src.games.values().map(|g| plies(&g.line)).sum::<usize>();
     let t = Instant::now();
     let build_for = |put_record: &mut RecordWriter<'_>| {
         if hybrid {
@@ -295,7 +399,7 @@ fn run(
         // resize or external process access. Drop all handles before reopening.
         let env = unsafe {
             EnvOpenOptions::new()
-                .map_size(512 * 1024 * 1024)
+                .map_size(map_size)
                 .max_dbs(1)
                 .open(&p)?
         };
@@ -323,23 +427,42 @@ fn run(
         return Err("unknown engine".into());
     };
     Ok(
-        serde_json::json!({"engine":engine,"hybrid":hybrid,"sidecar_bytes":stats.sidecar_bytes,"games":src.games.len(),"positions":stats.positions,"singletons":stats.singletons,"blocks":stats.blocks,"logical_kv_bytes":stats.kv_bytes,"scratch_bytes":stats.scratch.scratch_bytes,"max_partition_records":stats.scratch.max_partition_records,"file_bytes":file_bytes,"build_ns":build_ns,"reopen_ns":open_ns,"workloads":metrics["workloads"],"projection_open_ns":metrics["projection_open_ns"],"notes":"one pinned read txn; warm page, aggregation, deep page; full rows and opening oracle verified; redb logical read-only only; LMDB READ_ONLY data open uses lock file; hybrid persists numeric projection, hot bitmaps/cache; reach not persisted"}),
+        serde_json::json!({"engine":engine,"hybrid":hybrid,"sidecar_bytes":stats.sidecar_bytes,"reach_bytes":stats.reach_bytes,"games":src.games.len(),"mainline_plies":mainline_plies,"all_plies":all_plies,"positions":stats.positions,"singletons":stats.singletons,"blocks":stats.blocks,"logical_kv_bytes":stats.kv_bytes,"scratch_bytes":stats.scratch.scratch_bytes,"max_partition_records":stats.scratch.max_partition_records,"file_bytes":file_bytes,"build_ns":build_ns,"reopen_ns":open_ns,"workloads":metrics["workloads"],"projection_open_ns":metrics["projection_open_ns"],"verify_seal_ns":metrics["verify_seal_ns"],"verified_records":metrics["verified_records"],"notes":"one pinned read txn; warm page, aggregation, deep page; full rows and opening oracle verified; redb logical read-only only; LMDB READ_ONLY data open uses lock file; hybrid persists numeric projection, hot bitmaps/cache; reach persisted; seal verified before timed reads"}),
     )
 }
 fn main() -> Any<()> {
     let mut a = std::env::args().skip(1);
     let engine = a.next().ok_or("engine")?;
     let root = PathBuf::from(a.next().ok_or("scratch dir")?);
-    let hybrid = a.any(|v| v == "--hybrid");
+    let args = a.collect::<Vec<_>>();
+    let hybrid = args.iter().any(|v| v == "--hybrid");
+    let limit = args
+        .iter()
+        .find_map(|v| v.strip_prefix("--limit="))
+        .map(str::parse::<usize>)
+        .transpose()?;
+    if limit.is_some_and(|n| n == 0 || n > 100000) {
+        return Err("invalid prefix limit".into());
+    }
     let mut games = vec![];
-    plybyte_core::pgn::read_pgn(
-        BufReader::new(std::io::stdin().lock()),
-        &Cancel::default(),
-        |g| {
-            games.push(g);
-            Ok(())
-        },
-    )?;
+    let mut input = BufReader::new(std::io::stdin().lock());
+    let result = plybyte_core::pgn::read_pgn(&mut input, &Cancel::default(), |g| {
+        games.push(g);
+        if limit == Some(games.len()) {
+            return Err(Error::Unsupported("prefix complete"));
+        }
+        Ok(())
+    });
+    match result {
+        Err(Error::Unsupported("prefix complete")) => {
+            std::io::copy(&mut input, &mut std::io::sink())?;
+        }
+        Err(e) => return Err(e.into()),
+        Ok(_) => {}
+    }
+    if limit.is_some_and(|n| games.len() != n) {
+        return Err("short prefix".into());
+    }
     println!(
         "{}",
         serde_json::to_string_pretty(&run(games, &root, &engine, 64, hybrid)?)?
@@ -518,6 +641,8 @@ fn physical_blocks_and_deep_cursors_match_oracle() {
         .map(|id| {
             let mut g = base.clone();
             g.header.id = GameId(id * 3);
+            g.header.date.year = (id % 7 != 0).then_some(1990 + (id % 30) as u16);
+            g.header.white_elo = (id % 5 != 0).then_some(1800 + (id % 500) as u16);
             if id % 3 == 0 {
                 g.header.result = GameResult::Draw;
             }
@@ -704,4 +829,82 @@ fn process_kill_before_commit_preserves_old_index() {
             env.prepare_for_closing().wait();
         }
     }
+}
+
+#[test]
+fn lmdb_map_full_preserves_committed_sealed_index() {
+    let scratch = Scratch::new(&std::env::temp_dir()).unwrap();
+    let c = Cancel::default();
+    let id = SnapshotId {
+        source: [53; 16],
+        generation: 1,
+    };
+    let games = plybyte_conformance::fixtures::semantic_games().unwrap();
+    let limits = BuildLimits {
+        max_scratch_bytes: 1024 * 1024,
+        max_partition_records: 10000,
+    };
+    let p = scratch.0.join("capacity");
+    fs::create_dir(&p).unwrap();
+    // SAFETY: private fresh test directory, no concurrent or external mutations.
+    let env = unsafe {
+        EnvOpenOptions::new()
+            .map_size(1024 * 1024)
+            .max_dbs(2)
+            .open(&p)
+            .unwrap()
+    };
+    let mut tx = env.write_txn().unwrap();
+    let table: HDb<Bytes, Bytes> = env.create_database(&mut tx, Some("old")).unwrap();
+    build_disk_hybrid(id, games.iter().cloned(), &scratch.0, limits, &c, |k, v| {
+        table.put(&mut tx, k, v).map_err(io)
+    })
+    .unwrap();
+    tx.commit().unwrap();
+    let mut tx = env.write_txn().unwrap();
+    let table_new: HDb<Bytes, Bytes> = env.create_database(&mut tx, Some("new")).unwrap();
+    let data = vec![7u8; 2 * 1024 * 1024];
+    assert!(matches!(
+        table_new.put(&mut tx, b"capacity-probe", &data),
+        Err(heed::Error::Mdb(heed::MdbError::MapFull))
+    ));
+    tx.abort();
+    env.prepare_for_closing().wait();
+    // SAFETY: same exclusively owned immutable directory, prior environment closed.
+    let env = unsafe {
+        EnvOpenOptions::new()
+            .max_dbs(2)
+            .flags(EnvFlags::READ_ONLY)
+            .open(&p)
+            .unwrap()
+    };
+    let tx = env.read_txn().unwrap();
+    assert!(env
+        .open_database::<Bytes, Bytes>(&tx, Some("new"))
+        .unwrap()
+        .is_none());
+    let read = Lmdb {
+        table: env.open_database(&tx, Some("old")).unwrap().unwrap(),
+        tx: &tx,
+    };
+    let idx = DiskIndex::open_verified(&read, id, &c).unwrap();
+    let src = Mem {
+        id,
+        games: games.iter().map(|g| (g.header.id, g.clone())).collect(),
+    };
+    let q = Query {
+        filter: Filter::All,
+        position: Some(PositionQuery {
+            position: Position::Exact(Start::Standard),
+            scope: Scope::AllVariations,
+            occurrences: Occurrences::All,
+        }),
+        sort: Sort::Id,
+    };
+    assert_eq!(
+        idx.query(&src, &q, &c).unwrap(),
+        plybyte_conformance::query(&games, &q, &c).unwrap()
+    );
+    drop(tx);
+    env.prepare_for_closing().wait();
 }

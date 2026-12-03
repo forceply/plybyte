@@ -33,7 +33,7 @@ impl Pattern {
         }
         Ok(())
     }
-    fn matches(&self, key: &Key) -> bool {
+    pub(super) fn matches(&self, key: &Key) -> bool {
         if self.turn.is_some_and(|t| t != key.0[32]) {
             return false;
         }
@@ -81,7 +81,40 @@ impl Reach {
             self.max[i] = self.max[i].max(n);
         }
     }
-    fn possible(&self, p: &Pattern) -> bool {
+    #[cfg(feature = "persistent")]
+    pub(super) fn encode(&self) -> [u8; 217] {
+        let mut out = [0; 217];
+        for (i, v) in self.ever.iter().chain(self.always.iter()).enumerate() {
+            out[i * 8..i * 8 + 8].copy_from_slice(&v.to_le_bytes());
+        }
+        out[192..204].copy_from_slice(&self.min);
+        out[204..216].copy_from_slice(&self.max);
+        out[216] = self.turns;
+        out
+    }
+    #[cfg(feature = "persistent")]
+    pub(super) fn decode(b: &[u8]) -> Result<Self> {
+        if b.len() != 217 || b[216] == 0 || b[216] > 3 {
+            return Err(Error::Corrupt("reach record shape".into()));
+        }
+        let mut r = Self::default();
+        for i in 0..12 {
+            r.ever[i] = u64::from_le_bytes(b[i * 8..i * 8 + 8].try_into().unwrap());
+            r.always[i] = u64::from_le_bytes(b[96 + i * 8..104 + i * 8].try_into().unwrap());
+            r.min[i] = b[192 + i];
+            r.max[i] = b[204 + i];
+            if r.always[i] & !r.ever[i] != 0
+                || r.min[i] > r.max[i]
+                || u32::from(r.min[i]) < r.always[i].count_ones()
+                || u32::from(r.max[i]) > r.ever[i].count_ones()
+            {
+                return Err(Error::Corrupt("reach record bounds".into()));
+            }
+        }
+        r.turns = b[216];
+        Ok(r)
+    }
+    pub(super) fn possible(&self, p: &Pattern) -> bool {
         p.turn.is_none_or(|t| self.turns & (1 << t) != 0)
             && p.masks.iter().all(|m| {
                 let i = m.color as usize * 6 + m.role as usize;

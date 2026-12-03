@@ -2,17 +2,22 @@
 //! No transaction manager, mmap, or storage-specific unsafe code here.
 use super::*;
 use std::path::Path;
+mod integrity;
+mod pattern;
+mod rank;
 mod sidecar;
+pub use integrity::SealReport;
 
 const MANIFEST: &[u8] = b"\x00plybyte-p3-v1";
 const BLOCK_GAMES: usize = 128;
 const MAX_BLOCK: usize = 16 * 1024 * 1024;
-const VERSION: &[u8; 8] = b"P3IDX001";
+const VERSION: &[u8; 8] = b"P3IDX002";
 /// One pinned read transaction. Ranges are bytewise ascending, [from,to).
 pub type RecordVisitor<'a> = dyn FnMut(&[u8], &[u8]) -> Result<bool> + 'a;
 pub trait DiskRead {
-    fn get(&self, key: &[u8]) -> Result<Option<Vec<u8>>>;
+    fn get(&self, key: &[u8], max_bytes: usize) -> Result<Option<Vec<u8>>>;
     fn scan(&self, from: &[u8], to: &[u8], visit: &mut RecordVisitor<'_>) -> Result<()>;
+    fn scan_all(&self, visit: &mut RecordVisitor<'_>) -> Result<()>;
 }
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DiskBuildStats {
@@ -21,6 +26,7 @@ pub struct DiskBuildStats {
     pub blocks: u64,
     pub kv_bytes: u64,
     pub sidecar_bytes: u64,
+    pub reach_bytes: u64,
     pub scratch: SpillStats,
 }
 fn prefix(tag: u8, key: &[u8]) -> Vec<u8> {
@@ -127,6 +133,8 @@ fn build_internal(
     let mut ids = BTreeSet::new();
     let mut meta = hybrid.then(metadata::Metadata::default);
     let mut projection = Vec::new();
+    let mut seal = integrity::Seal::default();
+    let mut reach_bytes = 0u64;
     for g in games {
         cancel.check()?;
         if !ids.insert(g.header.id) {
@@ -136,17 +144,32 @@ fn build_internal(
             m.insert(&g.header);
             sidecar::append_projection(&mut projection, &g.header)?;
         }
-        walk(&g, Scope::AllVariations, cancel, |k, h| spill.push(k, h))?;
+        let mut reach = reach::Reach::default();
+        walk(&g, Scope::AllVariations, cancel, |k, h| {
+            if hybrid {
+                reach.observe(&k);
+            }
+            spill.push(k, h)
+        })?;
+        if hybrid {
+            let k = prefix(6, &g.header.id.0.to_be_bytes());
+            let v = reach.encode();
+            put_record(&k, &v)?;
+            seal.add(&k, &v)?;
+            reach_bytes += (k.len() + v.len()) as u64;
+        }
     }
     spill.finish()?;
     let mut stats = DiskBuildStats {
         scratch: spill.stats(),
+        reach_bytes,
         ..DiskBuildStats::default()
     };
-    let mut bytes = 0u64;
+    let mut bytes = reach_bytes;
     let mut write = |k: &[u8], v: &[u8]| -> Result<()> {
         cancel.check()?;
         put_record(k, v)?;
+        seal.add(k, v)?;
         bytes = bytes
             .checked_add((k.len() + v.len()) as u64)
             .ok_or_else(|| Error::Invalid("disk payload overflow".into()))?;
@@ -227,11 +250,11 @@ fn build_internal(
     manifest.push(bits);
     manifest.extend(stats.positions.to_le_bytes());
     manifest.extend(stats.singletons.to_le_bytes());
-    if hybrid {
-        manifest.push(1);
-    }
-    write(MANIFEST, &manifest)?;
-    stats.kv_bytes = bytes;
+    manifest.push(u8::from(hybrid));
+    // The manifest binds the expected record count and digest; itself separately checksummed.
+    seal.append_manifest(&mut manifest);
+    put_record(MANIFEST, &manifest)?;
+    stats.kv_bytes = bytes + (MANIFEST.len() + manifest.len()) as u64;
     cancel.check()?;
     Ok(stats)
 }
@@ -241,6 +264,7 @@ pub struct DiskIndex<'a, R> {
     bits: u8,
     positions: u64,
     metadata: Option<metadata::Metadata>,
+    seal: integrity::Seal,
 }
 enum Entry {
     Missing,
@@ -257,11 +281,12 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
     pub fn open(read: &'a R, expected: SnapshotId, cancel: &Cancel) -> Result<Self> {
         cancel.check()?;
         let v = read
-            .get(MANIFEST)?
+            .get(MANIFEST, 122)?
             .ok_or_else(|| err("missing committed manifest"))?;
-        if !(v.len() == 49 || (v.len() == 50 && v[49] == 1)) || &v[..8] != VERSION || v[32] > 64 {
+        if v.len() != 122 || &v[..8] != VERSION || v[32] > 64 || v[49] > 1 {
             return Err(err("disk manifest version/length"));
         }
+        let seal = integrity::Seal::from_manifest(&v)?;
         let id = SnapshotId {
             source: v[8..24].try_into().unwrap(),
             generation: u64_at(&v, 24)?,
@@ -273,10 +298,10 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
         if u64_at(&v, 41)? > positions {
             return Err(err("invalid singleton count"));
         }
-        let metadata = if v.len() == 50 {
+        let metadata = if v[49] == 1 {
             Some(sidecar::read_projection(
                 &read
-                    .get(sidecar::META)?
+                    .get(sidecar::META, 128 * 1024 * 1024)?
                     .ok_or_else(|| err("missing numeric projection"))?,
                 cancel,
             )?)
@@ -289,7 +314,15 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
             bits: v[32],
             positions,
             metadata,
+            seal,
         })
+    }
+    /// Verify full committed contents before returning a reader. Keep the same
+    /// pinned read transaction alive for every subsequent query.
+    pub fn open_verified(read: &'a R, expected: SnapshotId, cancel: &Cancel) -> Result<Self> {
+        let idx = Self::open(read, expected, cancel)?;
+        idx.verify_seal(cancel)?;
+        Ok(idx)
     }
     fn key(
         &self,
@@ -310,7 +343,7 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
         Ok((Key::of(&start.board()?), pos.clone()))
     }
     fn entry(&self, source: &impl Source, key: &Key, cancel: &Cancel) -> Result<Entry> {
-        if let Some(v) = self.read.get(&prefix(1, &key.0))? {
+        if let Some(v) = self.read.get(&prefix(1, &key.0), MAX_BLOCK + 17)? {
             if v.len() < 17 || v.len() > MAX_BLOCK + 17 {
                 return Err(err("bad posting header"));
             }
@@ -342,7 +375,11 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
             if g.header.id != h.game {
                 return Err(err("source id mismatch"));
             }
-            if key_at(&g, &h, cancel)? == *key {
+            let reconstructed = key_at(&g, &h, cancel)?;
+            if reconstructed.fingerprint(self.bits) != key.fingerprint(self.bits) {
+                return Err(err("sparse fingerprint mismatch"));
+            }
+            if reconstructed == *key {
                 if found.is_some() {
                     return Err(err("duplicate verified singleton"));
                 }
@@ -447,6 +484,9 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
         }
     }
     pub fn query(&self, source: &impl Source, q: &Query, cancel: &Cancel) -> Result<Vec<Row>> {
+        if let Some(p) = pattern::from_query(q) {
+            return self.partial_query(source, q, &p, cancel);
+        }
         let (key, pos) = self.key(source, q, cancel)?;
         let e = self.entry(source, &key, cancel)?;
         let selected = self.selected(&q.filter, cancel)?;
@@ -467,10 +507,21 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
         Ok(rows)
     }
     pub fn aggregate(&self, source: &impl Source, q: &Query, cancel: &Cancel) -> Result<Stats> {
+        if let Some(p) = pattern::from_query(q) {
+            let rows = self.partial_query(source, q, &p, cancel)?;
+            let mut stats = Stats::new();
+            for r in rows {
+                for h in r.hits {
+                    cancel.check()?;
+                    accumulate(&mut stats, h.next, &r.header);
+                }
+            }
+            return Ok(stats);
+        }
         let (key, pos) = self.key(source, q, cancel)?;
         let e = self.entry(source, &key, cancel)?;
         if self.metadata.is_some() && q.filter == Filter::All {
-            if let Some(bytes) = self.read.get(&prefix(5, &key.0))? {
+            if let Some(bytes) = self.read.get(&prefix(5, &key.0), MAX_BLOCK)? {
                 let i = usize::from(pos.scope == Scope::AllVariations) * 2
                     + usize::from(pos.occurrences == Occurrences::All);
                 return sidecar::read_stats(&bytes, i, cancel);
@@ -512,12 +563,18 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
         p: &PageRequest,
         cancel: &Cancel,
     ) -> Result<Page> {
+        if let Some(pattern) = pattern::from_query(q) {
+            return self.partial_page(source, q, &pattern, p, cancel);
+        }
         let (key, pos) = self.key(source, q, cancel)?;
         if p.limit == 0 {
             return Err(Error::Invalid("zero limit".into()));
         }
         if q.sort != Sort::Id {
-            return Err(Error::Unsupported("disk page requires ID order"));
+            let e = self.entry(source, &key, cancel)?;
+            return self.ranked_page(source, q, p, cancel, |visit| {
+                self.visit(&key, &e, &pos, None, cancel, visit)
+            });
         }
         let bind = serde_json::to_vec(q).map_err(|e| Error::Invalid(e.to_string()))?;
         let after = if let Some(c) = &p.after {
@@ -546,7 +603,7 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
             })
         } else if p.exact_total {
             if let Some(selected) = &selected {
-                if let Some(bytes) = self.read.get(&prefix(4, &key.0))? {
+                if let Some(bytes) = self.read.get(&prefix(4, &key.0), MAX_BLOCK)? {
                     Some(sidecar::read_bitmap(&bytes, pos.scope)?.intersection_len(selected))
                 } else {
                     None

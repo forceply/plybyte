@@ -213,3 +213,25 @@ zstd -dc /path/to/realistic-25000.pgn.zst | target/release/examples/disk_screen 
 # omit --hybrid for posting-only controls
 cargo test -p plybyte-index-lab --example disk_screen --features persistent --locked
 ```
+
+## Sealed persistent hybrid v2 and 100k prefix
+
+P3IDX002 adds a full-table integrity seal (SHA-256 per record, order-independent accumulator, record count, manifest checksum), persistent reachability summaries, partial-position queries and bounded ranked windows. Rebuild older experimental indexes. The seal detects accidental data changes, missing and extra records; it is not a signature or an independent semantic replay. Use open_verified on a new immutable generation before serving queries. The source identity remains a trusted integration contract.
+
+Ranked pages scan matching groups and retain at most page size + 1 result rows, plus the current posting/game. They do not provide physical rank seeks. Partial-position candidates are verified using GigaChess. Broad patterns can still require full replay. LMDB map-capacity failure recovery was exercised; this is not an OS disk-full or power-loss test.
+
+The scale run uses the first 100000 complete games from realistic-1000000.pgn.zst (SHA-256 64cff7d3ac1887c723a7dbc7f5f5d1b2cbdc683a9d85c7c06250aaca59f2f26f). It retains 6697455 mainline and 268956 variation plies, and indexes 6072520 distinct positions. All sampled rows, counts, pages and aggregates matched the independent oracle. Warm single-process screens, not controlled paired or cold-I/O measurements.
+
+| Engine / games | File bytes | Build ms | Seal ms | Common page + count ms | Deep page ms | Filtered page + count ms | Cached aggregate ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| LMDB 25k | 89075712 | 4350.87 | 595.37 | 0.026984 | 0.035379 | 0.114613 | 0.002270 |
+| redb 25k | 135278592 | 9645.68 | 734.75 | 0.028931 | 0.033190 | 0.121265 | 0.002693 |
+| LMDB 100k | 358555648 | 21539.96 | 2438.00 | 0.028551 | 0.030600 | 0.125085 | 0.002311 |
+
+100k: 414853730 temporary payload bytes, largest partition 217477 observations, 6178419 verified records, metadata initialization 47.65 ms. Selective partial placement: 118 candidates, 2 exact matches, page with count 22.693 ms; 25k workload uses another terminal board, 3 candidates and 1 match, 3.349 ms. Filtered aggregate at 100k 9.238 ms. Actual data file excludes game storage and lock file. No scale RSS measurement. Scratch cleaned. Full million-game build was not attempted because the current disk budget is inadequate.
+
+Reproduce with the previously verified corpus:
+```sh
+cargo build -p plybyte-index-lab --example disk_screen --features persistent --release --locked
+zstd -dc /path/to/realistic-1000000.pgn.zst | target/release/examples/disk_screen lmdb /path/to/owned/scratch --hybrid --limit=100000
+```

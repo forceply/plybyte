@@ -6,6 +6,8 @@ use plybyte_core::*;
 use std::collections::{BTreeMap, BTreeSet};
 #[cfg(feature = "persistent")]
 pub mod disk;
+#[cfg(feature = "persistent")]
+pub mod disk_readers;
 mod generation;
 mod metadata;
 mod reach;
