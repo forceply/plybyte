@@ -1,0 +1,19 @@
+[package]
+name = "plybyte-native-vortex-screen"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+license = "MIT"
+
+[workspace]
+
+[dependencies]
+vortex = { version = "=0.95.0", default-features = false, features = ["files", "tokio", "zstd"] }
+arrow-array = "=60.1.0"
+arrow-schema = "=60.1.0"
+futures = "0.3"
+tokio = { version = "1.52", features = ["rt-multi-thread", "macros", "fs"] }
+serde_json = "1"
+sha2 = "0.10"
+rusqlite = { version = "=0.41.1", features = ["bundled"] }

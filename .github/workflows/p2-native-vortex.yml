@@ -1,0 +1,57 @@
+name: P2 native Vortex metadata
+on:
+  push:
+    branches: ['research/immutable-reference-storage']
+    paths:
+      - 'benchmarks/p2/native-vortex/**'
+      - '.github/workflows/p2-native-vortex.yml'
+  workflow_dispatch:
+    inputs:
+      tier:
+        type: choice
+        options: [smoke, rich, scale]
+        default: smoke
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      TIER: ${{ inputs.tier || 'smoke' }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Build isolated native reader and retain dependency resolution
+        run: |
+          mkdir -p results
+          manifest=benchmarks/p2/native-vortex/Cargo.toml
+          cargo +1.97.1 generate-lockfile --manifest-path "$manifest"
+          cp benchmarks/p2/native-vortex/Cargo.lock results/native-Cargo.lock
+          cargo +1.97.1 build --release --locked --manifest-path "$manifest"
+      - name: Prepare verified corpus and identical Python metadata files
+        run: |
+          python3 -m venv "$RUNNER_TEMP/p2-venv"
+          "$RUNNER_TEMP/p2-venv/bin/pip" install --timeout 120 --retries 5 --only-binary=:all: -r benchmarks/p2/requirements.txt
+          python3 scripts/verify-corpus.py "$TIER" "$RUNNER_TEMP/p2-corpus"
+          cp "$RUNNER_TEMP/p2-corpus/verified.json" results/member-hashes.json
+          read -r stem games plies sha < <(python3 -c 'import json,os; m=json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][os.environ["TIER"]];print(m["stem"],m["games"],m["mainline_plies"],m["sha256"])')
+          cargo +1.88.0 run --release --locked --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --features native-corpus --example native_seal -- "$RUNNER_TEMP/p2-corpus/native/$stem.2cbh" "$RUNNER_TEMP/p2-packed" "$games" "$plies" "$sha" > results/generation.json
+          rm -rf "$RUNNER_TEMP/p2-corpus/native"
+          "$RUNNER_TEMP/p2-venv/bin/python" benchmarks/p2/metadata_screen.py "$RUNNER_TEMP/p2-packed" "$RUNNER_TEMP/p2-metadata"
+          cp "$RUNNER_TEMP/p2-metadata/report.json" results/python-reference.json
+          { git rev-parse HEAD; rustc +1.97.1 -vV; lscpu; "$RUNNER_TEMP/p2-venv/bin/pip" freeze; } > results/environment.txt
+      - name: Native paired exact metadata queries
+        run: |
+          /usr/bin/time -v -o results/native-resources.txt benchmarks/p2/native-vortex/target/release/plybyte-native-vortex-screen "$RUNNER_TEMP/p2-metadata" results/native-report.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: p2-native-vortex-${{ inputs.tier || 'smoke' }}
+          path: results/
+          retention-days: 14

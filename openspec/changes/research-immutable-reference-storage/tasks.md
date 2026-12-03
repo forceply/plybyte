@@ -20,3 +20,5 @@
 - [x] Qualify lean typed metadata-only projection (25K/100K passed, 0.94x typed SQLite game+metadata bytes).
 - [x] Direct bulk construction of lean projection (25K/100K passed, same footprint and digest, 2.03x/2.91x construction).
 - [x] Refreshed 3.41M metadata screen with indexed prefix baseline and bounded top-k (scale job passed; unrelated macOS job cancelled).
+
+- [ ] Native Rust Vortex metadata reader feasibility (standalone 0.95.0, 1.95 MSRV; first hosted compile and exact-query screen pending).

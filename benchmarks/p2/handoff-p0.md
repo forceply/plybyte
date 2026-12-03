@@ -58,3 +58,11 @@ complex 6.61 vs 135.23 ms), but SQLite wins corrected prefix text
 (11.55 vs 33.16 ms) and player-site (2.18 vs 9.34 ms).
 See direct-rich and scale-metadata-topk evidence. The independent
 native scale job passed; the overall workflow had a cancelled macOS job.
+
+Native Vortex 0.95.0 has an upstream Rust 1.95 MSRV, above the
+shared core's 1.88 floor. A standalone research executable under
+benchmarks/p2/native-vortex is submitted for CI-only compilation.
+It tests native predicate pushdown and bounded exact rank against
+the same immutable metadata files and independent oracle as the
+Python comparison; no native writer or full reference-store claim.
+No change to the core toolchain or production dependencies.
