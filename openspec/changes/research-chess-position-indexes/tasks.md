@@ -28,6 +28,7 @@
 - [x] Implement bounded automatic hot-key discovery and validate 25k/100k physical construction.
 - [x] Qualify broad partial workloads, early-stop ID pagination, pre-replay metadata pruning and streaming aggregates on annotated 25k.
 - [x] Implement bounded multi-pass external merge for unselected skew; test forced collisions, cancellation, scratch caps, and annotated 25k/100k.
+- [x] Implement fallible streaming ingestion combining hot-position bypass and external merge; add bounded independent-oracle scale harness; qualify annotated 150k prefix.
 - [ ] Qualify external merge at million-game scale and integrate with the authoritative storage engine.
 - [x] Implement in-memory generation deltas, tombstones, compaction and update conformance.
 - [ ] Integrate durable cross-store transactional publication and fault tests with P1.

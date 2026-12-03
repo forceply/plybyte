@@ -49,3 +49,8 @@ required-features = ["experiments"]
 name = "disk_screen"
 required-features = ["persistent"]
 test = true
+
+[[example]]
+name = "stream_scale"
+required-features = ["persistent"]
+test = true

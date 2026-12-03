@@ -123,7 +123,7 @@ pub fn build_disk(
 ) -> Result<DiskBuildStats> {
     build_internal(
         id,
-        games,
+        games.into_iter().map(Ok),
         scratch,
         limits,
         (
@@ -170,7 +170,7 @@ pub fn build_disk_hybrid_with_options(
 ) -> Result<DiskBuildStats> {
     build_internal(
         id,
-        games,
+        games.into_iter().map(Ok),
         scratch,
         limits,
         (options, true, Vec::new(), None, false),
@@ -216,7 +216,7 @@ pub fn build_disk_hybrid_ordered(
         .collect::<Result<Vec<_>>>()?;
     build_internal(
         id,
-        games,
+        games.into_iter().map(Ok),
         scratch,
         limits,
         (options.disk, true, keys, None, false),
@@ -241,7 +241,7 @@ pub fn build_disk_hybrid_discovered(
     }
     build_internal(
         id,
-        games,
+        games.into_iter().map(Ok),
         scratch,
         limits,
         (
@@ -268,7 +268,7 @@ pub fn build_disk_hybrid_external(
 ) -> Result<DiskBuildStats> {
     build_internal(
         id,
-        games,
+        games.into_iter().map(Ok),
         scratch,
         limits,
         (options, true, Vec::new(), None, true),
@@ -276,10 +276,36 @@ pub fn build_disk_hybrid_external(
         put_record,
     )
 }
+/// Fallible, ordered streaming input with optional selected hot positions and
+/// external merge fallback. Source errors propagate before manifest emission.
+pub fn build_disk_hybrid_streamed(
+    id: SnapshotId,
+    games: impl IntoIterator<Item = Result<Game>>,
+    scratch: &Path,
+    limits: BuildLimits,
+    options: HotBuildOptions,
+    cancel: &Cancel,
+    put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
+) -> Result<DiskBuildStats> {
+    let keys = options
+        .starts
+        .iter()
+        .map(|s| s.board().map(|b| Key::of(&b)))
+        .collect::<Result<Vec<_>>>()?;
+    build_internal(
+        id,
+        games,
+        scratch,
+        limits,
+        (options.disk, true, keys, None, true),
+        cancel,
+        put_record,
+    )
+}
 type BuildConfig = (DiskBuildOptions, bool, Vec<Key>, Option<(u64, u64)>, bool);
 fn build_internal(
     id: SnapshotId,
-    games: impl IntoIterator<Item = Game>,
+    games: impl IntoIterator<Item = Result<Game>>,
     scratch: &Path,
     limits: BuildLimits,
     config: BuildConfig,
@@ -320,6 +346,7 @@ fn build_internal(
         };
         for g in games {
             cancel.check()?;
+            let g = g?;
             if (!hot.is_empty() || expected.is_some()) && previous.is_some_and(|p| p >= g.header.id)
             {
                 return Err(Error::Invalid(
