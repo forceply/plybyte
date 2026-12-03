@@ -1,0 +1,95 @@
+name: Transactional research
+on:
+  push:
+    branches: ['research/transactional-storage-engines']
+    paths: ['research/transactional-storage/**', '.github/workflows/transactional-research.yml', 'crates/plybyte-core/**', 'crates/plybyte-conformance/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  engines:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {games: 25000, tier: smoke}
+          - {games: 100000, tier: standard}
+          - {games: 1000000, tier: standard}
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned DuckDB library
+        run: |
+          mkdir -p "$RUNNER_TEMP/duckdb" results
+          curl --fail --location --retry 3 https://github.com/duckdb/duckdb/releases/download/v1.4.2/libduckdb-linux-amd64.zip -o "$RUNNER_TEMP/duckdb.zip"
+          echo "0a68e623cbdcfa06e10e1b5d6a3092d3fd3679f616008fb1a39b92e4a10d8f43  $RUNNER_TEMP/duckdb.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/duckdb.zip" libduckdb.so duckdb.h -d "$RUNNER_TEMP/duckdb"
+          echo "DUCKDB_LIB_DIR=$RUNNER_TEMP/duckdb" >> "$GITHUB_ENV"
+          echo "DUCKDB_INCLUDE_DIR=$RUNNER_TEMP/duckdb" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/duckdb" >> "$GITHUB_ENV"
+          rustup toolchain install 1.97.1 --profile minimal --component rustfmt
+      - name: Build and record environment
+        run: |
+          cd research/transactional-storage
+          cargo +1.97.1 fmt --check
+          cargo +1.97.1 build --release --locked --features duckdb-engine
+          { rustc +1.97.1 -vV; uname -a; lscpu; df -h; git rev-parse HEAD; sha256sum Cargo.lock; } > ../../results/environment.txt
+      - name: Shared lifecycle and process termination
+        if: matrix.games == 25000
+        run: |
+          for e in sqlite-full sqlite-optimized redb lmdb duckdb; do
+            timeout 120 research/transactional-storage/target/release/lifecycle "$e" "$RUNNER_TEMP/lifecycle-$e"
+            timeout 120 research/transactional-storage/target/release/recovery "$e" "$RUNNER_TEMP/recovery-$e"
+            timeout 120 research/transactional-storage/target/release/native_snapshot "$e" "$RUNNER_TEMP/native-$e"
+          done | tee results/lifecycle-recovery.txt
+      - name: Isolated ENOSPC recovery
+        if: matrix.games == 25000
+        run: |
+          set -euo pipefail
+          ulimit -c 0
+          mountpoint="$RUNNER_TEMP/plybyte-fault-volume"
+          mkdir "$mountpoint"
+          bin="$PWD/research/transactional-storage/target/release/recovery"
+          for e in sqlite-full sqlite-optimized redb lmdb duckdb; do
+            sudo mount -t tmpfs -o size=48m,mode=1777 tmpfs "$mountpoint"
+            trap 'sudo umount "$mountpoint"' EXIT
+            "$bin" "$e" "$mountpoint/db" space-init
+            set +e
+            timeout 120 "$bin" "$e" "$mountpoint/db" space-write
+            rc=$?
+            set -e
+            if [[ "$rc" == 0 || "$rc" == 124 ]]; then
+              echo "$e: fault injection failed or hung" >&2
+              exit 1
+            fi
+            "$bin" "$e" "$mountpoint/db" space-check
+            sudo umount "$mountpoint"
+            trap - EXIT
+          done | tee results/enospc.txt
+      - name: Verify public native corpus
+        run: |
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/corpus"
+          cp "$RUNNER_TEMP/corpus/verified.json" results/member-hashes.json
+          cargo +1.97.1 install --git https://github.com/itshak/cbvault --rev 114f52192521d8c7d01892f9b2e7d7bce365c457 cbvault-cli --locked --root "$RUNNER_TEMP/cbvault"
+          db=$(find "$RUNNER_TEMP/corpus/native" -name '*.cbh' -print -quit)
+          test -n "$db"
+          "$RUNNER_TEMP/cbvault/bin/cbvault" pgn "$db" "$RUNNER_TEMP/games.pgn" --to "${{ matrix.games }}" --threads 2
+          sha256sum "$RUNNER_TEMP/games.pgn" > results/export-hash.txt
+      - name: Real game storage benchmarks
+        run: |
+          /usr/bin/time -v -o results/resources.txt             research/transactional-storage/target/release/plybyte-transactional-experiments             "${{ matrix.games }}" sqlite-full,sqlite-optimized,redb,lmdb,duckdb             "$RUNNER_TEMP/bench-db" < "$RUNNER_TEMP/games.pgn" > results/bench.jsonl
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: transactional-${{ matrix.games }}-${{ github.run_id }}
+          path: results/
+          retention-days: 14

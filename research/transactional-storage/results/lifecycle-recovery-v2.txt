@@ -1,0 +1,12 @@
+sqlite-full shared lifecycle + reopen: pass
+sqlite-full before: pass
+sqlite-full after: pass
+sqlite-optimized shared lifecycle + reopen: pass
+sqlite-optimized before: pass
+sqlite-optimized after: pass
+redb shared lifecycle + reopen: pass
+redb before: pass
+redb after: pass
+lmdb shared lifecycle + reopen: pass
+lmdb before: pass
+lmdb after: pass
