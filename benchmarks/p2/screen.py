@@ -7,7 +7,6 @@ import argparse, hashlib, importlib.metadata, json, os, pathlib, platform, rando
 import pyarrow as pa
 import pyarrow.compute as pc
 import vortex as vx
-from lance.file import LanceFileReader, LanceFileWriter
 
 BATCH = 4096
 SCHEMA = pa.schema([
@@ -69,6 +68,7 @@ def write(kind,path,root):
     elif kind=="vortex":
         vx.io.write(reader,str(path))
     elif kind=="lance":
+        from lance.file import LanceFileWriter
         with LanceFileWriter(str(path),schema=SCHEMA) as f:
             for batch in reader:f.write_batch(batch)
     else: raise ValueError(kind)
@@ -89,8 +89,10 @@ class Arrow:
             yield f.get_batch(i)
     def take(self,indices,columns):
         f=self._reader(columns);rows=[]
-        for i in indices:
-            rows.extend(f.get_batch(i//BATCH).slice(i%BATCH,1).to_pylist())
+        for block, group in __import__("itertools").groupby(indices, key=lambda i:i//BATCH):
+            local=[i%BATCH for i in group]
+            batch=f.get_batch(block)
+            rows.extend((batch.slice(local[0],1) if len(local)==1 else batch.take(pa.array(local,type=pa.int32()))).to_pylist())
         return rows
     def close(self):
         self.cache.clear();self.mapped.close()
@@ -113,7 +115,9 @@ class Lance:
         self._reader(ALL)
     def _reader(self,columns):
         k=tuple(columns)
-        if k not in self.cache:self.cache[k]=LanceFileReader(str(self.path),columns=columns)
+        if k not in self.cache:
+            from lance.file import LanceFileReader
+            self.cache[k]=LanceFileReader(str(self.path),columns=columns)
         return self.cache[k]
     def scan(self,columns):
         yield from self._reader(columns).read_all(batch_size=BATCH).to_batches()
@@ -135,7 +139,12 @@ def projected_rows(reader,columns):
 def filter_ids(reader,selectivity):
     result=[]
     for batch in reader.scan(META):
-        def col(name):return batch.column(batch.schema.get_field_index(name))
+        def col(name):
+            array=batch.column(batch.schema.get_field_index(name))
+            # Vortex projects string_view, for which Arrow compute equality kernels are not universal.
+            if name in ("white","black","event","site","eco","result") and array.type!=pa.string():
+                array=pc.cast(array,pa.string())
+            return array
         y,w,b=map(col,["year","white_elo","black_elo"])
         mask=pc.and_kleene(pc.greater_equal(y,1980),pc.and_kleene(pc.greater_equal(w,1800),pc.greater_equal(b,1800)))
         if selectivity=="high":mask=pc.is_valid(y)
