@@ -1,0 +1,17 @@
+[
+  {
+    "label": "sparse",
+    "wall_seconds": 20.136940493015572,
+    "process_peak_rss_kib": 1053476
+  },
+  {
+    "label": "hybrid",
+    "wall_seconds": 9.418943050084636,
+    "process_peak_rss_kib": 1065368
+  },
+  {
+    "label": "hybrid-spill",
+    "wall_seconds": 8.941115792957135,
+    "process_peak_rss_kib": 744300
+  }
+]

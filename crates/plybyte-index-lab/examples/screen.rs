@@ -258,6 +258,7 @@ fn main() {
         Mode::AdaptiveMeta,
         Mode::Sparse,
         Mode::SparseSorted,
+        Mode::Hybrid,
     ] {
         if let Some(wanted) = args.iter().find_map(|s| s.strip_prefix("--mode=")) {
             if wanted != format!("{mode:?}") {
@@ -273,12 +274,33 @@ fn main() {
                     | Mode::AdaptiveMeta
                     | Mode::Sparse
                     | Mode::SparseSorted
+                    | Mode::Hybrid
             )
         {
             continue;
         }
         let t = Instant::now();
-        let idx = Index::build(source.id(), games.iter().cloned(), mode, &cancel).unwrap();
+        let (idx, spill) = if let Some(root) = args.iter().find_map(|s| s.strip_prefix("--spill="))
+        {
+            let (idx, stats) = Index::build_partitioned(
+                source.id(),
+                games.iter().cloned(),
+                mode,
+                std::path::Path::new(root),
+                BuildLimits {
+                    max_scratch_bytes: 160 * 1024 * 1024,
+                    max_partition_records: 250000,
+                },
+                &cancel,
+            )
+            .unwrap();
+            (idx, Some(stats))
+        } else {
+            (
+                Index::build(source.id(), games.iter().cloned(), mode, &cancel).unwrap(),
+                None,
+            )
+        };
         let build_ns = t.elapsed().as_nanos() as u64;
         let mut workloads = Vec::new();
         for ((name, q), exp) in queries.iter().zip(&expected) {
@@ -331,7 +353,84 @@ fn main() {
             }
             workloads.push(serde_json::json!({"name":name,"count":exp.len(),"query_ns":timed(||idx.query(&source,q,&cancel).unwrap()),"aggregate_ns":timed(||idx.aggregate(&source,q,&cancel).unwrap()),"page_ns":timed(||idx.page(&source,q,&p,&cancel).unwrap()),"page_no_count_ns":timed(||idx.page(&source,q,&no_count,&cancel).unwrap()),"deep_page_ns":deep.map(|_|timed(||idx.page(&source,q,&deep_page,&cancel).unwrap()))}));
         }
-        output.push(serde_json::json!({"mode":format!("{mode:?}"),"build_ns":build_ns,"positions":idx.position_count(),"posting_payload_bytes":idx.posting_payload_bytes(),"key_payload_bytes":idx.key_payload_bytes(),"metadata_payload_bytes":idx.metadata_payload_bytes(),"flat_sparse_allocated_bytes":idx.flat_sparse_allocated_bytes(),"aggregate_payload_bytes":idx.aggregate_payload_bytes(),"workloads":workloads}));
+        let patterns = if args.iter().any(|s| s == "--pattern") {
+            let rare_board = match &queries[1].1.position {
+                Some(PositionQuery {
+                    position: Position::Exact(start),
+                    ..
+                }) => start.board().unwrap(),
+                _ => unreachable!(),
+            };
+            let mut masks = vec![];
+            for (color, c) in [gigachess::Color::White, gigachess::Color::Black]
+                .into_iter()
+                .enumerate()
+            {
+                for (role, r) in [
+                    gigachess::Role::Pawn,
+                    gigachess::Role::Knight,
+                    gigachess::Role::Bishop,
+                    gigachess::Role::Rook,
+                    gigachess::Role::Queen,
+                    gigachess::Role::King,
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let bb = rare_board.piece_bb(c, r);
+                    masks.push(PieceMask {
+                        color: color as u8,
+                        role: role as u8,
+                        required: bb,
+                        forbidden: !bb,
+                    });
+                }
+            }
+            let p = Pattern {
+                masks,
+                turn: None,
+                ..Pattern::default()
+            };
+            let q = Query {
+                filter: Filter::All,
+                position: Some(PositionQuery {
+                    position: Position::Partial {
+                        masks: p.masks.clone(),
+                        turn: None,
+                    },
+                    scope: Scope::Mainline,
+                    occurrences: Occurrences::All,
+                }),
+                sort: Sort::Id,
+            };
+            let oracle = plybyte_conformance::query(&games, &q, &cancel).unwrap();
+            let expected = oracle
+                .iter()
+                .map(|row| (row.header.id, row.hits.clone()))
+                .collect::<BTreeMap<_, _>>();
+            let candidates = idx.pattern_candidates(&source, &p, &cancel).unwrap();
+            assert_eq!(
+                idx.pattern_hits(&source, &p, Scope::Mainline, Occurrences::All, &cancel)
+                    .unwrap(),
+                expected
+            );
+            let mut ns = vec![];
+            for _ in 0..5 {
+                let t = Instant::now();
+                assert_eq!(
+                    idx.pattern_hits(&source, &p, Scope::Mainline, Occurrences::All, &cancel)
+                        .unwrap(),
+                    expected
+                );
+                ns.push(t.elapsed().as_nanos() as u64);
+            }
+            Some(
+                serde_json::json!({"candidates":candidates.len(),"matches":expected.len(),"query_ns":ns,"description":"exact piece placement of rare real position, ignoring turn/castling/EP; replay-based pattern API"}),
+            )
+        } else {
+            None
+        };
+        output.push(serde_json::json!({"mode":format!("{mode:?}"),"build_ns":build_ns,"reach_payload_bytes":idx.reach_payload_bytes(),"spill":spill.map(|s|serde_json::json!({"scratch_bytes":s.scratch_bytes,"max_partition_records":s.max_partition_records,"partitions":s.partitions})),"pattern":patterns,"positions":idx.position_count(),"posting_payload_bytes":idx.posting_payload_bytes(),"key_payload_bytes":idx.key_payload_bytes(),"metadata_payload_bytes":idx.metadata_payload_bytes(),"flat_sparse_allocated_bytes":idx.flat_sparse_allocated_bytes(),"aggregate_payload_bytes":idx.aggregate_payload_bytes(),"workloads":workloads}));
     }
     println!("{}",serde_json::to_string_pretty(&serde_json::json!({"games":n,"seed":(!pgn).then_some(123456789),"mainline_plies":plies,"corpus":if pgn{"shared PGN mainline projection"}else{"synthetic random legal mainlines"},"results":output,"limitations":"process-warm, single pass, excludes map and key overhead; PGN mode omits variations and annotations"})).unwrap());
 }

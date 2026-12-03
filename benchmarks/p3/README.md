@@ -139,3 +139,25 @@ Raw samples streamed-*.json. Variability across runs is material; do not interpr
 ```sh
 zstd -dc /path/to/realistic-25000.pgn.zst | cargo run --release -p plybyte-index-lab --example screen --features experiments --locked -- 25000 --pgn --mode=AdaptiveMeta
 ```
+
+## Hybrid reachability and bounded scratch partition build
+
+Same verified 25k mainline projection (1648722 plies). Hybrid combines sparse sorted singletons, compact full keys for repeated positions, numeric metadata bitmaps, cached aggregates for positions with >=128 occurrences, and conservative per-game reachability summaries. The latter retain OR/AND of occupied squares per piece and min/max material count over all observed positions (including variations), plus side-to-move availability. The new experimental Pattern API combines piece masks, side, material ranges and optional exact pawn bitboards. Candidates always undergo exact GigaChess replay; broad constraints may retain every game. Partial queries through P0's Position::Partial use this candidate path in Hybrid. Material/pawn API is separate pending P0 contract review.
+
+|Mode|Key bytes|Posting bytes|Metadata bytes|Cache bytes|Reach bytes|Build ms|Process peak RSS KiB|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|SparseSorted|12637928|23591634|0|0|0|2400.36|1053476|
+|Hybrid|12637928|23591634|906170|511076|5625000|2729.90|1065368|
+|Hybrid partitioned|12637928|23591634|906170|511076|5625000|2273.77|744300|
+
+The partition builder streams key/occurrence observations into 64 scratch files, partitions by full-key fingerprint, then materializes one partition's exact-key map at a time. No collision-based coalescing: groups compare full keys. Same final representation and verified query semantics. Total temporary payload 97075876 bytes, largest partition 52281 observations, all scratch files removed after success. Configured limits 160 MiB total scratch payload and 250000 observations per partition. If skew or corpus size exceeds a limit, returns explicit Invalid rather than attempting unbounded allocation; not a fully scalable external merge builder. Final index and game ID/metadata/reach maps remain resident. RSS includes source records, oracle results, and all other process memory. Scratch payload excludes filesystem overhead, and 64 writer buffers add up to 4 MiB. Scratch is not durable storage. One shared-host run per mode, not controlled paired speedup.
+
+Selective pattern workload: exact piece placement of the terminal position from a real >=40-ply game, ignoring turn/castling/EP. Independent P0 partial-position oracle found one matching game. SparseSorted replay API scans all 25000 games, median 1095.227 ms (5 samples). Hybrid candidate summaries retain 2 games, exact replay finds the same one, median 3.318 ms (5 samples). This is a highly selective pattern, not a broad-search performance guarantee. No extra game reads for pruning itself.
+
+Hybrid median warm exact query results: common page with total 0.108255 ms; rare full query 0.015326 ms; filtered page+count 1.655618 ms; filtered full query 9.921433 ms; filtered aggregate 3.895631 ms; cached unfiltered aggregate 0.000329 ms. Partitioned build produced same oracle results. Tests include material changes after promotion, pawn absence, partial-mask equivalence, duplicate generation checks, scratch cleanup on success/resource failures/cancellation. Raw results reach-*.json. No data copied into repository.
+
+Reproduce:
+```sh
+zstd -dc /path/to/realistic-25000.pgn.zst | cargo run --release -p plybyte-index-lab --example screen --features experiments --locked -- 25000 --pgn --mode=Hybrid --pattern
+zstd -dc /path/to/realistic-25000.pgn.zst | cargo run --release -p plybyte-index-lab --example screen --features experiments --locked -- 25000 --pgn --mode=Hybrid --spill=/path/to/owned/scratch
+```

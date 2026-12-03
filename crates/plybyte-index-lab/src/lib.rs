@@ -6,6 +6,10 @@ use plybyte_core::*;
 use std::collections::{BTreeMap, BTreeSet};
 mod generation;
 mod metadata;
+mod reach;
+mod spill;
+pub use reach::{MaterialRange, Pattern};
+pub use spill::{BuildLimits, SpillStats};
 mod sparse;
 mod streaming;
 pub use generation::{Change, GenerationIndex};
@@ -116,6 +120,7 @@ pub enum Mode {
     AdaptiveMeta,
     Sparse,
     SparseSorted,
+    Hybrid,
     Roaring,
 }
 #[derive(Clone, Debug)]
@@ -410,6 +415,7 @@ pub struct Index {
     fingerprint_bits: u8,
     metadata: Option<metadata::Metadata>,
     hot: BTreeMap<Key, [roaring::RoaringTreemap; 2]>,
+    reach: BTreeMap<GameId, reach::Reach>,
 }
 impl Index {
     pub fn build(
@@ -428,11 +434,41 @@ impl Index {
         bits: u8,
         cancel: &Cancel,
     ) -> Result<Self> {
+        Self::build_internal(snapshot, games, mode, bits, None, cancel).map(|(index, _)| index)
+    }
+    /// Build with scratch limits and one partition's temporary groups resident at a time.
+    pub fn build_partitioned(
+        snapshot: SnapshotId,
+        games: impl IntoIterator<Item = Game>,
+        mode: Mode,
+        scratch: &std::path::Path,
+        limits: BuildLimits,
+        cancel: &Cancel,
+    ) -> Result<(Self, SpillStats)> {
+        Self::build_internal(
+            snapshot,
+            games,
+            mode,
+            64,
+            Some(spill::Spill::new(scratch, limits)?),
+            cancel,
+        )
+    }
+    fn build_internal(
+        snapshot: SnapshotId,
+        games: impl IntoIterator<Item = Game>,
+        mode: Mode,
+        bits: u8,
+        mut spill: Option<spill::Spill>,
+        cancel: &Cancel,
+    ) -> Result<(Self, SpillStats)> {
         if bits > 64 {
             return Err(Error::Invalid("fingerprint width".into()));
         }
         let mut raw = BTreeMap::<Key, Vec<Hit>>::new();
-        let mut metadata = (mode == Mode::AdaptiveMeta).then(metadata::Metadata::default);
+        let mut metadata =
+            matches!(mode, Mode::AdaptiveMeta | Mode::Hybrid).then(metadata::Metadata::default);
+        let mut reach = BTreeMap::new();
         let mut ids = BTreeSet::new();
         let mut headers = BTreeMap::new();
         for g in games {
@@ -446,119 +482,167 @@ impl Index {
             if mode == Mode::AdaptiveCached {
                 headers.insert(g.header.id, g.header.clone());
             }
+            let mut summary = reach::Reach::default();
             walk(&g, Scope::AllVariations, cancel, |k, h| {
-                raw.entry(k).or_default().push(h);
+                if mode == Mode::Hybrid {
+                    summary.observe(&k);
+                }
+                if let Some(spill) = &mut spill {
+                    spill.push(k, h)?;
+                } else {
+                    raw.entry(k).or_default().push(h);
+                }
                 Ok(())
             })?;
+            if mode == Mode::Hybrid {
+                reach.insert(g.header.id, summary);
+            }
         }
         let mut entries = BTreeMap::new();
         let mut cached = BTreeMap::new();
         let mut sparse = BTreeMap::<u64, Vec<Hit>>::new();
         let mut sparse_flat = sparse::FlatSparse::default();
         let mut hot = BTreeMap::new();
-        for (key, mut hits) in raw {
-            cancel.check()?;
-            // Stable order preserves the independent oracle's traversal order for each game.
-            hits.sort_by_key(|h| h.game);
-            if mode == Mode::AdaptiveCached && hits.len() >= 8 {
-                let mut stats: [Stats; 4] = std::array::from_fn(|_| BTreeMap::new());
-                let mut previous_all = None;
-                let mut previous_main = None;
-                for h in &hits {
-                    cancel.check()?;
-                    let header = &headers[&h.game];
-                    accumulate(&mut stats[3], h.next, header);
-                    if previous_all != Some(h.game) {
-                        accumulate(&mut stats[2], h.next, header);
-                        previous_all = Some(h.game);
-                    }
-                    if h.variation.is_empty() {
-                        accumulate(&mut stats[1], h.next, header);
-                        if previous_main != Some(h.game) {
-                            accumulate(&mut stats[0], h.next, header);
-                            previous_main = Some(h.game);
+        if let Some(spill) = &mut spill {
+            spill.finish()?;
+        }
+        let stats = spill
+            .as_ref()
+            .map_or_else(SpillStats::default, spill::Spill::stats);
+        let mut groups = Some(raw);
+        let partitions = if spill.is_some() {
+            spill::PARTITIONS
+        } else {
+            1
+        };
+        for i in 0..partitions {
+            let groups = if let Some(spill) = &spill {
+                spill.read(i, cancel)?
+            } else {
+                groups.take().unwrap()
+            };
+            for (key, mut hits) in groups {
+                cancel.check()?;
+                // Stable order preserves the independent oracle's traversal order for each game.
+                hits.sort_by_key(|h| h.game);
+                if (mode == Mode::AdaptiveCached && hits.len() >= 8)
+                    || (mode == Mode::Hybrid && hits.len() >= 128)
+                {
+                    let mut stats: [Stats; 4] = std::array::from_fn(|_| BTreeMap::new());
+                    let mut previous_all = None;
+                    let mut previous_main = None;
+                    for h in &hits {
+                        cancel.check()?;
+                        let (result, ratings) = if let Some(meta) = &metadata {
+                            let m = meta.get(h.game)?;
+                            (m.result, m.ratings)
+                        } else {
+                            let h = &headers[&h.game];
+                            (h.result, [h.white_elo, h.black_elo])
+                        };
+                        accumulate_numeric(&mut stats[3], h.next, result, ratings);
+                        if previous_all != Some(h.game) {
+                            accumulate_numeric(&mut stats[2], h.next, result, ratings);
+                            previous_all = Some(h.game);
+                        }
+                        if h.variation.is_empty() {
+                            accumulate_numeric(&mut stats[1], h.next, result, ratings);
+                            if previous_main != Some(h.game) {
+                                accumulate_numeric(&mut stats[0], h.next, result, ratings);
+                                previous_main = Some(h.game);
+                            }
                         }
                     }
+                    cached.insert(key.clone(), stats);
                 }
-                cached.insert(key.clone(), stats);
-            }
-            if matches!(mode, Mode::Sparse | Mode::SparseSorted) && hits.len() == 1 {
-                let fp = key.fingerprint(bits);
-                let h = hits.pop().unwrap();
-                if mode == Mode::Sparse {
-                    sparse.entry(fp).or_default().push(h);
-                } else {
-                    sparse_flat.push(fp, h)?;
-                }
-                continue;
-            }
-            if mode == Mode::AdaptiveMeta && hits.len() >= 128 {
-                let all = hits.iter().map(|h| h.game.0).collect();
-                let main = hits
-                    .iter()
-                    .filter(|h| h.variation.is_empty())
-                    .map(|h| h.game.0)
-                    .collect();
-                hot.insert(key.clone(), [main, all]);
-            }
-            let p = match mode {
-                Mode::Roaring => Posting::Bitmap(hits.iter().map(|h| h.game.0).collect()),
-                Mode::GameIds => Posting::Games(
-                    hits.iter()
-                        .map(|h| h.game)
-                        .collect::<BTreeSet<_>>()
-                        .into_iter()
-                        .collect(),
-                ),
-                Mode::Ply => Posting::Plies(
-                    hits.into_iter()
-                        .map(|h| Ref {
-                            game: h.game,
-                            path: h.variation,
-                            ply: h.ply,
-                        })
-                        .collect(),
-                ),
-                Mode::NextMove => Posting::Direct(hits),
-                Mode::Adaptive
-                | Mode::AdaptiveCached
-                | Mode::AdaptiveMeta
-                | Mode::Sparse
-                | Mode::SparseSorted
-                    if hits.len() == 1 =>
+                if matches!(mode, Mode::Sparse | Mode::SparseSorted | Mode::Hybrid)
+                    && hits.len() == 1
                 {
-                    Posting::Single(hits.pop().unwrap())
+                    let fp = key.fingerprint(bits);
+                    let h = hits.pop().unwrap();
+                    if mode == Mode::Sparse {
+                        sparse.entry(fp).or_default().push(h);
+                    } else {
+                        sparse_flat.push(fp, h)?;
+                    }
+                    continue;
                 }
-                Mode::Adaptive
-                | Mode::AdaptiveCached
-                | Mode::AdaptiveMeta
-                | Mode::Sparse
-                | Mode::SparseSorted
-                    if hits.len() >= 8 =>
-                {
-                    Posting::Packed(streaming::Packed::new(&hits))
+                if matches!(mode, Mode::AdaptiveMeta | Mode::Hybrid) && hits.len() >= 128 {
+                    let all = hits.iter().map(|h| h.game.0).collect();
+                    let main = hits
+                        .iter()
+                        .filter(|h| h.variation.is_empty())
+                        .map(|h| h.game.0)
+                        .collect();
+                    hot.insert(key.clone(), [main, all]);
                 }
-                Mode::Adaptive
-                | Mode::AdaptiveCached
-                | Mode::AdaptiveMeta
-                | Mode::Sparse
-                | Mode::SparseSorted => Posting::Direct(hits),
-            };
-            entries.insert(key, p);
+                let p = match mode {
+                    Mode::Roaring => Posting::Bitmap(hits.iter().map(|h| h.game.0).collect()),
+                    Mode::GameIds => Posting::Games(
+                        hits.iter()
+                            .map(|h| h.game)
+                            .collect::<BTreeSet<_>>()
+                            .into_iter()
+                            .collect(),
+                    ),
+                    Mode::Ply => Posting::Plies(
+                        hits.into_iter()
+                            .map(|h| Ref {
+                                game: h.game,
+                                path: h.variation,
+                                ply: h.ply,
+                            })
+                            .collect(),
+                    ),
+                    Mode::NextMove => Posting::Direct(hits),
+                    Mode::Adaptive
+                    | Mode::AdaptiveCached
+                    | Mode::AdaptiveMeta
+                    | Mode::Sparse
+                    | Mode::SparseSorted
+                    | Mode::Hybrid
+                        if hits.len() == 1 =>
+                    {
+                        Posting::Single(hits.pop().unwrap())
+                    }
+                    Mode::Adaptive
+                    | Mode::AdaptiveCached
+                    | Mode::AdaptiveMeta
+                    | Mode::Sparse
+                    | Mode::SparseSorted
+                    | Mode::Hybrid
+                        if hits.len() >= 8 =>
+                    {
+                        Posting::Packed(streaming::Packed::new(&hits))
+                    }
+                    Mode::Adaptive
+                    | Mode::AdaptiveCached
+                    | Mode::AdaptiveMeta
+                    | Mode::Sparse
+                    | Mode::SparseSorted
+                    | Mode::Hybrid => Posting::Direct(hits),
+                };
+                entries.insert(key, p);
+            }
         }
         sparse_flat.finish();
-        Ok(Self {
-            snapshot,
-            entries,
-            ids: ids.into_iter().collect(),
-            mode,
-            cached,
-            sparse,
-            sparse_flat,
-            fingerprint_bits: bits,
-            metadata,
-            hot,
-        })
+        cancel.check()?;
+        Ok((
+            Self {
+                snapshot,
+                entries,
+                ids: ids.into_iter().collect(),
+                mode,
+                cached,
+                sparse,
+                sparse_flat,
+                fingerprint_bits: bits,
+                metadata,
+                hot,
+                reach,
+            },
+            stats,
+        ))
     }
     /// Compact reversible exact key used by the in-memory dictionary.
     pub fn compact_key(start: &Start) -> Result<[u8; 40]> {
@@ -723,7 +807,7 @@ impl Index {
         allowed: Option<&roaring::RoaringTreemap>,
     ) -> Result<BTreeMap<GameId, Vec<Hit>>> {
         self.check(source, cancel)?;
-        if matches!(self.mode, Mode::Sparse | Mode::SparseSorted) {
+        if matches!(self.mode, Mode::Sparse | Mode::SparseSorted | Mode::Hybrid) {
             let mut out = BTreeMap::<GameId, Vec<Hit>>::new();
             match &q.position {
                 Position::Exact(start) => {
@@ -741,6 +825,19 @@ impl Index {
                             .any(|m| m.color > 1 || m.role > 5 || m.required & m.forbidden != 0)
                     {
                         return Err(Error::Invalid("invalid mask".into()));
+                    }
+                    if self.mode == Mode::Hybrid {
+                        return self.pattern_hits(
+                            source,
+                            &Pattern {
+                                masks: masks.clone(),
+                                turn: *turn,
+                                ..Pattern::default()
+                            },
+                            q.scope,
+                            q.occurrences,
+                            cancel,
+                        );
                     }
                     // Sparse singletons have no materialized key: replay is the exact fallback.
                     for &id in &self.ids {

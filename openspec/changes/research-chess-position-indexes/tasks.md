@@ -9,7 +9,9 @@
 - [x] Implement numeric metadata projection, exact hot bitmap intersections and streaming full-result filtering.
 - [ ] Qualify persistent sparse/redb/LMDB indexes and Tantivy comparison.
 - [x] Bounded ID-sorted exact first-page/deep pagination.
-- [ ] Add material/pawn signature queries, safe pruning and bounded other sorts.
+- [x] Implement material/pawn pattern API and conservative reachability pruning with exact replay.
+- [x] Screen integrated hybrid and capped scratch partition construction.
+- [ ] Qualify broad pattern workloads, bounded other sorts, recursive spill/merge and persistent output.
 - [x] Implement in-memory generation deltas, tombstones, compaction and update conformance.
 - [ ] Integrate durable transactional publication and fault tests with P1.
 - [x] Screen in-memory update, concurrent read throughput and mid-flight cancellation.
