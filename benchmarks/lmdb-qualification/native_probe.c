@@ -75,13 +75,13 @@ static void build(MDB_env*e,const char*root,int append){
  uint64_t start=now_ns();MDB_txn*t;TRY(mdb_txn_begin(e,NULL,0,&t));
  for(int j=0;j<nt;j++){
   Table s=tables[j];MDB_dbi d;TRY(mdb_dbi_open(t,s.name,MDB_CREATE|s.flags,&d));
-  FILE*f=input(root,s.name);Row r,prior;int has=0;uint64_t count=0;
+  FILE*f=input(root,s.name);Row r={0},prior={0};int has=0;uint64_t count=0;
   while(next(f,&r)){
    unsigned fl=append?((s.flags&&has&&eq(prior.k,r.k))?MDB_APPENDDUP:MDB_APPEND):0;
    TRY(mdb_put(t,d,&r.k,&r.v,fl));count++;
-   if(has)release(&prior);prior=r;has=1;
+   if(has){release(&prior);}prior=r;has=1;
   }
-  if(has)release(&prior);fclose(f);stats(t,d,s.name);
+  if(has){release(&prior);}fclose(f);stats(t,d,s.name);
   printf("{\"loaded\":\"%s\",\"count\":%llu}\n",s.name,(unsigned long long)count);
  }
  uint64_t pre=now_ns();TRY(mdb_txn_commit(t));uint64_t end=now_ns();
@@ -154,13 +154,22 @@ int main(int argc,char**argv){
  setvbuf(stdout,NULL,_IONBF,0);
  REQUIRE(argc>=5);const char* mode=argv[1],*db=argv[2],*root=argv[3];choose(argv[4]);
  int page=argc>5?atoi(argv[5]):0;
- int creating=!strcmp(mode,"build");int ro=!strcmp(mode,"verify")||!strcmp(mode,"verify-patched")||!strcmp(mode,"compact");
+ int creating=!strcmp(mode,"build")||!strcmp(mode,"header-build");
+ int header_only=!strcmp(mode,"header-build")||!strcmp(mode,"header-read");
+ if(header_only){nt=1;tables[0].name="headers";tables[0].flags=0;}
+ int ro=!strcmp(mode,"verify")||!strcmp(mode,"verify-patched")||!strcmp(mode,"compact")||!strcmp(mode,"header-read")||!strcmp(mode,"hold");
  MDB_env*e=open_env(db,ro,creating,page);
  if(creating)build(e,root,argc>6?atoi(argv[6]):0);
- else if(!strcmp(mode,"verify")||!strcmp(mode,"verify-patched")){verify(e,root,!strcmp(mode,"verify-patched"));probes(e,root);}
+ else if(!strcmp(mode,"verify")||!strcmp(mode,"verify-patched")||!strcmp(mode,"header-read")){verify(e,root,!strcmp(mode,"verify-patched"));if(!header_only)probes(e,root);}
  else if(!strcmp(mode,"patch"))patch(e,root,argc>6?atoi(argv[6]):1);
  else if(!strcmp(mode,"compact")){REQUIRE(argc==7);TRY(mdb_env_copy2(e,argv[6],MDB_CP_COMPACT));}
- else if(!strcmp(mode,"hold")){puts("READY");fflush(stdout);getchar();}
+ else if(!strcmp(mode,"hold")){
+  MDB_txn*t;MDB_dbi d;TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));TRY(mdb_dbi_open(t,"headers",0,&d));
+  FILE*f=input(root,"headers");Row row;REQUIRE(next(f,&row));fclose(f);
+  MDB_val v;TRY(mdb_get(t,d,&row.k,&v));REQUIRE(eq(v,row.v));
+  puts("READY");fflush(stdout);REQUIRE(getchar()!=EOF);
+  TRY(mdb_get(t,d,&row.k,&v));REQUIRE(eq(v,row.v));release(&row);mdb_txn_abort(t);
+ }
  else REQUIRE(0);
  MDB_envinfo info;TRY(mdb_env_info(e,&info));printf("{\"last_page\":%zu,\"last_txn\":%zu}\n",(size_t)info.me_last_pgno,(size_t)info.me_last_txnid);mdb_env_close(e);return 0;
 }

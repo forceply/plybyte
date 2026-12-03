@@ -165,3 +165,33 @@ jobs:
           name: lmdb-layout-screen
           path: evidence/
           retention-days: 14
+  bindings:
+    needs: fixture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: portable-chess-fixture
+          path: fixture
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: |
+          mkdir -p native-bindings evidence
+          for b in heed heed3; do
+            cargo +1.97.1 build --locked --release --manifest-path research/lmdb-binding-lab/$b/Cargo.toml
+            cp research/lmdb-binding-lab/$b/target/release/$b-probe native-bindings/$b
+          done
+          sha256sum native-bindings/* > evidence/binaries.txt
+          cargo +1.97.1 tree --locked --manifest-path research/lmdb-binding-lab/heed/Cargo.toml > evidence/heed-tree.txt
+          cargo +1.97.1 tree --locked --manifest-path research/lmdb-binding-lab/heed3/Cargo.toml > evidence/heed3-tree.txt
+      - run: python3 benchmarks/lmdb-qualification/run.py build official
+      - run: python3 benchmarks/lmdb-qualification/binding_test.py native-bindings fixture official evidence/results
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: lmdb-binding-screen
+          path: evidence/
+          retention-days: 14
