@@ -1234,7 +1234,9 @@ name = "plybyte-index-lab"
 version = "0.1.0"
 dependencies = [
  "gigachess",
+ "heed",
  "plybyte-core",
+ "redb",
  "roaring",
  "serde_json",
 ]

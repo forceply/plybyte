@@ -1,4 +1,6 @@
 //! Integration-only wrapper around existing P1, P2 and P3 implementations.
+#[path = "integrated/disk.rs"]
+mod disk_runner;
 use plybyte_conformance::canonical::read_records;
 use plybyte_core::*;
 use plybyte_index_lab::{Index, Mode, Source};
@@ -353,6 +355,11 @@ fn main() -> R<()> {
     let prep = Instant::now();
     let data = prepare(engine, scratch, corpus, sid, n, &c)?;
     let prepare_ns = ns(prep);
+    if index_mode.starts_with("disk-") {
+        return disk_runner::run(
+            &data, scratch, index_mode, case, metric, corpus_sha, plan_sha, n, prepare_ns, &c,
+        );
+    }
     let index_start = Instant::now();
     let index = match index_mode.as_str() {
         "none" => None,

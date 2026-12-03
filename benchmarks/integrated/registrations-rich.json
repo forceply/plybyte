@@ -84,8 +84,8 @@
     "packed": {
       "storage": "packed-buffered",
       "index": "none",
-      "revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
-      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
+      "storage_revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
       "storage_config": "buffered",
       "executable": "research/transactional-storage/target/release/integrated-launch",
       "args": [
@@ -104,8 +104,8 @@
     "packed-adaptive": {
       "storage": "packed-buffered",
       "index": "adaptive",
-      "revision": "40e6d2a6077513fbcd7c03656173a6cb360c7d3c",
-      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "revision": "874b9600a3677962ec5ef7a423a2f6403bf63a2d",
+      "storage_revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
       "storage_config": "buffered",
       "executable": "research/transactional-storage/target/release/integrated-launch",
       "args": [
@@ -124,8 +124,8 @@
     "packed-meta": {
       "storage": "packed-buffered",
       "index": "adaptive-meta",
-      "revision": "40e6d2a6077513fbcd7c03656173a6cb360c7d3c",
-      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "revision": "874b9600a3677962ec5ef7a423a2f6403bf63a2d",
+      "storage_revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
       "storage_config": "buffered",
       "executable": "research/transactional-storage/target/release/integrated-launch",
       "args": [
@@ -144,8 +144,8 @@
     "packed-sparse": {
       "storage": "packed-buffered",
       "index": "sparse-sorted",
-      "revision": "40e6d2a6077513fbcd7c03656173a6cb360c7d3c",
-      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "revision": "874b9600a3677962ec5ef7a423a2f6403bf63a2d",
+      "storage_revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
       "storage_config": "buffered",
       "executable": "research/transactional-storage/target/release/integrated-launch",
       "args": [
@@ -164,7 +164,7 @@
     "sqlite-meta": {
       "storage": "sqlite-optimized",
       "index": "adaptive-meta",
-      "revision": "40e6d2a6077513fbcd7c03656173a6cb360c7d3c",
+      "revision": "874b9600a3677962ec5ef7a423a2f6403bf63a2d",
       "storage_revision": "6dd1d03191881359d72089db5f0df29641976177",
       "storage_config": "p1-pbx2-native-readonly",
       "executable": "research/transactional-storage/target/release/integrated-launch",
@@ -184,8 +184,8 @@
     "packed-hybrid": {
       "storage": "packed-buffered",
       "index": "hybrid",
-      "revision": "40e6d2a6077513fbcd7c03656173a6cb360c7d3c",
-      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "revision": "874b9600a3677962ec5ef7a423a2f6403bf63a2d",
+      "storage_revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
       "storage_config": "buffered",
       "executable": "research/transactional-storage/target/release/integrated-launch",
       "args": [
@@ -204,8 +204,8 @@
     "packed-hybrid-spill": {
       "storage": "packed-buffered",
       "index": "hybrid-spill",
-      "revision": "40e6d2a6077513fbcd7c03656173a6cb360c7d3c",
-      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "revision": "874b9600a3677962ec5ef7a423a2f6403bf63a2d",
+      "storage_revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
       "storage_config": "buffered",
       "executable": "research/transactional-storage/target/release/integrated-launch",
       "args": [
@@ -224,8 +224,8 @@
     "arrow": {
       "storage": "arrow",
       "index": "none",
-      "revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
-      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
+      "storage_revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
       "storage_config": "p2-python-batch",
       "executable": "benchmarks/integrated/column-launch",
       "args": [
@@ -243,8 +243,8 @@
     "arrow-zstd": {
       "storage": "arrow-zstd",
       "index": "none",
-      "revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
-      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
+      "storage_revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
       "storage_config": "p2-python-batch",
       "executable": "benchmarks/integrated/column-launch",
       "args": [
@@ -262,8 +262,8 @@
     "vortex": {
       "storage": "vortex",
       "index": "none",
-      "revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
-      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
+      "storage_revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
       "storage_config": "p2-python-batch",
       "executable": "benchmarks/integrated/column-launch",
       "args": [
@@ -281,8 +281,8 @@
     "lance": {
       "storage": "lance",
       "index": "none",
-      "revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
-      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
+      "storage_revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
       "storage_config": "p2-python-batch",
       "executable": "benchmarks/integrated/column-launch",
       "args": [
@@ -300,8 +300,8 @@
     "hybrid-zstd": {
       "storage": "hybrid-zstd",
       "index": "none",
-      "revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
-      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
+      "storage_revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
       "storage_config": "p2-python-batch",
       "executable": "benchmarks/integrated/column-launch",
       "args": [
@@ -395,6 +395,46 @@
         "{scratch}",
         "{threads}"
       ]
+    },
+    "disk-lmdb": {
+      "storage": "packed-buffered",
+      "index": "disk-lmdb",
+      "revision": "874b9600a3677962ec5ef7a423a2f6403bf63a2d",
+      "storage_revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
+      "storage_config": "buffered",
+      "executable": "research/transactional-storage/target/release/integrated-launch",
+      "args": [
+        "packed-buffered",
+        "disk-lmdb",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "disk-redb": {
+      "storage": "packed-buffered",
+      "index": "disk-redb",
+      "revision": "874b9600a3677962ec5ef7a423a2f6403bf63a2d",
+      "storage_revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
+      "storage_config": "buffered",
+      "executable": "research/transactional-storage/target/release/integrated-launch",
+      "args": [
+        "packed-buffered",
+        "disk-redb",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
     }
   },
   "pairs": [
@@ -453,6 +493,30 @@
       "candidate": "packed",
       "case": "metadata-complex",
       "metric": "first-page-total"
+    },
+    {
+      "id": "persistent-lmdb-common",
+      "mode": "index",
+      "baseline": "packed-hybrid",
+      "candidate": "disk-lmdb",
+      "case": "position-start-mainline-all",
+      "metric": "first-page-total"
+    },
+    {
+      "id": "persistent-redb-common",
+      "mode": "index",
+      "baseline": "disk-lmdb",
+      "candidate": "disk-redb",
+      "case": "position-start-mainline-all",
+      "metric": "first-page-total"
+    },
+    {
+      "id": "persistent-lmdb-deep",
+      "mode": "index",
+      "baseline": "packed-hybrid",
+      "candidate": "disk-lmdb",
+      "case": "position-start-mainline-all",
+      "metric": "deep-page"
     }
   ]
 }

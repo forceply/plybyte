@@ -1158,3 +1158,6 @@ fn filter(h: &Header, f: &Filter) -> bool {
         Filter::Not(f) => !filter(h, f),
     }
 }
+
+#[cfg(feature = "persistent")]
+pub mod disk_readers;

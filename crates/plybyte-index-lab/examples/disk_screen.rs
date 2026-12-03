@@ -1,55 +1,20 @@
 //! Physical posting-store experiment. LMDB read-only environment and redb logical read-only adapter.
-use heed::{types::Bytes, Database as HDb, EnvFlags, EnvOpenOptions, RoTxn};
+use heed::{types::Bytes, Database as HDb, EnvFlags, EnvOpenOptions};
 use plybyte_core::*;
 use plybyte_index_lab::{disk::*, BuildLimits, Source};
-use redb::{Database, ReadOnlyTable, TableDefinition};
+use redb::Database;
 use std::{
     collections::BTreeMap,
     fs,
     io::BufReader,
-    ops::Bound,
     path::{Path, PathBuf},
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
 type RecordWriter<'a> = dyn FnMut(&[u8], &[u8]) -> Result<()> + 'a;
 type Any<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-const TABLE: TableDefinition<&[u8], &[u8]> = TableDefinition::new("p3");
+use plybyte_index_lab::disk_readers::{Lmdb, Red, TABLE};
 fn io(e: impl std::fmt::Display) -> Error {
     Error::Io(e.to_string())
-}
-struct Red(ReadOnlyTable<&'static [u8], &'static [u8]>);
-impl DiskRead for Red {
-    fn get(&self, k: &[u8]) -> Result<Option<Vec<u8>>> {
-        Ok(self.0.get(k).map_err(io)?.map(|v| v.value().to_vec()))
-    }
-    fn scan(&self, a: &[u8], b: &[u8], visit: &mut RecordVisitor<'_>) -> Result<()> {
-        for r in self.0.range(a..b).map_err(io)? {
-            let (k, v) = r.map_err(io)?;
-            if !visit(k.value(), v.value())? {
-                break;
-            }
-        }
-        Ok(())
-    }
-}
-struct Lmdb<'a> {
-    table: HDb<Bytes, Bytes>,
-    tx: &'a RoTxn<'a>,
-}
-impl DiskRead for Lmdb<'_> {
-    fn get(&self, k: &[u8]) -> Result<Option<Vec<u8>>> {
-        Ok(self.table.get(self.tx, k).map_err(io)?.map(<[u8]>::to_vec))
-    }
-    fn scan(&self, a: &[u8], b: &[u8], visit: &mut RecordVisitor<'_>) -> Result<()> {
-        let range = (Bound::Included(a), Bound::Excluded(b));
-        for r in self.table.range(self.tx, &range).map_err(io)? {
-            let (k, v) = r.map_err(io)?;
-            if !visit(k, v)? {
-                break;
-            }
-        }
-        Ok(())
-    }
 }
 struct Scratch(PathBuf);
 impl Scratch {

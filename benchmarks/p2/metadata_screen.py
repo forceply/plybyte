@@ -92,8 +92,6 @@ def vortex_rows(f,q,sort):
     out=[]
     for batch in f.to_arrow(cols,expr=expr):
         if residual:
-            # Arrow filter internally takes every column, including residual text.
-            batch=pa.record_batch([pc.cast(a,pa.string()) if pa.types.is_string_view(a.type) else a for a in batch.columns],names=batch.schema.names)
             mask=pa.array([True]*len(batch))
             for col,op,val in residual:
                 a=batch.column(batch.schema.get_field_index(col))

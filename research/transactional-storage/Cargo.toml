@@ -32,7 +32,7 @@ serde_json = "1"
 sha2 = "0.10"
 
 plybyte-sealed-experiment = { path = "../../crates/plybyte-sealed-experiment", optional = true }
-plybyte-index-lab = { path = "../../crates/plybyte-index-lab", features = ["experiments"], optional = true }
+plybyte-index-lab = { path = "../../crates/plybyte-index-lab", features = ["persistent"], optional = true }
 
 [profile.release]
 debug = false
