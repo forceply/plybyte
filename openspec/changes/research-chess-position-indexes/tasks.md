@@ -2,9 +2,14 @@
 - [x] Compare exact, partial, variation, metadata, pagination and aggregation against P0 oracle.
 - [x] Reject stale snapshots; test pre-cancelled requests.
 - [x] Record initial synthetic 2.5k and 25k measurements.
-- [ ] Compare real public corpora and incumbent systems with matched semantics.
-- [ ] Qualify redb/LMDB persistence (initial direct lookup screen complete), block skips, sparse full-key verification and Tantivy comparison.
-- [ ] Add material/pawn signature queries, safe pruning and bounded first-page/deep pagination.
-- [ ] Implement transactional publication, deltas, tombstones, update/fault tests.
-- [ ] Measure cold I/O, concurrent throughput, mid-flight cancellation, build/update disk and per-mode RSS.
+- [x] Screen shared real 25k CC0 mainline corpus with count verification.
+- [ ] Compare full rich/scale corpora and incumbent systems with matched semantics.
+- [x] Implement packed block checkpoints and distinct counts.
+- [ ] Qualify redb/LMDB persistence, sparse full-key verification and Tantivy comparison.
+- [x] Bounded ID-sorted exact first-page/deep pagination.
+- [ ] Add material/pawn signature queries, safe pruning and bounded other sorts.
+- [x] Implement in-memory generation deltas, tombstones, compaction and update conformance.
+- [ ] Integrate durable transactional publication and fault tests with P1.
+- [x] Screen in-memory update, concurrent read throughput and mid-flight cancellation.
+- [ ] Measure cold I/O, paired scaling, external cancellation, build/update disk and per-mode RSS.
 - [ ] Select physical format only after paired evidence and approval.

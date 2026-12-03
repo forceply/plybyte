@@ -170,8 +170,12 @@ fn read_pgn(n: usize) -> (Vec<Game>, Start) {
         games.push(make(tags, &text, (games.len() + 1) as u64));
     }
     assert_eq!(games.len(), n);
-    let mut b = games[0].start.board().unwrap();
-    for node in &games[0].line.moves {
+    let candidate = games
+        .iter()
+        .find(|g| g.line.moves.len() >= 40)
+        .expect("long mainline for rare workload");
+    let mut b = candidate.start.board().unwrap();
+    for node in &candidate.line.moves {
         b.play(Move::from_word(node.word)).unwrap();
     }
     (games, Start::Board96(b.to_board96().unwrap().to_vec()))
@@ -239,6 +243,10 @@ fn main() {
         .iter()
         .map(|(_, q)| plybyte_conformance::query(&games, q, &cancel).unwrap())
         .collect();
+    assert!(
+        !expected[1].is_empty() && expected[1].len() <= 10,
+        "rare workload must actually be rare"
+    );
     let mut output = Vec::new();
     for mode in [
         Mode::GameIds,

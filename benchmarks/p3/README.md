@@ -72,3 +72,38 @@ The direct occurrence modes now stream sorted game groups rather than materializ
 Raw samples: streaming-25000.json. Packed posting estimate includes 24 bytes/checkpoint and 16 bytes/count pair. Adaptive total posting payload 4059577 bytes versus previous 4005209 (+54368 bytes, 1.36%). Earlier adaptive page + exact total p50 was 16.479 ms, but these are separate shared-host runs, not controlled paired speedups. Filtered aggregation now streams game groups directly rather than sorting/materializing rows (adaptive p50 6.630 ms in this run). No persistent checkpoints yet; the exported binary occurrence encoding itself is unchanged.
 
 Reproduce: cargo run --release -p plybyte-index-lab --example screen --features experiments --locked -- 25000 --direct-only
+
+## Real shared corpus: 25,000 games, mainline projection
+
+Source: existing CBVault benchmark-work realistic-25000.pgn.zst, SHA-256
+6a29253d82a9e20da8ecbc92f7fb33a3b92cbf79192643e606f294be74840dff, matches the P0 corpus manifest. Lichess CC0 source, generated annotations not redistributed. The restricted reader follows P1's GigaChess mainline projection approach, not a general PGN importer. Verified exactly 25000 games and 1648722 mainline plies; annotations and variations deliberately omitted (full fixture also contains 61828 variation plies). Each index checked against the slow independent oracle. Initial attempt picked a game with zero plies for the rare workload; corrected to a terminal position from a game of at least 40 plies and require a rare result count 1..10. Corrected run found exactly one.
+
+|Mode|Build ms|Posting payload bytes|Cache payload bytes|Common page + exact count p50 ms|Rare query p50 ms|Filtered page + count p50 ms|Unfiltered opening aggregate p50 ms|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|NextMove|2987.27|25105830|0|2.24736|0.00314|55.58771|43.84530|
+|Adaptive|2317.30|23591634|0|0.09990|0.00229|43.23045|43.73727|
+|AdaptiveCached|2742.42|23591634|4541260|0.19683|0.00319|42.37261|0.00042|
+
+1458017 distinct positions; common count 25000, rare 1, filtered 760. Raw samples: real-mainline-25000.json. Full common result materialization is much slower (190–265 ms, including cloning rich headers with tags); bounded page and cached aggregate numbers do not imply whole-result latency. Adaptive exact-count page without filter uses verified stored distinct counts; filtered counts still scan headers. Payload excludes full semantic keys (~152 MB if naively serialized as 104 bytes per distinct position), allocation overhead and source data. These numbers strengthen the case for compact collision-verified keys and independent metadata projection. Shared server load, single warm screen, not a paired production benchmark. No corpus data committed.
+
+Reproduce with the verified manifest fixture:
+```sh
+zstd -dc /path/to/realistic-25000.pgn.zst | cargo run --release -p plybyte-index-lab --example screen --features experiments --locked -- 25000 --direct-only --pgn
+```
+
+## Generation update and concurrency screen
+
+25,000 copies of P0's sample game with repeated positions/variations; batch of 20 metadata replacements, 20 deletes, 20 inserts. In-memory indexes only, not a durable game commit. Exact query and aggregate verified against oracle; compaction preserves results.
+
+|Metric|Median|
+|---|---:|
+|60 changes, new generation|0.352 ms|
+|Overlay full common query|21.272 ms|
+|Compaction|64.803 ms|
+|Compacted full common query|22.542 ms|
+|Cancellation signal to typed return|2.789 ms|
+|Query start to cancellation return|11.822 ms|
+
+Shared immutable Index, 1000 exact-count page queries per reader, verified each page: 1 worker 94093 queries/s, 2 workers 102686 queries/s, 4 workers 136523 queries/s. Includes equality checks and thread setup; one run per worker count, in-memory not durable/concurrent writers. Cancellation triggered deterministically inside 101st header read; deallocation of previously materialized candidates contributes to latency. Packed streaming path needs additional external-thread cancellation tests. Raw samples generation-25000.json.
+
+Reproduce: cargo run --release -p plybyte-index-lab --example generation_screen --features experiments --locked -- 25000

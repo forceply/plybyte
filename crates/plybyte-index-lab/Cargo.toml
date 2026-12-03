@@ -32,3 +32,7 @@ required-features = ["experiments"]
 name = "kv_screen"
 required-features = ["persistent"]
 test = true
+
+[[example]]
+name = "generation_screen"
+required-features = ["experiments"]
