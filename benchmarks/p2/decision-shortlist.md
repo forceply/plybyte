@@ -283,3 +283,33 @@ complex metadata 2.28x vs unindexed SQLite, packed full-body
 0.85x vs SQLite. Packed metadata 0.21x vs indexed SQLite. These
 support separation of hot retrieval from metadata; they are not a
 complete weighted architecture gate.
+
+## Split metadata qualified; lean projection follow-up
+
+Run 47213595967 passed smoke and rich split LMDB + SQLite metadata
+with full and timed canonical digest parity. Rich same-runner
+compacted typed SQLite vs split: random game 3.56/0.76 us (4.68x),
+batch100 158.37/88.89 us, complex ID-first page 36.66/37.55 us,
+player ID-first page 315.38/298.82 us, process-cold engine open
++ first header + close 471.84/717.86 us. Total bytes 67,567,616
+vs 89,604,096; split sidecar 52,527,104 bytes, unindexed LMDB
+37,076,992 bytes. Split is 1.326x typed SQLite, failing the proposed
+1.25x storage gate. Both stores are required on open. These
+are not paired full architecture gate timings and lack persisted
+position indexes. Smoke and rich complete integration CI passed;
+correctness and immutable CI also passed.
+
+New lean split control removes redundant surrogate PBX2 payloads
+and the duplicate-game index from the fresh metadata-only sidecar,
+without altering P1's SQL predicates or game storage. Verify
+every source surrogate header before stripping and independently
+compute the exact typed-field digest from canonical headers.
+After transaction, ANALYZE, VACUUM, and read-only reopen, check
+identical typed field digest, SQLite integrity, and full exact
+query results. The sidecar is query-only, not a game Store;
+duplicate queries are not supported by this projection. Include
+both physical stores, and separately retain scratch size and
+maintenance cost. Initial scratch build still includes surrogates,
+so peak space is not yet optimal. CI pending. P0's consolidation
+branch separately owns co-located persistent indexes and
+full mixed-profile comparisons.

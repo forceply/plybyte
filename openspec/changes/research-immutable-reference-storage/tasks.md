@@ -16,4 +16,5 @@
 - [x] OCGDB external common-scope exchange passed.
 - [ ] Scid/AIX/BBRB direct qualification remains open.
 - [x] Optional compressed-annotation layout and rich benchmark (100K passed; 89.4% reduction).
-- [ ] Qualify split LMDB payload + typed SQLite metadata projection (implemented; pending CI).
+- [x] Qualify split LMDB payload + typed SQLite metadata projection (25K/100K passed, rich footprint 1.326x typed SQLite).
+- [ ] Qualify lean typed metadata-only projection (implemented; pending CI).

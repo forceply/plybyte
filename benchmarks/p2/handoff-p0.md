@@ -28,9 +28,13 @@ Scid/AIX/BBRB tests, Windows publication, native raw annotation fidelity.
 Optional v3 Zstd annotations passed the 100K rich benchmark, 9.44x
 smaller with median/p95 latency +26%/+8%. Compacted indexed LMDB
 remains above the footprint gate at rich (1.32x typed SQLite). Typed
-SQLite wins the selective complex metadata case ~70x. A fresh split
-LMDB + typed SQLite header-only projection experiment is submitted;
-its intentionally redundant sidecar is an upper-bound control.
+SQLite wins the selective complex metadata case ~70x. Split LMDB + typed SQLite header-only projection passed at both tiers.
+Rich split random game 4.68x faster, complex ID-first page essentially
+identical to native SQLite, combined footprint 1.326x. A lean variant
+removes redundant header payload and unused duplicate index, retaining
+the same typed SQL predicates and independently verifying all metadata
+fields. Its CI is pending. P0 owns co-located persisted position indexes
+and mixed-profile final selection.
 P0's independent persistent index studies are authoritative for that
 axis; do not sum isolated best ratios or rank incomplete workload arms.
 

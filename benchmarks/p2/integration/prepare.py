@@ -40,7 +40,7 @@ if a.kind in ("p1","combined"):
     marker="[dev-dependencies]\n"
     assert text.count(marker)==1
     features=', features = ["duckdb-engine"]' if a.kind=="p1" else ''
-    manifest.write_text(text.replace(marker,marker+'plybyte-transactional-experiments = { path = "../../research/transactional-storage"'+features+' }\n'))
+    manifest.write_text(text.replace(marker,marker+'rusqlite = { version = "=0.41.1", features = ["bundled"] }\n'+'plybyte-transactional-experiments = { path = "../../research/transactional-storage"'+features+' }\n'))
 
 # Prevent a future example table from swallowing dependency declarations.
 import tomllib

@@ -173,3 +173,9 @@ on identical sealed storage. New CI still required.
   complete footprint, latency tradeoff retained in raw samples.
 - 47211696401, 47211696650, 47211696447, 47211696300 and
   47211696443 completed successfully on bc105db.
+
+- 47213595967 split native metadata comparison passed both
+  smoke/rich; split-smoke/ and split-rich/ retain relevant native
+  arms, resources, environment and source identity. All native
+  timed digests matched. 47213596206 correctness and 47213595994
+  immutable screens passed. Lean split projection follow-up pending.
