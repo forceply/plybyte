@@ -1,0 +1,154 @@
+//! Conservative game-level reachability summaries; never a proof of position equivalence.
+use super::*;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MaterialRange {
+    pub color: u8,
+    pub role: u8,
+    pub min: u8,
+    pub max: u8,
+}
+/// Experimental extension, not a change to P0's Position enum.
+#[derive(Clone, Debug, Default)]
+pub struct Pattern {
+    pub masks: Vec<PieceMask>,
+    pub turn: Option<u8>,
+    pub material: Vec<MaterialRange>,
+    /// Exact pawn bitboards, independently optional for white/black.
+    pub pawns: [Option<u64>; 2],
+}
+impl Pattern {
+    pub fn validate(&self) -> Result<()> {
+        if self.turn.is_some_and(|t| t > 1)
+            || self
+                .masks
+                .iter()
+                .any(|m| m.color > 1 || m.role > 5 || m.required & m.forbidden != 0)
+            || self
+                .material
+                .iter()
+                .any(|m| m.color > 1 || m.role > 5 || m.min > m.max || m.max > 64)
+        {
+            return Err(Error::Invalid("invalid pattern".into()));
+        }
+        Ok(())
+    }
+    fn matches(&self, key: &Key) -> bool {
+        if self.turn.is_some_and(|t| t != key.0[32]) {
+            return false;
+        }
+        let b = key.pieces();
+        self.masks.iter().all(|m| {
+            let x = b[m.color as usize * 6 + m.role as usize];
+            x & m.required == m.required && x & m.forbidden == 0
+        }) && self.material.iter().all(|m| {
+            let n = b[m.color as usize * 6 + m.role as usize].count_ones();
+            n >= u32::from(m.min) && n <= u32::from(m.max)
+        }) && self
+            .pawns
+            .iter()
+            .enumerate()
+            .all(|(i, p)| p.is_none_or(|p| p == b[i * 6]))
+    }
+}
+#[derive(Clone, Debug)]
+pub(super) struct Reach {
+    ever: [u64; 12],
+    always: [u64; 12],
+    min: [u8; 12],
+    max: [u8; 12],
+    turns: u8,
+}
+impl Default for Reach {
+    fn default() -> Self {
+        Self {
+            ever: [0; 12],
+            always: [u64::MAX; 12],
+            min: [64; 12],
+            max: [0; 12],
+            turns: 0,
+        }
+    }
+}
+impl Reach {
+    pub fn observe(&mut self, key: &Key) {
+        self.turns |= 1 << key.0[32];
+        for (i, b) in key.pieces().into_iter().enumerate() {
+            self.ever[i] |= b;
+            self.always[i] &= b;
+            let n = b.count_ones() as u8;
+            self.min[i] = self.min[i].min(n);
+            self.max[i] = self.max[i].max(n);
+        }
+    }
+    fn possible(&self, p: &Pattern) -> bool {
+        p.turn.is_none_or(|t| self.turns & (1 << t) != 0)
+            && p.masks.iter().all(|m| {
+                let i = m.color as usize * 6 + m.role as usize;
+                self.ever[i] & m.required == m.required && self.always[i] & m.forbidden == 0
+            })
+            && p.material.iter().all(|m| {
+                let i = m.color as usize * 6 + m.role as usize;
+                self.min[i] <= m.max && self.max[i] >= m.min
+            })
+            && p.pawns.iter().enumerate().all(|(i, p)| {
+                p.is_none_or(|p| {
+                    let i = i * 6;
+                    self.ever[i] & p == p
+                        && self.always[i] & !p == 0
+                        && u32::from(self.min[i]) <= p.count_ones()
+                        && u32::from(self.max[i]) >= p.count_ones()
+                })
+            })
+    }
+}
+impl Index {
+    pub fn reach_payload_bytes(&self) -> usize {
+        self.reach.len() * (12 * 8 * 2 + 12 * 2 + 1 + 8)
+    }
+    pub fn pattern_candidates(
+        &self,
+        source: &impl Source,
+        p: &Pattern,
+        cancel: &Cancel,
+    ) -> Result<Vec<GameId>> {
+        self.check(source, cancel)?;
+        p.validate()?;
+        let mut ids = vec![];
+        for &id in &self.ids {
+            cancel.check()?;
+            if self.reach.get(&id).is_none_or(|r| r.possible(p)) {
+                ids.push(id);
+            }
+        }
+        Ok(ids)
+    }
+    pub fn pattern_hits(
+        &self,
+        source: &impl Source,
+        p: &Pattern,
+        scope: Scope,
+        occ: Occurrences,
+        cancel: &Cancel,
+    ) -> Result<BTreeMap<GameId, Vec<Hit>>> {
+        let candidates = self.pattern_candidates(source, p, cancel)?;
+        let mut out = BTreeMap::<GameId, Vec<Hit>>::new();
+        for id in candidates {
+            cancel.check()?;
+            let g = source.game(id, cancel)?;
+            if g.header.id != id {
+                return Err(Error::Corrupt("source id mismatch".into()));
+            }
+            walk(&g, scope, cancel, |k, h| {
+                if p.matches(&k) {
+                    let hits = out.entry(id).or_default();
+                    if occ == Occurrences::All || hits.is_empty() {
+                        hits.push(h);
+                    }
+                }
+                Ok(())
+            })?;
+        }
+        Ok(out)
+    }
+}

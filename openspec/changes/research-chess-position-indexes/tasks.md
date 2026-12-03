@@ -3,13 +3,17 @@
 - [x] Reject stale snapshots; test pre-cancelled requests.
 - [x] Record initial synthetic 2.5k and 25k measurements.
 - [x] Screen shared real 25k CC0 mainline corpus with count verification.
-- [ ] Compare full rich/scale corpora and incumbent systems with matched semantics.
+- [x] Screen complete annotated 25k corpus with P0 shared PGN reader and oracle.
+- [x] Implement isolated P0 integrated protocol adapter and verify full/timed digests on rich fixture.
+- [ ] Compare full scale corpora and incumbent systems with matched semantics; run native canonical paired matrix.
 - [x] Implement packed block checkpoints and distinct counts.
 - [x] Implement compact reversible keys and sparse singleton collision verification (including forced collisions).
 - [x] Implement numeric metadata projection, exact hot bitmap intersections and streaming full-result filtering.
 - [ ] Qualify persistent sparse/redb/LMDB indexes and Tantivy comparison.
 - [x] Bounded ID-sorted exact first-page/deep pagination.
-- [ ] Add material/pawn signature queries, safe pruning and bounded other sorts.
+- [x] Implement material/pawn pattern API and conservative reachability pruning with exact replay.
+- [x] Screen integrated hybrid and capped scratch partition construction.
+- [ ] Qualify broad pattern workloads, bounded other sorts, recursive spill/merge and persistent output.
 - [x] Implement in-memory generation deltas, tombstones, compaction and update conformance.
 - [ ] Integrate durable transactional publication and fault tests with P1.
 - [x] Screen in-memory update, concurrent read throughput and mid-flight cancellation.

@@ -174,6 +174,7 @@ fn all_modes_against_oracle() {
         Mode::AdaptiveMeta,
         Mode::Sparse,
         Mode::SparseSorted,
+        Mode::Hybrid,
     ] {
         let idx = Index::build(id, games.iter().cloned().rev(), mode, &cancel).unwrap();
         for query in &queries {
@@ -622,6 +623,263 @@ fn metadata_bitmap_counts_and_boolean_semantics() {
                 }
                 assert_eq!(all, expected);
             }
+        }
+    }
+}
+
+#[test]
+fn partitioned_hybrid_matches_oracle_and_cleans_scratch() {
+    let c = Cancel::default();
+    let id = SnapshotId {
+        source: [17; 16],
+        generation: 3,
+    };
+    let games: Vec<_> = (1..=180)
+        .map(|i| {
+            let mut g = plybyte_conformance::sample_game();
+            g.header.id = GameId(i);
+            g.header.white_elo = Some(1800 + (i % 40) as u16);
+            g
+        })
+        .collect();
+    let src = Memory {
+        id,
+        games: games.iter().map(|g| (g.header.id, g.clone())).collect(),
+        reads: Cell::new(0),
+    };
+    let root = std::env::temp_dir().join(format!(
+        "plybyte-spill-test-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir(&root).unwrap();
+    let limits = BuildLimits {
+        max_scratch_bytes: 8 * 1024 * 1024,
+        max_partition_records: 10000,
+    };
+    let (idx, stats) = Index::build_partitioned(
+        id,
+        games.iter().rev().cloned(),
+        Mode::Hybrid,
+        &root,
+        limits,
+        &c,
+    )
+    .unwrap();
+    assert!(stats.scratch_bytes > 0 && stats.max_partition_records > 0);
+    assert_eq!(std::fs::read_dir(&root).unwrap().count(), 0);
+    let filters = [
+        Filter::All,
+        Filter::EloBoth {
+            min: 1810,
+            max: 1820,
+        },
+    ];
+    for filter in filters {
+        for scope in [Scope::Mainline, Scope::AllVariations] {
+            let mut query = q(Position::Exact(Start::Standard), scope, Occurrences::All);
+            query.filter = filter.clone();
+            let exp = plybyte_conformance::query(&games, &query, &c).unwrap();
+            assert_eq!(idx.query(&src, &query, &c).unwrap(), exp);
+            assert_eq!(
+                idx.aggregate(&src, &query, &c).unwrap(),
+                plybyte_conformance::aggregate(&exp)
+            );
+            let page = idx
+                .page(
+                    &src,
+                    &query,
+                    &PageRequest {
+                        limit: 13,
+                        after: None,
+                        exact_total: true,
+                    },
+                    &c,
+                )
+                .unwrap();
+            assert_eq!(page.rows, exp.iter().take(13).cloned().collect::<Vec<_>>());
+            assert_eq!(page.exact_total, Some(exp.len() as u64));
+        }
+    }
+    for limits in [
+        BuildLimits {
+            max_scratch_bytes: 1,
+            max_partition_records: 10000,
+        },
+        BuildLimits {
+            max_scratch_bytes: 8 * 1024 * 1024,
+            max_partition_records: 1,
+        },
+    ] {
+        assert!(matches!(
+            Index::build_partitioned(id, games.iter().cloned(), Mode::Hybrid, &root, limits, &c),
+            Err(Error::Invalid(_))
+        ));
+        assert_eq!(std::fs::read_dir(&root).unwrap().count(), 0);
+    }
+    let stopped = Cancel::default();
+    stopped.cancel();
+    assert!(matches!(
+        Index::build_partitioned(
+            id,
+            games.iter().cloned(),
+            Mode::Hybrid,
+            &root,
+            limits,
+            &stopped
+        ),
+        Err(Error::Cancelled)
+    ));
+    assert_eq!(std::fs::read_dir(&root).unwrap().count(), 0);
+    std::fs::remove_dir(root).unwrap();
+}
+#[test]
+fn reachability_is_conservative_for_material_pawns_and_variations() {
+    let c = Cancel::default();
+    let id = SnapshotId {
+        source: [19; 16],
+        generation: 2,
+    };
+    let mut games = vec![];
+    for i in 0..20u64 {
+        let mut g = plybyte_conformance::sample_game();
+        g.header.id = GameId(i + 1);
+        games.push(g);
+    }
+    let mut g = plybyte_conformance::sample_game();
+    g.header.id = GameId(100);
+    g.start = fen("4k3/P7/8/8/8/8/8/4K3 w - - 0 1");
+    g.line.moves = vec![Node {
+        word: Move::new(
+            gigachess::Square::from_alg("a7").unwrap(),
+            gigachess::Square::from_alg("a8").unwrap(),
+            Some(gigachess::Role::Queen),
+        )
+        .word(),
+        annotation: Annotation {
+            before: vec![],
+            after: vec![],
+            nags: vec![],
+        },
+        alternatives: vec![],
+    }];
+    g.header.mainline_plies = 1;
+    games.push(g);
+    let src = Memory {
+        id,
+        games: games.iter().map(|g| (g.header.id, g.clone())).collect(),
+        reads: Cell::new(0),
+    };
+    let full = Index::build(id, games.iter().cloned(), Mode::Adaptive, &c).unwrap();
+    let hybrid = Index::build(id, games.iter().cloned(), Mode::Hybrid, &c).unwrap();
+    let pattern = Pattern {
+        material: vec![MaterialRange {
+            color: 0,
+            role: 4,
+            min: 1,
+            max: 1,
+        }],
+        pawns: [Some(0), Some(0)],
+        ..Pattern::default()
+    };
+    assert_eq!(
+        hybrid.pattern_candidates(&src, &pattern, &c).unwrap(),
+        vec![GameId(100)]
+    );
+    let expected = full
+        .pattern_hits(&src, &pattern, Scope::AllVariations, Occurrences::All, &c)
+        .unwrap();
+    assert_eq!(expected.len(), 1);
+    assert_eq!(expected[&GameId(100)][0].ply, 1);
+    assert_eq!(
+        hybrid
+            .pattern_hits(&src, &pattern, Scope::AllVariations, Occurrences::All, &c)
+            .unwrap(),
+        expected
+    );
+    let patterns = [
+        vec![PieceMask {
+            color: 0,
+            role: 4,
+            required: 1u64 << 56,
+            forbidden: 0,
+        }],
+        vec![PieceMask {
+            color: 0,
+            role: 0,
+            required: 0,
+            forbidden: u64::MAX,
+        }],
+        vec![PieceMask {
+            color: 1,
+            role: 5,
+            required: 1u64 << 60,
+            forbidden: 0,
+        }],
+        vec![],
+    ];
+    for masks in patterns {
+        for scope in [Scope::Mainline, Scope::AllVariations] {
+            for occ in [Occurrences::FirstPerGame, Occurrences::All] {
+                let query = q(
+                    Position::Partial {
+                        masks: masks.clone(),
+                        turn: None,
+                    },
+                    scope,
+                    occ,
+                );
+                let expected = plybyte_conformance::query(&games, &query, &c).unwrap();
+                assert_eq!(hybrid.query(&src, &query, &c).unwrap(), expected);
+            }
+        }
+    }
+}
+
+#[test]
+fn shared_rich_semantic_fixture_all_index_modes() {
+    let c = Cancel::default();
+    let games = plybyte_conformance::fixtures::semantic_games().unwrap();
+    let id = SnapshotId {
+        source: [21; 16],
+        generation: 1,
+    };
+    let src = Memory {
+        id,
+        games: games.iter().map(|g| (g.header.id, g.clone())).collect(),
+        reads: Cell::new(0),
+    };
+    for mode in [
+        Mode::GameIds,
+        Mode::Ply,
+        Mode::NextMove,
+        Mode::Adaptive,
+        Mode::AdaptiveCached,
+        Mode::AdaptiveMeta,
+        Mode::Roaring,
+        Mode::Sparse,
+        Mode::SparseSorted,
+        Mode::Hybrid,
+    ] {
+        let idx = Index::build(id, games.iter().cloned(), mode, &c).unwrap();
+        for q in plybyte_conformance::fixtures::semantic_queries(&games) {
+            assert_eq!(
+                idx.query(&src, &q, &c).unwrap(),
+                plybyte_conformance::query(&games, &q, &c).unwrap(),
+                "{mode:?} {q:?}"
+            );
+            plybyte_conformance::suite::assert_query_path(
+                id,
+                &games,
+                &q,
+                3,
+                |q, p, c| idx.page(&src, q, p, c),
+                |q, c| idx.aggregate(&src, q, c),
+            )
+            .unwrap();
         }
     }
 }

@@ -21,6 +21,7 @@ redb = { version = "=2.6.4", optional = true }
 heed = { version = "=0.22.1", default-features = false, optional = true }
 
 [dev-dependencies]
+sha2 = "=0.10.9"
 plybyte-conformance.workspace = true
 
 
@@ -35,4 +36,8 @@ test = true
 
 [[example]]
 name = "generation_screen"
+required-features = ["experiments"]
+
+[[example]]
+name = "integrated_screen"
 required-features = ["experiments"]
