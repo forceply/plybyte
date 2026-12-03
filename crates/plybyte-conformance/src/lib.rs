@@ -112,7 +112,7 @@ impl Replay<'_> {
                 });
             }
             if self.scope == Scope::AllVariations && !node.alternatives.is_empty() {
-                branches.push((b.clone(), i, ply, &node.alternatives));
+                branches.push((b, i, ply, &node.alternatives));
             }
             play(&mut b, node.word)?;
         }
@@ -135,7 +135,7 @@ impl Replay<'_> {
             for (j, alt) in alts.iter().enumerate() {
                 let mut p = path.to_vec();
                 p.extend([i as u32, j as u32]);
-                self.line(board.clone(), alt, ply, &p)?;
+                self.line(board, alt, ply, &p)?;
             }
         }
         Ok(())
@@ -432,7 +432,7 @@ mod tests {
     fn promotions_and_ep() {
         let b = gigachess::fen::parse_fen("4k3/P7/8/8/8/8/8/4K3 w - - 0 1").unwrap();
         for r in [Role::Knight, Role::Bishop, Role::Rook, Role::Queen] {
-            let mut c = b.clone();
+            let mut c = b;
             play(
                 &mut c,
                 Move::new(
