@@ -838,3 +838,48 @@ fn reachability_is_conservative_for_material_pawns_and_variations() {
         }
     }
 }
+
+#[test]
+fn shared_rich_semantic_fixture_all_index_modes() {
+    let c = Cancel::default();
+    let games = plybyte_conformance::fixtures::semantic_games().unwrap();
+    let id = SnapshotId {
+        source: [21; 16],
+        generation: 1,
+    };
+    let src = Memory {
+        id,
+        games: games.iter().map(|g| (g.header.id, g.clone())).collect(),
+        reads: Cell::new(0),
+    };
+    for mode in [
+        Mode::GameIds,
+        Mode::Ply,
+        Mode::NextMove,
+        Mode::Adaptive,
+        Mode::AdaptiveCached,
+        Mode::AdaptiveMeta,
+        Mode::Roaring,
+        Mode::Sparse,
+        Mode::SparseSorted,
+        Mode::Hybrid,
+    ] {
+        let idx = Index::build(id, games.iter().cloned(), mode, &c).unwrap();
+        for q in plybyte_conformance::fixtures::semantic_queries(&games) {
+            assert_eq!(
+                idx.query(&src, &q, &c).unwrap(),
+                plybyte_conformance::query(&games, &q, &c).unwrap(),
+                "{mode:?} {q:?}"
+            );
+            plybyte_conformance::suite::assert_query_path(
+                id,
+                &games,
+                &q,
+                3,
+                |q, p, c| idx.page(&src, q, p, c),
+                |q, c| idx.aggregate(&src, q, c),
+            )
+            .unwrap();
+        }
+    }
+}

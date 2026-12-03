@@ -161,3 +161,29 @@ Reproduce:
 zstd -dc /path/to/realistic-25000.pgn.zst | cargo run --release -p plybyte-index-lab --example screen --features experiments --locked -- 25000 --pgn --mode=Hybrid --pattern
 zstd -dc /path/to/realistic-25000.pgn.zst | cargo run --release -p plybyte-index-lab --example screen --features experiments --locked -- 25000 --pgn --mode=Hybrid --spill=/path/to/owned/scratch
 ```
+
+## P0 contract integration and complete annotated corpus
+P3 merged P0 foundation ad34ad8. All ten index modes pass P0's original rich semantic fixture and shared query-path conformance, including nested variations, unknown values, Chess960 castling, promotions, en passant, stable cursors and exact counts. The full annotated 25k PGN corpus now uses P0's common GigaChess PGN reader, rather than the restricted mainline reader. Verified 1648722 mainline plies and 61828 variation plies (1710550 total), 1518890 distinct positions. All three sampled exact queries use all-variation scope. The original date/Elo filter returned zero rows in the annotated projection; use a separate nonempty draw + both Elo 1800..2600 filter instead. Do not compare that different filter/projection as a paired speedup.
+
+|Operation|Matches|Hybrid p50 ms|
+|---|---:|---:|
+|Common first page + exact count|25000|0.050494|
+|Rare full exact query|1|0.014032|
+|Filtered first page + exact count|243|2.325981|
+|Filtered full query|243|3.783954|
+|Filtered aggregate|243|3.953343|
+|Cached common aggregate|25000|0.000327|
+
+Build 2802.09 ms; estimated key payload 13316656 bytes, postings 25277565, metadata 898880, cache 531377, reach 5625000. Mainline/variation counts verified against manifest; no data published. Oracle verified complete sampled query rows and aggregates. Raw rich-hybrid-25000.json. Reproduce:
+```sh
+zstd -dc /path/to/realistic-25000.pgn.zst | cargo run --release -p plybyte-index-lab --example screen --features experiments --locked -- 25000 --annotated-pgn --mode=Hybrid
+```
+
+### Isolated integrated protocol adapter
+`integrated_screen MODE CORPUS PLAN CASE METRIC CORPUS_SHA256 PLAN_SHA256` reads the actual P0 canonical JSONL and independently hashes both input files, builds the requested index on identical sorted owned-memory storage, returns actual full and timed result objects and 30 warm timings. Deep-page cursor setup is untimed; full-query timing includes opening computation when present because P0's full result requires it. Only the registered operation is measured, not input/build/serialization. Supports Adaptive, AdaptiveMeta, SparseSorted and Hybrid. Use warm, one-thread index-only registration with fixed memory storage revision/configuration. This does not duplicate P0's composed P1/P2 storage runner. Fixture check: two modes, 114 case/metric combinations, both actual digests verified against P0 plan; 120 original fixture-derived records. No performance ranking inferred. Real native canonical paired matrix remains P0's integration responsibility; no claim of completion here.
+
+```sh
+cargo build -p plybyte-index-lab --example integrated_screen --features experiments --release --locked
+cargo build -p plybyte-conformance --example oracle_plan --release --locked
+python3 benchmarks/p3/check-integrated-fixture.py
+```

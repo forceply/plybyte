@@ -1,0 +1,1034 @@
+{
+  "corpus_sha256": "271eb6c9cfa24bae115167ab2f73466486348d4f170dc8fe88f6e3a6f207b786",
+  "plan_sha256": "756c3202229956bdc23240ce82a033a0b4e8b3bd43d2335d7c874c91d1e59a1e",
+  "fixture": "original rich fixture repeated 12 times",
+  "records": 132,
+  "checks": [
+    {
+      "mode": "Adaptive",
+      "case": "header-random",
+      "metric": "retrieval",
+      "samples": 30,
+      "median_ns": 17256.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "game-random",
+      "metric": "retrieval",
+      "samples": 30,
+      "median_ns": 50876.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-id",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 20349.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-id",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 24802.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-id",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 23706.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-id",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 24441.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-year-ascending",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 33515.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-year-ascending",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 37132.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-year-ascending",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 36882.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-year-ascending",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 44674.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-year-descending",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 37567.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-year-descending",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 37631.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-year-descending",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 38374.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-year-descending",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 38684.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-elo-descending",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 34608.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-elo-descending",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 38239.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-elo-descending",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 38129.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-elo-descending",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 41175.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-complex",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 21143.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-complex",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 21943.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-complex",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 21829.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-not-unicode",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 27717.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-not-unicode",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 28836.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-not-unicode",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 29162.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-not-unicode",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 30501.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-empty",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 13633.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-empty",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 14007.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "metadata-empty",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 13994.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-mainline-first",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 31656.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-mainline-first",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 15158.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-mainline-first",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 15238.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-mainline-first",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 6135.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-mainline-first",
+      "metric": "aggregate",
+      "samples": 30,
+      "median_ns": 13262.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-mainline-all",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 31647.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-mainline-all",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 15917.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-mainline-all",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 15492.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-mainline-all",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 6175.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-mainline-all",
+      "metric": "aggregate",
+      "samples": 30,
+      "median_ns": 13423.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-variations-first",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 31600.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-variations-first",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 15416.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-variations-first",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 15150.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-variations-first",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 6178.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-variations-first",
+      "metric": "aggregate",
+      "samples": 30,
+      "median_ns": 13293.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-variations-all",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 33702.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-variations-all",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 16271.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-variations-all",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 17440.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-variations-all",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 6369.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-start-variations-all",
+      "metric": "aggregate",
+      "samples": 30,
+      "median_ns": 14038.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-partial",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 80243.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-partial",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 36339.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-partial",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 36836.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-partial",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 39326.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-partial",
+      "metric": "aggregate",
+      "samples": 30,
+      "median_ns": 42129.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-filtered",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 25870.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-filtered",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 13516.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-filtered",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 13471.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Adaptive",
+      "case": "position-filtered",
+      "metric": "aggregate",
+      "samples": 30,
+      "median_ns": 12876.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "header-random",
+      "metric": "retrieval",
+      "samples": 30,
+      "median_ns": 16684.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "game-random",
+      "metric": "retrieval",
+      "samples": 30,
+      "median_ns": 52639.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-id",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 21120.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-id",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 23656.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-id",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 23879.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-id",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 24679.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-year-ascending",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 34349.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-year-ascending",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 37507.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-year-ascending",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 37596.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-year-ascending",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 43143.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-year-descending",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 34429.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-year-descending",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 38156.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-year-descending",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 37897.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-year-descending",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 38021.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-elo-descending",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 35542.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-elo-descending",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 36394.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-elo-descending",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 36594.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-elo-descending",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 38911.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-complex",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 21926.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-complex",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 21918.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-complex",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 22704.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-not-unicode",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 28071.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-not-unicode",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 30115.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-not-unicode",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 29512.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-not-unicode",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 29697.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-empty",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 13689.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-empty",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 13884.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "metadata-empty",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 13900.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-mainline-first",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 26825.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-mainline-first",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 15048.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-mainline-first",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 15205.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-mainline-first",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 6220.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-mainline-first",
+      "metric": "aggregate",
+      "samples": 30,
+      "median_ns": 9028.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-mainline-all",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 27293.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-mainline-all",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 15498.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-mainline-all",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 15029.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-mainline-all",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 6174.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-mainline-all",
+      "metric": "aggregate",
+      "samples": 30,
+      "median_ns": 9288.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-variations-first",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 27010.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-variations-first",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 15043.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-variations-first",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 15220.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-variations-first",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 6228.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-variations-first",
+      "metric": "aggregate",
+      "samples": 30,
+      "median_ns": 9923.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-variations-all",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 29152.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-variations-all",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 15629.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-variations-all",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 15679.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-variations-all",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 6220.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-start-variations-all",
+      "metric": "aggregate",
+      "samples": 30,
+      "median_ns": 10952.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-partial",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 336964.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-partial",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 166842.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-partial",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 163137.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-partial",
+      "metric": "deep-page",
+      "samples": 30,
+      "median_ns": 169363.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-partial",
+      "metric": "aggregate",
+      "samples": 30,
+      "median_ns": 174898.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-filtered",
+      "metric": "full-query",
+      "samples": 30,
+      "median_ns": 15607.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-filtered",
+      "metric": "first-page",
+      "samples": 30,
+      "median_ns": 8549.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-filtered",
+      "metric": "first-page-total",
+      "samples": 30,
+      "median_ns": 8438.0,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    },
+    {
+      "mode": "Hybrid",
+      "case": "position-filtered",
+      "metric": "aggregate",
+      "samples": 30,
+      "median_ns": 7167.5,
+      "full_digest_ok": true,
+      "timed_digest_ok": true
+    }
+  ]
+}

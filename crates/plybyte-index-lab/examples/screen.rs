@@ -196,11 +196,46 @@ fn main() {
         .get(1)
         .map(|s| s.parse::<usize>().unwrap())
         .unwrap_or(2500);
-    let pgn = args.iter().any(|s| s == "--pgn");
-    let (games, rare) = if pgn { read_pgn(n) } else { generate(n) };
+    let annotated = args.iter().any(|s| s == "--annotated-pgn");
+    let pgn = annotated || args.iter().any(|s| s == "--pgn");
+    let (games, rare) = if annotated {
+        let mut games = Vec::new();
+        plybyte_core::pgn::read_pgn(std::io::stdin().lock(), &Cancel::default(), |g| {
+            games.push(g);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(games.len(), n);
+        let g = games
+            .iter()
+            .find(|g| g.line.moves.len() >= 40)
+            .expect("long game");
+        let mut b = g.start.board().unwrap();
+        for node in &g.line.moves {
+            b.play(Move::from_word(node.word)).unwrap();
+        }
+        (games, Start::Board96(b.to_board96().unwrap().to_vec()))
+    } else if pgn {
+        read_pgn(n)
+    } else {
+        generate(n)
+    };
+    fn count_plies(line: &Line) -> usize {
+        line.moves.len()
+            + line
+                .moves
+                .iter()
+                .flat_map(|n| &n.alternatives)
+                .map(count_plies)
+                .sum::<usize>()
+    }
+    let all_plies: usize = games.iter().map(|g| count_plies(&g.line)).sum();
     let plies: usize = games.iter().map(|g| g.line.moves.len()).sum();
     if pgn && n == 25000 {
         assert_eq!(plies, 1648722, "shared corpus mainline count");
+        if annotated {
+            assert_eq!(all_plies - plies, 61828, "shared corpus variation count");
+        }
     }
     let source = Memory {
         snapshot: SnapshotId {
@@ -214,7 +249,11 @@ fn main() {
         filter,
         position: Some(PositionQuery {
             position: Position::Exact(start),
-            scope: Scope::Mainline,
+            scope: if annotated {
+                Scope::AllVariations
+            } else {
+                Scope::Mainline
+            },
             occurrences: Occurrences::All,
         }),
         sort: Sort::Id,
@@ -226,16 +265,26 @@ fn main() {
             "filtered",
             q(
                 Start::Standard,
-                Filter::And(vec![
-                    Filter::Year {
-                        min: 2005,
-                        max: 2020,
-                    },
-                    Filter::EloBoth {
-                        min: 2100,
-                        max: 2600,
-                    },
-                ]),
+                if annotated {
+                    Filter::And(vec![
+                        Filter::EloBoth {
+                            min: 1800,
+                            max: 2600,
+                        },
+                        Filter::Result(GameResult::Draw),
+                    ])
+                } else {
+                    Filter::And(vec![
+                        Filter::Year {
+                            min: 2005,
+                            max: 2020,
+                        },
+                        Filter::EloBoth {
+                            min: 2100,
+                            max: 2600,
+                        },
+                    ])
+                },
             ),
         ),
     ];
@@ -247,6 +296,9 @@ fn main() {
         !expected[1].is_empty() && expected[1].len() <= 10,
         "rare workload must actually be rare"
     );
+    if annotated {
+        assert!(!expected[2].is_empty(), "annotated filter must match");
+    }
     let mut output = Vec::new();
     for mode in [
         Mode::GameIds,
@@ -432,5 +484,5 @@ fn main() {
         };
         output.push(serde_json::json!({"mode":format!("{mode:?}"),"build_ns":build_ns,"reach_payload_bytes":idx.reach_payload_bytes(),"spill":spill.map(|s|serde_json::json!({"scratch_bytes":s.scratch_bytes,"max_partition_records":s.max_partition_records,"partitions":s.partitions})),"pattern":patterns,"positions":idx.position_count(),"posting_payload_bytes":idx.posting_payload_bytes(),"key_payload_bytes":idx.key_payload_bytes(),"metadata_payload_bytes":idx.metadata_payload_bytes(),"flat_sparse_allocated_bytes":idx.flat_sparse_allocated_bytes(),"aggregate_payload_bytes":idx.aggregate_payload_bytes(),"workloads":workloads}));
     }
-    println!("{}",serde_json::to_string_pretty(&serde_json::json!({"games":n,"seed":(!pgn).then_some(123456789),"mainline_plies":plies,"corpus":if pgn{"shared PGN mainline projection"}else{"synthetic random legal mainlines"},"results":output,"limitations":"process-warm, single pass, excludes map and key overhead; PGN mode omits variations and annotations"})).unwrap());
+    println!("{}",serde_json::to_string_pretty(&serde_json::json!({"games":n,"seed":(!pgn).then_some(123456789),"mainline_plies":plies,"all_plies":all_plies,"corpus":if annotated{"shared annotated PGN"}else if pgn{"shared PGN mainline projection"}else{"synthetic random legal mainlines"},"results":output,"limitations":"process-warm, single pass, payload excludes map overhead; --pgn mode omits variations and annotations, --annotated-pgn retains them"})).unwrap());
 }
