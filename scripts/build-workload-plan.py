@@ -21,6 +21,20 @@ def main():
             case=json.loads(line)
             result=case.pop("result")
             case["expected_result_sha256"]=result_digest(result)
+            timed={}
+            if case["kind"]=="retrieval":
+                timed["retrieval"]=result_digest(result)
+            else:
+                rows=result["rows"];total=result["exact_total"]
+                timed["full-query"]=result_digest(result)
+                timed["first-page"]=result_digest({"rows":rows[:50],"has_next":total>50})
+                timed["first-page-total"]=result_digest({"rows":rows[:50],"has_next":total>50,"exact_total":total})
+                offset=case.get("deep_offset")
+                if offset is not None:
+                    timed["deep-page"]=result_digest({"rows":rows[offset:offset+50],"has_next":offset+50<total})
+                if result["opening"] is not None:
+                    timed["aggregate"]=result_digest(result["opening"])
+            case["timed_result_sha256"]=timed
             cases.append(case)
         if proc.wait():raise SystemExit("oracle plan generation failed")
     if len(cases)<15 or len({c["id"] for c in cases})!=len(cases):

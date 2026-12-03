@@ -24,7 +24,7 @@ def cpu_name():
                 return line.split(":", 1)[1].strip()
     return platform.processor() or platform.machine()
 
-def measure(exe, args, timeout, identity=None):
+def measure(exe, args, timeout, identity=None, expected_timed=None):
     try:
         proc = subprocess.run([exe, *args], text=True, capture_output=True, timeout=timeout)
         if proc.returncode:
@@ -45,6 +45,8 @@ def measure(exe, args, timeout, identity=None):
                   "median_ns": statistics.median(samples), "p95_ns": percentile(samples, 95),
                   "p99_ns": percentile(samples, 99) if len(samples) >= 100 else None,
                   "resources": r.get("resources", {})}
+        if expected_timed is not None:
+            record["timed_result_digest"]=digest(r["timed_result"])
         if "items_per_second" in r:
             throughput = r["items_per_second"]
             if type(throughput) not in (int, float) or not math.isfinite(throughput) or throughput <= 0:
@@ -70,6 +72,7 @@ def main():
     p.add_argument("--cache-state", choices=["warm", "process-cold", "os-cold-verified"], default="warm")
     p.add_argument("--timeout", type=int, default=300)
     p.add_argument("--expected-digest")
+    p.add_argument("--expected-timed-digest")
     p.add_argument("--plan-sha256")
     p.add_argument("--case-id")
     p.add_argument("--metric")
@@ -78,7 +81,7 @@ def main():
     a = p.parse_args()
     if a.runs < 5 or a.threads < 1 or not re.fullmatch("[0-9a-f]{64}", a.corpus_sha256):
         p.error("need five pairs, positive threads and a SHA-256 corpus identity")
-    for value in (a.expected_digest,a.plan_sha256):
+    for value in (a.expected_digest,a.expected_timed_digest,a.plan_sha256):
         if value is not None and not re.fullmatch("[0-9a-f]{64}",value):
             p.error("invalid expected digest or plan identity")
     if any((a.plan_sha256,a.case_id,a.metric)) and not all((a.plan_sha256,a.case_id,a.metric,a.expected_digest)):
@@ -100,9 +103,11 @@ def main():
                             "pair": i, "executable_sha256": exe_hash, "command": [exe, *args],
                             "implementation": a.baseline_implementation if name=="baseline" else a.candidate_implementation,
                             "plan_sha256":a.plan_sha256,"case_id":a.case_id,"metric":a.metric,
-                            **measure(exe, args, a.timeout, identity)})
+                            **measure(exe, args, a.timeout, identity, a.expected_timed_digest)})
     digests = {r["result_digest"] for r in records if r["status"] == "ok"}
     mismatch = len(digests) > 1 or (a.expected_digest is not None and any(d != a.expected_digest for d in digests))
+    if a.expected_timed_digest is not None:
+        mismatch = mismatch or any(r.get("timed_result_digest") != a.expected_timed_digest for r in records if r["status"]=="ok")
     if mismatch:
         for r in records:
             if r["status"] == "ok":

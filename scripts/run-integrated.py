@@ -29,6 +29,8 @@ def main():
             if left["index"]!="none" or right["index"]!="none":raise ValueError("storage comparison requires no index")
         elif mode=="index":
             if left["storage"]!=right["storage"]:raise ValueError("index comparison must hold storage constant")
+            for key in ("storage_revision","storage_config"):
+                if not left.get(key) or left.get(key)!=right.get(key):raise ValueError("index comparison must hold "+key+" constant")
         elif mode!="combined":raise ValueError("unknown comparison mode")
         case=cases[pair["case"]]
         metric=pair["metric"]
@@ -37,12 +39,15 @@ def main():
         if (metric=="retrieval")!=(case["kind"]=="retrieval"):raise ValueError("metric/case mismatch")
         if metric=="aggregate" and case["query"]["position"] is None:raise ValueError("aggregate requires position")
         if metric=="deep-page" and case.get("deep_offset") is None:raise ValueError("deep page unavailable")
+        threads=pair.get("threads",1)
+        cache_state=pair.get("cache_state","warm")
+        if type(threads) is not int or threads<1:raise ValueError("invalid worker count")
         output=a.output/(label+".json")
         context={"corpus":str(a.corpus.resolve()),"plan":str(a.plan.resolve()),"case":case["id"],"metric":metric,
-                 "corpus_sha256":corpus_sha,"plan_sha256":plan_sha,"scratch":str((a.output/(label+"-scratch")).resolve())}
+                 "corpus_sha256":corpus_sha,"plan_sha256":plan_sha,"threads":threads,"cache_state":cache_state,"scratch":str((a.output/(label+"-scratch")).resolve())}
         command=[sys.executable,str(pathlib.Path(__file__).with_name("paired-bench.py")),"--corpus-sha256",corpus_sha,
                  "--workload",case["id"]+":"+metric,"--output",str(output),"--expected-digest",case["expected_result_sha256"],
-                 "--plan-sha256",plan_sha,"--case-id",case["id"],"--metric",metric]
+                 "--plan-sha256",plan_sha,"--case-id",case["id"],"--metric",metric,"--expected-timed-digest",case["timed_result_sha256"][metric],"--threads",str(threads),"--cache-state",cache_state]
         for role,engine in (("baseline",left),("candidate",right)):
             revision=engine["revision"]
             if not re.fullmatch(r"[0-9a-f]{40}",revision):raise ValueError("full executable revision required")

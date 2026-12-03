@@ -1,7 +1,7 @@
 name: Benchmark laboratory
 on:
   push:
-    branches: ['openspec/establish-plybyte-foundation']
+    branches: ['openspec/establish-plybyte-foundation', 'integration/**']
   schedule:
     - cron: '23 2 * * 1'
   workflow_dispatch:
@@ -58,6 +58,19 @@ jobs:
         run: |
           cargo +1.88.0 build --release --locked -p plybyte-conformance --example oracle_plan
           python3 scripts/build-workload-plan.py target/release/examples/oracle_plan "$RUNNER_TEMP/plybyte-canonical" results/workload-plan.json
+      - name: Run registered integrated release comparisons
+        if: matrix.tier == 'smoke' && hashFiles('benchmarks/integrated/registrations.json') != ''
+        run: |
+          # The integration branch owns candidate-specific build commands, not P0.
+          bash benchmarks/integrated/build.sh
+          python3 scripts/run-integrated.py --plan results/workload-plan.json --corpus "$RUNNER_TEMP/plybyte-canonical/games.jsonl" --registrations benchmarks/integrated/registrations.json --output "$RUNNER_TEMP/plybyte-integrated"
+      - name: Collect integrated comparison evidence
+        if: always() && matrix.tier == 'smoke' && hashFiles('benchmarks/integrated/registrations.json') != ''
+        run: |
+          mkdir -p results/integrated
+          if [ -d "$RUNNER_TEMP/plybyte-integrated" ]; then
+            find "$RUNNER_TEMP/plybyte-integrated" -maxdepth 1 -type f -name '*.json' -exec cp {} results/integrated/ \;
+          fi
       - name: Verify original special-position fixtures
         if: matrix.tier == 'smoke'
         run: python3 scripts/verify-special.py "$RUNNER_TEMP/plybyte-special" > results/special-hashes.json
@@ -75,4 +88,4 @@ jobs:
           retention-days: 14
       - name: Clean scratch
         if: always()
-        run: rm -rf "$RUNNER_TEMP/plybyte-corpus" "$RUNNER_TEMP/plybyte-special" "$RUNNER_TEMP/plybyte-canonical"
+        run: rm -rf "$RUNNER_TEMP/plybyte-corpus" "$RUNNER_TEMP/plybyte-special" "$RUNNER_TEMP/plybyte-canonical" "$RUNNER_TEMP/plybyte-integrated"

@@ -458,3 +458,5 @@ pub mod memory;
 pub mod canonical;
 
 pub mod suite;
+
+pub mod fixtures;

@@ -7,8 +7,8 @@ class MatrixTests(unittest.TestCase):
             p=pathlib.Path(d); corpus=p/"games.jsonl";corpus.write_bytes(b"example\n")
             digest=hashlib.sha256(corpus.read_bytes()).hexdigest()
             expected=hashlib.sha256(b"[1,2]").hexdigest()
-            plan=p/"plan.json";plan.write_text(json.dumps({"version":1,"canonical_sha256":digest,"cases":[{"id":"case","kind":"retrieval","expected_result_sha256":expected}]}))
-            exe=p/"fake.py";exe.write_text("import sys,json\nprint(json.dumps({'identity':dict(zip(['corpus_sha256','plan_sha256','case_id','metric'],sys.argv[1:5])),'samples_ns':[100]*30,'result':json.loads(sys.argv[5])}))\n")
+            plan=p/"plan.json";plan.write_text(json.dumps({"version":1,"canonical_sha256":digest,"cases":[{"id":"case","kind":"retrieval","expected_result_sha256":expected,"timed_result_sha256":{"retrieval":expected}}]}))
+            exe=p/"fake.py";exe.write_text("import sys,json\nprint(json.dumps({'identity':dict(zip(['corpus_sha256','plan_sha256','case_id','metric'],sys.argv[1:5])),'samples_ns':[100]*30,'result':json.loads(sys.argv[5]),'timed_result':json.loads(sys.argv[5])}))\n")
             args=[str(exe),"{corpus_sha256}","{plan_sha256}","{case}","{metric}","[1,2]"]
             engines={k:{"storage":k,"index":"none","revision":"a"*40,"executable":sys.executable,"args":args.copy()} for k in ("a","b")}
             spec={"version":1,"engines":engines,"pairs":[{"id":"pair","baseline":"a","candidate":"b","mode":"storage","case":"case","metric":"retrieval"}]}
