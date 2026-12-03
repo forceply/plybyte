@@ -52,12 +52,27 @@ jobs:
             timeout 120 research/transactional-storage/target/release/native_snapshot "$e" "$RUNNER_TEMP/native-$e"
             timeout 120 research/transactional-storage/target/release/index_check "$e" "$RUNNER_TEMP/index-$e"
             timeout 120 research/transactional-storage/target/release/index_recovery "$e" "$RUNNER_TEMP/index-recovery-$e"
+            timeout 120 research/transactional-storage/target/release/annotated_check "$e" "$RUNNER_TEMP/annotated-$e"
+            timeout 120 research/transactional-storage/target/release/delta_check "$e" "$RUNNER_TEMP/delta-$e"
             timeout 120 research/transactional-storage/target/release/concurrent "$e" "$RUNNER_TEMP/concurrent-$e" > "results/concurrent-$e.jsonl"
             timeout 120 research/transactional-storage/target/release/publication "$e" "$RUNNER_TEMP/publication-$e"
           done | tee results/lifecycle-recovery.txt
-          for t in lifecycle recovery native_snapshot index_check index_recovery publication concurrent; do
+          for t in lifecycle recovery native_snapshot index_check index_recovery annotated_check delta_check publication concurrent; do
             timeout 120 research/transactional-storage/target/release/"$t" sqlite-native "$RUNNER_TEMP/sqlite-native-$t"
           done > results/sqlite-native-controls.txt
+      - name: Pinned P2/P3 generation integration
+        if: matrix.games == 25000
+        run: |
+          git fetch --no-tags --depth=1 origin 2a1774a8364d60f316cd5b354a370b9729850015 9c5f74f04556c1ffb5dbd421b5f15ca7b4c9193e
+          root="$PWD/research/transactional-storage"
+          python3 "$root/integration/prepare-p3-check.py" "$RUNNER_TEMP/p3-check"
+          CARGO_TARGET_DIR="$root/target" cargo +1.97.1 build --release --locked --features duckdb-engine --manifest-path "$RUNNER_TEMP/p3-check/Cargo.toml"
+          for e in sqlite-full sqlite-optimized sqlite-native redb lmdb duckdb; do
+            timeout 180 "$root/target/release/p1-p3-generation-check" "$e" "$RUNNER_TEMP/p3-check-$e"
+          done | tee results/p3-generation.txt
+          for e in sqlite-full sqlite-optimized sqlite-native redb lmdb duckdb; do
+            timeout 180 "$root/target/release/p2-seal" "$e" "$RUNNER_TEMP/p2-check-$e"
+          done | tee results/p2-seal.txt
       - name: Isolated ENOSPC recovery
         if: matrix.games == 25000
         run: |
@@ -94,6 +109,14 @@ jobs:
       - name: Real game storage benchmarks
         run: |
           /usr/bin/time -v -o results/resources.txt             research/transactional-storage/target/release/plybyte-transactional-experiments             "${{ matrix.games }}" sqlite-full,sqlite-optimized,redb,lmdb,duckdb             "$RUNNER_TEMP/bench-db" < "$RUNNER_TEMP/games.pgn" > results/bench.jsonl
+      - name: Verify annotated storage on real corpus
+        if: matrix.games == 25000
+        run: |
+          research/transactional-storage/target/release/annotated_corpus "$RUNNER_TEMP/annotated-corpus" sqlite-optimized+idx,sqlite-native+idx,redb+idx,lmdb+idx,duckdb+idx 25000 1648722 1710550 < "$RUNNER_TEMP/games.pgn" > results/annotated-corpus.jsonl
+      - name: Concurrent indexed real-corpus benchmark
+        if: matrix.games == 100000
+        run: |
+          P1_CONCURRENT_ONLY=1 /usr/bin/time -v -o results/concurrent-corpus-resources.txt research/transactional-storage/target/release/plybyte-transactional-experiments 100000 sqlite-optimized+idx,sqlite-native+idx,redb+idx,lmdb+idx,duckdb+idx "$RUNNER_TEMP/concurrent-corpus" < "$RUNNER_TEMP/games.pgn" > results/concurrent-corpus.jsonl
       - name: Indexed and maintenance benchmarks
         if: matrix.games == 25000
         run: |

@@ -55,3 +55,18 @@ and index_recovery binaries qualify native read-generation consistency and
 atomic game/posting recovery, independently of the single-client trace.
 The transactional-platforms workflow executes engine controls on additional
 native targets; it is not a declaration that those tests already passed.
+
+### Integration follow-up (v3)
+
+- Annotated canonical and PGN controls: `target/release/annotated_check ENGINE NEW_DB`.
+- Atomic generation delta control: `target/release/delta_check ENGINE NEW_DB`.
+- Full annotated corpus: `target/release/annotated_corpus NEW_DIR ENGINE,... COUNT MAINLINE_PLIES ALL_PLIES < input.pgn`.
+- Concurrent corpus workload: `P1_CONCURRENT_ONLY=1 target/release/plybyte-transactional-experiments COUNT ENGINE,... NEW_DIR < input.pgn`.
+- Canonical JSONL input: add `P1_CANONICAL_INPUT=1`; IDs must be increasing.
+- Composed controls: fetch the exact P2/P3 commits declared in
+  integration/prepare-p3-check.py, run that script with a fresh scratch
+  directory, build its Cargo.toml with --release --locked and run
+  p1-p3-generation-check and p2-seal for each engine against fresh paths.
+  Native DuckDB additionally uses --features duckdb-engine and the pinned
+  platform library. The composed crate changes dependency manifests only;
+  the P2/P3 implementation source is unchanged.

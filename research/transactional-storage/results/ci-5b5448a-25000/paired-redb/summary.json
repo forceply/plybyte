@@ -1,0 +1,167 @@
+{
+  "baseline": "sqlite-optimized+idx",
+  "candidate": "redb+idx",
+  "games": 25000,
+  "fixture_sha256": "f392604095aa87c63e9cf11ded44fcbc74fcb13c18c9bcf73a44942bb9872bdc",
+  "binary_sha256": "4186fc32536a889ed491d1461324c11205c935e2f9cc160b200c25c5b9dc2c13",
+  "weights": {
+    "single_insert": 0.1,
+    "header_edit": 0.15,
+    "mainline_edit": 0.1,
+    "nested_annotation_edit": 0.1,
+    "delete": 0.05,
+    "batch_import_500": 0.1,
+    "point_read_decode": 0.1,
+    "indexed_query_compound": 0.1,
+    "indexed_query_exact_player": 0.1,
+    "exact_duplicate_detection": 0.1
+  },
+  "pairs": [
+    {
+      "pair": 0,
+      "order": [
+        "sqlite-optimized+idx",
+        "redb+idx"
+      ],
+      "median_speedup": {
+        "single_insert": 0.4388735340255472,
+        "header_edit": 0.4803521245468246,
+        "mainline_edit": 0.5191777317426247,
+        "nested_annotation_edit": 0.5564498128224588,
+        "delete": 0.5773428252279889,
+        "batch_import_500": 0.6883350928044908,
+        "point_read_decode": 1.578708211619604,
+        "indexed_query_compound": 1.963722814843453,
+        "indexed_query_exact_player": 2.864334507494189,
+        "exact_duplicate_detection": 2.1466346153846154
+      },
+      "critical_p95_regression": {
+        "single_insert": 2.2321754518265875,
+        "header_edit": 1.5790207154157647,
+        "mainline_edit": 1.4341902412135255,
+        "nested_annotation_edit": 1.2711628744339347,
+        "delete": 1.7979440834960791
+      },
+      "weighted_speedup": 0.9170862325787892
+    },
+    {
+      "pair": 1,
+      "order": [
+        "redb+idx",
+        "sqlite-optimized+idx"
+      ],
+      "median_speedup": {
+        "single_insert": 0.42542367784445545,
+        "header_edit": 0.49648170359081767,
+        "mainline_edit": 0.5303522280010146,
+        "nested_annotation_edit": 0.5671834010575767,
+        "delete": 0.6088889967211296,
+        "batch_import_500": 0.6703875955700531,
+        "point_read_decode": 1.5703800358832165,
+        "indexed_query_compound": 1.9276837890498077,
+        "indexed_query_exact_player": 2.8823563144237525,
+        "exact_duplicate_detection": 2.088033575596274
+      },
+      "critical_p95_regression": {
+        "single_insert": 2.3906373135297008,
+        "header_edit": 1.768220108242668,
+        "mainline_edit": 1.4097901639148729,
+        "nested_annotation_edit": 1.2529552210856487,
+        "delete": 1.4353296247373517
+      },
+      "weighted_speedup": 0.9183506080446712
+    },
+    {
+      "pair": 2,
+      "order": [
+        "sqlite-optimized+idx",
+        "redb+idx"
+      ],
+      "median_speedup": {
+        "single_insert": 0.41980663218263026,
+        "header_edit": 0.456413452668844,
+        "mainline_edit": 0.513823760647108,
+        "nested_annotation_edit": 0.5348272908935199,
+        "delete": 0.5672248068933207,
+        "batch_import_500": 0.6747124195868126,
+        "point_read_decode": 1.5817974229326375,
+        "indexed_query_compound": 2.021773033732964,
+        "indexed_query_exact_player": 2.8581135007239467,
+        "exact_duplicate_detection": 2.07746188710342
+      },
+      "critical_p95_regression": {
+        "single_insert": 2.7426375182345666,
+        "header_edit": 1.7013187319414196,
+        "mainline_edit": 1.3355222848407273,
+        "nested_annotation_edit": 1.3006864410348555,
+        "delete": 1.85287946564778
+      },
+      "weighted_speedup": 0.8985881365334254
+    },
+    {
+      "pair": 3,
+      "order": [
+        "redb+idx",
+        "sqlite-optimized+idx"
+      ],
+      "median_speedup": {
+        "single_insert": 0.45096441415540184,
+        "header_edit": 0.4587712898901498,
+        "mainline_edit": 0.513756900931686,
+        "nested_annotation_edit": 0.5409245996269993,
+        "delete": 0.5590489633877371,
+        "batch_import_500": 0.6828871462788041,
+        "point_read_decode": 1.592815344603381,
+        "indexed_query_compound": 2.019975159764202,
+        "indexed_query_exact_player": 2.807725309764512,
+        "exact_duplicate_detection": 2.152312169882505
+      },
+      "critical_p95_regression": {
+        "single_insert": 2.1937167747623496,
+        "header_edit": 1.9024271318669412,
+        "mainline_edit": 1.4596254347937836,
+        "nested_annotation_edit": 1.2733456034348118,
+        "delete": 1.5133373428737913
+      },
+      "weighted_speedup": 0.9093427781743254
+    },
+    {
+      "pair": 4,
+      "order": [
+        "sqlite-optimized+idx",
+        "redb+idx"
+      ],
+      "median_speedup": {
+        "single_insert": 0.4668699239956569,
+        "header_edit": 0.4989971244751706,
+        "mainline_edit": 0.5398515838512338,
+        "nested_annotation_edit": 0.6114708313938544,
+        "delete": 0.5919671093128549,
+        "batch_import_500": 0.7064633436716856,
+        "point_read_decode": 1.593923554393989,
+        "indexed_query_compound": 2.044590630241895,
+        "indexed_query_exact_player": 2.8945109945982592,
+        "exact_duplicate_detection": 2.067221770917953
+      },
+      "critical_p95_regression": {
+        "single_insert": 1.753918437921909,
+        "header_edit": 1.4778226248110582,
+        "mainline_edit": 1.0793562112459372,
+        "nested_annotation_edit": 1.1245150808474895,
+        "delete": 39.74149786948217
+      },
+      "weighted_speedup": 0.9462954755050788
+    }
+  ],
+  "weighted_speedup_median": 0.9170862325787892,
+  "critical_p95_regression_median": {
+    "single_insert": 2.2321754518265875,
+    "header_edit": 1.7013187319414196,
+    "mainline_edit": 1.4097901639148729,
+    "nested_annotation_edit": 1.2711628744339347,
+    "delete": 1.7979440834960791
+  },
+  "decision": "exploratory only; no production weight or critical regression limit approved",
+  "cache": "new database and process per arm; OS page cache not flushed",
+  "limitations": "same shared secondary keys, not native optimized SQL columns; physical storage only; mainline input; no true concurrent load or physical power-loss validation"
+}

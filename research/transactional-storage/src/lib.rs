@@ -1,3 +1,5 @@
+mod codec_guard;
+use bincode::Options;
 use plybyte_core::{Annotation, Game, GameId, Header, Line, Node, Start};
 use std::{error::Error, path::Path};
 
@@ -98,9 +100,15 @@ pub fn encode(game: &Game) -> Result<Bytes> {
         &mut out,
         &(&game.start, words, &game.line.initial_comments, sparse),
     )?;
+    let (h, b) = split(&out)?;
+    codec_guard::header(h)?;
+    codec_guard::body(b)?;
     Ok(out)
 }
 fn split(bytes: &[u8]) -> Result<(&[u8], &[u8])> {
+    if bytes.len() > codec_guard::MAX_RECORD_BYTES {
+        return Err("PBX2 record too large".into());
+    }
     if bytes.len() < 8 || &bytes[..4] != MAGIC {
         return Err("bad record magic".into());
     }
@@ -111,12 +119,22 @@ fn split(bytes: &[u8]) -> Result<(&[u8], &[u8])> {
     Ok(bytes[8..].split_at(len))
 }
 pub fn decode_header(bytes: &[u8]) -> Result<Header> {
-    Ok(bincode::deserialize(split(bytes)?.0)?)
+    let (h, _) = split(bytes)?;
+    codec_guard::header(h)?;
+    Ok(bincode::DefaultOptions::new()
+        .with_fixint_encoding()
+        .reject_trailing_bytes()
+        .deserialize(h)?)
 }
 pub fn decode(bytes: &[u8]) -> Result<Game> {
     let (h, b) = split(bytes)?;
-    let header: Header = bincode::deserialize(h)?;
-    let (start, words, initial_comments, sparse): Body = bincode::deserialize(b)?;
+    codec_guard::header(h)?;
+    codec_guard::body(b)?;
+    let opts = bincode::DefaultOptions::new()
+        .with_fixint_encoding()
+        .reject_trailing_bytes();
+    let header: Header = opts.deserialize(h)?;
+    let (start, words, initial_comments, sparse): Body = opts.deserialize(b)?;
     if header.mainline_plies as usize != words.len() {
         return Err("ply count mismatch".into());
     }
@@ -728,3 +746,5 @@ pub fn open_readonly(engine: &str, path: &Path) -> Result<(Box<dyn Store>, bool)
     Ok((Box::new(ReadOnly(s)), native))
 }
 pub mod maintenance;
+
+pub mod concurrent_corpus;

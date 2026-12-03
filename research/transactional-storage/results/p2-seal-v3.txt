@@ -1,0 +1,5 @@
+sqlite-full+idx: actual P2 seal/append/rebuild, exact records, high-water, queries and pinned prior generations passed
+sqlite-optimized+idx: actual P2 seal/append/rebuild, exact records, high-water, queries and pinned prior generations passed
+sqlite-native+idx: actual P2 seal/append/rebuild, exact records, high-water, queries and pinned prior generations passed
+redb+idx: actual P2 seal/append/rebuild, exact records, high-water, queries and pinned prior generations passed
+lmdb+idx: actual P2 seal/append/rebuild, exact records, high-water, queries and pinned prior generations passed

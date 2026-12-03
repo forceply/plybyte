@@ -23,9 +23,11 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.97.1 --profile minimal --component rustfmt
-      - name: Build native default engines
+      - name: Install pinned native DuckDB library
+        run: python research/transactional-storage/install-platform-duckdb.py
+      - name: Build native engines
         working-directory: research/transactional-storage
-        run: cargo +1.97.1 build --release --locked --bins
+        run: cargo +1.97.1 build --release --locked --bins --features duckdb-engine
       - name: Execute native controls
         run: python research/transactional-storage/platform-check.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

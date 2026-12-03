@@ -1,0 +1,5 @@
+sqlite-full+idx: actual P3 generation index: insert/edit/delete, reopen, rollback, old readers, stale-generation refusal, compaction and rebuild parity passed
+sqlite-optimized+idx: actual P3 generation index: insert/edit/delete, reopen, rollback, old readers, stale-generation refusal, compaction and rebuild parity passed
+sqlite-native+idx: actual P3 generation index: insert/edit/delete, reopen, rollback, old readers, stale-generation refusal, compaction and rebuild parity passed
+redb+idx: actual P3 generation index: insert/edit/delete, reopen, rollback, old readers, stale-generation refusal, compaction and rebuild parity passed
+lmdb+idx: actual P3 generation index: insert/edit/delete, reopen, rollback, old readers, stale-generation refusal, compaction and rebuild parity passed
