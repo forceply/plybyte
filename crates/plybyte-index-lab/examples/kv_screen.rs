@@ -7,7 +7,7 @@ use std::{
     fs,
     hint::black_box,
     path::{Path, PathBuf},
-    time::{Instant, SystemTime, UNIX_EPOCH},
+    time::Instant,
 };
 type AnyResult<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 const TABLE: TableDefinition<&[u8], &[u8]> = TableDefinition::new("postings");
@@ -20,13 +20,7 @@ fn manifest(id: SnapshotId) -> Vec<u8> {
 struct Scratch(PathBuf);
 impl Scratch {
     fn new(root: &Path) -> AnyResult<Self> {
-        let p = root.join(format!(
-            "p3-kv-{}-{}",
-            std::process::id(),
-            SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos()
-        ));
-        fs::create_dir(&p)?;
-        Ok(Self(p))
+        Ok(Self(plybyte_index_lab::create_scratch_dir(root, "p3-kv")?))
     }
 }
 impl Drop for Scratch {

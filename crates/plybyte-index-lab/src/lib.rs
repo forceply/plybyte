@@ -13,7 +13,7 @@ mod metadata;
 mod reach;
 mod spill;
 pub use reach::{MaterialRange, Pattern};
-pub use spill::{BuildLimits, SpillStats};
+pub use spill::{create_scratch_dir, BuildLimits, SpillStats};
 mod sparse;
 mod streaming;
 pub use generation::{Change, GenerationIndex};

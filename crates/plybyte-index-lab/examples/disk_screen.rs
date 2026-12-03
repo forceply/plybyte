@@ -11,7 +11,7 @@ use std::{
     fs,
     io::BufReader,
     path::{Path, PathBuf},
-    time::{Instant, SystemTime, UNIX_EPOCH},
+    time::Instant,
 };
 type RecordWriter<'a> = dyn FnMut(&[u8], &[u8]) -> Result<()> + 'a;
 type Any<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -22,13 +22,9 @@ fn io(e: impl std::fmt::Display) -> Error {
 struct Scratch(PathBuf);
 impl Scratch {
     fn new(root: &Path) -> Any<Self> {
-        let p = root.join(format!(
-            "p3-disk-{}-{}",
-            std::process::id(),
-            SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos()
-        ));
-        fs::create_dir(&p)?;
-        Ok(Self(p))
+        Ok(Self(plybyte_index_lab::create_scratch_dir(
+            root, "p3-disk",
+        )?))
     }
 }
 impl Drop for Scratch {
@@ -208,6 +204,31 @@ fn verify(
         let counted = Counting::new(src);
         assert_eq!(idx.aggregate(&counted, q, &c)?, stats);
         let aggregate_reads = [counted.bodies.get(), counted.headers.get()];
+        if q.sort == Sort::Id
+            && matches!(
+                &q.position,
+                Some(PositionQuery {
+                    position: Position::Exact(_),
+                    ..
+                })
+            )
+        {
+            let mut expected = rows.iter();
+            let groups = idx.visit_exact_hits(src, q, &c, |id, hits| {
+                let row = expected.next().expect("extra streamed occurrence group");
+                assert_eq!(id, row.header.id);
+                assert_eq!(hits, row.hits);
+                Ok(())
+            })?;
+            assert_eq!(groups, rows.len() as u64);
+            assert!(expected.next().is_none());
+            let cancelled = Cancel::default();
+            cancelled.cancel();
+            assert!(matches!(
+                idx.visit_exact_hits(src, q, &cancelled, |_, _| panic!("cancelled visitor")),
+                Err(Error::Cancelled)
+            ));
+        }
         let full_ns = if matches!(
             &q.position,
             Some(PositionQuery {

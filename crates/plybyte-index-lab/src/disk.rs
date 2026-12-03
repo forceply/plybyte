@@ -714,6 +714,46 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
             None => Ok(None),
         }
     }
+    /// Stream every matching exact-position occurrence group in stable GameId order.
+    /// Unlike query(), this does not materialize headers or all matching rows. Numeric
+    /// predicates use the sealed projection; other predicates fetch the source header.
+    /// Callback errors or cancellation terminate the traversal.
+    pub fn visit_exact_hits(
+        &self,
+        source: &impl Source,
+        q: &Query,
+        cancel: &Cancel,
+        mut visitor: impl FnMut(GameId, &[Hit]) -> Result<()>,
+    ) -> Result<u64> {
+        if q.sort != Sort::Id {
+            return Err(Error::Unsupported("streaming hits require ID order"));
+        }
+        let (key, pos) = self.key(source, q, cancel)?;
+        let e = self.entry(source, &key, cancel)?;
+        let selected = self.selected(&q.filter, cancel)?;
+        let mut count = 0u64;
+        self.visit(&key, &e, &pos, None, cancel, |id, hits| {
+            if let Some(s) = &selected {
+                if !s.contains(id.0) {
+                    return Ok(true);
+                }
+            } else if q.filter != Filter::All {
+                let header = source.header(id)?;
+                if header.id != id {
+                    return Err(err("source header ID mismatch"));
+                }
+                if !filter(&header, &q.filter) {
+                    return Ok(true);
+                }
+            }
+            visitor(id, &hits)?;
+            count = count
+                .checked_add(1)
+                .ok_or_else(|| err("streamed count overflow"))?;
+            Ok(true)
+        })?;
+        Ok(count)
+    }
     pub fn query(&self, source: &impl Source, q: &Query, cancel: &Cancel) -> Result<Vec<Row>> {
         if let Some(p) = pattern::from_query(q) {
             return self.partial_query(source, q, &p, cancel);

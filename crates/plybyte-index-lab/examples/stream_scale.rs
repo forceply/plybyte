@@ -10,7 +10,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::mpsc,
-    time::{Instant, SystemTime, UNIX_EPOCH},
+    time::Instant,
 };
 type Any<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 type Stats = BTreeMap<Option<MoveWord>, OpeningStats>;
@@ -20,13 +20,10 @@ fn failure(e: impl std::fmt::Display) -> Error {
 struct Scratch(PathBuf);
 impl Scratch {
     fn new(root: &Path) -> Any<Self> {
-        let p = root.join(format!(
-            "p3-stream-{}-{}",
-            std::process::id(),
-            SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos()
-        ));
-        fs::create_dir(&p)?;
-        Ok(Self(p))
+        Ok(Self(plybyte_index_lab::create_scratch_dir(
+            root,
+            "p3-stream",
+        )?))
     }
 }
 impl Drop for Scratch {
@@ -148,11 +145,27 @@ impl Source for SampleSource {
             .ok_or(Error::NotFound)
     }
 }
+// Length-delimited canonical occurrence stream: stable ID, hit count, and every
+// hit's game ID, absolute ply, variation path, and optional next move.
+fn occurrence_digest(d: &mut Sha256, id: GameId, hits: &[Hit]) {
+    d.update(id.0.to_le_bytes());
+    d.update((hits.len() as u64).to_le_bytes());
+    for h in hits {
+        d.update(h.game.0.to_le_bytes());
+        d.update(h.ply.to_le_bytes());
+        d.update((h.variation.len() as u64).to_le_bytes());
+        for &v in &h.variation {
+            d.update(v.to_le_bytes());
+        }
+        d.update(h.next.map_or(0u32, |n| u32::from(n) + 1).to_le_bytes());
+    }
+}
 struct Oracle {
     query: Query,
     count: u64,
     stats: Stats,
     first: Vec<Row>,
+    occurrences: Sha256,
 }
 impl Oracle {
     fn new(query: Query) -> Self {
@@ -161,12 +174,14 @@ impl Oracle {
             count: 0,
             stats: Stats::new(),
             first: vec![],
+            occurrences: Sha256::new(),
         }
     }
     fn observe(&mut self, g: &Game, src: &mut SampleSource, c: &Cancel) -> Result<()> {
         let rows = plybyte_conformance::query(std::slice::from_ref(g), &self.query, c)?;
         for row in &rows {
             self.count += 1;
+            occurrence_digest(&mut self.occurrences, row.header.id, &row.hits);
             if self.first.len() < 50 {
                 self.first.push(row.clone());
                 src.games.entry(g.header.id).or_insert_with(|| g.clone());
@@ -291,6 +306,16 @@ fn verify(
             assert_eq!(p.exact_total, Some(o.count));
         }
         assert_eq!(idx.aggregate(src, &o.query, c)?, o.stats);
+        let t = Instant::now();
+        let mut actual = Sha256::new();
+        let streamed_count = idx.visit_exact_hits(src, &o.query, c, |id, hits| {
+            occurrence_digest(&mut actual, id, hits);
+            Ok(())
+        })?;
+        let stream_verify_ns = t.elapsed().as_nanos() as u64;
+        let expected_occurrences = o.occurrences.clone().finalize();
+        assert_eq!(streamed_count, o.count);
+        assert_eq!(actual.finalize(), expected_occurrences);
         let mut page_ns = vec![];
         let mut aggregate_ns = vec![];
         for _ in 0..30 {
@@ -308,7 +333,7 @@ fn verify(
             &o.first,
             o.stats.iter().collect::<Vec<_>>(),
         ))?);
-        workloads.push(serde_json::json!({"query":o.query,"count":o.count,"verified_sample_rows":o.first.len(),"oracle_digest":hex(&digest),"page_ns":page_ns,"aggregate_ns":aggregate_ns}));
+        workloads.push(serde_json::json!({"query":o.query,"count":o.count,"verified_sample_rows":o.first.len(),"oracle_digest":hex(&digest),"occurrence_digest":hex(&expected_occurrences),"streamed_occurrence_groups":streamed_count,"stream_verify_ns":stream_verify_ns,"page_ns":page_ns,"aggregate_ns":aggregate_ns}));
     }
     Ok(serde_json::json!(workloads))
 }
@@ -402,7 +427,7 @@ fn run(
     drop(tx);
     env.prepare_for_closing().wait();
     Ok(
-        serde_json::json!({"games":input.expected,"input_sha256":hex(&hash),"input_format":match input.format{Format::Jsonl=>"canonical-jsonl",Format::PgnZstdPrefix=>"annotated-pgn-zstd-prefix"},"mainline_plies":mainline,"oracle_ns":oracle_ns,"build_ns":build_ns,"open_verified_ns":open_verified_ns,"file_bytes":file_bytes,"positions":stats.positions,"singletons":stats.singletons,"logical_kv_bytes":stats.kv_bytes,"scratch_bytes":stats.scratch.scratch_bytes,"peak_scratch_bytes":stats.scratch.peak_scratch_bytes,"largest_partition":stats.scratch.max_partition_records,"merge_partitions":stats.scratch.merge_partitions,"merge_runs":stats.scratch.merge_runs,"peak_sort_records":stats.scratch.peak_sort_records,"streamed_hot_hits":stats.streamed_hot_hits,"peak_hot_buffer_hits":stats.peak_hot_buffer_hits,"retained_game_bodies":src.games.len(),"input_queue_capacity":16,"workloads":workloads,"qualification":"exact counts and aggregates over all games; first two pages against independent oracle; source retains only sampled game bodies, not a general game store; includes input parse and input rehash in build time"}),
+        serde_json::json!({"games":input.expected,"input_sha256":hex(&hash),"input_format":match input.format{Format::Jsonl=>"canonical-jsonl",Format::PgnZstdPrefix=>"annotated-pgn-zstd-prefix"},"mainline_plies":mainline,"oracle_ns":oracle_ns,"build_ns":build_ns,"open_verified_ns":open_verified_ns,"file_bytes":file_bytes,"positions":stats.positions,"singletons":stats.singletons,"logical_kv_bytes":stats.kv_bytes,"scratch_bytes":stats.scratch.scratch_bytes,"peak_scratch_bytes":stats.scratch.peak_scratch_bytes,"largest_partition":stats.scratch.max_partition_records,"merge_partitions":stats.scratch.merge_partitions,"merge_runs":stats.scratch.merge_runs,"peak_sort_records":stats.scratch.peak_sort_records,"streamed_hot_hits":stats.streamed_hot_hits,"peak_hot_buffer_hits":stats.peak_hot_buffer_hits,"retained_game_bodies":src.games.len(),"input_queue_capacity":16,"workloads":workloads,"qualification":"exact counts, aggregates and every matching occurrence group against independent oracle; first two pages verify complete headers; source retains only sampled game bodies, not a general game store; includes input parse and input rehash in build time"}),
     )
 }
 fn main() -> Any<()> {
@@ -503,4 +528,20 @@ fn bounded_streamed_jsonl_and_oracle() {
     .unwrap();
     assert_eq!(out["games"], 300);
     assert!(out["retained_game_bodies"].as_u64().unwrap() <= 200);
+}
+
+#[test]
+fn concurrent_scratch_creation_never_collides() {
+    let parent = Scratch::new(&std::env::temp_dir()).unwrap();
+    let root = &parent.0;
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..32)
+            .map(|_| scope.spawn(move || Scratch::new(root).unwrap()))
+            .collect();
+        let dirs: Vec<_> = handles.into_iter().map(|t| t.join().unwrap()).collect();
+        let unique: std::collections::BTreeSet<_> = dirs.iter().map(|d| &d.0).collect();
+        assert_eq!(unique.len(), 32);
+        assert_eq!(fs::read_dir(root).unwrap().count(), 32);
+    });
+    assert_eq!(fs::read_dir(root).unwrap().count(), 0);
 }

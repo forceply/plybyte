@@ -4,6 +4,7 @@ use std::{
     fs::{self, File, OpenOptions},
     io::{BufReader, Read, Write},
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
 const DEFAULT_BUCKETS: usize = 64;
@@ -33,6 +34,37 @@ pub struct SpillStats {
 }
 fn io(e: std::io::Error) -> Error {
     Error::Io(e.to_string())
+}
+/// Create a uniquely owned scratch directory, even when clocks have coarse resolution.
+pub fn create_scratch_dir(root: &Path, label: &str) -> std::io::Result<PathBuf> {
+    static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+    if label.is_empty()
+        || !label
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "invalid scratch label",
+        ));
+    }
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(std::io::Error::other)?
+        .as_nanos();
+    for _ in 0..64 {
+        let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
+        let p = root.join(format!("{label}-{}-{now}-{sequence}", std::process::id()));
+        match fs::create_dir(&p) {
+            Ok(()) => return Ok(p),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::AlreadyExists,
+        "scratch name retries exhausted",
+    ))
 }
 struct Scratch(PathBuf);
 impl Drop for Scratch {
@@ -123,12 +155,7 @@ impl Spill {
             ));
         }
         let block_bytes = BLOCK.min(BUFFER_BUDGET / partitions);
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(|e| Error::Io(e.to_string()))?
-            .as_nanos();
-        let path = root.join(format!("plybyte-p3-{}-{now}", std::process::id()));
-        fs::create_dir(&path).map_err(io)?;
+        let path = create_scratch_dir(root, "plybyte-p3").map_err(io)?;
         Ok(Self {
             parts: (0..partitions).map(|_| Partition::default()).collect(),
             limits,

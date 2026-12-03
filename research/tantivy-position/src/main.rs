@@ -8,7 +8,7 @@ use std::{
     fs,
     io::BufReader,
     path::{Path, PathBuf},
-    time::{Instant, SystemTime, UNIX_EPOCH},
+    time::Instant,
 };
 use tantivy::{
     collector::DocSetCollector,
@@ -20,13 +20,10 @@ type Any<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 struct Scratch(PathBuf);
 impl Scratch {
     fn new(root: &Path) -> Any<Self> {
-        let p = root.join(format!(
-            "p3-tantivy-{}-{}",
-            std::process::id(),
-            SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos()
-        ));
-        fs::create_dir(&p)?;
-        Ok(Self(p))
+        Ok(Self(plybyte_index_lab::create_scratch_dir(
+            root,
+            "p3-tantivy",
+        )?))
     }
 }
 impl Drop for Scratch {
