@@ -25,10 +25,12 @@
 - [x] Configurable bounded partition fanout, delta-coded singleton fingerprints and physical page-capacity screening.
 - [x] Stream selected exceptionally frequent full keys directly from ordered input; verify 25k/100k and tight-cap stress case.
 - [x] Implement bounded automatic hot-key discovery and validate 25k/100k physical construction.
-- [ ] Qualify broad pattern workloads and general external merge for unselected skew at full scale.
+- [x] Qualify broad partial workloads, early-stop ID pagination, pre-replay metadata pruning and streaming aggregates on annotated 25k.
+- [ ] Qualify general external merge for unselected skew at full scale.
 - [x] Implement in-memory generation deltas, tombstones, compaction and update conformance.
 - [ ] Integrate durable cross-store transactional publication and fault tests with P1.
 - [x] Screen in-memory update, concurrent read throughput and mid-flight cancellation.
 - [x] Screen per-mode whole-process peak RSS on shared real 25k mainlines.
-- [ ] Measure cold I/O, paired scaling, external cancellation, build/update disk and isolated index memory.
+- [x] Verify persistent mid-flight cancellation from an independent thread.
+- [ ] Measure cold I/O, paired scaling, cancellation latency distribution, build/update disk and isolated index memory.
 - [ ] Select physical format only after paired evidence and approval.

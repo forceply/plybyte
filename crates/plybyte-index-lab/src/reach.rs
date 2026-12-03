@@ -37,6 +37,12 @@ impl Pattern {
         if self.turn.is_some_and(|t| t != key.0[32]) {
             return false;
         }
+        if self.masks.is_empty()
+            && self.material.is_empty()
+            && self.pawns.iter().all(Option::is_none)
+        {
+            return true;
+        }
         let b = key.pieces();
         self.masks.iter().all(|m| {
             let x = b[m.color as usize * 6 + m.role as usize];

@@ -54,6 +54,33 @@ impl Source for Mem {
             .ok_or(Error::NotFound)
     }
 }
+struct Counting<'a> {
+    src: &'a Mem,
+    bodies: std::cell::Cell<u64>,
+    headers: std::cell::Cell<u64>,
+}
+impl<'a> Counting<'a> {
+    fn new(src: &'a Mem) -> Self {
+        Self {
+            src,
+            bodies: std::cell::Cell::new(0),
+            headers: std::cell::Cell::new(0),
+        }
+    }
+}
+impl Source for Counting<'_> {
+    fn id(&self) -> SnapshotId {
+        self.src.id()
+    }
+    fn game(&self, id: GameId, c: &Cancel) -> Result<Game> {
+        self.bodies.set(self.bodies.get() + 1);
+        self.src.game(id, c)
+    }
+    fn header(&self, id: GameId) -> Result<Header> {
+        self.headers.set(self.headers.get() + 1);
+        self.src.header(id)
+    }
+}
 fn samples<T: PartialEq>(expected: &T, mut run: impl FnMut() -> Result<T>) -> Any<Vec<u64>> {
     let mut times = vec![];
     for _ in 0..30 {
@@ -163,7 +190,24 @@ fn verify(
         } else {
             None
         };
-        metrics.push(serde_json::json!({"count":rows.len(),"candidates":candidates,"page_ns":samples(&p,||idx.page(src,q,&req,&c))?,"aggregate_ns":samples(&stats,||idx.aggregate(src,q,&c))?,"deep_ns":deep}));
+        let counted = Counting::new(src);
+        let no_count_req = PageRequest {
+            limit: 25,
+            after: None,
+            exact_total: false,
+        };
+        let no_count = idx.page(&counted, q, &no_count_req, &c)?;
+        assert_eq!(no_count.rows, p.rows);
+        assert_eq!(no_count.next, p.next);
+        assert_eq!(no_count.exact_total, None);
+        let no_count_reads = [counted.bodies.get(), counted.headers.get()];
+        let counted = Counting::new(src);
+        assert_eq!(idx.page(&counted, q, &req, &c)?, p);
+        let count_reads = [counted.bodies.get(), counted.headers.get()];
+        let counted = Counting::new(src);
+        assert_eq!(idx.aggregate(&counted, q, &c)?, stats);
+        let aggregate_reads = [counted.bodies.get(), counted.headers.get()];
+        metrics.push(serde_json::json!({"count":rows.len(),"query":q,"candidates":candidates,"first_no_count_ns":samples(&no_count,||idx.page(src,q,&no_count_req,&c))?,"no_count_reads":no_count_reads,"count_reads":count_reads,"aggregate_reads":aggregate_reads,"page_ns":samples(&p,||idx.page(src,q,&req,&c))?,"aggregate_ns":samples(&stats,||idx.aggregate(src,q,&c))?,"deep_ns":deep}));
     }
     let mut stale = src.id;
     stale.generation += 1;
@@ -313,6 +357,32 @@ fn run(
                     sort,
                 });
             }
+        }
+    }
+    if hybrid {
+        for (masks, turn, filter) in [
+            (vec![], Some(0), Filter::All),
+            (vec![], Some(0), Filter::Result(GameResult::Draw)),
+            (
+                vec![PieceMask {
+                    color: 0,
+                    role: 0,
+                    required: 1u64 << 28,
+                    forbidden: 0,
+                }],
+                None,
+                Filter::All,
+            ),
+        ] {
+            queries.push(Query {
+                filter,
+                position: Some(PositionQuery {
+                    position: Position::Partial { masks, turn },
+                    scope: Scope::AllVariations,
+                    occurrences: Occurrences::FirstPerGame,
+                }),
+                sort: Sort::Id,
+            });
         }
     }
     let expected = queries
@@ -1149,4 +1219,155 @@ fn ordered_hot_bypasses_partition_cap_and_rejects_unsorted_inputs() {
         ),
         Err(Error::Invalid(_))
     ));
+}
+
+#[test]
+fn broad_pattern_seek_filter_and_external_cancellation() {
+    let c = Cancel::default();
+    let scratch = Scratch::new(&std::env::temp_dir()).unwrap();
+    let id = SnapshotId {
+        source: [94; 16],
+        generation: 1,
+    };
+    let games: Vec<_> = (1..=700)
+        .map(|i| {
+            let mut g = plybyte_conformance::sample_game();
+            g.header.id = GameId(i * 3);
+            g.header.result = if i % 7 == 0 {
+                GameResult::Draw
+            } else {
+                GameResult::WhiteWin
+            };
+            g
+        })
+        .collect();
+    let src = Mem {
+        id,
+        games: games.iter().map(|g| (g.header.id, g.clone())).collect(),
+    };
+    let db = Database::create(scratch.0.join("broad.redb")).unwrap();
+    let tx = db.begin_write().unwrap();
+    {
+        let mut t = tx.open_table(TABLE).unwrap();
+        build_disk_hybrid(
+            id,
+            games.iter().cloned(),
+            &scratch.0,
+            BuildLimits {
+                max_scratch_bytes: 4 * 1024 * 1024,
+                max_partition_records: 10000,
+            },
+            &c,
+            |k, v| {
+                t.insert(k, v).map_err(io)?;
+                Ok(())
+            },
+        )
+        .unwrap();
+    }
+    tx.commit().unwrap();
+    let tx = db.begin_read().unwrap();
+    let read = Red(tx.open_table(TABLE).unwrap());
+    let idx = DiskIndex::open_verified(&read, id, &c).unwrap();
+    let mut q = Query {
+        filter: Filter::All,
+        position: Some(PositionQuery {
+            position: Position::Partial {
+                masks: vec![],
+                turn: Some(0),
+            },
+            scope: Scope::AllVariations,
+            occurrences: Occurrences::FirstPerGame,
+        }),
+        sort: Sort::Id,
+    };
+    for filter in [Filter::All, Filter::Result(GameResult::Draw)] {
+        q.filter = filter;
+        let oracle = plybyte_conformance::query(&games, &q, &c).unwrap();
+        let count = Counting::new(&src);
+        let mut req = PageRequest {
+            limit: 25,
+            after: None,
+            exact_total: false,
+        };
+        let first = idx.page(&count, &q, &req, &c).unwrap();
+        assert_eq!(first.rows, oracle[..25]);
+        assert_eq!(count.bodies.get(), 26);
+        assert_eq!(count.headers.get(), 25);
+        req.after = first.next;
+        let count = Counting::new(&src);
+        let second = idx.page(&count, &q, &req, &c).unwrap();
+        assert_eq!(second.rows, oracle[25..50]);
+        assert_eq!(count.bodies.get(), 27);
+        let count = Counting::new(&src);
+        req.exact_total = true;
+        let full = idx.page(&count, &q, &req, &c).unwrap();
+        assert_eq!(full.rows, oracle[25..50]);
+        assert_eq!(full.exact_total, Some(oracle.len() as u64));
+        assert_eq!(count.bodies.get(), oracle.len() as u64);
+        let count = Counting::new(&src);
+        assert_eq!(
+            idx.aggregate(&count, &q, &c).unwrap(),
+            plybyte_conformance::aggregate(&oracle)
+        );
+        assert_eq!(count.headers.get(), 0);
+        let mut forged = req.after.clone().unwrap();
+        forged.opaque[1..9].copy_from_slice(&1u64.to_le_bytes());
+        req.after = Some(forged);
+        assert!(matches!(
+            idx.page(&src, &q, &req, &c),
+            Err(Error::StaleCursor)
+        ));
+    }
+    // A separate thread signals cancellation after the query reaches its 100th body read.
+    struct Interrupt<'a> {
+        src: &'a Mem,
+        n: std::cell::Cell<usize>,
+        trigger: std::sync::mpsc::Sender<()>,
+        ack: std::sync::mpsc::Receiver<()>,
+    }
+    impl Source for Interrupt<'_> {
+        fn id(&self) -> SnapshotId {
+            self.src.id
+        }
+        fn game(&self, id: GameId, c: &Cancel) -> Result<Game> {
+            self.n.set(self.n.get() + 1);
+            if self.n.get() == 100 {
+                self.trigger.send(()).unwrap();
+                self.ack
+                    .recv_timeout(std::time::Duration::from_secs(5))
+                    .unwrap();
+            }
+            self.src.game(id, c)
+        }
+        fn header(&self, id: GameId) -> Result<Header> {
+            self.src.header(id)
+        }
+    }
+    q.filter = Filter::All;
+    let (trigger, signal) = std::sync::mpsc::channel();
+    let (done, ack) = std::sync::mpsc::channel();
+    let cancel = Cancel::default();
+    std::thread::scope(|scope| {
+        let token = cancel.clone();
+        let worker = scope.spawn(move || {
+            signal
+                .recv_timeout(std::time::Duration::from_secs(5))
+                .unwrap();
+            token.cancel();
+            done.send(()).unwrap();
+        });
+        let source = Interrupt {
+            src: &src,
+            n: std::cell::Cell::new(0),
+            trigger,
+            ack,
+        };
+        assert!(matches!(
+            idx.aggregate(&source, &q, &cancel),
+            Err(Error::Cancelled)
+        ));
+        worker.join().unwrap();
+        assert_eq!(source.n.get(), 100);
+    });
 }

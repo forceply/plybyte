@@ -299,3 +299,19 @@ Tests cover deterministic frequency bounds on exact positions, a nonstandard cus
 cargo build -p plybyte-index-lab --example disk_screen --features persistent --release --locked
 zstd -dc /path/to/realistic-25000.pgn.zst | target/release/examples/disk_screen lmdb /path/to/owned/scratch --hybrid --discover-hot --bits=48 --singleton-page=768 --partitions=64
 ```
+
+## Broad partial-position paging and streaming aggregation
+Persistent partial ID-sorted pages without exact total seek to the inclusive cursor GameId in reachability records, verify cursor membership, and stop after the page plus one matching result. Cursor tag 6 binds query and snapshot; ranked cursor tag 5 remains for non-ID sorts. Exact total still scans all relevant candidates. Numeric metadata bitmap selection happens before replay, not after. FirstPerGame traversal can stop at the first matching position (trusted verified immutable source; complete game legality is validated during construction, not by a short query). Partial aggregation streams per-game matches and uses the numeric projection when possible instead of collecting/sorting all rows. Non-numeric/mixed filters retain correct header fallback. No disk format change.
+
+Annotated 25k LMDB, 48-bit/768-entry/64-partition manually selected hot construction, same independent replay oracle. Broad queries use FirstPerGame, all variations. Existing selective placement uses All occurrences. Thirty warm samples, 25 rows per page; separate exact-count and no-count operations (not before/after paired comparison). Read counts measured with an instrumented memory Source separately from timing, [game bodies, headers].
+
+| Query | Matches | No-count p50 ms | Count p50 ms | Aggregate p50 ms | No-count body/header reads | Count body/header reads | Aggregate body/header reads |
+|---|---:|---:|---:|---:|---:|---|---|---|
+| White to move |25000|0.113320|99.733207|103.570015|26/25|25000/25|25000/0|
+| White to move, draw |834|0.212859|6.444573|6.596286|26/25|834/25|834/0|
+| White pawn e4 |20438|0.246432|183.531206|189.290517|26/25|20438/25|20438/0|
+| Selective placement |1|3.203689|3.186890|3.206271|3/1|3/1|3/0|
+
+All actual rows, pages (including deep pages), aggregate values and exact counts checked. Broad no-count page reads 26 bodies vs 25000 for the counted page; next page needs 27 bodies including cursor verification. This is a work comparison between different requests, not a speedup against the previous implementation. Missing/rare positions can still require scanning all reachability summaries; sorted partial results need bounded rank scans. Source games are in RAM, so disk-backed game retrieval will affect latency. Test suite includes deterministic external cancellation (separate thread signals on the 100th body read, synchronized via bounded channels), full page verification, stale forged cursor, and numeric pruning. Not a statistical cancellation latency test. Physical file remains 34967552 bytes, scratch 42354529, minimum observed free bytes 6413307904. No raw corpus published. Raw broad-pattern-lmdb-25000.json.
+
+Reproduce with disk_screen lmdb /path/to/owned/scratch --hybrid --ordered-hot --bits=48 --singleton-page=768 on the verified annotated 25k PGN.

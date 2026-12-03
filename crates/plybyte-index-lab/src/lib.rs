@@ -238,8 +238,8 @@ struct Walker<'a, F> {
     scope: Scope,
     visit: F,
 }
-impl<F: FnMut(Key, Hit) -> Result<()>> Walker<'_, F> {
-    fn line(&mut self, mut b: Board, line: &Line, base: u32, path: &[u32]) -> Result<()> {
+impl<F: FnMut(Key, Hit) -> Result<bool>> Walker<'_, F> {
+    fn line(&mut self, mut b: Board, line: &Line, base: u32, path: &[u32]) -> Result<bool> {
         if path.len() > 256 {
             return Err(Error::Invalid("variation depth".into()));
         }
@@ -250,7 +250,7 @@ impl<F: FnMut(Key, Hit) -> Result<()>> Walker<'_, F> {
             let ply = base
                 .checked_add(i)
                 .ok_or_else(|| Error::Invalid("ply overflow".into()))?;
-            (self.visit)(
+            if !(self.visit)(
                 Key::of(&b),
                 Hit {
                     game: self.id,
@@ -258,7 +258,9 @@ impl<F: FnMut(Key, Hit) -> Result<()>> Walker<'_, F> {
                     ply,
                     next: Some(node.word),
                 },
-            )?;
+            )? {
+                return Ok(false);
+            }
             if self.scope == Scope::AllVariations && !node.alternatives.is_empty() {
                 branches.push((b, i, ply, &node.alternatives));
             }
@@ -269,7 +271,7 @@ impl<F: FnMut(Key, Hit) -> Result<()>> Walker<'_, F> {
             .and_then(|n| base.checked_add(n))
             .ok_or_else(|| Error::Invalid("ply overflow".into()))?;
         self.cancel.check()?;
-        (self.visit)(
+        if !(self.visit)(
             Key::of(&b),
             Hit {
                 game: self.id,
@@ -277,7 +279,9 @@ impl<F: FnMut(Key, Hit) -> Result<()>> Walker<'_, F> {
                 ply: end,
                 next: None,
             },
-        )?;
+        )? {
+            return Ok(false);
+        }
         for (board, i, ply, alternatives) in branches {
             for (j, alt) in alternatives.iter().enumerate() {
                 let mut p = path.to_vec();
@@ -285,18 +289,20 @@ impl<F: FnMut(Key, Hit) -> Result<()>> Walker<'_, F> {
                     i,
                     u32::try_from(j).map_err(|_| Error::Invalid("alternative overflow".into()))?,
                 ]);
-                self.line(board, alt, ply, &p)?;
+                if !self.line(board, alt, ply, &p)? {
+                    return Ok(false);
+                }
             }
         }
-        Ok(())
+        Ok(true)
     }
 }
-fn walk(
+fn walk_until(
     g: &Game,
     scope: Scope,
     cancel: &Cancel,
-    visit: impl FnMut(Key, Hit) -> Result<()>,
-) -> Result<()> {
+    visit: impl FnMut(Key, Hit) -> Result<bool>,
+) -> Result<bool> {
     if g.line.moves.len() != g.header.mainline_plies as usize {
         return Err(Error::Corrupt("ply count".into()));
     }
@@ -307,6 +313,18 @@ fn walk(
         visit,
     }
     .line(g.start.board()?, &g.line, 0, &[])
+}
+fn walk(
+    g: &Game,
+    scope: Scope,
+    cancel: &Cancel,
+    mut visit: impl FnMut(Key, Hit) -> Result<()>,
+) -> Result<()> {
+    walk_until(g, scope, cancel, |k, h| {
+        visit(k, h)?;
+        Ok(true)
+    })
+    .map(|_| ())
 }
 fn next_at(g: &Game, r: &Ref) -> Result<Option<u16>> {
     let mut line = &g.line;

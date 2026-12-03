@@ -670,15 +670,7 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
     }
     pub fn aggregate(&self, source: &impl Source, q: &Query, cancel: &Cancel) -> Result<Stats> {
         if let Some(p) = pattern::from_query(q) {
-            let rows = self.partial_query(source, q, &p, cancel)?;
-            let mut stats = Stats::new();
-            for r in rows {
-                for h in r.hits {
-                    cancel.check()?;
-                    accumulate(&mut stats, h.next, &r.header);
-                }
-            }
-            return Ok(stats);
+            return self.partial_aggregate(source, q, &p, cancel);
         }
         let (key, pos) = self.key(source, q, cancel)?;
         let e = self.entry(source, &key, cancel)?;
