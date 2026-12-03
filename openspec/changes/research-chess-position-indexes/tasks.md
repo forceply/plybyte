@@ -12,15 +12,31 @@
 - [x] Implement persistent sparse/blocked posting codec and actual redb/LMDB adapters.
 - [x] Persist numeric projections and hot bitmaps/aggregates; real annotated 25k physical comparison.
 - [x] Exercise abort and actual pre-commit process termination on both engines.
-- [ ] Qualify persistent integrity, disk-full and atomic publication, and Tantivy comparison.
+- [x] Implement full-record integrity seal and verified open.
+- [x] Test LMDB map capacity failure and preservation of old sealed data.
+- [x] Implement and screen disk-backed Tantivy exact candidate search against independent oracle on annotated 25k.
+- [ ] Qualify OS disk-full, power loss and atomic cross-store publication.
 - [x] Bounded ID-sorted exact first-page/deep pagination.
 - [x] Implement material/pawn pattern API and conservative reachability pruning with exact replay.
 - [x] Screen integrated hybrid and capped scratch partition construction.
 - [x] Stream partition groups directly to persistent output.
-- [ ] Qualify broad pattern workloads, bounded other sorts and recursive spill/merge.
+- [x] Persist reachability summaries and implement bounded ranked pagination.
+- [x] Qualify annotated 100k prefix with full seal verification.
+- [x] Compress scratch blocks and pack sparse singleton pages; repeat 25k and 100k qualification.
+- [x] Configurable bounded partition fanout, delta-coded singleton fingerprints and physical page-capacity screening.
+- [x] Stream selected exceptionally frequent full keys directly from ordered input; verify 25k/100k and tight-cap stress case.
+- [x] Implement bounded automatic hot-key discovery and validate 25k/100k physical construction.
+- [x] Qualify broad partial workloads, early-stop ID pagination, pre-replay metadata pruning and streaming aggregates on annotated 25k.
+- [x] Implement bounded multi-pass external merge for unselected skew; test forced collisions, cancellation, scratch caps, and annotated 25k/100k.
+- [x] Implement fallible streaming ingestion combining hot-position bypass and external merge; add bounded independent-oracle scale harness; qualify annotated 150k prefix.
+- [x] Qualify external merge and streamed construction on verified native million-game mainline projection (run 47224222068; counts/aggregates/sample pages).
+- [ ] Verify exhaustive streamed occurrence digests at million-game scale and integrate with the authoritative storage engine.
 - [x] Implement in-memory generation deltas, tombstones, compaction and update conformance.
 - [ ] Integrate durable cross-store transactional publication and fault tests with P1.
 - [x] Screen in-memory update, concurrent read throughput and mid-flight cancellation.
 - [x] Screen per-mode whole-process peak RSS on shared real 25k mainlines.
-- [ ] Measure cold I/O, paired scaling, external cancellation, build/update disk and isolated index memory.
+- [x] Verify persistent mid-flight cancellation from an independent thread.
+- [x] Compare identical exact full-result workloads with Tantivy and direct LMDB hybrid on annotated 25k.
+- [x] Screen file-local cache eviction and actual LMDB first-query I/O on annotated 25k.
+- [ ] Qualify multi-engine cold I/O, paired scaling, cancellation latency distribution, build/update disk and isolated index memory.
 - [ ] Select physical format only after paired evidence and approval.

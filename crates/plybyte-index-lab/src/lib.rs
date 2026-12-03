@@ -6,12 +6,14 @@ use plybyte_core::*;
 use std::collections::{BTreeMap, BTreeSet};
 #[cfg(feature = "persistent")]
 pub mod disk;
+#[cfg(feature = "persistent")]
+pub mod disk_readers;
 mod generation;
 mod metadata;
 mod reach;
 mod spill;
 pub use reach::{MaterialRange, Pattern};
-pub use spill::{BuildLimits, SpillStats};
+pub use spill::{create_scratch_dir, BuildLimits, SpillStats};
 mod sparse;
 mod streaming;
 pub use generation::{Change, GenerationIndex};
@@ -236,8 +238,8 @@ struct Walker<'a, F> {
     scope: Scope,
     visit: F,
 }
-impl<F: FnMut(Key, Hit) -> Result<()>> Walker<'_, F> {
-    fn line(&mut self, mut b: Board, line: &Line, base: u32, path: &[u32]) -> Result<()> {
+impl<F: FnMut(Key, Hit) -> Result<bool>> Walker<'_, F> {
+    fn line(&mut self, mut b: Board, line: &Line, base: u32, path: &[u32]) -> Result<bool> {
         if path.len() > 256 {
             return Err(Error::Invalid("variation depth".into()));
         }
@@ -248,7 +250,7 @@ impl<F: FnMut(Key, Hit) -> Result<()>> Walker<'_, F> {
             let ply = base
                 .checked_add(i)
                 .ok_or_else(|| Error::Invalid("ply overflow".into()))?;
-            (self.visit)(
+            if !(self.visit)(
                 Key::of(&b),
                 Hit {
                     game: self.id,
@@ -256,7 +258,9 @@ impl<F: FnMut(Key, Hit) -> Result<()>> Walker<'_, F> {
                     ply,
                     next: Some(node.word),
                 },
-            )?;
+            )? {
+                return Ok(false);
+            }
             if self.scope == Scope::AllVariations && !node.alternatives.is_empty() {
                 branches.push((b, i, ply, &node.alternatives));
             }
@@ -267,7 +271,7 @@ impl<F: FnMut(Key, Hit) -> Result<()>> Walker<'_, F> {
             .and_then(|n| base.checked_add(n))
             .ok_or_else(|| Error::Invalid("ply overflow".into()))?;
         self.cancel.check()?;
-        (self.visit)(
+        if !(self.visit)(
             Key::of(&b),
             Hit {
                 game: self.id,
@@ -275,7 +279,9 @@ impl<F: FnMut(Key, Hit) -> Result<()>> Walker<'_, F> {
                 ply: end,
                 next: None,
             },
-        )?;
+        )? {
+            return Ok(false);
+        }
         for (board, i, ply, alternatives) in branches {
             for (j, alt) in alternatives.iter().enumerate() {
                 let mut p = path.to_vec();
@@ -283,18 +289,20 @@ impl<F: FnMut(Key, Hit) -> Result<()>> Walker<'_, F> {
                     i,
                     u32::try_from(j).map_err(|_| Error::Invalid("alternative overflow".into()))?,
                 ]);
-                self.line(board, alt, ply, &p)?;
+                if !self.line(board, alt, ply, &p)? {
+                    return Ok(false);
+                }
             }
         }
-        Ok(())
+        Ok(true)
     }
 }
-fn walk(
+fn walk_until(
     g: &Game,
     scope: Scope,
     cancel: &Cancel,
-    visit: impl FnMut(Key, Hit) -> Result<()>,
-) -> Result<()> {
+    visit: impl FnMut(Key, Hit) -> Result<bool>,
+) -> Result<bool> {
     if g.line.moves.len() != g.header.mainline_plies as usize {
         return Err(Error::Corrupt("ply count".into()));
     }
@@ -305,6 +313,18 @@ fn walk(
         visit,
     }
     .line(g.start.board()?, &g.line, 0, &[])
+}
+fn walk(
+    g: &Game,
+    scope: Scope,
+    cancel: &Cancel,
+    mut visit: impl FnMut(Key, Hit) -> Result<()>,
+) -> Result<()> {
+    walk_until(g, scope, cancel, |k, h| {
+        visit(k, h)?;
+        Ok(true)
+    })
+    .map(|_| ())
 }
 fn next_at(g: &Game, r: &Ref) -> Result<Option<u16>> {
     let mut line = &g.line;
@@ -512,11 +532,7 @@ impl Index {
             .as_ref()
             .map_or_else(SpillStats::default, spill::Spill::stats);
         let mut groups = Some(raw);
-        let partitions = if spill.is_some() {
-            spill::PARTITIONS
-        } else {
-            1
-        };
+        let partitions = spill.as_ref().map_or(1, spill::Spill::partitions);
         for i in 0..partitions {
             let groups = if let Some(spill) = &spill {
                 spill.read(i, cancel)?
@@ -646,7 +662,7 @@ impl Index {
             stats,
         ))
     }
-    /// Stream exact semantic observations using the same P3 traversal as the index.
+    /// Stream exact semantic observations using the shared P3 traversal.
     pub fn visit_game_positions(
         game: &Game,
         scope: Scope,
@@ -1168,5 +1184,65 @@ fn filter(h: &Header, f: &Filter) -> bool {
     }
 }
 
-#[cfg(feature = "persistent")]
-pub mod disk_readers;
+/// Experimental candidate-index bridge: full semantic keys, using the shared GigaChess traversal.
+pub fn visit_position_keys(
+    g: &Game,
+    scope: Scope,
+    cancel: &Cancel,
+    mut visit: impl FnMut([u8; 40]) -> Result<()>,
+) -> Result<()> {
+    walk(g, scope, cancel, |k, _| visit(k.0))
+}
+/// Verify candidate games with exact replay. Candidate generation must be complete.
+/// This helper provides canonical scope, occurrence, filter and ordering semantics,
+/// independent of physical candidate-index technology.
+pub fn replay_exact_candidates(
+    source: &impl Source,
+    q: &Query,
+    ids: impl IntoIterator<Item = GameId>,
+    cancel: &Cancel,
+) -> Result<Vec<Row>> {
+    let Some(PositionQuery {
+        position: Position::Exact(start),
+        scope,
+        occurrences,
+    }) = &q.position
+    else {
+        return Err(Error::Unsupported("exact candidates only"));
+    };
+    let key = Key::of(&start.board()?);
+    let mut rows = Vec::new();
+    let mut unique = BTreeSet::new();
+    for id in ids {
+        cancel.check()?;
+        unique.insert(id);
+    }
+    for id in unique {
+        cancel.check()?;
+        let header = source.header(id)?;
+        if header.id != id {
+            return Err(Error::Corrupt("candidate header identity".into()));
+        }
+        if !filter(&header, &q.filter) {
+            continue;
+        }
+        let g = source.game(id, cancel)?;
+        if g.header.id != id {
+            return Err(Error::Corrupt("candidate game identity".into()));
+        }
+        let mut hits = Vec::new();
+        walk_until(&g, *scope, cancel, |k, h| {
+            if k == key {
+                hits.push(h);
+                return Ok(*occurrences == Occurrences::All);
+            }
+            Ok(true)
+        })?;
+        if !hits.is_empty() {
+            rows.push(Row { header, hits });
+        }
+    }
+    sort_rows(&mut rows, q.sort);
+    cancel.check()?;
+    Ok(rows)
+}

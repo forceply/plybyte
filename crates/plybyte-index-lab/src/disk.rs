@@ -2,25 +2,40 @@
 //! No transaction manager, mmap, or storage-specific unsafe code here.
 use super::*;
 use std::path::Path;
+mod discovery;
+mod external;
+mod hot_stream;
+mod integrity;
+mod pattern;
+mod rank;
 mod sidecar;
+mod singleton;
+pub use discovery::{discover_hot_positions, DiscoveredPosition, DiscoveryOptions, HotPlan};
+pub use integrity::SealReport;
 
 const MANIFEST: &[u8] = b"\x00plybyte-p3-v1";
 const BLOCK_GAMES: usize = 128;
 const MAX_BLOCK: usize = 16 * 1024 * 1024;
-const VERSION: &[u8; 8] = b"P3IDX001";
+const VERSION: &[u8; 8] = b"P3IDX004";
 /// One pinned read transaction. Ranges are bytewise ascending, [from,to).
 pub type RecordVisitor<'a> = dyn FnMut(&[u8], &[u8]) -> Result<bool> + 'a;
 pub trait DiskRead {
-    fn get(&self, key: &[u8]) -> Result<Option<Vec<u8>>>;
+    fn get(&self, key: &[u8], max_bytes: usize) -> Result<Option<Vec<u8>>>;
     fn scan(&self, from: &[u8], to: &[u8], visit: &mut RecordVisitor<'_>) -> Result<()>;
+    fn scan_all(&self, visit: &mut RecordVisitor<'_>) -> Result<()>;
 }
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DiskBuildStats {
     pub positions: u64,
     pub singletons: u64,
+    pub singleton_pages: u64,
     pub blocks: u64,
     pub kv_bytes: u64,
     pub sidecar_bytes: u64,
+    pub reach_bytes: u64,
+    pub streamed_hot_positions: u64,
+    pub streamed_hot_hits: u64,
+    pub peak_hot_buffer_hits: usize,
     pub scratch: SpillStats,
 }
 fn prefix(tag: u8, key: &[u8]) -> Vec<u8> {
@@ -77,6 +92,23 @@ fn block(hits: &[Hit]) -> Result<Vec<u8>> {
     }
     Ok(b)
 }
+/// Experimental construction configuration. Fingerprints route candidates only;
+/// all singleton matches still require full board verification.
+#[derive(Clone, Copy, Debug)]
+pub struct DiskBuildOptions {
+    pub partitions: usize,
+    pub fingerprint_bits: u8,
+    pub singleton_page_entries: usize,
+}
+impl Default for DiskBuildOptions {
+    fn default() -> Self {
+        Self {
+            partitions: 64,
+            fingerprint_bits: 64,
+            singleton_page_entries: 128,
+        }
+    }
+}
 /// Scratch-partition streaming build. Emit records to a fresh table in one atomic write transaction.
 /// Commit ONLY on Ok; on cancellation/error abort the entire transaction. Manifest emitted last.
 /// A failed build must not replace a prior published snapshot.
@@ -91,10 +123,19 @@ pub fn build_disk(
 ) -> Result<DiskBuildStats> {
     build_internal(
         id,
-        games,
+        games.into_iter().map(Ok),
         scratch,
         limits,
-        (bits, false),
+        (
+            DiskBuildOptions {
+                fingerprint_bits: bits,
+                ..Default::default()
+            },
+            false,
+            Vec::new(),
+            None,
+            false,
+        ),
         cancel,
         put_record,
     )
@@ -108,45 +149,263 @@ pub fn build_disk_hybrid(
     cancel: &Cancel,
     put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
 ) -> Result<DiskBuildStats> {
-    build_internal(id, games, scratch, limits, (64, true), cancel, put_record)
+    build_disk_hybrid_with_options(
+        id,
+        games,
+        scratch,
+        limits,
+        DiskBuildOptions::default(),
+        cancel,
+        put_record,
+    )
 }
-fn build_internal(
+pub fn build_disk_hybrid_with_options(
     id: SnapshotId,
     games: impl IntoIterator<Item = Game>,
     scratch: &Path,
     limits: BuildLimits,
-    config: (u8, bool),
+    options: DiskBuildOptions,
+    cancel: &Cancel,
+    put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
+) -> Result<DiskBuildStats> {
+    build_internal(
+        id,
+        games.into_iter().map(Ok),
+        scratch,
+        limits,
+        (options, true, Vec::new(), None, false),
+        cancel,
+        put_record,
+    )
+}
+/// Optional ordered-input construction: route selected full position keys directly
+/// into bounded posting blocks, bypassing scratch. Other positions retain normal partitioning.
+#[derive(Clone, Debug)]
+pub struct HotBuildOptions {
+    pub disk: DiskBuildOptions,
+    pub starts: Vec<Start>,
+}
+/// Standard root and all legal single-move successors; no frequency assumptions for other keys.
+pub fn standard_opening_hot_starts() -> Result<Vec<Start>> {
+    let board = Start::Standard.board()?;
+    let mut out = vec![Start::Standard];
+    for m in board.legal_moves() {
+        let mut b = board;
+        play(&mut b, m.word())?;
+        out.push(Start::Board96(
+            b.to_board96()
+                .map_err(|e| Error::Invalid(e.to_string()))?
+                .to_vec(),
+        ));
+    }
+    Ok(out)
+}
+pub fn build_disk_hybrid_ordered(
+    id: SnapshotId,
+    games: impl IntoIterator<Item = Game>,
+    scratch: &Path,
+    limits: BuildLimits,
+    options: HotBuildOptions,
+    cancel: &Cancel,
+    put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
+) -> Result<DiskBuildStats> {
+    let keys = options
+        .starts
+        .iter()
+        .map(|s| s.board().map(|b| Key::of(&b)))
+        .collect::<Result<Vec<_>>>()?;
+    build_internal(
+        id,
+        games.into_iter().map(Ok),
+        scratch,
+        limits,
+        (options.disk, true, keys, None, false),
+        cancel,
+        put_record,
+    )
+}
+/// Apply a discovery plan to the same immutable generation; no format change.
+/// Caller must supply the same ordered source, and abort the transaction on error.
+pub fn build_disk_hybrid_discovered(
+    id: SnapshotId,
+    games: impl IntoIterator<Item = Game>,
+    scratch: &Path,
+    limits: BuildLimits,
+    options: (DiskBuildOptions, &HotPlan),
+    cancel: &Cancel,
+    put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
+) -> Result<DiskBuildStats> {
+    let (options, plan) = options;
+    if plan.snapshot() != id {
+        return Err(Error::Conflict);
+    }
+    build_internal(
+        id,
+        games.into_iter().map(Ok),
+        scratch,
+        limits,
+        (
+            options,
+            true,
+            plan.keys(),
+            Some((plan.game_count(), plan.observations())),
+            false,
+        ),
+        cancel,
+        put_record,
+    )
+}
+/// Bounded external sorting fallback for oversized partitions. Input may be unordered.
+/// Scratch cap covers original partition files and temporary merge runs simultaneously.
+pub fn build_disk_hybrid_external(
+    id: SnapshotId,
+    games: impl IntoIterator<Item = Game>,
+    scratch: &Path,
+    limits: BuildLimits,
+    options: DiskBuildOptions,
+    cancel: &Cancel,
+    put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
+) -> Result<DiskBuildStats> {
+    build_internal(
+        id,
+        games.into_iter().map(Ok),
+        scratch,
+        limits,
+        (options, true, Vec::new(), None, true),
+        cancel,
+        put_record,
+    )
+}
+/// Fallible, ordered streaming input with optional selected hot positions and
+/// external merge fallback. Source errors propagate before manifest emission.
+pub fn build_disk_hybrid_streamed(
+    id: SnapshotId,
+    games: impl IntoIterator<Item = Result<Game>>,
+    scratch: &Path,
+    limits: BuildLimits,
+    options: HotBuildOptions,
+    cancel: &Cancel,
+    put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
+) -> Result<DiskBuildStats> {
+    let keys = options
+        .starts
+        .iter()
+        .map(|s| s.board().map(|b| Key::of(&b)))
+        .collect::<Result<Vec<_>>>()?;
+    build_internal(
+        id,
+        games,
+        scratch,
+        limits,
+        (options.disk, true, keys, None, true),
+        cancel,
+        put_record,
+    )
+}
+type BuildConfig = (DiskBuildOptions, bool, Vec<Key>, Option<(u64, u64)>, bool);
+fn build_internal(
+    id: SnapshotId,
+    games: impl IntoIterator<Item = Result<Game>>,
+    scratch: &Path,
+    limits: BuildLimits,
+    config: BuildConfig,
     cancel: &Cancel,
     mut put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
 ) -> Result<DiskBuildStats> {
-    let (bits, hybrid) = config;
+    let (options, hybrid, hot_starts, expected, external_merge) = config;
+    let bits = options.fingerprint_bits;
     if bits > 64 {
         return Err(Error::Invalid("fingerprint width".into()));
     }
-    let mut spill = spill::Spill::new(scratch, limits)?;
+    if !(32..=1024).contains(&options.singleton_page_entries) {
+        return Err(Error::Invalid("singleton page capacity".into()));
+    }
+    let mut spill = spill::Spill::with_config(scratch, limits, bits, options.partitions)?;
+    if external_merge {
+        spill.enable_merge();
+    }
     let mut ids = BTreeSet::new();
     let mut meta = hybrid.then(metadata::Metadata::default);
     let mut projection = Vec::new();
-    for g in games {
-        cancel.check()?;
-        if !ids.insert(g.header.id) {
-            return Err(Error::Invalid("duplicate game id".into()));
+    let mut seal = integrity::Seal::default();
+    let mut reach_bytes = 0u64;
+    let mut hot = hot_stream::HotStreams::new(hot_starts)?;
+    let mut previous = None;
+    let mut observations = 0u64;
+    let mut bytes = 0u64;
+    let mut stats = DiskBuildStats::default();
+    {
+        let mut write = |k: &[u8], v: &[u8]| -> Result<()> {
+            cancel.check()?;
+            put_record(k, v)?;
+            seal.add(k, v)?;
+            bytes = bytes
+                .checked_add((k.len() + v.len()) as u64)
+                .ok_or_else(|| Error::Invalid("disk payload overflow".into()))?;
+            Ok(())
+        };
+        for g in games {
+            cancel.check()?;
+            let g = g?;
+            if (!hot.is_empty() || expected.is_some()) && previous.is_some_and(|p| p >= g.header.id)
+            {
+                return Err(Error::Invalid(
+                    "hot streaming requires strictly ascending game IDs".into(),
+                ));
+            }
+            previous = Some(g.header.id);
+            if !ids.insert(g.header.id) {
+                return Err(Error::Invalid("duplicate game id".into()));
+            }
+            if let Some(m) = &mut meta {
+                m.insert(&g.header);
+                sidecar::append_projection(&mut projection, &g.header)?;
+            }
+            let mut reach = reach::Reach::default();
+            walk(&g, Scope::AllVariations, cancel, |k, h| {
+                if expected.is_some() {
+                    observations = observations
+                        .checked_add(1)
+                        .ok_or_else(|| Error::Invalid("observation count overflow".into()))?;
+                }
+                if hybrid {
+                    reach.observe(&k);
+                }
+                if hot.contains(&k) {
+                    hot.push(
+                        &k,
+                        h,
+                        metadata::Numeric {
+                            result: g.header.result,
+                            ratings: [g.header.white_elo, g.header.black_elo],
+                        },
+                        cancel,
+                        &mut write,
+                        &mut stats,
+                    )
+                } else {
+                    spill.push(k, h)
+                }
+            })?;
+            if hybrid {
+                let k = prefix(6, &g.header.id.0.to_be_bytes());
+                let v = reach.encode();
+                write(&k, &v)?;
+                reach_bytes += (k.len() + v.len()) as u64;
+            }
         }
-        if let Some(m) = &mut meta {
-            m.insert(&g.header);
-            sidecar::append_projection(&mut projection, &g.header)?;
+        if expected.is_some_and(|(n, o)| n != ids.len() as u64 || o != observations) {
+            return Err(Error::Conflict);
         }
-        walk(&g, Scope::AllVariations, cancel, |k, h| spill.push(k, h))?;
+        hot.finish(cancel, &mut write, &mut stats)?;
     }
     spill.finish()?;
-    let mut stats = DiskBuildStats {
-        scratch: spill.stats(),
-        ..DiskBuildStats::default()
-    };
-    let mut bytes = 0u64;
+    stats.scratch = spill.stats();
+    stats.reach_bytes = reach_bytes;
     let mut write = |k: &[u8], v: &[u8]| -> Result<()> {
         cancel.check()?;
         put_record(k, v)?;
+        seal.add(k, v)?;
         bytes = bytes
             .checked_add((k.len() + v.len()) as u64)
             .ok_or_else(|| Error::Invalid("disk payload overflow".into()))?;
@@ -157,15 +416,28 @@ fn build_internal(
         stats.sidecar_bytes += (sidecar::META.len() + projection.len()) as u64;
         drop(projection);
     }
-    for part in 0..spill::PARTITIONS {
+    for part in 0..spill.partitions() {
+        if spill.oversized(part) {
+            let mut output = external::Output::new(
+                options.singleton_page_entries,
+                bits,
+                meta.as_ref()
+                    .ok_or_else(|| err("external metadata missing"))?,
+                cancel,
+                &mut write,
+                &mut stats,
+            );
+            spill.merge(part, cancel, |key, hit| output.push(key, hit))?;
+            output.finish()?;
+            continue;
+        }
+        let mut singletons = Vec::new();
         for (key, mut hits) in spill.read(part, cancel)? {
             cancel.check()?;
             hits.sort_by_key(|h| h.game);
             stats.positions += 1;
             if hits.len() == 1 {
-                let mut k = prefix(3, &key.fingerprint(bits).to_be_bytes());
-                k.extend(stats.singletons.to_be_bytes());
-                write(&k, &block(&hits)?)?;
+                singletons.push((key.fingerprint(bits), hits.pop().unwrap()));
                 stats.singletons += 1;
                 continue;
             }
@@ -220,18 +492,25 @@ fn build_internal(
                 }
             }
         }
+        stats.singleton_pages += singleton::write_pages(
+            singletons,
+            options.singleton_page_entries,
+            cancel,
+            &mut write,
+        )?;
     }
+    stats.scratch = spill.stats();
     let mut manifest = VERSION.to_vec();
     manifest.extend(id.source);
     manifest.extend(id.generation.to_le_bytes());
     manifest.push(bits);
     manifest.extend(stats.positions.to_le_bytes());
     manifest.extend(stats.singletons.to_le_bytes());
-    if hybrid {
-        manifest.push(1);
-    }
-    write(MANIFEST, &manifest)?;
-    stats.kv_bytes = bytes;
+    manifest.push(u8::from(hybrid));
+    // The manifest binds the expected record count and digest; itself separately checksummed.
+    seal.append_manifest(&mut manifest);
+    put_record(MANIFEST, &manifest)?;
+    stats.kv_bytes = bytes + (MANIFEST.len() + manifest.len()) as u64;
     cancel.check()?;
     Ok(stats)
 }
@@ -241,6 +520,7 @@ pub struct DiskIndex<'a, R> {
     bits: u8,
     positions: u64,
     metadata: Option<metadata::Metadata>,
+    seal: integrity::Seal,
 }
 enum Entry {
     Missing,
@@ -257,11 +537,12 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
     pub fn open(read: &'a R, expected: SnapshotId, cancel: &Cancel) -> Result<Self> {
         cancel.check()?;
         let v = read
-            .get(MANIFEST)?
+            .get(MANIFEST, 122)?
             .ok_or_else(|| err("missing committed manifest"))?;
-        if !(v.len() == 49 || (v.len() == 50 && v[49] == 1)) || &v[..8] != VERSION || v[32] > 64 {
+        if v.len() != 122 || &v[..8] != VERSION || v[32] > 64 || v[49] > 1 {
             return Err(err("disk manifest version/length"));
         }
+        let seal = integrity::Seal::from_manifest(&v)?;
         let id = SnapshotId {
             source: v[8..24].try_into().unwrap(),
             generation: u64_at(&v, 24)?,
@@ -273,10 +554,10 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
         if u64_at(&v, 41)? > positions {
             return Err(err("invalid singleton count"));
         }
-        let metadata = if v.len() == 50 {
+        let metadata = if v[49] == 1 {
             Some(sidecar::read_projection(
                 &read
-                    .get(sidecar::META)?
+                    .get(sidecar::META, 128 * 1024 * 1024)?
                     .ok_or_else(|| err("missing numeric projection"))?,
                 cancel,
             )?)
@@ -289,7 +570,15 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
             bits: v[32],
             positions,
             metadata,
+            seal,
         })
+    }
+    /// Verify full committed contents before returning a reader. Keep the same
+    /// pinned read transaction alive for every subsequent query.
+    pub fn open_verified(read: &'a R, expected: SnapshotId, cancel: &Cancel) -> Result<Self> {
+        let idx = Self::open(read, expected, cancel)?;
+        idx.verify_seal(cancel)?;
+        Ok(idx)
     }
     fn key(
         &self,
@@ -310,7 +599,7 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
         Ok((Key::of(&start.board()?), pos.clone()))
     }
     fn entry(&self, source: &impl Source, key: &Key, cancel: &Cancel) -> Result<Entry> {
-        if let Some(v) = self.read.get(&prefix(1, &key.0))? {
+        if let Some(v) = self.read.get(&prefix(1, &key.0), MAX_BLOCK + 17)? {
             if v.len() < 17 || v.len() > MAX_BLOCK + 17 {
                 return Err(err("bad posting header"));
             }
@@ -326,31 +615,10 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
                 _ => Err(err("bad posting kind")),
             };
         }
-        let p = prefix(3, &key.fingerprint(self.bits).to_be_bytes());
-        let mut found = None;
-        self.read.scan(&p, &end(&p), &mut |k, v| {
-            cancel.check()?;
-            if k.len() != 17 || !k.starts_with(&p) || v.len() > MAX_BLOCK {
-                return Err(err("bad sparse record"));
-            }
-            let mut hits = unpack(v, cancel)?;
-            if hits.len() != 1 {
-                return Err(err("sparse record not singleton"));
-            }
-            let h = hits.pop().unwrap();
-            let g = source.game(h.game, cancel)?;
-            if g.header.id != h.game {
-                return Err(err("source id mismatch"));
-            }
-            if key_at(&g, &h, cancel)? == *key {
-                if found.is_some() {
-                    return Err(err("duplicate verified singleton"));
-                }
-                found = Some(h);
-            }
-            Ok(true)
-        })?;
-        Ok(found.map_or(Entry::Missing, Entry::Single))
+        Ok(
+            singleton::lookup(self.read, source, key, self.bits, cancel)?
+                .map_or(Entry::Missing, Entry::Single),
+        )
     }
     fn visit(
         &self,
@@ -446,7 +714,50 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
             None => Ok(None),
         }
     }
+    /// Stream every matching exact-position occurrence group in stable GameId order.
+    /// Unlike query(), this does not materialize headers or all matching rows. Numeric
+    /// predicates use the sealed projection; other predicates fetch the source header.
+    /// Callback errors or cancellation terminate the traversal.
+    pub fn visit_exact_hits(
+        &self,
+        source: &impl Source,
+        q: &Query,
+        cancel: &Cancel,
+        mut visitor: impl FnMut(GameId, &[Hit]) -> Result<()>,
+    ) -> Result<u64> {
+        if q.sort != Sort::Id {
+            return Err(Error::Unsupported("streaming hits require ID order"));
+        }
+        let (key, pos) = self.key(source, q, cancel)?;
+        let e = self.entry(source, &key, cancel)?;
+        let selected = self.selected(&q.filter, cancel)?;
+        let mut count = 0u64;
+        self.visit(&key, &e, &pos, None, cancel, |id, hits| {
+            if let Some(s) = &selected {
+                if !s.contains(id.0) {
+                    return Ok(true);
+                }
+            } else if q.filter != Filter::All {
+                let header = source.header(id)?;
+                if header.id != id {
+                    return Err(err("source header ID mismatch"));
+                }
+                if !filter(&header, &q.filter) {
+                    return Ok(true);
+                }
+            }
+            visitor(id, &hits)?;
+            count = count
+                .checked_add(1)
+                .ok_or_else(|| err("streamed count overflow"))?;
+            Ok(true)
+        })?;
+        Ok(count)
+    }
     pub fn query(&self, source: &impl Source, q: &Query, cancel: &Cancel) -> Result<Vec<Row>> {
+        if let Some(p) = pattern::from_query(q) {
+            return self.partial_query(source, q, &p, cancel);
+        }
         let (key, pos) = self.key(source, q, cancel)?;
         let e = self.entry(source, &key, cancel)?;
         let selected = self.selected(&q.filter, cancel)?;
@@ -467,10 +778,13 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
         Ok(rows)
     }
     pub fn aggregate(&self, source: &impl Source, q: &Query, cancel: &Cancel) -> Result<Stats> {
+        if let Some(p) = pattern::from_query(q) {
+            return self.partial_aggregate(source, q, &p, cancel);
+        }
         let (key, pos) = self.key(source, q, cancel)?;
         let e = self.entry(source, &key, cancel)?;
         if self.metadata.is_some() && q.filter == Filter::All {
-            if let Some(bytes) = self.read.get(&prefix(5, &key.0))? {
+            if let Some(bytes) = self.read.get(&prefix(5, &key.0), MAX_BLOCK)? {
                 let i = usize::from(pos.scope == Scope::AllVariations) * 2
                     + usize::from(pos.occurrences == Occurrences::All);
                 return sidecar::read_stats(&bytes, i, cancel);
@@ -512,12 +826,18 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
         p: &PageRequest,
         cancel: &Cancel,
     ) -> Result<Page> {
+        if let Some(pattern) = pattern::from_query(q) {
+            return self.partial_page(source, q, &pattern, p, cancel);
+        }
         let (key, pos) = self.key(source, q, cancel)?;
         if p.limit == 0 {
             return Err(Error::Invalid("zero limit".into()));
         }
         if q.sort != Sort::Id {
-            return Err(Error::Unsupported("disk page requires ID order"));
+            let e = self.entry(source, &key, cancel)?;
+            return self.ranked_page(source, q, p, cancel, |visit| {
+                self.visit(&key, &e, &pos, None, cancel, visit)
+            });
         }
         let bind = serde_json::to_vec(q).map_err(|e| Error::Invalid(e.to_string()))?;
         let after = if let Some(c) = &p.after {
@@ -546,7 +866,7 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
             })
         } else if p.exact_total {
             if let Some(selected) = &selected {
-                if let Some(bytes) = self.read.get(&prefix(4, &key.0))? {
+                if let Some(bytes) = self.read.get(&prefix(4, &key.0), MAX_BLOCK)? {
                     Some(sidecar::read_bitmap(&bytes, pos.scope)?.intersection_len(selected))
                 } else {
                     None

@@ -5,10 +5,7 @@ use super::disk_runner::{evaluate, stats, Run};
 use super::*;
 use heed::types::Bytes;
 use heed::{Database as HDb, EnvFlags, EnvOpenOptions, RoTxn};
-use plybyte_index_lab::{
-    disk::{build_disk_hybrid, DiskBuildStats, DiskRead, RecordVisitor},
-    BuildLimits,
-};
+use plybyte_index_lab::disk::{DiskBuildStats, DiskRead, RecordVisitor};
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use std::cell::RefCell;
 const TABLE: &str = "p3_reference_v1";
@@ -42,13 +39,35 @@ impl Source for SqlSource<'_> {
     }
 }
 impl DiskRead for SqlSource<'_> {
-    fn get(&self, k: &[u8]) -> Result<Option<Vec<u8>>> {
-        self.conn
-            .query_row("SELECT v FROM p3_reference_v1 WHERE k=?", params![k], |r| {
-                r.get(0)
-            })
-            .optional()
-            .map_err(io)
+    fn get(&self, k: &[u8], max_bytes: usize) -> Result<Option<Vec<u8>>> {
+        let mut q = self
+            .conn
+            .prepare_cached("SELECT v FROM p3_reference_v1 WHERE k=?")
+            .map_err(io)?;
+        let mut rows = q.query(params![k]).map_err(io)?;
+        let Some(row) = rows.next().map_err(io)? else {
+            return Ok(None);
+        };
+        let value = row.get_ref(0).map_err(io)?.as_blob().map_err(io)?;
+        if value.len() > max_bytes {
+            return Err(Error::Corrupt("index record size limit".into()));
+        }
+        Ok(Some(value.to_vec()))
+    }
+    fn scan_all(&self, visit: &mut RecordVisitor<'_>) -> Result<()> {
+        let mut q = self
+            .conn
+            .prepare_cached("SELECT k,v FROM p3_reference_v1 ORDER BY k")
+            .map_err(io)?;
+        let mut rows = q.query([]).map_err(io)?;
+        while let Some(row) = rows.next().map_err(io)? {
+            let k = row.get_ref(0).map_err(io)?.as_blob().map_err(io)?;
+            let v = row.get_ref(1).map_err(io)?.as_blob().map_err(io)?;
+            if !visit(k, v)? {
+                break;
+            }
+        }
+        Ok(())
     }
     fn scan(&self, lo: &[u8], hi: &[u8], visit: &mut RecordVisitor<'_>) -> Result<()> {
         let mut q = self
@@ -99,33 +118,16 @@ fn build(
     mut read: impl FnMut(GameId) -> Result<Game>,
     put: impl FnMut(&[u8], &[u8]) -> Result<()>,
 ) -> R<DiskBuildStats> {
-    let failure = RefCell::new(None);
-    let games = (1..=n).map_while(|id| match read(GameId(id)) {
-        Ok(g) if g.header.id == GameId(id) => Some(g),
-        Ok(_) => {
-            *failure.borrow_mut() = Some(Error::Corrupt("stored game ID mismatch".into()));
-            None
+    let games = (1..=n).map(|id| {
+        let g = read(GameId(id))?;
+        if g.header.id != GameId(id) {
+            return Err(Error::Corrupt("stored game ID mismatch".into()));
         }
-        Err(e) => {
-            *failure.borrow_mut() = Some(e);
-            None
-        }
+        Ok(g)
     });
-    let s = build_disk_hybrid(
-        sid,
-        games,
-        scratch,
-        BuildLimits {
-            max_scratch_bytes: 1024 * 1024 * 1024,
-            max_partition_records: 1_000_000,
-        },
-        c,
-        put,
-    )?;
-    if let Some(e) = failure.into_inner() {
-        return Err(e.into());
-    }
-    Ok(s)
+    Ok(super::disk_runner::stream_build(
+        sid, games, scratch, c, put,
+    )?)
 }
 pub(super) fn run(
     engine: &str,

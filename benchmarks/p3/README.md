@@ -213,3 +213,189 @@ zstd -dc /path/to/realistic-25000.pgn.zst | target/release/examples/disk_screen 
 # omit --hybrid for posting-only controls
 cargo test -p plybyte-index-lab --example disk_screen --features persistent --locked
 ```
+
+## Sealed persistent hybrid v2 and 100k prefix
+
+P3IDX002 adds a full-table integrity seal (SHA-256 per record, order-independent accumulator, record count, manifest checksum), persistent reachability summaries, partial-position queries and bounded ranked windows. Rebuild older experimental indexes. The seal detects accidental data changes, missing and extra records; it is not a signature or an independent semantic replay. Use open_verified on a new immutable generation before serving queries. The source identity remains a trusted integration contract.
+
+Ranked pages scan matching groups and retain at most page size + 1 result rows, plus the current posting/game. They do not provide physical rank seeks. Partial-position candidates are verified using GigaChess. Broad patterns can still require full replay. LMDB map-capacity failure recovery was exercised; this is not an OS disk-full or power-loss test.
+
+The scale run uses the first 100000 complete games from realistic-1000000.pgn.zst (SHA-256 64cff7d3ac1887c723a7dbc7f5f5d1b2cbdc683a9d85c7c06250aaca59f2f26f). It retains 6697455 mainline and 268956 variation plies, and indexes 6072520 distinct positions. All sampled rows, counts, pages and aggregates matched the independent oracle. Warm single-process screens, not controlled paired or cold-I/O measurements.
+
+| Engine / games | File bytes | Build ms | Seal ms | Common page + count ms | Deep page ms | Filtered page + count ms | Cached aggregate ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| LMDB 25k | 89075712 | 4350.87 | 595.37 | 0.026984 | 0.035379 | 0.114613 | 0.002270 |
+| redb 25k | 135278592 | 9645.68 | 734.75 | 0.028931 | 0.033190 | 0.121265 | 0.002693 |
+| LMDB 100k | 358555648 | 21539.96 | 2438.00 | 0.028551 | 0.030600 | 0.125085 | 0.002311 |
+
+100k: 414853730 temporary payload bytes, largest partition 217477 observations, 6178419 verified records, metadata initialization 47.65 ms. Selective partial placement: 118 candidates, 2 exact matches, page with count 22.693 ms; 25k workload uses another terminal board, 3 candidates and 1 match, 3.349 ms. Filtered aggregate at 100k 9.238 ms. Actual data file excludes game storage and lock file. No scale RSS measurement. Scratch cleaned. Full million-game build was not attempted because the current disk budget is inadequate.
+
+Reproduce with the previously verified corpus:
+```sh
+cargo build -p plybyte-index-lab --example disk_screen --features persistent --release --locked
+zstd -dc /path/to/realistic-1000000.pgn.zst | target/release/examples/disk_screen lmdb /path/to/owned/scratch --hybrid --limit=100000
+```
+
+## P3IDX003 compressed construction and singleton pages
+
+Scratch now writes variable-length game IDs, plies, path components and moves with full 40-byte position keys, in bounded 64 KiB blocks using miniz_oxide 0.8.9 zlib compression level 1, raw fallback if not profitable. Compressed payload plus 9-byte headers is capped before physical writes; up to 64 raw buffers and one compression/decoding block, independent of corpus size. Per-partition observation count remains capped. This is scratch-only compression, not a change to canonical game encoding. SpillStats.scratch_bytes now means encoded bytes; raw_bytes is pre-compression variable-record bytes, not the v2 fixed-record baseline. Scratch cleaned on graceful errors and completion.
+
+Sparse singleton pages sort references by fingerprint, grouping approximately 128 entries with indivisible collision groups; page key is tag plus highest fingerprint. Lookup seeks first page with maximum >= wanted, verifies page ordering and boundary, decodes only equal-fingerprint entries and verifies full reconstructed GigaChess key. Equal routing fingerprints always enter the same partition (including forced zero-bit tests). A collision group exceeding the maximum record size fails explicitly, not split. Version bumped to P3IDX003; rebuild v2 rather than migrate. Other postings, sidecars and seal semantics unchanged. New test covers 385 distinct legal custom starts at 0, 8 and 64 fingerprint bits, including collisions spanning the nominal page capacity, all keys and missing key. All local P3 tests and strict isolated lint pass.
+
+Same real annotated 25k and 100k-prefix corpora, same queries and independent oracle checks as v2. Each mode separate warm shared-host run; not a controlled paired experiment. All values from raw compact-v3-*.json; no corpus data published.
+
+| Engine / games | File bytes | Logical KV bytes | Encoded scratch bytes | Build ms | Seal ms | Common page + count ms | Deep page ms | Filtered page + count ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| LMDB 25k | 62271488 | 33502927 | 42767842 | 4137.50 | 176.88 | 0.026887 | 0.035372 | 0.115694 |
+| redb 25k | 67907584 | 33502927 | 42767842 | 4282.73 | 200.26 | 0.029891 | 0.032794 | 0.117670 |
+| LMDB 100k | 252575744 | 138572639 | 174435302 | 18350.27 | 739.41 | 0.029366 | 0.031667 | 0.123643 |
+
+100k: 6072520 positions, 5924427 singleton positions represented by 46315 pages, 300307 verified records instead of 6178419 in v2. 333260969 raw variable-record scratch bytes, 5116 compressed blocks, 217477 largest partition observations. Peak process RSS 1795896 KiB (includes source games, oracle, index construction and readers). Filtered aggregation 9.195 ms, cached aggregate 2.25 us, partial first page + count 22.77 ms, 118 candidates / 2 matches. Rare exact query uses a repeated position at 100k (2 games), not a singleton lookup; at 25k the singleton rare page is 48.30 us LMDB, 50.03 us redb. Minimum observed free bytes 6169370624, scratch removed. Physical index lengths exclude game storage and lockfiles.
+
+Full million-game qualification remains unrun: actual current server headroom above reserve is insufficient for the likely final index plus construction data, and 64 partitions can exceed the per-partition cap on highly frequent positions. Next work should use configurable partition fanout or external merge, reduce singleton fingerprint/page overhead further, and qualify scale on adequate capacity. Do not infer a million-game result from these measurements. Use same previous disk_screen reproduction commands, now at this version.
+
+## P3IDX004 configurable partitions and delta-coded singleton pages
+
+DiskBuildOptions selects power-of-two partition counts from 1 to 1024, routing fingerprint width, and nominal singleton page capacity from 32 to 1024. Defaults remain 64 partitions, 64 bits, 128 entries for backward API behavior. Routing aligns reduced fingerprints to contiguous prefix ranges so no equal fingerprint straddles a partition. One writer descriptor is open at a time; raw blocks shrink from 64 KiB to 8 KiB as fanout grows, with 8 MiB aggregate nominal buffer budget plus maximum-record slack per partition. This reduces partition pressure, but not the memory needed to group a single exceptionally frequent key. Explicit caps still apply; no external merge or full-million build claim.
+
+Singleton pages now encode an initial absolute fingerprint and unsigned deltas plus self-delimiting occurrence fields, removing the separate per-entry length field. Full semantic replay verification remains mandatory for matching fingerprints. Page boundaries never split collision groups. Tests cover 385 unique legal starts at 0, 8, 48 and 64 bits with 1, 64, 256 and 1024 partitions, and physical recovery and ordered-page conformance. Format version P3IDX004 requires rebuild. Existing build_disk_hybrid remains a default-options wrapper. No game encoding changes.
+
+On the same 25k annotated corpus, 48-bit/64-partition/128-entry pages reduce logical payload to 26489720 bytes (64-bit v4: 30118941; v3: 33502927). LMDB physical allocation remains close to 62 MB, so larger singleton pages were tested. Page-size sweeps retain identical oracle checks; 768-entry LMDB page reduces the file to 34926592 bytes, with a modest increase in rare-query decoding. Redb's allocation size remains 67907584 bytes at 384 and 768 entries. Each benchmark is a separate warm screening run under shared-host load, not a paired performance ranking. 100k 48-bit/256-partition/128-entry run has 126534 largest partition observations vs 217477 in v3, logical 108949261 bytes vs 138572639, scratch 180716518 vs 174435302, build 20.279 s vs 18.350 s. Peak RSS 1735068 KiB vs 1795896, including source and oracle. Physical file 249802752 bytes vs 252575744. Slightly higher scratch and construction time are the tradeoff for lower partition pressure. Raw v4-*.json.
+
+Reproduce e.g.:
+```sh
+cargo build -p plybyte-index-lab --example disk_screen --features persistent --release --locked
+zstd -dc /path/to/realistic-25000.pgn.zst | target/release/examples/disk_screen lmdb /path/to/owned/scratch --hybrid --bits=48 --partitions=64 --singleton-page=768
+```
+
+The full million-game corpus remains unqualified on this host. The best tested page capacity is engine-dependent; do not change the default or select a physical format on this screening evidence alone. Rare-page costs include replay of matching singleton candidate; 100k rare workload is a two-game repeated position, not a singleton latency test.
+
+Follow-up 100k 48-bit/256-partition/768-entry LMDB run: physical file 154652672 bytes, logical KV 108407972, scratch 180716518, build 19247.47 ms, seal 572.37 ms, peak RSS 1641796 KiB. Singleton pages 7868, verified records 261860. Common page + count 0.028762 ms, deep 0.031035 ms, filtered page + count 0.125942 ms, cached aggregation 0.002256 ms. Filtered aggregate 14.497 ms vs 9.687 ms for 128-entry screen; absent page 0.021590 ms vs 0.005042 ms, selective partial page + count 37.403 ms vs 22.631 ms. Separate run variability and page decoding cost must be distinguished by paired tests. All sampled oracle checks passed, scratch removed. Minimum observed available bytes 6311780352. 38.1% smaller physical file than the 128-entry v4 configuration, with identical positions and singleton count. Larger pages are a promising LMDB option, not a universal default.
+
+## Ordered-input hot-position streaming
+An optional build_disk_hybrid_ordered API takes HotBuildOptions (disk configuration and up to 32 selected exact Start positions). It requires strictly ascending GameId input, and emits selected positions' 128-game posting blocks directly during traversal, with incremental distinct counts and hot sidecar aggregation. Selected full keys bypass scratch, other keys use the existing compressed partition builder. No changes to P3IDX004 physical record encoding. A selected one-occurrence key uses a full inline posting rather than sparse singleton representation; the reader already supports this. Per selected key at most 16384 buffered hits, plus compressed membership bitmaps and aggregate buckets; limits on encoded block/sidecar sizes still apply. This is not a fully general external merge for arbitrary skew. Standard root and all legal one-move successors (21 keys) are the explicit selected workload, not an automatically inferred frequency set.
+
+All 18 local tests pass including actual redb and LMDB ordered paths, variation and scope/occurrence semantics, and dedicated 4097 identical-position games with max scratch 1 byte and max partition count 1. The ordinary path fails the tight cap as expected; ordered path writes 33 blocks with zero scratch and peak 128 buffered hits for the selected position. Unsorted IDs rejected. Existing physical reopen and abort/recovery tests remain green. Strict isolated Clippy passes.
+
+| Corpus | Streamed hot occurrences | Largest remaining partition | Peak individual hot buffer hits | Scratch bytes | File bytes | Build ms | Common page + count ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 25k, 64 partitions | 50401 | 31052 | 148 | 42354529 | 34967552 | 4317.87 | 0.027314 |
+| 100k, 256 partitions | 201721 | 47280 | 151 | 179419232 | 154664960 | 18300.13 | 0.029111 |
+
+Same annotated corpora, 48-bit fingerprints, 768-entry singleton pages, LMDB. All benchmark outputs verified against oracle including seal verification. Same distinct positions and logical KV bytes as ordinary v4 for each corpus. At 100k, largest partition drops from 126534 to 47280 (62.6%); 100k common page latency essentially unchanged, deep 0.030818 ms, filtered page+count 0.123719 ms, cached aggregate 0.002311 ms. Peak process RSS 1645376 KiB includes source/oracle data; not isolated construction memory. 100k full seal 573.90 ms. All scratch removed. Separate shared-host runs, not controlled paired comparisons. Raw hot-stream-*.json. Reproduce using prior disk_screen with --ordered-hot, --hybrid, --bits=48, --singleton-page=768 and appropriate partition count. Remaining skew from arbitrary positions still requires discovery or external merge.
+
+## Automatic frequent-position discovery
+The optional discover_hot_positions pass runs deterministic Misra-Gries over full 40-byte semantic keys, all variations and terminal positions. Default 4096 counters, select up to 32 candidates with residual lower bound >=128; configurable counter cap 65536 and selection cap 32. Counts are lower bounds, not exact frequencies. Every tracked true frequency lies between residual and residual + number of global decrement rounds; untracked true frequency <= decrement rounds. After selection, unselected_upper_bound includes the largest discarded residual, so it conservatively bounds any omitted individual position. Discovery is not an exact top-k ranking. The selected keys are routed through the existing bounded ordered hot-position builder; every occurrence is still indexed and all result semantics unchanged. No physical format change. Requires two passes over the same ordered immutable source; the plan binds snapshot ID and checks game and observation counts and order before manifest emission. Equal counts do not authenticate source contents; the source identity contract still applies. Caller must abort on error. Discovery's approximate frequencies are never used to answer a query.
+
+| Corpus | Discovered keys | Streamed occurrences | Largest partition | Peak individual hot buffer | Discovery ms | Build ms | File bytes | Scratch bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 25k | 28 | 79002 | 27357 | 155 | 1229.75 | 4326.66 | 34955264 | 42009907 |
+| 100k | 32 | 326021 | 29109 | 155 | 4831.99 | 20352.30 | 154583040 | 178262476 |
+
+Both LMDB, same real annotated corpora, 48-bit sparse fingerprints, 768-entry pages, 64/256 partitions. Discovery sees 1743814/7102289 observations (positions including starts and variation terminals); global decrement rounds 408/1666. Peak counters 4096. At 100k the ordinary v4 largest partition 126534, manually streamed 47280, automatic 29109. All query oracle checks passed, same positions and logical KV payload as ordinary v4. Common page + count 0.026925/0.029006 ms, deep page 0.035769/0.030734 ms, filtered count page 0.120139/0.125183 ms, cached aggregate 0.002159/0.002293 ms. Peak RSS 413188/1612852 KiB includes source/oracle. Separate shared-host runs; discovery overhead separately timed before build. Raw discovery-lmdb-*.json were captured before the final extra second-pass count/observation validation and unselected-upper-bound reporting were added; same selection algorithm. No full-scale or paired performance claim. General arbitrary partition skew remains possible (many moderately frequent keys or more than 32 hot keys), and explicit caps still reject such input rather than risk unbounded allocation.
+
+Tests cover deterministic frequency bounds on exact positions, a nonstandard custom-start hot key, selection truncation upper bound, pre-cancellation, wrong generation and shortened stream before manifest, and actual redb/LMDB automatic-mode oracle conformance. Reproduce:
+```sh
+cargo build -p plybyte-index-lab --example disk_screen --features persistent --release --locked
+zstd -dc /path/to/realistic-25000.pgn.zst | target/release/examples/disk_screen lmdb /path/to/owned/scratch --hybrid --discover-hot --bits=48 --singleton-page=768 --partitions=64
+```
+
+## Broad partial-position paging and streaming aggregation
+Persistent partial ID-sorted pages without exact total seek to the inclusive cursor GameId in reachability records, verify cursor membership, and stop after the page plus one matching result. Cursor tag 6 binds query and snapshot; ranked cursor tag 5 remains for non-ID sorts. Exact total still scans all relevant candidates. Numeric metadata bitmap selection happens before replay, not after. FirstPerGame traversal can stop at the first matching position (trusted verified immutable source; complete game legality is validated during construction, not by a short query). Partial aggregation streams per-game matches and uses the numeric projection when possible instead of collecting/sorting all rows. Non-numeric/mixed filters retain correct header fallback. No disk format change.
+
+Annotated 25k LMDB, 48-bit/768-entry/64-partition manually selected hot construction, same independent replay oracle. Broad queries use FirstPerGame, all variations. Existing selective placement uses All occurrences. Thirty warm samples, 25 rows per page; separate exact-count and no-count operations (not before/after paired comparison). Read counts measured with an instrumented memory Source separately from timing, [game bodies, headers].
+
+| Query | Matches | No-count p50 ms | Count p50 ms | Aggregate p50 ms | No-count body/header reads | Count body/header reads | Aggregate body/header reads |
+|---|---:|---:|---:|---:|---:|---|---|---|
+| White to move |25000|0.113320|99.733207|103.570015|26/25|25000/25|25000/0|
+| White to move, draw |834|0.212859|6.444573|6.596286|26/25|834/25|834/0|
+| White pawn e4 |20438|0.246432|183.531206|189.290517|26/25|20438/25|20438/0|
+| Selective placement |1|3.203689|3.186890|3.206271|3/1|3/1|3/0|
+
+All actual rows, pages (including deep pages), aggregate values and exact counts checked. Broad no-count page reads 26 bodies vs 25000 for the counted page; next page needs 27 bodies including cursor verification. This is a work comparison between different requests, not a speedup against the previous implementation. Missing/rare positions can still require scanning all reachability summaries; sorted partial results need bounded rank scans. Source games are in RAM, so disk-backed game retrieval will affect latency. Test suite includes deterministic external cancellation (separate thread signals on the 100th body read, synchronized via bounded channels), full page verification, stale forged cursor, and numeric pruning. Not a statistical cancellation latency test. Physical file remains 34967552 bytes, scratch 42354529, minimum observed free bytes 6413307904. No raw corpus published. Raw broad-pattern-lmdb-25000.json.
+
+Reproduce with disk_screen lmdb /path/to/owned/scratch --hybrid --ordered-hot --bits=48 --singleton-page=768 on the verified annotated 25k PGN.
+
+## Tantivy candidate screening
+Actual disk-backed Tantivy 0.22.1 standalone workspace, one document per game, multivalued 40-byte full semantic keys, fast u64 GameId. Distinct per-game keys emitted by shared GigaChess walker (all variations), candidate IDs obtained from TermQuery and DocSetCollector, exact full rows reconstructed via the shared candidate replay helper. The independent oracle is used only for verification, not the timed query path. Source game bodies in RAM, 30 warm samples, same annotated 25k corpus. Separate physical reopen and shared semantic fixture tests passed.
+
+25,000 games, 1,730,734 distinct game-position pairs, physical file bytes 47,350,471, build 5,209.73 ms, reopen 0.729339 ms, whole-process peak RSS 515416 KiB (includes corpus and oracle); scratch removed. Minimum observed free bytes 6578769920. Raw tantivy-25000.json.
+
+| Query | Candidates | Matches | Candidate median ms | Verified full rows median ms |
+|---|---:|---:|---:|---:|
+| Standard all occurrences, all variations |25000|25000|2.733199|778.655021|
+| Rare terminal |1|1|0.018896|0.075259|
+| Standard all variations, drawn games |25000|834|2.714733|68.303000|
+| Standard mainline first occurrence |25000|25000|2.732121|125.827595|
+| Absent position |0|0|0.014645|0.015377|
+
+Candidate retrieval is not equivalent to exact occurrence results. Tantivy has no direct posting occurrence metadata or opening cache in this experiment. Candidate collection materializes all document matches, no bounded first/deep page, metadata pushdown, partial search, or crash-qualified cross-store publication. Native collector is not mid-search cancellable; extraction/replay is. Not a fully optimized search-engine implementation or a controlled paired ranking. Reproduction commands in research/tantivy-position/README.md. Main workspace dependency graph unchanged.
+
+### Matched full-result LMDB screen and file-local cold-read probe
+The same five complete query objects in tantivy-25000.json match exactly (including rare terminal Board96, scope, occurrences, filter and sort) in exact-full-cold-lmdb-25000.json. Each independently verified against oracle, 30 warm samples, same annotated 25k corpus and in-memory game source. LMDB P3IDX004 hybrid, 48-bit fingerprints, 768-entry singleton pages, 64 partitions, manually selected hot positions. Physical file 34967552 bytes, construction 4774.44 ms. Not controlled randomized paired runs: separate processes, time and host load, different index capabilities.
+
+| Query | Tantivy complete median ms | LMDB complete median ms |
+|---|---:|---:|
+| Standard all occurrences/all variations |778.655021|29.936474|
+| Rare terminal |0.075259|0.068364|
+| Standard draw filter |68.303000|3.798131|
+| Standard mainline first occurrence |125.827595|28.941567|
+| Absent position |0.015377|0.020896|
+
+Tantivy file size is 47350471 bytes; LMDB's 34967552-byte file includes persistent occurrence references, numeric metadata, reachability and hot aggregates. This is a comparison of these two actual layouts, not an upper bound on Tantivy performance. A Tantivy per-occurrence document model or more advanced collector might change results. No engine selection from this isolated screen alone.
+
+Optional Linux P3_COLD_PROBE=1 exercises the previously seal-verified immutable LMDB data file. After dropping every environment/read handle, advise POSIX_FADV_DONTNEED on the owned data.mdb only (via Python3), reopen a read-only environment and projection, then obtain the first 25 rows with exact total. Record /proc/self/io read_bytes deltas across open and query separately, outside timing. No global cache dropping, no other server file affected. Five trials each; actual process storage reads observed on every trial. Advisory eviction is not a proof of completely cold hardware cache. Game source remains in RAM. Seal verification intentionally excluded from reopen (already verified same immutable file); opening the numeric projection remains included.
+
+| Query | Open median ms | First page median ms | Read bytes open (each) | Read bytes query (each) | Warm page median ms |
+|---|---:|---:|---:|---:|---:|
+| Common |16.147137|3.645284|966656|483328|0.033881|
+| Rare |16.204976|3.947802|966656|524288|0.069063|
+| Absent |16.113574|4.895959|966656|655360|0.021653|
+
+All cold-probe pages verified against independent oracle. Reproduce:
+```sh
+cargo build -p plybyte-index-lab --example disk_screen --features persistent --release --locked
+zstd -dc /path/to/realistic-25000.pgn.zst | P3_COLD_PROBE=1 target/release/examples/disk_screen lmdb /path/to/owned/scratch --hybrid --ordered-hot --bits=48 --singleton-page=768
+```
+Full-result timing has been added to the ordinary exact-position screen; historical JSON remains unchanged. No final multi-engine cold ranking; fully disk-backed game retrieval and end-to-end paired scale still open.
+
+## General external-merge fallback (P3IDX004, unchanged)
+The opt-in build_disk_hybrid_external API replaces the ordinary partition-overflow rejection with bounded external sorting. Unordered input is supported. Compressed input partitions exceeding max_partition_records are decoded into chunks capped at that observation count, sorted by fingerprint/full semantic key/GameId/variation path/ply, and written as length-delimited temporary runs. At most 16 readers and one intermediate writer are used during each merge, with multiple passes when needed. The final merge emits posting blocks and singleton pages directly, without materializing a complete oversized partition or posting. Reuses the existing hot-posting accumulator and ordinary persisted record encoding. Ordinary-sized partitions continue to use the existing path. Original and intermediate run bytes count against the same scratch limit, and peak_scratch_bytes accounts for their overlap. Explicit 4096 initial-run cap per partition and existing posting/collision/projection/bitmap caps still apply. These bounds concern sorting and posting buffers, not total source/metadata memory.
+
+Adversarial tests exercise 385 distinct legal starts under forced zero-bit collisions and reduced fingerprints, with 16-record chunks and multiple merge passes; a 600-game unordered rich fixture on physical redb validates exact and partial rows, opening aggregates, page totals, cap exhaustion and cancellation after a posting is written. Aborted transactions do not publish the new table, and previously committed sealed data is reopened and verified. Temporary scratch is removed on graceful failure and completion. These are not power-loss tests.
+
+The 25k annotated corpus is intentionally screened with a 10,000-record sorting chunk limit, 64 partitions, 48-bit fingerprints and 768-entry singleton pages; manual hot-key streaming/discovery disabled. LMDB index (same 1518890 positions, 1482467 singletons and 1710550 plies) has 34910208 file bytes, 26356979 logical KV bytes, 42758760 initial compressed scratch bytes, 44020070 peak simultaneous scratch payload bytes, 50498 largest input partition observations, 64 externally merged partitions, 199 runs, 64 final merge stages, 10000 maximum sort chunk, build 5527.86 ms, seal 138.66 ms. Whole-process RSS 592680 KiB includes source and oracle. Common first page+count median 0.030616 ms, filtered 0.120012 ms, common cached aggregate 0.002135 ms. Full result, page, deep page and opening oracle checks all pass. This is a separate screening run, not a paired comparison with the previous manually streamed construction. Raw external-merge-lmdb-25000.json.
+
+Reproduce with:
+```sh
+cargo build -p plybyte-index-lab --example disk_screen --features persistent --release --locked
+zstd -dc /path/to/realistic-25000.pgn.zst | P3_EXTERNAL_MERGE=1 target/release/examples/disk_screen lmdb /path/to/owned/scratch --hybrid --bits=48 --singleton-page=768
+```
+
+The 100k annotated prefix also completed, with 256 partitions, the same 10000-observation sorting cap, 48-bit fingerprints and 768-entry pages. All 256 partitions externally merged, 804 runs, 256 final merge stages. Largest input partition 126534 observations vs maximum sorting chunk 10000. Initial scratch 180716518 bytes, peak simultaneous scratch 182083152 bytes. File 154607616 bytes, logical KV 108407972 bytes; 6072520 distinct positions, 5924427 sparse singletons, 152070 posting blocks, 6966411 plies. Build 24426.95 ms, seal 657.95 ms, common page+count median 0.036637 ms, filtered page+count 0.139675 ms, cached aggregate 0.002260 ms. Whole-process peak RSS 2395032 KiB includes oracle, resident game source and broad full/count query workloads, not isolated construction memory. All sampled results oracle checked, scratch removed; minimum observed free bytes 7874437120. Raw external-merge-lmdb-100000.json. This is a deliberately forced fallback stress configuration, not the preferred normal path or a paired latency ranking. Million-game construction still unqualified.
+
+## Streaming scale qualification
+The standalone stream_scale example uses a fallible ordered game stream, a 16-item producer queue, selected opening hot-key bypass and external sorting fallback together. The independent oracle makes a separate input pass and retains at most 50 rows per selected query (four queries: start/all variations/all occurrences, draw-filtered start, start/mainline/first occurrence, e4/all variations/all occurrences). It accumulates exact counts and opening aggregates over all input games and validates the first two pages, not every result row. At most 200 source game bodies are retained. Missing unsampled bodies return NotFound rather than pretending to implement a general game store. Input file SHA-256 is checked before and after the build. Build timing includes parsing and rehashing, but excludes the separate oracle pass. Full index seal verification included in open_verified_ns, not query timings.
+
+Reproduce on a compressed annotated prefix:
+```sh
+cargo build --release --locked -p plybyte-index-lab --features persistent --example stream_scale
+target/release/examples/stream_scale pgn-zstd-prefix /path/to/realistic-1000000.pgn.zst 150000 /path/to/owned/scratch 320 512 256 10000
+```
+Arguments: format, input file, exact game count (prefix for PGN), scratch root, scratch MiB, LMDB map MiB, partitions and sort chunk records. Canonical JSONL must contain exactly the requested game count; PGN decoder drains and checks the remainder of the compressed stream. The source is assumed immutable during both passes. No format migration. The dedicated p3-stream-scale workflow runs the public verified native standard 1M projection on hosted CI to avoid competing for local server space. Its projected mainline corpus differs from the annotated PGN prefix. CI success/evidence must be checked before claiming million-game qualification.
+
+The annotated 150k prefix completed: source compressed SHA-256 matches the full standard PGN manifest; 10012053 mainline plies, 9019123 positions, 8796510 singletons, 162571031 logical KV bytes, 231497728 physical LMDB bytes. 268505201 initial scratch bytes, 270546032 peak simultaneous scratch bytes, 70936 largest partition, 256 externally merged partitions, 1114 runs, 10000 maximum sort records, 302552 streamed hot occurrences, 151 maximum individual hot buffer hits. Only 120 sampled bodies retained; whole-process peak RSS 413008 KiB (includes oracle and index reader, not a comparison under identical workloads to previous in-memory corpus screens). Oracle pass 21021.52 ms, build including parser/rehash 45064.99 ms, verified open 943.52 ms, total wall 69.04 s. Minimum observed free bytes 6363688960. For start/all, draw-filtered start, start/mainline/first and e4/all: exact counts 150000/5304/150000/84171; 30 warm page medians 0.028198/0.172984/0.027310/0.029940 ms and aggregate medians 0.003405/15.022988/0.003393/0.003947 ms. Both first pages and complete oracle count/aggregate results checked. Raw stream-scale-lmdb-150000.json. Full row verification is limited to two sampled pages per query; not an exhaustive large-scale row comparison.
+
+## Hosted million-game qualification (9217a58)
+Successful dedicated GitHub Actions run 47224222068 (standard canonical native mainline projection; verified public input, Rust 1.88). Raw artifact archived in ci-million-9217a58/, including identity, environment and GNU time resource evidence. Source archive SHA-256 ed120c9ce9504ef254e9e445513ac399de9d6e8aed92c5c6bcadf957d5be60fd; canonical SHA-256 dfd9776b7bd00daa69af68601f31ca3259a058b30437411ed678eaca4a47031a. 1,000,000 games, 66,636,922 mainline plies, 55,542,529 distinct positions, 54,296,771 sparse singletons. Physical LMDB file 1,273,524,224 bytes; logical KV 1,024,831,485 bytes. Peak scratch 1,752,741,337 bytes; largest partition 264,812, 11 externally merged partitions and 23 runs, maximum sort chunk 100,000. Streamed 1,996,164 selected-hot occurrences, maximum individual hot buffer 130; 120 retained verification game bodies. Construction including parse and rehash 160.157 s; oracle 47.693 s; verified reopen 1.324 s. Total process wall 215 s, peak RSS 2,068,352 KiB, zero swaps. Index size excludes authoritative game storage and canonical input (5,721,572,483 bytes). Counts/aggregates and sampled first two pages checked against independent oracle, not an exhaustive occurrence stream at this revision.
+
+| Exact query | Matching games | Warm first page + count median us | Warm opening aggregate median us |
+|---|---:|---:|---:|
+| Standard, all occurrences |1000000|7.3665|1.6325|
+| Standard, draw filter |35270|175.626|64513.2185|
+| Standard, mainline first |1000000|7.5465|1.650|
+| e4, all occurrences |559527|8.0075|1.7945|
+
+Separate hosted machine and native mainline projection, not paired against local annotated 150k. This is a construction and selected-query qualification, not a fully integrated engine or comparison with incumbents. The broader correctness run 47224221905 passed Linux x86_64/ARM, Windows and feature-boundary jobs but failed macOS because two concurrent tests chose identical timestamp-derived scratch names. Fixed in follow-up using atomic directory creation, monotonic process-local sequence, collision retries and 32-thread regression; do not conflate successful scale workflow with all-platform correctness.
+
+The follow-up scale harness also digests every matching ID and exact occurrence (absolute ply, variation path, optional next move) in stable ID order independently of stored header pages. The new visit_exact_hits API streams posting groups; metadata predicates use the sealed projection, text filters fetch the source header, and singleton candidates still require exact source replay. Complete occurrence digests, counts, aggregates, and sampled full headers are verified independently. No change to P3IDX004. Subsequent million-game CI must pass to qualify the enhanced gate at scale.

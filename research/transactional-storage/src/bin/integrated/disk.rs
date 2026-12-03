@@ -3,10 +3,12 @@ use super::*;
 use heed::{types::Bytes, Database as HDb, EnvFlags, EnvOpenOptions};
 use plybyte_index_lab::disk_readers::{Lmdb, Red, TABLE};
 use plybyte_index_lab::{
-    disk::{build_disk_hybrid, DiskBuildStats, DiskIndex, DiskRead},
+    disk::{
+        build_disk_hybrid_streamed, standard_opening_hot_starts, DiskBuildOptions, DiskBuildStats,
+        DiskIndex, DiskRead, HotBuildOptions,
+    },
     BuildLimits,
 };
-use std::cell::RefCell;
 
 pub(super) struct Run<'a, S: Source> {
     pub(super) data: &'a S,
@@ -115,33 +117,51 @@ pub(super) fn evaluate<S: Source>(
     );
     Ok(())
 }
+pub(super) fn stream_build(
+    sid: SnapshotId,
+    games: impl IntoIterator<Item = Result<Game>>,
+    scratch: &Path,
+    c: &Cancel,
+    put: impl FnMut(&[u8], &[u8]) -> Result<()>,
+) -> Result<DiskBuildStats> {
+    let mib = std::env::var("PLYBYTE_LAB_INDEX_SCRATCH_MIB")
+        .ok()
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(1024);
+    if !(128..=8192).contains(&mib) {
+        return Err(Error::Invalid("index scratch limit".into()));
+    }
+    build_disk_hybrid_streamed(
+        sid,
+        games,
+        scratch,
+        BuildLimits {
+            max_scratch_bytes: mib * 1024 * 1024,
+            max_partition_records: 100_000,
+        },
+        HotBuildOptions {
+            disk: DiskBuildOptions {
+                partitions: 1024,
+                fingerprint_bits: 48,
+                singleton_page_entries: 768,
+            },
+            starts: standard_opening_hot_starts()?,
+        },
+        c,
+        put,
+    )
+}
 fn build<S: Source>(
     r: &Run<'_, S>,
     put: impl FnMut(&[u8], &[u8]) -> Result<()>,
 ) -> R<DiskBuildStats> {
-    let failure = RefCell::new(None);
-    let games = (1..=r.n).map_while(|id| match r.data.game(GameId(id), r.c) {
-        Ok(g) => Some(g),
-        Err(e) => {
-            *failure.borrow_mut() = Some(e);
-            None
-        }
-    });
-    let s = build_disk_hybrid(
+    Ok(stream_build(
         r.data.id(),
-        games,
+        (1..=r.n).map(|id| r.data.game(GameId(id), r.c)),
         r.scratch,
-        BuildLimits {
-            max_scratch_bytes: 1024 * 1024 * 1024,
-            max_partition_records: 1_000_000,
-        },
         r.c,
         put,
-    )?;
-    if let Some(e) = failure.into_inner() {
-        return Err(e.into());
-    }
-    Ok(s)
+    )?)
 }
 pub(super) fn stats(s: DiskBuildStats) -> Value {
     json!({"positions":s.positions,"singletons":s.singletons,"blocks":s.blocks,"kv_bytes":s.kv_bytes,"sidecar_bytes":s.sidecar_bytes,"peak_spill_bytes":s.scratch.scratch_bytes,"max_partition_records":s.scratch.max_partition_records})
@@ -214,7 +234,7 @@ pub(super) fn run(
             // Exclusively owned runner scratch; no concurrent writer or resize.
             let env = unsafe {
                 EnvOpenOptions::new()
-                    .map_size(2 * 1024 * 1024 * 1024)
+                    .map_size(4 * 1024 * 1024 * 1024)
                     .max_dbs(1)
                     .open(&p)?
             };

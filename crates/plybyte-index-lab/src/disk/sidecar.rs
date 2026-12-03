@@ -57,59 +57,74 @@ pub(super) fn read_projection(bytes: &[u8], cancel: &Cancel) -> Result<metadata:
     }
     Ok(meta)
 }
+#[derive(Default)]
+pub(super) struct HotAccumulator {
+    main: Bitmap,
+    all: Bitmap,
+    stats: [Stats; 4],
+}
+impl HotAccumulator {
+    pub fn observe(&mut self, h: &Hit, m: metadata::Numeric) {
+        accumulate_numeric(&mut self.stats[3], h.next, m.result, m.ratings);
+        if self.all.insert(h.game.0) {
+            accumulate_numeric(&mut self.stats[2], h.next, m.result, m.ratings);
+        }
+        if h.variation.is_empty() {
+            accumulate_numeric(&mut self.stats[1], h.next, m.result, m.ratings);
+            if self.main.insert(h.game.0) {
+                accumulate_numeric(&mut self.stats[0], h.next, m.result, m.ratings);
+            }
+        }
+    }
+    pub fn counts(&self) -> [u64; 2] {
+        [self.main.len(), self.all.len()]
+    }
+    pub fn encode(self) -> Result<(Vec<u8>, Vec<u8>)> {
+        let Self { main, all, stats } = self;
+        let mut bitmap = Vec::new();
+        for b in [main, all] {
+            let len = u32::try_from(b.serialized_size())
+                .map_err(|_| Error::Invalid("bitmap length".into()))?;
+            bitmap.extend(len.to_le_bytes());
+            b.serialize_into(&mut bitmap)
+                .map_err(|e| Error::Io(e.to_string()))?;
+        }
+        let mut out = Vec::new();
+        for s in stats {
+            out.extend((s.len() as u32).to_le_bytes());
+            for (m, v) in s {
+                out.extend(m.map_or(0, |m| u32::from(m) + 1).to_le_bytes());
+                for n in [
+                    v.count,
+                    v.white_wins,
+                    v.black_wins,
+                    v.draws,
+                    v.unfinished,
+                    v.unknown,
+                    v.rating_sum,
+                    v.rating_count,
+                ] {
+                    out.extend(n.to_le_bytes());
+                }
+            }
+        }
+        if bitmap.len() > MAX_BLOCK || out.len() > MAX_BLOCK {
+            return Err(Error::Invalid("hot sidecar size limit".into()));
+        }
+        Ok((bitmap, out))
+    }
+}
 pub(super) fn hot(
     hits: &[Hit],
     meta: &metadata::Metadata,
     cancel: &Cancel,
 ) -> Result<(Vec<u8>, Vec<u8>)> {
-    let mut main = Bitmap::new();
-    let mut all = Bitmap::new();
-    let mut stats: [Stats; 4] = std::array::from_fn(|_| Stats::new());
+    let mut accumulator = HotAccumulator::default();
     for h in hits {
         cancel.check()?;
-        let m = meta.get(h.game)?;
-        accumulate_numeric(&mut stats[3], h.next, m.result, m.ratings);
-        if all.insert(h.game.0) {
-            accumulate_numeric(&mut stats[2], h.next, m.result, m.ratings);
-        }
-        if h.variation.is_empty() {
-            accumulate_numeric(&mut stats[1], h.next, m.result, m.ratings);
-            if main.insert(h.game.0) {
-                accumulate_numeric(&mut stats[0], h.next, m.result, m.ratings);
-            }
-        }
+        accumulator.observe(h, meta.get(h.game)?);
     }
-    let mut bitmap = Vec::new();
-    for b in [main, all] {
-        let len = u32::try_from(b.serialized_size())
-            .map_err(|_| Error::Invalid("bitmap length".into()))?;
-        bitmap.extend(len.to_le_bytes());
-        b.serialize_into(&mut bitmap)
-            .map_err(|e| Error::Io(e.to_string()))?;
-    }
-    let mut out = Vec::new();
-    for s in stats {
-        out.extend((s.len() as u32).to_le_bytes());
-        for (m, v) in s {
-            out.extend(m.map_or(0, |m| u32::from(m) + 1).to_le_bytes());
-            for n in [
-                v.count,
-                v.white_wins,
-                v.black_wins,
-                v.draws,
-                v.unfinished,
-                v.unknown,
-                v.rating_sum,
-                v.rating_count,
-            ] {
-                out.extend(n.to_le_bytes());
-            }
-        }
-    }
-    if bitmap.len() > MAX_BLOCK || out.len() > MAX_BLOCK {
-        return Err(Error::Invalid("hot sidecar size limit".into()));
-    }
-    Ok((bitmap, out))
+    accumulator.encode()
 }
 fn read_u32(bytes: &[u8], at: &mut usize) -> Result<u32> {
     let v = u32::from_le_bytes(
