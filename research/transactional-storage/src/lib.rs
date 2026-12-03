@@ -520,6 +520,26 @@ mod lmdb_store {
                     .open(path)?
             };
             let mut t = env.write_txn()?;
+            if env
+                .open_database::<RawBytes, RawBytes>(&t, Some("p3_reference_v1"))?
+                .is_some()
+            {
+                return Err("sealed reference cannot be opened writable".into());
+            }
+            #[cfg(not(feature = "consolidation"))]
+            if env
+                .open_database::<RawBytes, RawBytes>(&t, Some("meta_pos_idx_v1"))?
+                .is_some()
+            {
+                return Err("incompatible transactional posting schema".into());
+            }
+            #[cfg(feature = "consolidation")]
+            if env
+                .open_database::<RawBytes, RawBytes>(&t, Some("meta_idx"))?
+                .is_some()
+            {
+                return Err("incompatible non-position schema".into());
+            }
             let db: Database<RawBytes, RawBytes> = env.create_database(&mut t, Some("games"))?;
             let found: Option<Database<RawBytes, RawBytes>> =
                 env.open_database(&t, Some(INDEX_TABLE))?;
@@ -683,6 +703,19 @@ pub fn open(engine: &str, path: &Path) -> Result<Box<dyn Store>> {
         #[cfg(feature = "sqlite")]
         "sqlite-normal" | "sqlite-full" | "sqlite-optimized" => {
             let c = rusqlite::Connection::open(path)?;
+            let sealed: i64 = c.query_row(
+                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='p3_reference_v1'",
+                [],
+                |r| r.get(0),
+            )?;
+            if sealed != 0 {
+                return Err("sealed reference cannot be opened writable".into());
+            }
+            let incompatible:i64=c.query_row(idx_sql!("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='meta_pos_idx_v1'","SELECT count(*) FROM sqlite_master WHERE type='table' AND name='meta_idx'"),[],|r|r.get(0))?;
+            if incompatible != 0 {
+                return Err("incompatible transactional index schema".into());
+            }
+
             c.execute_batch("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;")?;
             if engine == "sqlite-normal" {
                 c.execute_batch("PRAGMA synchronous=NORMAL;")?;

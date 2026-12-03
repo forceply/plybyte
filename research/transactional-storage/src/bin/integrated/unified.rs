@@ -239,6 +239,10 @@ pub(super) fn run(
         fs::write(&stat_path, serde_json::to_vec(&metrics)?)?;
     }
     let metrics: Value = serde_json::from_reader(fs::File::open(stat_path)?)?;
+    if p1::open(engine, &path).is_ok() {
+        return Err("sealed reference allowed writable reopen".into());
+    }
+
     let t = Instant::now();
     if engine == "sqlite-native" {
         let conn = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;

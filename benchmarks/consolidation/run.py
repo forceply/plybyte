@@ -57,7 +57,10 @@ for k,vs in all_runs.items():
                         "median_trace_service_ms":statistics.median([r["service_ns"]/1e6 for r in rs])}
     ro=[v["readonly_reference"] for v in vs]
     profiles["sealed-reference"]={"read":summary([x["ns"] for r in ro for x in r["samples"]]),"median_trace_service_ms":statistics.median(r["service_ns"]/1e6 for r in ro)}
-    result["engines"][k]={"profiles":profiles,"import_ms":summary([v["import_ns"] for v in vs]),
+    concurrent={}
+    for idx,label in enumerate(["90_10","50_50"]):
+        concurrent[label]={key:summary([n for v in vs for n in v["concurrent"][idx][key]["raw_ns"]]) for key in ["read","write"]}
+    result["engines"][k]={"profiles":profiles,"concurrent":concurrent,"import_ms":summary([v["import_ns"] for v in vs]),
         "maintenance_ms":summary([v["maintenance_ns"] for v in vs]),
         "reopen_ms":summary([v["native_readonly_reopen_ns"] for v in vs]),
         "original_bytes":statistics.median(v["original_bytes"] for v in vs),

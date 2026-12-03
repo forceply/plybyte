@@ -53,6 +53,63 @@ fn main() -> Result<()> {
     let a: Vec<_> = std::env::args().collect();
     let engine = format!("{}+idx", a[1]);
     let path = Path::new(&a[2]);
+    #[cfg(feature = "consolidation")]
+    if let Some(mode) = a.get(3) {
+        if mode == "space-init" {
+            if path.exists() {
+                return Err("fresh scratch required".into());
+            }
+            let mut db = s::open(&engine, path)?;
+            db.apply(&[s::put(&game(1, "old"))?, s::put(&game(2, "old"))?], true)?;
+            return Ok(());
+        }
+        if mode == "space-write" {
+            let mut db = s::open(&engine, path)?;
+            let mut changes = vec![Change::Delete(GameId(1)), s::put(&game(2, "new"))?];
+            for id in 10..90 {
+                let mut g = game(id, "new");
+                g.line.initial_comments.push("x".repeat(1024 * 1024));
+                changes.push(s::put(&g)?);
+            }
+            db.apply(&changes, true)?;
+            return Ok(());
+        }
+        if mode == "space-check" {
+            let db = s::open(&engine, path)?;
+            assert_eq!(find(db.as_ref(), "old")?, vec![GameId(1), GameId(2)]);
+            assert!(find(db.as_ref(), "new")?.is_empty());
+            let mut ids = Vec::new();
+            db.scan(&mut |id, b| {
+                assert_eq!(s::decode(b)?, game(id.0, "old"));
+                ids.push(id);
+                Ok(())
+            })?;
+            assert_eq!(ids, vec![GameId(1), GameId(2)]);
+            let mut actual = Vec::new();
+            s::position_keys::visit(db.as_ref(), &Start::Standard, &mut |h| {
+                actual.push(h);
+                Ok(())
+            })?;
+            let q = PositionQuery {
+                position: Position::Exact(Start::Standard),
+                scope: Scope::Mainline,
+                occurrences: Occurrences::All,
+            };
+            let mut expected = Vec::new();
+            for id in ids {
+                expected.extend(plybyte_conformance::position_hits(
+                    &game(id.0, "old"),
+                    &q,
+                    &Cancel::default(),
+                )?);
+            }
+            actual.sort();
+            expected.sort();
+            assert_eq!(actual, expected);
+            println!("{engine}: ENOSPC game+position+metadata parity pass");
+            return Ok(());
+        }
+    }
     if let Some(mode) = a.get(3) {
         let mut db = s::open(&engine, path)?;
         db.apply_observed(

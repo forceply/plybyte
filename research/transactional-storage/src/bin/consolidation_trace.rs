@@ -553,6 +553,16 @@ fn main() -> R<()> {
         )?);
     }
     let final_hash = checkpoint(db.as_ref(), &e)?;
+    // Reuse P1's native two-reader/one-writer trace, now with mainline
+    // posting maintenance enabled. Changes are restored by the original harness.
+    let concurrent = {
+        let games = e.games.values().map(s::put).collect::<R<Vec<_>>>()?;
+        s::concurrent_corpus::run(db.as_mut(), &games)?
+    };
+    if checkpoint(db.as_ref(), &e)? != final_hash {
+        return Err("concurrent restore differs".into());
+    }
+
     let compact = root.join("compacted");
     let t = Instant::now();
     let backed = db.compact_backup(&compact)?;
@@ -579,7 +589,7 @@ fn main() -> R<()> {
     let compacted_bytes = s::maintenance::bytes(read_path)?;
     println!(
         "{}",
-        json!({"engine":engine,"corpus_sha256":sha,"record_count":n,"steps_per_profile":steps,"import_ns":import_ns,"oracle_setup_ns":oracle_ns,"initial_digest":initial,"final_digest":final_hash,"profiles":profiles,"readonly_reference":readonly_reference,"maintenance_ns":maintenance_ns,"maintenance_supported":reclaimed,"original_bytes":original_bytes,"compacted_bytes":compacted_bytes,"native_readonly_reopen_ns":reopen_ns,"limitations":"exact mainline positions, flat occurrence keys, no persistent hot caches or all-variation postings; one client, serial trace; native durable commit request, not power loss; oracle excluded from timing"})
+        json!({"engine":engine,"corpus_sha256":sha,"record_count":n,"steps_per_profile":steps,"import_ns":import_ns,"oracle_setup_ns":oracle_ns,"initial_digest":initial,"final_digest":final_hash,"profiles":profiles,"readonly_reference":readonly_reference,"concurrent":concurrent,"maintenance_ns":maintenance_ns,"maintenance_supported":reclaimed,"original_bytes":original_bytes,"compacted_bytes":compacted_bytes,"native_readonly_reopen_ns":reopen_ns,"limitations":"exact mainline positions, flat occurrence keys, no persistent hot caches or all-variation postings; one client, serial trace; native durable commit request, not power loss; oracle excluded from timing"})
     );
     Ok(())
 }

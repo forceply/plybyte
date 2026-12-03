@@ -14,6 +14,21 @@ impl Native {
         };
         c.execute_batch("PRAGMA busy_timeout=5000; PRAGMA cache_size=-32768;")?;
         if !readonly {
+            let sealed: i64 = c.query_row(
+                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='p3_reference_v1'",
+                [],
+                |r| r.get(0),
+            )?;
+            if sealed != 0 {
+                return Err("sealed reference cannot be opened writable".into());
+            }
+            #[cfg(not(feature = "consolidation"))]
+            {
+                let other:i64=c.query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='position_idx_v1'",[],|r|r.get(0))?;
+                if other != 0 {
+                    return Err("incompatible transactional position schema".into());
+                }
+            }
             c.execute_batch(
                 "PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
                  CREATE TABLE IF NOT EXISTS games(

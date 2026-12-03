@@ -37,6 +37,29 @@ jobs:
           for engine in sqlite-optimized sqlite-native lmdb; do
             timeout 120 research/transactional-storage/target/release/index_recovery "$engine" "$RUNNER_TEMP/position-recovery-$engine"
           done | tee results/position-recovery.txt
+      - name: Actual ENOSPC with indexed game transaction
+        if: matrix.tier == 'smoke'
+        run: |
+          set -euo pipefail
+          ulimit -c 0
+          volume="$RUNNER_TEMP/position-enospc"
+          mkdir "$volume"
+          bin=research/transactional-storage/target/release/index_recovery
+          {
+          for engine in sqlite-optimized sqlite-native lmdb; do
+            sudo mount -t tmpfs -o size=48m,mode=1777 tmpfs "$volume"
+            trap 'sudo umount "$volume"' EXIT
+            "$bin" "$engine" "$volume/db" space-init
+            set +e
+            timeout 120 "$bin" "$engine" "$volume/db" space-write
+            rc=$?
+            set -e
+            if [[ "$rc" == 0 || "$rc" == 124 ]]; then echo "fault not observed or hung"; exit 1; fi
+            "$bin" "$engine" "$volume/db" space-check
+            sudo umount "$volume"
+            trap - EXIT
+          done
+          } 2>&1 | tee results/position-enospc.txt
       - name: Execute paired mixed workloads
         run: |
           python3 benchmarks/consolidation/run.py research/transactional-storage/target/release/consolidation_trace "$RUNNER_TEMP/consolidation-canonical/games.jsonl" results/identity.json results/traces "$RUNNER_TEMP/consolidation-scratch" --pairs 5 --steps 400
