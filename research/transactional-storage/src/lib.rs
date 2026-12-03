@@ -12,6 +12,10 @@ pub enum Change {
 /// Experimental physical seam, not a replacement for P0's semantic contracts.
 /// Each apply is exactly one native transaction. No custom WAL or transaction manager.
 pub trait Store: Send {
+    /// Input IDs must be fresh and unique; used only by the empty-store import benchmark.
+    fn import_fresh(&mut self, changes: &[Change]) -> Result<()> {
+        self.apply(changes, true)
+    }
     fn apply(&mut self, changes: &[Change], commit: bool) -> Result<()> {
         self.apply_observed(changes, commit, &mut || {})
     }
@@ -22,6 +26,19 @@ pub trait Store: Send {
         before_commit: &mut dyn FnMut(),
     ) -> Result<()>;
     fn get(&self, id: GameId) -> Result<Option<Bytes>>;
+    fn reclaim(&mut self) -> Result<bool> {
+        Ok(false)
+    }
+    fn compact_backup(&self, _destination: &Path) -> Result<bool> {
+        Ok(false)
+    }
+    fn indexed(&self) -> bool {
+        false
+    }
+    fn index_range(&self, _low: &[u8], _high: &[u8]) -> Result<Vec<GameId>> {
+        Err("no metadata index".into())
+    }
+
     fn scan(&self, visitor: &mut dyn FnMut(GameId, &[u8]) -> Result<()>) -> Result<()>;
 }
 // Provisional compact record v2: header is independently decodable;
@@ -130,18 +147,34 @@ fn id(bytes: &[u8]) -> Result<GameId> {
 
 #[cfg(any(feature = "sqlite", feature = "duckdb-engine"))]
 macro_rules! sql_store {
-    ($mod:ident, $driver:ident, $name:ident) => {
+    ($mod:ident, $driver:ident, $name:ident, $compact_sql:literal $(, $extra:item)*) => {
         mod $mod {
             use super::*;
             use $driver::{params, Connection};
-            pub struct $name(pub Connection);
+            pub struct $name(pub Connection,pub bool);
             impl Store for $name {
+                $($extra)*
                 fn apply_observed(&mut self, changes: &[Change], commit: bool, before_commit: &mut dyn FnMut()) -> Result<()> {
                     let tx = self.0.transaction()?;
                     {
                         let mut up = tx.prepare("INSERT INTO games (id, payload) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload")?;
                         let mut del = tx.prepare("DELETE FROM games WHERE id=?")?;
+                        let mut statements=if self.1 {Some((
+                            tx.prepare("SELECT payload FROM games WHERE id=?")?,
+                            tx.prepare("DELETE FROM meta_idx WHERE k=?")?,
+                            tx.prepare("INSERT INTO meta_idx VALUES (?)")?
+                        ))}else{None};
                         for change in changes {
+                            if let Some((q,d,a))=statements.as_mut() {
+                                let (i,new)=match change {Change::Put(i,b)=>(*i,Some(b.as_slice())),Change::Delete(i)=>(*i,None)};
+                                let old:Option<Bytes>={
+                                    let mut rows=q.query(params![&key(i)[..]])?;
+                                    match rows.next()?{Some(r)=>Some(r.get(0)?),None=>None}
+                                };
+                                let (removed,added)=crate::metadata_index::diff(i,old.as_deref(),new)?;
+                                for k in removed{d.execute(params![k])?;}
+                                for k in added{a.execute(params![k])?;}
+                            }
                             match change {
                                 Change::Put(i, bytes) => { up.execute(params![&key(*i)[..], bytes])?; }
                                 Change::Delete(i) => { del.execute(params![&key(*i)[..]])?; }
@@ -151,6 +184,15 @@ macro_rules! sql_store {
                     before_commit();
                     if commit { tx.commit()?; } else { tx.rollback()?; }
                     Ok(())
+                }
+                fn reclaim(&mut self)->Result<bool>{self.0.execute_batch($compact_sql)?;Ok(true)}
+                fn indexed(&self)->bool{self.1}
+                fn index_range(&self,low:&[u8],high:&[u8])->Result<Vec<GameId>>{
+                    let mut q=self.0.prepare("SELECT k FROM meta_idx WHERE k>=? AND k<? ORDER BY k")?;
+                    let mut rows=q.query(params![low,high])?;
+                    let mut out=Vec::new();
+                    while let Some(r)=rows.next()?{let k:Bytes=r.get(0)?;out.push(crate::metadata_index::key_id(&k)?);}
+                    Ok(out)
                 }
                 fn get(&self, i: GameId) -> Result<Option<Bytes>> {
                     let mut s = self.0.prepare("SELECT payload FROM games WHERE id=?")?;
@@ -172,26 +214,72 @@ macro_rules! sql_store {
     }
 }
 #[cfg(feature = "sqlite")]
-sql_store!(sqlite, rusqlite, Sqlite);
+sql_store!(
+    sqlite,
+    rusqlite,
+    Sqlite,
+    "VACUUM; PRAGMA wal_checkpoint(TRUNCATE);"
+);
 #[cfg(feature = "duckdb-engine")]
-sql_store!(duck, duckdb, Duck);
+sql_store!(
+    duck,
+    duckdb,
+    Duck,
+    "CHECKPOINT;",
+    fn import_fresh(&mut self, changes: &[Change]) -> Result<()> {
+        let tx = self.0.transaction()?;
+        {
+            let mut app = tx.appender("games")?;
+            for c in changes {
+                let Change::Put(i, b) = c else {
+                    return Err("fresh import requires inserts".into());
+                };
+                app.append_row(params![&key(*i)[..], b])?;
+            }
+            app.flush()?;
+        }
+        if self.1 {
+            let mut app = tx.appender("meta_idx")?;
+            for c in changes {
+                let Change::Put(i, b) = c else { unreachable!() };
+                for k in crate::metadata_index::keys(*i, Some(b))? {
+                    app.append_row(params![k])?;
+                }
+            }
+            app.flush()?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+);
 
 #[cfg(feature = "redb-engine")]
 mod redb_store {
     use super::*;
-    use redb::{Database, Durability, ReadableTable, TableDefinition};
+    use redb::{Database, Durability, ReadableTable, ReadableTableMetadata, TableDefinition};
     const TABLE: TableDefinition<u64, &[u8]> = TableDefinition::new("games");
-    pub struct Redb(pub Database);
+    const IDX: TableDefinition<&[u8], u8> = TableDefinition::new("meta_idx");
+    pub struct Redb(pub Database, pub bool);
     impl Redb {
-        pub fn open(path: &Path) -> Result<Self> {
+        pub fn open(path: &Path, indexed: bool) -> Result<Self> {
+            let exists = path.exists();
             let db = Database::create(path)?;
             let mut t = db.begin_write()?;
             t.set_durability(Durability::Immediate);
+            let found = t
+                .list_tables()?
+                .any(|h| redb::TableHandle::name(&h) == "meta_idx");
             {
-                t.open_table(TABLE)?;
+                let games = t.open_table(TABLE)?;
+                if indexed && !found && exists && !games.is_empty()? {
+                    return Err("cannot enable metadata index on populated store".into());
+                }
+            }
+            if indexed || found {
+                t.open_table(IDX)?;
             }
             t.commit()?;
-            Ok(Self(db))
+            Ok(Self(db, indexed || found))
         }
     }
     impl Store for Redb {
@@ -205,7 +293,28 @@ mod redb_store {
             t.set_durability(Durability::Immediate);
             {
                 let mut table = t.open_table(TABLE)?;
+                let mut idx = if self.1 {
+                    Some(t.open_table(IDX)?)
+                } else {
+                    None
+                };
                 for c in changes {
+                    if let Some(idx) = idx.as_mut() {
+                        let (i, new) = match c {
+                            Change::Put(i, b) => (*i, Some(b.as_slice())),
+                            Change::Delete(i) => (*i, None),
+                        };
+                        let (removed, added) = {
+                            let old = table.get(i.0)?;
+                            crate::metadata_index::diff(i, old.as_ref().map(|v| v.value()), new)?
+                        };
+                        for k in removed {
+                            idx.remove(k.as_slice())?;
+                        }
+                        for k in added {
+                            idx.insert(k.as_slice(), 0)?;
+                        }
+                    }
                     match c {
                         Change::Put(i, bytes) => {
                             table.insert(i.0, bytes.as_slice())?;
@@ -223,6 +332,23 @@ mod redb_store {
                 t.abort()?;
             }
             Ok(())
+        }
+        fn reclaim(&mut self) -> Result<bool> {
+            self.0.compact()?;
+            Ok(true)
+        }
+        fn indexed(&self) -> bool {
+            self.1
+        }
+        fn index_range(&self, low: &[u8], high: &[u8]) -> Result<Vec<GameId>> {
+            let t = self.0.begin_read()?;
+            let idx = t.open_table(IDX)?;
+            let mut out = Vec::new();
+            for row in idx.range(low..high)? {
+                let (k, _) = row?;
+                out.push(crate::metadata_index::key_id(k.value())?);
+            }
+            Ok(out)
         }
         fn get(&self, i: GameId) -> Result<Option<Bytes>> {
             let t = self.0.begin_read()?;
@@ -249,29 +375,10 @@ mod lmdb_store {
     pub struct Lmdb {
         env: Env,
         db: Database<RawBytes, RawBytes>,
+        idx: Option<Database<RawBytes, RawBytes>>,
     }
     impl Lmdb {
-        pub fn open_readonly(path: &Path) -> Result<Self> {
-            // SAFETY: caller owns the disposable database, writer has closed;
-            // no truncation or replacement while any reader is alive.
-            let env = unsafe {
-                EnvOpenOptions::new()
-                    .map_size(
-                        usize::try_from(8u64 * 1024 * 1024 * 1024).unwrap_or(512 * 1024 * 1024),
-                    )
-                    .max_dbs(2)
-                    .flags(heed::EnvFlags::READ_ONLY)
-                    .open(path)?
-            };
-            let t = env.read_txn()?;
-            let db = env
-                .open_database(&t, Some("games"))?
-                .ok_or("missing games database")?;
-            t.commit()?;
-            Ok(Self { env, db })
-        }
-
-        pub fn open(path: &Path) -> Result<Self> {
+        pub fn open(path: &Path, indexed: bool) -> Result<Self> {
             std::fs::create_dir_all(path)?;
             // SAFETY: the benchmark exclusively owns this directory; it never
             // truncates/replaces LMDB files while any handle is open.
@@ -281,13 +388,41 @@ mod lmdb_store {
                     .map_size(
                         usize::try_from(8u64 * 1024 * 1024 * 1024).unwrap_or(512 * 1024 * 1024),
                     )
-                    .max_dbs(2)
+                    .max_dbs(3)
                     .open(path)?
             };
             let mut t = env.write_txn()?;
-            let db = env.create_database(&mut t, Some("games"))?;
+            let db: Database<RawBytes, RawBytes> = env.create_database(&mut t, Some("games"))?;
+            let found: Option<Database<RawBytes, RawBytes>> =
+                env.open_database(&t, Some("meta_idx"))?;
+            let idx = if indexed && found.is_none() {
+                if !db.is_empty(&t)? {
+                    return Err("cannot enable metadata index on populated store".into());
+                }
+                Some(env.create_database(&mut t, Some("meta_idx"))?)
+            } else {
+                found
+            };
             t.commit()?;
-            Ok(Self { env, db })
+            Ok(Self { env, db, idx })
+        }
+    }
+    impl Lmdb {
+        pub fn open_readonly(path: &Path) -> Result<Self> {
+            // SAFETY: immutable/exclusively-owned snapshot; no truncation or replacement.
+            let env = unsafe {
+                EnvOpenOptions::new()
+                    .max_dbs(3)
+                    .flags(heed::EnvFlags::READ_ONLY)
+                    .open(path)?
+            };
+            let t = env.read_txn()?;
+            let db = env
+                .open_database(&t, Some("games"))?
+                .ok_or("missing games")?;
+            let idx = env.open_database(&t, Some("meta_idx"))?;
+            t.commit()?;
+            Ok(Self { env, db, idx })
         }
     }
     impl Store for Lmdb {
@@ -299,6 +434,22 @@ mod lmdb_store {
         ) -> Result<()> {
             let mut t = self.env.write_txn()?;
             for c in changes {
+                if let Some(idx) = self.idx {
+                    let (i, new) = match c {
+                        Change::Put(i, b) => (*i, Some(b.as_slice())),
+                        Change::Delete(i) => (*i, None),
+                    };
+                    let (removed, added) = {
+                        let old = self.db.get(&t, &key(i))?;
+                        crate::metadata_index::diff(i, old, new)?
+                    };
+                    for k in removed {
+                        idx.delete(&mut t, &k)?;
+                    }
+                    for k in added {
+                        idx.put(&mut t, &k, &[])?;
+                    }
+                }
                 match c {
                     Change::Put(i, bytes) => self.db.put(&mut t, &key(*i), bytes)?,
                     Change::Delete(i) => {
@@ -313,6 +464,34 @@ mod lmdb_store {
                 t.abort();
             }
             Ok(())
+        }
+        fn compact_backup(&self, destination: &Path) -> Result<bool> {
+            std::fs::create_dir(destination)?;
+            let file = self.env.copy_to_path(
+                destination.join("data.mdb"),
+                heed::CompactionOption::Enabled,
+            )?;
+            file.sync_all()?;
+            Ok(true)
+        }
+        fn indexed(&self) -> bool {
+            self.idx.is_some()
+        }
+        fn index_range(&self, low: &[u8], high: &[u8]) -> Result<Vec<GameId>> {
+            let t = self.env.read_txn()?;
+            let idx = self.idx.ok_or("missing index")?;
+            let mut out = Vec::new();
+            for row in idx.range(
+                &t,
+                &(
+                    std::ops::Bound::Included(low),
+                    std::ops::Bound::Excluded(high),
+                ),
+            )? {
+                let (k, _) = row?;
+                out.push(crate::metadata_index::key_id(k)?);
+            }
+            Ok(out)
         }
         fn get(&self, i: GameId) -> Result<Option<Bytes>> {
             let t = self.env.read_txn()?;
@@ -329,6 +508,9 @@ mod lmdb_store {
     }
 }
 pub fn open(engine: &str, path: &Path) -> Result<Box<dyn Store>> {
+    let (engine, indexed) = engine
+        .strip_suffix("+idx")
+        .map_or((engine, false), |e| (e, true));
     match engine {
         #[cfg(feature = "sqlite")]
         "sqlite-normal" | "sqlite-full" | "sqlite-optimized" => {
@@ -346,22 +528,105 @@ pub fn open(engine: &str, path: &Path) -> Result<Box<dyn Store>> {
                     "CREATE TABLE IF NOT EXISTS games(id BLOB PRIMARY KEY, payload BLOB NOT NULL);",
                 )?;
             }
-            Ok(Box::new(sqlite::Sqlite(c)))
+            let found: i64 = c.query_row(
+                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='meta_idx'",
+                [],
+                |r| r.get(0),
+            )?;
+            if indexed && found == 0 {
+                let games: i64 = c.query_row("SELECT count(*) FROM games", [], |r| r.get(0))?;
+                if games != 0 {
+                    return Err("cannot enable metadata index on populated store".into());
+                }
+                c.execute_batch("CREATE TABLE meta_idx(k BLOB PRIMARY KEY) WITHOUT ROWID;")?;
+            }
+            Ok(Box::new(sqlite::Sqlite(c, indexed || found != 0)))
         }
         #[cfg(feature = "duckdb-engine")]
         "duckdb" => {
             let c = duckdb::Connection::open(path)?;
             c.execute_batch("SET threads=1; SET memory_limit='256MB'; CREATE TABLE IF NOT EXISTS games(id BLOB PRIMARY KEY, payload BLOB NOT NULL);")?;
-            Ok(Box::new(duck::Duck(c)))
+            let found: i64 = c.query_row(
+                "SELECT count(*) FROM information_schema.tables WHERE table_name='meta_idx'",
+                [],
+                |r| r.get(0),
+            )?;
+            if indexed && found == 0 {
+                let games: i64 = c.query_row("SELECT count(*) FROM games", [], |r| r.get(0))?;
+                if games != 0 {
+                    return Err("cannot enable metadata index on populated store".into());
+                }
+                c.execute_batch("CREATE TABLE meta_idx(k BLOB PRIMARY KEY);")?;
+            }
+            Ok(Box::new(duck::Duck(c, indexed || found != 0)))
         }
         #[cfg(feature = "redb-engine")]
-        "redb" => Ok(Box::new(redb_store::Redb::open(path)?)),
+        "redb" => Ok(Box::new(redb_store::Redb::open(path, indexed)?)),
         #[cfg(feature = "lmdb")]
-        "lmdb" => Ok(Box::new(lmdb_store::Lmdb::open(path)?)),
+        "lmdb" => Ok(Box::new(lmdb_store::Lmdb::open(path, indexed)?)),
         _ => Err(format!("unsupported engine/feature: {engine}").into()),
     }
 }
 
+pub mod metadata_index;
 pub mod semantic;
 
-pub mod p2_readonly;
+struct ReadOnly(Box<dyn Store>);
+impl Store for ReadOnly {
+    fn apply_observed(&mut self, _: &[Change], _: bool, _: &mut dyn FnMut()) -> Result<()> {
+        Err("read-only snapshot".into())
+    }
+    fn get(&self, id: GameId) -> Result<Option<Bytes>> {
+        self.0.get(id)
+    }
+    fn scan(&self, v: &mut dyn FnMut(GameId, &[u8]) -> Result<()>) -> Result<()> {
+        self.0.scan(v)
+    }
+    fn indexed(&self) -> bool {
+        self.0.indexed()
+    }
+    fn index_range(&self, a: &[u8], b: &[u8]) -> Result<Vec<GameId>> {
+        self.0.index_range(a, b)
+    }
+}
+/// Returns a guard and whether the native engine opened its data read-only.
+/// redb 2.6 has no native read-only file open; its guarded open is explicitly
+/// not suitable as a physically immutable production storage format.
+pub fn open_readonly(engine: &str, path: &Path) -> Result<(Box<dyn Store>, bool)> {
+    let base = engine.strip_suffix("+idx").unwrap_or(engine);
+    let (s, native): (Box<dyn Store>, bool) = match base {
+        #[cfg(feature = "sqlite")]
+        "sqlite-full" | "sqlite-optimized" | "sqlite-normal" => {
+            let c = rusqlite::Connection::open_with_flags(
+                path,
+                rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+            )?;
+            let indexed: i64 = c.query_row(
+                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='meta_idx'",
+                [],
+                |r| r.get(0),
+            )?;
+            (Box::new(sqlite::Sqlite(c, indexed != 0)), true)
+        }
+        #[cfg(feature = "duckdb-engine")]
+        "duckdb" => {
+            let c = duckdb::Connection::open_with_flags(
+                path,
+                duckdb::Config::default().access_mode(duckdb::AccessMode::ReadOnly)?,
+            )?;
+            let indexed: i64 = c.query_row(
+                "SELECT count(*) FROM information_schema.tables WHERE table_name='meta_idx'",
+                [],
+                |r| r.get(0),
+            )?;
+            (Box::new(duck::Duck(c, indexed != 0)), true)
+        }
+        #[cfg(feature = "lmdb")]
+        "lmdb" => (Box::new(lmdb_store::Lmdb::open_readonly(path)?), true),
+        #[cfg(feature = "redb-engine")]
+        "redb" => (open(engine, path)?, false),
+        _ => return Err("unsupported engine".into()),
+    };
+    Ok((Box::new(ReadOnly(s)), native))
+}
+pub mod maintenance;

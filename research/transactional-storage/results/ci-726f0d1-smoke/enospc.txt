@@ -1,0 +1,5 @@
+sqlite-full ENOSPC recovery: pass
+sqlite-optimized ENOSPC recovery: pass
+redb ENOSPC recovery: pass
+lmdb ENOSPC recovery: pass
+duckdb ENOSPC recovery: pass
