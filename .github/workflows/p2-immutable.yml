@@ -82,6 +82,13 @@ jobs:
           code=$?
           if test -f "$RUNNER_TEMP/p2-screen/report.json"; then cp "$RUNNER_TEMP/p2-screen/report.json" results/; fi
           exit "$code"
+      - name: Indexed metadata sidecar and native predicate pushdown
+        run: |
+          set +e
+          "$RUNNER_TEMP/p2-venv/bin/python" benchmarks/p2/metadata_screen.py "$RUNNER_TEMP/p2-packed" "$RUNNER_TEMP/p2-metadata"
+          code=$?
+          if test -f "$RUNNER_TEMP/p2-metadata/report.json"; then cp "$RUNNER_TEMP/p2-metadata/report.json" results/metadata-report.json; fi
+          exit "$code"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

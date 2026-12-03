@@ -20,3 +20,30 @@ Native packed read optimization is measured separately in packed-local-25k:
 These are same-file release measurements, not claims against SQLite.
 Hybrid Vortex metadata / Arrow header / raw Arrow moves / Zstd annotations
 and selective column projection are new screening hypotheses, pending CI.
+
+## Million-game and cross-agent evidence
+
+Run 47190241625 completed successfully on all tiers, including 1,000,000
+games / 66,636,922 plies (native-standard). All five layouts agree on full
+canonical SHA-256 and filter counts 1,000,000 / 231,938 / 77 / 0.
+Run 47192537933 passed both hybrid tiers; hybrid-zstd at 100k consumes
+18.786 MB and raw moves are retrieved in 56.8 us median, but full physical-row
+assembly costs 1.681 ms. Hybrid-raw costs 57.230 MB. Neither is selected.
+The follow-up logical game workload excludes duplicated searchable metadata.
+Run 47192538033 passed P3 snapshot/index integration and P1 smoke native
+comparison. LMDB has 1.39 us random full-game retrieval, SQLite 7.16 us,
+redb 1.77 us and DuckDB 408.9 us. All four paired digests agree. Packed
+control random game is around 5.3 us but unindexed metadata scans are slower
+than all four P1 candidates. The PBX2 vs JSON codec difference is included,
+not an isolated engine measurement. Redb read-only wrapper is not native
+OS-level read-only. Indexed SQLite sidecar vs Vortex predicate pushdown is
+a new separate workload (no position index or full-game ranking).
+
+P1 rich run 47192538033 also passed all four native paired engine comparisons.
+The new buffered read strategy keeps independent cursors on pinned file
+descriptors with at most 128 KiB per stream buffer (plus reusable record
+buffers bounded by the existing record size limit). It passes all seven local
+tests, including multiple block reads, cancellation and sparse ID order.
+25k synthetic release results vs positioned: combined metadata 1.58x,
+all metadata 1.52x and streaming 1.40x; random read path is unchanged.
+This optimization is opt-in pending comparison on the real corpus.

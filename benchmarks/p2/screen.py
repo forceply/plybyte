@@ -19,6 +19,7 @@ ALL = SCHEMA.names
 META = ALL[:-3]
 HEADER = ["id","header"]
 HOT = ["id","moves"]
+LOGICAL = ["id","header","moves","annotations"]
 
 def packed_rows(root):
     manifest=json.loads((root/"manifest.json").read_text())
@@ -161,6 +162,7 @@ class Hybrid:
         parts=self.parts
         if columns==HEADER:parts=[self.parts[1]]
         elif columns==HOT:parts=[self.parts[2]]
+        elif columns==LOGICAL:parts=self.parts[1:]
         result=[];remaining=set(columns)
         for cs,r in parts:
             chosen=[c for c in cs if c in remaining]
@@ -284,9 +286,10 @@ def main():
             def record(label,fn):
                 ns,result=timed(fn);rec["samples_ns"].setdefault(label,[]).append(ns);return result
             for i in ids:
-                for label,cols in [("header-random",HEADER),("move-random",HOT),("game-random",ALL)]:
+                for label,cols in [("header-random",HEADER),("move-random",HOT),("game-random",ALL),("logical-game-random",LOGICAL)]:
                     got=record(label,lambda:r.take([i],cols));assert got==[{c:sample[i][c] for c in cols}]
             assert record("batch-100",lambda:r.take(batch_ids,ALL))==[sample[i] for i in batch_ids]
+            assert record("logical-batch-100",lambda:r.take(batch_ids,LOGICAL))==[{c:sample[i][c] for c in LOGICAL} for i in batch_ids]
             assert record("stream-full-digest",lambda:canonical_digest(projected_rows(r,ALL)))==expected
             for sel,result in filters.items():assert record("metadata-"+sel,lambda:filter_ids(r,sel,low))==result
             fresh=record("open-warm",lambda:open_reader(kind,a.out/(kind+".bin")));fresh.close()

@@ -277,3 +277,33 @@ fn positioned_and_legacy_equal_for_sparse_ids_and_concurrent_reads() {
     assert_snapshot(&a, &games, &all(), 2).unwrap();
     assert_snapshot(&b, &games, &all(), 2).unwrap();
 }
+
+#[test]
+fn buffered_scan_spans_blocks_and_preserves_sparse_ids() {
+    let t = Temp::new();
+    let c = Cancel::default();
+    let games: Vec<_> = (1..=750).map(|i| game(i * 2)).collect();
+    create(&t.0, sid(), 1500, games.clone().into_iter().map(Ok), &c).unwrap();
+    let r = Sealed::open_with(&t.0, ReadStrategy::Buffered).unwrap();
+    let mut observed = Vec::new();
+    r.stream(&c, &mut |g| {
+        observed.push(g);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(observed, games);
+    assert_snapshot(&r, &games, &all(), 51).unwrap();
+    let cancel = Cancel::default();
+    let mut seen = 0;
+    assert_eq!(
+        r.stream(&cancel, &mut |_| {
+            seen += 1;
+            if seen == 17 {
+                cancel.cancel();
+            }
+            Ok(())
+        }),
+        Err(Error::Cancelled)
+    );
+    assert_eq!(seen, 17);
+}

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File, OpenOptions},
-    io::{BufWriter, Read, Seek, SeekFrom, Write},
+    io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
     sync::Mutex,
 };
@@ -97,6 +97,7 @@ impl Lock {
 pub enum ReadStrategy {
     LegacySeek,
     Positioned,
+    Buffered,
 }
 struct Reader {
     desc: Segment,
@@ -150,7 +151,7 @@ impl Reader {
             return Ok(());
         }
         #[cfg(unix)]
-        if self.strategy == ReadStrategy::Positioned {
+        if self.strategy != ReadStrategy::LegacySeek {
             use std::os::unix::fs::FileExt;
             return self.files[file].read_exact_at(out, offset).map_err(io);
         }
@@ -174,7 +175,7 @@ impl Reader {
     fn find(&self, id: u64) -> Result<u64> {
         // Dense IDs dominate reference collections. Validate the candidate
         // record rather than assuming density or trusting manifest endpoints.
-        if self.strategy == ReadStrategy::Positioned {
+        if self.strategy != ReadStrategy::LegacySeek {
             if let Some(i) = id.checked_sub(self.desc.first) {
                 if i < self.desc.count && self.index(i)?[0] == id {
                     return Ok(i);
@@ -222,7 +223,7 @@ impl Reader {
         Ok(b)
     }
     fn bytes(&self, i: u64, file: usize) -> Result<Vec<u8>> {
-        if self.strategy == ReadStrategy::Positioned {
+        if self.strategy != ReadStrategy::LegacySeek {
             let (start, end) = self.bounds(i)?;
             return self.blob(file, start[file], end[file]);
         }
@@ -238,14 +239,14 @@ impl Reader {
         Ok(result)
     }
     fn header_start(&self, i: u64) -> Result<(Header, Start)> {
-        if self.strategy == ReadStrategy::Positioned {
+        if self.strategy != ReadStrategy::LegacySeek {
             let (start, end) = self.bounds(i)?;
             return Self::decode_header(&self.blob(1, start[1], end[1])?, end[0]);
         }
         Self::decode_header(&self.bytes(i, 1)?, self.index(i)?[0])
     }
     fn game_at(&self, i: u64) -> Result<Game> {
-        let ((header, start), raw, ann) = if self.strategy == ReadStrategy::Positioned {
+        let ((header, start), raw, ann) = if self.strategy != ReadStrategy::LegacySeek {
             let (lo, hi) = self.bounds(i)?;
             (
                 Self::decode_header(&self.blob(1, lo[1], hi[1])?, hi[0])?,
@@ -255,7 +256,10 @@ impl Reader {
         } else {
             (self.header_start(i)?, self.bytes(i, 2)?, self.bytes(i, 3)?)
         };
-        if raw.len() % 2 != 0 || raw.len() / 2 != header.mainline_plies as usize {
+        Self::decode_game(header, start, &raw, &ann)
+    }
+    fn decode_game(header: Header, start: Start, raw: &[u8], ann: &[u8]) -> Result<Game> {
+        if !raw.len().is_multiple_of(2) || raw.len() / 2 != header.mainline_plies as usize {
             return Err(bad("move length"));
         }
         let mut nodes: Vec<Node> = raw
@@ -273,7 +277,7 @@ impl Reader {
         let initial_comments = if ann.is_empty() {
             vec![]
         } else {
-            let side: Sidecar = serde_json::from_slice(&ann).map_err(json)?;
+            let side: Sidecar = serde_json::from_slice(ann).map_err(json)?;
             if side.nodes.len() != nodes.len() {
                 return Err(bad("annotation count"));
             }
@@ -291,6 +295,76 @@ impl Reader {
                 moves: nodes,
             },
         })
+    }
+    // Sequential reads use independent logical cursors over the pinned
+    // file descriptors, never reopen a generation by pathname.
+    fn visit(
+        &self,
+        full: bool,
+        cancel: &Cancel,
+        mut visitor: impl FnMut(Header, Start, &[u8], &[u8]) -> Result<()>,
+    ) -> Result<()> {
+        let mut readers: Vec<_> = (0..if full { 4 } else { 2 })
+            .map(|file| {
+                BufReader::with_capacity(
+                    128 * 1024,
+                    Sequential {
+                        reader: self,
+                        file,
+                        offset: 0,
+                    },
+                )
+            })
+            .collect();
+        let mut previous = [0u64; 4];
+        let mut blobs: [Vec<u8>; 3] = std::array::from_fn(|_| Vec::new());
+        for _ in 0..self.desc.count {
+            cancel.check()?;
+            let mut idx = [0u8; 32];
+            readers[0].read_exact(&mut idx).map_err(io)?;
+            let current: [u64; 4] = std::array::from_fn(|i| {
+                u64::from_le_bytes(idx[i * 8..i * 8 + 8].try_into().unwrap())
+            });
+            if current[0] <= previous[0] {
+                return Err(bad("nonmonotonic id"));
+            }
+            for file in 1..4 {
+                let len = current[file]
+                    .checked_sub(previous[file])
+                    .filter(|n| *n <= MAX_RECORD && current[file] <= self.desc.lengths[file])
+                    .ok_or_else(|| bad("record range"))?;
+                if file < readers.len() {
+                    let buf = &mut blobs[file - 1];
+                    buf.resize(len as usize, 0);
+                    readers[file].read_exact(buf).map_err(io)?;
+                }
+            }
+            let (h, start) = Self::decode_header(&blobs[0], current[0])?;
+            visitor(h, start, &blobs[1], &blobs[2])?;
+            previous = current;
+        }
+        if previous[1..] != self.desc.lengths[1..] {
+            return Err(bad("index boundary"));
+        }
+        Ok(())
+    }
+}
+
+struct Sequential<'a> {
+    reader: &'a Reader,
+    file: usize,
+    offset: u64,
+}
+impl Read for Sequential<'_> {
+    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+        let n = out.len().min(
+            (self.reader.desc.lengths[self.file] - self.offset).min(usize::MAX as u64) as usize,
+        );
+        self.reader
+            .read(self.file, self.offset, &mut out[..n])
+            .map_err(|e| std::io::Error::other(e.to_string()))?;
+        self.offset += n as u64;
+        Ok(n)
     }
 }
 
@@ -334,7 +408,7 @@ impl Sealed {
     pub fn move_bytes(&self, id: GameId) -> Result<Vec<u8>> {
         let (r, i) = self.locate(id)?;
         let b = r.bytes(i, 2)?;
-        if b.len() % 2 != 0 {
+        if !b.len().is_multiple_of(2) {
             return Err(bad("odd move payload"));
         }
         Ok(b)
@@ -718,9 +792,15 @@ impl Snapshot for Sealed {
     }
     fn stream(&self, cancel: &Cancel, visitor: &mut dyn FnMut(Game) -> Result<()>) -> Result<()> {
         for r in &self.readers {
-            for i in 0..r.desc.count {
-                cancel.check()?;
-                visitor(r.game_at(i)?)?
+            if r.strategy == ReadStrategy::Buffered {
+                r.visit(true, cancel, |h, start, moves, ann| {
+                    visitor(Reader::decode_game(h, start, moves, ann)?)
+                })?;
+            } else {
+                for i in 0..r.desc.count {
+                    cancel.check()?;
+                    visitor(r.game_at(i)?)?
+                }
             }
         }
         Ok(())
@@ -754,19 +834,28 @@ impl Snapshot for Sealed {
         let limit = p.limit as usize;
         let mut selected = std::collections::BTreeMap::new();
         let mut count = 0u64;
-        for r in &self.readers {
-            for i in 0..r.desc.count {
-                cancel.check()?;
-                let (h, _) = r.header_start(i)?;
-                if matches(&h, &q.filter) {
-                    count += 1;
-                    let key = sort_key(&h, q.sort);
-                    if after.is_none_or(|a| key > a) {
-                        selected.insert(key, h);
-                        if selected.len() > limit + 1 {
-                            selected.pop_last();
-                        }
+        let mut consider = |h: Header| {
+            if matches(&h, &q.filter) {
+                count += 1;
+                let key = sort_key(&h, q.sort);
+                if after.is_none_or(|a| key > a) {
+                    selected.insert(key, h);
+                    if selected.len() > limit + 1 {
+                        selected.pop_last();
                     }
+                }
+            }
+        };
+        for r in &self.readers {
+            if r.strategy == ReadStrategy::Buffered {
+                r.visit(false, cancel, |h, _, _, _| {
+                    consider(h);
+                    Ok(())
+                })?;
+            } else {
+                for i in 0..r.desc.count {
+                    cancel.check()?;
+                    consider(r.header_start(i)?.0);
                 }
             }
         }

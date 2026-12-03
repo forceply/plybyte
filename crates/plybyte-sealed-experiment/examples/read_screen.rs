@@ -33,9 +33,13 @@ fn main() -> Result<()> {
         seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
         ids.push(db.game_id_at(seed % db.count())?);
     }
-    let mut stats = [BTreeMap::new(), BTreeMap::new()];
-    let mut fingerprints = [Sha256::new(), Sha256::new()];
-    let modes = [ReadStrategy::LegacySeek, ReadStrategy::Positioned];
+    let mut stats = std::array::from_fn::<_, 3, _>(|_| BTreeMap::new());
+    let mut fingerprints = [Sha256::new(), Sha256::new(), Sha256::new()];
+    let modes = [
+        ReadStrategy::LegacySeek,
+        ReadStrategy::Positioned,
+        ReadStrategy::Buffered,
+    ];
     let cancel = Cancel::default();
     let filters = [
         Filter::All,
@@ -63,7 +67,7 @@ fn main() -> Result<()> {
         }
     }
     for rep in 0..5 {
-        for i in if rep % 2 == 0 { [0, 1] } else { [1, 0] } {
+        for i in if rep % 2 == 0 { [0, 1, 2] } else { [2, 1, 0] } {
             let samples = &mut stats[i];
             let h = &mut fingerprints[i];
             let r = elapsed(samples, "open-warm", || Sealed::open_with(root, modes[i]))?;
@@ -110,9 +114,10 @@ fn main() -> Result<()> {
         .map(|h| format!("{:x}", h.finalize()))
         .collect();
     assert_eq!(digest[0], digest[1]);
+    assert_eq!(digest[0], digest[2]);
     println!(
         "{}",
-        serde_json::json!({"games":db.count(),"scope":"same packed format, native Rust, warm process and filesystem cache; not SQLite comparison","result_digest":digest[0],"legacy":stats[0],"positioned":stats[1]})
+        serde_json::json!({"games":db.count(),"scope":"same packed format, native Rust, warm process and filesystem cache; not SQLite comparison","result_digest":digest[0],"legacy":stats[0],"positioned":stats[1],"buffered":stats[2]})
     );
     Ok(())
 }
