@@ -58,3 +58,17 @@ The actual run used 2500 copies of P0's original repeated-position/variation gam
 |LMDB|3.211|118784|0.2172|
 
 Raw samples: kv-2500.json. Build time excludes GigaChess index construction (both use the same already-built index). File size excludes LMDB lock file and external storage. Neither mode was tested for power-loss recovery or true read-only reopen. Scratch data was cleaned by the experiment. These results do not select a physical posting engine.
+
+## Streaming exact-page screen (25k synthetic games)
+
+The direct occurrence modes now stream sorted game groups rather than materialize every matching row for exact position + ID order. Packed lists carry a seek checkpoint every 128 distinct games, plus exact mainline/all-variation game counts. Unfiltered exact totals use these counts; filtered exact totals scan membership and headers, without retaining all result rows. Other sorts/partial/candidate modes retain their correct full-materialization path. Cursor version is experimental and bound to source, generation and query. Deep page timing seeks to a real cursor halfway through verified results; constructing that cursor is not included.
+
+|Mode|Common page + total p50 ms|Common page without total p50 ms|Deep page without total p50 ms|Filtered page + total p50 ms|Filtered page without total p50 ms|
+|---|---:|---:|---:|---:|---:|
+|NextMove|0.92701|0.00689|0.00612|10.31057|0.16590|
+|Adaptive|0.01358|0.01337|0.01815|6.54978|0.09590|
+|AdaptiveCached|0.00733|0.00698|0.00960|6.67837|0.10165|
+
+Raw samples: streaming-25000.json. Packed posting estimate includes 24 bytes/checkpoint and 16 bytes/count pair. Adaptive total posting payload 4059577 bytes versus previous 4005209 (+54368 bytes, 1.36%). Earlier adaptive page + exact total p50 was 16.479 ms, but these are separate shared-host runs, not controlled paired speedups. Filtered aggregation now streams game groups directly rather than sorting/materializing rows (adaptive p50 6.630 ms in this run). No persistent checkpoints yet; the exported binary occurrence encoding itself is unchanged.
+
+Reproduce: cargo run --release -p plybyte-index-lab --example screen --features experiments --locked -- 25000 --direct-only

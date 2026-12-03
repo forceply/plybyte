@@ -4,6 +4,9 @@
 use gigachess::{Board, Color, Move, Role};
 use plybyte_core::*;
 use std::collections::{BTreeMap, BTreeSet};
+mod generation;
+mod streaming;
+pub use generation::{Change, GenerationIndex};
 
 const COLORS: [Color; 2] = [Color::White, Color::Black];
 const ROLES: [Role; 6] = [
@@ -97,7 +100,7 @@ enum Posting {
     Plies(Vec<Ref>),
     Direct(Vec<Hit>),
     Single(Hit),
-    Packed(Vec<u8>),
+    Packed(streaming::Packed),
 }
 fn put(mut n: u64, bytes: &mut Vec<u8>) {
     while n >= 128 {
@@ -390,7 +393,7 @@ impl Index {
                     Posting::Single(hits.pop().unwrap())
                 }
                 Mode::Adaptive | Mode::AdaptiveCached if hits.len() >= 8 => {
-                    Posting::Packed(pack(&hits))
+                    Posting::Packed(streaming::Packed::new(&hits))
                 }
                 Mode::Adaptive | Mode::AdaptiveCached => Posting::Direct(hits),
             };
@@ -420,7 +423,7 @@ impl Index {
             match p {
                 Posting::Direct(v) => visitor(key.bytes(), &pack(v))?,
                 Posting::Single(h) => visitor(key.bytes(), &pack(std::slice::from_ref(h)))?,
-                Posting::Packed(v) => visitor(key.bytes(), v)?,
+                Posting::Packed(v) => visitor(key.bytes(), &v.bytes)?,
                 _ => {
                     return Err(Error::Unsupported(
                         "posting export requires direct occurrences",
@@ -446,7 +449,7 @@ impl Index {
                 Posting::Plies(v) => v.iter().map(|h| 12 + h.path.len() * 4).sum(),
                 Posting::Direct(v) => v.iter().map(|h| 15 + h.variation.len() * 4).sum(),
                 Posting::Single(h) => 15 + h.variation.len() * 4,
-                Posting::Packed(v) => v.len(),
+                Posting::Packed(v) => v.bytes.len() + v.checkpoint_bytes(),
             })
             .sum()
     }
@@ -559,7 +562,7 @@ impl Index {
                 }
                 Posting::Single(h) => add(h.clone()),
                 Posting::Packed(v) => {
-                    for h in unpack(v, cancel)? {
+                    for h in unpack(&v.bytes, cancel)? {
                         add(h);
                     }
                 }
@@ -611,19 +614,7 @@ impl Index {
                 rows.push(Row { header, hits });
             }
         }
-        rows.sort_by(|a, b| {
-            let a = &a.header;
-            let b = &b.header;
-            (match q.sort {
-                Sort::Id => std::cmp::Ordering::Equal,
-                Sort::YearAscending => {
-                    (a.date.year.is_none(), a.date.year).cmp(&(b.date.year.is_none(), b.date.year))
-                }
-                Sort::YearDescending => desc(a.date.year).cmp(&desc(b.date.year)),
-                Sort::WhiteEloDescending => desc(a.white_elo).cmp(&desc(b.white_elo)),
-            })
-            .then(a.id.cmp(&b.id))
-        });
+        sort_rows(&mut rows, q.sort);
         cancel.check()?;
         Ok(rows)
     }
@@ -636,6 +627,9 @@ impl Index {
     ) -> Result<Page> {
         if p.limit == 0 {
             return Err(Error::Invalid("zero limit".into()));
+        }
+        if let Some(page) = self.streaming_page(source, q, p, cancel)? {
+            return Ok(page);
         }
         let rows = self.query(source, q, cancel)?;
         let binding = serde_json::to_vec(q).map_err(|e| Error::Invalid(e.to_string()))?;
@@ -692,6 +686,9 @@ impl Index {
                 }
             }
         }
+        if let Some(stats) = self.streaming_aggregate(source, q, cancel)? {
+            return Ok(stats);
+        }
         let mut stats = Stats::new();
         for row in self.query(source, q, cancel)? {
             for hit in row.hits {
@@ -716,6 +713,21 @@ fn accumulate(stats: &mut Stats, next: Option<MoveWord>, header: &Header) {
         s.rating_sum += u64::from(rating);
         s.rating_count += 1;
     }
+}
+fn sort_rows(rows: &mut [Row], sort: Sort) {
+    rows.sort_by(|a, b| {
+        let a = &a.header;
+        let b = &b.header;
+        (match sort {
+            Sort::Id => std::cmp::Ordering::Equal,
+            Sort::YearAscending => {
+                (a.date.year.is_none(), a.date.year).cmp(&(b.date.year.is_none(), b.date.year))
+            }
+            Sort::YearDescending => desc(a.date.year).cmp(&desc(b.date.year)),
+            Sort::WhiteEloDescending => desc(a.white_elo).cmp(&desc(b.white_elo)),
+        })
+        .then(a.id.cmp(&b.id))
+    });
 }
 fn desc<T: Ord>(v: Option<T>) -> (bool, Option<std::cmp::Reverse<T>>) {
     (v.is_none(), v.map(std::cmp::Reverse))

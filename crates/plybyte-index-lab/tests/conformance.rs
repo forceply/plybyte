@@ -253,3 +253,194 @@ fn all_modes_against_oracle() {
         );
     }
 }
+#[test]
+fn streaming_pages_cross_checkpoints_and_validate_cursor() {
+    let c = Cancel::default();
+    let id = SnapshotId {
+        source: [3; 16],
+        generation: 1,
+    };
+    let games: Vec<_> = (0..700)
+        .map(|i| {
+            let mut g = plybyte_conformance::sample_game();
+            g.header.id = GameId(i * 3 + 5);
+            g.header.date.year = Some(2000 + (i % 20) as u16);
+            // A different setup and no moves on some IDs; initial position occurs only in the remaining games.
+            if i % 13 == 0 {
+                g = make(fen("4k3/8/8/8/8/8/8/4K3 w - - 0 1"), vec![], g.header.id.0);
+            }
+            g
+        })
+        .collect();
+    let source = Memory {
+        id,
+        games: games.iter().map(|g| (g.header.id, g.clone())).collect(),
+        reads: Cell::new(0),
+    };
+    for mode in [Mode::NextMove, Mode::Adaptive, Mode::AdaptiveCached] {
+        let idx = Index::build(id, games.iter().cloned(), mode, &c).unwrap();
+        for scope in [Scope::Mainline, Scope::AllVariations] {
+            let mut query = q(Position::Exact(Start::Standard), scope, Occurrences::All);
+            for filter in [
+                Filter::All,
+                Filter::Year {
+                    min: 2007,
+                    max: 2010,
+                },
+            ] {
+                query.filter = filter;
+                let expected = plybyte_conformance::query(&games, &query, &c).unwrap();
+                let mut after = None;
+                let mut rows = vec![];
+                let mut page_num = 0;
+                loop {
+                    let exact_total = page_num % 2 == 0;
+                    let p = idx
+                        .page(
+                            &source,
+                            &query,
+                            &PageRequest {
+                                limit: 47,
+                                after,
+                                exact_total,
+                            },
+                            &c,
+                        )
+                        .unwrap();
+                    assert_eq!(p.exact_total, exact_total.then_some(expected.len() as u64));
+                    rows.extend(p.rows);
+                    after = p.next;
+                    page_num += 1;
+                    if after.is_none() {
+                        break;
+                    }
+                }
+                assert_eq!(rows, expected);
+                let first = idx
+                    .page(
+                        &source,
+                        &query,
+                        &PageRequest {
+                            limit: 2,
+                            after: None,
+                            exact_total: false,
+                        },
+                        &c,
+                    )
+                    .unwrap();
+                let mut invalid = first.next.unwrap();
+                invalid.opaque[1..9].copy_from_slice(&0u64.to_le_bytes());
+                assert_eq!(
+                    idx.page(
+                        &source,
+                        &query,
+                        &PageRequest {
+                            limit: 2,
+                            after: Some(invalid),
+                            exact_total: false
+                        },
+                        &c
+                    ),
+                    Err(Error::StaleCursor)
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn immutable_generations_preserve_edits_deletes_and_old_readers() {
+    let c = Cancel::default();
+    let id = SnapshotId {
+        source: [4; 16],
+        generation: 10,
+    };
+    let a = plybyte_conformance::sample_game();
+    let mut b = a.clone();
+    b.header.id = GameId(2);
+    let source = Memory {
+        id,
+        games: [(GameId(1), a.clone()), (GameId(2), b.clone())]
+            .into_iter()
+            .collect(),
+        reads: Cell::new(0),
+    };
+    let base = GenerationIndex::build(id, [a.clone(), b.clone()], &c).unwrap();
+    let query = q(
+        Position::Exact(Start::Standard),
+        Scope::AllVariations,
+        Occurrences::All,
+    );
+    let before = base.query(&source, &query, &c).unwrap();
+    let changed = make(fen("4k3/8/8/8/8/8/8/4K3 w - - 0 1"), vec![], 1);
+    let mut inserted = a.clone();
+    inserted.header.id = GameId(3);
+    let mut next_id = id;
+    next_id.generation += 1;
+    let next = base
+        .apply(
+            next_id,
+            [
+                Change::Replace(changed.clone()),
+                Change::Delete(GameId(2)),
+                Change::Insert(inserted.clone()),
+            ],
+            &c,
+        )
+        .unwrap();
+    let new_games = vec![changed, inserted.clone()];
+    let next_source = Memory {
+        id: next_id,
+        games: new_games.iter().map(|g| (g.header.id, g.clone())).collect(),
+        reads: Cell::new(0),
+    };
+    let expected = plybyte_conformance::query(&new_games, &query, &c).unwrap();
+    assert_eq!(next.query(&next_source, &query, &c).unwrap(), expected);
+    assert_eq!(
+        next.aggregate(&next_source, &query, &c).unwrap(),
+        plybyte_conformance::aggregate(&expected)
+    );
+    assert_eq!(base.query(&source, &query, &c).unwrap(), before);
+    assert_eq!(base.query(&next_source, &query, &c), Err(Error::Conflict));
+    assert_eq!(next.query(&source, &query, &c), Err(Error::Conflict));
+    let mut third_id = next_id;
+    third_id.generation += 1;
+    inserted.header.white_elo = Some(1800);
+    inserted.header.result = GameResult::BlackWin;
+    let third = next
+        .apply(third_id, [Change::Replace(inserted.clone())], &c)
+        .unwrap();
+    let third_games = vec![new_games[0].clone(), inserted];
+    let third_source = Memory {
+        id: third_id,
+        games: third_games
+            .iter()
+            .map(|g| (g.header.id, g.clone()))
+            .collect(),
+        reads: Cell::new(0),
+    };
+    let expected = plybyte_conformance::query(&third_games, &query, &c).unwrap();
+    assert_eq!(
+        third.aggregate(&third_source, &query, &c).unwrap(),
+        plybyte_conformance::aggregate(&expected)
+    );
+    let compacted = third.compact(&third_source, &c).unwrap();
+    assert_eq!(compacted.segment_count(), 1);
+    assert_eq!(
+        compacted.query(&third_source, &query, &c).unwrap(),
+        expected
+    );
+    let mut fourth_id = third_id;
+    fourth_id.generation += 1;
+    assert!(matches!(
+        compacted.apply(fourth_id, [Change::Insert(b)], &c),
+        Err(Error::Conflict)
+    ));
+    let stopped = Cancel::default();
+    stopped.cancel();
+    assert!(matches!(
+        third.apply(fourth_id, [Change::Delete(GameId(3))], &stopped),
+        Err(Error::Cancelled)
+    ));
+    assert_eq!(third.query(&third_source, &query, &c).unwrap(), expected);
+}
