@@ -139,6 +139,19 @@ fn query(
     offset: usize,
     use_index: bool,
 ) -> R<(usize, Vec<GameId>, String)> {
+    if use_index {
+        if let Some(ids) = db.native_query(f)? {
+            let mut digest = Sha256::new();
+            for i in &ids {
+                digest.update(i.0.to_be_bytes());
+            }
+            return Ok((
+                ids.len(),
+                ids.iter().skip(offset).take(50).copied().collect(),
+                format!("{:x}", digest.finalize()),
+            ));
+        }
+    }
     let mut found = vec![];
     let mut visit = |_: GameId, b: &[u8]| -> R<()> {
         let h = storage::decode_header(b)?;
@@ -214,6 +227,8 @@ fn run(engine: &str, games: &[Change], root: &Path) -> R<Value> {
         samples.push(measure(|| db.import_fresh(chunk))?);
     }
     metrics.insert("batch_import_500".into(), stat(samples));
+    let optimize_ns = measure(|| db.finish_import())?;
+    metrics.insert("post_import_optimize".into(), stat(vec![optimize_ns]));
     let mut reads = vec![];
     for i in 0..500 {
         let k = (i * 7919) % games.len();

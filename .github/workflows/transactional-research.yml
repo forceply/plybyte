@@ -51,8 +51,13 @@ jobs:
             timeout 120 research/transactional-storage/target/release/recovery "$e" "$RUNNER_TEMP/recovery-$e"
             timeout 120 research/transactional-storage/target/release/native_snapshot "$e" "$RUNNER_TEMP/native-$e"
             timeout 120 research/transactional-storage/target/release/index_check "$e" "$RUNNER_TEMP/index-$e"
+            timeout 120 research/transactional-storage/target/release/index_recovery "$e" "$RUNNER_TEMP/index-recovery-$e"
+            timeout 120 research/transactional-storage/target/release/concurrent "$e" "$RUNNER_TEMP/concurrent-$e" > "results/concurrent-$e.jsonl"
             timeout 120 research/transactional-storage/target/release/publication "$e" "$RUNNER_TEMP/publication-$e"
           done | tee results/lifecycle-recovery.txt
+          for t in lifecycle recovery native_snapshot index_check index_recovery publication concurrent; do
+            timeout 120 research/transactional-storage/target/release/"$t" sqlite-native "$RUNNER_TEMP/sqlite-native-$t"
+          done > results/sqlite-native-controls.txt
       - name: Isolated ENOSPC recovery
         if: matrix.games == 25000
         run: |
@@ -92,7 +97,15 @@ jobs:
       - name: Indexed and maintenance benchmarks
         if: matrix.games == 25000
         run: |
-          P1_MAINTENANCE=1 /usr/bin/time -v -o results/indexed-resources.txt research/transactional-storage/target/release/plybyte-transactional-experiments 25000 sqlite-optimized+idx,redb+idx,lmdb+idx,duckdb+idx "$RUNNER_TEMP/indexed-db" < "$RUNNER_TEMP/games.pgn" > results/indexed.jsonl
+          P1_MAINTENANCE=1 /usr/bin/time -v -o results/indexed-resources.txt research/transactional-storage/target/release/plybyte-transactional-experiments 25000 sqlite-optimized+idx,redb+idx,lmdb+idx,duckdb+idx,sqlite-native+idx "$RUNNER_TEMP/indexed-db" < "$RUNNER_TEMP/games.pgn" > results/indexed.jsonl
+      - name: Five alternating durable write pairs
+        if: matrix.games == 25000
+        run: |
+          zstd -q "$RUNNER_TEMP/games.pgn" -o "$RUNNER_TEMP/games.pgn.zst"
+          root="$PWD/research/transactional-storage"
+          for e in lmdb redb; do
+            python3 "$root/paired-write.py" "$root/target/release/plybyte-transactional-experiments" "$RUNNER_TEMP/games.pgn.zst" 25000 "results/paired-$e" "$RUNNER_TEMP/paired-$e" --candidate "$e+idx"
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
