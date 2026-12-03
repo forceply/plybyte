@@ -95,13 +95,13 @@ fn prepare(
             read_records(BufReader::new(fs::File::open(corpus)?), c, |g| {
                 changes.push(p1::put(&g).map_err(io)?);
                 if changes.len() == 1000 {
-                    w.apply(&changes, true).map_err(io)?;
+                    w.import_fresh(&changes).map_err(io)?;
                     changes.clear();
                 }
                 Ok(())
             })?;
             if !changes.is_empty() {
-                w.apply(&changes, true)?;
+                w.import_fresh(&changes)?;
             }
             drop(w);
         }
@@ -116,18 +116,147 @@ fn prepare(
             ReadStrategy::Buffered,
         )?))
     } else {
-        Ok(Data::Store(
-            p1::p2_readonly::open_readonly(engine, &path)?,
-            sid,
-        ))
+        Ok(Data::Store(p1::open_readonly(engine, &path)?.0, sid))
     }
 }
-fn full(source: &Data, index: &Index, q: &Query, c: &Cancel) -> R<Value> {
-    let rows = index.query(source, q, c)?;
+
+fn metadata_page(data: &Data, q: &Query, p: &PageRequest, c: &Cancel) -> R<Page> {
+    c.check()?;
+    if q.position.is_some() || p.limit == 0 {
+        return Err("metadata path requires nonzero page and no position".into());
+    }
+    let (store, sid) = match data {
+        Data::Packed(s) => return Ok(s.query(q, p, c)?),
+        Data::Store(store, sid) => (store, *sid),
+    };
+    fn key(h: &Header, sort: Sort) -> (bool, u64, u64) {
+        match sort {
+            Sort::Id => (false, 0, h.id.0),
+            Sort::YearAscending => (
+                h.date.year.is_none(),
+                u64::from(h.date.year.unwrap_or_default()),
+                h.id.0,
+            ),
+            Sort::YearDescending => (
+                h.date.year.is_none(),
+                u64::from(u16::MAX - h.date.year.unwrap_or_default()),
+                h.id.0,
+            ),
+            Sort::WhiteEloDescending => (
+                h.white_elo.is_none(),
+                u64::from(u16::MAX - h.white_elo.unwrap_or_default()),
+                h.id.0,
+            ),
+        }
+    }
+    let after = if let Some(cursor) = &p.after {
+        if cursor.snapshot != sid {
+            return Err(Error::StaleCursor.into());
+        }
+        let (saved, game): (Query, GameId) =
+            serde_json::from_slice(&cursor.opaque).map_err(|_| Error::StaleCursor)?;
+        if saved != *q {
+            return Err(Error::StaleCursor.into());
+        }
+        let h = data.header(game)?;
+        if !plybyte_conformance::filter(&h, &q.filter) {
+            return Err(Error::StaleCursor.into());
+        }
+        Some(key(&h, q.sort))
+    } else {
+        None
+    };
+    let mut selected = std::collections::BTreeMap::new();
+    let mut count = 0u64;
+    let mut visit = |id, b: &[u8]| -> p1::Result<()> {
+        c.check()?;
+        let h = p1::decode_header(b)?;
+        if h.id != id {
+            return Err("physical key differs".into());
+        }
+        if plybyte_conformance::filter(&h, &q.filter) {
+            count += 1;
+            let k = key(&h, q.sort);
+            if after.is_none_or(|a| k > a) {
+                selected.insert(k, h);
+                if selected.len() > p.limit as usize + 1 {
+                    selected.pop_last();
+                }
+            }
+        }
+        Ok(())
+    };
+    if let Some(ids) = p1::metadata_index::candidates(store.as_ref(), &q.filter)? {
+        for id in ids {
+            let b = store.get(id)?.ok_or("stale metadata index")?;
+            visit(id, &b)?;
+        }
+    } else {
+        store.scan(&mut visit)?;
+    }
+    let more = selected.len() > p.limit as usize;
+    if more {
+        selected.pop_last();
+    }
+    let next = if more {
+        Some(Cursor {
+            snapshot: sid,
+            opaque: serde_json::to_vec(&(q, selected.last_key_value().unwrap().1.id))?,
+        })
+    } else {
+        None
+    };
+    Ok(Page {
+        rows: selected
+            .into_values()
+            .map(|header| Row {
+                header,
+                hits: vec![],
+            })
+            .collect(),
+        next,
+        exact_total: p.exact_total.then_some(count),
+    })
+}
+fn query_page(
+    data: &Data,
+    index: Option<&Index>,
+    q: &Query,
+    p: &PageRequest,
+    c: &Cancel,
+) -> R<Page> {
+    match index {
+        Some(ix) => Ok(ix.page(data, q, p, c)?),
+        None => metadata_page(data, q, p, c),
+    }
+}
+fn all_rows(data: &Data, index: Option<&Index>, q: &Query, n: u64, c: &Cancel) -> R<Vec<Row>> {
+    if let Some(ix) = index {
+        return Ok(ix.query(data, q, c)?);
+    }
+    let p = query_page(
+        data,
+        None,
+        q,
+        &PageRequest {
+            limit: u32::try_from(n.max(1))?,
+            after: None,
+            exact_total: true,
+        },
+        c,
+    )?;
+    if p.next.is_some() || p.exact_total != Some(p.rows.len() as u64) {
+        return Err("full metadata count mismatch".into());
+    }
+    Ok(p.rows)
+}
+fn full(source: &Data, index: Option<&Index>, q: &Query, n: u64, c: &Cancel) -> R<Value> {
+    let rows = all_rows(source, index, q, n, c)?;
     let total = rows.len();
     let opening = if q.position.is_some() {
         Some(
             index
+                .ok_or("index required")?
                 .aggregate(source, q, c)?
                 .into_iter()
                 .collect::<Vec<_>>(),
@@ -264,15 +393,15 @@ fn main() -> R<()> {
     };
     let mut deep = None;
     if metric == "deep-page" {
-        let ix = index.as_ref().ok_or("index required")?;
         let q = q.as_ref().ok_or("query")?;
         let offset = case["deep_offset"].as_u64().ok_or("deep offset")?;
         if offset % 50 != 0 {
             return Err("unaligned deep offset".into());
         }
         for _ in 0..offset / 50 {
-            let page = ix.page(
+            let page = query_page(
                 &data,
+                index.as_ref(),
                 q,
                 &PageRequest {
                     limit: 50,
@@ -327,10 +456,10 @@ fn main() -> R<()> {
             ));
         }
         let q = q.as_ref().ok_or("query")?;
-        let ix = index.as_ref().ok_or("index")?;
         match metric.as_str() {
-            "first-page" | "first-page-total" | "deep-page" => Ok(Output::Page(ix.page(
+            "first-page" | "first-page-total" | "deep-page" => Ok(Output::Page(query_page(
                 &data,
+                index.as_ref(),
                 q,
                 &PageRequest {
                     limit: 50,
@@ -340,12 +469,24 @@ fn main() -> R<()> {
                 &c,
             )?)),
             "aggregate" => Ok(Output::Aggregate(
-                ix.aggregate(&data, q, &c)?.into_iter().collect(),
+                index
+                    .as_ref()
+                    .ok_or("index required")?
+                    .aggregate(&data, q, &c)?
+                    .into_iter()
+                    .collect(),
             )),
             "full-query" => Ok(Output::Full(
-                ix.query(&data, q, &c)?,
+                all_rows(&data, index.as_ref(), q, n, &c)?,
                 if q.position.is_some() {
-                    Some(ix.aggregate(&data, q, &c)?.into_iter().collect())
+                    Some(
+                        index
+                            .as_ref()
+                            .ok_or("index required")?
+                            .aggregate(&data, q, &c)?
+                            .into_iter()
+                            .collect(),
+                    )
                 } else {
                     None
                 },
@@ -364,14 +505,14 @@ fn main() -> R<()> {
         }
     }
     let result = if let Some(q) = q.as_ref() {
-        full(&data, index.as_ref().ok_or("index")?, q, &c)?
+        full(&data, index.as_ref(), q, n, &c)?
     } else {
         warm.clone()
     };
     let index_metrics=index.as_ref().map(|i|json!({"key_payload_bytes":i.key_payload_bytes(),"posting_payload_bytes":i.posting_payload_bytes(),"aggregate_payload_bytes":i.aggregate_payload_bytes(),"metadata_payload_bytes":i.metadata_payload_bytes(),"reach_payload_bytes":i.reach_payload_bytes()}));
     println!(
         "{}",
-        json!({"samples_ns":samples,"result":result,"timed_result":warm,"identity":{"corpus_sha256":corpus_sha,"plan_sha256":plan_sha,"case_id":case_id,"metric":metric},"resources":{"prepare_open_ns":prepare_ns,"index_build_ns":index_build_ns,"scratch_bytes":bytes(scratch)?,"index_payload":index_metrics,"storage":engine,"index":index_mode,"read_only_mode":if engine=="redb"{"read-transactions-only"}else{"native-or-sealed"}}})
+        json!({"samples_ns":samples,"result":result,"timed_result":warm,"identity":{"corpus_sha256":corpus_sha,"plan_sha256":plan_sha,"case_id":case_id,"metric":metric},"resources":{"prepare_open_ns":prepare_ns,"index_build_ns":index_build_ns,"scratch_bytes":bytes(scratch)?,"index_payload":index_metrics,"storage":engine,"index":index_mode,"read_only_mode":if engine.starts_with("redb"){"read-transactions-only"}else{"native-or-sealed"}}})
     );
     Ok(())
 }

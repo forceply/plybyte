@@ -4,9 +4,9 @@
     "sqlite": {
       "storage": "sqlite-optimized",
       "index": "none",
-      "revision": "726f0d198cf707511268f61cd1d84df10f720090",
-      "storage_revision": "726f0d198cf707511268f61cd1d84df10f720090",
-      "storage_config": "p1-pbx2-p2-readonly",
+      "revision": "6dd1d03191881359d72089db5f0df29641976177",
+      "storage_revision": "6dd1d03191881359d72089db5f0df29641976177",
+      "storage_config": "p1-pbx2-native-readonly",
       "executable": "research/transactional-storage/target/release/integrated-launch",
       "args": [
         "sqlite-optimized",
@@ -24,9 +24,9 @@
     "redb": {
       "storage": "redb",
       "index": "none",
-      "revision": "726f0d198cf707511268f61cd1d84df10f720090",
-      "storage_revision": "726f0d198cf707511268f61cd1d84df10f720090",
-      "storage_config": "p1-pbx2-p2-readonly",
+      "revision": "6dd1d03191881359d72089db5f0df29641976177",
+      "storage_revision": "6dd1d03191881359d72089db5f0df29641976177",
+      "storage_config": "p1-pbx2-native-readonly",
       "executable": "research/transactional-storage/target/release/integrated-launch",
       "args": [
         "redb",
@@ -44,9 +44,9 @@
     "lmdb": {
       "storage": "lmdb",
       "index": "none",
-      "revision": "726f0d198cf707511268f61cd1d84df10f720090",
-      "storage_revision": "726f0d198cf707511268f61cd1d84df10f720090",
-      "storage_config": "p1-pbx2-p2-readonly",
+      "revision": "6dd1d03191881359d72089db5f0df29641976177",
+      "storage_revision": "6dd1d03191881359d72089db5f0df29641976177",
+      "storage_config": "p1-pbx2-native-readonly",
       "executable": "research/transactional-storage/target/release/integrated-launch",
       "args": [
         "lmdb",
@@ -64,9 +64,9 @@
     "duckdb": {
       "storage": "duckdb",
       "index": "none",
-      "revision": "726f0d198cf707511268f61cd1d84df10f720090",
-      "storage_revision": "726f0d198cf707511268f61cd1d84df10f720090",
-      "storage_config": "p1-pbx2-p2-readonly",
+      "revision": "6dd1d03191881359d72089db5f0df29641976177",
+      "storage_revision": "6dd1d03191881359d72089db5f0df29641976177",
+      "storage_config": "p1-pbx2-native-readonly",
       "executable": "research/transactional-storage/target/release/integrated-launch",
       "args": [
         "duckdb",
@@ -165,8 +165,8 @@
       "storage": "sqlite-optimized",
       "index": "adaptive-meta",
       "revision": "40e6d2a6077513fbcd7c03656173a6cb360c7d3c",
-      "storage_revision": "726f0d198cf707511268f61cd1d84df10f720090",
-      "storage_config": "p1-pbx2-p2-readonly",
+      "storage_revision": "6dd1d03191881359d72089db5f0df29641976177",
+      "storage_config": "p1-pbx2-native-readonly",
       "executable": "research/transactional-storage/target/release/integrated-launch",
       "args": [
         "sqlite-optimized",
@@ -315,6 +315,86 @@
         "{scratch}",
         "{threads}"
       ]
+    },
+    "sqlite-indexed": {
+      "storage": "sqlite-optimized+idx",
+      "index": "none",
+      "revision": "6dd1d03191881359d72089db5f0df29641976177",
+      "storage_revision": "6dd1d03191881359d72089db5f0df29641976177",
+      "storage_config": "p1-pbx2-native-readonly-secondary",
+      "executable": "research/transactional-storage/target/release/integrated-launch",
+      "args": [
+        "sqlite-optimized+idx",
+        "none",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "redb-indexed": {
+      "storage": "redb+idx",
+      "index": "none",
+      "revision": "6dd1d03191881359d72089db5f0df29641976177",
+      "storage_revision": "6dd1d03191881359d72089db5f0df29641976177",
+      "storage_config": "p1-pbx2-native-readonly-secondary",
+      "executable": "research/transactional-storage/target/release/integrated-launch",
+      "args": [
+        "redb+idx",
+        "none",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "lmdb-indexed": {
+      "storage": "lmdb+idx",
+      "index": "none",
+      "revision": "6dd1d03191881359d72089db5f0df29641976177",
+      "storage_revision": "6dd1d03191881359d72089db5f0df29641976177",
+      "storage_config": "p1-pbx2-native-readonly-secondary",
+      "executable": "research/transactional-storage/target/release/integrated-launch",
+      "args": [
+        "lmdb+idx",
+        "none",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "duckdb-indexed": {
+      "storage": "duckdb+idx",
+      "index": "none",
+      "revision": "6dd1d03191881359d72089db5f0df29641976177",
+      "storage_revision": "6dd1d03191881359d72089db5f0df29641976177",
+      "storage_config": "p1-pbx2-native-readonly-secondary",
+      "executable": "research/transactional-storage/target/release/integrated-launch",
+      "args": [
+        "duckdb+idx",
+        "none",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
     }
   },
   "pairs": [
@@ -445,6 +525,46 @@
       "candidate": "arrow",
       "case": "header-random",
       "metric": "retrieval"
+    },
+    {
+      "id": "metadata-sqlite-indexed",
+      "mode": "storage",
+      "baseline": "sqlite",
+      "candidate": "sqlite-indexed",
+      "case": "metadata-complex",
+      "metric": "first-page-total"
+    },
+    {
+      "id": "metadata-redb-indexed",
+      "mode": "storage",
+      "baseline": "redb",
+      "candidate": "redb-indexed",
+      "case": "metadata-complex",
+      "metric": "first-page-total"
+    },
+    {
+      "id": "metadata-lmdb-indexed",
+      "mode": "storage",
+      "baseline": "lmdb",
+      "candidate": "lmdb-indexed",
+      "case": "metadata-complex",
+      "metric": "first-page-total"
+    },
+    {
+      "id": "metadata-duckdb-indexed",
+      "mode": "storage",
+      "baseline": "duckdb",
+      "candidate": "duckdb-indexed",
+      "case": "metadata-complex",
+      "metric": "first-page-total"
+    },
+    {
+      "id": "metadata-packed-v-indexed-sqlite",
+      "mode": "storage",
+      "baseline": "sqlite-indexed",
+      "candidate": "packed",
+      "case": "metadata-complex",
+      "metric": "first-page-total"
     }
   ]
 }

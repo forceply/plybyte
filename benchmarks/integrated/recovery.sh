@@ -9,6 +9,8 @@ for e in sqlite-optimized redb lmdb duckdb; do
     timeout 120 "$bin/lifecycle" "$e" "$root/lifecycle-$e"
     timeout 120 "$bin/recovery" "$e" "$root/recovery-$e"
     timeout 120 "$bin/native_snapshot" "$e" "$root/native-$e"
+    timeout 120 "$bin/index_check" "$e" "$root/index-$e"
+    timeout 120 "$bin/publication" "$e" "$root/publication-$e"
 done
 } 2>&1 | tee results/integration-recovery.txt
 # Use only an isolated, capacity-limited hosted runner mount; never host root.

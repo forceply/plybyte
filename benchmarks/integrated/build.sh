@@ -10,7 +10,7 @@ export LD_LIBRARY_PATH="$DUCKDB_LIB_DIR"
 rustup toolchain install 1.97.1 --profile minimal
 export CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0
 cargo +1.97.1 test --manifest-path research/transactional-storage/Cargo.toml --release --locked --features integration-lab,duckdb-engine --test integrated_conformance -- --nocapture | tee results/integration-conformance.txt
-cargo +1.97.1 build --manifest-path research/transactional-storage/Cargo.toml --release --locked --features integration-lab,duckdb-engine --bin integrated_read --bin lifecycle --bin recovery --bin native_snapshot
+cargo +1.97.1 build --manifest-path research/transactional-storage/Cargo.toml --release --locked --features integration-lab,duckdb-engine --bin integrated_read --bin lifecycle --bin recovery --bin native_snapshot --bin index_check --bin publication
 # Make the dynamic dependency available to the wrapper's subprocesses in the same CI step.
 if [[ -n "${GITHUB_ENV:-}" ]]; then
   echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >> "$GITHUB_ENV"

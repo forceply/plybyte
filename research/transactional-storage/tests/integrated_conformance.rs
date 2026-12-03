@@ -71,7 +71,8 @@ fn p1_semantics_and_physical_read_only() {
             .unwrap();
         w.apply(&changes, true).unwrap();
         drop(w);
-        let mut reader = p1::p2_readonly::open_readonly(engine, &path).unwrap();
+        let (mut reader, native) = p1::open_readonly(engine, &path).unwrap();
+        assert_eq!(native, engine != "redb");
         assert!(reader.apply(&[], true).is_err());
         let mut n = 0;
         reader
