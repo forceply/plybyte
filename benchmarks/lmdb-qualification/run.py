@@ -41,11 +41,12 @@ def build(out):
         assert len(built)==1,built
         path=out/("probe-"+v+(".exe" if os.name=="nt" else ""))
         shutil.copy2(built[0],path)
-        adaptive=list(bdir.rglob("adaptive_probe"+(".exe" if os.name=="nt" else "")))
-        assert len(adaptive)==1
-        shutil.copy2(adaptive[0],out/("adaptive-"+v+(".exe" if os.name=="nt" else "")))
+        for name in ("adaptive","lifecycle"):
+            built_other=list(bdir.rglob(name+"_probe"+(".exe" if os.name=="nt" else "")))
+            assert len(built_other)==1
+            shutil.copy2(built_other[0],out/(name+"-"+v+(".exe" if os.name=="nt" else "")))
         shutil.copyfile(src/"LICENSE",out/("LICENSE-"+v+".txt"))
-    (out/"provenance.json").write_text(json.dumps({"platform":platform.platform(),"machine":platform.machine(),"versions":VERS,"binaries":{p.name:sha(p) for p in out.iterdir() if p.name.startswith(("probe-","adaptive-"))}},indent=2))
+    (out/"provenance.json").write_text(json.dumps({"platform":platform.platform(),"machine":platform.machine(),"versions":VERS,"binaries":{p.name:sha(p) for p in out.iterdir() if p.name.startswith(("probe-","adaptive-","lifecycle-"))}},indent=2))
     shutil.rmtree(scratch)
 def config_name(v,page):return f"{v}-p{page}"
 def produce(binaries,fixture,out):

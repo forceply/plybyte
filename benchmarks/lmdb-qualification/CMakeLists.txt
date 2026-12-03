@@ -30,3 +30,6 @@ if(MSVC)
 else()
   target_compile_options(adaptive_probe PRIVATE -Wall -Wextra -Wshadow -Werror=uninitialized)
 endif()
+
+add_executable(lifecycle_probe lifecycle_probe.c)
+target_link_libraries(lifecycle_probe PRIVATE lmdb)

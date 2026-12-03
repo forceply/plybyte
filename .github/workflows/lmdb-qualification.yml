@@ -228,3 +228,43 @@ jobs:
             evidence/*.sha256
             evidence/results/bindings.json
           retention-days: 14
+  lifecycle:
+    needs: fixture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: portable-chess-fixture
+          path: fixture
+      - run: python3 benchmarks/lmdb-qualification/run.py build binaries
+      - run: |
+          ulimit -c 0
+          python3 benchmarks/lmdb-qualification/faults.py binaries fixture evidence
+      - name: Actual ENOSPC on disposable filesystem
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/lmdb-enospc"
+          volume="$RUNNER_TEMP/lmdb-enospc"
+          export PLYBYTE_LAB_MAP_MIB=64
+          for v in 0.9.37 1.0.3; do
+            sudo mount -t tmpfs -o size=16m,mode=1777 tmpfs "$volume"
+            trap 'sudo umount "$volume"' EXIT
+            page=0; if [ "$v" = 1.0.3 ]; then page=4096; fi
+            binaries/probe-$v build "$volume/db" fixture split-dup "$page" 1
+            binaries/lifecycle-$v enospc "$volume/db" fixture
+            binaries/probe-$v verify "$volume/db" fixture split-dup
+            sudo umount "$volume"
+            trap - EXIT
+          done | tee evidence/enospc.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: official-lmdb-lifecycle
+          path: |
+            evidence/lifecycle.json
+            evidence/enospc.txt
+          retention-days: 14

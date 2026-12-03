@@ -1,0 +1,272 @@
+[
+  {
+    "pair": 0,
+    "version": "0.9.37",
+    "page": 0,
+    "layout": "adaptive",
+    "build": {
+      "exit": 0,
+      "elapsed_ns": 495969731,
+      "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"adaptive_build_ns\":485551280,\"commit_ns\":52085422}\n",
+      "stderr": ""
+    },
+    "verify": {
+      "exit": 0,
+      "elapsed_ns": 468862793,
+      "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"probe_occurrences\":25000,\"verified_samples_ns\":[413421,338827,351925,338129,342462,353273,342768,343977,351623,346425,352735,340323,336355,342998,333590,338242,353747,334887,333667,343597,333730,336553,343175,334036,339549,342393,334175,342228,351844,343766]}\n{\"table\":\"ad-rare\",\"depth\":4,\"branch\":311,\"leaf\":24757,\"overflow\":0,\"entries\":1504622}\n{\"table\":\"ad-hot\",\"depth\":2,\"branch\":1,\"leaf\":37,\"overflow\":0,\"entries\":2818}\n{\"table\":\"ad-base\",\"depth\":3,\"branch\":18,\"leaf\":1146,\"overflow\":0,\"entries\":64073}\n{\"table\":\"ad-delta\",\"depth\":0,\"branch\":0,\"leaf\":0,\"overflow\":0,\"entries\":0}\n",
+      "stderr": ""
+    },
+    "original_bytes": 116936704,
+    "edit": {
+      "exit": 0,
+      "elapsed_ns": 1380113728,
+      "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"edit_ns\":66386,\"commit_ns\":1064,\"add\":0,\"commit\":0,\"postings\":1}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"edit_ns\":935436,\"commit_ns\":907020,\"add\":0,\"commit\":1,\"postings\":1}\n{\"verified_occurrences\":1673721,\"position_groups\":1458017,\"deleted_id\":1}\n{\"edit_ns\":561711,\"commit_ns\":535543,\"add\":1,\"commit\":1,\"postings\":1}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"edit_ns\":595366,\"commit_ns\":566094,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":174714,\"commit_ns\":153144,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":112566,\"commit_ns\":90396,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":117004,\"commit_ns\":105325,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91871,\"commit_ns\":80434,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91491,\"commit_ns\":80425,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":109173,\"commit_ns\":98079,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":98415,\"commit_ns\":87257,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":94574,\"commit_ns\":83567,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":107893,\"commit_ns\":96595,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":105628,\"commit_ns\":94360,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":97632,\"commit_ns\":86669,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":114730,\"commit_ns\":103469,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":92804,\"commit_ns\":82055,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89738,\"commit_ns\":79044,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":106481,\"commit_ns\":95668,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91556,\"commit_ns\":80808,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":103511,\"commit_ns\":89847,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":117637,\"commit_ns\":105385,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":95218,\"commit_ns\":83374,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":92355,\"commit_ns\":67317,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":115919,\"commit_ns\":101083,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":93460,\"commit_ns\":82356,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":95258,\"commit_ns\":84360,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":107674,\"commit_ns\":96591,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":92778,\"commit_ns\":82009,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89586,\"commit_ns\":78752,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":105568,\"commit_ns\":94628,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":93959,\"commit_ns\":83156,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90569,\"commit_ns\":79836,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":119243,\"commit_ns\":96617,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":93282,\"commit_ns\":82304,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89668,\"commit_ns\":78723,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":105094,\"commit_ns\":94365,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90555,\"commit_ns\":79684,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90368,\"commit_ns\":79531,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":105037,\"commit_ns\":94070,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":92814,\"commit_ns\":82199,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":88911,\"commit_ns\":78108,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":110203,\"commit_ns\":99212,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":95391,\"commit_ns\":80822,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90758,\"commit_ns\":80031,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":109799,\"commit_ns\":98911,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":93430,\"commit_ns\":82549,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89246,\"commit_ns\":78481,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":107387,\"commit_ns\":96654,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89957,\"commit_ns\":79055,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90399,\"commit_ns\":79688,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":108233,\"commit_ns\":97417,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":106514,\"commit_ns\":95271,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91670,\"commit_ns\":78850,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":114845,\"commit_ns\":103746,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90228,\"commit_ns\":79530,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89844,\"commit_ns\":79228,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":105634,\"commit_ns\":94650,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":92534,\"commit_ns\":81882,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89346,\"commit_ns\":78720,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":106223,\"commit_ns\":95370,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89746,\"commit_ns\":79034,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91262,\"commit_ns\":80500,\"add\":1,\"commit\":1,\"postings\":1}\n",
+      "stderr": ""
+    },
+    "verify_restored": {
+      "exit": 0,
+      "elapsed_ns": 467812442,
+      "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"probe_occurrences\":25000,\"verified_samples_ns\":[409579,336790,348120,337488,348892,342900,335434,351407,335716,348371,346748,335349,336998,347490,335179,341146,358318,336529,337554,345221,335605,335479,346553,335201,336379,343875,336024,352772,347445,343966]}\n{\"table\":\"ad-rare\",\"depth\":4,\"branch\":311,\"leaf\":24757,\"overflow\":0,\"entries\":1504622}\n{\"table\":\"ad-hot\",\"depth\":2,\"branch\":1,\"leaf\":37,\"overflow\":0,\"entries\":2818}\n{\"table\":\"ad-base\",\"depth\":3,\"branch\":18,\"leaf\":1146,\"overflow\":0,\"entries\":64073}\n{\"table\":\"ad-delta\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":1}\n",
+      "stderr": ""
+    },
+    "postedit_bytes": 117043200,
+    "compact": {
+      "exit": 0,
+      "elapsed_ns": 40599982,
+      "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n",
+      "stderr": ""
+    },
+    "compacted_bytes": 116940800,
+    "verify_compact": {
+      "exit": 0,
+      "elapsed_ns": 558889369,
+      "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"probe_occurrences\":25000,\"verified_samples_ns\":[419881,337665,361203,345756,346148,360325,345842,344370,350374,335581,336815,343221,336073,342618,353042,344078,353257,345858,345104,351610,336504,335425,344926,334863,335665,358947,345398,343896,353809,347493]}\n{\"table\":\"ad-rare\",\"depth\":4,\"branch\":311,\"leaf\":24757,\"overflow\":0,\"entries\":1504622}\n{\"table\":\"ad-hot\",\"depth\":2,\"branch\":1,\"leaf\":37,\"overflow\":0,\"entries\":2818}\n{\"table\":\"ad-base\",\"depth\":3,\"branch\":18,\"leaf\":1146,\"overflow\":0,\"entries\":64073}\n{\"table\":\"ad-delta\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":1}\n",
+      "stderr": ""
+    }
+  },
+  {
+    "pair": 0,
+    "version": "1.0.3",
+    "page": 4096,
+    "layout": "adaptive",
+    "build": {
+      "exit": 0,
+      "elapsed_ns": 465265664,
+      "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"adaptive_build_ns\":456500165,\"commit_ns\":47873569}\n",
+      "stderr": ""
+    },
+    "verify": {
+      "exit": 0,
+      "elapsed_ns": 460908705,
+      "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"probe_occurrences\":25000,\"verified_samples_ns\":[440804,342380,344278,352234,342022,349040,341699,340449,349370,346538,340335,361568,345615,342987,349924,340693,340194,351691,350342,342456,354271,346519,359997,361239,349505,357763,343717,344161,352193,344954]}\n{\"table\":\"ad-rare\",\"depth\":4,\"branch\":312,\"leaf\":24808,\"overflow\":0,\"entries\":1504622}\n{\"table\":\"ad-hot\",\"depth\":2,\"branch\":1,\"leaf\":37,\"overflow\":0,\"entries\":2818}\n{\"table\":\"ad-base\",\"depth\":3,\"branch\":18,\"leaf\":1148,\"overflow\":0,\"entries\":64073}\n{\"table\":\"ad-delta\",\"depth\":0,\"branch\":0,\"leaf\":0,\"overflow\":0,\"entries\":0}\n",
+      "stderr": ""
+    },
+    "original_bytes": 117186560,
+    "edit": {
+      "exit": 0,
+      "elapsed_ns": 1361753564,
+      "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"edit_ns\":66608,\"commit_ns\":1478,\"add\":0,\"commit\":0,\"postings\":1}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"edit_ns\":1075027,\"commit_ns\":1042130,\"add\":0,\"commit\":1,\"postings\":1}\n{\"verified_occurrences\":1673721,\"position_groups\":1458017,\"deleted_id\":1}\n{\"edit_ns\":728429,\"commit_ns\":696745,\"add\":1,\"commit\":1,\"postings\":1}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"edit_ns\":708884,\"commit_ns\":677336,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":162647,\"commit_ns\":131086,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":107252,\"commit_ns\":86244,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":112350,\"commit_ns\":100502,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":94095,\"commit_ns\":82185,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91714,\"commit_ns\":80462,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":105362,\"commit_ns\":93972,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91311,\"commit_ns\":80099,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89891,\"commit_ns\":78825,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":118452,\"commit_ns\":107226,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91252,\"commit_ns\":80151,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":109067,\"commit_ns\":83036,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":104296,\"commit_ns\":92928,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91348,\"commit_ns\":80266,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90397,\"commit_ns\":79288,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":103326,\"commit_ns\":92112,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91086,\"commit_ns\":79979,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90583,\"commit_ns\":79554,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":103377,\"commit_ns\":92252,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":97542,\"commit_ns\":86440,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90837,\"commit_ns\":79661,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":119844,\"commit_ns\":108587,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91052,\"commit_ns\":79835,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90624,\"commit_ns\":79546,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":102785,\"commit_ns\":91806,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90967,\"commit_ns\":79806,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89823,\"commit_ns\":78842,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":105503,\"commit_ns\":94502,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":94455,\"commit_ns\":83401,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90194,\"commit_ns\":79220,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":102362,\"commit_ns\":91165,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":101083,\"commit_ns\":90032,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89833,\"commit_ns\":78792,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":101995,\"commit_ns\":90856,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90114,\"commit_ns\":79097,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":101812,\"commit_ns\":90739,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":343636,\"commit_ns\":332538,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":99032,\"commit_ns\":88050,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":98099,\"commit_ns\":84959,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":152956,\"commit_ns\":141847,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":132768,\"commit_ns\":111104,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":101725,\"commit_ns\":81262,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":109448,\"commit_ns\":97893,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90695,\"commit_ns\":79317,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90487,\"commit_ns\":79346,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":102454,\"commit_ns\":91350,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90263,\"commit_ns\":79234,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":97651,\"commit_ns\":86668,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":105131,\"commit_ns\":93899,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":99007,\"commit_ns\":88031,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89369,\"commit_ns\":78338,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":102270,\"commit_ns\":91293,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90633,\"commit_ns\":79676,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90133,\"commit_ns\":78901,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":102339,\"commit_ns\":91199,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90344,\"commit_ns\":79254,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":101271,\"commit_ns\":90217,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":109930,\"commit_ns\":96803,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":77709,\"commit_ns\":66351,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":107037,\"commit_ns\":82042,\"add\":1,\"commit\":1,\"postings\":1}\n",
+      "stderr": ""
+    },
+    "verify_restored": {
+      "exit": 0,
+      "elapsed_ns": 467922482,
+      "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"probe_occurrences\":25000,\"verified_samples_ns\":[417676,349346,337591,346502,349962,337007,354187,337214,336592,346710,340306,338080,349075,343945,346645,353769,349807,351518,356365,346031,356509,345148,344872,355719,342832,337110,344970,336016,341362,354322]}\n{\"table\":\"ad-rare\",\"depth\":4,\"branch\":312,\"leaf\":24808,\"overflow\":0,\"entries\":1504622}\n{\"table\":\"ad-hot\",\"depth\":2,\"branch\":1,\"leaf\":37,\"overflow\":0,\"entries\":2818}\n{\"table\":\"ad-base\",\"depth\":3,\"branch\":18,\"leaf\":1148,\"overflow\":0,\"entries\":64073}\n{\"table\":\"ad-delta\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":1}\n",
+      "stderr": ""
+    },
+    "postedit_bytes": 117284864,
+    "compact": {
+      "exit": 0,
+      "elapsed_ns": 51050264,
+      "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n",
+      "stderr": ""
+    },
+    "compacted_bytes": 117190656,
+    "verify_compact": {
+      "exit": 0,
+      "elapsed_ns": 551775786,
+      "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"probe_occurrences\":25000,\"verified_samples_ns\":[415299,336217,347028,340692,342084,353412,335774,335372,344504,335590,340655,344905,338114,335032,344513,335549,354727,340762,336050,350289,345993,345320,351073,337602,335980,343752,335482,344029,354652,344432]}\n{\"table\":\"ad-rare\",\"depth\":4,\"branch\":312,\"leaf\":24808,\"overflow\":0,\"entries\":1504622}\n{\"table\":\"ad-hot\",\"depth\":2,\"branch\":1,\"leaf\":37,\"overflow\":0,\"entries\":2818}\n{\"table\":\"ad-base\",\"depth\":3,\"branch\":18,\"leaf\":1148,\"overflow\":0,\"entries\":64073}\n{\"table\":\"ad-delta\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":1}\n",
+      "stderr": ""
+    }
+  },
+  {
+    "pair": 1,
+    "version": "1.0.3",
+    "page": 4096,
+    "layout": "adaptive",
+    "build": {
+      "exit": 0,
+      "elapsed_ns": 466920665,
+      "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"adaptive_build_ns\":459275886,\"commit_ns\":48491587}\n",
+      "stderr": ""
+    },
+    "verify": {
+      "exit": 0,
+      "elapsed_ns": 468632568,
+      "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"probe_occurrences\":25000,\"verified_samples_ns\":[414133,338663,346818,336849,344591,359035,335208,334938,345991,337883,354401,336371,335218,345195,337126,336703,357760,350792,344431,356037,344201,347283,346788,335608,337772,346733,335811,353826,339534,336921]}\n{\"table\":\"ad-rare\",\"depth\":4,\"branch\":312,\"leaf\":24808,\"overflow\":0,\"entries\":1504622}\n{\"table\":\"ad-hot\",\"depth\":2,\"branch\":1,\"leaf\":37,\"overflow\":0,\"entries\":2818}\n{\"table\":\"ad-base\",\"depth\":3,\"branch\":18,\"leaf\":1148,\"overflow\":0,\"entries\":64073}\n{\"table\":\"ad-delta\",\"depth\":0,\"branch\":0,\"leaf\":0,\"overflow\":0,\"entries\":0}\n",
+      "stderr": ""
+    },
+    "original_bytes": 117186560,
+    "edit": {
+      "exit": 0,
+      "elapsed_ns": 1360739251,
+      "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"edit_ns\":65291,\"commit_ns\":1524,\"add\":0,\"commit\":0,\"postings\":1}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"edit_ns\":511415,\"commit_ns\":480201,\"add\":0,\"commit\":1,\"postings\":1}\n{\"verified_occurrences\":1673721,\"position_groups\":1458017,\"deleted_id\":1}\n{\"edit_ns\":518152,\"commit_ns\":487473,\"add\":1,\"commit\":1,\"postings\":1}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"edit_ns\":789447,\"commit_ns\":754158,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":120138,\"commit_ns\":96380,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":105402,\"commit_ns\":92581,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":114065,\"commit_ns\":100669,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":98098,\"commit_ns\":86014,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":96383,\"commit_ns\":84267,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":105977,\"commit_ns\":94318,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91790,\"commit_ns\":80294,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89857,\"commit_ns\":78571,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":103241,\"commit_ns\":91666,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90373,\"commit_ns\":78841,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90355,\"commit_ns\":79007,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":102893,\"commit_ns\":91626,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":94990,\"commit_ns\":79256,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":101034,\"commit_ns\":89834,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":103398,\"commit_ns\":91918,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90890,\"commit_ns\":79565,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90885,\"commit_ns\":79465,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":101889,\"commit_ns\":90581,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91174,\"commit_ns\":80035,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89748,\"commit_ns\":78548,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":102882,\"commit_ns\":91583,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91248,\"commit_ns\":79974,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89280,\"commit_ns\":78088,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":126286,\"commit_ns\":110267,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90853,\"commit_ns\":79575,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89341,\"commit_ns\":78019,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":102911,\"commit_ns\":91516,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90357,\"commit_ns\":79008,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89422,\"commit_ns\":78208,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":102154,\"commit_ns\":91011,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":73688,\"commit_ns\":62564,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89281,\"commit_ns\":78029,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":102634,\"commit_ns\":91486,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91890,\"commit_ns\":80660,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":101491,\"commit_ns\":79874,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":104410,\"commit_ns\":93104,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89477,\"commit_ns\":78260,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89094,\"commit_ns\":77858,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":102826,\"commit_ns\":91611,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89266,\"commit_ns\":78066,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89239,\"commit_ns\":78050,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":103418,\"commit_ns\":92136,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":83341,\"commit_ns\":72018,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":98931,\"commit_ns\":78647,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":117915,\"commit_ns\":106317,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":79410,\"commit_ns\":62964,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89322,\"commit_ns\":78090,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":102360,\"commit_ns\":91055,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":93573,\"commit_ns\":82404,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89567,\"commit_ns\":78022,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":104751,\"commit_ns\":92001,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":93343,\"commit_ns\":81572,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89610,\"commit_ns\":78056,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":103869,\"commit_ns\":92400,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":98012,\"commit_ns\":86493,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":76874,\"commit_ns\":64915,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":124729,\"commit_ns\":92207,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89858,\"commit_ns\":78651,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89501,\"commit_ns\":78270,\"add\":1,\"commit\":1,\"postings\":1}\n",
+      "stderr": ""
+    },
+    "verify_restored": {
+      "exit": 0,
+      "elapsed_ns": 466062328,
+      "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"probe_occurrences\":25000,\"verified_samples_ns\":[429920,336079,337194,352092,337809,345945,340970,335775,357829,349156,344443,354481,344741,338972,352225,337140,337248,346814,337779,343883,352271,336384,345644,343884,337440,346298,342424,337696,345882,337980]}\n{\"table\":\"ad-rare\",\"depth\":4,\"branch\":312,\"leaf\":24808,\"overflow\":0,\"entries\":1504622}\n{\"table\":\"ad-hot\",\"depth\":2,\"branch\":1,\"leaf\":37,\"overflow\":0,\"entries\":2818}\n{\"table\":\"ad-base\",\"depth\":3,\"branch\":18,\"leaf\":1148,\"overflow\":0,\"entries\":64073}\n{\"table\":\"ad-delta\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":1}\n",
+      "stderr": ""
+    },
+    "postedit_bytes": 117284864,
+    "compact": {
+      "exit": 0,
+      "elapsed_ns": 31051320,
+      "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n",
+      "stderr": ""
+    },
+    "compacted_bytes": 117190656,
+    "verify_compact": {
+      "exit": 0,
+      "elapsed_ns": 565822406,
+      "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"probe_occurrences\":25000,\"verified_samples_ns\":[430086,359534,366136,345466,345036,358509,343820,353087,344974,344294,357910,344419,343687,375270,345351,345124,353166,346619,346763,354730,347036,344337,345458,349584,361527,349885,345200,366833,353373,353380]}\n{\"table\":\"ad-rare\",\"depth\":4,\"branch\":312,\"leaf\":24808,\"overflow\":0,\"entries\":1504622}\n{\"table\":\"ad-hot\",\"depth\":2,\"branch\":1,\"leaf\":37,\"overflow\":0,\"entries\":2818}\n{\"table\":\"ad-base\",\"depth\":3,\"branch\":18,\"leaf\":1148,\"overflow\":0,\"entries\":64073}\n{\"table\":\"ad-delta\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":1}\n",
+      "stderr": ""
+    }
+  },
+  {
+    "pair": 1,
+    "version": "0.9.37",
+    "page": 0,
+    "layout": "adaptive",
+    "build": {
+      "exit": 0,
+      "elapsed_ns": 487470785,
+      "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"adaptive_build_ns\":479934441,\"commit_ns\":48034807}\n",
+      "stderr": ""
+    },
+    "verify": {
+      "exit": 0,
+      "elapsed_ns": 465262706,
+      "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"probe_occurrences\":25000,\"verified_samples_ns\":[408753,347161,335364,334038,349745,333954,340123,355549,338250,333573,345632,338970,334620,345087,335375,333449,344313,333585,343467,348758,338406,342273,343186,335887,338096,344374,334157,347084,334048,337897]}\n{\"table\":\"ad-rare\",\"depth\":4,\"branch\":311,\"leaf\":24757,\"overflow\":0,\"entries\":1504622}\n{\"table\":\"ad-hot\",\"depth\":2,\"branch\":1,\"leaf\":37,\"overflow\":0,\"entries\":2818}\n{\"table\":\"ad-base\",\"depth\":3,\"branch\":18,\"leaf\":1146,\"overflow\":0,\"entries\":64073}\n{\"table\":\"ad-delta\",\"depth\":0,\"branch\":0,\"leaf\":0,\"overflow\":0,\"entries\":0}\n",
+      "stderr": ""
+    },
+    "original_bytes": 116936704,
+    "edit": {
+      "exit": 0,
+      "elapsed_ns": 1364799426,
+      "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"edit_ns\":59545,\"commit_ns\":873,\"add\":0,\"commit\":0,\"postings\":1}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"edit_ns\":544589,\"commit_ns\":503576,\"add\":0,\"commit\":1,\"postings\":1}\n{\"verified_occurrences\":1673721,\"position_groups\":1458017,\"deleted_id\":1}\n{\"edit_ns\":555513,\"commit_ns\":522746,\"add\":1,\"commit\":1,\"postings\":1}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"edit_ns\":752574,\"commit_ns\":717937,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":128370,\"commit_ns\":100213,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":105670,\"commit_ns\":87842,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":125542,\"commit_ns\":110194,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":95514,\"commit_ns\":80504,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":107128,\"commit_ns\":93813,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":115009,\"commit_ns\":100113,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":96697,\"commit_ns\":82273,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":92789,\"commit_ns\":79784,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":109481,\"commit_ns\":96064,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":93643,\"commit_ns\":80246,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":99012,\"commit_ns\":86137,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":113383,\"commit_ns\":97320,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":99440,\"commit_ns\":83331,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":95660,\"commit_ns\":78064,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":117187,\"commit_ns\":102886,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":99587,\"commit_ns\":84959,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":92226,\"commit_ns\":79238,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":111966,\"commit_ns\":97326,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":95543,\"commit_ns\":81385,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":92287,\"commit_ns\":78430,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":109096,\"commit_ns\":96025,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91804,\"commit_ns\":78695,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":92470,\"commit_ns\":79673,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":106578,\"commit_ns\":93552,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":106780,\"commit_ns\":93986,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":79453,\"commit_ns\":65224,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":110420,\"commit_ns\":97411,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":92977,\"commit_ns\":79966,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91953,\"commit_ns\":79150,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":109395,\"commit_ns\":95559,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":80413,\"commit_ns\":66845,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":108256,\"commit_ns\":78828,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":115796,\"commit_ns\":102702,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":95152,\"commit_ns\":82235,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":104840,\"commit_ns\":91741,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":108839,\"commit_ns\":94807,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":94195,\"commit_ns\":81138,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":92060,\"commit_ns\":78656,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":109991,\"commit_ns\":96468,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91898,\"commit_ns\":78577,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91609,\"commit_ns\":78784,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":107353,\"commit_ns\":94231,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":94103,\"commit_ns\":80769,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91075,\"commit_ns\":77716,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":142420,\"commit_ns\":129618,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":93109,\"commit_ns\":78822,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":99301,\"commit_ns\":86223,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":108399,\"commit_ns\":95574,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":94419,\"commit_ns\":81199,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91566,\"commit_ns\":77962,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":108883,\"commit_ns\":95226,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":92584,\"commit_ns\":79100,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":109088,\"commit_ns\":87027,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":126163,\"commit_ns\":111335,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":83554,\"commit_ns\":69729,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":102065,\"commit_ns\":71881,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":105851,\"commit_ns\":92488,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":94178,\"commit_ns\":80667,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91860,\"commit_ns\":78491,\"add\":1,\"commit\":1,\"postings\":1}\n",
+      "stderr": ""
+    },
+    "verify_restored": {
+      "exit": 0,
+      "elapsed_ns": 468876590,
+      "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"probe_occurrences\":25000,\"verified_samples_ns\":[427903,342408,343732,366509,351007,353321,360044,357081,349261,350812,342286,354634,341980,342010,356947,341603,341774,354516,343106,341264,354177,341435,345458,354828,341394,360086,346215,342151,350594,344604]}\n{\"table\":\"ad-rare\",\"depth\":4,\"branch\":311,\"leaf\":24757,\"overflow\":0,\"entries\":1504622}\n{\"table\":\"ad-hot\",\"depth\":2,\"branch\":1,\"leaf\":37,\"overflow\":0,\"entries\":2818}\n{\"table\":\"ad-base\",\"depth\":3,\"branch\":18,\"leaf\":1146,\"overflow\":0,\"entries\":64073}\n{\"table\":\"ad-delta\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":1}\n",
+      "stderr": ""
+    },
+    "postedit_bytes": 117043200,
+    "compact": {
+      "exit": 0,
+      "elapsed_ns": 26848782,
+      "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n",
+      "stderr": ""
+    },
+    "compacted_bytes": 116940800,
+    "verify_compact": {
+      "exit": 0,
+      "elapsed_ns": 552015279,
+      "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"probe_occurrences\":25000,\"verified_samples_ns\":[433385,363208,348005,358079,349589,354160,354532,338215,342961,347191,345666,342929,355902,339314,343298,351975,339021,342960,349233,340279,352283,338816,340326,358490,342851,342684,348014,338490,337732,347255]}\n{\"table\":\"ad-rare\",\"depth\":4,\"branch\":311,\"leaf\":24757,\"overflow\":0,\"entries\":1504622}\n{\"table\":\"ad-hot\",\"depth\":2,\"branch\":1,\"leaf\":37,\"overflow\":0,\"entries\":2818}\n{\"table\":\"ad-base\",\"depth\":3,\"branch\":18,\"leaf\":1146,\"overflow\":0,\"entries\":64073}\n{\"table\":\"ad-delta\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":1}\n",
+      "stderr": ""
+    }
+  },
+  {
+    "pair": 2,
+    "version": "0.9.37",
+    "page": 0,
+    "layout": "adaptive",
+    "build": {
+      "exit": 0,
+      "elapsed_ns": 488643114,
+      "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"adaptive_build_ns\":479803908,\"commit_ns\":47408342}\n",
+      "stderr": ""
+    },
+    "verify": {
+      "exit": 0,
+      "elapsed_ns": 468173187,
+      "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"probe_occurrences\":25000,\"verified_samples_ns\":[411418,335892,346956,340211,362292,352011,342508,342935,352407,345749,342096,347793,333632,346538,333726,342605,353673,342596,346693,351552,342233,346894,349145,333483,336752,342233,333657,344148,351027,334090]}\n{\"table\":\"ad-rare\",\"depth\":4,\"branch\":311,\"leaf\":24757,\"overflow\":0,\"entries\":1504622}\n{\"table\":\"ad-hot\",\"depth\":2,\"branch\":1,\"leaf\":37,\"overflow\":0,\"entries\":2818}\n{\"table\":\"ad-base\",\"depth\":3,\"branch\":18,\"leaf\":1146,\"overflow\":0,\"entries\":64073}\n{\"table\":\"ad-delta\",\"depth\":0,\"branch\":0,\"leaf\":0,\"overflow\":0,\"entries\":0}\n",
+      "stderr": ""
+    },
+    "original_bytes": 116936704,
+    "edit": {
+      "exit": 0,
+      "elapsed_ns": 1375146766,
+      "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"edit_ns\":61748,\"commit_ns\":903,\"add\":0,\"commit\":0,\"postings\":1}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"edit_ns\":485575,\"commit_ns\":458386,\"add\":0,\"commit\":1,\"postings\":1}\n{\"verified_occurrences\":1673721,\"position_groups\":1458017,\"deleted_id\":1}\n{\"edit_ns\":494143,\"commit_ns\":467277,\"add\":1,\"commit\":1,\"postings\":1}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"edit_ns\":512015,\"commit_ns\":485011,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":110247,\"commit_ns\":88828,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":113923,\"commit_ns\":84560,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":118705,\"commit_ns\":102307,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91914,\"commit_ns\":80664,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91501,\"commit_ns\":80459,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":108376,\"commit_ns\":97371,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":93659,\"commit_ns\":82856,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89777,\"commit_ns\":78923,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":107427,\"commit_ns\":96594,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90605,\"commit_ns\":79814,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":99185,\"commit_ns\":88704,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":106993,\"commit_ns\":96162,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":101954,\"commit_ns\":91306,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89439,\"commit_ns\":78639,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":105165,\"commit_ns\":94498,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90156,\"commit_ns\":79348,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90362,\"commit_ns\":79608,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":104833,\"commit_ns\":94064,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":92832,\"commit_ns\":82156,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":102650,\"commit_ns\":85823,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":118350,\"commit_ns\":107298,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":81311,\"commit_ns\":69822,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":102974,\"commit_ns\":83908,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":104862,\"commit_ns\":94104,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":92217,\"commit_ns\":81564,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91343,\"commit_ns\":80630,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":105292,\"commit_ns\":94509,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89704,\"commit_ns\":78991,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":98460,\"commit_ns\":87913,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":126134,\"commit_ns\":115503,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":97596,\"commit_ns\":87123,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91364,\"commit_ns\":80209,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":104649,\"commit_ns\":93913,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":80058,\"commit_ns\":65737,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":108928,\"commit_ns\":82354,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":104733,\"commit_ns\":93929,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":92460,\"commit_ns\":81839,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89048,\"commit_ns\":78391,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":105663,\"commit_ns\":94969,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89944,\"commit_ns\":79078,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":111363,\"commit_ns\":100678,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":107295,\"commit_ns\":96117,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91828,\"commit_ns\":81188,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89291,\"commit_ns\":78652,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":105521,\"commit_ns\":94810,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90312,\"commit_ns\":79624,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89953,\"commit_ns\":79322,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":108829,\"commit_ns\":98132,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":92186,\"commit_ns\":81492,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":88723,\"commit_ns\":78108,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":109958,\"commit_ns\":99378,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":93532,\"commit_ns\":79898,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90178,\"commit_ns\":79658,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":105575,\"commit_ns\":94808,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":93210,\"commit_ns\":82601,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":88787,\"commit_ns\":78245,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":106191,\"commit_ns\":95411,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90514,\"commit_ns\":79863,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":94406,\"commit_ns\":83807,\"add\":1,\"commit\":1,\"postings\":1}\n",
+      "stderr": ""
+    },
+    "verify_restored": {
+      "exit": 0,
+      "elapsed_ns": 464515835,
+      "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"probe_occurrences\":25000,\"verified_samples_ns\":[422423,369761,351043,363119,345352,343295,364314,351165,358948,363234,352456,350970,356898,342474,350573,347301,342694,363122,347719,341089,352887,345643,341317,350554,346580,341488,354984,345705,349794,355856]}\n{\"table\":\"ad-rare\",\"depth\":4,\"branch\":311,\"leaf\":24757,\"overflow\":0,\"entries\":1504622}\n{\"table\":\"ad-hot\",\"depth\":2,\"branch\":1,\"leaf\":37,\"overflow\":0,\"entries\":2818}\n{\"table\":\"ad-base\",\"depth\":3,\"branch\":18,\"leaf\":1146,\"overflow\":0,\"entries\":64073}\n{\"table\":\"ad-delta\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":1}\n",
+      "stderr": ""
+    },
+    "postedit_bytes": 117043200,
+    "compact": {
+      "exit": 0,
+      "elapsed_ns": 27778889,
+      "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n",
+      "stderr": ""
+    },
+    "compacted_bytes": 116940800,
+    "verify_compact": {
+      "exit": 0,
+      "elapsed_ns": 559746652,
+      "stdout": "{\"version\":\"0.9.37\",\"os_page\":4096,\"db_page\":4096,\"max_key\":511,\"pointer_bytes\":8}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"probe_occurrences\":25000,\"verified_samples_ns\":[451384,348007,354632,361012,352258,363269,359055,353966,359220,345317,345202,354484,344913,350471,362507,345520,344851,354441,345023,354168,345093,344878,354059,348972,345191,370069,349005,344501,354106,344755]}\n{\"table\":\"ad-rare\",\"depth\":4,\"branch\":311,\"leaf\":24757,\"overflow\":0,\"entries\":1504622}\n{\"table\":\"ad-hot\",\"depth\":2,\"branch\":1,\"leaf\":37,\"overflow\":0,\"entries\":2818}\n{\"table\":\"ad-base\",\"depth\":3,\"branch\":18,\"leaf\":1146,\"overflow\":0,\"entries\":64073}\n{\"table\":\"ad-delta\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":1}\n",
+      "stderr": ""
+    }
+  },
+  {
+    "pair": 2,
+    "version": "1.0.3",
+    "page": 4096,
+    "layout": "adaptive",
+    "build": {
+      "exit": 0,
+      "elapsed_ns": 465428187,
+      "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"adaptive_build_ns\":456519803,\"commit_ns\":47858917}\n",
+      "stderr": ""
+    },
+    "verify": {
+      "exit": 0,
+      "elapsed_ns": 461894203,
+      "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"probe_occurrences\":25000,\"verified_samples_ns\":[406877,353561,336689,342410,351420,337713,336965,347574,336816,344676,338783,335294,344652,337760,334475,360663,346727,343961,352823,344710,345079,343705,337957,334869,343417,339429,346071,349518,339430,346509]}\n{\"table\":\"ad-rare\",\"depth\":4,\"branch\":312,\"leaf\":24808,\"overflow\":0,\"entries\":1504622}\n{\"table\":\"ad-hot\",\"depth\":2,\"branch\":1,\"leaf\":37,\"overflow\":0,\"entries\":2818}\n{\"table\":\"ad-base\",\"depth\":3,\"branch\":18,\"leaf\":1148,\"overflow\":0,\"entries\":64073}\n{\"table\":\"ad-delta\",\"depth\":0,\"branch\":0,\"leaf\":0,\"overflow\":0,\"entries\":0}\n",
+      "stderr": ""
+    },
+    "original_bytes": 117186560,
+    "edit": {
+      "exit": 0,
+      "elapsed_ns": 1357468346,
+      "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"edit_ns\":56776,\"commit_ns\":837,\"add\":0,\"commit\":0,\"postings\":1}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"edit_ns\":544813,\"commit_ns\":511694,\"add\":0,\"commit\":1,\"postings\":1}\n{\"verified_occurrences\":1673721,\"position_groups\":1458017,\"deleted_id\":1}\n{\"edit_ns\":492825,\"commit_ns\":464547,\"add\":1,\"commit\":1,\"postings\":1}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"edit_ns\":621485,\"commit_ns\":590823,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":125327,\"commit_ns\":103306,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":97622,\"commit_ns\":84746,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":108887,\"commit_ns\":97132,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91907,\"commit_ns\":80388,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91264,\"commit_ns\":80017,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":111690,\"commit_ns\":100386,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90497,\"commit_ns\":79364,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90884,\"commit_ns\":79715,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":105367,\"commit_ns\":94292,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90615,\"commit_ns\":79600,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":97707,\"commit_ns\":86736,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":102585,\"commit_ns\":91284,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91046,\"commit_ns\":80134,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89853,\"commit_ns\":78746,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":102066,\"commit_ns\":90941,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90667,\"commit_ns\":79675,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":94554,\"commit_ns\":83540,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":104264,\"commit_ns\":93152,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90174,\"commit_ns\":79283,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90363,\"commit_ns\":79302,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":115577,\"commit_ns\":104470,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91136,\"commit_ns\":80042,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91345,\"commit_ns\":80233,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":103206,\"commit_ns\":92060,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90754,\"commit_ns\":79754,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90173,\"commit_ns\":79066,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":109519,\"commit_ns\":98509,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90244,\"commit_ns\":79374,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90243,\"commit_ns\":79324,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":112926,\"commit_ns\":101855,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":94833,\"commit_ns\":83675,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":77522,\"commit_ns\":66113,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":118979,\"commit_ns\":91823,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91252,\"commit_ns\":80268,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90659,\"commit_ns\":79671,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":101831,\"commit_ns\":90862,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":92908,\"commit_ns\":81991,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":95521,\"commit_ns\":84473,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":101961,\"commit_ns\":91089,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91588,\"commit_ns\":80584,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":99412,\"commit_ns\":88303,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":107282,\"commit_ns\":96031,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91013,\"commit_ns\":80093,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90491,\"commit_ns\":79518,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":103904,\"commit_ns\":93000,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90596,\"commit_ns\":79587,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89640,\"commit_ns\":78599,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":107769,\"commit_ns\":96655,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":92990,\"commit_ns\":79255,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":93661,\"commit_ns\":82727,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":110032,\"commit_ns\":99001,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":96619,\"commit_ns\":82290,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":91357,\"commit_ns\":80439,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":103961,\"commit_ns\":92916,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":90093,\"commit_ns\":79233,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89267,\"commit_ns\":78294,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":103267,\"commit_ns\":92373,\"add\":1,\"commit\":1,\"postings\":1}\n{\"edit_ns\":89371,\"commit_ns\":78391,\"add\":0,\"commit\":1,\"postings\":1}\n{\"edit_ns\":94646,\"commit_ns\":83845,\"add\":1,\"commit\":1,\"postings\":1}\n",
+      "stderr": ""
+    },
+    "verify_restored": {
+      "exit": 0,
+      "elapsed_ns": 464004779,
+      "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"probe_occurrences\":25000,\"verified_samples_ns\":[406813,343586,348814,336201,345429,336306,335916,347993,336676,336465,358148,338597,335995,353769,347481,344817,350536,338356,337003,346825,338275,344615,359761,336441,345648,341097,337145,347488,335538,336838]}\n{\"table\":\"ad-rare\",\"depth\":4,\"branch\":312,\"leaf\":24808,\"overflow\":0,\"entries\":1504622}\n{\"table\":\"ad-hot\",\"depth\":2,\"branch\":1,\"leaf\":37,\"overflow\":0,\"entries\":2818}\n{\"table\":\"ad-base\",\"depth\":3,\"branch\":18,\"leaf\":1148,\"overflow\":0,\"entries\":64073}\n{\"table\":\"ad-delta\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":1}\n",
+      "stderr": ""
+    },
+    "postedit_bytes": 117284864,
+    "compact": {
+      "exit": 0,
+      "elapsed_ns": 26628420,
+      "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n",
+      "stderr": ""
+    },
+    "compacted_bytes": 117190656,
+    "verify_compact": {
+      "exit": 0,
+      "elapsed_ns": 541718219,
+      "stdout": "{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"verified_occurrences\":1673722,\"position_groups\":1458017,\"deleted_id\":0}\n{\"probe_occurrences\":25000,\"verified_samples_ns\":[409799,336401,353735,336221,345177,354087,345088,354349,344148,346826,354328,335636,335290,344716,336186,336381,359151,345678,344524,355073,344321,344355,344816,336501,336996,344091,335881,354913,340485,336078]}\n{\"table\":\"ad-rare\",\"depth\":4,\"branch\":312,\"leaf\":24808,\"overflow\":0,\"entries\":1504622}\n{\"table\":\"ad-hot\",\"depth\":2,\"branch\":1,\"leaf\":37,\"overflow\":0,\"entries\":2818}\n{\"table\":\"ad-base\",\"depth\":3,\"branch\":18,\"leaf\":1148,\"overflow\":0,\"entries\":64073}\n{\"table\":\"ad-delta\",\"depth\":1,\"branch\":0,\"leaf\":1,\"overflow\":0,\"entries\":1}\n",
+      "stderr": ""
+    }
+  }
+]

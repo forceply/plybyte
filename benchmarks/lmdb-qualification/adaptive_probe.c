@@ -142,11 +142,13 @@ static void groups(MDB_txn*t,A*a,const char*root,Group f,void*context){
  clear(&h);fclose(fp);
 }
 static void init_cb(MDB_txn*t,A*a,unsigned char*k,Hits*h,void*ctx){(void)ctx;initial_group(t,a,k,h);}
-typedef struct{uint64_t deleted;size_t count,groups;} Check;
+typedef struct{uint64_t deleted;size_t count,groups,rare,hot;} Check;
 static void check_cb(MDB_txn*t,A*a,unsigned char*k,Hits*h,void*ctx){
  Check*c=ctx;Hits actual={0};lookup(t,a,k,&actual);size_t n=0;
  for(size_t i=0;i<h->n;i++){unsigned char*x=h->a+i*WIDTH;if(c->deleted&&be64(x)==c->deleted)continue;REQUIRE(n<actual.n&&!memcmp(x,actual.a+n*WIDTH,WIDTH));n++;}
- REQUIRE(n==actual.n);c->count+=n;c->groups++;clear(&actual);
+ REQUIRE(n==actual.n);c->count+=n;c->groups++;
+ if(h->n<=RARE_MAX)c->rare+=n;else c->hot++;
+ clear(&actual);
 }
 static void verify_game_table(MDB_txn*t,MDB_dbi d,const char*root,const char*name,uint64_t deleted,int var_table){
  FILE*f=input(root,name);Row r;MDB_cursor*c;TRY(mdb_cursor_open(t,d,&c));MDB_val k,v;size_t count=0;
@@ -159,11 +161,17 @@ static void verify_game_table(MDB_txn*t,MDB_dbi d,const char*root,const char*nam
  mdb_cursor_close(c);fclose(f);
 }
 static void verify_a(MDB_txn*t,A*a,const char*root,uint64_t deleted){
- Check c={deleted,0,0};groups(t,a,root,check_cb,&c);
+ Check c={deleted,0,0,0,0};groups(t,a,root,check_cb,&c);
  // All keys in these tables must originate from the fixture. The only edits
  // are removal/reinsertion of those same occurrences. Check orphan keys
  // by scanning rare + hot against the expected position count.
- MDB_stat st1,st2;TRY(mdb_stat(t,a->rare,&st1));TRY(mdb_stat(t,a->hot,&st2));
+ MDB_stat st1,st2;TRY(mdb_stat(t,a->rare,&st1));TRY(mdb_stat(t,a->hot,&st2));REQUIRE(st1.ms_entries==c.rare&&st2.ms_entries==c.hot);
+ MDB_dbi segments[]={a->base,a->delta};
+ for(int i=0;i<2;i++){
+  MDB_cursor*cursor;TRY(mdb_cursor_open(t,segments[i],&cursor));MDB_val k,v;int rc=mdb_cursor_get(cursor,&k,&v,MDB_FIRST);
+  while(rc==0){REQUIRE(k.mv_size==48);MDB_val marker;REQUIRE(get(t,a->hot,val(k.mv_data,40),&marker));rc=mdb_cursor_get(cursor,&k,&v,MDB_NEXT_NODUP);}
+  REQUIRE(rc==MDB_NOTFOUND);mdb_cursor_close(cursor);
+ }
  verify_game_table(t,a->headers,root,"headers",deleted,0);verify_game_table(t,a->moves,root,"moves",deleted,0);
  verify_game_table(t,a->ann,root,"annotations",deleted,0);verify_game_table(t,a->all,root,"all",deleted,1);
  printf("{\"verified_occurrences\":%zu,\"position_groups\":%zu,\"deleted_id\":%llu}\n",c.count,c.groups,(unsigned long long)deleted);
@@ -183,7 +191,9 @@ static void edit_a(MDB_env*e,const char*root,int add,int commit){
  FILE*f=input(root,"delete-hits");Row r;size_t n=0;
  while(next(f,&r)){REQUIRE(r.k.mv_size==40&&r.v.mv_size==16);update(t,&a,r.k.mv_data,r.v.mv_data,add);n++;release(&r);}fclose(f);
  f=input(root,"delete-all");while(next(f,&r)){if(add)put(t,a.all,r.k,r.v,MDB_NOOVERWRITE);else TRY(mdb_del(t,a.all,&r.k,NULL));release(&r);}fclose(f);
- uint64_t pre=now_ns();if(commit)TRY(mdb_txn_commit(t));else mdb_txn_abort(t);
+ uint64_t pre=now_ns();if(commit==2){puts("READY");fflush(stdout);REQUIRE(getchar()!=EOF);mdb_txn_abort(t);}
+ else if(commit){TRY(mdb_txn_commit(t));if(commit==3){puts("READY");fflush(stdout);REQUIRE(getchar()!=EOF);}}
+ else mdb_txn_abort(t);
  uint64_t end=now_ns();printf("{\"edit_ns\":%llu,\"commit_ns\":%llu,\"add\":%d,\"commit\":%d,\"postings\":%zu}\n",(unsigned long long)(end-start),(unsigned long long)(end-pre),add,commit,n);
 }
 static void query_a(MDB_txn*t,A*a,const char*root){
@@ -198,20 +208,35 @@ static void query_a(MDB_txn*t,A*a,const char*root){
   }puts("]}");release(&r);
  }fclose(f);
 }
+static void transitions(MDB_env*e){
+ MDB_txn*t;A a;TRY(mdb_txn_begin(e,NULL,0,&t));open_a(t,&a,0);
+ unsigned char pos[40],hit[16]={0};memset(pos,255,40);MDB_val v;
+ REQUIRE(!get(t,a.hot,val(pos,40),&v)&&!get(t,a.rare,val(pos,40),&v));
+ for(uint64_t id=1;id<=64;id++){bewrite(hit,id,8);update(t,&a,pos,hit,1);}
+ REQUIRE(get(t,a.hot,val(pos,40),&v));Hits h={0};lookup(t,&a,pos,&h);REQUIRE(h.n==64);clear(&h);
+ for(uint64_t id=1;id<=40;id++){bewrite(hit,id,8);update(t,&a,pos,hit,0);}
+ lookup(t,&a,pos,&h);REQUIRE(h.n==24&&be64(h.a)==41);clear(&h);
+ mdb_txn_abort(t);puts("{\"promotion_and_delta_merge_rollback\":true}");
+}
 static void stats_a(MDB_txn*t,A*a){stats(t,a->rare,"ad-rare");stats(t,a->hot,"ad-hot");stats(t,a->base,"ad-base");stats(t,a->delta,"ad-delta");}
 int main(int argc,char**argv){
  REQUIRE(argc>=4);setvbuf(stdout,NULL,_IONBF,0);
  const char*mode=argv[1],*path=argv[2],*root=argv[3];
- int create=!strcmp(mode,"build");int ro=!strcmp(mode,"verify")||!strcmp(mode,"compact");
+ int create=!strcmp(mode,"build");int ro=!strcmp(mode,"verify")||!strcmp(mode,"verify-deleted")||!strcmp(mode,"compact");
  MDB_env*e=open_env(path,ro,create,argc>4?atoi(argv[4]):0);
  if(create){build_a(e,root);}
  else if(!strcmp(mode,"edit")){
-  uint64_t id=first_id(root);MDB_txn*t;A a;
+  uint64_t id=first_id(root);MDB_txn*t;A a;transitions(e);
   edit_a(e,root,0,0);TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));open_a(t,&a,0);verify_a(t,&a,root,0);mdb_txn_abort(t);
   edit_a(e,root,0,1);TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));open_a(t,&a,0);verify_a(t,&a,root,id);mdb_txn_abort(t);
   edit_a(e,root,1,1);TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));open_a(t,&a,0);verify_a(t,&a,root,0);mdb_txn_abort(t);
   for(int i=0;i<30;i++){edit_a(e,root,0,1);edit_a(e,root,1,1);}
- }else if(!strcmp(mode,"verify")){
+ }else if(!strcmp(mode,"hold-before")){edit_a(e,root,0,2);}
+ else if(!strcmp(mode,"hold-after")){edit_a(e,root,0,3);}
+ else if(!strcmp(mode,"verify-deleted")){
+  MDB_txn*t;A a;TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));open_a(t,&a,0);verify_a(t,&a,root,first_id(root));mdb_txn_abort(t);
+ }
+ else if(!strcmp(mode,"verify")){
   MDB_txn*t;A a;TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));open_a(t,&a,0);verify_a(t,&a,root,0);query_a(t,&a,root);stats_a(t,&a);mdb_txn_abort(t);
  }else if(!strcmp(mode,"compact")){REQUIRE(argc==6);TRY(mdb_env_copy2(e,argv[5],MDB_CP_COMPACT));}
  else REQUIRE(0);
