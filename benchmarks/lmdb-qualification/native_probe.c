@@ -98,7 +98,7 @@ static void verify(MDB_env*e,const char*root,int patched){
   FILE*f=input(root,s.name);MDB_cursor*c;TRY(mdb_cursor_open(t,d,&c));MDB_val k,v;Row r;int rc;uint64_t count=0;
   while(next(f,&r)){
    if(patched&&count==0&&(!strcmp(s.name,"mono")||!strcmp(s.name,"headers")||!strcmp(s.name,"moves")||!strcmp(s.name,"annotations"))){
-    char name[64];snprintf(name,sizeof name,"patch-%s",s.name);FILE*pf=input(root,name);Row p;REQUIRE(next(pf,&p));REQUIRE(eq(p.k,r.k));release(&r);r=p;fclose(pf);
+    char name[64];snprintf(name,sizeof name,"%s%s",patched==2?"patch-header-":patched==3?"patch-annotation-":"patch-",s.name);FILE*pf=input(root,name);Row p;REQUIRE(next(pf,&p));REQUIRE(eq(p.k,r.k));release(&r);r=p;fclose(pf);
    }
    rc=mdb_cursor_get(c,&k,&v,count?MDB_NEXT:MDB_FIRST);TRY(rc);
    REQUIRE(eq(k,r.k)&&eq(v,r.v));count++;release(&r);
@@ -142,17 +142,24 @@ static void probes(MDB_env*e,const char*root){
   release(&p);
  }fclose(f);mdb_txn_abort(t);
 }
-static void patch(MDB_env*e,const char*root,int repeat){
- for(int i=0;i<repeat;i++){
-  uint64_t start=now_ns();MDB_txn*t;TRY(mdb_txn_begin(e,NULL,0,&t));int patched=(i%2==0);
-  for(int j=0;j<nt-2;j++){Table s=tables[j];MDB_dbi d;TRY(mdb_dbi_open(t,s.name,0,&d));char name[64];snprintf(name,sizeof name,"%s%s",patched?"patch-":"",s.name);
+static void patch_kind(MDB_env*e,const char*root,int repeat,const char*kind){
+ const char*prefix=!strcmp(kind,"header")?"patch-header-":!strcmp(kind,"annotation")?"patch-annotation-":"patch-";
+ for(int i=0;i<(repeat<0?-repeat:repeat);i++){
+  uint64_t start=now_ns();MDB_txn*t;TRY(mdb_txn_begin(e,NULL,0,&t));int patched=(repeat<0?0:i%2==0);unsigned writes=0;
+  for(int j=0;j<nt-2;j++){
+   Table s=tables[j];
+   if(!strcmp(kind,"header")&&strcmp(s.name,"mono")&&strcmp(s.name,"headers"))continue;
+   if(!strcmp(kind,"annotation")&&strcmp(s.name,"mono")&&strcmp(s.name,"annotations"))continue;
+   MDB_dbi d;TRY(mdb_dbi_open(t,s.name,0,&d));char name[64];snprintf(name,sizeof name,"%s%s",patched?prefix:"",s.name);
    FILE*f=input(root,name);Row r;REQUIRE(next(f,&r));fclose(f);
-   MDB_val prior;TRY(mdb_get(t,d,&r.k,&prior));if(!eq(prior,r.v))TRY(mdb_put(t,d,&r.k,&r.v,0));release(&r);
+   MDB_val prior;TRY(mdb_get(t,d,&r.k,&prior));if(!eq(prior,r.v)){TRY(mdb_put(t,d,&r.k,&r.v,0));writes++;}release(&r);
   }
+  if(strcmp(kind,"both"))REQUIRE(writes==1);
   uint64_t pre=now_ns();TRY(mdb_txn_commit(t));uint64_t end=now_ns();
-  printf("{\"patch_ns\":%llu,\"commit_ns\":%llu}\n",(unsigned long long)(end-start),(unsigned long long)(end-pre));
+  printf("{\"patch_ns\":%llu,\"commit_ns\":%llu,\"kind\":\"%s\",\"changed_records\":%u,\"posting_writes\":0}\n",(unsigned long long)(end-start),(unsigned long long)(end-pre),kind,writes);
  }
 }
+static void patch(MDB_env*e,const char*root,int repeat){patch_kind(e,root,repeat,"both");}
 int main(int argc,char**argv){
  setvbuf(stdout,NULL,_IONBF,0);
  REQUIRE(argc>=5);const char* mode=argv[1],*db=argv[2],*root=argv[3];choose(argv[4]);
@@ -160,11 +167,14 @@ int main(int argc,char**argv){
  int creating=!strcmp(mode,"build")||!strcmp(mode,"header-build");
  int header_only=!strcmp(mode,"header-build")||!strcmp(mode,"header-read");
  if(header_only){nt=1;tables[0].name="headers";tables[0].flags=0;}
- int ro=!strcmp(mode,"verify")||!strcmp(mode,"verify-patched")||!strcmp(mode,"compact")||!strcmp(mode,"header-read")||!strcmp(mode,"hold");
+ int ro=!strcmp(mode,"verify")||!strcmp(mode,"verify-patched")||!strcmp(mode,"verify-header")||!strcmp(mode,"verify-annotation")||!strcmp(mode,"compact")||!strcmp(mode,"header-read")||!strcmp(mode,"hold");
  MDB_env*e=open_env(db,ro,creating,page);
  if(creating)build(e,root,argc>6?atoi(argv[6]):0);
  else if(!strcmp(mode,"verify")||!strcmp(mode,"verify-patched")||!strcmp(mode,"header-read")){verify(e,root,!strcmp(mode,"verify-patched"));if(!header_only)probes(e,root);}
  else if(!strcmp(mode,"patch"))patch(e,root,argc>6?atoi(argv[6]):1);
+ else if(!strcmp(mode,"patch-header")||!strcmp(mode,"patch-annotation"))patch_kind(e,root,argc>6?atoi(argv[6]):1,!strcmp(mode,"patch-header")?"header":"annotation");
+ else if(!strcmp(mode,"reset-header")||!strcmp(mode,"reset-annotation"))patch_kind(e,root,-1,!strcmp(mode,"reset-header")?"header":"annotation");
+ else if(!strcmp(mode,"verify-header")||!strcmp(mode,"verify-annotation")){verify(e,root,!strcmp(mode,"verify-header")?2:3);probes(e,root);}
  else if(!strcmp(mode,"compact")){REQUIRE(argc==7);TRY(mdb_env_copy2(e,argv[6],MDB_CP_COMPACT));}
  else if(!strcmp(mode,"hold")){
   MDB_txn*t;MDB_dbi d;TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));TRY(mdb_dbi_open(t,"headers",0,&d));

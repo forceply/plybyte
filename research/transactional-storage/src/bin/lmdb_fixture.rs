@@ -279,6 +279,38 @@ fn main() -> R<()> {
         rec(&mut w, &id, &v)?;
         w.flush()?;
     }
+    // Independent single-field edits, preserving every other partition.
+    let original = parts(&games[0])?;
+    for kind in ["header", "annotation"] {
+        let mut edited = games[0].clone();
+        if kind == "header" {
+            edited.header.white.name = Some("Header-only Å Ω".into());
+        } else {
+            edited
+                .line
+                .initial_comments
+                .push("Annotation-only update".into());
+        }
+        let (f, h, m, a) = parts(&edited)?;
+        assert_eq!(m, original.2);
+        if kind == "header" {
+            assert_ne!(h, original.1);
+            assert_eq!(a, original.3);
+        } else {
+            assert_eq!(h, original.1);
+            assert_ne!(a, original.3);
+        }
+        for (n, v) in [
+            ("mono", f),
+            ("headers", h),
+            ("moves", m),
+            ("annotations", a),
+        ] {
+            let mut w = writer(p, &format!("patch-{kind}-{n}"))?;
+            rec(&mut w, &id, &v)?;
+            w.flush()?;
+        }
+    }
     for w in [
         &mut mono,
         &mut headers,

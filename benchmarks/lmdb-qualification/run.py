@@ -124,6 +124,15 @@ def screen(binaries,fixture,out):
             if row["build"]["exit"]==0:
                 row["verify"]=call(b,"verify",p,fixture,layout,timeout=900)
                 row["original_bytes"]=p.stat().st_size
+                if layout in ("mono-flat","split-flat","split-dup") and append and page in (0,4096):
+                    for kind in ("header","annotation"):
+                        row["edit_"+kind]=call(b,"patch-"+kind,p,fixture,layout,0,31)
+                        row["verify_"+kind]=call(b,"verify-"+kind,p,fixture,layout,timeout=900)
+                        # Two more toggles would preserve the edit, so return
+                        # to original by starting from patched with a 1-step reset.
+                        # The second operation in a two-step run restores original.
+                        call(b,"reset-"+kind,p,fixture,layout,0,1)
+                        call(b,"verify",p,fixture,layout,timeout=900)
                 row["edit"]=call(b,"patch",p,fixture,layout,0,31)
                 row["verify_patched"]=call(b,"verify-patched",p,fixture,layout,timeout=900)
                 row["postedit_bytes"]=p.stat().st_size

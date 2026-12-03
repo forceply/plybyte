@@ -36,7 +36,7 @@ jobs:
           { git rev-parse HEAD; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
           cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example canonical_prepare
           cargo +1.88.0 build --release --locked -p plybyte-conformance --example oracle_stream
-          cargo +1.97.1 build --release --locked --manifest-path research/transactional-storage/Cargo.toml --no-default-features --features sqlite,lmdb,integration-lab --bin integrated_read
+          cargo +1.97.1 build --release --locked --manifest-path research/transactional-storage/Cargo.toml --no-default-features --features sqlite,lmdb,redb-engine,integration-lab --bin integrated_read
           cp research/transactional-storage/target/release/integrated_read "$RUNNER_TEMP/bundled-integrated"
           "$RUNNER_TEMP/bundled-integrated" native-version | tee evidence/bundled-version.txt
       - name: Rebuild identical source against official 1.0.3
@@ -47,7 +47,7 @@ jobs:
           python3 benchmarks/lmdb-qualification/prepare_integrated.py "$RUNNER_TEMP/official-tree" "$RUNNER_TEMP/official-sys"
           manifest="$RUNNER_TEMP/official-tree/research/transactional-storage/Cargo.toml"
           cargo +1.97.1 update --manifest-path "$manifest" --workspace
-          cargo +1.97.1 build --release --locked --manifest-path "$manifest" --no-default-features --features sqlite,lmdb,integration-lab --bin integrated_read
+          cargo +1.97.1 build --release --locked --manifest-path "$manifest" --no-default-features --features sqlite,lmdb,redb-engine,integration-lab --bin integrated_read
           cp "$RUNNER_TEMP/official-tree/research/transactional-storage/target/release/integrated_read" "$RUNNER_TEMP/official-integrated"
           cp "$RUNNER_TEMP/official-tree/research/transactional-storage/Cargo.lock" evidence/official-Cargo.lock
           test "$("$RUNNER_TEMP/official-integrated" native-version)" = 1.0.3
