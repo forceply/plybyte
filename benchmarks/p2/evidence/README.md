@@ -150,3 +150,11 @@ on identical sealed storage. New CI still required.
   passed CBH and 2CBH identical full canonical/tree digests;
   see annotated-smoke/. P0's independent persistent index CI
   47205034523 passed both tiers. P2 uses that evidence by reference.
+
+- 47205830646 scale metadata rerun passed all 8 queries; scale-metadata/.
+- 47207089443 native rich annotation passed both formats; annotated-rich/.
+- 47207094868 ten-million repeated record capacity passed; repeated-10m/.
+- 47207100599 direct CBVault random mainline read passed; cbvault-smoke/.
+- 47207031688 and 47208057613 integration build failed because prepare.py
+  appended dependencies after a new example table; corrected and
+  cargo metadata checked. No new compaction/SQLite typed result yet.

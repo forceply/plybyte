@@ -143,3 +143,51 @@ These are P0's fixed-storage index-axis measurements, not P2's
 storage-axis results or an overall architecture speedup. P0 owns
 persistent combined selection; avoid duplicate builds or conflating
 the two studies.
+
+## Completed scale, native annotations, capacity and CBVault comparison
+
+Run 47205830646 corrected scale metadata passed every query with exact
+count and page digest. Same 3,410,497 canonical games: SQLite indexed
+metadata 789,291,008 bytes, Arrow 333,737,714, Vortex 33,577,188 (4.25%
+of SQLite). SQLite/Vortex medians in ms: all first 39.02/138.86,
+medium 148.31/88.87, complex 135.01/6.66, player-site 2.19/9.70,
+combined prefix/substring 1489.91/33.08. This is a Python sidecar
+screen, not a native backend. No blanket Vortex superiority.
+New bounded top-k implementations retain O(offset+limit+chunk)
+projected numeric rows, avoid materializing the whole oracle result,
+and strengthen SQLite prefix range indexing and count(*) for an
+unfiltered count. Same exact unknown-last and ID tie-break order.
+These are unqualified until the new tests and CI pass.
+
+Run 47207089443 native annotation rich: both CBH and 2CBH 100k
+records, 6,717,385 mainline / 17,353,987 all plies, 675,476 comments,
+1,673,910 NAGs; full canonical digest
+0e0f4a6bb591414f9cb42375b08ee384d96ee313f6812f068d9128a0b9578625
+and tree digest
+ec53864f1c8fc6421a6a02cd4c8593fad8eed048a2a1a2243eac9fb0d1e9b4db
+identical across both. Packed physical ~1.25 GB because the JSON
+annotation sidecar is not compact; no claim of optimal rich storage.
+
+Run 47207094868 repeated-10M capacity passed: 100,000 source games
+replayed 100 times, fresh monotonic IDs; 10,000,000 records,
+671,738,500 plies, full SHA-256
+092b269f58fda1ef03383a64852562ebd2d6c3d437e7b2d5e7c58ea66113235b.
+5,054,197,029 bytes; max RSS 5,740 KiB for stress process;
+seal 270.88s, verify 180.91s, stream digest 100.05s; median random
+6.49 us, p95 7.30 us; broad exact sorted page 12.31s (unindexed).
+This is capacity and bounded streaming verification, not ten
+million distinct historical games or a realistic compression ranking.
+
+Run 47207100599 direct CBVault 0.3.0 random read on same 25k
+native corpus: 3.2975 us median vs packed 2.6155 us (1.26x),
+p95 7.181 vs 3.251 us (2.21x), full source and timed result digests
+passed. Both return owned names, Board96 and moves2; no annotation,
+metadata-index or indexed position-search benchmark.
+
+The full native SQL/compaction CI failed to compile due to TOML
+dependency placement, not engine results. Fixed, new CI pending.
+P2 recommends LMDB unindexed game storage with separately optimized
+position and metadata projections for continued integration, not
+production adoption. Vortex is promising for cold metadata, but
+native Rust integration and all-query footprint/latency qualification
+remain necessary. P0 controls full combined selection.

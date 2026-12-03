@@ -1,0 +1,49 @@
+name: P2 external OCGDB exchange
+on:
+  push:
+    branches: ['research/immutable-reference-storage']
+    paths:
+      - 'benchmarks/p2/competitors/**'
+      - 'crates/plybyte-sealed-experiment/examples/competitor_pgn.rs'
+      - '.github/workflows/p2-external.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ocgdb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Fetch independently pinned OCGDB release
+        run: |
+          mkdir -p results "$RUNNER_TEMP/ocgdb"
+          curl --fail --location --retry 3 --max-time 120 https://github.com/nguyenpham/ocgdb/releases/download/Version2.0/ocgdb-2.0.0-linux-x64.zip -o "$RUNNER_TEMP/ocgdb.zip"
+          echo "427cc99351b358644d8cd1bfae77a5f26bb6913a8eb26503fbb0d5fa37d12bc6  $RUNNER_TEMP/ocgdb.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/ocgdb.zip" -d "$RUNNER_TEMP/ocgdb"
+          exe=$(find "$RUNNER_TEMP/ocgdb" -type f -name ocgdb -print -quit)
+          test -n "$exe"
+          chmod +x "$exe"
+          "$exe" -version > results/ocgdb-version.txt
+          echo "OCGDB=$exe" >> "$GITHUB_ENV"
+      - name: Prepare verified public source
+        run: |
+          cargo +1.88.0 build --release --locked --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --features native-corpus --example native_seal --example competitor_pgn
+          python3 scripts/verify-corpus.py smoke "$RUNNER_TEMP/p2-corpus"
+          cp "$RUNNER_TEMP/p2-corpus/verified.json" results/member-hashes.json
+          read -r stem games plies sha < <(python3 -c 'import json; m=json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"]["smoke"];print(m["stem"],m["games"],m["mainline_plies"],m["sha256"])')
+          bin=crates/plybyte-sealed-experiment/target/release/examples
+          "$bin/native_seal" "$RUNNER_TEMP/p2-corpus/native/$stem.2cbh" "$RUNNER_TEMP/p2-packed" "$games" "$plies" "$sha" > results/generation.json
+          { git rev-parse HEAD; rustc +1.88.0 -vV; lscpu; sha256sum "$OCGDB"; } > results/environment.txt
+      - name: Paired actual import and export with exact mainline digest
+        run: |
+          python3 benchmarks/p2/competitors/exchange.py "$PWD/crates/plybyte-sealed-experiment/target/release/examples/competitor_pgn" "$OCGDB" "$RUNNER_TEMP/p2-packed" "$RUNNER_TEMP/exchange" results/exchange.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: p2-ocgdb-exchange
+          path: results/
+          retention-days: 14

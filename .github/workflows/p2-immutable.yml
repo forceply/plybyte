@@ -128,6 +128,10 @@ jobs:
           python3 benchmarks/p2/dedup_screen.py "$RUNNER_TEMP/p2-packed" "$RUNNER_TEMP/p2-dedup"
           cp "$RUNNER_TEMP/p2-dedup/report.json" results/dedup-report.json
           rm -rf "$RUNNER_TEMP/p2-dedup"
+      - name: Verify bounded rank selection and indexed Unicode prefix ranges
+        if: github.event_name == 'push' || inputs.screen != 'physical'
+        run: |
+          "$RUNNER_TEMP/p2-venv/bin/python" benchmarks/p2/test_metadata_screen.py
       - name: Indexed metadata sidecar and native predicate pushdown
         if: github.event_name == 'push' || inputs.screen != 'physical'
         run: |

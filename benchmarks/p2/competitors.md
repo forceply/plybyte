@@ -23,3 +23,38 @@ Sources:
 
 Scid, OCGDB, CBVault direct reference, and the incumbent private BBRB remain
 separate comparison targets. No external application latency claim is made.
+
+## Direct comparisons and current external tools
+
+CBVault 0.3.0 direct random mainline retrieval is now measured and
+verified on canonical smoke (run 47207100599); see decision-shortlist.md.
+
+OCGDB 2.0.0, release Version2.0 published 2026-11-26, remains MIT and
+SQLite-based. Its Moves2 format is not GigaChess moves2. Names are
+case/outer-space normalized, and the binary option drops NAGs; PQL
+position search covers the main line. The new external-process
+benchmark uses the pinned Linux x64 release with API-published SHA256
+427cc99351b358644d8cd1bfae77a5f26bb6913a8eb26503fbb0d5fa37d12bc6.
+Both arms import the same explicitly selected standard-start, finished,
+no-null-move PGN subset, export PGN, and independently verify ordered
+Board96/moves2/result digest through P0's parser. Counts and plies are
+mandatory, not a best-effort comparison. Metadata collation and
+annotations are explicitly outside scope. Five alternating fresh
+process pairs, same runner, one worker, wall time and closed bytes.
+No code linked into PlyByte. Pending CI.
+
+- https://github.com/nguyenpham/ocgdb/releases/tag/Version2.0
+- https://github.com/nguyenpham/ocgdb/blob/main/docs/user-guide.md
+- https://duckdb.org/community_extensions/extensions/aixchess
+- https://github.com/thomas-daniels/aix
+- https://scidvspc.sourceforge.net/doc/progref.html
+- https://packages.ubuntu.com/noble/scid
+
+Upstream Aix community extension supports binary PGN conversion via
+pgn-to-aix and SQL position/move functions. This is distinct from
+En Croissant's fork and generic DuckDB storage tests; no direct
+competitive timing yet. Scid Tcl commands expose import, game loading
+and position/PGN access; Ubuntu noble packages Scid 4.7.4 (not claimed
+latest). Direct matched position comparisons require explicit treatment
+of castling rights, en-passant, repeated hits, variation scope, and
+ordering; do not rank unmatched semantics.

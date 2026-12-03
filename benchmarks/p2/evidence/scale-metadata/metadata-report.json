@@ -1,0 +1,541 @@
+{
+  "scope": "metadata-only sidecars; same projection; SQLite indexed, Vortex native numeric/equality pushdown + residual text; Arrow projected scan; exact total and ordered page, offset rather than cursor; warm cache",
+  "versions": {
+    "sqlite": "3.45.1"
+  },
+  "bytes": {
+    "sqlite": 789291008,
+    "arrow": 333737714,
+    "vortex": 33577188
+  },
+  "build_ns": {
+    "sqlite": 25297907545,
+    "sqlite_index_vacuum": 20223463487,
+    "arrow": 23268318729,
+    "vortex": 23438132138
+  },
+  "queries": {
+    "all-first": {
+      "predicate": [],
+      "sort": "year",
+      "offset": 0,
+      "exact_total": 3410497,
+      "page_sha256": "f245faec39e2bc33240b030fc8e7d3b613d53eb5ee3c6cc39dd10e4b3eb6f4b7",
+      "samples_ns": {
+        "sqlite": [
+          39164498,
+          39015351,
+          38794855,
+          39138070,
+          38833859
+        ],
+        "arrow": [
+          218958423,
+          217984477,
+          218359626,
+          217518582,
+          217554070
+        ],
+        "vortex": [
+          143232023,
+          137898634,
+          139681752,
+          138862635,
+          138622400
+        ]
+      },
+      "sqlite_plan": [
+        [
+          7,
+          0,
+          0,
+          "SCAN metadata USING COVERING INDEX by_year"
+        ]
+      ],
+      "median_ns": {
+        "sqlite": 39015351,
+        "arrow": 217984477,
+        "vortex": 138862635
+      }
+    },
+    "all-deep": {
+      "predicate": [],
+      "sort": "year",
+      "offset": 4950,
+      "exact_total": 3410497,
+      "page_sha256": "f661543d5da018271f41229db0706ef9c0a79b515fc978c0dcd4374785cf427c",
+      "samples_ns": {
+        "sqlite": [
+          38929242,
+          40191850,
+          38917191,
+          39131221,
+          38803414
+        ],
+        "arrow": [
+          218206134,
+          214555883,
+          216052817,
+          212922310,
+          218224688
+        ],
+        "vortex": [
+          139704919,
+          138006398,
+          138614750,
+          138680321,
+          140218467
+        ]
+      },
+      "sqlite_plan": [
+        [
+          7,
+          0,
+          0,
+          "SCAN metadata USING COVERING INDEX by_year"
+        ]
+      ],
+      "median_ns": {
+        "sqlite": 38929242,
+        "arrow": 216052817,
+        "vortex": 138680321
+      }
+    },
+    "medium": {
+      "predicate": [
+        [
+          "year",
+          "ge",
+          1980
+        ],
+        [
+          "white_elo",
+          "ge",
+          1800
+        ],
+        [
+          "black_elo",
+          "ge",
+          1800
+        ]
+      ],
+      "sort": "elo",
+      "offset": 0,
+      "exact_total": 822959,
+      "page_sha256": "d78cbeaf87f6e0347eff83744cf1db899d2866c77a5f62b69cfceeb2bf3a2555",
+      "samples_ns": {
+        "sqlite": [
+          148310445,
+          148376084,
+          148272076,
+          148364448,
+          148143445
+        ],
+        "arrow": [
+          199449979,
+          199605175,
+          199020438,
+          198400839,
+          205356834
+        ],
+        "vortex": [
+          88872477,
+          87853423,
+          91659338,
+          83741696,
+          89884054
+        ]
+      },
+      "sqlite_plan": [
+        [
+          8,
+          0,
+          0,
+          "SEARCH metadata USING INDEX by_elo (ANY(<expr>) AND white_elo>?)"
+        ]
+      ],
+      "median_ns": {
+        "sqlite": 148310445,
+        "arrow": 199449979,
+        "vortex": 88872477
+      }
+    },
+    "medium-deep": {
+      "predicate": [
+        [
+          "year",
+          "ge",
+          1980
+        ],
+        [
+          "white_elo",
+          "ge",
+          1800
+        ],
+        [
+          "black_elo",
+          "ge",
+          1800
+        ]
+      ],
+      "sort": "elo",
+      "offset": 4950,
+      "exact_total": 822959,
+      "page_sha256": "23c057562f6a76f9f7a7a6b8cfeef670a3788baac1129c43a3ba38b1ae3ac23e",
+      "samples_ns": {
+        "sqlite": [
+          159501346,
+          159660212,
+          157850372,
+          159477049,
+          157917139
+        ],
+        "arrow": [
+          202061509,
+          201802106,
+          201043954,
+          198649386,
+          203359690
+        ],
+        "vortex": [
+          89632995,
+          84291275,
+          88953444,
+          86891865,
+          92858842
+        ]
+      },
+      "sqlite_plan": [
+        [
+          8,
+          0,
+          0,
+          "SEARCH metadata USING INDEX by_elo (ANY(<expr>) AND white_elo>?)"
+        ]
+      ],
+      "median_ns": {
+        "sqlite": 159477049,
+        "arrow": 201802106,
+        "vortex": 88953444
+      }
+    },
+    "complex": {
+      "predicate": [
+        [
+          "year",
+          "ge",
+          2015
+        ],
+        [
+          "year",
+          "le",
+          2025
+        ],
+        [
+          "white_elo",
+          "ge",
+          2500
+        ],
+        [
+          "black_elo",
+          "ge",
+          2500
+        ],
+        [
+          "eco",
+          "prefix",
+          "b"
+        ],
+        [
+          "result",
+          "eq",
+          "BlackWin"
+        ]
+      ],
+      "sort": "elo",
+      "offset": 0,
+      "exact_total": 221,
+      "page_sha256": "e75ca306eeabe198d187549f73648c57969be2d8a6912b882a1e9023083bbb0c",
+      "samples_ns": {
+        "sqlite": [
+          135013821,
+          135791548,
+          133782498,
+          136052957,
+          134799083
+        ],
+        "arrow": [
+          187256904,
+          186886402,
+          187669203,
+          187335565,
+          187476894
+        ],
+        "vortex": [
+          6947775,
+          6077543,
+          6661192,
+          6128798,
+          6954863
+        ]
+      },
+      "sqlite_plan": [
+        [
+          7,
+          0,
+          0,
+          "SEARCH metadata USING COVERING INDEX by_complex (result=? AND year>? AND year<?)"
+        ],
+        [
+          42,
+          0,
+          0,
+          "USE TEMP B-TREE FOR ORDER BY"
+        ]
+      ],
+      "median_ns": {
+        "sqlite": 135013821,
+        "arrow": 187335565,
+        "vortex": 6661192
+      }
+    },
+    "player-site": {
+      "predicate": [
+        [
+          "year",
+          "ge",
+          1980
+        ],
+        [
+          "white_elo",
+          "ge",
+          1800
+        ],
+        [
+          "black_elo",
+          "ge",
+          1800
+        ],
+        [
+          "white",
+          "either",
+          "jonisace321"
+        ],
+        [
+          "site",
+          "eq",
+          "lichess.org"
+        ]
+      ],
+      "sort": "year",
+      "offset": 0,
+      "exact_total": 488,
+      "page_sha256": "b0712b7e065b64fc7a109f018bb1ae6864c7c220b9ebd731f0965d26166a7ab6",
+      "samples_ns": {
+        "sqlite": [
+          2191168,
+          2349364,
+          1149426,
+          2557984,
+          1134028
+        ],
+        "arrow": [
+          157236552,
+          156792008,
+          157062463,
+          157197887,
+          156673133
+        ],
+        "vortex": [
+          10199657,
+          9417742,
+          9704258,
+          9381996,
+          9926821
+        ]
+      },
+      "sqlite_plan": [
+        [
+          9,
+          0,
+          0,
+          "MULTI-INDEX OR"
+        ],
+        [
+          10,
+          9,
+          0,
+          "INDEX 1"
+        ],
+        [
+          26,
+          10,
+          0,
+          "SEARCH metadata USING INDEX by_white (white=?)"
+        ],
+        [
+          31,
+          9,
+          0,
+          "INDEX 2"
+        ],
+        [
+          47,
+          31,
+          0,
+          "SEARCH metadata USING INDEX by_black (black=?)"
+        ],
+        [
+          75,
+          0,
+          0,
+          "USE TEMP B-TREE FOR ORDER BY"
+        ]
+      ],
+      "median_ns": {
+        "sqlite": 2191168,
+        "arrow": 157062463,
+        "vortex": 9704258
+      }
+    },
+    "text": {
+      "predicate": [
+        [
+          "year",
+          "ge",
+          1980
+        ],
+        [
+          "white_elo",
+          "ge",
+          1800
+        ],
+        [
+          "black_elo",
+          "ge",
+          1800
+        ],
+        [
+          "white",
+          "prefix",
+          "jon"
+        ],
+        [
+          "event",
+          "contains",
+          "rate"
+        ]
+      ],
+      "sort": "year",
+      "offset": 0,
+      "exact_total": 1784,
+      "page_sha256": "f769949b1bb192832f43f083885c412d1ae785e1ca2210c05fd01127994f18a3",
+      "samples_ns": {
+        "sqlite": [
+          1517009143,
+          1510321133,
+          1486106767,
+          1489908645,
+          1484090408
+        ],
+        "arrow": [
+          152506827,
+          154152234,
+          153216847,
+          152586625,
+          152770696
+        ],
+        "vortex": [
+          33076540,
+          32262458,
+          33356633,
+          32322467,
+          33223133
+        ]
+      },
+      "sqlite_plan": [
+        [
+          8,
+          0,
+          0,
+          "SEARCH metadata USING INDEX by_year (ANY(<expr>) AND year>?)"
+        ]
+      ],
+      "median_ns": {
+        "sqlite": 1489908645,
+        "arrow": 152770696,
+        "vortex": 33076540
+      }
+    },
+    "zero": {
+      "predicate": [
+        [
+          "year",
+          "ge",
+          1980
+        ],
+        [
+          "white_elo",
+          "ge",
+          1800
+        ],
+        [
+          "black_elo",
+          "ge",
+          1800
+        ],
+        [
+          "event",
+          "eq",
+          "missing event"
+        ]
+      ],
+      "sort": "year",
+      "offset": 0,
+      "exact_total": 0,
+      "page_sha256": "c52ee22fd4cb9456bc38d2ffcfed7c70d1600de5d3e48254f6cea762b4672a10",
+      "samples_ns": {
+        "sqlite": [
+          77695,
+          273991,
+          12808,
+          258533,
+          11003
+        ],
+        "arrow": [
+          113361105,
+          112816864,
+          113001693,
+          113186280,
+          112767989
+        ],
+        "vortex": [
+          825145,
+          179964,
+          651812,
+          233008,
+          659651
+        ]
+      },
+      "sqlite_plan": [
+        [
+          8,
+          0,
+          0,
+          "SEARCH metadata USING INDEX by_event (event=?)"
+        ],
+        [
+          35,
+          0,
+          0,
+          "USE TEMP B-TREE FOR ORDER BY"
+        ]
+      ],
+      "median_ns": {
+        "sqlite": 77695,
+        "arrow": 113001693,
+        "vortex": 651812
+      }
+    }
+  }
+}

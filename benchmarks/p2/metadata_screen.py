@@ -5,6 +5,7 @@ Every result is checked against a Python oracle on the original packed source.
 """
 import argparse
 import hashlib
+import heapq
 import json
 import pathlib
 import sqlite3
@@ -43,7 +44,18 @@ def sql_pred(q):
         if op=="either":
             sql.append("(white=? OR black=?)");args.extend([val,val])
         elif op=="prefix":
-            sql.append(f"substr({col},1,length(?))=?");args.extend([val,val])
+            # UTF-8/BINARY ordering preserves Unicode scalar ordering.
+            # Turn prefix into a range so the optimizer can use the index.
+            high=None
+            for i in range(len(val)-1,-1,-1):
+                cp=ord(val[i])
+                if cp<0x10ffff:
+                    cp+=1
+                    if cp==0xd800:cp=0xe000
+                    high=val[:i]+chr(cp);break
+            if not val:sql.append(f"{col} IS NOT NULL")
+            elif high is None:sql.append(f"{col}>=?");args.append(val)
+            else:sql.append(f"({col}>=? AND {col}<?)");args.extend([val,high])
         elif op=="contains":
             sql.append(f"instr({col},?)>0");args.append(val)
         else:
@@ -70,7 +82,6 @@ def arrow_rows(reader,q,sort):
     cols=set([col for col,_,_ in q]+["id","year" if sort=="year" else "white_elo"])
     if any(op=="either" for _,op,_ in q):cols.update(["white","black"])
     cols=[c for c in META if c in cols]
-    out=[]
     for batch in reader.scan(cols):
         mask=pa.array([True]*len(batch))
         for col,op,val in q:
@@ -82,14 +93,12 @@ def arrow_rows(reader,q,sort):
             elif op=="contains":cond=pc.match_substring(a,val)
             else:cond={"ge":pc.greater_equal,"le":pc.less_equal,"eq":pc.equal}[op](a,val)
             mask=pc.and_kleene(mask,cond)
-        out.append(batch.filter(mask).select(["id","year" if sort=="year" else "white_elo"]))
-    return out
+        yield batch.select(["id","year" if sort=="year" else "white_elo"]).filter(mask)
 
 def vortex_rows(f,q,sort):
     expr,residual=vx_pred(q)
     sortcol="year" if sort=="year" else "white_elo"
     cols=[c for c in META if c in {"id",sortcol,*[r[0] for r in residual]}]
-    out=[]
     for batch in f.to_arrow(cols,expr=expr):
         if residual:
             mask=pa.array([True]*len(batch))
@@ -100,25 +109,71 @@ def vortex_rows(f,q,sort):
                 mask=pc.and_kleene(mask,cond)
             # Only filter the projected numeric columns: Arrow's string_view
             # take kernel does not support every index type.
-            out.append(batch.select(["id",sortcol]).filter(mask))
+            yield batch.select(["id",sortcol]).filter(mask)
         else:
-            out.append(batch.select(["id",sortcol]))
-    return out
+            yield batch.select(["id",sortcol])
 
 def page(rows,sort,offset,limit=50):
     rows.sort(key=lambda r:key(r,sort))
     return len(rows),[r["id"] for r in rows[offset:offset+limit]]
 
 def arrow_page(batches,sort,offset,limit=50):
+    batches=list(batches)
     if not batches:return 0,[]
     t=pa.Table.from_batches(batches)
     col="year" if sort=="year" else "white_elo"
     ix=pc.sort_indices(t,sort_keys=[(col,"descending"),("id","ascending")],null_placement="at_end")
     return len(t),pc.take(t["id"],ix.slice(offset,limit)).to_pylist()
 
+def bounded_page(batches,sort,offset,limit=50,chunk_rows=65536):
+    """Select a bounded exact rank window, not a full-table sort.
+    Keep at most k + chunk_rows projected numeric rows, and count all
+    surviving rows independently. Fill null with zero and use a separate
+    missing bit to retain unknown-last, ID-tiebroken semantics.
+    """
+    k=offset+limit
+    col="year" if sort=="year" else "white_elo"
+    keys=[("missing","ascending"),("rank","descending"),("id","ascending")]
+    top=None
+    pending=[];n_pending=0;total=0
+    def reduce(parts,previous):
+        t=pa.Table.from_batches(parts)
+        v=t[col]
+        t=pa.table({"id":t["id"],"missing":pc.cast(pc.is_null(v),pa.uint8()),"rank":pc.fill_null(v,pa.scalar(0,type=v.type))})
+        if previous is not None:t=pa.concat_tables([previous,t])
+        ix=pc.select_k_unstable(t,k=min(k,len(t)),sort_keys=keys)
+        return t.take(ix)
+    for batch in batches:
+        total+=len(batch)
+        start=0
+        while start<len(batch):
+            n=min(chunk_rows-n_pending,len(batch)-start)
+            pending.append(batch.slice(start,n))
+            n_pending+=n;start+=n
+            if n_pending==chunk_rows:
+                top=reduce(pending,top);pending=[];n_pending=0
+    if pending:top=reduce(pending,top)
+    if top is None:return total,[]
+    ix=pc.sort_indices(top,sort_keys=keys)
+    return total,pc.take(top["id"],ix.slice(offset,limit)).to_pylist()
+
+def oracle_page(source,q,sort,offset,limit=50):
+    # A bounded independent Python oracle. No materialized list of millions
+    # of dicts; nsmallest uses only O(offset + limit) retained entries.
+    total=0
+    sortcol="year" if sort=="year" else "white_elo"
+    def rows():
+        nonlocal total
+        for r in packed_rows(source):
+            if predicate(q,r):
+                total+=1
+                yield {"id":r["id"],sortcol:r[sortcol]}
+    top=heapq.nsmallest(offset+limit,rows(),key=lambda r:key(r,sort))
+    return total,[r["id"] for r in top[offset:offset+limit]]
+
 def sqlite_page(conn,q,sort,offset):
     where,args=sql_pred(q)
-    total=conn.execute("SELECT count(*) FROM metadata WHERE "+where,args).fetchone()[0]
+    total=conn.execute("SELECT count(*) FROM metadata"+(" WHERE "+where if q else ""),args).fetchone()[0]
     ids=[r[0] for r in conn.execute("SELECT id FROM metadata WHERE "+where+" ORDER BY "+SORTS[sort]+" LIMIT 50 OFFSET ?",[*args,offset])]
     return total,ids
 
@@ -175,15 +230,15 @@ def main():
         ("text",base+[("white","prefix",first["white"][:3]),("event","contains",first["event"][:4])],"year",0),
         ("zero",base+[("event","eq","missing event")],"year",0),
     ]
-    report={"scope":"metadata-only sidecars; same projection; SQLite indexed, Vortex native numeric/equality pushdown + residual text; Arrow projected scan; exact total and ordered page, offset rather than cursor; warm cache","versions":{"sqlite":sqlite3.sqlite_version},"bytes":{"sqlite":file_bytes(db),"arrow":file_bytes(ap),"vortex":file_bytes(vp)},"build_ns":{"sqlite":build_sql,"sqlite_index_vacuum":index_ns,"arrow":arrow_ns,"vortex":vortex_ns},"queries":{}}
+    report={"scope":"metadata-only sidecars; same projection; SQLite indexed prefix ranges, Vortex native numeric/equality pushdown + residual text; Arrow projected scan; full-sort and bounded exact top-k; exact total and ordered page, offset rather than cursor; warm cache","versions":{"sqlite":sqlite3.sqlite_version},"bytes":{"sqlite":file_bytes(db),"arrow":file_bytes(ap),"vortex":file_bytes(vp)},"build_ns":{"sqlite":build_sql,"sqlite_index_vacuum":index_ns,"arrow":arrow_ns,"vortex":vortex_ns},"queries":{}}
     def save():(a.out/"report.json").write_text(json.dumps(report,indent=2))
     for name,q,sort,offset in queries:
         sortcol="year" if sort=="year" else "white_elo"
-        expected=page([{k:r[k] for k in ("id",sortcol)} for r in packed_rows(a.source) if predicate(q,r)],sort,offset)
+        expected=oracle_page(a.source,q,sort,offset)
         entry=report["queries"][name]={"predicate":q,"sort":sort,"offset":offset,"exact_total":expected[0],"page_sha256":hashlib.sha256(json.dumps(expected).encode()).hexdigest(),"samples_ns":{}}
         where,args=sql_pred(q)
         entry["sqlite_plan"]=c.execute("EXPLAIN QUERY PLAN SELECT id FROM metadata WHERE "+where+" ORDER BY "+SORTS[sort]+" LIMIT 50 OFFSET ?",[*args,offset]).fetchall()
-        funcs={"sqlite":lambda:sqlite_page(c,q,sort,offset),"arrow":lambda:arrow_page(arrow_rows(ar,q,sort),sort,offset),"vortex":lambda:arrow_page(vortex_rows(vr,q,sort),sort,offset)}
+        funcs={"sqlite":lambda:sqlite_page(c,q,sort,offset),"arrow":lambda:arrow_page(arrow_rows(ar,q,sort),sort,offset),"vortex":lambda:arrow_page(vortex_rows(vr,q,sort),sort,offset),"arrow-topk":lambda:bounded_page(arrow_rows(ar,q,sort),sort,offset),"vortex-topk":lambda:bounded_page(vortex_rows(vr,q,sort),sort,offset)}
         save()
         for k,f in funcs.items():assert f()==expected,(name,k,"warm-up mismatch")
         for rep in range(5):

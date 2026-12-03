@@ -28,10 +28,22 @@ if a.kind in ("p3","combined"):
     shutil.copyfile(root/"benchmarks/p2/integration/p3_cases.rs",support/"p3_cases.rs")
     shutil.copyfile(root/"benchmarks/p2/integration/p3_join.rs",dest/"tests/p3_join.rs")
     shutil.copyfile(root/"benchmarks/p2/integration/p3_composed.rs",dest/"examples/p3_composed.rs")
-    with (dest/"Cargo.toml").open("a") as f:
-        f.write('\nplybyte-index-lab = { path = "../plybyte-index-lab", features = ["experiments"] }\n')
+    manifest=dest/"Cargo.toml"
+    text=manifest.read_text()
+    marker="[dev-dependencies]\n"
+    assert text.count(marker)==1
+    manifest.write_text(text.replace(marker,marker+'plybyte-index-lab = { path = "../plybyte-index-lab", features = ["experiments"] }\n'))
 if a.kind in ("p1","combined"):
     shutil.copyfile(root/"benchmarks/p2/integration/p1_read.rs",dest/"examples/p1_read.rs")
-    with (dest/"Cargo.toml").open("a") as f:
-        features=', features = ["duckdb-engine"]' if a.kind=="p1" else ''
-        f.write('\nplybyte-transactional-experiments = { path = "../../research/transactional-storage"'+features+' }\n')
+    manifest=dest/"Cargo.toml"
+    text=manifest.read_text()
+    marker="[dev-dependencies]\n"
+    assert text.count(marker)==1
+    features=', features = ["duckdb-engine"]' if a.kind=="p1" else ''
+    manifest.write_text(text.replace(marker,marker+'plybyte-transactional-experiments = { path = "../../research/transactional-storage"'+features+' }\n'))
+
+# Prevent a future example table from swallowing dependency declarations.
+import tomllib
+deps=tomllib.loads((dest/"Cargo.toml").read_text())["dev-dependencies"]
+if a.kind in ("p1","combined"): assert "plybyte-transactional-experiments" in deps
+if a.kind in ("p3","combined"): assert "plybyte-index-lab" in deps
