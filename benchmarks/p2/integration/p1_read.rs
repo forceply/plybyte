@@ -2,7 +2,7 @@
 // Run inside isolated integration checkout, not a writable production database.
 use plybyte_conformance::filter;
 use plybyte_core::*;
-use plybyte_sealed_experiment::Sealed;
+use plybyte_sealed_experiment::{ReadStrategy, Sealed};
 use plybyte_transactional_experiments as p1;
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, hint::black_box, path::Path, time::Instant};
@@ -53,7 +53,7 @@ fn main() -> R<()> {
     let engine = &a[3];
     std::fs::create_dir(scratch)?;
     let path = scratch.join("engine");
-    let source = Sealed::open(root)?;
+    let source = Sealed::open_with(root, ReadStrategy::Buffered)?;
     let c = Cancel::default();
     let mut w = p1::open(engine, &path)?;
     let mut changes = Vec::with_capacity(1000);
@@ -224,7 +224,7 @@ fn main() -> R<()> {
     assert_eq!(a, b);
     println!(
         "{}",
-        serde_json::json!({"games":source.count(),"engine":engine,"read_mode":if engine=="redb"{"read transactions; native read-only open unavailable in P1 redb 2.6"}else{"native read-only open"},"scope":"paired release; unindexed metadata; warm process/OS cache; no startup comparison","result_digest":a,"packed_bytes":size(root)?,"engine_closed_bytes":closed_bytes,"p1_import_ns":import_ns,"packed":results[0],"p1":results[1]})
+        serde_json::json!({"games":source.count(),"engine":engine,"read_mode":if engine=="redb"{"read transactions; native read-only open unavailable in P1 redb 2.6"}else{"native read-only open"},"scope":"paired release; buffered packed control; unindexed metadata; warm process/OS cache; no startup comparison","result_digest":a,"packed_bytes":size(root)?,"engine_closed_bytes":closed_bytes,"p1_import_ns":import_ns,"packed":results[0],"p1":results[1]})
     );
     Ok(())
 }

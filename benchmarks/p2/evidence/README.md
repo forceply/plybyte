@@ -47,3 +47,33 @@ tests, including multiple block reads, cancellation and sparse ID order.
 25k synthetic release results vs positioned: combined metadata 1.58x,
 all metadata 1.52x and streaming 1.40x; random read path is unchanged.
 This optimization is opt-in pending comparison on the real corpus.
+
+## Shared canonical follow-up
+
+The previous physical screens and P1 comparisons used a CBH-slot projection,
+including format-private tags. They remain valid *within their own paired
+experiments* but must not be combined with P0's normalized 2CBH source as if
+the corpus and game IDs were identical. The new native_seal directly consumes
+P0 stream_projected_games, hashes the canonical JSONL representation and source
+mapping while streaming, and rejects a smoke digest mismatch before publication.
+Its seal timing includes canonical hashing, not a pure backend import timing.
+The packed store now delegates validation and PGN interchange to P0 and passes
+9 local tests including complete annotated PGN subset and the shared semantic
+fixture. Unknown result/entity-ID and unsupported PGN syntax remain explicit
+errors per P0's writer/parser. Full lossless native ChessBase annotation import
+remains unimplemented.
+
+Run 47194229464 passed native P1 and P3 integration. Run 47194229407 failed
+on Vortex u16/i64 comparison and two pip downloads; no indexed metadata
+ranking was produced. This change uses explicit Vortex typed literals,
+shared Arrow vectorized sorting, and pip retry/timeout policy. New CI must
+confirm the fixes. P2 plan_screen implements the actual-result and timed-result
+protocol for storage-only retrieval/metadata queries; position cases report
+unsupported until composed with P3. The new P2 registry compares packed
+read strategies, not the final SQLite selection gate.
+
+Scale jobs use the verified 3,410,497-game native tier with shortlisted
+layouts and release SQLite/LMDB comparison, delete only disposable runner
+payloads after recording checksums, and retain evidence. No 10M real-game
+fixture is available in the pinned manifest. Cross-platform Unix builds/tests
+are included; Windows publication remains explicitly unsupported.

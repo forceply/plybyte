@@ -7,6 +7,12 @@ on:
       - 'crates/plybyte-sealed-experiment/**'
       - '.github/workflows/p2-integration.yml'
   workflow_dispatch:
+    inputs:
+      tier:
+        description: Verified native corpus tier
+        type: choice
+        options: [smoke, rich, standard, scale]
+        default: standard
 permissions:
   contents: read
 jobs:
@@ -27,11 +33,11 @@ jobs:
       - run: cargo +1.88.0 test --manifest-path integration-p3/crates/plybyte-sealed-experiment/Cargo.toml --test p3_join
   p1-paired:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        tier: [smoke, rich]
+        tier: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.tier) || '["smoke","rich"]') }}
     env:
       CARGO_BUILD_JOBS: 2
       CARGO_INCREMENTAL: 0
@@ -65,16 +71,20 @@ jobs:
           TIER: ${{ matrix.tier }}
         run: |
           python3 scripts/verify-corpus.py "$TIER" "$RUNNER_TEMP/p2-corpus"
-          read -r stem games plies slots sha < <(python3 -c 'import json,os; m=json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][os.environ["TIER"]];print(m["stem"],m["games"],m["mainline_plies"],m["slots"]["cbh"],m["sha256"])')
+          read -r stem games plies sha < <(python3 -c 'import json,os; m=json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][os.environ["TIER"]];print(m["stem"],m["games"],m["mainline_plies"],m["sha256"])')
           bin=integration-p1/crates/plybyte-sealed-experiment/target/release/examples
-          "$bin/native_seal" "$RUNNER_TEMP/p2-corpus/native/$stem.cbh" "$RUNNER_TEMP/p2-packed" "$games" "$plies" "$slots" "$sha" > results/generation.json
+          "$bin/native_seal" "$RUNNER_TEMP/p2-corpus/native/$stem.2cbh" "$RUNNER_TEMP/p2-packed" "$games" "$plies" "$sha" > results/generation.json
           cp "$RUNNER_TEMP/p2-corpus/verified.json" results/member-hashes.json
+          rm -rf "$RUNNER_TEMP/p2-corpus/native"
+          df -h "$RUNNER_TEMP"
       - name: Native paired comparisons
         run: |
           bin=integration-p1/crates/plybyte-sealed-experiment/target/release/examples
           "$bin/read_screen" "$RUNNER_TEMP/p2-packed" > results/packed-read.json
           failed=0
-          for engine in sqlite-optimized redb lmdb duckdb; do
+          engines=(sqlite-optimized redb lmdb duckdb)
+          if [[ "${{ matrix.tier }}" == scale ]]; then engines=(sqlite-optimized lmdb); fi
+          for engine in "${engines[@]}"; do
             if /usr/bin/time -v -o "results/$engine-resources.txt" "$bin/p1_read" "$RUNNER_TEMP/p2-packed" "$RUNNER_TEMP/p1-$engine" "$engine" > "results/$engine.json" 2> "results/$engine.stderr"; then
               echo "$engine passed"
             else

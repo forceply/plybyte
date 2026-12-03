@@ -1,34 +1,30 @@
-//! Verified public CBVault mainline projection, not a lossless annotation importer.
-use cbvault_format::game::{Eco, GameResult as NativeResult};
-use plybyte::cbvault_bridge::stream_mainlines;
+//! P0's shared canonical native-mainline-v1 projection. Source mapping is
+//! distinct from game identity and is hashed without materializing JSONL.
+use plybyte::cbvault_bridge::stream_projected_games;
 use plybyte_core::*;
 use plybyte_sealed_experiment::{create_from_producer, Sealed};
-use std::{path::Path, time::Instant};
+use sha2::{Digest, Sha256};
+use std::{io::Write, path::Path, time::Instant};
 
-fn entity(name: &str) -> Entity {
-    Entity {
-        id: None,
-        name: (!name.is_empty()).then(|| name.to_owned()),
-    }
-}
-fn elo(v: i32) -> Option<u16> {
-    u16::try_from(v).ok().filter(|x| *x > 0)
-}
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().collect();
     let path = Path::new(&args[1]);
     let dest = Path::new(&args[2]);
     let count: u64 = args[3].parse().expect("game count");
     let plies: u64 = args[4].parse().expect("ply count");
-    let high_water: u64 = args[5].parse().expect("source slots");
-    let sha = &args[6];
+    let sha = &args[5];
     assert_eq!(sha.len(), 64);
-    let mut source = [0u8; 16];
-    for (i, b) in source.iter_mut().enumerate() {
-        *b = u8::from_str_radix(&sha[i * 2..i * 2 + 2], 16).expect("archive digest");
+    if path.extension().and_then(|s| s.to_str()) != Some("2cbh") {
+        return Err(Error::Invalid(
+            "canonical performance source must be 2CBH".into(),
+        ));
     }
+    let mut source = [0u8; 16];
+    let identity = Sha256::digest(format!("native-mainline-v1/2cbh:{sha}").as_bytes());
+    source.copy_from_slice(&identity[..16]);
     let cancel = Cancel::default();
-    let db = cbvault::bridge::Database::open(path).map_err(|e| Error::Io(e.to_string()))?;
+    let mut records = Sha256::new();
+    let mut mapping = Sha256::new();
     let t = Instant::now();
     create_from_producer(
         dest,
@@ -36,114 +32,43 @@ fn main() -> Result<()> {
             source,
             generation: 1,
         },
-        high_water,
+        count,
         &cancel,
         |emit| {
-            let report = stream_mainlines(path, false, &cancel, |r| {
-                let h = db
-                    .header_ref(
-                        u32::try_from(r.source_record.0)
-                            .map_err(|_| Error::Invalid("id".into()))?,
-                    )
-                    .map_err(|e| Error::Corrupt(e.to_string()))?;
-                let d = h.played_date();
-                let (w, b) = h.elo();
-                let (round, sub) = h.round();
-                let native_result = h.result();
-                let result = match native_result {
-                    NativeResult::WhiteWins | NativeResult::WhiteWinsForfeit => {
-                        GameResult::WhiteWin
-                    }
-                    NativeResult::BlackWins | NativeResult::BlackWinsForfeit => {
-                        GameResult::BlackWin
-                    }
-                    NativeResult::Draw | NativeResult::DrawForfeit => GameResult::Draw,
-                    NativeResult::Line => GameResult::Unfinished,
-                    _ => GameResult::Unknown,
-                };
-                let native_eco = h.eco();
-                let eco = match native_eco {
-                    Eco::Code { code, .. } if code < 500 => Some(format!(
-                        "{}{:02}",
-                        char::from(b'A' + (code / 100) as u8),
-                        code % 100
-                    )),
-                    _ => None,
-                };
-                let start = match r.setup_fen {
-                    Some(fen) => {
-                        let board = gigachess::fen::parse_fen(fen)
-                            .map_err(|e| Error::Invalid(e.to_string()))?;
-                        Start::Board96(
-                            board
-                                .to_board96()
-                                .map_err(|e| Error::Invalid(format!("{e:?}")))?
-                                .to_vec(),
-                        )
-                    }
-                    None => Start::Standard,
-                };
-                emit(Game {
-                    header: Header {
-                        id: r.source_record,
-                        white: entity(r.white),
-                        black: entity(r.black),
-                        event: entity(r.event),
-                        site: entity(r.site),
-                        date: PartialDate {
-                            year: (d.year() != 0).then_some(d.year()),
-                            month: (d.month() != 0).then_some(d.month()),
-                            day: (d.day() != 0).then_some(d.day()),
-                        },
-                        white_elo: elo(w),
-                        black_elo: elo(b),
-                        result,
-                        eco,
-                        round: (round > 0).then(|| {
-                            if sub > 0 {
-                                format!("{round}.{sub}")
-                            } else {
-                                round.to_string()
-                            }
-                        }),
-                        tags: [
-                            ("native_result".into(), format!("{native_result:?}")),
-                            ("native_eco".into(), format!("{native_eco:?}")),
-                        ]
-                        .into(),
-                        mainline_plies: u32::try_from(r.moves.len())
-                            .map_err(|_| Error::Invalid("ply count".into()))?,
-                    },
-                    start,
-                    line: Line {
-                        initial_comments: vec![],
-                        moves: r
-                            .moves
-                            .iter()
-                            .map(|&word| Node {
-                                word,
-                                annotation: Annotation {
-                                    before: vec![],
-                                    after: vec![],
-                                    nags: vec![],
-                                },
-                                alternatives: vec![],
-                            })
-                            .collect(),
-                    },
-                })
+            let report = stream_projected_games(path, &cancel, |source_id, g| {
+                // Same serializer and newline as P0 canonical_prepare, not the
+                // physical-layout screen's independent digest.
+                serde_json::to_writer(&mut records, &g).map_err(|e| Error::Io(e.to_string()))?;
+                records.update(b"\n");
+                writeln!(mapping, "{},{}", g.header.id.0, source_id.0)
+                    .map_err(|e| Error::Io(e.to_string()))?;
+                emit(g)
             })?;
             if report.games != count || report.plies != plies {
                 return Err(Error::Corrupt(format!("corpus counts: {report:?}")));
             }
+            if count == 25000 {
+                let canonical = format!("{:x}", records.clone().finalize());
+                let map = format!("{:x}", mapping.clone().finalize());
+                if canonical != "21acf1bf500d87e3bc5d04fa149961c4a6519763dc3540d57f0efa90d0f4a001"
+                    || map != "be1a1342e94193745391dd6d59d157aa2582d4b90047edcc073911d259d70d06"
+                {
+                    return Err(Error::Corrupt("P0 canonical smoke identity differs".into()));
+                }
+            }
             Ok(())
         },
     )?;
-    let elapsed = t.elapsed().as_nanos();
+    let seal_ns = t.elapsed().as_nanos();
     let sealed = Sealed::open(dest)?;
-    let verify_start = Instant::now();
+    let t = Instant::now();
     assert_eq!(sealed.verify(&cancel)?.games, count);
-    let verify = verify_start.elapsed().as_nanos();
-    println!("{{\"fixture\":\"cbvault-mainline-projection\",\"games\":{count},\"plies\":{plies},\"archive_sha256\":\"{sha}\",\"seal_ns\":{elapsed},\"verify_ns\":{verify}}}");
+    let verify_ns = t.elapsed().as_nanos();
+    let canonical_sha256 = format!("{:x}", records.finalize());
+    let mapping_sha256 = format!("{:x}", mapping.finalize());
+    println!(
+        "{}",
+        serde_json::json!({"fixture":"native-mainline-v1","source_format":"2cbh","games":count,"plies":plies,"archive_sha256":sha,"canonical_sha256":canonical_sha256,"mapping_sha256":mapping_sha256,"seal_ns_including_digest":seal_ns,"verify_ns":verify_ns})
+    );
     Ok(())
 }

@@ -57,10 +57,11 @@ def vx_pred(q):
     residual=[]
     for col,op,val in q:
         c=ve.column(col)
-        if op=="either":x=(ve.column("white")==val)|(ve.column("black")==val)
-        elif op=="ge":x=c>=val
-        elif op=="le":x=c<=val
-        elif op=="eq":x=c==val
+        literal=ve.literal(vx.uint(16) if col in ("year","white_elo","black_elo") else vx.utf8(),val)
+        if op=="either":x=(ve.column("white")==literal)|(ve.column("black")==literal)
+        elif op=="ge":x=c>=literal
+        elif op=="le":x=c<=literal
+        elif op=="eq":x=c==literal
         else:residual.append((col,op,val));continue
         expr=x if expr is None else expr & x
     return expr,residual
@@ -81,7 +82,7 @@ def arrow_rows(reader,q,sort):
             elif op=="contains":cond=pc.match_substring(a,val)
             else:cond={"ge":pc.greater_equal,"le":pc.less_equal,"eq":pc.equal}[op](a,val)
             mask=pc.and_kleene(mask,cond)
-        out.extend(batch.filter(mask).select(["id","year" if sort=="year" else "white_elo"]).to_pylist())
+        out.append(batch.filter(mask).select(["id","year" if sort=="year" else "white_elo"]))
     return out
 
 def vortex_rows(f,q,sort):
@@ -90,12 +91,27 @@ def vortex_rows(f,q,sort):
     cols=[c for c in META if c in {"id",sortcol,*[r[0] for r in residual]}]
     out=[]
     for batch in f.to_arrow(cols,expr=expr):
-        out.extend(r for r in batch.to_pylist() if predicate(residual,r))
+        if residual:
+            mask=pa.array([True]*len(batch))
+            for col,op,val in residual:
+                a=batch.column(batch.schema.get_field_index(col))
+                if a.type!=pa.string():a=pc.cast(a,pa.string())
+                cond=pc.starts_with(a,val) if op=="prefix" else pc.match_substring(a,val)
+                mask=pc.and_kleene(mask,cond)
+            batch=batch.filter(mask)
+        out.append(batch.select(["id",sortcol]))
     return out
 
 def page(rows,sort,offset,limit=50):
     rows.sort(key=lambda r:key(r,sort))
     return len(rows),[r["id"] for r in rows[offset:offset+limit]]
+
+def arrow_page(batches,sort,offset,limit=50):
+    if not batches:return 0,[]
+    t=pa.Table.from_batches(batches)
+    col="year" if sort=="year" else "white_elo"
+    ix=pc.sort_indices(t,sort_keys=[(col,"descending"),("id","ascending")],null_placement="at_end")
+    return len(t),pc.take(t["id"],ix.slice(offset,limit)).to_pylist()
 
 def sqlite_page(conn,q,sort,offset):
     where,args=sql_pred(q)
@@ -164,8 +180,9 @@ def main():
         entry=report["queries"][name]={"predicate":q,"sort":sort,"offset":offset,"exact_total":expected[0],"page_sha256":hashlib.sha256(json.dumps(expected).encode()).hexdigest(),"samples_ns":{}}
         where,args=sql_pred(q)
         entry["sqlite_plan"]=c.execute("EXPLAIN QUERY PLAN SELECT id FROM metadata WHERE "+where+" ORDER BY "+SORTS[sort]+" LIMIT 50 OFFSET ?",[*args,offset]).fetchall()
-        funcs={"sqlite":lambda:sqlite_page(c,q,sort,offset),"arrow":lambda:page(arrow_rows(ar,q,sort),sort,offset),"vortex":lambda:page(vortex_rows(vr,q,sort),sort,offset)}
-        for f in funcs.values():assert f()==expected,(name,"warm-up mismatch")
+        funcs={"sqlite":lambda:sqlite_page(c,q,sort,offset),"arrow":lambda:arrow_page(arrow_rows(ar,q,sort),sort,offset),"vortex":lambda:arrow_page(vortex_rows(vr,q,sort),sort,offset)}
+        save()
+        for k,f in funcs.items():assert f()==expected,(name,k,"warm-up mismatch")
         for rep in range(5):
             order=list(funcs)
             if rep%2:order.reverse()

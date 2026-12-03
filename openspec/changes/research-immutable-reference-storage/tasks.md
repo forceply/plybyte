@@ -1,8 +1,12 @@
 - [x] Establish dedicated P2 worktree from shared contract.
 - [x] Verify packed segmented control (byte identity, snapshot publication, read-only behavior).
-- [ ] Compare Arrow IPC, Vortex, Lance; reuse P1 SQLite/redb/LMDB/DuckDB.
+- [x] Compare Arrow IPC, Vortex, Lance; reuse P1 SQLite/redb/LMDB/DuckDB (initial API and native paired screens).
 - [ ] Import approved CBVault public corpus and shared workloads.
 - [ ] Compare compression/block sizes and indexed filters.
-- [ ] Run paired public CI, report correctness and performance.
+- [x] Run paired public CI, report initial correctness and performance (25k/100k native, 1M physical).
+- [ ] Qualify P0 canonical workload and composed storage/index comparison; final gate remains open.
 - [ ] Evaluate interrupted publication, deduplication, and cross-platform lifecycle.
 - [ ] Make evidence-based recommendation; no production migration.
+
+- [ ] Verify 3.41M real-game scale and obtain suitable 10M stress corpus.
+- [ ] Qualify full shared PGN subset on verified special fixtures; native annotations still separate.

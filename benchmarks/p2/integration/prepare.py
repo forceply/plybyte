@@ -2,6 +2,13 @@
 import argparse, pathlib, shutil
 p=argparse.ArgumentParser();p.add_argument("kind",choices=["p1","p3"]);p.add_argument("checkout",type=pathlib.Path);a=p.parse_args()
 root=pathlib.Path(__file__).resolve().parents[3]
+# P0's shared projection/PGN semantics are additive. Reuse the exact
+# version in the calling checkout, rather than renormalizing native records.
+for name in ("plybyte-core","plybyte","plybyte-conformance"):
+    src=root/"crates"/name
+    dst=a.checkout/"crates"/name
+    shutil.rmtree(dst)
+    shutil.copytree(src,dst,ignore=shutil.ignore_patterns("target"))
 dest=a.checkout/"crates/plybyte-sealed-experiment"
 assert not dest.exists()
 shutil.copytree(root/"crates/plybyte-sealed-experiment",dest,ignore=shutil.ignore_patterns("target"))

@@ -1,0 +1,46 @@
+name: P2 shared semantic qualification
+on:
+  push:
+    branches: ['research/immutable-reference-storage']
+    paths:
+      - 'crates/plybyte-sealed-experiment/**'
+      - '.github/workflows/p2-shared.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shared-plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Build shared oracle and candidate
+        run: |
+          mkdir -p results
+          cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example canonical_prepare
+          cargo +1.88.0 build --release --locked -p plybyte-conformance --example oracle_plan
+          cargo +1.88.0 build --release --locked --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --example plan_screen --example pgn_seal
+      - name: Verify full annotated special-position fixtures
+        run: |
+          python3 scripts/verify-special.py "$RUNNER_TEMP/p2-special" > results/special-hashes.json
+          bin=crates/plybyte-sealed-experiment/target/release/examples/pgn_seal
+          "$bin" "$RUNNER_TEMP/p2-special/special-expanded-v3.pgn" "$RUNNER_TEMP/p2-special-packed" "$RUNNER_TEMP/p2-special-export.pgn" 6572 > results/special-expanded.json
+          "$bin" "$RUNNER_TEMP/p2-special/special-ctg-coverage-v3.pgn" "$RUNNER_TEMP/p2-ctg-packed" "$RUNNER_TEMP/p2-ctg-export.pgn" 3778 > results/special-ctg.json
+      - name: Verify and normalize shared performance corpus
+        run: |
+          python3 scripts/verify-corpus.py smoke "$RUNNER_TEMP/p2-native"
+          python3 scripts/prepare-canonical.py target/release/examples/canonical_prepare smoke "$RUNNER_TEMP/p2-native/native" "$RUNNER_TEMP/p2-canonical" > results/identity.json
+          python3 scripts/build-workload-plan.py target/release/examples/oracle_plan "$RUNNER_TEMP/p2-canonical" results/plan.json
+      - name: Run oracle-gated storage-only pair
+        run: |
+          python3 benchmarks/p2/integration/plan_registry.py results/registrations.json
+          python3 scripts/run-integrated.py --corpus "$RUNNER_TEMP/p2-canonical/games.jsonl" --plan results/plan.json --registrations results/registrations.json --output results/paired
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: p2-shared-qualification
+          path: results/
+          retention-days: 14
