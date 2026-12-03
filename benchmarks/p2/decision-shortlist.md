@@ -113,3 +113,33 @@ the local 256x4 debug smoke passed. This is not 10M distinct games.
 Direct CBVault retrieval screen compares the same owned player/event/site
 names, Board96 and moves2 using upstream GameBuf vs packed logical game;
 not a full application or indexed query benchmark. Pending CI evidence.
+
+## Native rich and annotation follow-up
+
+P2 run 47205831947 rich passed all native comparisons: indexed SQLite
+62,099,456 bytes and LMDB 110,342,144 bytes (1.78x); random game
+3.59/0.89 us, complex metadata 8.61/3.27 ms, exact player 1.28/0.37 ms.
+Full timed digest identical. Unindexed LMDB remains 37,130,240 bytes.
+The next comparison consumes P1 5b5448a directly: typed-SQL sqlite-native,
+real native batched reads, ANALYZE, and actual native compact copies/VACUUM
+on fresh disposable datasets. It checks all native SQL filtered IDs
+against an independent full scan before timing ID-ordered pages; year
+ordering still requires common semantic re-ranking. The compact LMDB
+copy excludes its original source file from final footprint but records
+both files' scratch footprint. This is new, pending qualification.
+
+P2 run 47207031985: 25k annotated native CBH/2CBH each passed; 1,710,550
+all plies, 6,972 comments, 10,930 NAGs. Both complete canonical SHA-256
+dead200810acc0a6051eebcbc67c89a5b0dd94bebd75ec8bf11d834172f91755,
+normalized tree SHA-256
+53031d2ee00c69289d7f86a64469499342247f7cbc59087c68509f0919a7e7e9.
+Only PGN-expressible annotations; no claim about raw native data.
+
+P0 independently completed persistent-index qualification
+(run 47205034523, canonical rich). LMDB persisted Hybrid vs the
+registered in-memory control: 2.07x common-position page and 1.98x
+deep-page median paired speedups. Redb persistent common page 0.88x.
+These are P0's fixed-storage index-axis measurements, not P2's
+storage-axis results or an overall architecture speedup. P0 owns
+persistent combined selection; avoid duplicate builds or conflating
+the two studies.

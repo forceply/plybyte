@@ -144,3 +144,9 @@ on identical sealed storage. New CI still required.
 - repeated-smoke/result.json is a local debug 256x4 correctness probe,
   not a performance ranking. Native annotated/10M stress/CBVault direct
   retrieval examples added, their hosted qualification is pending.
+
+- Run 47205831947 rich native indexed storage fully passed; see
+  p1-indexed-rich/. Run 47207031985 actual native annotated smoke
+  passed CBH and 2CBH identical full canonical/tree digests;
+  see annotated-smoke/. P0's independent persistent index CI
+  47205034523 passed both tiers. P2 uses that evidence by reference.

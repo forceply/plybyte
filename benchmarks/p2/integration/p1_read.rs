@@ -66,6 +66,7 @@ fn main() -> R<()> {
     let root = Path::new(&a[1]);
     let scratch = Path::new(&a[2]);
     let engine = &a[3];
+    let compact = a.get(4).is_some_and(|x| x == "--compact");
     std::fs::create_dir(scratch)?;
     let path = scratch.join("engine");
     let source = Sealed::open_with(root, ReadStrategy::Buffered)?;
@@ -96,13 +97,43 @@ fn main() -> R<()> {
     if !changes.is_empty() {
         w.import_fresh(&changes)?;
     }
-    drop(w);
     let import_ns = t.elapsed().as_nanos() as u64;
-    let closed_bytes = size(scratch)?;
+    let t = Instant::now();
+    w.finish_import()?;
+    let finish_import_ns = t.elapsed().as_nanos() as u64;
+    drop(w);
+    let original_closed_bytes = size(scratch)?;
+    let mut compact_ns = None;
+    let mut closed_bytes = original_closed_bytes;
+    let path = if compact {
+        let mut w = p1::open(engine, &path)?;
+        let t = Instant::now();
+        let dest = scratch.join("compact");
+        let result = if w.compact_backup(&dest)? {
+            dest
+        } else if w.reclaim()? {
+            path
+        } else {
+            return Err("compaction unsupported".into());
+        };
+        drop(w);
+        compact_ns = Some(t.elapsed().as_nanos() as u64);
+        closed_bytes = if result.is_dir() {
+            size(&result)?
+        } else {
+            size(scratch)?
+        };
+        result
+    } else {
+        path
+    };
     // No source mutating APIs are invoked after this point. P1 2.6 redb
     // has no native OS-read-only open; its result is labeled accordingly.
     let (mut r, native_readonly) = p1::open_readonly(engine, &path)?;
-    assert_eq!(r.indexed(), engine.ends_with("+idx"));
+    assert_eq!(
+        r.indexed(),
+        engine.ends_with("+idx") || engine == "sqlite-native"
+    );
     assert!(
         r.apply(&[], true).is_err(),
         "read-only wrapper permitted writes"
@@ -181,6 +212,19 @@ fn main() -> R<()> {
             })),
         ),
     ];
+    for (_, f) in &filters {
+        if let Some(mut actual) = r.native_query(f)? {
+            actual.sort_unstable();
+            let mut expected = Vec::new();
+            source.stream(&c, &mut |g| {
+                if filter(&g.header, f) {
+                    expected.push(g.header.id);
+                }
+                Ok(())
+            })?;
+            assert_eq!(actual, expected, "native SQL exact predicate mismatch");
+        }
+    }
     let mut results = [Samples::new(), Samples::new()];
     let mut hashes = [Sha256::new(), Sha256::new()];
     let p = PageRequest {
@@ -216,16 +260,17 @@ fn main() -> R<()> {
                 hash(h, &g)?;
             }
             let batch = timed(s, "batch-100", || {
-                ids[..100]
-                    .iter()
-                    .map(|&id| {
-                        if i == 0 {
-                            Ok(source.game(id, &c)?)
-                        } else {
-                            p1::decode(&r.get(id)?.ok_or("missing")?)
-                        }
-                    })
-                    .collect::<R<Vec<_>>>()
+                if i == 0 {
+                    ids[..100]
+                        .iter()
+                        .map(|&id| Ok(source.game(id, &c)?))
+                        .collect::<R<Vec<_>>>()
+                } else {
+                    r.read_batch(&ids[..100])?
+                        .into_iter()
+                        .map(|b| p1::decode(&b.ok_or("missing batched game")?))
+                        .collect::<R<Vec<_>>>()
+                }
             })?;
             hash(h, &batch)?;
             for (name, f) in &filters {
@@ -244,7 +289,11 @@ fn main() -> R<()> {
                     } else {
                         let mut top = BTreeMap::new();
                         let mut count = 0;
-                        if let Some(ids) = p1::metadata_index::candidates(r.as_ref(), f)? {
+                        let candidates = match r.native_query(f)? {
+                            Some(ids) => Some(ids.into_iter().collect()),
+                            None => p1::metadata_index::candidates(r.as_ref(), f)?,
+                        };
+                        if let Some(ids) = candidates {
                             for id in ids {
                                 selected(
                                     p1::decode_header(&r.get(id)?.ok_or("stale metadata key")?)?,
@@ -260,6 +309,52 @@ fn main() -> R<()> {
                             })?;
                         }
                         Ok((count, top.into_values().collect()))
+                    }
+                })?;
+                hash(h, &value)?;
+                let id_name = format!("{name}-id-first");
+                let value = timed(s, &id_name, || {
+                    if i == 0 {
+                        let q = Query {
+                            filter: f.clone(),
+                            position: None,
+                            sort: Sort::Id,
+                        };
+                        let page = source.query(&q, &p, &c)?;
+                        Ok((
+                            page.exact_total.unwrap(),
+                            page.rows.into_iter().map(|r| r.header).collect::<Vec<_>>(),
+                        ))
+                    } else {
+                        let mut matches = Vec::new();
+                        if let Some(ids) = r.native_query(f)? {
+                            // Exact predicate was independently verified over every
+                            // matching ID before timing. Re-sort to common Sort::Id.
+                            matches = ids;
+                        } else if let Some(ids) = p1::metadata_index::candidates(r.as_ref(), f)? {
+                            for id in ids {
+                                let h =
+                                    p1::decode_header(&r.get(id)?.ok_or("stale metadata key")?)?;
+                                if filter(&h, f) {
+                                    matches.push(id);
+                                }
+                            }
+                        } else {
+                            r.scan(&mut |id, b| {
+                                if filter(&p1::decode_header(b)?, f) {
+                                    matches.push(id);
+                                }
+                                Ok(())
+                            })?;
+                        }
+                        matches.sort_unstable();
+                        let count = matches.len() as u64;
+                        let rows = r
+                            .read_batch(&matches[..matches.len().min(50)])?
+                            .into_iter()
+                            .map(|b| p1::decode_header(&b.ok_or("missing metadata page")?))
+                            .collect::<R<Vec<_>>>()?;
+                        Ok((count, rows))
                     }
                 })?;
                 hash(h, &value)?;
@@ -321,7 +416,7 @@ fn main() -> R<()> {
     assert_eq!(a, b);
     println!(
         "{}",
-        serde_json::json!({"games":source.count(),"engine":engine,"read_mode":if native_readonly{"P1 native read-only open"}else{"guarded read transactions; native read-only unavailable"},"scope":"paired release; buffered packed control; P1 native defaults and optional transactional metadata indexes; warm queries, process-cold open+first header+handle close separately","indexed":engine.ends_with("+idx"),"startup_packed":cold[0],"startup_p1":cold[1],"result_digest":a,"packed_bytes":size(root)?,"engine_closed_bytes":closed_bytes,"p1_import_ns":import_ns,"packed":results[0],"p1":results[1]})
+        serde_json::json!({"games":source.count(),"engine":engine,"read_mode":if native_readonly{"P1 native read-only open"}else{"guarded read transactions; native read-only unavailable"},"scope":"paired release; buffered packed control; P1 native defaults, typed SQL or secondary-key metadata; native batched read; warm queries, process-cold open+first header+handle close separately","indexed":engine.ends_with("+idx")||engine=="sqlite-native","compact":compact,"precompact_closed_bytes":original_closed_bytes,"compact_ns":compact_ns,"finish_import_ns":finish_import_ns,"scratch_retained_bytes":size(scratch)?,"startup_packed":cold[0],"startup_p1":cold[1],"result_digest":a,"packed_bytes":size(root)?,"engine_closed_bytes":closed_bytes,"p1_import_ns":import_ns,"packed":results[0],"p1":results[1]})
     );
     Ok(())
 }

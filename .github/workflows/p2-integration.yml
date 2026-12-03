@@ -79,7 +79,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 6dd1d03191881359d72089db5f0df29641976177
+          ref: 5b5448a5a3adcc73186a58b0a4ff7714a76f72e7
           path: integration-p1
           persist-credentials: false
       - run: rustup toolchain install 1.97.1 --profile minimal
@@ -114,8 +114,8 @@ jobs:
           bin=integration-p1/crates/plybyte-sealed-experiment/target/release/examples
           "$bin/read_screen" "$RUNNER_TEMP/p2-packed" > results/packed-read.json
           failed=0
-          engines=(sqlite-optimized lmdb sqlite-optimized+idx lmdb+idx redb duckdb)
-          if [[ "${{ matrix.tier }}" == scale ]]; then engines=(sqlite-optimized lmdb sqlite-optimized+idx lmdb+idx); fi
+          engines=(sqlite-optimized lmdb sqlite-native sqlite-optimized+idx lmdb+idx redb duckdb)
+          if [[ "${{ matrix.tier }}" == scale ]]; then engines=(sqlite-optimized lmdb sqlite-native); fi
           for engine in "${engines[@]}"; do
             if /usr/bin/time -v -o "results/$engine-resources.txt" "$bin/p1_read" "$RUNNER_TEMP/p2-packed" "$RUNNER_TEMP/p1-$engine" "$engine" > "results/$engine.json" 2> "results/$engine.stderr"; then
               echo "$engine passed"
@@ -124,6 +124,15 @@ jobs:
               failed=1
             fi
             rm -rf "$RUNNER_TEMP/p1-$engine"
+          done
+          # Actual post-import compacted footprint/queries, separately labeled.
+          for engine in sqlite-native lmdb lmdb+idx; do
+            if /usr/bin/time -v -o "results/$engine-compact-resources.txt" "$bin/p1_read" "$RUNNER_TEMP/p2-packed" "$RUNNER_TEMP/p1-$engine-compact" "$engine" --compact > "results/$engine-compact.json" 2> "results/$engine-compact.stderr"; then
+              echo "$engine compacted passed"
+            else
+              failed=1
+            fi
+            rm -rf "$RUNNER_TEMP/p1-$engine-compact"
           done
           exit "$failed"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

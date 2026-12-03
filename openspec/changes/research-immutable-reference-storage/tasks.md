@@ -11,5 +11,5 @@
 - [ ] Verify 3.41M real-game scale (physical passed, corrected metadata running) and 10M repeated capacity stress (implemented; distinct 10M corpus unavailable).
 - [x] Qualify full shared PGN subset on verified special fixtures (10,350 records); native annotations still separate.
 
-- [ ] Verify native annotated compatibility projection (PGN-expressible native annotations, not raw lossless metadata).
+- [x] Verify native annotated compatibility projection (25K CBH/2CBH passed; PGN-expressible annotations, not raw lossless metadata; rich follow-up pending).
 - [ ] Direct CBVault native random retrieval comparison; other competitors and incumbent remain separate.
