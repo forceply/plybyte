@@ -1,0 +1,26 @@
+[package]
+name = "plybyte-index-lab"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[features]
+default = []
+experiments = ["dep:roaring"]
+
+[dependencies]
+gigachess.workspace = true
+plybyte-core.workspace = true
+serde_json.workspace = true
+roaring = { version = "=0.10.12", optional = true }
+
+[dev-dependencies]
+plybyte-conformance.workspace = true
+
+
+[[example]]
+name = "screen"
+required-features = ["experiments"]

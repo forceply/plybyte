@@ -1,0 +1,10 @@
+- [x] Implement game-only, ply, next-move, adaptive packed, cached and Roaring experiments.
+- [x] Compare exact, partial, variation, metadata, pagination and aggregation against P0 oracle.
+- [x] Reject stale snapshots; test pre-cancelled requests.
+- [x] Record initial synthetic 2.5k and 25k measurements.
+- [ ] Compare real public corpora and incumbent systems with matched semantics.
+- [ ] Implement persistent posting stores, block skips, sparse full-key verification and Tantivy comparison.
+- [ ] Add material/pawn signature queries, safe pruning and bounded first-page/deep pagination.
+- [ ] Implement transactional publication, deltas, tombstones, update/fault tests.
+- [ ] Measure cold I/O, concurrent throughput, mid-flight cancellation, build/update disk and per-mode RSS.
+- [ ] Select physical format only after paired evidence and approval.
