@@ -9,13 +9,17 @@
 - [x] Implement packed block checkpoints and distinct counts.
 - [x] Implement compact reversible keys and sparse singleton collision verification (including forced collisions).
 - [x] Implement numeric metadata projection, exact hot bitmap intersections and streaming full-result filtering.
-- [ ] Qualify persistent sparse/redb/LMDB indexes and Tantivy comparison.
+- [x] Implement persistent sparse/blocked posting codec and actual redb/LMDB adapters.
+- [x] Persist numeric projections and hot bitmaps/aggregates; real annotated 25k physical comparison.
+- [x] Exercise abort and actual pre-commit process termination on both engines.
+- [ ] Qualify persistent integrity, disk-full and atomic publication, and Tantivy comparison.
 - [x] Bounded ID-sorted exact first-page/deep pagination.
 - [x] Implement material/pawn pattern API and conservative reachability pruning with exact replay.
 - [x] Screen integrated hybrid and capped scratch partition construction.
-- [ ] Qualify broad pattern workloads, bounded other sorts, recursive spill/merge and persistent output.
+- [x] Stream partition groups directly to persistent output.
+- [ ] Qualify broad pattern workloads, bounded other sorts and recursive spill/merge.
 - [x] Implement in-memory generation deltas, tombstones, compaction and update conformance.
-- [ ] Integrate durable transactional publication and fault tests with P1.
+- [ ] Integrate durable cross-store transactional publication and fault tests with P1.
 - [x] Screen in-memory update, concurrent read throughput and mid-flight cancellation.
 - [x] Screen per-mode whole-process peak RSS on shared real 25k mainlines.
 - [ ] Measure cold I/O, paired scaling, external cancellation, build/update disk and isolated index memory.

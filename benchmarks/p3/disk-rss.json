@@ -1,0 +1,12 @@
+[
+  {
+    "engine": "lmdb",
+    "peak_rss_kib": 413084,
+    "wall_seconds": 9.660337070003152
+  },
+  {
+    "engine": "redb",
+    "peak_rss_kib": 411176,
+    "wall_seconds": 14.602518507046625
+  }
+]
