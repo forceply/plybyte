@@ -1,0 +1,382 @@
+{
+  "corpus_sha256": "21acf1bf500d87e3bc5d04fa149961c4a6519763dc3540d57f0efa90d0f4a001",
+  "plan_sha256": "01028bec4a79cccc36e8eeb3bc3ec1425165b54c69ae25517a82f7e8fdc5d825",
+  "pairs": [
+    {
+      "id": "header-redb",
+      "mode": "storage",
+      "case": "header-random",
+      "metric": "retrieval",
+      "baseline": "sqlite",
+      "candidate": "redb",
+      "exit": 0,
+      "summary": {
+        "comparable": true,
+        "semantic_mismatch": false,
+        "pairs": 5,
+        "status_counts": {
+          "ok": 10,
+          "failed": 0,
+          "unsupported": 0
+        },
+        "ratios": {
+          "median_ns": {
+            "baseline_vs_candidate_speedup": [
+              2.764051735323251,
+              2.7867626232716223,
+              2.7915802732293384,
+              2.82999295786181,
+              2.8188807228366652
+            ],
+            "median": 2.7915802732293384,
+            "min": 2.764051735323251,
+            "max": 2.82999295786181,
+            "stdev": 0.026359099082224866
+          },
+          "p95_ns": {
+            "baseline_vs_candidate_speedup": [
+              2.6246388642824474,
+              2.6270269320637376,
+              2.641403418221915,
+              2.79559306418464,
+              2.714441026253696
+            ],
+            "median": 2.641403418221915,
+            "min": 2.6246388642824474,
+            "max": 2.79559306418464,
+            "stdev": 0.07400458106779448
+          }
+        }
+      }
+    },
+    {
+      "id": "header-lmdb",
+      "mode": "storage",
+      "case": "header-random",
+      "metric": "retrieval",
+      "baseline": "sqlite",
+      "candidate": "lmdb",
+      "exit": 0,
+      "summary": {
+        "comparable": true,
+        "semantic_mismatch": false,
+        "pairs": 5,
+        "status_counts": {
+          "ok": 10,
+          "failed": 0,
+          "unsupported": 0
+        },
+        "ratios": {
+          "median_ns": {
+            "baseline_vs_candidate_speedup": [
+              4.981518259509516,
+              3.6955691415871996,
+              3.672424453370575,
+              2.618652608963295,
+              2.7800289667459195
+            ],
+            "median": 3.672424453370575,
+            "min": 2.618652608963295,
+            "max": 4.981518259509516,
+            "stdev": 0.9414995155570981
+          },
+          "p95_ns": {
+            "baseline_vs_candidate_speedup": [
+              4.287879071158808,
+              3.190196235804005,
+              2.9887299378915064,
+              2.1700048781887573,
+              2.2582271501796587
+            ],
+            "median": 2.9887299378915064,
+            "min": 2.1700048781887573,
+            "max": 4.287879071158808,
+            "stdev": 0.8561322258420954
+          }
+        }
+      }
+    },
+    {
+      "id": "header-duckdb",
+      "mode": "storage",
+      "case": "header-random",
+      "metric": "retrieval",
+      "baseline": "sqlite",
+      "candidate": "duckdb",
+      "exit": 0,
+      "summary": {
+        "comparable": true,
+        "semantic_mismatch": false,
+        "pairs": 5,
+        "status_counts": {
+          "ok": 10,
+          "failed": 0,
+          "unsupported": 0
+        },
+        "ratios": {
+          "median_ns": {
+            "baseline_vs_candidate_speedup": [
+              0.01799550137026945,
+              0.016403305103078608,
+              0.01628671550872165,
+              0.016450256675459605,
+              0.01636547883545581
+            ],
+            "median": 0.016403305103078608,
+            "min": 0.01628671550872165,
+            "max": 0.01799550137026945,
+            "stdev": 0.0007265382912109991
+          },
+          "p95_ns": {
+            "baseline_vs_candidate_speedup": [
+              0.019027372098706117,
+              0.01691848424795917,
+              0.0169595701336679,
+              0.017073902176625553,
+              0.017251957630648112
+            ],
+            "median": 0.017073902176625553,
+            "min": 0.01691848424795917,
+            "max": 0.019027372098706117,
+            "stdev": 0.0008932711652171737
+          }
+        }
+      }
+    },
+    {
+      "id": "header-packed",
+      "mode": "storage",
+      "case": "header-random",
+      "metric": "retrieval",
+      "baseline": "sqlite",
+      "candidate": "packed",
+      "exit": 0,
+      "summary": {
+        "comparable": true,
+        "semantic_mismatch": false,
+        "pairs": 5,
+        "status_counts": {
+          "ok": 10,
+          "failed": 0,
+          "unsupported": 0
+        },
+        "ratios": {
+          "median_ns": {
+            "baseline_vs_candidate_speedup": [
+              1.5527064111075215,
+              1.5731639796293149,
+              1.5240219356457778,
+              1.5742277417014925,
+              1.5872866857084862
+            ],
+            "median": 1.5731639796293149,
+            "min": 1.5240219356457778,
+            "max": 1.5872866857084862,
+            "stdev": 0.02470767571905127
+          },
+          "p95_ns": {
+            "baseline_vs_candidate_speedup": [
+              1.5383935235303214,
+              1.5194808740372179,
+              1.5788705784268242,
+              1.6344429244566043,
+              1.6385646763769655
+            ],
+            "median": 1.5788705784268242,
+            "min": 1.5194808740372179,
+            "max": 1.6385646763769655,
+            "stdev": 0.05424428512797508
+          }
+        }
+      }
+    },
+    {
+      "id": "body-packed",
+      "mode": "storage",
+      "case": "game-random",
+      "metric": "retrieval",
+      "baseline": "sqlite",
+      "candidate": "packed",
+      "exit": 0,
+      "summary": {
+        "comparable": true,
+        "semantic_mismatch": false,
+        "pairs": 5,
+        "status_counts": {
+          "ok": 10,
+          "failed": 0,
+          "unsupported": 0
+        },
+        "ratios": {
+          "median_ns": {
+            "baseline_vs_candidate_speedup": [
+              3.7175381271205925,
+              3.723020567607582,
+              3.584764858381993,
+              3.619733251471409,
+              3.6550841619601746
+            ],
+            "median": 3.6550841619601746,
+            "min": 3.584764858381993,
+            "max": 3.723020567607582,
+            "stdev": 0.060390659614700005
+          },
+          "p95_ns": {
+            "baseline_vs_candidate_speedup": [
+              3.296970571122639,
+              3.1709260058771918,
+              3.0052038994320243,
+              2.974247175892266,
+              3.065764678947554
+            ],
+            "median": 3.065764678947554,
+            "min": 2.974247175892266,
+            "max": 3.296970571122639,
+            "stdev": 0.13206593827831123
+          }
+        }
+      }
+    },
+    {
+      "id": "index-filtered-meta",
+      "mode": "index",
+      "case": "position-filtered",
+      "metric": "first-page-total",
+      "baseline": "packed-adaptive",
+      "candidate": "packed-meta",
+      "exit": 0,
+      "summary": {
+        "comparable": true,
+        "semantic_mismatch": false,
+        "pairs": 5,
+        "status_counts": {
+          "ok": 10,
+          "failed": 0,
+          "unsupported": 0
+        },
+        "ratios": {
+          "median_ns": {
+            "baseline_vs_candidate_speedup": [
+              14.347429390624471,
+              14.172665117837207,
+              14.20426466877596,
+              14.187220504872274,
+              14.13238091108378
+            ],
+            "median": 14.187220504872274,
+            "min": 14.13238091108378,
+            "max": 14.347429390624471,
+            "stdev": 0.08192978447017353
+          },
+          "p95_ns": {
+            "baseline_vs_candidate_speedup": [
+              12.937085402585295,
+              12.15314687645314,
+              12.786572819572966,
+              12.357223634172303,
+              12.28440566113938
+            ],
+            "median": 12.357223634172303,
+            "min": 12.15314687645314,
+            "max": 12.937085402585295,
+            "stdev": 0.33921702625207784
+          }
+        }
+      }
+    },
+    {
+      "id": "index-rare-sparse",
+      "mode": "index",
+      "case": "position-sampled-ply16",
+      "metric": "first-page",
+      "baseline": "packed-adaptive",
+      "candidate": "packed-sparse",
+      "exit": 0,
+      "summary": {
+        "comparable": true,
+        "semantic_mismatch": false,
+        "pairs": 5,
+        "status_counts": {
+          "ok": 10,
+          "failed": 0,
+          "unsupported": 0
+        },
+        "ratios": {
+          "median_ns": {
+            "baseline_vs_candidate_speedup": [
+              0.5210686095931998,
+              0.5396599690880989,
+              0.5333291251104658,
+              0.5429348857811808,
+              0.5428733674048836
+            ],
+            "median": 0.5396599690880989,
+            "min": 0.5210686095931998,
+            "max": 0.5429348857811808,
+            "stdev": 0.009203363415836755
+          },
+          "p95_ns": {
+            "baseline_vs_candidate_speedup": [
+              0.40811579219436545,
+              0.4166157605375687,
+              0.523401889938855,
+              0.5195880666737446,
+              0.5837998024366151
+            ],
+            "median": 0.5195880666737446,
+            "min": 0.40811579219436545,
+            "max": 0.5837998024366151,
+            "stdev": 0.07562960744585097
+          }
+        }
+      }
+    },
+    {
+      "id": "combined-filtered",
+      "mode": "combined",
+      "case": "position-filtered",
+      "metric": "first-page-total",
+      "baseline": "sqlite-meta",
+      "candidate": "packed-meta",
+      "exit": 0,
+      "summary": {
+        "comparable": true,
+        "semantic_mismatch": false,
+        "pairs": 5,
+        "status_counts": {
+          "ok": 10,
+          "failed": 0,
+          "unsupported": 0
+        },
+        "ratios": {
+          "median_ns": {
+            "baseline_vs_candidate_speedup": [
+              1.3264692537232297,
+              1.3306400829183247,
+              1.3239887257833447,
+              1.3311382836298726,
+              1.3154881568643093
+            ],
+            "median": 1.3264692537232297,
+            "min": 1.3154881568643093,
+            "max": 1.3311382836298726,
+            "stdev": 0.006357299345980301
+          },
+          "p95_ns": {
+            "baseline_vs_candidate_speedup": [
+              1.238859905773419,
+              1.318324374676557,
+              1.2707612125682357,
+              1.2773536177479219,
+              1.2858511591318313
+            ],
+            "median": 1.2773536177479219,
+            "min": 1.238859905773419,
+            "max": 1.318324374676557,
+            "stdev": 0.02860155633075216
+          }
+        }
+      }
+    }
+  ]
+}

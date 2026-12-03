@@ -1,0 +1,10 @@
+rustc 1.97.1 (8bab26f4f 2026-07-14)
+binary: rustc
+commit-hash: 8bab26f4f68e0e26f0bb7960be334d5b520ea452
+commit-date: 2026-07-14
+host: x86_64-unknown-linux-gnu
+release: 1.97.1
+LLVM version: 22.1.6
+4273890841002d54b4da8e41441c8f201b2ca9ea91a4f1e2f571e77bda23684a  research/transactional-storage/Cargo.lock
+e1aec85cb924d867bcae5a98bdf6795504358ca71e8277775dee4ac95bd6c678  research/transactional-storage/target/release/integrated_read
+1aaed473524dfd6d2956910409e24dbf968cf23f261c7f361f586cd4bbdd6889  /home/runner/work/_temp/plybyte-duckdb/libduckdb.so
