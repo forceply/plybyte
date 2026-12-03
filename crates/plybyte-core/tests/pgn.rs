@@ -1,0 +1,65 @@
+use plybyte_core::{
+    pgn::{read_pgn, write_pgn},
+    *,
+};
+fn parse(s: &str) -> Result<Vec<Game>> {
+    let mut games = vec![];
+    read_pgn(s.as_bytes(), &Cancel::default(), |g| {
+        games.push(g);
+        Ok(())
+    })?;
+    Ok(games)
+}
+#[test]
+fn annotated_nested_roundtrip() {
+    let input="[Event \"Test\"]\n[White \"Åsa\"]\n[Date \"2026.??.??\"]\n[Result \"*\"]\n[Custom \"a \\\"quote\\\"\"]\n\n{initial} 1. {before} e4!? $14 {[%eval 0.25] עברית} (1. d4 $5 d5 (1... Nf6)) e5 2. Nf3 *\n";
+    let games = parse(input).unwrap();
+    let g = &games[0];
+    assert_eq!(g.line.initial_comments, ["initial"]);
+    let n = &g.line.moves[0];
+    assert_eq!(n.annotation.before, ["before"]);
+    assert_eq!(n.annotation.nags, [5, 14]);
+    assert_eq!(n.alternatives[0].moves[1].alternatives.len(), 1);
+    assert_eq!(g.header.tags["Custom"], "a \"quote\"");
+    let mut bytes = vec![];
+    write_pgn(g, &mut bytes, &Cancel::default()).unwrap();
+    assert_eq!(games, parse(std::str::from_utf8(&bytes).unwrap()).unwrap());
+}
+#[test]
+fn setup_promotion_and_chess960() {
+    let g = parse("[SetUp \"1\"]\n[FEN \"4k3/P7/8/8/8/8/8/4K3 w - - 0 1\"]\n\n1. a8=N *").unwrap();
+    assert_eq!(g[0].line.moves[0].word >> 12, 1);
+    let g=parse("[SetUp \"1\"]\n[FEN \"4k3/8/8/8/8/8/8/RK5R w AH - 0 1\"]\n[Variant \"Chess960\"]\n\n1. O-O *").unwrap();
+    assert!(g[0].start.board().unwrap().is_chess960());
+    let mut out = vec![];
+    write_pgn(&g[0], &mut out, &Cancel::default()).unwrap();
+    assert_eq!(g, parse(std::str::from_utf8(&out).unwrap()).unwrap());
+}
+#[test]
+fn malformed_input_and_cancel() {
+    for bad in [
+        "1. e5 *",
+        "1. e4 (1. d4 *",
+        "1. e4 {broken",
+        "1. e4",
+        "[Result \"1-0\"]\n1. e4 *",
+        "[Event \"a\"][Event \"b\"] *",
+        "1. e4 $999999 *",
+    ] {
+        assert!(parse(bad).is_err(), "{bad}");
+    }
+    let c = Cancel::default();
+    c.cancel();
+    assert_eq!(
+        read_pgn("*".as_bytes(), &c, |_| Ok(())),
+        Err(Error::Cancelled)
+    );
+}
+#[test]
+fn multiple_records_and_unknown_values() {
+    let g=parse("[White \"?\"]\n[Date \"????.??.??\"]\n[WhiteElo \"?\"]\n\n1.e4 *\n\n[Result \"1/2-1/2\"]\n1.d4 1/2-1/2").unwrap();
+    assert_eq!(g.len(), 2);
+    assert_eq!(g[1].header.id, GameId(2));
+    assert_eq!(g[0].header.white.name, None);
+    assert_eq!(g[0].header.date, PartialDate::default());
+}

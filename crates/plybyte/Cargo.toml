@@ -9,6 +9,11 @@ repository.workspace = true
 
 [dependencies]
 plybyte-core.workspace = true
+cbvault = { version = "=0.3.0", optional = true }
+gigachess = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [features]
 default = []
@@ -16,4 +21,12 @@ default = []
 transactional = []
 immutable = []
 indexes = []
-cbvault = []
+cbvault = ["dep:cbvault", "dep:gigachess"]
+
+[[example]]
+name = "native_check"
+required-features = ["cbvault"]
+
+[[example]]
+name = "canonical_prepare"
+required-features = ["cbvault"]
