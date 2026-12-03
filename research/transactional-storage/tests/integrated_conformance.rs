@@ -135,6 +135,7 @@ fn p2_p3_rich_semantic_composition() {
         Mode::Sparse,
         Mode::SparseSorted,
         Mode::Roaring,
+        Mode::Hybrid,
     ] {
         eprintln!("P3: {mode:?}");
         let mut stored = vec![];

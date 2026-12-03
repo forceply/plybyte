@@ -67,13 +67,18 @@ jobs:
             cmp results/workload-plan.json results/streaming-workload-plan.json
           fi
       - name: Run registered integrated release comparisons
-        if: matrix.tier == 'smoke' && hashFiles('benchmarks/integrated/registrations.json') != ''
+        if: (matrix.tier == 'smoke' || matrix.tier == 'rich') && hashFiles('benchmarks/integrated/registrations.json') != ''
         run: |
           # The integration branch owns candidate-specific build commands, not P0.
           bash benchmarks/integrated/build.sh
-          python3 scripts/run-integrated.py --plan results/workload-plan.json --corpus "$RUNNER_TEMP/plybyte-canonical/games.jsonl" --registrations benchmarks/integrated/registrations.json --output "$RUNNER_TEMP/plybyte-integrated"
-      - name: Collect integrated comparison evidence
+          registry=benchmarks/integrated/registrations.json
+          if [ "$TIER" = rich ]; then registry=benchmarks/integrated/registrations-rich.json; fi
+          python3 scripts/run-integrated.py --plan results/streaming-workload-plan.json --corpus "$RUNNER_TEMP/plybyte-canonical/games.jsonl" --registrations "$registry" --output "$RUNNER_TEMP/plybyte-integrated"
+      - name: Durable lifecycle and physical recovery
         if: always() && matrix.tier == 'smoke' && hashFiles('benchmarks/integrated/registrations.json') != ''
+        run: bash benchmarks/integrated/recovery.sh
+      - name: Collect integrated comparison evidence
+        if: always() && (matrix.tier == 'smoke' || matrix.tier == 'rich') && hashFiles('benchmarks/integrated/registrations.json') != ''
         run: |
           mkdir -p results/integrated
           if [ -d "$RUNNER_TEMP/plybyte-integrated" ]; then
@@ -96,4 +101,4 @@ jobs:
           retention-days: 14
       - name: Clean scratch
         if: always()
-        run: rm -rf "$RUNNER_TEMP/plybyte-corpus" "$RUNNER_TEMP/plybyte-special" "$RUNNER_TEMP/plybyte-canonical" "$RUNNER_TEMP/plybyte-integrated" "$RUNNER_TEMP/plybyte-duckdb" "$RUNNER_TEMP/plybyte-duckdb.zip"
+        run: rm -rf "$RUNNER_TEMP/plybyte-corpus" "$RUNNER_TEMP/plybyte-special" "$RUNNER_TEMP/plybyte-canonical" "$RUNNER_TEMP/plybyte-integrated" "$RUNNER_TEMP/plybyte-duckdb" "$RUNNER_TEMP/plybyte-duckdb.zip" "$RUNNER_TEMP/plybyte-column-control" "$RUNNER_TEMP/plybyte-column-venv" "$RUNNER_TEMP/plybyte-recovery"

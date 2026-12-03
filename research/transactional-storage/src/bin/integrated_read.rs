@@ -139,6 +139,34 @@ fn full(source: &Data, index: &Index, q: &Query, c: &Cancel) -> R<Value> {
 }
 fn main() -> R<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|s| s == "seal-control") {
+        if args.len() != 5 {
+            return Err("seal-control corpus count sha root".into());
+        }
+        let corpus = Path::new(&args[1]);
+        let count: u64 = args[2].parse()?;
+        if hash(corpus)? != args[3] {
+            return Err("control input mismatch".into());
+        }
+        let root = Path::new(&args[4]);
+        let c = Cancel::default();
+        let sid = SnapshotId {
+            source: [42; 16],
+            generation: 1,
+        };
+        create_from_producer(root, sid, count, &c, |emit| {
+            let n = read_records(
+                BufReader::new(fs::File::open(corpus).map_err(io)?),
+                &c,
+                emit,
+            )?;
+            if n != count {
+                return Err(Error::Corrupt("control record count mismatch".into()));
+            }
+            Ok(())
+        })?;
+        return Ok(());
+    }
     if args.len() != 10 {
         return Err(
             "engine index corpus plan case metric corpus_sha plan_sha scratch threads".into(),
@@ -199,7 +227,7 @@ fn main() -> R<()> {
     let index_start = Instant::now();
     let index = match index_mode.as_str() {
         "none" => None,
-        "adaptive" | "adaptive-meta" | "sparse-sorted" => {
+        "adaptive" | "adaptive-meta" | "sparse-sorted" | "hybrid" | "hybrid-spill" => {
             let mut games = Vec::new();
             // Index construction reads the actual stored games, not an oracle copy.
             for id in 1..=n {
@@ -208,9 +236,18 @@ fn main() -> R<()> {
             let mode = match index_mode.as_str() {
                 "adaptive" => Mode::Adaptive,
                 "adaptive-meta" => Mode::AdaptiveMeta,
-                _ => Mode::SparseSorted,
+                "sparse-sorted" => Mode::SparseSorted,
+                _ => Mode::Hybrid,
             };
-            Some(Index::build(sid, games, mode, &c)?)
+            if index_mode == "hybrid-spill" {
+                let limits = plybyte_index_lab::BuildLimits {
+                    max_scratch_bytes: 1024 * 1024 * 1024,
+                    max_partition_records: 1_000_000,
+                };
+                Some(Index::build_partitioned(sid, games, mode, scratch, limits, &c)?.0)
+            } else {
+                Some(Index::build(sid, games, mode, &c)?)
+            }
         }
         _ => return Err("unknown index mode".into()),
     };
@@ -331,7 +368,7 @@ fn main() -> R<()> {
     } else {
         warm.clone()
     };
-    let index_metrics=index.as_ref().map(|i|json!({"key_payload_bytes":i.key_payload_bytes(),"posting_payload_bytes":i.posting_payload_bytes(),"aggregate_payload_bytes":i.aggregate_payload_bytes(),"metadata_payload_bytes":i.metadata_payload_bytes()}));
+    let index_metrics=index.as_ref().map(|i|json!({"key_payload_bytes":i.key_payload_bytes(),"posting_payload_bytes":i.posting_payload_bytes(),"aggregate_payload_bytes":i.aggregate_payload_bytes(),"metadata_payload_bytes":i.metadata_payload_bytes(),"reach_payload_bytes":i.reach_payload_bytes()}));
     println!(
         "{}",
         json!({"samples_ns":samples,"result":result,"timed_result":warm,"identity":{"corpus_sha256":corpus_sha,"plan_sha256":plan_sha,"case_id":case_id,"metric":metric},"resources":{"prepare_open_ns":prepare_ns,"index_build_ns":index_build_ns,"scratch_bytes":bytes(scratch)?,"index_payload":index_metrics,"storage":engine,"index":index_mode,"read_only_mode":if engine=="redb"{"read-transactions-only"}else{"native-or-sealed"}}})

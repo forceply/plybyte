@@ -10,7 +10,7 @@ export LD_LIBRARY_PATH="$DUCKDB_LIB_DIR"
 rustup toolchain install 1.97.1 --profile minimal
 export CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0
 cargo +1.97.1 test --manifest-path research/transactional-storage/Cargo.toml --release --locked --features integration-lab,duckdb-engine --test integrated_conformance -- --nocapture | tee results/integration-conformance.txt
-cargo +1.97.1 build --manifest-path research/transactional-storage/Cargo.toml --release --locked --features integration-lab,duckdb-engine --bin integrated_read
+cargo +1.97.1 build --manifest-path research/transactional-storage/Cargo.toml --release --locked --features integration-lab,duckdb-engine --bin integrated_read --bin lifecycle --bin recovery --bin native_snapshot
 # Make the dynamic dependency available to the wrapper's subprocesses in the same CI step.
 if [[ -n "${GITHUB_ENV:-}" ]]; then
   echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
@@ -23,3 +23,22 @@ exec "$(pwd)/research/transactional-storage/target/release/integrated_read" "\$@
 EOF
 chmod +x research/transactional-storage/target/release/integrated-launch
 { rustc +1.97.1 -vV; sha256sum research/transactional-storage/Cargo.lock research/transactional-storage/target/release/integrated_read "$DUCKDB_LIB_DIR/libduckdb.so"; } > results/integration-build.txt
+
+# Columnar readers reuse P2's pinned Python binding implementation.
+python3 -m venv "$RUNNER_TEMP/plybyte-column-venv"
+"$RUNNER_TEMP/plybyte-column-venv/bin/pip" install --timeout 120 --retries 5 --only-binary=:all: -r benchmarks/p2/requirements.txt
+"$RUNNER_TEMP/plybyte-column-venv/bin/pip" freeze > results/column-versions.txt
+count=$(python3 -c 'import json;print(json.load(open("results/canonical-identity.json"))["record_count"])')
+sha=$(python3 -c 'import json;print(json.load(open("results/canonical-identity.json"))["canonical_sha256"])')
+control="$RUNNER_TEMP/plybyte-column-control"
+mkdir -p "$control"
+research/transactional-storage/target/release/integrated-launch seal-control "$RUNNER_TEMP/plybyte-canonical/games.jsonl" "$count" "$sha" "$control/packed"
+cp results/canonical-identity.json "$control/column-source-identity.json"
+cat > benchmarks/integrated/column-launch <<EOF
+#!/usr/bin/env bash
+export PLYBYTE_PACKED_CONTROL="$control/packed"
+export OMP_NUM_THREADS=1
+exec "$RUNNER_TEMP/plybyte-column-venv/bin/python" "$(pwd)/benchmarks/integrated/column_read.py" "\$@"
+EOF
+chmod +x benchmarks/integrated/column-launch
+sha256sum benchmarks/integrated/column_read.py benchmarks/p2/screen.py >> results/integration-build.txt

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Run explicit, oracle-gated pairs on one host. Registration is lab-only."""
-import argparse,hashlib,json,pathlib,re,subprocess,sys
+import argparse,hashlib,json,pathlib,re,shutil,subprocess,sys
 
 def sha(p):
     with p.open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()
@@ -57,6 +57,12 @@ def main():
             for arg in engine["args"]:
                 command.append("--"+role+"-arg="+arg.format(**dict(context,scratch=context["scratch"]+"-"+role)))
         proc=subprocess.run(command)
+        # Both paths are generated under the exclusively created output directory.
+        # Never follow symlinks or remove an arbitrary registration-provided path.
+        for role in ("baseline","candidate"):
+            scratch=pathlib.Path(context["scratch"]+"-"+role)
+            if scratch.is_dir() and not scratch.is_symlink():
+                shutil.rmtree(scratch)
         summary=json.loads(output.with_suffix(".summary.json").read_text()) if output.with_suffix(".summary.json").exists() else {}
         results.append({"id":label,"mode":mode,"case":case["id"],"metric":metric,"baseline":pair["baseline"],"candidate":pair["candidate"],
                         "exit":proc.returncode,"summary":summary})

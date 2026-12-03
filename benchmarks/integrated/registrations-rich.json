@@ -1,0 +1,362 @@
+{
+  "version": 1,
+  "engines": {
+    "sqlite": {
+      "storage": "sqlite-optimized",
+      "index": "none",
+      "revision": "726f0d198cf707511268f61cd1d84df10f720090",
+      "storage_revision": "726f0d198cf707511268f61cd1d84df10f720090",
+      "storage_config": "p1-pbx2-p2-readonly",
+      "executable": "research/transactional-storage/target/release/integrated-launch",
+      "args": [
+        "sqlite-optimized",
+        "none",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "redb": {
+      "storage": "redb",
+      "index": "none",
+      "revision": "726f0d198cf707511268f61cd1d84df10f720090",
+      "storage_revision": "726f0d198cf707511268f61cd1d84df10f720090",
+      "storage_config": "p1-pbx2-p2-readonly",
+      "executable": "research/transactional-storage/target/release/integrated-launch",
+      "args": [
+        "redb",
+        "none",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "lmdb": {
+      "storage": "lmdb",
+      "index": "none",
+      "revision": "726f0d198cf707511268f61cd1d84df10f720090",
+      "storage_revision": "726f0d198cf707511268f61cd1d84df10f720090",
+      "storage_config": "p1-pbx2-p2-readonly",
+      "executable": "research/transactional-storage/target/release/integrated-launch",
+      "args": [
+        "lmdb",
+        "none",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "duckdb": {
+      "storage": "duckdb",
+      "index": "none",
+      "revision": "726f0d198cf707511268f61cd1d84df10f720090",
+      "storage_revision": "726f0d198cf707511268f61cd1d84df10f720090",
+      "storage_config": "p1-pbx2-p2-readonly",
+      "executable": "research/transactional-storage/target/release/integrated-launch",
+      "args": [
+        "duckdb",
+        "none",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "packed": {
+      "storage": "packed-buffered",
+      "index": "none",
+      "revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "storage_config": "buffered",
+      "executable": "research/transactional-storage/target/release/integrated-launch",
+      "args": [
+        "packed-buffered",
+        "none",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "packed-adaptive": {
+      "storage": "packed-buffered",
+      "index": "adaptive",
+      "revision": "40e6d2a6077513fbcd7c03656173a6cb360c7d3c",
+      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "storage_config": "buffered",
+      "executable": "research/transactional-storage/target/release/integrated-launch",
+      "args": [
+        "packed-buffered",
+        "adaptive",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "packed-meta": {
+      "storage": "packed-buffered",
+      "index": "adaptive-meta",
+      "revision": "40e6d2a6077513fbcd7c03656173a6cb360c7d3c",
+      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "storage_config": "buffered",
+      "executable": "research/transactional-storage/target/release/integrated-launch",
+      "args": [
+        "packed-buffered",
+        "adaptive-meta",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "packed-sparse": {
+      "storage": "packed-buffered",
+      "index": "sparse-sorted",
+      "revision": "40e6d2a6077513fbcd7c03656173a6cb360c7d3c",
+      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "storage_config": "buffered",
+      "executable": "research/transactional-storage/target/release/integrated-launch",
+      "args": [
+        "packed-buffered",
+        "sparse-sorted",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "sqlite-meta": {
+      "storage": "sqlite-optimized",
+      "index": "adaptive-meta",
+      "revision": "40e6d2a6077513fbcd7c03656173a6cb360c7d3c",
+      "storage_revision": "726f0d198cf707511268f61cd1d84df10f720090",
+      "storage_config": "p1-pbx2-p2-readonly",
+      "executable": "research/transactional-storage/target/release/integrated-launch",
+      "args": [
+        "sqlite-optimized",
+        "adaptive-meta",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "packed-hybrid": {
+      "storage": "packed-buffered",
+      "index": "hybrid",
+      "revision": "40e6d2a6077513fbcd7c03656173a6cb360c7d3c",
+      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "storage_config": "buffered",
+      "executable": "research/transactional-storage/target/release/integrated-launch",
+      "args": [
+        "packed-buffered",
+        "hybrid",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "packed-hybrid-spill": {
+      "storage": "packed-buffered",
+      "index": "hybrid-spill",
+      "revision": "40e6d2a6077513fbcd7c03656173a6cb360c7d3c",
+      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "storage_config": "buffered",
+      "executable": "research/transactional-storage/target/release/integrated-launch",
+      "args": [
+        "packed-buffered",
+        "hybrid-spill",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "arrow": {
+      "storage": "arrow",
+      "index": "none",
+      "revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "storage_config": "p2-python-batch",
+      "executable": "benchmarks/integrated/column-launch",
+      "args": [
+        "arrow",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "arrow-zstd": {
+      "storage": "arrow-zstd",
+      "index": "none",
+      "revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "storage_config": "p2-python-batch",
+      "executable": "benchmarks/integrated/column-launch",
+      "args": [
+        "arrow-zstd",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "vortex": {
+      "storage": "vortex",
+      "index": "none",
+      "revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "storage_config": "p2-python-batch",
+      "executable": "benchmarks/integrated/column-launch",
+      "args": [
+        "vortex",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "lance": {
+      "storage": "lance",
+      "index": "none",
+      "revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "storage_config": "p2-python-batch",
+      "executable": "benchmarks/integrated/column-launch",
+      "args": [
+        "lance",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "hybrid-zstd": {
+      "storage": "hybrid-zstd",
+      "index": "none",
+      "revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "storage_revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "storage_config": "p2-python-batch",
+      "executable": "benchmarks/integrated/column-launch",
+      "args": [
+        "hybrid-zstd",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    }
+  },
+  "pairs": [
+    {
+      "id": "header-lmdb",
+      "mode": "storage",
+      "baseline": "sqlite",
+      "candidate": "lmdb",
+      "case": "header-random",
+      "metric": "retrieval"
+    },
+    {
+      "id": "body-packed",
+      "mode": "storage",
+      "baseline": "sqlite",
+      "candidate": "packed",
+      "case": "game-random",
+      "metric": "retrieval"
+    },
+    {
+      "id": "hybrid-filtered",
+      "mode": "index",
+      "baseline": "packed-meta",
+      "candidate": "packed-hybrid",
+      "case": "position-filtered",
+      "metric": "first-page-total"
+    },
+    {
+      "id": "column-body-vortex",
+      "mode": "storage",
+      "baseline": "arrow",
+      "candidate": "vortex",
+      "case": "game-random",
+      "metric": "retrieval"
+    },
+    {
+      "id": "column-body-lance",
+      "mode": "storage",
+      "baseline": "arrow",
+      "candidate": "lance",
+      "case": "game-random",
+      "metric": "retrieval"
+    }
+  ]
+}
