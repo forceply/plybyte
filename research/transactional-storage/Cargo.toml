@@ -17,6 +17,7 @@ redb-engine = ["dep:redb"]
 lmdb = ["dep:heed"]
 duckdb-engine = ["dep:duckdb"]
 duckdb-bundled = ["duckdb-engine", "duckdb/bundled"]
+integration-lab = ["dep:plybyte-sealed-experiment", "dep:plybyte-index-lab"]
 
 [dependencies]
 plybyte-core = { path = "../../crates/plybyte-core" }
@@ -30,6 +31,13 @@ duckdb = { version = "=1.4.2", optional = true }
 serde_json = "1"
 sha2 = "0.10"
 
+plybyte-sealed-experiment = { path = "../../crates/plybyte-sealed-experiment", optional = true }
+plybyte-index-lab = { path = "../../crates/plybyte-index-lab", features = ["experiments"], optional = true }
+
 [profile.release]
 debug = false
 strip = true
+
+[[bin]]
+name = "integrated_read"
+required-features = ["integration-lab"]

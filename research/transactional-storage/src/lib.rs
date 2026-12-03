@@ -251,6 +251,26 @@ mod lmdb_store {
         db: Database<RawBytes, RawBytes>,
     }
     impl Lmdb {
+        pub fn open_readonly(path: &Path) -> Result<Self> {
+            // SAFETY: caller owns the disposable database, writer has closed;
+            // no truncation or replacement while any reader is alive.
+            let env = unsafe {
+                EnvOpenOptions::new()
+                    .map_size(
+                        usize::try_from(8u64 * 1024 * 1024 * 1024).unwrap_or(512 * 1024 * 1024),
+                    )
+                    .max_dbs(2)
+                    .flags(heed::EnvFlags::READ_ONLY)
+                    .open(path)?
+            };
+            let t = env.read_txn()?;
+            let db = env
+                .open_database(&t, Some("games"))?
+                .ok_or("missing games database")?;
+            t.commit()?;
+            Ok(Self { env, db })
+        }
+
         pub fn open(path: &Path) -> Result<Self> {
             std::fs::create_dir_all(path)?;
             // SAFETY: the benchmark exclusively owns this directory; it never
@@ -343,3 +363,5 @@ pub fn open(engine: &str, path: &Path) -> Result<Box<dyn Store>> {
 }
 
 pub mod semantic;
+
+pub mod p2_readonly;

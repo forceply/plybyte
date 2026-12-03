@@ -15,7 +15,7 @@ permissions:
 jobs:
   paired:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -88,4 +88,4 @@ jobs:
           retention-days: 14
       - name: Clean scratch
         if: always()
-        run: rm -rf "$RUNNER_TEMP/plybyte-corpus" "$RUNNER_TEMP/plybyte-special" "$RUNNER_TEMP/plybyte-canonical" "$RUNNER_TEMP/plybyte-integrated"
+        run: rm -rf "$RUNNER_TEMP/plybyte-corpus" "$RUNNER_TEMP/plybyte-special" "$RUNNER_TEMP/plybyte-canonical" "$RUNNER_TEMP/plybyte-integrated" "$RUNNER_TEMP/plybyte-duckdb" "$RUNNER_TEMP/plybyte-duckdb.zip"

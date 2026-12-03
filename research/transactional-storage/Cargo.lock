@@ -283,6 +283,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
 
 [[package]]
+name = "bytemuck"
+version = "1.25.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "95832e849adfb21180ccb6826a99da14e5d266ae5c2e668e1602cf234f153797"
+
+[[package]]
 name = "byteorder"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -566,6 +572,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 dependencies = [
  "percent-encoding",
+]
+
+[[package]]
+name = "fs4"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7e72ed92b67c146290f88e9c89d60ca163ea417a446f61ffd7b72df3e7f1dfd5"
+dependencies = [
+ "rustix",
+ "windows-sys",
 ]
 
 [[package]]
@@ -1214,6 +1230,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "plybyte-index-lab"
+version = "0.1.0"
+dependencies = [
+ "gigachess",
+ "plybyte-core",
+ "roaring",
+ "serde_json",
+]
+
+[[package]]
+name = "plybyte-sealed-experiment"
+version = "0.1.0"
+dependencies = [
+ "fs4",
+ "gigachess",
+ "plybyte-core",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "plybyte-transactional-experiments"
 version = "0.1.0"
 dependencies = [
@@ -1223,6 +1261,8 @@ dependencies = [
  "heed",
  "plybyte-conformance",
  "plybyte-core",
+ "plybyte-index-lab",
+ "plybyte-sealed-experiment",
  "redb",
  "rusqlite",
  "serde_json",
@@ -1402,6 +1442,16 @@ name = "regex-syntax"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
+
+[[package]]
+name = "roaring"
+version = "0.10.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "19e8d2cfa184d94d0726d650a9f4a1be7f9b76ac9fdb954219878dc00c1c1e7b"
+dependencies = [
+ "bytemuck",
+ "byteorder",
+]
 
 [[package]]
 name = "rsqlite-vfs"
