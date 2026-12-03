@@ -53,6 +53,11 @@ jobs:
         run: |
           cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example canonical_prepare
           python3 scripts/prepare-canonical.py target/release/examples/canonical_prepare "$TIER" "$RUNNER_TEMP/plybyte-corpus/native" "$RUNNER_TEMP/plybyte-canonical" > results/canonical-identity.json
+      - name: Generate shared read workload and independent expected digests
+        if: matrix.tier == 'smoke'
+        run: |
+          cargo +1.88.0 build --release --locked -p plybyte-conformance --example oracle_plan
+          python3 scripts/build-workload-plan.py target/release/examples/oracle_plan "$RUNNER_TEMP/plybyte-canonical" results/workload-plan.json
       - name: Verify original special-position fixtures
         if: matrix.tier == 'smoke'
         run: python3 scripts/verify-special.py "$RUNNER_TEMP/plybyte-special" > results/special-hashes.json

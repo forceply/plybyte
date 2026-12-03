@@ -24,7 +24,7 @@ def cpu_name():
                 return line.split(":", 1)[1].strip()
     return platform.processor() or platform.machine()
 
-def measure(exe, args, timeout):
+def measure(exe, args, timeout, identity=None):
     try:
         proc = subprocess.run([exe, *args], text=True, capture_output=True, timeout=timeout)
         if proc.returncode:
@@ -36,6 +36,8 @@ def measure(exe, args, timeout):
                     "notes": str(r.get("reason", "unspecified"))}
         if r.get("status", "ok") != "ok":
             raise ValueError("candidate reported failure")
+        if identity is not None and r.get("identity") != identity:
+            raise ValueError("candidate corpus, plan, case or metric identity differs")
         samples = r["samples_ns"]
         if len(samples) < 30 or any(type(x) is not int or x < 0 for x in samples):
             raise ValueError("at least 30 nonnegative integer nanosecond samples required")
@@ -67,9 +69,21 @@ def main():
     p.add_argument("--threads", type=int, default=1)
     p.add_argument("--cache-state", choices=["warm", "process-cold", "os-cold-verified"], default="warm")
     p.add_argument("--timeout", type=int, default=300)
+    p.add_argument("--expected-digest")
+    p.add_argument("--plan-sha256")
+    p.add_argument("--case-id")
+    p.add_argument("--metric")
+    p.add_argument("--baseline-implementation", default="baseline")
+    p.add_argument("--candidate-implementation", default="candidate")
     a = p.parse_args()
     if a.runs < 5 or a.threads < 1 or not re.fullmatch("[0-9a-f]{64}", a.corpus_sha256):
         p.error("need five pairs, positive threads and a SHA-256 corpus identity")
+    for value in (a.expected_digest,a.plan_sha256):
+        if value is not None and not re.fullmatch("[0-9a-f]{64}",value):
+            p.error("invalid expected digest or plan identity")
+    if any((a.plan_sha256,a.case_id,a.metric)) and not all((a.plan_sha256,a.case_id,a.metric,a.expected_digest)):
+        p.error("strict mode requires plan, case, metric and oracle digest")
+    identity = ({"corpus_sha256":a.corpus_sha256,"plan_sha256":a.plan_sha256,"case_id":a.case_id,"metric":a.metric} if a.plan_sha256 else None)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     env = {"os": platform.platform(), "arch": platform.machine(), "cpu": cpu_name(),
            "threads": a.threads, "cache_state": a.cache_state, "logical_cpus": os.cpu_count()}
@@ -84,14 +98,16 @@ def main():
                             "harness_revision": revision, "backend": name, "workload": a.workload,
                             "corpus_sha256": a.corpus_sha256, "profile": "release", "environment": env,
                             "pair": i, "executable_sha256": exe_hash, "command": [exe, *args],
-                            **measure(exe, args, a.timeout)})
+                            "implementation": a.baseline_implementation if name=="baseline" else a.candidate_implementation,
+                            "plan_sha256":a.plan_sha256,"case_id":a.case_id,"metric":a.metric,
+                            **measure(exe, args, a.timeout, identity)})
     digests = {r["result_digest"] for r in records if r["status"] == "ok"}
-    mismatch = len(digests) > 1
+    mismatch = len(digests) > 1 or (a.expected_digest is not None and any(d != a.expected_digest for d in digests))
     if mismatch:
         for r in records:
             if r["status"] == "ok":
                 r["status"] = "failed"
-                r["notes"] = "semantic mismatch; comparison rejected"
+                r["notes"] = "semantic mismatch against pair or independent oracle; comparison rejected"
     comparable = all(r["status"] == "ok" for r in records)
     summary = {"comparable": comparable, "semantic_mismatch": mismatch, "pairs": a.runs,
                "status_counts": {s: sum(r["status"] == s for r in records) for s in ("ok", "failed", "unsupported")},
