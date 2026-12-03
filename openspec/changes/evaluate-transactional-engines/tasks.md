@@ -1,0 +1,10 @@
+- [x] Implement initial SQLite, redb and LMDB native transactional adapters.
+- [x] Measure initial 25k mainline projection and save raw results.
+- [ ] Verify DuckDB adapter build and benchmark on equivalent input.
+- [ ] Validate compact binary codec and shared lifecycle across every engine.
+- [ ] Run acknowledged/unacknowledged process termination recovery and ENOSPC tests.
+- [ ] Implement and measure native read-only, snapshots and compaction/backup.
+- [ ] Measure transactional metadata indexes, dedup, mixed and concurrent workloads.
+- [ ] Verify 100k/1m game tiers and paired repeatability.
+- [ ] Compare immutable projection and native read-only costs with P2.
+- [ ] Apply weighted decision gate only after correctness and durability evidence.

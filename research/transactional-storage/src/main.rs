@@ -76,18 +76,18 @@ fn tags_game(mut tags: BTreeMap<String, String>, text: &str, i: u64) -> R<Game> 
         },
     })
 }
-fn read_games(n: usize) -> R<Vec<Game>> {
+fn read_games(n: usize) -> R<Vec<Change>> {
     let mut games = Vec::with_capacity(n);
     let mut tags = BTreeMap::new();
     let mut movetext = String::new();
     for line in io::stdin().lock().lines() {
         let line = line?;
         if line.starts_with("[Event ") && !tags.is_empty() {
-            games.push(tags_game(
+            games.push(storage::put(&tags_game(
                 std::mem::take(&mut tags),
                 &movetext,
                 (games.len() + 1) as u64,
-            )?);
+            )?)?);
             movetext.clear();
             if games.len() == n {
                 break;
@@ -104,7 +104,11 @@ fn read_games(n: usize) -> R<Vec<Game>> {
         }
     }
     if games.len() < n && !tags.is_empty() {
-        games.push(tags_game(tags, &movetext, (games.len() + 1) as u64)?);
+        games.push(storage::put(&tags_game(
+            tags,
+            &movetext,
+            (games.len() + 1) as u64,
+        )?)?);
     }
     if games.len() != n {
         return Err(format!("expected {n} games, read {}", games.len()).into());
@@ -114,7 +118,7 @@ fn read_games(n: usize) -> R<Vec<Game>> {
 fn stat(mut samples: Vec<u64>) -> Value {
     samples.sort_unstable();
     let p = |n: usize| samples[(samples.len() * n).div_ceil(100).saturating_sub(1)];
-    json!({"samples":samples.len(),"median_ns":p(50),"p95_ns":p(95),"p99_ns":p(99),"total_ns":samples.iter().sum::<u64>(),"raw_ns":samples})
+    json!({"samples":samples.len(),"median_ns":p(50),"p95_ns":(samples.len()>=30).then(||p(95)),"p99_ns":(samples.len()>=100).then(||p(99)),"total_ns":samples.iter().sum::<u64>(),"raw_ns":samples})
 }
 fn measure(f: impl FnOnce() -> R<()>) -> R<u64> {
     let t = Instant::now();
@@ -132,49 +136,12 @@ fn file_bytes(path: &Path) -> R<u64> {
         Ok(std::fs::metadata(path)?.len())
     }
 }
-fn matches(g: &Game, f: &Filter) -> bool {
-    let h = &g.header;
-    match f {
-        Filter::All => true,
-        Filter::Text { field, mode, value } => {
-            let v = value.to_lowercase();
-            let check = |s: Option<&str>| {
-                s.is_some_and(|s| {
-                    let s = s.to_lowercase();
-                    match mode {
-                        TextMatch::Exact => s == v,
-                        TextMatch::Prefix => s.starts_with(&v),
-                        TextMatch::Contains => s.contains(&v),
-                    }
-                })
-            };
-            match field {
-                Field::White => check(h.white.name.as_deref()),
-                Field::Black => check(h.black.name.as_deref()),
-                Field::EitherPlayer => {
-                    check(h.white.name.as_deref()) || check(h.black.name.as_deref())
-                }
-                Field::Event => check(h.event.name.as_deref()),
-                Field::Site => check(h.site.name.as_deref()),
-                Field::Eco => check(h.eco.as_deref()),
-            }
-        }
-        Filter::Year { min, max } => h.date.year.is_some_and(|y| y >= *min && y <= *max),
-        Filter::EloBoth { min, max } => [h.white_elo, h.black_elo]
-            .into_iter()
-            .all(|e| e.is_some_and(|x| x >= *min && x <= *max)),
-        Filter::Result(r) => h.result == *r,
-        Filter::And(fs) => fs.iter().all(|f| matches(g, f)),
-        Filter::Or(fs) => fs.iter().any(|f| matches(g, f)),
-        Filter::Not(f) => !matches(g, f),
-    }
-}
 fn query(db: &dyn Store, f: &Filter, offset: usize) -> R<(usize, Vec<GameId>)> {
     let mut found = vec![];
     db.scan(&mut |_, b| {
-        let g = storage::decode(b)?;
-        if matches(&g, f) {
-            found.push((g.header.date.year, g.header.white_elo, g.header.id));
+        let h = storage::decode_header(b)?;
+        if plybyte_conformance::filter(&h, f) {
+            found.push((h.date.year, h.white_elo, h.id));
         }
         Ok(())
     })?;
@@ -188,24 +155,31 @@ fn query(db: &dyn Store, f: &Filter, offset: usize) -> R<(usize, Vec<GameId>)> {
         found.iter().skip(offset).take(50).map(|x| x.2).collect(),
     ))
 }
-fn run(engine: &str, games: &[Game], root: &Path) -> R<Value> {
+fn proc_io() -> Option<u64> {
+    std::fs::read_to_string("/proc/self/io")
+        .ok()?
+        .lines()
+        .find_map(|s| s.strip_prefix("write_bytes: ")?.parse().ok())
+}
+fn run(engine: &str, games: &[Change], root: &Path) -> R<Value> {
+    let io_before = proc_io();
     let path = root.join(engine);
     let mut db = storage::open(engine, &path)?;
     let mut metrics = serde_json::Map::new();
-    let changes = games.iter().map(storage::put).collect::<R<Vec<_>>>()?;
     let mut samples = vec![];
-    for chunk in changes.chunks(500) {
+    for chunk in games.chunks(500) {
         samples.push(measure(|| db.apply(chunk, true))?);
     }
     metrics.insert("batch_import_500".into(), stat(samples));
     let mut reads = vec![];
     for i in 0..500 {
         let k = (i * 7919) % games.len();
+        let Change::Put(id, expected) = &games[k] else {
+            unreachable!()
+        };
+        let expected = storage::decode(expected)?;
         reads.push(measure(|| {
-            assert_eq!(
-                storage::decode(&db.get(games[k].header.id)?.ok_or("missing")?)?,
-                games[k]
-            );
+            assert_eq!(storage::decode(&db.get(*id)?.ok_or("missing")?)?, expected);
             Ok(())
         })?);
     }
@@ -217,7 +191,10 @@ fn run(engine: &str, games: &[Game], root: &Path) -> R<Value> {
     let mut deletes = vec![];
     let mut rollbacks = vec![];
     for i in 0..100 {
-        let mut g = games[i % games.len()].clone();
+        let Change::Put(_, bytes) = &games[i % games.len()] else {
+            unreachable!()
+        };
+        let mut g = storage::decode(bytes)?;
         g.header.id = GameId(games.len() as u64 + i as u64 + 1);
         let c = storage::put(&g)?;
         inserts.push(measure(|| db.apply(&[c], true))?);
@@ -324,13 +301,13 @@ fn run(engine: &str, games: &[Game], root: &Path) -> R<Value> {
     drop(db);
     let closed_bytes = file_bytes(root)?;
     let db = storage::open(engine, &path)?;
-    assert_eq!(
-        storage::decode(&db.get(games[0].header.id)?.ok_or("reopen lost data")?)?,
-        games[0]
-    );
+    let Change::Put(id, bytes) = &games[0] else {
+        unreachable!()
+    };
+    assert_eq!(db.get(*id)?.as_ref(), Some(bytes));
     drop(db);
     Ok(
-        json!({"engine":engine,"games":count,"durability":if engine=="sqlite-normal"{"WAL NORMAL; excluded from durable comparisons"}else{"requested durable native commits; power-loss equivalence unverified"},"live_bytes":live_bytes,"closed_bytes":closed_bytes,"fingerprints":fingerprints,"digest":format!("{:x}",digest.finalize()),"metrics":metrics}),
+        json!({"engine":engine,"codec":"PBX2","games":count,"durability":if engine=="sqlite-normal"{"WAL NORMAL; excluded from durable comparisons"}else{"requested durable native commits; power-loss equivalence unverified"},"live_bytes":live_bytes,"closed_bytes":closed_bytes,"process_write_bytes":io_before.zip(proc_io()).map(|(a,b)|b.saturating_sub(a)),"fingerprints":fingerprints,"digest":format!("{:x}",digest.finalize()),"metrics":metrics}),
     )
 }
 fn main() -> R<()> {

@@ -1,4 +1,4 @@
-use plybyte_core::{Game, GameId};
+use plybyte_core::{Annotation, Game, GameId, Header, Line, Node, Start};
 use std::{error::Error, path::Path};
 
 pub type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -11,16 +11,109 @@ pub enum Change {
 }
 /// Experimental physical seam, not a replacement for P0's semantic contracts.
 /// Each apply is exactly one native transaction. No custom WAL or transaction manager.
-pub trait Store {
-    fn apply(&mut self, changes: &[Change], commit: bool) -> Result<()>;
+pub trait Store: Send {
+    fn apply(&mut self, changes: &[Change], commit: bool) -> Result<()> {
+        self.apply_observed(changes, commit, &mut || {})
+    }
+    fn apply_observed(
+        &mut self,
+        changes: &[Change],
+        commit: bool,
+        before_commit: &mut dyn FnMut(),
+    ) -> Result<()>;
     fn get(&self, id: GameId) -> Result<Option<Bytes>>;
     fn scan(&self, visitor: &mut dyn FnMut(GameId, &[u8]) -> Result<()>) -> Result<()>;
 }
+// Provisional compact record v2: header is independently decodable;
+// the mainline is contiguous little-endian u16, with sparse annotations.
+type Sparse = (u32, Annotation, Vec<Line>);
+type Body = (Start, Vec<u16>, Vec<String>, Vec<Sparse>);
+const MAGIC: &[u8; 4] = b"PBX2";
 pub fn encode(game: &Game) -> Result<Bytes> {
-    Ok(bincode::serialize(game)?)
+    if game.header.mainline_plies as usize != game.line.moves.len() {
+        return Err("ply count mismatch".into());
+    }
+    let header = bincode::serialize(&game.header)?;
+    let words: Vec<_> = game.line.moves.iter().map(|n| n.word).collect();
+    let sparse: Vec<_> = game
+        .line
+        .moves
+        .iter()
+        .enumerate()
+        .filter_map(|(i, n)| {
+            if n.annotation.before.is_empty()
+                && n.annotation.after.is_empty()
+                && n.annotation.nags.is_empty()
+                && n.alternatives.is_empty()
+            {
+                None
+            } else {
+                Some((i as u32, n.annotation.clone(), n.alternatives.clone()))
+            }
+        })
+        .collect();
+    let mut out = Vec::with_capacity(8 + header.len() + words.len() * 2);
+    out.extend_from_slice(MAGIC);
+    out.extend_from_slice(&u32::try_from(header.len())?.to_le_bytes());
+    out.extend_from_slice(&header);
+    bincode::serialize_into(
+        &mut out,
+        &(&game.start, words, &game.line.initial_comments, sparse),
+    )?;
+    Ok(out)
+}
+fn split(bytes: &[u8]) -> Result<(&[u8], &[u8])> {
+    if bytes.len() < 8 || &bytes[..4] != MAGIC {
+        return Err("bad record magic".into());
+    }
+    let len = u32::from_le_bytes(bytes[4..8].try_into()?) as usize;
+    if len > bytes.len() - 8 {
+        return Err("truncated record".into());
+    }
+    Ok(bytes[8..].split_at(len))
+}
+pub fn decode_header(bytes: &[u8]) -> Result<Header> {
+    Ok(bincode::deserialize(split(bytes)?.0)?)
 }
 pub fn decode(bytes: &[u8]) -> Result<Game> {
-    Ok(bincode::deserialize(bytes)?)
+    let (h, b) = split(bytes)?;
+    let header: Header = bincode::deserialize(h)?;
+    let (start, words, initial_comments, sparse): Body = bincode::deserialize(b)?;
+    if header.mainline_plies as usize != words.len() {
+        return Err("ply count mismatch".into());
+    }
+    let mut moves: Vec<_> = words
+        .into_iter()
+        .map(|word| Node {
+            word,
+            annotation: Annotation {
+                before: vec![],
+                after: vec![],
+                nags: vec![],
+            },
+            alternatives: vec![],
+        })
+        .collect();
+    let mut prev = None;
+    for (i, a, v) in sparse {
+        if prev.is_some_and(|p| p >= i) {
+            return Err("unordered sparse annotations".into());
+        }
+        let n = moves
+            .get_mut(i as usize)
+            .ok_or("sparse annotation out of range")?;
+        n.annotation = a;
+        n.alternatives = v;
+        prev = Some(i);
+    }
+    Ok(Game {
+        header,
+        start,
+        line: Line {
+            initial_comments,
+            moves,
+        },
+    })
 }
 pub fn put(game: &Game) -> Result<Change> {
     Ok(Change::Put(game.header.id, encode(game)?))
@@ -43,7 +136,7 @@ macro_rules! sql_store {
             use $driver::{params, Connection};
             pub struct $name(pub Connection);
             impl Store for $name {
-                fn apply(&mut self, changes: &[Change], commit: bool) -> Result<()> {
+                fn apply_observed(&mut self, changes: &[Change], commit: bool, before_commit: &mut dyn FnMut()) -> Result<()> {
                     let tx = self.0.transaction()?;
                     {
                         let mut up = tx.prepare("INSERT INTO games (id, payload) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload")?;
@@ -55,6 +148,7 @@ macro_rules! sql_store {
                             }
                         }
                     }
+                    before_commit();
                     if commit { tx.commit()?; } else { tx.rollback()?; }
                     Ok(())
                 }
@@ -101,7 +195,12 @@ mod redb_store {
         }
     }
     impl Store for Redb {
-        fn apply(&mut self, changes: &[Change], commit: bool) -> Result<()> {
+        fn apply_observed(
+            &mut self,
+            changes: &[Change],
+            commit: bool,
+            before_commit: &mut dyn FnMut(),
+        ) -> Result<()> {
             let mut t = self.0.begin_write()?;
             t.set_durability(Durability::Immediate);
             {
@@ -117,6 +216,7 @@ mod redb_store {
                     }
                 }
             }
+            before_commit();
             if commit {
                 t.commit()?;
             } else {
@@ -158,7 +258,9 @@ mod lmdb_store {
             // Default flags: no NO_SYNC, NO_META_SYNC, or MAP_ASYNC.
             let env = unsafe {
                 EnvOpenOptions::new()
-                    .map_size(512 * 1024 * 1024)
+                    .map_size(
+                        usize::try_from(8u64 * 1024 * 1024 * 1024).unwrap_or(512 * 1024 * 1024),
+                    )
                     .max_dbs(2)
                     .open(path)?
             };
@@ -169,7 +271,12 @@ mod lmdb_store {
         }
     }
     impl Store for Lmdb {
-        fn apply(&mut self, changes: &[Change], commit: bool) -> Result<()> {
+        fn apply_observed(
+            &mut self,
+            changes: &[Change],
+            commit: bool,
+            before_commit: &mut dyn FnMut(),
+        ) -> Result<()> {
             let mut t = self.env.write_txn()?;
             for c in changes {
                 match c {
@@ -179,6 +286,7 @@ mod lmdb_store {
                     }
                 }
             }
+            before_commit();
             if commit {
                 t.commit()?;
             } else {
@@ -233,3 +341,5 @@ pub fn open(engine: &str, path: &Path) -> Result<Box<dyn Store>> {
         _ => Err(format!("unsupported engine/feature: {engine}").into()),
     }
 }
+
+pub mod semantic;

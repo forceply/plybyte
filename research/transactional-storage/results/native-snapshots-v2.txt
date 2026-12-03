@@ -1,0 +1,4 @@
+sqlite-full native reader generation isolation: pass
+sqlite-optimized native reader generation isolation: pass
+redb native reader generation isolation: pass
+lmdb native reader generation isolation: pass
