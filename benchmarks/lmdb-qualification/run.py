@@ -149,7 +149,7 @@ def adaptive_screen(binaries,fixture,out):
     out.mkdir(parents=True,exist_ok=False);tmp=out/"scratch";tmp.mkdir()
     report=[]
     for i in range(3):
-        configurations=[("0.9.37","dup8-256"),("1.0.3","dup8-256"),("1.0.3","packed8-256"),("1.0.3","packed32-1024")]
+        configurations=[("0.9.37","dup8-256"),("1.0.3","dup8-256"),("1.0.3","packed8-256"),("1.0.3","packed32-1024"),("1.0.3","block8-1024")]
         for v,config in (configurations if i%2==0 else reversed(configurations)):
             env={**os.environ,"PLYBYTE_ADAPTIVE_CONFIG":config}
             b=(binaries/("adaptive-"+v+(".exe" if os.name=="nt" else ""))).resolve()

@@ -3,12 +3,12 @@
 The consumer has no patch, path, git or system LMDB dependency. The local
 registry is a deliberate simulation, not a crates.io publication.
 """
-import hashlib,http.server,json,pathlib,shutil,subprocess,sys,tarfile,threading,tomllib,urllib.request
+import hashlib,http.server,json,pathlib,shutil,subprocess,sys,tarfile,threading,tomllib,urllib.request,tempfile
 HERE=pathlib.Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 from prepare_official_binding import prepare
 out=pathlib.Path(sys.argv[1]).resolve();out.mkdir()
-work=out/"scratch";work.mkdir()
+temp=tempfile.TemporaryDirectory(prefix="plybyte-external-registry-");work=pathlib.Path(temp.name)
 archives={}
 entries={}
 def hashfile(p):return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -151,4 +151,4 @@ plybyte-lmdb-distribution-probe={version="=0.0.1",registry="qualification"}
     shutil.copyfile(consumer/"Cargo.toml",out/"consumer-manifest.toml")
     (out/"report.json").write_text(json.dumps({"native":"1.0.3","simulation":True,"consumer_verified":True,"archives":{p.name:hashfile(p) for p in archives.values()}},indent=2))
 finally:
-    server.shutdown()
+    server.shutdown();temp.cleanup()
