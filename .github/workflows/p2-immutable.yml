@@ -3,21 +3,32 @@ on:
   push:
     branches: ['research/immutable-reference-storage']
   workflow_dispatch:
+    inputs:
+      tier:
+        description: Verified native corpus tier
+        type: choice
+        options: [smoke, rich, standard, scale, extreme]
+        default: scale
 permissions:
   contents: read
 jobs:
   packed:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
       - run: cargo +1.88.0 fmt --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --check
-      - run: cargo +1.88.0 clippy --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --locked --all-targets -- -D warnings
-      - run: cargo +1.88.0 test --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --locked
+      - run: cargo +1.88.0 clippy --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --locked --all-features --all-targets -- -D warnings
+      - run: cargo +1.88.0 test --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --locked --all-features
   physical-screen:
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -30,7 +41,7 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install 1.88.0 --profile minimal
       - run: python3 -m venv "$RUNNER_TEMP/p2-venv"
-      - run: '"$RUNNER_TEMP/p2-venv/bin/pip" install --only-binary=:all: -r benchmarks/p2/requirements.txt'
+      - run: '"$RUNNER_TEMP/p2-venv/bin/pip" install --timeout 120 --retries 5 --only-binary=:all: -r benchmarks/p2/requirements.txt'
       - name: Generate identical fixture using GigaChess
         run: |
           mkdir -p results
@@ -44,6 +55,14 @@ jobs:
           code=$?
           if test -f "$RUNNER_TEMP/p2-screen/report.json"; then cp "$RUNNER_TEMP/p2-screen/report.json" results/; fi
           exit "$code"
+      - name: Compression block-size sweep
+        if: matrix.games == 25000
+        run: |
+          for block in 256 1024 16384; do
+            "$RUNNER_TEMP/p2-venv/bin/python" benchmarks/p2/screen.py "$RUNNER_TEMP/p2-packed" "$RUNNER_TEMP/p2-block-$block" --batch-size "$block" --kinds arrow-lz4 arrow-zstd
+            cp "$RUNNER_TEMP/p2-block-$block/report.json" "results/block-$block.json"
+            rm -rf "$RUNNER_TEMP/p2-block-$block"
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
@@ -52,18 +71,18 @@ jobs:
           retention-days: 14
   native-corpus-screen:
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        tier: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["smoke","rich","standard"]' || '["smoke","rich"]') }}
+        tier: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.tier) || '["smoke","rich"]') }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.88.0 --profile minimal
       - run: python3 -m venv "$RUNNER_TEMP/p2-venv"
-      - run: '"$RUNNER_TEMP/p2-venv/bin/pip" install --only-binary=:all: -r benchmarks/p2/requirements.txt'
+      - run: '"$RUNNER_TEMP/p2-venv/bin/pip" install --timeout 120 --retries 5 --only-binary=:all: -r benchmarks/p2/requirements.txt'
       - name: Verify public CBVault fixture
         run: python3 scripts/verify-corpus.py ${{ matrix.tier }} "$RUNNER_TEMP/p2-corpus"
       - name: Seal native mainline projection
@@ -72,15 +91,21 @@ jobs:
         run: |
           mkdir -p results
           df -h "$RUNNER_TEMP"
-          read -r stem games plies slots sha < <(python3 -c 'import json,os; m=json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][os.environ["TIER"]];print(m["stem"],m["games"],m["mainline_plies"],m["slots"]["cbh"],m["sha256"])')
-          cargo +1.88.0 run --release --locked --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --features native-corpus --example native_seal -- "$RUNNER_TEMP/p2-corpus/native/$stem.cbh" "$RUNNER_TEMP/p2-packed" "$games" "$plies" "$slots" "$sha" > results/generation.json
+          read -r stem games plies sha < <(python3 -c 'import json,os; m=json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][os.environ["TIER"]];print(m["stem"],m["games"],m["mainline_plies"],m["sha256"])')
+          cargo +1.88.0 run --release --locked --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --features native-corpus --example native_seal -- "$RUNNER_TEMP/p2-corpus/native/$stem.2cbh" "$RUNNER_TEMP/p2-packed" "$games" "$plies" "$sha" > results/generation.json
+          cp "$RUNNER_TEMP/p2-corpus/verified.json" results/member-hashes.json
+          rm -rf "$RUNNER_TEMP/p2-corpus/native"
+          df -h "$RUNNER_TEMP"
           { git rev-parse HEAD; uname -a; lscpu; rustc +1.88.0 -vV; "$RUNNER_TEMP/p2-venv/bin/pip" freeze; } > results/environment.txt
       - name: Screen columnar APIs against the identical projection
         run: |
           set +e
-          "$RUNNER_TEMP/p2-venv/bin/python" benchmarks/p2/screen.py "$RUNNER_TEMP/p2-packed" "$RUNNER_TEMP/p2-screen" --fixture-label cbvault-mainline-projection --kinds arrow arrow-lz4 arrow-zstd vortex lance hybrid-raw hybrid-zstd
+          kinds=(arrow arrow-lz4 arrow-zstd vortex lance hybrid-raw hybrid-zstd)
+          if [[ "${{ matrix.tier }}" == scale ]]; then kinds=(arrow vortex hybrid-zstd); fi
+          "$RUNNER_TEMP/p2-venv/bin/python" benchmarks/p2/screen.py "$RUNNER_TEMP/p2-packed" "$RUNNER_TEMP/p2-screen" --fixture-label native-mainline-v1/2cbh --kinds "${kinds[@]}"
           code=$?
           if test -f "$RUNNER_TEMP/p2-screen/report.json"; then cp "$RUNNER_TEMP/p2-screen/report.json" results/; fi
+          rm -rf "$RUNNER_TEMP/p2-screen"
           exit "$code"
       - name: Indexed metadata sidecar and native predicate pushdown
         run: |

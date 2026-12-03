@@ -40,7 +40,8 @@ def packed_rows(root):
                            white_elo=h["white_elo"],black_elo=h["black_elo"],eco=h["eco"].lower() if h["eco"] is not None else None,
                            result=h["result"],header=blobs[0],moves=blobs[1],annotations=blobs[2])
 
-def batches(root, batch_size=BATCH):
+def batches(root, batch_size=None):
+    batch_size=BATCH if batch_size is None else batch_size
     batch=[]
     for r in packed_rows(root):
         batch.append(r)
@@ -94,8 +95,8 @@ def write(kind,path,root):
     else: raise ValueError(kind)
 
 class Arrow:
-    def __init__(self,path,columns=ALL,batch_size=BATCH):
-        self.path=path;self.mapped=pa.memory_map(str(path),"r");self.cache={};self.columns=columns;self.batch_size=batch_size
+    def __init__(self,path,columns=ALL,batch_size=None):
+        self.path=path;self.mapped=pa.memory_map(str(path),"r");self.cache={};self.columns=columns;self.batch_size=BATCH if batch_size is None else batch_size
         self._reader(columns)
     def _reader(self,columns):
         k=tuple(columns)
@@ -247,7 +248,10 @@ def timed(fn):
     t=time.perf_counter_ns();out=fn();return time.perf_counter_ns()-t,out
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument("source",type=pathlib.Path);p.add_argument("out",type=pathlib.Path);p.add_argument("--kinds",nargs="+",default=["arrow","arrow-lz4","arrow-zstd","vortex","lance"]);p.add_argument("--fixture-label",default="original-generated");a=p.parse_args()
+    global BATCH
+    p=argparse.ArgumentParser();p.add_argument("source",type=pathlib.Path);p.add_argument("out",type=pathlib.Path);p.add_argument("--kinds",nargs="+",default=["arrow","arrow-lz4","arrow-zstd","vortex","lance"]);p.add_argument("--fixture-label",default="original-generated");p.add_argument("--batch-size",type=int,default=BATCH);a=p.parse_args()
+    if not 64<=a.batch_size<=65536:raise ValueError("batch size outside 64..65536")
+    BATCH=a.batch_size
     a.out.mkdir(parents=True,exist_ok=False)
     n=sum(s["count"] for s in json.loads((a.source/"manifest.json").read_text())["segments"])
     assert n>0
@@ -255,10 +259,10 @@ def main():
     chosen=set(ids+batch_ids);sample={i:r for i,r in enumerate(packed_rows(a.source)) if i in chosen}
     expected=canonical_digest(packed_rows(a.source))
     low=("åsa","東京")
-    if a.fixture_label=="cbvault-mainline-projection":
+    if a.fixture_label in ("cbvault-mainline-projection","native-mainline-v1/2cbh"):
         low=next(((r["white"],r["site"]) for r in packed_rows(a.source) if r["white"] and r["site"] and expected_filter(r,"medium")),low)
     filters={sel:[r["id"] for r in packed_rows(a.source) if expected_filter(r,sel,low)] for sel in ("high","medium","low","zero")}
-    report={"fixture":a.fixture_label,"low_predicate":low,"filter_counts":{k:len(v) for k,v in filters.items()},"games":n,"canonical_sha256":expected,"platform":platform.platform(),"versions":{k:importlib.metadata.version(k) for k in ["pyarrow","vortex-data","pylance"]},"cache":"process-warm; OS cache not dropped","scope":"Python API screen only; no native rank; selectively projected Arrow compute filtering, no predicate pushdown; header bytes duplicated for full lossless roundtrip","packed_bytes":sum(p.stat().st_size for p in a.source.rglob("*") if p.is_file()),"backends":{}}
+    report={"fixture":a.fixture_label,"batch_size":BATCH,"low_predicate":low,"filter_counts":{k:len(v) for k,v in filters.items()},"games":n,"canonical_sha256":expected,"platform":platform.platform(),"versions":{k:importlib.metadata.version(k) for k in ["pyarrow","vortex-data","pylance"]},"cache":"process-warm; OS cache not dropped","scope":"Python API screen only; no native rank; selectively projected Arrow compute filtering, no predicate pushdown; header bytes duplicated for full lossless roundtrip","packed_bytes":sum(p.stat().st_size for p in a.source.rglob("*") if p.is_file()),"backends":{}}
     readers={}
     def persist():
         (a.out/"report.json").write_text(json.dumps(report,indent=2))

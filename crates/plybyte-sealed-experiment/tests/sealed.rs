@@ -307,3 +307,88 @@ fn buffered_scan_spans_blocks_and_preserves_sparse_ids() {
     );
     assert_eq!(seen, 17);
 }
+
+#[test]
+fn shared_semantic_games_preserved_and_metadata_conformant() {
+    use plybyte_conformance::{
+        fixtures::{semantic_games, semantic_queries},
+        suite::assert_query_path,
+    };
+    let t = Temp::new();
+    let c = Cancel::default();
+    let gs = semantic_games().unwrap();
+    create(
+        &t.0,
+        sid(),
+        gs.len() as u64,
+        gs.clone().into_iter().map(Ok),
+        &c,
+    )
+    .unwrap();
+    let r = Sealed::open_with(&t.0, ReadStrategy::Buffered).unwrap();
+    let mut got = Vec::new();
+    r.stream(&c, &mut |g| {
+        got.push(g);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(got, gs);
+    for q in semantic_queries(&gs)
+        .into_iter()
+        .filter(|q| q.position.is_none())
+    {
+        assert_query_path(
+            r.id(),
+            &gs,
+            &q,
+            3,
+            |q, p, c| r.query(q, p, c),
+            |q, c| r.aggregate(q, c),
+        )
+        .unwrap();
+    }
+    assert_eq!(r.verify(&c).unwrap().games, gs.len() as u64);
+}
+
+#[test]
+fn complete_annotated_pgn_roundtrip_and_invalid_import() {
+    let t = Temp::new();
+    let c = Cancel::default();
+    let input = r#"[Event "P2"]
+[White "Åsa"]
+[Black "Иван"]
+[Result "*"]
+[Date "2026.??.??"]
+
+{initial} 1. {before} e4!? $14 {[%eval 0.25] עברית} (1. d4 $5 d5 (1... Nf6)) e5 2. Nf3 *
+
+[SetUp "1"]
+[FEN "4k3/P7/8/8/8/8/8/4K3 w - - 0 1"]
+[Result "*"]
+
+1. a8=N (1. a8=Q+) *
+"#;
+    let mut expected = Vec::new();
+    pgn::read_pgn(input.as_bytes(), &c, |g| {
+        expected.push(g);
+        Ok(())
+    })
+    .unwrap();
+    create_pgn(&t.0, sid(), 2, input.as_bytes(), &c).unwrap();
+    let r = Sealed::open(&t.0).unwrap();
+    let mut exported = Vec::new();
+    r.export(ExchangeFormat::Pgn, &mut exported, &c).unwrap();
+    let mut actual = Vec::new();
+    pgn::read_pgn(exported.as_slice(), &c, |g| {
+        actual.push(g);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(actual, expected);
+    let bad = Temp::new();
+    assert!(create_pgn(&bad.0, sid(), 2, "1. e4 *\n\n1. e5 *".as_bytes(), &c).is_err());
+    assert!(!bad.0.join("manifest.json").exists());
+    let bad = Temp::new();
+    assert!(create_pgn(&bad.0, sid(), 3, input.as_bytes(), &c).is_err());
+    assert!(!bad.0.join("manifest.json").exists());
+}

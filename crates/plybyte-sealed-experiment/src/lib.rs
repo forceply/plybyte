@@ -431,29 +431,6 @@ impl Sealed {
     }
 }
 
-// Validate using GigaChess exclusively; preserve the input words verbatim.
-fn validate_line(mut board: gigachess::Board, line: &Line, depth: usize) -> Result<()> {
-    if depth > 128 {
-        return Err(Error::Invalid("variation depth".into()));
-    }
-    for n in &line.moves {
-        for alt in &n.alternatives {
-            validate_line(board, alt, depth + 1)?;
-        }
-        let m = gigachess::Move::from_word(n.word);
-        if m.is_null() {
-            board
-                .make_null_move_hashed()
-                .map_err(|_| bad("illegal null move"))?;
-        } else {
-            if !board.legal_moves().contains(&m) {
-                return Err(bad("illegal moves2 word"));
-            }
-            board.play(m).map_err(|_| bad("illegal moves2 word"))?;
-        }
-    }
-    Ok(())
-}
 struct SegmentWriter {
     dir: PathBuf,
     name: String,
@@ -508,12 +485,12 @@ impl SegmentWriter {
             .ok_or_else(|| bad("offset overflow"))?;
         Ok(())
     }
-    fn add(&mut self, g: Game) -> Result<()> {
+    fn add(&mut self, g: Game, cancel: &Cancel) -> Result<()> {
         let id = g.header.id.0;
         if id == 0 || id <= self.last || g.line.moves.len() != g.header.mainline_plies as usize {
             return Err(Error::Invalid("id order or move count".into()));
         }
-        validate_line(g.start.board()?, &g.line, 0)?;
+        projection::validate_game(&g, cancel)?;
         let hdr = serde_json::to_vec(&(g.header, g.start)).map_err(json)?;
         let mut moves = Vec::with_capacity(g.line.moves.len() * 2);
         let mut annotated = !g.line.initial_comments.is_empty();
@@ -602,7 +579,7 @@ pub fn seal(root: &Path, source: &dyn Snapshot, high_water: u64, cancel: &Cancel
     let mut w = SegmentWriter::new(root, source.id().generation)?;
     source.stream(cancel, &mut |g| {
         cancel.check()?;
-        w.add(g)
+        w.add(g, cancel)
     })?;
     if w.last > high_water {
         return Err(Error::Invalid("high water below existing ID".into()));
@@ -650,7 +627,7 @@ pub fn create_from_producer(
     let mut w = SegmentWriter::new(root, snapshot.generation)?;
     produce(&mut |game| {
         cancel.check()?;
-        w.add(game)
+        w.add(game, cancel)
     })?;
     if w.last > high_water {
         return Err(Error::Invalid("high water below existing ID".into()));
@@ -667,6 +644,24 @@ pub fn create_from_producer(
         },
     )
 }
+/// Import the complete PGN tree, not a native mainline projection.
+/// Caller supplies expected record count; malformed/cancelled input is never published.
+pub fn create_pgn(
+    root: &Path,
+    snapshot: SnapshotId,
+    expected_count: u64,
+    input: impl std::io::BufRead,
+    cancel: &Cancel,
+) -> Result<()> {
+    create_from_producer(root, snapshot, expected_count, cancel, |emit| {
+        let count = pgn::read_pgn(input, cancel, emit)?;
+        if count != expected_count {
+            return Err(Error::Invalid("PGN record count differs".into()));
+        }
+        Ok(())
+    })
+}
+
 /// Append only IDs above the persisted high-water mark. Existing readers remain pinned.
 pub fn append(
     root: &Path,
@@ -691,7 +686,7 @@ pub fn append(
         if g.header.id.0 <= m.high_water {
             return Err(Error::Conflict);
         }
-        w.add(g)?
+        w.add(g, cancel)?
     }
     let high_water = w.last;
     if let Some(s) = w.finish()? {
@@ -713,7 +708,7 @@ pub fn compact(root: &Path, expected: SnapshotId, cancel: &Cancel) -> Result<Sna
     }
     let generation = expected.generation.checked_add(1).ok_or(Error::Conflict)?;
     let mut w = SegmentWriter::new(root, generation)?;
-    old.stream(cancel, &mut |g| w.add(g))?;
+    old.stream(cancel, &mut |g| w.add(g, cancel))?;
     let mut m = old.manifest.clone();
     m.segments = w.finish()?.into_iter().collect();
     m.snapshot.generation = generation;
@@ -891,8 +886,13 @@ impl Snapshot for Sealed {
     ) -> Result<std::collections::BTreeMap<Option<MoveWord>, OpeningStats>> {
         Err(Error::Unsupported("opening aggregate"))
     }
-    fn export(&self, _: ExchangeFormat, _: &mut dyn Write, _: &Cancel) -> Result<()> {
-        Err(Error::Unsupported("exchange encoding"))
+    fn export(&self, format: ExchangeFormat, out: &mut dyn Write, cancel: &Cancel) -> Result<()> {
+        match format {
+            ExchangeFormat::Pgn => {
+                self.stream(cancel, &mut |g| pgn::write_pgn(&g, &mut *out, cancel))
+            }
+            ExchangeFormat::CanonicalV1 => Err(Error::Unsupported("canonical exchange not frozen")),
+        }
     }
     fn verify(&self, cancel: &Cancel) -> Result<VerifyReport> {
         let mut games = 0;
@@ -907,7 +907,7 @@ impl Snapshot for Sealed {
             for i in 0..r.desc.count {
                 cancel.check()?;
                 let g = r.game_at(i)?;
-                validate_line(g.start.board()?, &g.line, 0)?;
+                projection::validate_game(&g, cancel)?;
                 if g.header.id.0 <= previous {
                     return Err(bad("nonmonotonic id"));
                 }
