@@ -51,6 +51,12 @@ jobs:
       - name: Verify original special-position fixtures
         if: matrix.tier == 'smoke'
         run: python3 scripts/verify-special.py "$RUNNER_TEMP/plybyte-special" > results/special-hashes.json
+      - name: Replay and round-trip special PGN fixtures
+        if: matrix.tier == 'smoke'
+        run: |
+          cargo +1.88.0 build --release --locked -p plybyte-core --example pgn_check
+          target/release/examples/pgn_check "$RUNNER_TEMP/plybyte-special/special-expanded-v3.pgn" 6572 > results/special-pgn-roundtrip.json
+          target/release/examples/pgn_check "$RUNNER_TEMP/plybyte-special/special-ctg-standard-v3.pgn" 8 > results/special-standard-roundtrip.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
