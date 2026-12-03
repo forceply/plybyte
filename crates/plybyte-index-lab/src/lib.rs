@@ -5,6 +5,8 @@ use gigachess::{Board, Color, Move, Role};
 use plybyte_core::*;
 use std::collections::{BTreeMap, BTreeSet};
 mod generation;
+mod metadata;
+mod sparse;
 mod streaming;
 pub use generation::{Change, GenerationIndex};
 
@@ -18,22 +20,22 @@ const ROLES: [Role; 6] = [
     Role::King,
 ];
 
-/// Complete semantic identity; intentionally not a truncated hash.
+/// Reversible semantic identity: 64 four-bit piece codes + eight state bytes.
+/// Not a hash, and independent of Board96's transport/clock fields.
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
-struct Key {
-    pieces: [u64; 12],
-    turn: u8,
-    variant: bool,
-    rights: u8,
-    rooks: [u8; 4],
-    ep: u8,
-}
+struct Key([u8; 40]);
 impl Key {
     fn of(b: &Board) -> Self {
-        let mut pieces = [0; 12];
+        let mut bytes = [0; 40];
         for (c, color) in COLORS.into_iter().enumerate() {
             for (r, role) in ROLES.into_iter().enumerate() {
-                pieces[c * 6 + r] = b.piece_bb(color, role);
+                let mut bb = b.piece_bb(color, role);
+                let code = (c * 6 + r + 1) as u8;
+                while bb != 0 {
+                    let sq = bb.trailing_zeros() as usize;
+                    bytes[sq / 2] |= code << ((sq % 2) * 4);
+                    bb &= bb - 1;
+                }
             }
         }
         let rights = b.castling_rights();
@@ -51,30 +53,56 @@ impl Key {
                 })
             })
             .map_or(64, |s| s.0);
-        Self {
-            pieces,
-            turn: u8::from(b.turn() == Color::Black),
-            variant: b.is_chess960(),
+        bytes[32..36].copy_from_slice(&[
+            u8::from(b.turn() == Color::Black),
+            u8::from(b.is_chess960()),
             rights,
-            rooks,
             ep,
-        }
+        ]);
+        bytes[36..40].copy_from_slice(&rooks);
+        Self(bytes)
     }
+    fn pieces(&self) -> [u64; 12] {
+        let mut out = [0; 12];
+        for sq in 0..64 {
+            let code = (self.0[sq / 2] >> ((sq % 2) * 4)) & 15;
+            if code != 0 {
+                out[(code - 1) as usize] |= 1u64 << sq;
+            }
+        }
+        out
+    }
+    /// Preserve the original public experiment's 104-byte KV key.
     fn bytes(&self) -> [u8; 104] {
         let mut out = [0; 104];
-        for (i, bb) in self.pieces.iter().enumerate() {
+        for (i, bb) in self.pieces().iter().enumerate() {
             out[i * 8..i * 8 + 8].copy_from_slice(&bb.to_le_bytes());
         }
-        out[96..100].copy_from_slice(&[self.turn, u8::from(self.variant), self.rights, self.ep]);
-        out[100..104].copy_from_slice(&self.rooks);
+        out[96..].copy_from_slice(&self.0[32..]);
         out
     }
     fn matches(&self, masks: &[PieceMask], turn: Option<u8>) -> bool {
-        turn.is_none_or(|t| t == self.turn)
-            && masks.iter().all(|m| {
-                let bb = self.pieces[m.color as usize * 6 + m.role as usize];
-                bb & m.required == m.required && bb & m.forbidden == 0
-            })
+        if turn.is_some_and(|t| t != self.0[32]) {
+            return false;
+        }
+        let pieces = self.pieces();
+        masks.iter().all(|m| {
+            let bb = pieces[m.color as usize * 6 + m.role as usize];
+            bb & m.required == m.required && bb & m.forbidden == 0
+        })
+    }
+    fn fingerprint(&self, bits: u8) -> u64 {
+        // Explicit deterministic FNV-1a, candidate routing only.
+        let mut h = 0xcbf29ce484222325u64;
+        for &b in &self.0 {
+            h ^= u64::from(b);
+            h = h.wrapping_mul(0x100000001b3);
+        }
+        match bits {
+            0 => 0,
+            64 => h,
+            _ => h & ((1u64 << bits) - 1),
+        }
     }
 }
 
@@ -85,6 +113,9 @@ pub enum Mode {
     NextMove,
     Adaptive,
     AdaptiveCached,
+    AdaptiveMeta,
+    Sparse,
+    SparseSorted,
     Roaring,
 }
 #[derive(Clone, Debug)]
@@ -290,6 +321,49 @@ fn next_at(g: &Game, r: &Ref) -> Result<Option<u16>> {
     }
     Ok(line.moves.get(i).map(|n| n.word))
 }
+fn key_at(g: &Game, h: &Hit, cancel: &Cancel) -> Result<Key> {
+    if !h.variation.len().is_multiple_of(2) || h.variation.len() > 256 {
+        return Err(Error::Corrupt("bad path".into()));
+    }
+    let mut board = g.start.board()?;
+    let mut line = &g.line;
+    let mut base = 0u32;
+    for pair in h.variation.chunks_exact(2) {
+        let i = pair[0] as usize;
+        let prefix = line
+            .moves
+            .get(..i)
+            .ok_or_else(|| Error::Corrupt("bad variation path".into()))?;
+        for node in prefix {
+            cancel.check()?;
+            play(&mut board, node.word)?;
+        }
+        line = line
+            .moves
+            .get(i)
+            .and_then(|n| n.alternatives.get(pair[1] as usize))
+            .ok_or_else(|| Error::Corrupt("bad variation path".into()))?;
+        base = base
+            .checked_add(pair[0])
+            .ok_or_else(|| Error::Corrupt("ply overflow".into()))?;
+    }
+    let n = h
+        .ply
+        .checked_sub(base)
+        .ok_or_else(|| Error::Corrupt("invalid ply".into()))? as usize;
+    let prefix = line
+        .moves
+        .get(..n)
+        .ok_or_else(|| Error::Corrupt("invalid ply".into()))?;
+    for node in prefix {
+        cancel.check()?;
+        play(&mut board, node.word)?;
+    }
+    if line.moves.get(n).map(|n| n.word) != h.next {
+        return Err(Error::Corrupt("stored next move mismatch".into()));
+    }
+    Ok(Key::of(&board))
+}
 /// Source must return immutable records for its snapshot ID. No assumption about storage engine.
 pub trait Source {
     fn id(&self) -> SnapshotId;
@@ -312,12 +386,30 @@ impl Source for SnapshotSource<'_> {
 
 type Stats = BTreeMap<Option<MoveWord>, OpeningStats>;
 
+enum Found<'a> {
+    Borrowed(&'a Posting),
+    Owned(Posting),
+}
+impl std::ops::Deref for Found<'_> {
+    type Target = Posting;
+    fn deref(&self) -> &Posting {
+        match self {
+            Self::Borrowed(p) => p,
+            Self::Owned(p) => p,
+        }
+    }
+}
 pub struct Index {
     snapshot: SnapshotId,
     entries: BTreeMap<Key, Posting>,
     ids: Vec<GameId>,
     mode: Mode,
     cached: BTreeMap<Key, [Stats; 4]>,
+    sparse: BTreeMap<u64, Vec<Hit>>,
+    sparse_flat: sparse::FlatSparse,
+    fingerprint_bits: u8,
+    metadata: Option<metadata::Metadata>,
+    hot: BTreeMap<Key, [roaring::RoaringTreemap; 2]>,
 }
 impl Index {
     pub fn build(
@@ -326,13 +418,30 @@ impl Index {
         mode: Mode,
         cancel: &Cancel,
     ) -> Result<Self> {
+        Self::build_with_fingerprint_bits(snapshot, games, mode, 64, cancel)
+    }
+    /// Reduced fingerprints are for adversarial collision conformance, not production configuration.
+    pub fn build_with_fingerprint_bits(
+        snapshot: SnapshotId,
+        games: impl IntoIterator<Item = Game>,
+        mode: Mode,
+        bits: u8,
+        cancel: &Cancel,
+    ) -> Result<Self> {
+        if bits > 64 {
+            return Err(Error::Invalid("fingerprint width".into()));
+        }
         let mut raw = BTreeMap::<Key, Vec<Hit>>::new();
+        let mut metadata = (mode == Mode::AdaptiveMeta).then(metadata::Metadata::default);
         let mut ids = BTreeSet::new();
         let mut headers = BTreeMap::new();
         for g in games {
             cancel.check()?;
             if !ids.insert(g.header.id) {
                 return Err(Error::Invalid("duplicate game id".into()));
+            }
+            if let Some(m) = &mut metadata {
+                m.insert(&g.header);
             }
             if mode == Mode::AdaptiveCached {
                 headers.insert(g.header.id, g.header.clone());
@@ -344,6 +453,9 @@ impl Index {
         }
         let mut entries = BTreeMap::new();
         let mut cached = BTreeMap::new();
+        let mut sparse = BTreeMap::<u64, Vec<Hit>>::new();
+        let mut sparse_flat = sparse::FlatSparse::default();
+        let mut hot = BTreeMap::new();
         for (key, mut hits) in raw {
             cancel.check()?;
             // Stable order preserves the independent oracle's traversal order for each game.
@@ -370,6 +482,25 @@ impl Index {
                 }
                 cached.insert(key.clone(), stats);
             }
+            if matches!(mode, Mode::Sparse | Mode::SparseSorted) && hits.len() == 1 {
+                let fp = key.fingerprint(bits);
+                let h = hits.pop().unwrap();
+                if mode == Mode::Sparse {
+                    sparse.entry(fp).or_default().push(h);
+                } else {
+                    sparse_flat.push(fp, h)?;
+                }
+                continue;
+            }
+            if mode == Mode::AdaptiveMeta && hits.len() >= 128 {
+                let all = hits.iter().map(|h| h.game.0).collect();
+                let main = hits
+                    .iter()
+                    .filter(|h| h.variation.is_empty())
+                    .map(|h| h.game.0)
+                    .collect();
+                hot.insert(key.clone(), [main, all]);
+            }
             let p = match mode {
                 Mode::Roaring => Posting::Bitmap(hits.iter().map(|h| h.game.0).collect()),
                 Mode::GameIds => Posting::Games(
@@ -389,23 +520,116 @@ impl Index {
                         .collect(),
                 ),
                 Mode::NextMove => Posting::Direct(hits),
-                Mode::Adaptive | Mode::AdaptiveCached if hits.len() == 1 => {
+                Mode::Adaptive
+                | Mode::AdaptiveCached
+                | Mode::AdaptiveMeta
+                | Mode::Sparse
+                | Mode::SparseSorted
+                    if hits.len() == 1 =>
+                {
                     Posting::Single(hits.pop().unwrap())
                 }
-                Mode::Adaptive | Mode::AdaptiveCached if hits.len() >= 8 => {
+                Mode::Adaptive
+                | Mode::AdaptiveCached
+                | Mode::AdaptiveMeta
+                | Mode::Sparse
+                | Mode::SparseSorted
+                    if hits.len() >= 8 =>
+                {
                     Posting::Packed(streaming::Packed::new(&hits))
                 }
-                Mode::Adaptive | Mode::AdaptiveCached => Posting::Direct(hits),
+                Mode::Adaptive
+                | Mode::AdaptiveCached
+                | Mode::AdaptiveMeta
+                | Mode::Sparse
+                | Mode::SparseSorted => Posting::Direct(hits),
             };
             entries.insert(key, p);
         }
+        sparse_flat.finish();
         Ok(Self {
             snapshot,
             entries,
             ids: ids.into_iter().collect(),
             mode,
             cached,
+            sparse,
+            sparse_flat,
+            fingerprint_bits: bits,
+            metadata,
+            hot,
         })
+    }
+    /// Compact reversible exact key used by the in-memory dictionary.
+    pub fn compact_key(start: &Start) -> Result<[u8; 40]> {
+        Ok(Key::of(&start.board()?).0)
+    }
+    fn lookup(
+        &self,
+        source: &impl Source,
+        key: &Key,
+        cancel: &Cancel,
+    ) -> Result<Option<Found<'_>>> {
+        cancel.check()?;
+        if let Some(p) = self.entries.get(key) {
+            return Ok(Some(Found::Borrowed(p)));
+        }
+        let fp = key.fingerprint(self.fingerprint_bits);
+        let candidates = self
+            .sparse
+            .get(&fp)
+            .into_iter()
+            .flatten()
+            .cloned()
+            .map(Ok)
+            .chain(self.sparse_flat.candidates(fp));
+        // Every candidate gets exact board reconstruction; never trust a hash match.
+        let mut found = None;
+        for h in candidates {
+            cancel.check()?;
+            let h = h?;
+            let game = source.game(h.game, cancel)?;
+            if game.header.id != h.game {
+                return Err(Error::Corrupt("source id mismatch".into()));
+            }
+            if key_at(&game, &h, cancel)? == *key {
+                if found.is_some() {
+                    return Err(Error::Corrupt("duplicate singleton key".into()));
+                }
+                found = Some(Found::Owned(Posting::Single(h)));
+            }
+        }
+        Ok(found)
+    }
+    pub fn key_payload_bytes(&self) -> usize {
+        self.entries.len() * 40
+            + self.sparse.values().map(|v| v.len() * 8).sum::<usize>()
+            + self.sparse_flat.len() * 8
+    }
+    pub fn flat_sparse_allocated_bytes(&self) -> usize {
+        self.sparse_flat.allocated_bytes()
+    }
+    pub fn metadata_payload_bytes(&self) -> usize {
+        self.metadata.as_ref().map_or(0, metadata::Metadata::bytes)
+            + self
+                .hot
+                .values()
+                .flat_map(|v| v.iter())
+                .map(roaring::RoaringTreemap::serialized_size)
+                .sum::<usize>()
+    }
+    fn select_metadata(
+        &self,
+        f: &Filter,
+        cancel: &Cancel,
+    ) -> Result<Option<roaring::RoaringTreemap>> {
+        if f == &Filter::All {
+            return Ok(None);
+        }
+        match &self.metadata {
+            Some(m) => m.select(f, cancel),
+            None => Ok(None),
+        }
     }
     /// Experimental full semantic key, not a frozen persistence format.
     pub fn exact_key(start: &Start) -> Result<[u8; 104]> {
@@ -418,6 +642,11 @@ impl Index {
         cancel: &Cancel,
         mut visitor: impl FnMut([u8; 104], &[u8]) -> Result<()>,
     ) -> Result<()> {
+        if !self.sparse.is_empty() || self.sparse_flat.len() != 0 {
+            return Err(Error::Unsupported(
+                "sparse export requires exact key reconstruction",
+            ));
+        }
         for (key, p) in &self.entries {
             cancel.check()?;
             match p {
@@ -438,20 +667,30 @@ impl Index {
     }
     pub fn position_count(&self) -> usize {
         self.entries.len()
+            + self.sparse.values().map(Vec::len).sum::<usize>()
+            + self.sparse_flat.len()
     }
     /// Payload estimate only; excludes map allocator overhead, capacities, source records and keys.
     pub fn posting_payload_bytes(&self) -> usize {
-        self.entries
-            .values()
-            .map(|p| match p {
-                Posting::Games(v) => v.len() * 8,
-                Posting::Bitmap(v) => v.serialized_size(),
-                Posting::Plies(v) => v.iter().map(|h| 12 + h.path.len() * 4).sum(),
-                Posting::Direct(v) => v.iter().map(|h| 15 + h.variation.len() * 4).sum(),
-                Posting::Single(h) => 15 + h.variation.len() * 4,
-                Posting::Packed(v) => v.bytes.len() + v.checkpoint_bytes(),
-            })
-            .sum()
+        self.sparse_flat.posting_bytes()
+            + self
+                .sparse
+                .values()
+                .flatten()
+                .map(|h| 15 + h.variation.len() * 4)
+                .sum::<usize>()
+            + self
+                .entries
+                .values()
+                .map(|p| match p {
+                    Posting::Games(v) => v.len() * 8,
+                    Posting::Bitmap(v) => v.serialized_size(),
+                    Posting::Plies(v) => v.iter().map(|h| 12 + h.path.len() * 4).sum(),
+                    Posting::Direct(v) => v.iter().map(|h| 15 + h.variation.len() * 4).sum(),
+                    Posting::Single(h) => 15 + h.variation.len() * 4,
+                    Posting::Packed(v) => v.bytes.len() + v.checkpoint_bytes(),
+                })
+                .sum::<usize>()
     }
     /// Payload estimate: each bucket has a move tag and eight u64 counters.
     pub fn aggregate_payload_bytes(&self) -> usize {
@@ -484,6 +723,42 @@ impl Index {
         allowed: Option<&roaring::RoaringTreemap>,
     ) -> Result<BTreeMap<GameId, Vec<Hit>>> {
         self.check(source, cancel)?;
+        if matches!(self.mode, Mode::Sparse | Mode::SparseSorted) {
+            let mut out = BTreeMap::<GameId, Vec<Hit>>::new();
+            match &q.position {
+                Position::Exact(start) => {
+                    if let Some(post) = self.lookup(source, &Key::of(&start.board()?), cancel)? {
+                        post.groups(None, q, cancel, |id, hits| {
+                            out.insert(id, hits);
+                            Ok(true)
+                        })?;
+                    }
+                }
+                Position::Partial { masks, turn } => {
+                    if turn.is_some_and(|t| t > 1)
+                        || masks
+                            .iter()
+                            .any(|m| m.color > 1 || m.role > 5 || m.required & m.forbidden != 0)
+                    {
+                        return Err(Error::Invalid("invalid mask".into()));
+                    }
+                    // Sparse singletons have no materialized key: replay is the exact fallback.
+                    for &id in &self.ids {
+                        cancel.check()?;
+                        walk(&source.game(id, cancel)?, q.scope, cancel, |k, h| {
+                            if k.matches(masks, *turn) {
+                                let hits = out.entry(id).or_default();
+                                if q.occurrences == Occurrences::All || hits.is_empty() {
+                                    hits.push(h);
+                                }
+                            }
+                            Ok(())
+                        })?;
+                    }
+                }
+            }
+            return Ok(out);
+        }
         let mut keys = Vec::new();
         match &q.position {
             Position::Exact(start) => {
@@ -589,6 +864,9 @@ impl Index {
     }
     pub fn query(&self, source: &impl Source, q: &Query, cancel: &Cancel) -> Result<Vec<Row>> {
         self.check(source, cancel)?;
+        if let Some(rows) = self.streaming_query(source, q, cancel)? {
+            return Ok(rows);
+        }
         let allowed =
             if self.mode == Mode::Roaring && q.filter != Filter::All && q.position.is_some() {
                 let mut ids = roaring::RoaringTreemap::new();
@@ -700,16 +978,29 @@ impl Index {
     }
 }
 fn accumulate(stats: &mut Stats, next: Option<MoveWord>, header: &Header) {
+    accumulate_numeric(
+        stats,
+        next,
+        header.result,
+        [header.white_elo, header.black_elo],
+    );
+}
+fn accumulate_numeric(
+    stats: &mut Stats,
+    next: Option<MoveWord>,
+    result: GameResult,
+    ratings: [Option<u16>; 2],
+) {
     let s = stats.entry(next).or_default();
     s.count += 1;
-    match header.result {
+    match result {
         GameResult::WhiteWin => s.white_wins += 1,
         GameResult::BlackWin => s.black_wins += 1,
         GameResult::Draw => s.draws += 1,
         GameResult::Unfinished => s.unfinished += 1,
         GameResult::Unknown => s.unknown += 1,
     }
-    for rating in [header.white_elo, header.black_elo].into_iter().flatten() {
+    for rating in ratings.into_iter().flatten() {
         s.rating_sum += u64::from(rating);
         s.rating_count += 1;
     }

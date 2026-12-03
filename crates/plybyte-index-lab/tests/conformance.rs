@@ -171,6 +171,9 @@ fn all_modes_against_oracle() {
         Mode::Adaptive,
         Mode::AdaptiveCached,
         Mode::Roaring,
+        Mode::AdaptiveMeta,
+        Mode::Sparse,
+        Mode::SparseSorted,
     ] {
         let idx = Index::build(id, games.iter().cloned().rev(), mode, &cancel).unwrap();
         for query in &queries {
@@ -185,7 +188,10 @@ fn all_modes_against_oracle() {
                 idx.aggregate(&source, query, &cancel).unwrap(),
                 plybyte_conformance::aggregate(&exp)
             );
-            if matches!(mode, Mode::NextMove | Mode::Adaptive | Mode::AdaptiveCached) {
+            if matches!(
+                mode,
+                Mode::NextMove | Mode::Adaptive | Mode::AdaptiveCached | Mode::AdaptiveMeta
+            ) {
                 assert_eq!(source.reads.get(), 0);
             }
             let mut all = vec![];
@@ -443,4 +449,179 @@ fn immutable_generations_preserve_edits_deletes_and_old_readers() {
         Err(Error::Cancelled)
     ));
     assert_eq!(third.query(&third_source, &query, &c).unwrap(), expected);
+}
+
+#[test]
+fn forced_fingerprint_collisions_verify_exact_board_and_variation() {
+    let c = Cancel::default();
+    let id = SnapshotId {
+        source: [6; 16],
+        generation: 2,
+    };
+    let mut games = vec![];
+    let mut targets = vec![];
+    for i in 0..12u64 {
+        let mut g = plybyte_conformance::sample_game();
+        g.header.id = GameId(100 + i);
+        // distinct singleton custom positions, same fingerprint (0 bits).
+        let mut b = Board::startpos();
+        let mv = b.legal_moves()[i as usize];
+        b.play(mv).unwrap();
+        let start = Start::Board96(b.to_board96().unwrap().to_vec());
+        g.start = start.clone();
+        g.line.moves.clear();
+        g.header.mainline_plies = 0;
+        targets.push(start);
+        games.push(g);
+    }
+    // A position seen only inside a variation, with a unique terminal hit.
+    let variation = plybyte_conformance::sample_game();
+    let mut vboard = Board::startpos();
+    vboard
+        .play(Move::from_word(
+            variation.line.moves[0].alternatives[0].moves[0].word,
+        ))
+        .unwrap();
+    let target = Start::Board96(vboard.to_board96().unwrap().to_vec());
+    // Exclude any duplicate from the custom setup fixture.
+    games.retain(|g| !plybyte_conformance::exact(&g.start.board().unwrap(), &vboard));
+    games.push(variation);
+    targets.push(target);
+    targets.push(fen("4k3/8/8/8/8/8/8/4K3 w - - 0 1"));
+    let src = Memory {
+        id,
+        games: games.iter().map(|g| (g.header.id, g.clone())).collect(),
+        reads: Cell::new(0),
+    };
+    for mode in [Mode::Sparse, Mode::SparseSorted] {
+        let idx =
+            Index::build_with_fingerprint_bits(id, games.iter().cloned(), mode, 0, &c).unwrap();
+        for start in &targets {
+            for scope in [Scope::Mainline, Scope::AllVariations] {
+                let query = q(Position::Exact(start.clone()), scope, Occurrences::All);
+                let exp = plybyte_conformance::query(&games, &query, &c).unwrap();
+                assert_eq!(idx.query(&src, &query, &c).unwrap(), exp);
+                assert_eq!(
+                    idx.page(
+                        &src,
+                        &query,
+                        &PageRequest {
+                            limit: 2,
+                            after: None,
+                            exact_total: true
+                        },
+                        &c
+                    )
+                    .unwrap()
+                    .exact_total,
+                    Some(exp.len() as u64)
+                );
+                assert_eq!(
+                    idx.aggregate(&src, &query, &c).unwrap(),
+                    plybyte_conformance::aggregate(&exp)
+                );
+            }
+        }
+    }
+    assert!(src.reads.get() > 0);
+}
+#[test]
+fn metadata_bitmap_counts_and_boolean_semantics() {
+    let c = Cancel::default();
+    let id = SnapshotId {
+        source: [8; 16],
+        generation: 2,
+    };
+    let games: Vec<_> = (0..500u64)
+        .map(|i| {
+            let mut g = plybyte_conformance::sample_game();
+            g.header.id = GameId((1u64 << 33) + i * 3);
+            g.header.date.year = (i % 7 != 0).then_some(1990 + (i % 25) as u16);
+            g.header.white_elo = (i % 3 != 0).then_some(1800 + (i % 700) as u16);
+            g.header.black_elo = (i % 5 != 0).then_some(1900 + (i % 500) as u16);
+            g.header.result = [
+                GameResult::WhiteWin,
+                GameResult::BlackWin,
+                GameResult::Draw,
+                GameResult::Unfinished,
+                GameResult::Unknown,
+            ][i as usize % 5];
+            g
+        })
+        .collect();
+    let src = Memory {
+        id,
+        games: games.iter().map(|g| (g.header.id, g.clone())).collect(),
+        reads: Cell::new(0),
+    };
+    let idx = Index::build(id, games.iter().cloned(), Mode::AdaptiveMeta, &c).unwrap();
+    let year = Filter::Year {
+        min: 2000,
+        max: 2010,
+    };
+    let elo = Filter::EloBoth {
+        min: 2000,
+        max: 2500,
+    };
+    let result = Filter::Result(GameResult::Draw);
+    let text = Filter::Text {
+        field: Field::White,
+        mode: TextMatch::Exact,
+        value: "Åsa".into(),
+    };
+    let filters = vec![
+        Filter::All,
+        year.clone(),
+        elo.clone(),
+        result.clone(),
+        Filter::And(vec![year.clone(), elo.clone(), result.clone()]),
+        Filter::Or(vec![year.clone(), elo.clone()]),
+        Filter::Not(Box::new(year.clone())),
+        Filter::Not(Box::new(elo.clone())),
+        Filter::Not(Box::new(Filter::Or(vec![year.clone(), result.clone()]))),
+        Filter::Year {
+            min: 2020,
+            max: 1990,
+        },
+        Filter::And(vec![]),
+        Filter::Or(vec![]),
+        Filter::And(vec![year.clone(), text.clone()]),
+        Filter::Not(Box::new(Filter::Or(vec![year, text]))),
+    ];
+    for f in filters {
+        for scope in [Scope::Mainline, Scope::AllVariations] {
+            for occ in [Occurrences::FirstPerGame, Occurrences::All] {
+                let mut query = q(Position::Exact(Start::Standard), scope, occ);
+                query.filter = f.clone();
+                let expected = plybyte_conformance::query(&games, &query, &c).unwrap();
+                assert_eq!(
+                    idx.aggregate(&src, &query, &c).unwrap(),
+                    plybyte_conformance::aggregate(&expected)
+                );
+                let mut after = None;
+                let mut all = vec![];
+                loop {
+                    let page = idx
+                        .page(
+                            &src,
+                            &query,
+                            &PageRequest {
+                                limit: 37,
+                                after,
+                                exact_total: true,
+                            },
+                            &c,
+                        )
+                        .unwrap();
+                    assert_eq!(page.exact_total, Some(expected.len() as u64));
+                    all.extend(page.rows);
+                    after = page.next;
+                    if after.is_none() {
+                        break;
+                    }
+                }
+                assert_eq!(all, expected);
+            }
+        }
+    }
 }

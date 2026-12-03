@@ -5,11 +5,14 @@
 - [x] Screen shared real 25k CC0 mainline corpus with count verification.
 - [ ] Compare full rich/scale corpora and incumbent systems with matched semantics.
 - [x] Implement packed block checkpoints and distinct counts.
-- [ ] Qualify redb/LMDB persistence, sparse full-key verification and Tantivy comparison.
+- [x] Implement compact reversible keys and sparse singleton collision verification (including forced collisions).
+- [x] Implement numeric metadata projection, exact hot bitmap intersections and streaming full-result filtering.
+- [ ] Qualify persistent sparse/redb/LMDB indexes and Tantivy comparison.
 - [x] Bounded ID-sorted exact first-page/deep pagination.
 - [ ] Add material/pawn signature queries, safe pruning and bounded other sorts.
 - [x] Implement in-memory generation deltas, tombstones, compaction and update conformance.
 - [ ] Integrate durable transactional publication and fault tests with P1.
 - [x] Screen in-memory update, concurrent read throughput and mid-flight cancellation.
-- [ ] Measure cold I/O, paired scaling, external cancellation, build/update disk and per-mode RSS.
+- [x] Screen per-mode whole-process peak RSS on shared real 25k mainlines.
+- [ ] Measure cold I/O, paired scaling, external cancellation, build/update disk and isolated index memory.
 - [ ] Select physical format only after paired evidence and approval.

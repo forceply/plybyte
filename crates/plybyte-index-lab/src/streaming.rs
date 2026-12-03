@@ -123,7 +123,7 @@ impl Posting {
         }
     }
     /// Stop on visitor false. At most one game's matching hits buffered.
-    fn groups(
+    pub(super) fn groups(
         &self,
         from: Option<GameId>,
         q: &PositionQuery,
@@ -155,14 +155,14 @@ impl Posting {
         match self {
             Self::Single(h) => {
                 if !accept(h.clone())? {
-                    return Ok(());
+                    return cancel.check();
                 }
             }
             Self::Direct(v) => {
                 let start = from.map_or(0, |id| v.partition_point(|h| h.game < id));
                 for h in &v[start..] {
                     if !accept(h.clone())? {
-                        return Ok(());
+                        return cancel.check();
                     }
                 }
             }
@@ -170,7 +170,7 @@ impl Posting {
                 let mut iter = p.iter_from(from);
                 while let Some(h) = iter.next()? {
                     if !accept(h)? {
-                        return Ok(());
+                        return cancel.check();
                     }
                 }
             }
@@ -203,8 +203,8 @@ impl Index {
             return Ok(None);
         };
         let key = Key::of(&start.board()?);
-        let posting = self.entries.get(&key);
-        if posting.is_some_and(|p| !p.direct()) {
+        let posting = self.lookup(source, &key, cancel)?;
+        if posting.as_ref().is_some_and(|p| !p.direct()) {
             return Ok(None);
         }
         let binding = serde_json::to_vec(q).map_err(|e| Error::Invalid(e.to_string()))?;
@@ -232,9 +232,16 @@ impl Index {
                 exact_total: p.exact_total.then_some(0),
             }));
         };
-        let hint = (q.filter == Filter::All)
-            .then(|| posting.count_hint(pos.scope))
-            .flatten();
+        let selected = self.select_metadata(&q.filter, cancel)?;
+        let hint = if q.filter == Filter::All {
+            posting.count_hint(pos.scope)
+        } else {
+            selected.as_ref().and_then(|s| {
+                self.hot
+                    .get(&key)
+                    .map(|v| v[usize::from(pos.scope == Scope::AllVariations)].intersection_len(s))
+            })
+        };
         let count_scan = p.exact_total && hint.is_none();
         let from = if count_scan { None } else { after };
         let mut total = 0u64;
@@ -244,12 +251,16 @@ impl Index {
         posting.groups(from, pos, cancel, |id, hits| {
             // For an unfiltered exact count, only membership matters, not header materialization.
             let need_row = after.is_none_or(|a| id > a) && rows.len() < p.limit as usize;
-            let header = if q.filter != Filter::All || need_row {
+            if selected.as_ref().is_some_and(|s| !s.contains(id.0)) {
+                return Ok(true);
+            }
+            let fallback = q.filter != Filter::All && selected.is_none();
+            let header = if fallback || need_row {
                 Some(source.header(id)?)
             } else {
                 None
             };
-            if q.filter != Filter::All && !filter(header.as_ref().unwrap(), &q.filter) {
+            if fallback && !filter(header.as_ref().unwrap(), &q.filter) {
                 return Ok(true);
             }
             total += 1;
@@ -293,6 +304,42 @@ impl Index {
             exact_total: p.exact_total.then_some(hint.unwrap_or(total)),
         }))
     }
+    pub(super) fn streaming_query(
+        &self,
+        source: &impl Source,
+        q: &Query,
+        cancel: &Cancel,
+    ) -> Result<Option<Vec<Row>>> {
+        let Some(pos) = &q.position else {
+            return Ok(None);
+        };
+        let Position::Exact(start) = &pos.position else {
+            return Ok(None);
+        };
+        let Some(posting) = self.lookup(source, &Key::of(&start.board()?), cancel)? else {
+            return Ok(Some(vec![]));
+        };
+        if !posting.direct() {
+            return Ok(None);
+        }
+        let selected = self.select_metadata(&q.filter, cancel)?;
+        let mut rows = Vec::new();
+        posting.groups(None, pos, cancel, |id, hits| {
+            if selected.as_ref().is_some_and(|s| !s.contains(id.0)) {
+                return Ok(true);
+            }
+            let header = source.header(id)?;
+            if selected.is_some() || filter(&header, &q.filter) {
+                rows.push(Row { header, hits });
+            }
+            Ok(true)
+        })?;
+        if q.sort != Sort::Id {
+            sort_rows(&mut rows, q.sort);
+        }
+        cancel.check()?;
+        Ok(Some(rows))
+    }
     pub(super) fn streaming_aggregate(
         &self,
         source: &impl Source,
@@ -305,14 +352,28 @@ impl Index {
         let Position::Exact(start) = &pos.position else {
             return Ok(None);
         };
-        let Some(posting) = self.entries.get(&Key::of(&start.board()?)) else {
+        let Some(posting) = self.lookup(source, &Key::of(&start.board()?), cancel)? else {
             return Ok(Some(Stats::new()));
         };
         if !posting.direct() {
             return Ok(None);
         }
         let mut stats = Stats::new();
+        let selected = self.select_metadata(&q.filter, cancel)?;
         posting.groups(None, pos, cancel, |id, hits| {
+            if selected.as_ref().is_some_and(|s| !s.contains(id.0)) {
+                return Ok(true);
+            }
+            if let Some(meta) = &self.metadata {
+                if q.filter == Filter::All || selected.is_some() {
+                    let m = meta.get(id)?;
+                    for h in hits {
+                        cancel.check()?;
+                        accumulate_numeric(&mut stats, h.next, m.result, m.ratings);
+                    }
+                    return Ok(true);
+                }
+            }
             let header = source.header(id)?;
             if filter(&header, &q.filter) {
                 for h in hits {

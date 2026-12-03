@@ -1,0 +1,22 @@
+[
+  {
+    "mode": "Adaptive",
+    "wall_seconds": 22.39691941998899,
+    "process_peak_rss_kib": 1008456
+  },
+  {
+    "mode": "AdaptiveMeta",
+    "wall_seconds": 18.389835539041087,
+    "process_peak_rss_kib": 1012676
+  },
+  {
+    "mode": "Sparse",
+    "wall_seconds": 22.45695460308343,
+    "process_peak_rss_kib": 1038032
+  },
+  {
+    "mode": "SparseSorted",
+    "wall_seconds": 20.72350133303553,
+    "process_peak_rss_kib": 1048532
+  }
+]

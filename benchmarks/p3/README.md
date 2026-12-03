@@ -107,3 +107,35 @@ zstd -dc /path/to/realistic-25000.pgn.zst | cargo run --release -p plybyte-index
 Shared immutable Index, 1000 exact-count page queries per reader, verified each page: 1 worker 94093 queries/s, 2 workers 102686 queries/s, 4 workers 136523 queries/s. Includes equality checks and thread setup; one run per worker count, in-memory not durable/concurrent writers. Cancellation triggered deterministically inside 101st header read; deallocation of previously materialized candidates contributes to latency. Packed streaming path needs additional external-thread cancellation tests. Raw samples generation-25000.json.
 
 Reproduce: cargo run --release -p plybyte-index-lab --example generation_screen --features experiments --locked -- 25000
+
+## Compact exact keys, sparse verified candidates, and numeric metadata
+
+Same verified 25k mainline projection as above, 1,458,017 distinct positions. The compact key stores 64 four-bit piece codes plus eight semantic state bytes, retaining exact equality. The previous 104-byte key remains available for the KV experiment. Sparse and SparseSorted drop the full key only for single-occurrence positions, retain the fingerprint and occurrence reference, and reconstruct the actual position using GigaChess before accepting a candidate. All repeated positions retain full compact keys. SparseSorted stores singleton references in a flat sorted array with a variation-path arena. A forced zero-bit fingerprint test exercises collisions including missing positions and variation-only hits.
+
+|Mode|Estimated key bytes|Posting bytes|Metadata/bitmap bytes|Build ms|Process peak RSS KiB|Rare full query p50 ms|
+|---|---:|---:|---:|---:|---:|---:|
+|Adaptive|58320680|23591634|0|2842.36|1008456|0.00168|
+|AdaptiveMeta|58320680|23591634|906170|3137.51|1012676|0.00309|
+|Sparse|12637928|23591634|0|3219.54|1038032|0.02660|
+|SparseSorted|12637928|23591634|0|2857.39|1048532|0.01539|
+
+The old full-key payload would be 151633768 bytes. Sparse key estimates include eight fingerprint bytes per singleton but exclude map nodes/vector capacities and source storage. SparseSorted's actual flat singleton array and path arena capacity total 45682752 bytes; not an additional serialized payload. These modes have not reduced peak process RAM: build still creates a full temporary map, and RSS includes duplicated fixtures/oracle data. Separate process screens, shared-host load, not controlled paired runs. Sparse partial-position queries deliberately replay all source games as a correct fallback. Sparse export remains unsupported until exact-key reconstruction is integrated into the persistent writer.
+
+AdaptiveMeta builds exact u64 Roaring membership sets for numeric metadata and hot positions (128+ occurrences threshold; separate mainline/all-variation sets). Numeric Boolean expressions support missing values and empty/reversed ranges according to P0 semantics. Mixed text/numeric expressions take the full correct fallback, especially under OR/NOT. Opening aggregation uses numeric projections instead of cloning rich headers. Exact-count filtered pages use bitmap intersection cardinality, then stream occurrence groups only for requested rows.
+
+|Mode|Filtered page + exact count p50 ms|Filtered aggregate p50 ms|Unfiltered aggregate p50 ms|
+|---|---:|---:|---:|
+|Adaptive|55.7879|56.0983|65.1929|
+|AdaptiveMeta|1.7280|3.7656|7.0571|
+
+Raw samples compact-*.json and compact-rss.json. Follow-up exact full-result streaming removes the intermediate hit map and rejects metadata nonmatches before fetching headers:
+
+|Mode|Filtered full query p50 ms|Filtered aggregate p50 ms|Filtered page + count p50 ms|
+|---|---:|---:|---:|
+|Adaptive|65.8675|49.1744|53.4315|
+|AdaptiveMeta|18.8391|6.5728|3.5754|
+
+Raw samples streamed-*.json. Variability across runs is material; do not interpret these as paired production speedups. Both projection and bitmaps are generation-bound in memory, not yet independently durable. Reproduce single-mode runs with:
+```sh
+zstd -dc /path/to/realistic-25000.pgn.zst | cargo run --release -p plybyte-index-lab --example screen --features experiments --locked -- 25000 --pgn --mode=AdaptiveMeta
+```

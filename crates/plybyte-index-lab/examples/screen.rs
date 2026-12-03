@@ -255,9 +255,25 @@ fn main() {
         Mode::Adaptive,
         Mode::AdaptiveCached,
         Mode::Roaring,
+        Mode::AdaptiveMeta,
+        Mode::Sparse,
+        Mode::SparseSorted,
     ] {
+        if let Some(wanted) = args.iter().find_map(|s| s.strip_prefix("--mode=")) {
+            if wanted != format!("{mode:?}") {
+                continue;
+            }
+        }
         if args.iter().any(|s| s == "--direct-only")
-            && !matches!(mode, Mode::NextMove | Mode::Adaptive | Mode::AdaptiveCached)
+            && !matches!(
+                mode,
+                Mode::NextMove
+                    | Mode::Adaptive
+                    | Mode::AdaptiveCached
+                    | Mode::AdaptiveMeta
+                    | Mode::Sparse
+                    | Mode::SparseSorted
+            )
         {
             continue;
         }
@@ -315,7 +331,7 @@ fn main() {
             }
             workloads.push(serde_json::json!({"name":name,"count":exp.len(),"query_ns":timed(||idx.query(&source,q,&cancel).unwrap()),"aggregate_ns":timed(||idx.aggregate(&source,q,&cancel).unwrap()),"page_ns":timed(||idx.page(&source,q,&p,&cancel).unwrap()),"page_no_count_ns":timed(||idx.page(&source,q,&no_count,&cancel).unwrap()),"deep_page_ns":deep.map(|_|timed(||idx.page(&source,q,&deep_page,&cancel).unwrap()))}));
         }
-        output.push(serde_json::json!({"mode":format!("{mode:?}"),"build_ns":build_ns,"positions":idx.position_count(),"posting_payload_bytes":idx.posting_payload_bytes(),"aggregate_payload_bytes":idx.aggregate_payload_bytes(),"workloads":workloads}));
+        output.push(serde_json::json!({"mode":format!("{mode:?}"),"build_ns":build_ns,"positions":idx.position_count(),"posting_payload_bytes":idx.posting_payload_bytes(),"key_payload_bytes":idx.key_payload_bytes(),"metadata_payload_bytes":idx.metadata_payload_bytes(),"flat_sparse_allocated_bytes":idx.flat_sparse_allocated_bytes(),"aggregate_payload_bytes":idx.aggregate_payload_bytes(),"workloads":workloads}));
     }
     println!("{}",serde_json::to_string_pretty(&serde_json::json!({"games":n,"seed":(!pgn).then_some(123456789),"mainline_plies":plies,"corpus":if pgn{"shared PGN mainline projection"}else{"synthetic random legal mainlines"},"results":output,"limitations":"process-warm, single pass, excludes map and key overhead; PGN mode omits variations and annotations"})).unwrap());
 }
