@@ -16,7 +16,7 @@ pub(super) struct Metadata {
     black: BTreeMap<u16, Bitmap>,
     results: [Bitmap; 5],
 }
-fn result_idx(r: GameResult) -> usize {
+pub(super) fn result_idx(r: GameResult) -> usize {
     match r {
         GameResult::WhiteWin => 0,
         GameResult::BlackWin => 1,
@@ -37,25 +37,28 @@ fn range(map: &BTreeMap<u16, Bitmap>, min: u16, max: u16, cancel: &Cancel) -> Re
 }
 impl Metadata {
     pub fn insert(&mut self, h: &Header) {
-        self.rows.insert(
-            h.id,
-            Numeric {
-                result: h.result,
-                ratings: [h.white_elo, h.black_elo],
-            },
-        );
-        let id = h.id.0;
+        self.insert_values(h.id, h.date.year, [h.white_elo, h.black_elo], h.result);
+    }
+    pub(super) fn insert_values(
+        &mut self,
+        id: GameId,
+        year: Option<u16>,
+        ratings: [Option<u16>; 2],
+        result: GameResult,
+    ) {
+        self.rows.insert(id, Numeric { result, ratings });
+        let id = id.0;
         self.universe.insert(id);
-        if let Some(y) = h.date.year {
+        if let Some(y) = year {
             self.years.entry(y).or_default().insert(id);
         }
-        if let Some(r) = h.white_elo {
+        if let Some(r) = ratings[0] {
             self.white.entry(r).or_default().insert(id);
         }
-        if let Some(r) = h.black_elo {
+        if let Some(r) = ratings[1] {
             self.black.entry(r).or_default().insert(id);
         }
-        self.results[result_idx(h.result)].insert(id);
+        self.results[result_idx(result)].insert(id);
     }
     pub fn get(&self, id: GameId) -> Result<Numeric> {
         self.rows

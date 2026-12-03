@@ -1,0 +1,627 @@
+//! Experimental disk posting codec. The caller owns a single atomic KV transaction.
+//! No transaction manager, mmap, or storage-specific unsafe code here.
+use super::*;
+use std::path::Path;
+mod sidecar;
+
+const MANIFEST: &[u8] = b"\x00plybyte-p3-v1";
+const BLOCK_GAMES: usize = 128;
+const MAX_BLOCK: usize = 16 * 1024 * 1024;
+const VERSION: &[u8; 8] = b"P3IDX001";
+/// One pinned read transaction. Ranges are bytewise ascending, [from,to).
+pub type RecordVisitor<'a> = dyn FnMut(&[u8], &[u8]) -> Result<bool> + 'a;
+pub trait DiskRead {
+    fn get(&self, key: &[u8]) -> Result<Option<Vec<u8>>>;
+    fn scan(&self, from: &[u8], to: &[u8], visit: &mut RecordVisitor<'_>) -> Result<()>;
+}
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DiskBuildStats {
+    pub positions: u64,
+    pub singletons: u64,
+    pub blocks: u64,
+    pub kv_bytes: u64,
+    pub sidecar_bytes: u64,
+    pub scratch: SpillStats,
+}
+fn prefix(tag: u8, key: &[u8]) -> Vec<u8> {
+    let mut v = vec![tag];
+    v.extend(key);
+    v
+}
+fn end(prefix: &[u8]) -> Vec<u8> {
+    let mut p = prefix.to_vec();
+    while let Some(x) = p.pop() {
+        if x != 255 {
+            p.push(x + 1);
+            return p;
+        }
+    }
+    unreachable!("all prefixes start with a non-255 tag")
+}
+fn block_key(p: &[u8], last: GameId) -> Vec<u8> {
+    let mut v = p.to_vec();
+    v.extend(last.0.to_be_bytes());
+    v
+}
+fn u64_at(v: &[u8], at: usize) -> Result<u64> {
+    Ok(u64::from_le_bytes(
+        v.get(at..at + 8)
+            .ok_or_else(|| Error::Corrupt("short disk record".into()))?
+            .try_into()
+            .unwrap(),
+    ))
+}
+fn err(s: &str) -> Error {
+    Error::Corrupt(s.into())
+}
+fn counts(hits: &[Hit]) -> [u64; 2] {
+    let mut n = [0, 0];
+    let mut all = None;
+    let mut main = None;
+    for h in hits {
+        if all != Some(h.game) {
+            all = Some(h.game);
+            n[1] += 1;
+        }
+        if h.variation.is_empty() && main != Some(h.game) {
+            main = Some(h.game);
+            n[0] += 1;
+        }
+    }
+    n
+}
+fn block(hits: &[Hit]) -> Result<Vec<u8>> {
+    let b = pack(hits);
+    if b.len() > MAX_BLOCK {
+        return Err(Error::Invalid("disk posting block too large".into()));
+    }
+    Ok(b)
+}
+/// Scratch-partition streaming build. Emit records to a fresh table in one atomic write transaction.
+/// Commit ONLY on Ok; on cancellation/error abort the entire transaction. Manifest emitted last.
+/// A failed build must not replace a prior published snapshot.
+pub fn build_disk(
+    id: SnapshotId,
+    games: impl IntoIterator<Item = Game>,
+    scratch: &Path,
+    limits: BuildLimits,
+    bits: u8,
+    cancel: &Cancel,
+    put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
+) -> Result<DiskBuildStats> {
+    build_internal(
+        id,
+        games,
+        scratch,
+        limits,
+        (bits, false),
+        cancel,
+        put_record,
+    )
+}
+/// Persist numeric projection, hot membership bitmaps and opening caches in the same transaction.
+pub fn build_disk_hybrid(
+    id: SnapshotId,
+    games: impl IntoIterator<Item = Game>,
+    scratch: &Path,
+    limits: BuildLimits,
+    cancel: &Cancel,
+    put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
+) -> Result<DiskBuildStats> {
+    build_internal(id, games, scratch, limits, (64, true), cancel, put_record)
+}
+fn build_internal(
+    id: SnapshotId,
+    games: impl IntoIterator<Item = Game>,
+    scratch: &Path,
+    limits: BuildLimits,
+    config: (u8, bool),
+    cancel: &Cancel,
+    mut put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
+) -> Result<DiskBuildStats> {
+    let (bits, hybrid) = config;
+    if bits > 64 {
+        return Err(Error::Invalid("fingerprint width".into()));
+    }
+    let mut spill = spill::Spill::new(scratch, limits)?;
+    let mut ids = BTreeSet::new();
+    let mut meta = hybrid.then(metadata::Metadata::default);
+    let mut projection = Vec::new();
+    for g in games {
+        cancel.check()?;
+        if !ids.insert(g.header.id) {
+            return Err(Error::Invalid("duplicate game id".into()));
+        }
+        if let Some(m) = &mut meta {
+            m.insert(&g.header);
+            sidecar::append_projection(&mut projection, &g.header)?;
+        }
+        walk(&g, Scope::AllVariations, cancel, |k, h| spill.push(k, h))?;
+    }
+    spill.finish()?;
+    let mut stats = DiskBuildStats {
+        scratch: spill.stats(),
+        ..DiskBuildStats::default()
+    };
+    let mut bytes = 0u64;
+    let mut write = |k: &[u8], v: &[u8]| -> Result<()> {
+        cancel.check()?;
+        put_record(k, v)?;
+        bytes = bytes
+            .checked_add((k.len() + v.len()) as u64)
+            .ok_or_else(|| Error::Invalid("disk payload overflow".into()))?;
+        Ok(())
+    };
+    if hybrid {
+        write(sidecar::META, &projection)?;
+        stats.sidecar_bytes += (sidecar::META.len() + projection.len()) as u64;
+        drop(projection);
+    }
+    for part in 0..spill::PARTITIONS {
+        for (key, mut hits) in spill.read(part, cancel)? {
+            cancel.check()?;
+            hits.sort_by_key(|h| h.game);
+            stats.positions += 1;
+            if hits.len() == 1 {
+                let mut k = prefix(3, &key.fingerprint(bits).to_be_bytes());
+                k.extend(stats.singletons.to_be_bytes());
+                write(&k, &block(&hits)?)?;
+                stats.singletons += 1;
+                continue;
+            }
+            if let Some(meta) = &meta {
+                if hits.len() >= 128 {
+                    let (bitmap, stats_bytes) = sidecar::hot(&hits, meta, cancel)?;
+                    for (tag, data) in [(4, bitmap), (5, stats_bytes)] {
+                        let k = prefix(tag, &key.0);
+                        write(&k, &data)?;
+                        stats.sidecar_bytes += (k.len() + data.len()) as u64;
+                    }
+                }
+            }
+            let n = counts(&hits);
+            let mut header = Vec::new();
+            for c in n {
+                header.extend(c.to_le_bytes());
+            }
+            let k = prefix(1, &key.0);
+            if n[1] <= BLOCK_GAMES as u64 {
+                header.push(0);
+                header.extend(block(&hits)?);
+                write(&k, &header)?;
+                stats.blocks += 1;
+            } else {
+                header.push(1);
+                write(&k, &header)?;
+                let p = prefix(2, &key.0);
+                let mut start = 0;
+                while start < hits.len() {
+                    cancel.check()?;
+                    let mut end = start;
+                    let mut games = 0;
+                    let mut prev = None;
+                    while end < hits.len() {
+                        let id = hits[end].game;
+                        if prev != Some(id) {
+                            if games == BLOCK_GAMES {
+                                break;
+                            }
+                            games += 1;
+                            prev = Some(id);
+                        }
+                        end += 1;
+                    }
+                    write(
+                        &block_key(&p, hits[end - 1].game),
+                        &block(&hits[start..end])?,
+                    )?;
+                    stats.blocks += 1;
+                    start = end;
+                }
+            }
+        }
+    }
+    let mut manifest = VERSION.to_vec();
+    manifest.extend(id.source);
+    manifest.extend(id.generation.to_le_bytes());
+    manifest.push(bits);
+    manifest.extend(stats.positions.to_le_bytes());
+    manifest.extend(stats.singletons.to_le_bytes());
+    if hybrid {
+        manifest.push(1);
+    }
+    write(MANIFEST, &manifest)?;
+    stats.kv_bytes = bytes;
+    cancel.check()?;
+    Ok(stats)
+}
+pub struct DiskIndex<'a, R> {
+    read: &'a R,
+    id: SnapshotId,
+    bits: u8,
+    positions: u64,
+    metadata: Option<metadata::Metadata>,
+}
+enum Entry {
+    Missing,
+    Single(Hit),
+    Inline([u64; 2], Vec<u8>),
+    Blocks([u64; 2]),
+}
+impl<R: DiskRead> DiskIndex<'_, R> {
+    pub fn positions(&self) -> u64 {
+        self.positions
+    }
+}
+impl<'a, R: DiskRead> DiskIndex<'a, R> {
+    pub fn open(read: &'a R, expected: SnapshotId, cancel: &Cancel) -> Result<Self> {
+        cancel.check()?;
+        let v = read
+            .get(MANIFEST)?
+            .ok_or_else(|| err("missing committed manifest"))?;
+        if !(v.len() == 49 || (v.len() == 50 && v[49] == 1)) || &v[..8] != VERSION || v[32] > 64 {
+            return Err(err("disk manifest version/length"));
+        }
+        let id = SnapshotId {
+            source: v[8..24].try_into().unwrap(),
+            generation: u64_at(&v, 24)?,
+        };
+        if id != expected {
+            return Err(Error::Conflict);
+        }
+        let positions = u64_at(&v, 33)?;
+        if u64_at(&v, 41)? > positions {
+            return Err(err("invalid singleton count"));
+        }
+        let metadata = if v.len() == 50 {
+            Some(sidecar::read_projection(
+                &read
+                    .get(sidecar::META)?
+                    .ok_or_else(|| err("missing numeric projection"))?,
+                cancel,
+            )?)
+        } else {
+            None
+        };
+        Ok(Self {
+            read,
+            id,
+            bits: v[32],
+            positions,
+            metadata,
+        })
+    }
+    fn key(
+        &self,
+        source: &impl Source,
+        q: &Query,
+        cancel: &Cancel,
+    ) -> Result<(Key, PositionQuery)> {
+        cancel.check()?;
+        if source.id() != self.id {
+            return Err(Error::Conflict);
+        }
+        let Some(pos) = &q.position else {
+            return Err(Error::Unsupported("disk index needs exact position"));
+        };
+        let Position::Exact(start) = &pos.position else {
+            return Err(Error::Unsupported("disk partial position"));
+        };
+        Ok((Key::of(&start.board()?), pos.clone()))
+    }
+    fn entry(&self, source: &impl Source, key: &Key, cancel: &Cancel) -> Result<Entry> {
+        if let Some(v) = self.read.get(&prefix(1, &key.0))? {
+            if v.len() < 17 || v.len() > MAX_BLOCK + 17 {
+                return Err(err("bad posting header"));
+            }
+            let n = [u64_at(&v, 0)?, u64_at(&v, 8)?];
+            if n[0] > n[1] || n[1] == 0 {
+                return Err(err("bad posting counts"));
+            }
+            return match v[16] {
+                0 if n[1] <= BLOCK_GAMES as u64 && v.len() > 17 => {
+                    Ok(Entry::Inline(n, v[17..].to_vec()))
+                }
+                1 if n[1] > BLOCK_GAMES as u64 && v.len() == 17 => Ok(Entry::Blocks(n)),
+                _ => Err(err("bad posting kind")),
+            };
+        }
+        let p = prefix(3, &key.fingerprint(self.bits).to_be_bytes());
+        let mut found = None;
+        self.read.scan(&p, &end(&p), &mut |k, v| {
+            cancel.check()?;
+            if k.len() != 17 || !k.starts_with(&p) || v.len() > MAX_BLOCK {
+                return Err(err("bad sparse record"));
+            }
+            let mut hits = unpack(v, cancel)?;
+            if hits.len() != 1 {
+                return Err(err("sparse record not singleton"));
+            }
+            let h = hits.pop().unwrap();
+            let g = source.game(h.game, cancel)?;
+            if g.header.id != h.game {
+                return Err(err("source id mismatch"));
+            }
+            if key_at(&g, &h, cancel)? == *key {
+                if found.is_some() {
+                    return Err(err("duplicate verified singleton"));
+                }
+                found = Some(h);
+            }
+            Ok(true)
+        })?;
+        Ok(found.map_or(Entry::Missing, Entry::Single))
+    }
+    fn visit(
+        &self,
+        key: &Key,
+        e: &Entry,
+        pos: &PositionQuery,
+        from: Option<GameId>,
+        cancel: &Cancel,
+        mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<bool>,
+    ) -> Result<()> {
+        let mut last = None;
+        let mut seen = [0u64; 2];
+        let mut stopped = false;
+        let mut groups = |hits: Vec<Hit>| -> Result<bool> {
+            if hits.is_empty() {
+                return Err(err("empty posting block"));
+            }
+            let n = counts(&hits);
+            if n[1] > BLOCK_GAMES as u64 {
+                return Err(err("oversized posting block"));
+            }
+            seen[0] += n[0];
+            seen[1] += n[1];
+            if last.is_some_and(|id| id >= hits[0].game) {
+                return Err(err("overlapping posting blocks"));
+            }
+            last = hits.last().map(|h| h.game);
+            let mut i = 0;
+            while i < hits.len() {
+                cancel.check()?;
+                let id = hits[i].game;
+                let mut j = i + 1;
+                while j < hits.len() && hits[j].game == id {
+                    j += 1;
+                }
+                if from.is_none_or(|f| id >= f) {
+                    let mut filtered: Vec<_> = hits[i..j]
+                        .iter()
+                        .filter(|h| pos.scope == Scope::AllVariations || h.variation.is_empty())
+                        .cloned()
+                        .collect();
+                    if pos.occurrences == Occurrences::FirstPerGame {
+                        filtered.truncate(1);
+                    }
+                    if !filtered.is_empty() && !visit(id, filtered)? {
+                        stopped = true;
+                        return Ok(false);
+                    }
+                }
+                i = j;
+            }
+            Ok(true)
+        };
+        let expected = match e {
+            Entry::Missing => [0, 0],
+            Entry::Single(h) => {
+                groups(vec![h.clone()])?;
+                counts(std::slice::from_ref(h))
+            }
+            Entry::Inline(n, b) => {
+                groups(unpack(b, cancel)?)?;
+                *n
+            }
+            Entry::Blocks(n) => {
+                let p = prefix(2, &key.0);
+                let lower = from.map_or_else(|| p.clone(), |id| block_key(&p, id));
+                self.read.scan(&lower, &end(&p), &mut |k, v| {
+                    cancel.check()?;
+                    if k.len() != 49 || !k.starts_with(&p) || v.len() > MAX_BLOCK {
+                        return Err(err("bad block record"));
+                    }
+                    let hits = unpack(v, cancel)?;
+                    let last_key = GameId(u64::from_be_bytes(k[41..49].try_into().unwrap()));
+                    if hits.last().map(|h| h.game) != Some(last_key) {
+                        return Err(err("block boundary mismatch"));
+                    }
+                    groups(hits)
+                })?;
+                *n
+            }
+        };
+        if !stopped && from.is_none() && seen != expected {
+            return Err(err("posting count mismatch"));
+        }
+        cancel.check()
+    }
+    fn selected(&self, f: &Filter, cancel: &Cancel) -> Result<Option<roaring::RoaringTreemap>> {
+        if f == &Filter::All {
+            return Ok(None);
+        }
+        match &self.metadata {
+            Some(m) => m.select(f, cancel),
+            None => Ok(None),
+        }
+    }
+    pub fn query(&self, source: &impl Source, q: &Query, cancel: &Cancel) -> Result<Vec<Row>> {
+        let (key, pos) = self.key(source, q, cancel)?;
+        let e = self.entry(source, &key, cancel)?;
+        let selected = self.selected(&q.filter, cancel)?;
+        let mut rows = vec![];
+        self.visit(&key, &e, &pos, None, cancel, |id, hits| {
+            if selected.as_ref().is_some_and(|s| !s.contains(id.0)) {
+                return Ok(true);
+            }
+
+            let header = source.header(id)?;
+            if selected.is_some() || filter(&header, &q.filter) {
+                rows.push(Row { header, hits });
+            }
+            Ok(true)
+        })?;
+        sort_rows(&mut rows, q.sort);
+        cancel.check()?;
+        Ok(rows)
+    }
+    pub fn aggregate(&self, source: &impl Source, q: &Query, cancel: &Cancel) -> Result<Stats> {
+        let (key, pos) = self.key(source, q, cancel)?;
+        let e = self.entry(source, &key, cancel)?;
+        if self.metadata.is_some() && q.filter == Filter::All {
+            if let Some(bytes) = self.read.get(&prefix(5, &key.0))? {
+                let i = usize::from(pos.scope == Scope::AllVariations) * 2
+                    + usize::from(pos.occurrences == Occurrences::All);
+                return sidecar::read_stats(&bytes, i, cancel);
+            }
+        }
+        let selected = self.selected(&q.filter, cancel)?;
+        let mut stats = Stats::new();
+        self.visit(&key, &e, &pos, None, cancel, |id, hits| {
+            if selected.as_ref().is_some_and(|s| !s.contains(id.0)) {
+                return Ok(true);
+            }
+            if let Some(meta) = &self.metadata {
+                if q.filter == Filter::All || selected.is_some() {
+                    let m = meta.get(id)?;
+                    for hit in hits {
+                        cancel.check()?;
+                        accumulate_numeric(&mut stats, hit.next, m.result, m.ratings);
+                    }
+                    return Ok(true);
+                }
+            }
+
+            let h = source.header(id)?;
+            if filter(&h, &q.filter) {
+                for hit in hits {
+                    cancel.check()?;
+                    accumulate(&mut stats, hit.next, &h);
+                }
+            }
+            Ok(true)
+        })?;
+        Ok(stats)
+    }
+    /// Bounded ID-order page with game-boundary blocks and cursor seek.
+    pub fn page(
+        &self,
+        source: &impl Source,
+        q: &Query,
+        p: &PageRequest,
+        cancel: &Cancel,
+    ) -> Result<Page> {
+        let (key, pos) = self.key(source, q, cancel)?;
+        if p.limit == 0 {
+            return Err(Error::Invalid("zero limit".into()));
+        }
+        if q.sort != Sort::Id {
+            return Err(Error::Unsupported("disk page requires ID order"));
+        }
+        let bind = serde_json::to_vec(q).map_err(|e| Error::Invalid(e.to_string()))?;
+        let after = if let Some(c) = &p.after {
+            if c.snapshot != self.id
+                || c.opaque.len() != bind.len() + 9
+                || c.opaque[0] != 3
+                || c.opaque[9..] != bind
+            {
+                return Err(Error::StaleCursor);
+            }
+            Some(GameId(u64_at(&c.opaque, 1)?))
+        } else {
+            None
+        };
+        let e = self.entry(source, &key, cancel)?;
+        let selected = self.selected(&q.filter, cancel)?;
+        let hint = if q.filter == Filter::All {
+            Some(match &e {
+                Entry::Missing => 0,
+                Entry::Single(h) => {
+                    u64::from(pos.scope == Scope::AllVariations || h.variation.is_empty())
+                }
+                Entry::Inline(n, _) | Entry::Blocks(n) => {
+                    n[usize::from(pos.scope == Scope::AllVariations)]
+                }
+            })
+        } else if p.exact_total {
+            if let Some(selected) = &selected {
+                if let Some(bytes) = self.read.get(&prefix(4, &key.0))? {
+                    Some(sidecar::read_bitmap(&bytes, pos.scope)?.intersection_len(selected))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        let scan_count = p.exact_total && hint.is_none();
+        let mut total = 0;
+        let mut valid = after.is_none();
+        let mut more = false;
+        let mut rows = vec![];
+        self.visit(
+            &key,
+            &e,
+            &pos,
+            if scan_count { None } else { after },
+            cancel,
+            |id, hits| {
+                let need = after.is_none_or(|a| id > a) && rows.len() < p.limit as usize;
+                if selected.as_ref().is_some_and(|s| !s.contains(id.0)) {
+                    return Ok(true);
+                }
+                let fallback = selected.is_none() && q.filter != Filter::All;
+                let header = if need || fallback {
+                    Some(source.header(id)?)
+                } else {
+                    None
+                };
+                if fallback && !filter(header.as_ref().unwrap(), &q.filter) {
+                    return Ok(true);
+                }
+                total += 1;
+                if after == Some(id) {
+                    valid = true;
+                    return Ok(true);
+                }
+                if after.is_some_and(|a| id < a) {
+                    return Ok(true);
+                }
+                if need {
+                    rows.push(Row {
+                        header: header.unwrap(),
+                        hits,
+                    });
+                } else {
+                    more = true;
+                    if !scan_count {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            },
+        )?;
+        if !valid || (after.is_some() && rows.is_empty()) {
+            return Err(Error::StaleCursor);
+        }
+        let next = if more {
+            let mut opaque = vec![3];
+            opaque.extend(rows.last().unwrap().header.id.0.to_le_bytes());
+            opaque.extend(bind);
+            Some(Cursor {
+                snapshot: self.id,
+                opaque,
+            })
+        } else {
+            None
+        };
+        Ok(Page {
+            rows,
+            next,
+            exact_total: p.exact_total.then_some(hint.unwrap_or(total)),
+        })
+    }
+}

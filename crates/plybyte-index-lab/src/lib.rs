@@ -4,6 +4,8 @@
 use gigachess::{Board, Color, Move, Role};
 use plybyte_core::*;
 use std::collections::{BTreeMap, BTreeSet};
+#[cfg(feature = "persistent")]
+pub mod disk;
 mod generation;
 mod metadata;
 mod reach;

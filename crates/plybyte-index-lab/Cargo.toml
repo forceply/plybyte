@@ -41,3 +41,8 @@ required-features = ["experiments"]
 [[example]]
 name = "integrated_screen"
 required-features = ["experiments"]
+
+[[example]]
+name = "disk_screen"
+required-features = ["persistent"]
+test = true

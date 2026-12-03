@@ -187,3 +187,29 @@ cargo build -p plybyte-index-lab --example integrated_screen --features experime
 cargo build -p plybyte-conformance --example oracle_plan --release --locked
 python3 benchmarks/p3/check-integrated-fixture.py
 ```
+
+## Persistent compact posting store and hybrid sidecars
+
+The `persistent` feature now provides an engine-neutral disk index codec and an actual redb/LMDB physical experiment. The same scratch partition stream writes directly into a fresh table in one atomic transaction, with the versioned source/generation manifest last. No full in-memory final index. Full compact keys identify repeated positions; singleton keys use fingerprint + unique ordinal and require GigaChess replay verification. Large posting groups split at 128 distinct game boundaries; range seek uses each block's last GameId, avoiding decoding the whole hot list for first/deep pages. Small groups inline exact distinct counts plus compressed occurrences. Typed errors reject stale generation/cursor, unsupported partial and non-ID page paths, malformed record shapes and over-limit blocks. Full query supports ordinary result sorts. Initial physical screen does not authenticate every record at open; complete integrity verification remains a qualification gate.
+
+All runs below use the same complete annotated 25k PGN fixture and shared reader, all-variation scope, 1518890 positions, 1482467 singleton positions, 37203 inline/external posting blocks. 101804900 scratch payload bytes, largest partition 53572 observations. Common query matches 25000 games, rare terminal from longest game matches 1, draw filter matches 834, missing board 0. Actual full rows, aggregate, first page and deep page verified against the independent oracle. Each timing is median of 30 warm samples using one pinned read transaction; query results are not precomputed by the oracle in the timed path. Engine reopen excludes projection loading, reported separately. These are separate shared-host screening runs, not controlled paired benchmarks. Raw disk-*.json. Physical file bytes exclude lock file and game storage; scratch removed after each run.
+
+|Mode|Data file bytes|Logical KV bytes|Build ms|Peak process RSS KiB|Common page + count ms|Deep page ms|Filtered page + count ms|Common aggregate ms|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|LMDB postings|80289792|38347571|3500.46|413084|0.028643|0.028700|27.49652|29.28136|
+|redb postings|135278592|38347571|8265.88|411176|0.027121|0.028168|33.53475|27.10722|
+|LMDB hybrid|82366464|39608083|5468.37|416152|0.026584|0.062686|0.205649|0.002312|
+|redb hybrid|135278592|39608083|13999.53|413272|0.052939|0.059651|0.114294|0.003991|
+
+Hybrid stores an explicit 16-byte numeric record per game (presence mask, result, year, both ratings), reconstructs generation-bound metadata bitmaps once at open, and stores both hot scope membership bitmaps plus four binary opening aggregates at >=128 occurrences. Sidecars total 1260511 logical KV bytes including keys. Projection/manifest open time 22.575 ms LMDB, 19.625 ms redb. Unsupported text/mixed predicates correctly fall back to source headers. Filtered aggregate 3.674 ms LMDB, 2.490 ms redb. Rare query still reconstructs a source game. No reachability summaries in persistent layout yet; source games remain in benchmark RAM. LMDB uses real READ_ONLY data open with normal lock-file behavior, rejects write transactions; redb 2.6 uses a logically read-only adapter over normal Database::open, not a physical readonly guarantee. Reopen in warm OS cache is not a cold I/O measurement. File allocation granularity explains redb's unchanged file length; do not interpret as zero sidecar cost. The two engines use the same serialized logical records. No production engine selection.
+
+Tests on both physical engines cover reopen, zero-bit forced fingerprint collisions, multiblock first/deep pages, both scope/occurrence modes and numeric cache/metadata filters, stale generation rejection, deterministic cancellation/injected write error with aborted transaction, and actual child-process kill after new manifest written but before commit. Reopen verifies old committed data and new table absent. This is process termination before commit, not simulated power loss, disk-full recovery, an atomic external generation pointer or cross-store game/index publication. Current prototype requires fresh tables, caller-owned transaction, immutable source with matching identity, and uses experimental format version. Limits are 160 MiB partition scratch and 250k records per partition for this screen, 16 MiB per posting/sidecar block, 128 MiB numeric projection. Large skew may fail explicitly. Scratch cleanup under graceful abort is verified, not orphan cleanup after process kill. Persisted hot caches and count hints rely on correct committed contents; comprehensive integrity scan/checksums and bounded allocation for adversarial backend records remain pending. No private corpus records committed.
+
+Reproduce:
+```sh
+cargo build -p plybyte-index-lab --example disk_screen --features persistent --release --locked
+zstd -dc /path/to/realistic-25000.pgn.zst | target/release/examples/disk_screen lmdb /path/to/owned/scratch --hybrid
+zstd -dc /path/to/realistic-25000.pgn.zst | target/release/examples/disk_screen redb /path/to/owned/scratch --hybrid
+# omit --hybrid for posting-only controls
+cargo test -p plybyte-index-lab --example disk_screen --features persistent --locked
+```
