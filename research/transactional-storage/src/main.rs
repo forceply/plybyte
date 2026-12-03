@@ -139,6 +139,19 @@ fn query(
     offset: usize,
     use_index: bool,
 ) -> R<(usize, Vec<GameId>, String)> {
+    if use_index {
+        if let Some(ids) = db.native_query(f)? {
+            let mut digest = Sha256::new();
+            for i in &ids {
+                digest.update(i.0.to_be_bytes());
+            }
+            return Ok((
+                ids.len(),
+                ids.iter().skip(offset).take(50).copied().collect(),
+                format!("{:x}", digest.finalize()),
+            ));
+        }
+    }
     let mut found = vec![];
     let mut visit = |_: GameId, b: &[u8]| -> R<()> {
         let h = storage::decode_header(b)?;
@@ -214,6 +227,33 @@ fn run(engine: &str, games: &[Change], root: &Path) -> R<Value> {
         samples.push(measure(|| db.import_fresh(chunk))?);
     }
     metrics.insert("batch_import_500".into(), stat(samples));
+    let optimize_ns = measure(|| db.finish_import())?;
+    metrics.insert("post_import_optimize".into(), stat(vec![optimize_ns]));
+    if std::env::var_os("P1_CONCURRENT_ONLY").is_some() {
+        let concurrent = storage::concurrent_corpus::run(db.as_mut(), games)?;
+        let mut digest = Sha256::new();
+        let mut count = 0;
+        db.scan(&mut |i, b| {
+            digest.update(i.0.to_be_bytes());
+            digest.update(b);
+            count += 1;
+            Ok(())
+        })?;
+        let mut expected = Sha256::new();
+        for c in games {
+            if let Change::Put(id, bytes) = c {
+                expected.update(id.0.to_be_bytes());
+                expected.update(bytes);
+            }
+        }
+        let digest = format!("{:x}", digest.finalize());
+        assert_eq!(digest, format!("{:x}", expected.finalize()));
+        assert_eq!(count, games.len());
+        drop(db);
+        return Ok(
+            json!({"engine":engine,"games":count,"digest":digest,"fingerprints":null,"concurrent":concurrent,"closed_bytes":file_bytes(&engine_root)?,"metrics":metrics,"process_write_bytes":io_before.zip(proc_io()).map(|(a,b)|b.saturating_sub(a)),"cpu_ticks":cpu_before.zip(cpu_ticks()).map(|(a,b)|b.saturating_sub(a)),"wall_ns":wall.elapsed().as_nanos() as u64,"process_cumulative_peak_rss_kib":memory_kib("VmHWM:")}),
+        );
+    }
     let mut reads = vec![];
     for i in 0..500 {
         let k = (i * 7919) % games.len();
@@ -457,7 +497,23 @@ fn main() -> R<()> {
     let root = Path::new(args.get(3).ok_or("scratch dir")?);
     std::fs::create_dir(root)?; // fail if existing; never overwrite user data
     let t = Instant::now();
-    let games = read_games(n)?;
+    let games = if std::env::var_os("P1_CANONICAL_INPUT").is_some() {
+        let mut games = Vec::with_capacity(n);
+        plybyte_conformance::canonical::read_records(
+            io::stdin().lock(),
+            &Cancel::default(),
+            |g| {
+                games.push(storage::put(&g).map_err(|e| Error::Invalid(e.to_string()))?);
+                Ok(())
+            },
+        )?;
+        if games.len() != n {
+            return Err("canonical count mismatch".into());
+        }
+        games
+    } else {
+        read_games(n)?
+    };
     if let Some(path) = std::env::var_os("P1_EXPORT") {
         use std::io::Write;
         let mut out = std::io::BufWriter::new(

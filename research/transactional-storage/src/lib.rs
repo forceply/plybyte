@@ -1,3 +1,5 @@
+mod codec_guard;
+use bincode::Options;
 use plybyte_core::{Annotation, Game, GameId, Header, Line, Node, Start};
 use std::{error::Error, path::Path};
 
@@ -16,6 +18,10 @@ pub trait Store: Send {
     fn import_fresh(&mut self, changes: &[Change]) -> Result<()> {
         self.apply(changes, true)
     }
+    /// Optional post-import optimizer maintenance, separately timed.
+    fn finish_import(&mut self) -> Result<()> {
+        Ok(())
+    }
     fn apply(&mut self, changes: &[Change], commit: bool) -> Result<()> {
         self.apply_observed(changes, commit, &mut || {})
     }
@@ -26,11 +32,28 @@ pub trait Store: Send {
         before_commit: &mut dyn FnMut(),
     ) -> Result<()>;
     fn get(&self, id: GameId) -> Result<Option<Bytes>>;
+    /// Read multiple records from one native generation, not one transaction per key.
+    fn read_batch(&self, _ids: &[GameId]) -> Result<Vec<Option<Bytes>>> {
+        Err("native batched read unsupported".into())
+    }
+    /// Independently usable reader of the same live database. This does not
+    /// promise native read-only file open (redb and DuckDB shared handles).
+    fn fork_reader(&self) -> Result<Box<dyn Store>> {
+        Err("native reader fork unsupported".into())
+    }
     fn reclaim(&mut self) -> Result<bool> {
         Ok(false)
     }
     fn compact_backup(&self, _destination: &Path) -> Result<bool> {
         Ok(false)
+    }
+    /// Optional exact native metadata plan, ordered by year DESC, Elo DESC, ID ASC.
+    /// None delegates to the common query layer.
+    fn native_query(&self, _filter: &plybyte_core::Filter) -> Result<Option<Vec<GameId>>> {
+        Ok(None)
+    }
+    fn native_duplicates(&self, _record: &[u8]) -> Result<Option<Vec<GameId>>> {
+        Ok(None)
     }
     fn indexed(&self) -> bool {
         false
@@ -77,9 +100,15 @@ pub fn encode(game: &Game) -> Result<Bytes> {
         &mut out,
         &(&game.start, words, &game.line.initial_comments, sparse),
     )?;
+    let (h, b) = split(&out)?;
+    codec_guard::header(h)?;
+    codec_guard::body(b)?;
     Ok(out)
 }
 fn split(bytes: &[u8]) -> Result<(&[u8], &[u8])> {
+    if bytes.len() > codec_guard::MAX_RECORD_BYTES {
+        return Err("PBX2 record too large".into());
+    }
     if bytes.len() < 8 || &bytes[..4] != MAGIC {
         return Err("bad record magic".into());
     }
@@ -90,12 +119,22 @@ fn split(bytes: &[u8]) -> Result<(&[u8], &[u8])> {
     Ok(bytes[8..].split_at(len))
 }
 pub fn decode_header(bytes: &[u8]) -> Result<Header> {
-    Ok(bincode::deserialize(split(bytes)?.0)?)
+    let (h, _) = split(bytes)?;
+    codec_guard::header(h)?;
+    Ok(bincode::DefaultOptions::new()
+        .with_fixint_encoding()
+        .reject_trailing_bytes()
+        .deserialize(h)?)
 }
 pub fn decode(bytes: &[u8]) -> Result<Game> {
     let (h, b) = split(bytes)?;
-    let header: Header = bincode::deserialize(h)?;
-    let (start, words, initial_comments, sparse): Body = bincode::deserialize(b)?;
+    codec_guard::header(h)?;
+    codec_guard::body(b)?;
+    let opts = bincode::DefaultOptions::new()
+        .with_fixint_encoding()
+        .reject_trailing_bytes();
+    let header: Header = opts.deserialize(h)?;
+    let (start, words, initial_comments, sparse): Body = opts.deserialize(b)?;
     if header.mainline_plies as usize != words.len() {
         return Err("ply count mismatch".into());
     }
@@ -199,6 +238,20 @@ macro_rules! sql_store {
                     let mut rows = s.query(params![&key(i)[..]])?;
                     Ok(match rows.next()? { Some(r) => Some(r.get(0)?), None => None })
                 }
+                fn read_batch(&self, ids: &[GameId]) -> Result<Vec<Option<Bytes>>> {
+                    let tx = self.0.unchecked_transaction()?;
+                    let out = {
+                        let mut q = tx.prepare("SELECT payload FROM games WHERE id=?")?;
+                        let mut out = Vec::with_capacity(ids.len());
+                        for i in ids {
+                            let mut rows = q.query(params![&key(*i)[..]])?;
+                            out.push(match rows.next()? { Some(r) => Some(r.get(0)?), None => None });
+                        }
+                        out
+                    };
+                    tx.commit()?;
+                    Ok(out)
+                }
                 fn scan(&self, visitor: &mut dyn FnMut(GameId, &[u8]) -> Result<()>) -> Result<()> {
                     let mut s = self.0.prepare("SELECT id,payload FROM games ORDER BY id")?;
                     let mut rows = s.query([])?;
@@ -218,7 +271,15 @@ sql_store!(
     sqlite,
     rusqlite,
     Sqlite,
-    "VACUUM; PRAGMA wal_checkpoint(TRUNCATE);"
+    "VACUUM; PRAGMA wal_checkpoint(TRUNCATE);",
+    fn fork_reader(&self) -> Result<Box<dyn Store>> {
+        let conn = rusqlite::Connection::open_with_flags(
+            self.0.path().ok_or("not a file")?,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )?;
+        conn.execute_batch("PRAGMA busy_timeout=5000;")?;
+        Ok(Box::new(ReadOnly(Box::new(Sqlite(conn, self.1)))))
+    }
 );
 #[cfg(feature = "duckdb-engine")]
 sql_store!(
@@ -226,6 +287,12 @@ sql_store!(
     duckdb,
     Duck,
     "CHECKPOINT;",
+    fn fork_reader(&self) -> Result<Box<dyn Store>> {
+        Ok(Box::new(ReadOnly(Box::new(Duck(
+            self.0.try_clone()?,
+            self.1,
+        )))))
+    },
     fn import_fresh(&mut self, changes: &[Change]) -> Result<()> {
         let tx = self.0.transaction()?;
         {
@@ -259,7 +326,7 @@ mod redb_store {
     use redb::{Database, Durability, ReadableTable, ReadableTableMetadata, TableDefinition};
     const TABLE: TableDefinition<u64, &[u8]> = TableDefinition::new("games");
     const IDX: TableDefinition<&[u8], u8> = TableDefinition::new("meta_idx");
-    pub struct Redb(pub Database, pub bool);
+    pub struct Redb(pub std::sync::Arc<Database>, pub bool);
     impl Redb {
         pub fn open(path: &Path, indexed: bool) -> Result<Self> {
             let exists = path.exists();
@@ -279,7 +346,7 @@ mod redb_store {
                 t.open_table(IDX)?;
             }
             t.commit()?;
-            Ok(Self(db, indexed || found))
+            Ok(Self(std::sync::Arc::new(db), indexed || found))
         }
     }
     impl Store for Redb {
@@ -334,7 +401,9 @@ mod redb_store {
             Ok(())
         }
         fn reclaim(&mut self) -> Result<bool> {
-            self.0.compact()?;
+            std::sync::Arc::get_mut(&mut self.0)
+                .ok_or("active readers")?
+                .compact()?;
             Ok(true)
         }
         fn indexed(&self) -> bool {
@@ -355,6 +424,18 @@ mod redb_store {
             let table = t.open_table(TABLE)?;
             let v = table.get(i.0)?.map(|g| g.value().to_vec());
             Ok(v)
+        }
+        fn fork_reader(&self) -> Result<Box<dyn Store>> {
+            Ok(Box::new(ReadOnly(Box::new(Self(self.0.clone(), self.1)))))
+        }
+        fn read_batch(&self, ids: &[GameId]) -> Result<Vec<Option<Bytes>>> {
+            let t = self.0.begin_read()?;
+            let table = t.open_table(TABLE)?;
+            let mut out = Vec::with_capacity(ids.len());
+            for i in ids {
+                out.push(table.get(i.0)?.map(|v| v.value().to_vec()));
+            }
+            Ok(out)
         }
         fn scan(&self, visitor: &mut dyn FnMut(GameId, &[u8]) -> Result<()>) -> Result<()> {
             let t = self.0.begin_read()?;
@@ -383,11 +464,16 @@ mod lmdb_store {
             // SAFETY: the benchmark exclusively owns this directory; it never
             // truncates/replaces LMDB files while any handle is open.
             // Default flags: no NO_SYNC, NO_META_SYNC, or MAP_ASYNC.
+            let map_size = match std::env::var("P1_LMDB_MAP_BYTES") {
+                Ok(value) => value.parse::<usize>()?,
+                Err(std::env::VarError::NotPresent) => {
+                    usize::try_from(8u64 * 1024 * 1024 * 1024).unwrap_or(512 * 1024 * 1024)
+                }
+                Err(e) => return Err(e.into()),
+            };
             let env = unsafe {
                 EnvOpenOptions::new()
-                    .map_size(
-                        usize::try_from(8u64 * 1024 * 1024 * 1024).unwrap_or(512 * 1024 * 1024),
-                    )
+                    .map_size(map_size)
                     .max_dbs(3)
                     .open(path)?
             };
@@ -497,6 +583,21 @@ mod lmdb_store {
             let t = self.env.read_txn()?;
             Ok(self.db.get(&t, &key(i))?.map(<[u8]>::to_vec))
         }
+        fn fork_reader(&self) -> Result<Box<dyn Store>> {
+            Ok(Box::new(ReadOnly(Box::new(Self {
+                env: self.env.clone(),
+                db: self.db,
+                idx: self.idx,
+            }))))
+        }
+        fn read_batch(&self, ids: &[GameId]) -> Result<Vec<Option<Bytes>>> {
+            let t = self.env.read_txn()?;
+            let mut out = Vec::with_capacity(ids.len());
+            for i in ids {
+                out.push(self.db.get(&t, &key(*i))?.map(<[u8]>::to_vec));
+            }
+            Ok(out)
+        }
         fn scan(&self, visitor: &mut dyn FnMut(GameId, &[u8]) -> Result<()>) -> Result<()> {
             let t = self.env.read_txn()?;
             for row in self.db.iter(&t)? {
@@ -507,11 +608,15 @@ mod lmdb_store {
         }
     }
 }
+#[cfg(feature = "sqlite")]
+mod sqlite_native;
 pub fn open(engine: &str, path: &Path) -> Result<Box<dyn Store>> {
     let (engine, indexed) = engine
         .strip_suffix("+idx")
         .map_or((engine, false), |e| (e, true));
     match engine {
+        #[cfg(feature = "sqlite")]
+        "sqlite-native" => Ok(Box::new(sqlite_native::Native::open(path, false)?)),
         #[cfg(feature = "sqlite")]
         "sqlite-normal" | "sqlite-full" | "sqlite-optimized" => {
             let c = rusqlite::Connection::open(path)?;
@@ -579,6 +684,15 @@ impl Store for ReadOnly {
     fn get(&self, id: GameId) -> Result<Option<Bytes>> {
         self.0.get(id)
     }
+    fn read_batch(&self, ids: &[GameId]) -> Result<Vec<Option<Bytes>>> {
+        self.0.read_batch(ids)
+    }
+    fn native_query(&self, f: &plybyte_core::Filter) -> Result<Option<Vec<GameId>>> {
+        self.0.native_query(f)
+    }
+    fn native_duplicates(&self, record: &[u8]) -> Result<Option<Vec<GameId>>> {
+        self.0.native_duplicates(record)
+    }
     fn scan(&self, v: &mut dyn FnMut(GameId, &[u8]) -> Result<()>) -> Result<()> {
         self.0.scan(v)
     }
@@ -595,6 +709,8 @@ impl Store for ReadOnly {
 pub fn open_readonly(engine: &str, path: &Path) -> Result<(Box<dyn Store>, bool)> {
     let base = engine.strip_suffix("+idx").unwrap_or(engine);
     let (s, native): (Box<dyn Store>, bool) = match base {
+        #[cfg(feature = "sqlite")]
+        "sqlite-native" => (Box::new(sqlite_native::Native::open(path, true)?), true),
         #[cfg(feature = "sqlite")]
         "sqlite-full" | "sqlite-optimized" | "sqlite-normal" => {
             let c = rusqlite::Connection::open_with_flags(
@@ -630,3 +746,5 @@ pub fn open_readonly(engine: &str, path: &Path) -> Result<(Box<dyn Store>, bool)
     Ok((Box::new(ReadOnly(s)), native))
 }
 pub mod maintenance;
+
+pub mod concurrent_corpus;

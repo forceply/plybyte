@@ -1,0 +1,5 @@
+sqlite-full+idx annotated canonical/PGN, corruption, cursor, queries, aggregation and reopen: pass
+sqlite-optimized+idx annotated canonical/PGN, corruption, cursor, queries, aggregation and reopen: pass
+sqlite-native+idx annotated canonical/PGN, corruption, cursor, queries, aggregation and reopen: pass
+redb+idx annotated canonical/PGN, corruption, cursor, queries, aggregation and reopen: pass
+lmdb+idx annotated canonical/PGN, corruption, cursor, queries, aggregation and reopen: pass

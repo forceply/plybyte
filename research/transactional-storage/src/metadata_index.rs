@@ -44,7 +44,7 @@ fn number(field: u8, value: u16) -> Vec<u8> {
     k.extend_from_slice(&value.to_be_bytes());
     k
 }
-fn result(r: GameResult) -> u16 {
+pub(crate) fn result(r: GameResult) -> u16 {
     match r {
         GameResult::WhiteWin => 0,
         GameResult::BlackWin => 1,
@@ -72,7 +72,7 @@ fn successor(mut p: Vec<u8>) -> Vec<u8> {
     }
     unreachable!("field namespace always has a successor")
 }
-fn duplicate_prefix(record: &[u8]) -> Result<Vec<u8>> {
+pub(crate) fn duplicate_prefix(record: &[u8]) -> Result<Vec<u8>> {
     let mut h = decode_header(record)?;
     h.id = GameId(0);
     let (_, body) = split(record)?;
@@ -150,6 +150,9 @@ pub fn candidates(db: &dyn Store, f: &Filter) -> Result<Option<BTreeSet<GameId>>
     if !db.indexed() {
         return Ok(None);
     }
+    if let Some(ids) = db.native_query(f)? {
+        return Ok(Some(ids.into_iter().collect()));
+    }
     Ok(match f {
         Filter::All | Filter::Not(_) => None,
         Filter::Text { field, mode, value } => {
@@ -219,7 +222,12 @@ pub fn duplicates(db: &dyn Store, record: &[u8]) -> Result<Vec<GameId>> {
         }
         Ok(())
     };
-    if db.indexed() {
+    if let Some(candidates) = db.native_duplicates(record)? {
+        for i in candidates {
+            let b = db.get(i)?.ok_or("stale native duplicate index")?;
+            check(i, &b)?;
+        }
+    } else if db.indexed() {
         for i in prefix(db, duplicate_prefix(record)?)? {
             let b = db.get(i)?.ok_or("stale duplicate index")?;
             check(i, &b)?;

@@ -42,3 +42,31 @@ claim follows from killing a process.
 Versions are locked; audit all transitive licenses and target support before
 production adoption. Linux x86_64 is the initial execution target; actual
 Windows/macOS and ARM builds and runtime durability remain unverified.
+
+## Research decision and repeatability
+
+See [DECISION.md](DECISION.md) for the completed mandatory engine screen,
+measured no-go on replacing durable SQLite, cross-agent results and explicit
+qualification gates. Use paired-write.py to reproduce five alternating
+fresh-process/fresh-database comparisons with an identical verified compressed
+PGN fixture. The native SQLite typed-column control is sqlite-native+idx;
+the shared-key baseline remains sqlite-optimized+idx. The new concurrent
+and index_recovery binaries qualify native read-generation consistency and
+atomic game/posting recovery, independently of the single-client trace.
+The transactional-platforms workflow executes engine controls on additional
+native targets; it is not a declaration that those tests already passed.
+
+### Integration follow-up (v3)
+
+- Annotated canonical and PGN controls: `target/release/annotated_check ENGINE NEW_DB`.
+- Atomic generation delta control: `target/release/delta_check ENGINE NEW_DB`.
+- Full annotated corpus: `target/release/annotated_corpus NEW_DIR ENGINE,... COUNT MAINLINE_PLIES ALL_PLIES < input.pgn`.
+- Concurrent corpus workload: `P1_CONCURRENT_ONLY=1 target/release/plybyte-transactional-experiments COUNT ENGINE,... NEW_DIR < input.pgn`.
+- Canonical JSONL input: add `P1_CANONICAL_INPUT=1`; IDs must be increasing.
+- Composed controls: fetch the exact P2/P3 commits declared in
+  integration/prepare-p3-check.py, run that script with a fresh scratch
+  directory, build its Cargo.toml with --release --locked and run
+  p1-p3-generation-check and p2-seal for each engine against fresh paths.
+  Native DuckDB additionally uses --features duckdb-engine and the pinned
+  platform library. The composed crate changes dependency manifests only;
+  the P2/P3 implementation source is unchanged.

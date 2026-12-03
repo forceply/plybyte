@@ -139,7 +139,7 @@ fn main() -> Result<()> {
     assert!(!path.exists());
     match a[1].as_str() {
         #[cfg(feature = "sqlite")]
-        "sqlite-full" | "sqlite-optimized" => sqlite_test(path)?,
+        "sqlite-full" | "sqlite-optimized" | "sqlite-native" => sqlite_test(path)?,
         #[cfg(feature = "duckdb-engine")]
         "duckdb" => duck_test(path)?,
         #[cfg(feature = "redb-engine")]

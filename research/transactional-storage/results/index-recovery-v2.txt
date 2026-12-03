@@ -1,0 +1,8 @@
+sqlite-full+idx before: data/index recovery parity pass
+sqlite-full+idx after: data/index recovery parity pass
+sqlite-optimized+idx before: data/index recovery parity pass
+sqlite-optimized+idx after: data/index recovery parity pass
+redb+idx before: data/index recovery parity pass
+redb+idx after: data/index recovery parity pass
+lmdb+idx before: data/index recovery parity pass
+lmdb+idx after: data/index recovery parity pass

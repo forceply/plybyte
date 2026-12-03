@@ -1,0 +1,15 @@
+sqlite-full+idx atomic committed delta, aborted ID reservation, process termination and generation mismatch: pass
+sqlite-full+idx annotated canonical/PGN, corruption, cursor, queries, aggregation and reopen: pass
+sqlite-full shared lifecycle + reopen: pass
+sqlite-optimized+idx atomic committed delta, aborted ID reservation, process termination and generation mismatch: pass
+sqlite-optimized+idx annotated canonical/PGN, corruption, cursor, queries, aggregation and reopen: pass
+sqlite-optimized shared lifecycle + reopen: pass
+sqlite-native+idx atomic committed delta, aborted ID reservation, process termination and generation mismatch: pass
+sqlite-native+idx annotated canonical/PGN, corruption, cursor, queries, aggregation and reopen: pass
+sqlite-native shared lifecycle + reopen: pass
+redb+idx atomic committed delta, aborted ID reservation, process termination and generation mismatch: pass
+redb+idx annotated canonical/PGN, corruption, cursor, queries, aggregation and reopen: pass
+redb shared lifecycle + reopen: pass
+lmdb+idx atomic committed delta, aborted ID reservation, process termination and generation mismatch: pass
+lmdb+idx annotated canonical/PGN, corruption, cursor, queries, aggregation and reopen: pass
+lmdb shared lifecycle + reopen: pass
