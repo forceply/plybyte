@@ -1,0 +1,39 @@
+{
+  "heed": {
+    "version": "0.22.1",
+    "crate_sha256": "ad82d6598ccf1dac15c8b758a1bd282b755b6776be600429176757190a1b0202",
+    "git": "57025ff083b6fc68c9313edccb28c75d7ccf751f"
+  },
+  "heed-latest": {
+    "version": "0.23.1",
+    "crate_sha256": "25dcdefc0856f2c0bfd7b4ede3784f4f458ec32e85df16abdf32ded00e16886e",
+    "git": "342b29c6559baaff0230338b76869959ea091abf"
+  },
+  "heed3": {
+    "version": "0.23.0",
+    "crate_sha256": "2f9d7e12488fef86b67e44e6710e5fbc406c06d15030ccc7bcd40b174208cbb7",
+    "git": "47b8af0c2f38acc697b83597d86e111e94dc7b3a"
+  },
+  "lmdb-master-sys": {
+    "version": "0.2.6",
+    "crate_sha256": "aaeb9bd22e73bd1babffff614994b341e9b2008de7bb73bf1f7e9154f1978f8b",
+    "git": "57025ff083b6fc68c9313edccb28c75d7ccf751f",
+    "c_submodule": "cd767228d31285a73af44f7fb15267e95d1df86f",
+    "mdb.c": "56bf21f1d42fe36f42e52cf4dad7c3d910214182cceb46751ee7042fe299ad3a",
+    "lmdb.h": "917d5d98ebb2f48da8395aab8df101e84cf7a689d78285ddb68ec4d99c02a2f6",
+    "version_header": "0.9.70",
+    "data": 1,
+    "lock": 2
+  },
+  "lmdb-master3-sys": {
+    "version": "0.2.6",
+    "crate_sha256": "78b1f49b7494125af9b87ddb83cb4828d4ddbaf83c3ed132d5ebd0d43d02f525",
+    "git": "57025ff083b6fc68c9313edccb28c75d7ccf751f",
+    "c_submodule": "10161b20fef84de5a07afdcbce3b59aea1123a6e",
+    "mdb.c": "0e7c948b4aa3492b4581ed14fcf187952c90317569c0f6962e8e6e885743f893",
+    "lmdb.h": "1516ecf13dce0a2c6f503e82528c7d7a04ac5e4ff78b23fc1d3efa82276063ea",
+    "version_header": "0.9.90",
+    "data": 3,
+    "lock": 2
+  }
+}

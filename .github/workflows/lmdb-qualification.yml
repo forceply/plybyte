@@ -1,0 +1,167 @@
+name: LMDB official release qualification
+on:
+  push:
+    branches: ['integration/p0-lmdb-qualification']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: |
+          cargo +1.97.1 build --release --locked --manifest-path research/transactional-storage/Cargo.toml --no-default-features --features consolidation --bin lmdb_fixture
+          research/transactional-storage/target/release/lmdb_fixture fixture synthetic
+          sha256sum fixture/* > fixture-hashes.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: portable-chess-fixture
+          path: fixture/
+          retention-days: 14
+  producer:
+    needs: fixture
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: mac-arm64}
+          - {os: macos-15-intel, id: mac-x64}
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: portable-chess-fixture
+          path: fixture
+      - run: python benchmarks/lmdb-qualification/run.py build binaries
+      - run: python benchmarks/lmdb-qualification/run.py produce binaries fixture produced
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: producer-${{ matrix.id }}
+          path: produced/
+          retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: binaries-${{ matrix.id }}
+          path: binaries/
+          retention-days: 14
+  consumer:
+    needs: [fixture, producer]
+    if: always() && needs.fixture.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: mac-arm64}
+          - {os: macos-15-intel, id: mac-x64}
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: portable-chess-fixture
+          path: fixture
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: producer-*
+          path: producers
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: binaries-${{ matrix.id }}
+          path: binaries
+      - run: python benchmarks/lmdb-qualification/run.py consume binaries fixture producers consumed
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: consumer-${{ matrix.id }}
+          path: consumed/
+          retention-days: 14
+  roundtrip:
+    needs: [fixture, consumer]
+    if: always() && needs.fixture.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: mac-arm64}
+          - {os: macos-15-intel, id: mac-x64}
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: portable-chess-fixture
+          path: fixture
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: consumer-*
+          path: consumers
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: binaries-${{ matrix.id }}
+          path: binaries
+      - run: python benchmarks/lmdb-qualification/run.py return binaries fixture consumers ${{ matrix.id }} returned
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: roundtrip-${{ matrix.id }}
+          path: returned/
+          retention-days: 14
+  layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: |
+          mkdir evidence
+          df -h "$RUNNER_TEMP"
+          python3 scripts/verify-corpus.py smoke "$RUNNER_TEMP/lmdb-source"
+          cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example canonical_prepare
+          python3 scripts/prepare-canonical.py target/release/examples/canonical_prepare smoke "$RUNNER_TEMP/lmdb-source/native" "$RUNNER_TEMP/lmdb-canonical" > evidence/identity.json
+          cargo +1.97.1 build --release --locked --manifest-path research/transactional-storage/Cargo.toml --no-default-features --features consolidation --bin lmdb_fixture
+          research/transactional-storage/target/release/lmdb_fixture "$RUNNER_TEMP/lmdb-fixture" "$RUNNER_TEMP/lmdb-canonical/games.jsonl"
+          cp "$RUNNER_TEMP/lmdb-fixture/oracle.json" evidence/oracle.json
+          sha256sum "$RUNNER_TEMP/lmdb-fixture/"* > evidence/fixture-hashes.txt
+          { uname -a; lscpu; free -m; rustc +1.97.1 -vV; git rev-parse HEAD; } > evidence/environment.txt
+      - run: python3 benchmarks/lmdb-qualification/run.py build "$RUNNER_TEMP/lmdb-binaries"
+      - run: |
+          cp "$RUNNER_TEMP/lmdb-binaries/provenance.json" evidence/native-provenance.json
+          python3 benchmarks/lmdb-qualification/run.py screen "$RUNNER_TEMP/lmdb-binaries" "$RUNNER_TEMP/lmdb-fixture" evidence/results
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: lmdb-layout-screen
+          path: evidence/
+          retention-days: 14

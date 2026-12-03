@@ -1,0 +1,164 @@
+/* Original lab code; links only one verified official C generation per process. */
+#include "lmdb.h"
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
+#define LIMIT (64u*1024u*1024u)
+#define TRY(x) do{int rc=(x);if(rc){fprintf(stderr,"%s: %d %s\n",#x,rc,mdb_strerror(rc));exit(2);}}while(0)
+#define REQUIRE(x) do{if(!(x)){fprintf(stderr,"assert: %s\n",#x);exit(3);}}while(0)
+typedef struct{MDB_val k,v;} Row;
+typedef struct{const char* name;unsigned flags;} Table;
+static Table tables[8];static int nt;
+static uint64_t now_ns(void){
+#ifdef _WIN32
+ LARGE_INTEGER t,f;QueryPerformanceCounter(&t);QueryPerformanceFrequency(&f);return (uint64_t)((double)t.QuadPart*1e9/f.QuadPart);
+#else
+ struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);return (uint64_t)t.tv_sec*1000000000ull+t.tv_nsec;
+#endif
+}
+static unsigned os_page(void){
+#ifdef _WIN32
+ SYSTEM_INFO s;GetSystemInfo(&s);return s.dwPageSize;
+#else
+ return (unsigned)sysconf(_SC_PAGESIZE);
+#endif
+}
+static void path(char* dst,size_t n,const char* root,const char* name){REQUIRE(snprintf(dst,n,"%s/%s.bin",root,name)>0);}
+static FILE* input(const char* root,const char* name){char p[4096];path(p,sizeof p,root,name);FILE* f=fopen(p,"rb");REQUIRE(f);return f;}
+static unsigned u32(const unsigned char*p){return (unsigned)p[0]|(unsigned)p[1]<<8|(unsigned)p[2]<<16|(unsigned)p[3]<<24;}
+static int next(FILE*f,Row*r){
+ unsigned char b[8];size_t n=fread(b,1,8,f);if(!n){REQUIRE(feof(f));return 0;}REQUIRE(n==8);
+ unsigned k=u32(b),v=u32(b+4);REQUIRE(k&&k<=LIMIT&&v<=LIMIT);
+ r->k.mv_size=k;r->v.mv_size=v;r->k.mv_data=malloc(k);r->v.mv_data=malloc(v?v:1);REQUIRE(r->k.mv_data&&r->v.mv_data);
+ REQUIRE(fread(r->k.mv_data,1,k,f)==k);REQUIRE(fread(r->v.mv_data,1,v,f)==v);return 1;
+}
+static void release(Row*r){free(r->k.mv_data);free(r->v.mv_data);}
+static int eq(MDB_val a,MDB_val b){return a.mv_size==b.mv_size&&(!a.mv_size||memcmp(a.mv_data,b.mv_data,a.mv_size)==0);}
+static void choose(const char* layout){
+ nt=0;
+ if(!strncmp(layout,"mono-",5))tables[nt++]=(Table){"mono",0};
+ else if(!strncmp(layout,"split-",6)){
+  tables[nt++]=(Table){"headers",0};tables[nt++]=(Table){"moves",0};tables[nt++]=(Table){"annotations",0};
+ }else REQUIRE(0);
+ if(strstr(layout,"-flat"))tables[nt++]=(Table){"flat",0};
+ else if(strstr(layout,"-dup"))tables[nt++]=(Table){"dup",MDB_DUPSORT|MDB_DUPFIXED};
+ else if(strstr(layout,"-list"))tables[nt++]=(Table){"list",0};
+ else REQUIRE(0);
+ tables[nt++]=(Table){"all",0}; /* Empty for large mainline-only corpus. */
+}
+static MDB_env* open_env(const char* file,int ro,int create,int page){
+ MDB_env*e=NULL;TRY(mdb_env_create(&e));TRY(mdb_env_set_maxdbs(e,16));TRY(mdb_env_set_maxreaders(e,64));
+ TRY(mdb_env_set_mapsize(e,(size_t)2*1024*1024*1024));
+#if MDB_VERSION_MAJOR >= 1
+ if(create&&page)TRY(mdb_env_set_pagesize(e,page));
+#else
+ REQUIRE(page==0);
+#endif
+ TRY(mdb_env_open(e,file,MDB_NOSUBDIR|(ro?MDB_RDONLY:0),0600));
+ MDB_stat st;TRY(mdb_env_stat(e,&st));if(create&&page)REQUIRE(st.ms_psize==(unsigned)page);
+ printf("{\"version\":\"%d.%d.%d\",\"os_page\":%u,\"db_page\":%u,\"max_key\":%d,\"pointer_bytes\":%zu}\n",MDB_VERSION_MAJOR,MDB_VERSION_MINOR,MDB_VERSION_PATCH,os_page(),st.ms_psize,mdb_env_get_maxkeysize(e),sizeof(void*));fflush(stdout);
+ return e;
+}
+static void stats(MDB_txn*t,MDB_dbi d,const char*name){
+ MDB_stat st;TRY(mdb_stat(t,d,&st));
+ printf("{\"table\":\"%s\",\"depth\":%u,\"branch\":%zu,\"leaf\":%zu,\"overflow\":%zu,\"entries\":%zu}\n",name,st.ms_depth,(size_t)st.ms_branch_pages,(size_t)st.ms_leaf_pages,(size_t)st.ms_overflow_pages,(size_t)st.ms_entries);
+}
+static void build(MDB_env*e,const char*root,int append){
+ uint64_t start=now_ns();MDB_txn*t;TRY(mdb_txn_begin(e,NULL,0,&t));
+ for(int j=0;j<nt;j++){
+  Table s=tables[j];MDB_dbi d;TRY(mdb_dbi_open(t,s.name,MDB_CREATE|s.flags,&d));
+  FILE*f=input(root,s.name);Row r,prior;int has=0;uint64_t count=0;
+  while(next(f,&r)){
+   unsigned fl=append?((s.flags&&has&&eq(prior.k,r.k))?MDB_APPENDDUP:MDB_APPEND):0;
+   TRY(mdb_put(t,d,&r.k,&r.v,fl));count++;
+   if(has)release(&prior);prior=r;has=1;
+  }
+  if(has)release(&prior);fclose(f);stats(t,d,s.name);
+  printf("{\"loaded\":\"%s\",\"count\":%llu}\n",s.name,(unsigned long long)count);
+ }
+ uint64_t pre=now_ns();TRY(mdb_txn_commit(t));uint64_t end=now_ns();
+ printf("{\"build_ns\":%llu,\"commit_ns\":%llu}\n",(unsigned long long)(end-start),(unsigned long long)(end-pre));
+}
+static void verify(MDB_env*e,const char*root,int patched){
+ MDB_txn*t;TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));
+ for(int j=0;j<nt;j++){
+  Table s=tables[j];MDB_dbi d;TRY(mdb_dbi_open(t,s.name,0,&d));
+  unsigned flags;TRY(mdb_dbi_flags(t,d,&flags));REQUIRE(flags==s.flags);
+  FILE*f=input(root,s.name);MDB_cursor*c;TRY(mdb_cursor_open(t,d,&c));MDB_val k,v;Row r;int rc;uint64_t count=0;
+  while(next(f,&r)){
+   if(patched&&count==0&&(!strcmp(s.name,"mono")||!strcmp(s.name,"headers")||!strcmp(s.name,"moves")||!strcmp(s.name,"annotations"))){
+    char name[64];snprintf(name,sizeof name,"patch-%s",s.name);FILE*pf=input(root,name);Row p;REQUIRE(next(pf,&p));REQUIRE(eq(p.k,r.k));release(&r);r=p;fclose(pf);
+   }
+   rc=mdb_cursor_get(c,&k,&v,count?MDB_NEXT:MDB_FIRST);TRY(rc);
+   REQUIRE(eq(k,r.k)&&eq(v,r.v));count++;release(&r);
+  }
+  REQUIRE(mdb_cursor_get(c,&k,&v,count?MDB_NEXT:MDB_FIRST)==MDB_NOTFOUND);
+  mdb_cursor_close(c);fclose(f);stats(t,d,s.name);
+ }
+ mdb_txn_abort(t);
+ printf("{\"verified\":true,\"patched\":%d}\n",patched);
+}
+static uint32_t be32(const unsigned char*b){return (uint32_t)b[0]<<24|(uint32_t)b[1]<<16|(uint32_t)b[2]<<8|b[3];}
+static uint64_t be64(const unsigned char*b){uint64_t n=0;for(int i=0;i<8;i++)n=n*256+b[i];return n;}
+static uint64_t var(const unsigned char*b,size_t n,size_t*i){uint64_t v=0;for(unsigned s=0;s<64;s+=7){REQUIRE(*i<n);unsigned x=b[(*i)++];v|=(uint64_t)(x&127)<<s;if(x<128)return v;}REQUIRE(0);return 0;}
+static void probes(MDB_env*e,const char*root){
+ Table s=tables[nt-2];MDB_txn*t;TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));MDB_dbi d;TRY(mdb_dbi_open(t,s.name,0,&d));
+ FILE*f=input(root,"probes");Row p;while(next(f,&p)){
+  REQUIRE(p.k.mv_size==40&&p.v.mv_size%16==0);unsigned char* expected=p.v.mv_data;
+  uint64_t timing[30];size_t count=p.v.mv_size/16;
+  for(int rep=0;rep<30;rep++){
+   MDB_val k=p.k,v;MDB_cursor*c=NULL;size_t got=0;uint64_t start=now_ns();
+   if(!strcmp(s.name,"list")){
+    TRY(mdb_get(t,d,&k,&v));size_t i=0;uint64_t id=0;
+    while(i<v.mv_size){id+=var(v.mv_data,v.mv_size,&i);uint64_t ply=var(v.mv_data,v.mv_size,&i),move=var(v.mv_data,v.mv_size,&i);
+     REQUIRE(got<count);unsigned char*b=expected+16*got;REQUIRE(id==be64(b)&&ply==be32(b+8)&&move==be32(b+12));got++;
+    }
+   }else{
+    TRY(mdb_cursor_open(t,d,&c));int rc;
+    if(s.flags){
+     rc=mdb_cursor_get(c,&k,&v,MDB_SET_KEY);
+     while(rc==0){REQUIRE(got<count&&v.mv_size==16&&!memcmp(v.mv_data,expected+16*got,16));got++;rc=mdb_cursor_get(c,&k,&v,MDB_NEXT_DUP);}
+    }else{
+     unsigned char key[56];memcpy(key,p.k.mv_data,40);memset(key+40,0,16);k.mv_data=key;k.mv_size=56;
+     rc=mdb_cursor_get(c,&k,&v,MDB_SET_RANGE);
+     while(rc==0&&k.mv_size==56&&!memcmp(k.mv_data,p.k.mv_data,40)){REQUIRE(got<count&&!memcmp((unsigned char*)k.mv_data+40,expected+16*got,16));got++;rc=mdb_cursor_get(c,&k,&v,MDB_NEXT);}
+    }
+    REQUIRE(rc==0||rc==MDB_NOTFOUND);mdb_cursor_close(c);
+   }
+   timing[rep]=now_ns()-start;REQUIRE(got==count);
+  }
+  printf("{\"probe_occurrences\":%zu,\"verified_samples_ns\":[",count);for(int r=0;r<30;r++)printf("%s%llu",r?",":"",(unsigned long long)timing[r]);puts("]}");
+  release(&p);
+ }fclose(f);mdb_txn_abort(t);
+}
+static void patch(MDB_env*e,const char*root,int repeat){
+ for(int i=0;i<repeat;i++){
+  uint64_t start=now_ns();MDB_txn*t;TRY(mdb_txn_begin(e,NULL,0,&t));int patched=(i%2==0);
+  for(int j=0;j<nt-2;j++){Table s=tables[j];MDB_dbi d;TRY(mdb_dbi_open(t,s.name,0,&d));char name[64];snprintf(name,sizeof name,"%s%s",patched?"patch-":"",s.name);
+   FILE*f=input(root,name);Row r;REQUIRE(next(f,&r));fclose(f);
+   MDB_val prior;TRY(mdb_get(t,d,&r.k,&prior));if(!eq(prior,r.v))TRY(mdb_put(t,d,&r.k,&r.v,0));release(&r);
+  }
+  uint64_t pre=now_ns();TRY(mdb_txn_commit(t));uint64_t end=now_ns();
+  printf("{\"patch_ns\":%llu,\"commit_ns\":%llu}\n",(unsigned long long)(end-start),(unsigned long long)(end-pre));
+ }
+}
+int main(int argc,char**argv){
+ REQUIRE(argc>=5);const char* mode=argv[1],*db=argv[2],*root=argv[3];choose(argv[4]);
+ int page=argc>5?atoi(argv[5]):0;
+ int creating=!strcmp(mode,"build");int ro=!strcmp(mode,"verify")||!strcmp(mode,"verify-patched")||!strcmp(mode,"compact");
+ MDB_env*e=open_env(db,ro,creating,page);
+ if(creating)build(e,root,argc>6?atoi(argv[6]):0);
+ else if(!strcmp(mode,"verify")||!strcmp(mode,"verify-patched")){verify(e,root,!strcmp(mode,"verify-patched"));probes(e,root);}
+ else if(!strcmp(mode,"patch"))patch(e,root,argc>6?atoi(argv[6]):1);
+ else if(!strcmp(mode,"compact")){REQUIRE(argc==7);TRY(mdb_env_copy2(e,argv[6],MDB_CP_COMPACT));}
+ else if(!strcmp(mode,"hold")){puts("READY");fflush(stdout);getchar();}
+ else REQUIRE(0);
+ MDB_envinfo info;TRY(mdb_env_info(e,&info));printf("{\"last_page\":%zu,\"last_txn\":%zu}\n",(size_t)info.me_last_pgno,(size_t)info.me_last_txnid);mdb_env_close(e);return 0;
+}

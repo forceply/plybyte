@@ -46,3 +46,7 @@ required-features = ["integration-lab"]
 [[bin]]
 name = "consolidation_trace"
 required-features = ["consolidation"]
+
+[[bin]]
+name = "lmdb_fixture"
+required-features = ["consolidation"]
