@@ -50,6 +50,8 @@ jobs:
             timeout 120 research/transactional-storage/target/release/lifecycle "$e" "$RUNNER_TEMP/lifecycle-$e"
             timeout 120 research/transactional-storage/target/release/recovery "$e" "$RUNNER_TEMP/recovery-$e"
             timeout 120 research/transactional-storage/target/release/native_snapshot "$e" "$RUNNER_TEMP/native-$e"
+            timeout 120 research/transactional-storage/target/release/index_check "$e" "$RUNNER_TEMP/index-$e"
+            timeout 120 research/transactional-storage/target/release/publication "$e" "$RUNNER_TEMP/publication-$e"
           done | tee results/lifecycle-recovery.txt
       - name: Isolated ENOSPC recovery
         if: matrix.games == 25000
@@ -87,6 +89,10 @@ jobs:
       - name: Real game storage benchmarks
         run: |
           /usr/bin/time -v -o results/resources.txt             research/transactional-storage/target/release/plybyte-transactional-experiments             "${{ matrix.games }}" sqlite-full,sqlite-optimized,redb,lmdb,duckdb             "$RUNNER_TEMP/bench-db" < "$RUNNER_TEMP/games.pgn" > results/bench.jsonl
+      - name: Indexed and maintenance benchmarks
+        if: matrix.games == 25000
+        run: |
+          P1_MAINTENANCE=1 /usr/bin/time -v -o results/indexed-resources.txt research/transactional-storage/target/release/plybyte-transactional-experiments 25000 sqlite-optimized+idx,redb+idx,lmdb+idx,duckdb+idx "$RUNNER_TEMP/indexed-db" < "$RUNNER_TEMP/games.pgn" > results/indexed.jsonl
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

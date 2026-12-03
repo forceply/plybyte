@@ -1,0 +1,4 @@
+sqlite-full index parity, rollback, edit/delete, reopen, duplicates: pass
+sqlite-optimized index parity, rollback, edit/delete, reopen, duplicates: pass
+redb index parity, rollback, edit/delete, reopen, duplicates: pass
+lmdb index parity, rollback, edit/delete, reopen, duplicates: pass

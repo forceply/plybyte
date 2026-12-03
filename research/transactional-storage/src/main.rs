@@ -60,10 +60,7 @@ fn tags_game(mut tags: BTreeMap<String, String>, text: &str, i: u64) -> R<Game> 
         mainline_plies: nodes.len().try_into()?,
     };
     let start = if header.tags.contains_key("FEN") {
-        Start::Fen {
-            fen,
-            chess960: board.is_chess960(),
-        }
+        Start::Board96(board.to_board96().map_err(|e| format!("{e:?}"))?.to_vec())
     } else {
         Start::Standard
     };
@@ -136,23 +133,45 @@ fn file_bytes(path: &Path) -> R<u64> {
         Ok(std::fs::metadata(path)?.len())
     }
 }
-fn query(db: &dyn Store, f: &Filter, offset: usize) -> R<(usize, Vec<GameId>)> {
+fn query(
+    db: &dyn Store,
+    f: &Filter,
+    offset: usize,
+    use_index: bool,
+) -> R<(usize, Vec<GameId>, String)> {
     let mut found = vec![];
-    db.scan(&mut |_, b| {
+    let mut visit = |_: GameId, b: &[u8]| -> R<()> {
         let h = storage::decode_header(b)?;
         if plybyte_conformance::filter(&h, f) {
             found.push((h.date.year, h.white_elo, h.id));
         }
         Ok(())
-    })?;
+    };
+    if use_index {
+        if let Some(ids) = storage::metadata_index::candidates(db, f)? {
+            for id in ids {
+                let b = db.get(id)?.ok_or("stale metadata index")?;
+                visit(id, &b)?;
+            }
+        } else {
+            db.scan(&mut visit)?;
+        }
+    } else {
+        db.scan(&mut visit)?;
+    }
     found.sort_unstable_by(|a, b| {
         b.0.cmp(&a.0)
             .then_with(|| b.1.cmp(&a.1))
             .then_with(|| a.2.cmp(&b.2))
     });
+    let mut digest = Sha256::new();
+    for row in &found {
+        digest.update(row.2 .0.to_be_bytes());
+    }
     Ok((
         found.len(),
         found.iter().skip(offset).take(50).map(|x| x.2).collect(),
+        format!("{:x}", digest.finalize()),
     ))
 }
 fn proc_io() -> Option<u64> {
@@ -161,14 +180,38 @@ fn proc_io() -> Option<u64> {
         .lines()
         .find_map(|s| s.strip_prefix("write_bytes: ")?.parse().ok())
 }
+fn cpu_ticks() -> Option<u64> {
+    let s = std::fs::read_to_string("/proc/self/stat").ok()?;
+    let fields: Vec<_> = s.rsplit_once(')')?.1.split_whitespace().collect();
+    // fields[0] is process state (field 3), utime/stime are 14/15.
+    let a: u64 = fields.get(11)?.parse().ok()?;
+    let b: u64 = fields.get(12)?.parse().ok()?;
+    Some(a + b)
+}
+fn memory_kib(field: &str) -> Option<u64> {
+    std::fs::read_to_string("/proc/self/status")
+        .ok()?
+        .lines()
+        .find_map(|s| {
+            s.strip_prefix(field)?
+                .split_whitespace()
+                .next()?
+                .parse()
+                .ok()
+        })
+}
 fn run(engine: &str, games: &[Change], root: &Path) -> R<Value> {
     let io_before = proc_io();
-    let path = root.join(engine);
+    let cpu_before = cpu_ticks();
+    let wall = Instant::now();
+    let engine_root = root.join(engine);
+    std::fs::create_dir(&engine_root)?;
+    let path = engine_root.join("db");
     let mut db = storage::open(engine, &path)?;
     let mut metrics = serde_json::Map::new();
     let mut samples = vec![];
     for chunk in games.chunks(500) {
-        samples.push(measure(|| db.apply(chunk, true))?);
+        samples.push(measure(|| db.import_fresh(chunk))?);
     }
     metrics.insert("batch_import_500".into(), stat(samples));
     let mut reads = vec![];
@@ -242,7 +285,27 @@ fn run(engine: &str, games: &[Change], root: &Path) -> R<Value> {
         mode,
         value: value.into(),
     };
+    let Change::Put(_, first) = &games[0] else {
+        unreachable!()
+    };
+    let first_header = storage::decode_header(first)?;
+    let exact_name = first_header.white.name.as_deref().unwrap_or("");
     let filters = [
+        (
+            "exact_player",
+            text(Field::EitherPlayer, TextMatch::Exact, exact_name),
+            0,
+        ),
+        (
+            "rare_prefix",
+            text(Field::EitherPlayer, TextMatch::Prefix, "zzz"),
+            0,
+        ),
+        (
+            "site_prefix",
+            text(Field::Site, TextMatch::Prefix, "https://lichess.org/"),
+            0,
+        ),
         ("broad", Filter::All, 10000),
         (
             "opponent",
@@ -282,11 +345,75 @@ fn run(engine: &str, games: &[Change], root: &Path) -> R<Value> {
         let mut ss = vec![];
         for _ in 0..5 {
             let t = Instant::now();
-            let result = query(db.as_ref(), &f, offset)?;
+            let result = query(db.as_ref(), &f, offset, false)?;
             ss.push(t.elapsed().as_nanos() as u64);
-            fingerprints.insert(name, json!({"count":result.0,"ids":result.1}));
+            fingerprints.insert(
+                name,
+                json!({"count":result.0,"ids":result.1,"ordered_ids_sha256":result.2}),
+            );
         }
         metrics.insert(format!("scan_query_{name}"), stat(ss));
+        if db.indexed() && storage::metadata_index::candidates(db.as_ref(), &f)?.is_some() {
+            let expected = query(db.as_ref(), &f, offset, false)?;
+            let mut is = vec![];
+            for _ in 0..5 {
+                let t = Instant::now();
+                let actual = query(db.as_ref(), &f, offset, true)?;
+                is.push(t.elapsed().as_nanos() as u64);
+                assert_eq!(actual, expected, "indexed query differs from scan: {name}");
+            }
+            metrics.insert(format!("indexed_query_{name}"), stat(is));
+        }
+    }
+    let mut dedup = vec![];
+    for i in 0..30 {
+        let Change::Put(id, b) = &games[(i * 7919) % games.len()] else {
+            unreachable!()
+        };
+        dedup.push(measure(|| {
+            let ids = storage::metadata_index::duplicates(db.as_ref(), b)?;
+            assert!(ids.contains(id));
+            Ok(())
+        })?);
+    }
+    metrics.insert("exact_duplicate_detection".into(), stat(dedup));
+    // Interleaved single-client trace: exactly 90/10 or 50/50 within
+    // timed operations. Restore the modified records only after the trace.
+    for (label, write_every) in [("90_10", 10), ("50_50", 2)] {
+        let mut reads = vec![];
+        let mut writes = vec![];
+        let mut modified = BTreeMap::new();
+        for i in 0..500 {
+            let k = (i * 7919) % games.len();
+            let c = &games[k];
+            let Change::Put(id, b) = c else {
+                unreachable!()
+            };
+            if i % write_every == 0 {
+                let mut game = storage::decode(b)?;
+                game.header.tags.insert("P1Mixed".into(), i.to_string());
+                let bytes = storage::encode(&game)?;
+                let edited = Change::Put(*id, bytes.clone());
+                writes.push(measure(|| db.apply(&[edited], true))?);
+                modified.insert(k, bytes);
+            } else {
+                let expected = modified.get(&k).unwrap_or(b);
+                reads.push(measure(|| {
+                    assert_eq!(db.get(*id)?.as_ref(), Some(expected));
+                    Ok(())
+                })?);
+            }
+        }
+        for (&k, expected) in &modified {
+            let Change::Put(id, _) = &games[k] else {
+                unreachable!()
+            };
+            assert_eq!(db.get(*id)?.as_ref(), Some(expected));
+        }
+        let restore: Vec<_> = modified.keys().map(|&k| games[k].clone()).collect();
+        db.apply(&restore, true)?;
+        metrics.insert(format!("mixed_{label}_read"), stat(reads));
+        metrics.insert(format!("mixed_{label}_write"), stat(writes));
     }
     let mut digest = Sha256::new();
     let mut count = 0;
@@ -297,17 +424,27 @@ fn run(engine: &str, games: &[Change], root: &Path) -> R<Value> {
         Ok(())
     })?;
     assert_eq!(count, games.len());
-    let live_bytes = file_bytes(root)?;
+    let live_bytes = file_bytes(&engine_root)?;
     drop(db);
-    let closed_bytes = file_bytes(root)?;
+    let closed_bytes = file_bytes(&engine_root)?;
     let db = storage::open(engine, &path)?;
     let Change::Put(id, bytes) = &games[0] else {
         unreachable!()
     };
     assert_eq!(db.get(*id)?.as_ref(), Some(bytes));
     drop(db);
+    let maintenance = if std::env::var_os("P1_MAINTENANCE").is_some() {
+        Some(storage::maintenance::benchmark(
+            engine,
+            &path,
+            games,
+            &engine_root,
+        )?)
+    } else {
+        None
+    };
     Ok(
-        json!({"engine":engine,"codec":"PBX2","games":count,"durability":if engine=="sqlite-normal"{"WAL NORMAL; excluded from durable comparisons"}else{"requested durable native commits; power-loss equivalence unverified"},"live_bytes":live_bytes,"closed_bytes":closed_bytes,"process_write_bytes":io_before.zip(proc_io()).map(|(a,b)|b.saturating_sub(a)),"fingerprints":fingerprints,"digest":format!("{:x}",digest.finalize()),"metrics":metrics}),
+        json!({"engine":engine,"codec":"PBX2","indexed":engine.ends_with("+idx"),"games":count,"durability":if engine.starts_with("sqlite-normal"){"WAL NORMAL; excluded from durable comparisons"}else{"requested durable native commits; power-loss equivalence unverified"},"live_bytes":live_bytes,"closed_bytes":closed_bytes,"process_write_bytes":io_before.zip(proc_io()).map(|(a,b)|b.saturating_sub(a)),"cpu_ticks":cpu_before.zip(cpu_ticks()).map(|(a,b)|b.saturating_sub(a)),"wall_ns":wall.elapsed().as_nanos() as u64,"process_rss_kib":memory_kib("VmRSS:"),"process_cumulative_peak_rss_kib":memory_kib("VmHWM:"),"fingerprints":fingerprints,"digest":format!("{:x}",digest.finalize()),"maintenance":maintenance,"metrics":metrics}),
     )
 }
 fn main() -> R<()> {
@@ -321,6 +458,23 @@ fn main() -> R<()> {
     std::fs::create_dir(root)?; // fail if existing; never overwrite user data
     let t = Instant::now();
     let games = read_games(n)?;
+    if let Some(path) = std::env::var_os("P1_EXPORT") {
+        use std::io::Write;
+        let mut out = std::io::BufWriter::new(
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(path)?,
+        );
+        for change in &games {
+            let Change::Put(_, b) = change else {
+                unreachable!()
+            };
+            serde_json::to_writer(&mut out, &storage::decode(b)?)?;
+            out.write_all(b"\n")?;
+        }
+        out.flush()?;
+    }
     eprintln!("loaded {n} mainlines in {:?}", t.elapsed());
     let mut reference = None;
     for e in engines.split(',') {

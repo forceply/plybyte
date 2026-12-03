@@ -1,0 +1,20 @@
+sqlite-full shared lifecycle + reopen: pass
+sqlite-full before: pass
+sqlite-full after: pass
+sqlite-full native reader generation isolation: pass
+sqlite-optimized shared lifecycle + reopen: pass
+sqlite-optimized before: pass
+sqlite-optimized after: pass
+sqlite-optimized native reader generation isolation: pass
+redb shared lifecycle + reopen: pass
+redb before: pass
+redb after: pass
+redb native reader generation isolation: pass
+lmdb shared lifecycle + reopen: pass
+lmdb before: pass
+lmdb after: pass
+lmdb native reader generation isolation: pass
+duckdb shared lifecycle + reopen: pass
+duckdb before: pass
+duckdb after: pass
+duckdb native reader generation isolation: pass
