@@ -1,26 +1,119 @@
 #!/usr/bin/env python3
-"""Pair release executables emitting samples_ns and canonical JSON result."""
-import argparse, hashlib, json, os, pathlib, platform, statistics, subprocess
-p=argparse.ArgumentParser()
-p.add_argument("--baseline",required=True);p.add_argument("--candidate",required=True)
-p.add_argument("--corpus-sha256",required=True);p.add_argument("--workload",required=True)
-p.add_argument("--output",required=True);p.add_argument("--runs",type=int,default=5)
-a=p.parse_args()
-if a.runs<5: raise SystemExit("at least five paired runs")
-records=[]
-digests=set()
-revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
-env={"os":platform.platform(),"arch":platform.machine(),"cpu":platform.processor() or platform.machine(),"threads":1,"cache_state":"warm"}
-for i in range(a.runs):
-    pair=[("baseline",a.baseline),("candidate",a.candidate)]
-    if i%2:pair.reverse()
-    for name,exe in pair:
-        r=json.loads(subprocess.check_output([exe],text=True,timeout=300))
-        samples=r["samples_ns"]
-        if len(samples)<30 or any(type(x) is not int or x<0 for x in samples):raise ValueError("invalid samples")
-        digest=hashlib.sha256(json.dumps(r["result"],sort_keys=True,separators=(",",":")).encode()).hexdigest()
-        digests.add(digest)
-        s=sorted(samples)
-        records.append({"schema_version":1,"contract_version":1,"revision":revision,"backend":name,"workload":a.workload,"corpus_sha256":a.corpus_sha256,"profile":"release","environment":env,"samples_ns":samples,"result_digest":digest,"status":"ok","pair":i,"executable_sha256":hashlib.sha256(pathlib.Path(exe).read_bytes()).hexdigest(),"median_ns":statistics.median(s),"p95_ns":s[(95*len(s)+99)//100-1],"p99_ns":s[(99*len(s)+99)//100-1] if len(s)>=100 else None})
-if len(digests)!=1:raise SystemExit("semantic mismatch; comparison rejected")
-pathlib.Path(a.output).write_text(json.dumps(records,indent=2)+"\n")
+"""Release-mode paired benchmark runner with retained failure evidence."""
+import argparse
+import hashlib
+import json
+import math
+import os
+import pathlib
+import platform
+import re
+import statistics
+import subprocess
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+
+def percentile(s, p):
+    return sorted(s)[(p * len(s) + 99) // 100 - 1]
+
+def cpu_name():
+    if pathlib.Path("/proc/cpuinfo").exists():
+        for line in pathlib.Path("/proc/cpuinfo").read_text().splitlines():
+            if line.startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    return platform.processor() or platform.machine()
+
+def measure(exe, args, timeout):
+    try:
+        proc = subprocess.run([exe, *args], text=True, capture_output=True, timeout=timeout)
+        if proc.returncode:
+            return {"status": "failed", "samples_ns": [], "result_digest": None,
+                    "notes": f"exit {proc.returncode}: {proc.stderr[-2000:]}"}
+        r = json.loads(proc.stdout)
+        if r.get("status") == "unsupported":
+            return {"status": "unsupported", "samples_ns": [], "result_digest": None,
+                    "notes": str(r.get("reason", "unspecified"))}
+        if r.get("status", "ok") != "ok":
+            raise ValueError("candidate reported failure")
+        samples = r["samples_ns"]
+        if len(samples) < 30 or any(type(x) is not int or x < 0 for x in samples):
+            raise ValueError("at least 30 nonnegative integer nanosecond samples required")
+        record = {"status": "ok", "samples_ns": samples, "result_digest": digest(r["result"]),
+                  "median_ns": statistics.median(samples), "p95_ns": percentile(samples, 95),
+                  "p99_ns": percentile(samples, 99) if len(samples) >= 100 else None,
+                  "resources": r.get("resources", {})}
+        if "items_per_second" in r:
+            throughput = r["items_per_second"]
+            if type(throughput) not in (int, float) or not math.isfinite(throughput) or throughput <= 0:
+                raise ValueError("invalid throughput")
+            record["items_per_second"] = throughput
+        return record
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired) as e:
+        return {"status": "failed", "samples_ns": [], "result_digest": None, "notes": str(e)}
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--baseline", required=True)
+    p.add_argument("--candidate", required=True)
+    p.add_argument("--baseline-arg", action="append", default=[])
+    p.add_argument("--candidate-arg", action="append", default=[])
+    p.add_argument("--baseline-revision")
+    p.add_argument("--candidate-revision")
+    p.add_argument("--corpus-sha256", required=True)
+    p.add_argument("--workload", required=True)
+    p.add_argument("--output", required=True)
+    p.add_argument("--runs", type=int, default=5)
+    p.add_argument("--threads", type=int, default=1)
+    p.add_argument("--cache-state", choices=["warm", "process-cold", "os-cold-verified"], default="warm")
+    p.add_argument("--timeout", type=int, default=300)
+    a = p.parse_args()
+    if a.runs < 5 or a.threads < 1 or not re.fullmatch("[0-9a-f]{64}", a.corpus_sha256):
+        p.error("need five pairs, positive threads and a SHA-256 corpus identity")
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    env = {"os": platform.platform(), "arch": platform.machine(), "cpu": cpu_name(),
+           "threads": a.threads, "cache_state": a.cache_state, "logical_cpus": os.cpu_count()}
+    records = []
+    configs = [("baseline", a.baseline, a.baseline_arg, a.baseline_revision or revision),
+               ("candidate", a.candidate, a.candidate_arg, a.candidate_revision or revision)]
+    for i in range(a.runs):
+        for name, exe, args, rev in (configs if i % 2 == 0 else reversed(configs)):
+            exe_path = pathlib.Path(exe)
+            exe_hash = hashlib.sha256(exe_path.read_bytes()).hexdigest() if exe_path.is_file() else None
+            records.append({"schema_version": 1, "contract_version": 1, "revision": rev,
+                            "harness_revision": revision, "backend": name, "workload": a.workload,
+                            "corpus_sha256": a.corpus_sha256, "profile": "release", "environment": env,
+                            "pair": i, "executable_sha256": exe_hash, "command": [exe, *args],
+                            **measure(exe, args, a.timeout)})
+    digests = {r["result_digest"] for r in records if r["status"] == "ok"}
+    mismatch = len(digests) > 1
+    if mismatch:
+        for r in records:
+            if r["status"] == "ok":
+                r["status"] = "failed"
+                r["notes"] = "semantic mismatch; comparison rejected"
+    comparable = all(r["status"] == "ok" for r in records)
+    summary = {"comparable": comparable, "semantic_mismatch": mismatch, "pairs": a.runs,
+               "status_counts": {s: sum(r["status"] == s for r in records) for s in ("ok", "failed", "unsupported")},
+               "ratios": {}}
+    if comparable:
+        for metric in ("median_ns", "p95_ns", "p99_ns", "items_per_second"):
+            values = []
+            for i in range(a.runs):
+                base = next(r for r in records if r["pair"] == i and r["backend"] == "baseline").get(metric)
+                head = next(r for r in records if r["pair"] == i and r["backend"] == "candidate").get(metric)
+                if base and head:
+                    values.append(head / base if metric == "items_per_second" else base / head)
+            if values:
+                summary["ratios"][metric] = {"baseline_vs_candidate_speedup": values,
+                    "median": statistics.median(values), "min": min(values), "max": max(values),
+                    "stdev": statistics.stdev(values) if len(values) > 1 else None}
+    output = pathlib.Path(a.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(records, indent=2, allow_nan=False) + "\n")
+    output.with_suffix(".summary.json").write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
+    if mismatch or summary["status_counts"]["failed"]:
+        raise SystemExit("comparison failed; evidence retained")
+
+if __name__ == "__main__":
+    main()

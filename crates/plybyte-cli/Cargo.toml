@@ -11,3 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 plybyte.workspace = true
+
+[features]
+default = []
+cbvault = ["plybyte/cbvault"]

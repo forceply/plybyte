@@ -16,11 +16,19 @@ jobs:
   paired:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.tier) || github.event_name == 'schedule' && '["standard","rich","extreme"]' || '["smoke"]') }}
+    env:
+      TIER: ${{ matrix.tier }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Benchmark harness tests
+        run: python3 -m unittest discover -s scripts/tests
       - name: Preflight
         run: df -h "$RUNNER_TEMP"
       - name: Validate harness with original synthetic oracle self-comparison
@@ -30,26 +38,25 @@ jobs:
           python3 scripts/paired-bench.py --baseline target/release/examples/oracle_bench --candidate target/release/examples/oracle_bench --workload harness-self-check --corpus-sha256 "$(sha256sum crates/plybyte-conformance/src/lib.rs | cut -d' ' -f1)" --output results/self-check.json
           { rustc +1.88.0 -vV; uname -a; lscpu; git rev-parse HEAD; sha256sum Cargo.lock; } > results/environment.txt
       - name: Verify upstream native corpus (fixture gate, not timed)
-        env:
-          TIER: ${{ inputs.tier || (github.event_name == 'schedule' && 'standard' || 'smoke') }}
         run: |
           python3 scripts/verify-corpus.py "$TIER" "$RUNNER_TEMP/plybyte-corpus"
           cp "$RUNNER_TEMP/plybyte-corpus/verified.json" results/member-hashes.json
       - name: Validate direct native mainline projection (smoke only)
-        if: inputs.tier == '' || inputs.tier == 'smoke'
-        env:
-          TIER: ${{ inputs.tier || (github.event_name == 'schedule' && 'standard' || 'smoke') }}
+        if: matrix.tier == 'smoke'
         run: |
           if [ "$TIER" = smoke ]; then
             cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example native_check
             python3 scripts/check-native-mainlines.py target/release/examples/native_check "$TIER" "$RUNNER_TEMP/plybyte-corpus/native" results/native-mainlines.json
           fi
+      - name: Verify original special-position fixtures
+        if: matrix.tier == 'smoke'
+        run: python3 scripts/verify-special.py "$RUNNER_TEMP/plybyte-special" > results/special-hashes.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: benchmark-lab-${{ github.run_id }}
+          name: benchmark-lab-${{ github.run_id }}-${{ matrix.tier }}
           path: results/
           retention-days: 14
       - name: Clean scratch
         if: always()
-        run: rm -rf "$RUNNER_TEMP/plybyte-corpus"
+        run: rm -rf "$RUNNER_TEMP/plybyte-corpus" "$RUNNER_TEMP/plybyte-special"
