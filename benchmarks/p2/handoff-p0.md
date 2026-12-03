@@ -33,8 +33,11 @@ Rich split random game 4.68x faster, complex ID-first page essentially
 identical to native SQLite, combined footprint 1.326x. A lean variant
 removes redundant header payload and unused duplicate index, retaining
 the same typed SQL predicates and independently verifying all metadata
-fields. Its CI is pending. P0 owns co-located persisted position indexes
-and mixed-profile final selection.
+fields. Lean CI passed both tiers, rich footprint 0.940x typed SQLite,
+random retrieval 4.56x, combined metadata 2.00x, near-parity selective
+complex query; startup slower by 32%. Direct bulk construction removes
+the temporary redundant surrogate build; its CI is pending. P0 owns
+co-located persisted position indexes and mixed-profile final selection.
 P0's independent persistent index studies are authoritative for that
 axis; do not sum isolated best ratios or rank incomplete workload arms.
 

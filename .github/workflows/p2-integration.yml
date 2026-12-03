@@ -126,7 +126,7 @@ jobs:
             rm -rf "$RUNNER_TEMP/p1-$engine"
           done
           # Actual post-import compacted footprint/queries, separately labeled.
-          for engine in sqlite-native lmdb lmdb+idx lmdb+sqlite-meta lmdb+sqlite-lean; do
+          for engine in sqlite-native lmdb lmdb+idx lmdb+sqlite-meta lmdb+sqlite-lean lmdb+sqlite-direct; do
             if /usr/bin/time -v -o "results/$engine-compact-resources.txt" "$bin/p1_read" "$RUNNER_TEMP/p2-packed" "$RUNNER_TEMP/p1-$engine-compact" "$engine" --compact > "results/$engine-compact.json" 2> "results/$engine-compact.stderr"; then
               echo "$engine compacted passed"
             else

@@ -17,4 +17,5 @@
 - [ ] Scid/AIX/BBRB direct qualification remains open.
 - [x] Optional compressed-annotation layout and rich benchmark (100K passed; 89.4% reduction).
 - [x] Qualify split LMDB payload + typed SQLite metadata projection (25K/100K passed, rich footprint 1.326x typed SQLite).
-- [ ] Qualify lean typed metadata-only projection (implemented; pending CI).
+- [x] Qualify lean typed metadata-only projection (25K/100K passed, 0.94x typed SQLite game+metadata bytes).
+- [ ] Direct bulk construction of lean projection (implemented; CI pending).

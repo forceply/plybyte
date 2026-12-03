@@ -313,3 +313,36 @@ maintenance cost. Initial scratch build still includes surrogates,
 so peak space is not yet optimal. CI pending. P0's consolidation
 branch separately owns co-located persistent indexes and
 full mixed-profile comparisons.
+
+## Lean split passes isolated storage footprint gate
+
+Run 47215599801 passed both smoke and rich. Independent projection digest
+rich 32c932fb843b52a074e77e820c2fda6b5d49052a6295f30642bab7a0651b2d8d.
+Same-runner compacted typed SQLite vs lean split rich bytes
+67,567,616 vs 63,483,904 (0.940x); sidecar alone 26,406,912.
+Smoke 17,268,736 vs 16,285,696 (0.943x). Rich medians typed
+SQLite/lean split: game 3.56/0.78 us, batch100 193.54/114.29 us,
+combined ID-first 22.25/11.13 ms, complex 35.88/38.57 us,
+player 367.62/333.32 us, all ID-first 7.58/9.03 ms,
+not-unicode 65.65/53.70 ms, process-cold open-first-header
+644.35/850.97 us. Lean compaction+verification 2.18s,
+retained scratch 100,655,104 bytes, NOT measured peak.
+The 1.25x footprint threshold is passed for game+metadata only,
+not including P3 persistent index. Startup still regresses and
+broad filtering is workload-dependent. Do not claim full 1.5x
+weighted gate. P0 consolidation owns the combined index choice.
+
+Direct lean bulk construction now avoids the redundant intermediate
+surrogate game payload and duplicate index entirely; it bulk inserts
+only normalized typed metadata and creates identical query indexes
+after import. P1 native read-only SQL predicate code is unchanged.
+Pinned schema compatibility and all retained-field digest validation,
+integrity check, exact candidate sets and full timed result digests
+are mandatory. Final projection is query-only; duplicate lookup
+unsupported. The fresh-build experiment has no two-store atomic
+publisher; this remains a design/production integration task.
+CI is pending, so no construction improvement is claimed yet.
+
+Refreshed 3.41M metadata screen (47215657454) was queued at inspection;
+do not use its future results or generalize the older non-sargable
+SQLite prefix result. Prior full scale results remain archived.

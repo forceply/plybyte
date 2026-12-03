@@ -130,6 +130,74 @@ fn expected_projection_digest(source: &Sealed) -> R<(u64, String)> {
         .map_err(|e| error.unwrap_or_else(|| e.to_string()))?;
     Ok((n, format!("{:x}", h.finalize())))
 }
+// Create the exact schema needed by P1's read-only typed SQL query
+// implementation. Do not duplicate game bytes or build irrelevant indexes.
+// Schema is explicitly pinned to the P1 revision in prepare.py.
+fn direct_projection(path: &Path) -> R<rusqlite::Connection> {
+    let conn = rusqlite::Connection::open(path)?;
+    conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA cache_size=-32768;
+        CREATE TABLE games(id BLOB PRIMARY KEY,payload BLOB NOT NULL DEFAULT X'',is_game INTEGER NOT NULL DEFAULT 1,
+        white BLOB,black BLOB,event BLOB,site BLOB,eco BLOB,year INTEGER,welo INTEGER,belo INTEGER,result INTEGER,duplicate BLOB) WITHOUT ROWID;")?;
+    Ok(conn)
+}
+fn project_batch(conn: &mut rusqlite::Connection, headers: &[Header]) -> R<()> {
+    let tx = conn.transaction()?;
+    {
+        let mut stmt=tx.prepare_cached("INSERT INTO games(id,white,black,event,site,eco,year,welo,belo,result) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)")?;
+        let norm = |v: Option<&str>| v.map(|s| s.to_lowercase().into_bytes());
+        for v in headers {
+            let result = match v.result {
+                GameResult::WhiteWin => 0i64,
+                GameResult::BlackWin => 1,
+                GameResult::Draw => 2,
+                GameResult::Unfinished => 3,
+                GameResult::Unknown => 4,
+            };
+            stmt.execute(rusqlite::params![
+                v.id.0.to_be_bytes().as_slice(),
+                norm(v.white.name.as_deref()),
+                norm(v.black.name.as_deref()),
+                norm(v.event.name.as_deref()),
+                norm(v.site.name.as_deref()),
+                norm(v.eco.as_deref()),
+                v.date.year,
+                v.white_elo,
+                v.black_elo,
+                result
+            ])?;
+        }
+    }
+    tx.commit()?;
+    Ok(())
+}
+fn finish_projection(conn: &rusqlite::Connection) -> R<()> {
+    // Same partial indexes as P1 except the deliberately unsupported duplicate index.
+    // Build after bulk import instead of maintaining every index on every row.
+    conn.execute_batch(
+        "CREATE INDEX g_white ON games(white) WHERE is_game=1;
+        CREATE INDEX g_black ON games(black) WHERE is_game=1;
+        CREATE INDEX g_event ON games(event) WHERE is_game=1;
+        CREATE INDEX g_site ON games(site) WHERE is_game=1;
+        CREATE INDEX g_eco ON games(eco) WHERE is_game=1;
+        CREATE INDEX g_year_elo ON games(year DESC,welo DESC,id) WHERE is_game=1;
+        CREATE INDEX g_welo ON games(welo) WHERE is_game=1;
+        CREATE INDEX g_belo ON games(belo) WHERE is_game=1;
+        CREATE INDEX g_result ON games(result) WHERE is_game=1;
+        ANALYZE; PRAGMA wal_checkpoint(TRUNCATE);",
+    )?;
+    Ok(())
+}
+fn verify_direct_projection(path: &Path, source: &Sealed) -> R<String> {
+    let conn =
+        rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let expected = expected_projection_digest(source)?;
+    assert_eq!(projection_digest(&conn)?, expected);
+    let integrity: String = conn.query_row("PRAGMA integrity_check", [], |r| r.get(0))?;
+    assert_eq!(integrity, "ok");
+    let bad:i64=conn.query_row("SELECT count(*) FROM games WHERE length(payload)!=0 OR duplicate IS NOT NULL OR is_game!=1",[],|r|r.get(0))?;
+    assert_eq!(bad, 0);
+    Ok(expected.1)
+}
 fn strip_projection(path: &Path, source: &Sealed) -> R<(u64, String)> {
     let (m, native) = p1::open_readonly("sqlite-native", path)?;
     assert!(native);
@@ -163,7 +231,10 @@ fn main() -> R<()> {
         let h = if a[2] == "packed" {
             Sealed::open_with(path, ReadStrategy::Buffered)?.header(GameId(1))?
         } else {
-            let split = matches!(a[2].as_str(), "lmdb+sqlite-meta" | "lmdb+sqlite-lean");
+            let split = matches!(
+                a[2].as_str(),
+                "lmdb+sqlite-meta" | "lmdb+sqlite-lean" | "lmdb+sqlite-direct"
+            );
             let (r, _) = p1::open_readonly(if split { "lmdb" } else { &a[2] }, path)?;
             let _meta = if split {
                 Some(
@@ -190,7 +261,8 @@ fn main() -> R<()> {
     let root = Path::new(&a[1]);
     let scratch = Path::new(&a[2]);
     let label = &a[3];
-    let lean = label == "lmdb+sqlite-lean";
+    let direct = label == "lmdb+sqlite-direct";
+    let lean = direct || label == "lmdb+sqlite-lean";
     let split = lean || label == "lmdb+sqlite-meta";
     let engine = if split { "lmdb" } else { label.as_str() };
     let compact = a.get(4).is_some_and(|x| x == "--compact");
@@ -201,7 +273,13 @@ fn main() -> R<()> {
     let c = Cancel::default();
     let mut w = p1::open(engine, &path)?;
     let meta_path = scratch.join("metadata.sqlite");
-    let mut meta = if split {
+    let mut direct_conn = if direct {
+        Some(direct_projection(&meta_path)?)
+    } else {
+        None
+    };
+    let mut headers = Vec::with_capacity(1000);
+    let mut meta = if split && !direct {
         Some(p1::open("sqlite-native", &meta_path)?)
     } else {
         None
@@ -216,6 +294,9 @@ fn main() -> R<()> {
             let res = (|| -> R<()> {
                 hash(&mut source_digest, &g)?;
                 changes.push(p1::put(&g)?);
+                if direct {
+                    headers.push(g.header.clone());
+                }
                 if meta.is_some() {
                     // Internal projection only. The P1 SQL adapter expects PBX2
                     // values, so store a header with a zero-length body. Never
@@ -235,6 +316,10 @@ fn main() -> R<()> {
                 if changes.len() == 1000 {
                     w.import_fresh(&changes)?;
                     changes.clear();
+                    if let Some(m) = &mut direct_conn {
+                        project_batch(m, &headers)?;
+                        headers.clear();
+                    }
                     if let Some(m) = &mut meta {
                         m.import_fresh(&projections)?;
                         projections.clear();
@@ -257,13 +342,22 @@ fn main() -> R<()> {
             m.import_fresh(&projections)?;
         }
     }
+    if let Some(m) = &mut direct_conn {
+        if !headers.is_empty() {
+            project_batch(m, &headers)?;
+        }
+    }
     let import_ns = t.elapsed().as_nanos() as u64;
     let t = Instant::now();
     w.finish_import()?;
     if let Some(m) = &mut meta {
         m.finish_import()?;
     }
+    if let Some(m) = &direct_conn {
+        finish_projection(m)?;
+    }
     let finish_import_ns = t.elapsed().as_nanos() as u64;
+    drop(direct_conn);
     drop(w);
     drop(meta);
     let original_closed_bytes = size(scratch)?;
@@ -282,7 +376,12 @@ fn main() -> R<()> {
             return Err("compaction unsupported".into());
         };
         drop(w);
-        if lean {
+        if direct {
+            let m = rusqlite::Connection::open(&meta_path)?;
+            m.execute_batch("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")?;
+            drop(m);
+            lean_digest = Some(verify_direct_projection(&meta_path, &source)?);
+        } else if lean {
             lean_digest = Some(strip_projection(&meta_path, &source)?.1);
         } else if split {
             let mut m = p1::open("sqlite-native", &meta_path)?;
@@ -605,7 +704,7 @@ fn main() -> R<()> {
     assert_eq!(a, b);
     println!(
         "{}",
-        serde_json::json!({"games":source.count(),"engine":label,"payload_engine":engine,"metadata_projection":if lean{Some("typed SQLite projection, redundant PBX2 payload and duplicate index removed")}else if split{Some("typed SQLite header-only surrogate")}else{None},"projection_digest":lean_digest,"read_mode":if native_readonly{"P1 native read-only open"}else{"guarded read transactions; native read-only unavailable"},"scope":"paired release; buffered packed control; P1 native defaults, typed SQL or secondary-key metadata; native batched read; warm queries, process-cold open+first header+handle close separately","indexed":split||engine.ends_with("+idx")||engine=="sqlite-native","compact":compact,"precompact_closed_bytes":original_closed_bytes,"compact_ns":compact_ns,"finish_import_ns":finish_import_ns,"metadata_projection_bytes":if split{Some(size(&meta_path)?)}else{None},"scratch_retained_bytes":size(scratch)?,"startup_packed":cold[0],"startup_p1":cold[1],"result_digest":a,"packed_bytes":size(root)?,"engine_closed_bytes":closed_bytes,"p1_import_ns":import_ns,"packed":results[0],"p1":results[1]})
+        serde_json::json!({"games":source.count(),"engine":label,"payload_engine":engine,"metadata_projection":if direct{Some("direct typed SQLite projection, bulk-built indexes, no surrogate payload")}else if lean{Some("typed SQLite projection, redundant PBX2 payload and duplicate index removed")}else if split{Some("typed SQLite header-only surrogate")}else{None},"projection_digest":lean_digest,"read_mode":if native_readonly{"P1 native read-only open"}else{"guarded read transactions; native read-only unavailable"},"scope":"paired release; buffered packed control; P1 native defaults, typed SQL or secondary-key metadata; native batched read; warm queries, process-cold open+first header+handle close separately","indexed":split||engine.ends_with("+idx")||engine=="sqlite-native","compact":compact,"precompact_closed_bytes":original_closed_bytes,"compact_ns":compact_ns,"finish_import_ns":finish_import_ns,"metadata_projection_bytes":if split{Some(size(&meta_path)?)}else{None},"scratch_retained_bytes":size(scratch)?,"startup_packed":cold[0],"startup_p1":cold[1],"result_digest":a,"packed_bytes":size(root)?,"engine_closed_bytes":closed_bytes,"p1_import_ns":import_ns,"packed":results[0],"p1":results[1]})
     );
     Ok(())
 }

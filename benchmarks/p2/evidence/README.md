@@ -179,3 +179,8 @@ on identical sealed storage. New CI still required.
   arms, resources, environment and source identity. All native
   timed digests matched. 47213596206 correctness and 47213595994
   immutable screens passed. Lean split projection follow-up pending.
+
+- 47215599801 lean metadata qualification passed smoke/rich;
+  lean-smoke/ and lean-rich/ retain comparative native arms.
+  Isolated game + metadata footprint now smaller than typed SQLite.
+  47215601242 correctness passed. Scale rerun 47215657454 queued.
