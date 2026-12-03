@@ -3,6 +3,8 @@ use heed::{types::Bytes, Database as HDb, EnvFlags, EnvOpenOptions};
 use plybyte_core::*;
 use plybyte_index_lab::{disk::*, BuildLimits, Source};
 use redb::Database;
+#[cfg(test)]
+use redb::TableDefinition;
 use std::{
     collections::BTreeMap,
     fs,

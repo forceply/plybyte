@@ -1,0 +1,24 @@
+sqlite-optimized shared lifecycle + reopen: pass
+sqlite-optimized before: pass
+sqlite-optimized after: pass
+sqlite-optimized native reader generation isolation: pass
+sqlite-optimized index parity, rollback, edit/delete, reopen, duplicates: pass
+sqlite-optimized interrupted offline publication and retry: pass
+redb shared lifecycle + reopen: pass
+redb before: pass
+redb after: pass
+redb native reader generation isolation: pass
+redb index parity, rollback, edit/delete, reopen, duplicates: pass
+redb interrupted offline publication and retry: pass
+lmdb shared lifecycle + reopen: pass
+lmdb before: pass
+lmdb after: pass
+lmdb native reader generation isolation: pass
+lmdb index parity, rollback, edit/delete, reopen, duplicates: pass
+lmdb interrupted offline publication and retry: pass
+duckdb shared lifecycle + reopen: pass
+duckdb before: pass
+duckdb after: pass
+duckdb native reader generation isolation: pass
+duckdb index parity, rollback, edit/delete, reopen, duplicates: pass
+duckdb interrupted offline publication and retry: pass

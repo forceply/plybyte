@@ -1,0 +1,8 @@
+Error: SqliteFailure(Error { code: DiskFull, extended_code: 13 }, Some("database or disk is full"))
+sqlite-optimized ENOSPC recovery: pass
+Error: Io(Os { code: 28, kind: StorageFull, message: "No space left on device" })
+redb ENOSPC recovery: pass
+Error: Io(Os { code: 5, kind: Uncategorized, message: "Input/output error" })
+lmdb ENOSPC recovery: pass
+Error: DuckDBFailure(Error { code: Unknown, extended_code: 1 }, Some("TransactionContext Error: Failed to commit: Could not write file \"/home/runner/work/_temp/plybyte-recovery/volume/db.wal\": No space left on device"))
+duckdb ENOSPC recovery: pass

@@ -1,0 +1,17 @@
+annotated-types==0.8.0
+lance-namespace==0.13.0
+lance-namespace-urllib3-client==0.13.0
+protobuf==6.33.6
+pyarrow==26.0.1
+pydantic==2.14.4
+pydantic_core==2.50.5
+pylance==15.0.0
+python-dateutil==4.0.0
+substrait==0.28.0
+substrait-extensions==0.79.0
+substrait-protobuf==0.79.0
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+tzdata==2026.6
+urllib3==2.8.0
+vortex-data==0.95.0

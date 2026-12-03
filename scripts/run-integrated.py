@@ -41,13 +41,15 @@ def main():
         if metric=="deep-page" and case.get("deep_offset") is None:raise ValueError("deep page unavailable")
         threads=pair.get("threads",1)
         cache_state=pair.get("cache_state","warm")
+        timeout=pair.get("timeout_seconds",300)
+        if type(timeout) is not int or not 1<=timeout<=900:raise ValueError("invalid candidate timeout")
         if type(threads) is not int or threads<1:raise ValueError("invalid worker count")
         output=a.output/(label+".json")
         context={"corpus":str(a.corpus.resolve()),"plan":str(a.plan.resolve()),"case":case["id"],"metric":metric,
                  "corpus_sha256":corpus_sha,"plan_sha256":plan_sha,"threads":threads,"cache_state":cache_state,"scratch":str((a.output/(label+"-scratch")).resolve())}
         command=[sys.executable,str(pathlib.Path(__file__).with_name("paired-bench.py")),"--corpus-sha256",corpus_sha,
                  "--workload",case["id"]+":"+metric,"--output",str(output),"--expected-digest",case["expected_result_sha256"],
-                 "--plan-sha256",plan_sha,"--case-id",case["id"],"--metric",metric,"--expected-timed-digest",case["timed_result_sha256"][metric],"--threads",str(threads),"--cache-state",cache_state]
+                 "--plan-sha256",plan_sha,"--case-id",case["id"],"--metric",metric,"--expected-timed-digest",case["timed_result_sha256"][metric],"--threads",str(threads),"--cache-state",cache_state,"--timeout",str(timeout)]
         for role,engine in (("baseline",left),("candidate",right)):
             revision=engine["revision"]
             if not re.fullmatch(r"[0-9a-f]{40}",revision):raise ValueError("full executable revision required")

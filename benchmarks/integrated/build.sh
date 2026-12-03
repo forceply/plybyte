@@ -24,6 +24,7 @@ EOF
 chmod +x research/transactional-storage/target/release/integrated-launch
 { rustc +1.97.1 -vV; sha256sum research/transactional-storage/Cargo.lock research/transactional-storage/target/release/integrated_read "$DUCKDB_LIB_DIR/libduckdb.so"; } > results/integration-build.txt
 
+if [[ "${TIER:-smoke}" == standard ]]; then exit 0; fi
 # Columnar readers reuse P2's pinned Python binding implementation.
 python3 -m venv "$RUNNER_TEMP/plybyte-column-venv"
 "$RUNNER_TEMP/plybyte-column-venv/bin/pip" install --timeout 120 --retries 5 --only-binary=:all: -r benchmarks/p2/requirements.txt
