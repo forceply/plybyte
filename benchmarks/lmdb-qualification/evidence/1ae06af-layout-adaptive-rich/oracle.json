@@ -1,0 +1,316 @@
+{
+  "codec": "PBX2 split verified byte-exact",
+  "games": 100000,
+  "mainline_occurrences": 6817385,
+  "queries": [
+    {
+      "games": 100000,
+      "key": [
+        36,
+        83,
+        54,
+        66,
+        17,
+        17,
+        17,
+        17,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        119,
+        119,
+        119,
+        119,
+        138,
+        185,
+        156,
+        168,
+        0,
+        0,
+        15,
+        64,
+        7,
+        0,
+        63,
+        56
+      ],
+      "occurrences": 100000,
+      "opening": [
+        [
+          1025,
+          {
+            "black_wins": 3,
+            "count": 3,
+            "draws": 0,
+            "rating_count": 6,
+            "rating_sum": 9473,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 0
+          }
+        ],
+        [
+          1032,
+          {
+            "black_wins": 41,
+            "count": 78,
+            "draws": 1,
+            "rating_count": 156,
+            "rating_sum": 231229,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 36
+          }
+        ],
+        [
+          1097,
+          {
+            "black_wins": 500,
+            "count": 1055,
+            "draws": 34,
+            "rating_count": 2109,
+            "rating_sum": 3332698,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 521
+          }
+        ],
+        [
+          1153,
+          {
+            "black_wins": 193,
+            "count": 341,
+            "draws": 12,
+            "rating_count": 677,
+            "rating_sum": 1059917,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 136
+          }
+        ],
+        [
+          1162,
+          {
+            "black_wins": 238,
+            "count": 536,
+            "draws": 11,
+            "rating_count": 1071,
+            "rating_sum": 1689084,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 287
+          }
+        ],
+        [
+          1227,
+          {
+            "black_wins": 387,
+            "count": 718,
+            "draws": 18,
+            "rating_count": 1435,
+            "rating_sum": 2225754,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 313
+          }
+        ],
+        [
+          1292,
+          {
+            "black_wins": 2070,
+            "count": 3785,
+            "draws": 110,
+            "rating_count": 7560,
+            "rating_sum": 11453262,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 1605
+          }
+        ],
+        [
+          1350,
+          {
+            "black_wins": 1078,
+            "count": 2573,
+            "draws": 73,
+            "rating_count": 5133,
+            "rating_sum": 8466635,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 1422
+          }
+        ],
+        [
+          1357,
+          {
+            "black_wins": 64,
+            "count": 133,
+            "draws": 6,
+            "rating_count": 266,
+            "rating_sum": 416218,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 63
+          }
+        ],
+        [
+          1422,
+          {
+            "black_wins": 1060,
+            "count": 2289,
+            "draws": 50,
+            "rating_count": 4577,
+            "rating_sum": 7332982,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 1179
+          }
+        ],
+        [
+          1478,
+          {
+            "black_wins": 11,
+            "count": 14,
+            "draws": 0,
+            "rating_count": 28,
+            "rating_sum": 41021,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 3
+          }
+        ],
+        [
+          1487,
+          {
+            "black_wins": 19,
+            "count": 30,
+            "draws": 2,
+            "rating_count": 56,
+            "rating_sum": 86188,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 9
+          }
+        ],
+        [
+          1544,
+          {
+            "black_wins": 30,
+            "count": 36,
+            "draws": 1,
+            "rating_count": 70,
+            "rating_sum": 95686,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 5
+          }
+        ],
+        [
+          1609,
+          {
+            "black_wins": 187,
+            "count": 350,
+            "draws": 11,
+            "rating_count": 699,
+            "rating_sum": 1042290,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 152
+          }
+        ],
+        [
+          1674,
+          {
+            "black_wins": 1400,
+            "count": 3232,
+            "draws": 155,
+            "rating_count": 6456,
+            "rating_sum": 10558365,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 1677
+          }
+        ],
+        [
+          1739,
+          {
+            "black_wins": 10168,
+            "count": 24119,
+            "draws": 909,
+            "rating_count": 48210,
+            "rating_sum": 78558783,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 13042
+          }
+        ],
+        [
+          1804,
+          {
+            "black_wins": 27438,
+            "count": 59449,
+            "draws": 1883,
+            "rating_count": 118799,
+            "rating_sum": 189335367,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 30128
+          }
+        ],
+        [
+          1869,
+          {
+            "black_wins": 456,
+            "count": 958,
+            "draws": 20,
+            "rating_count": 1914,
+            "rating_sum": 3002589,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 482
+          }
+        ],
+        [
+          1934,
+          {
+            "black_wins": 76,
+            "count": 135,
+            "draws": 3,
+            "rating_count": 268,
+            "rating_sum": 421903,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 56
+          }
+        ],
+        [
+          1999,
+          {
+            "black_wins": 85,
+            "count": 166,
+            "draws": 2,
+            "rating_count": 331,
+            "rating_sum": 475662,
+            "unfinished": 0,
+            "unknown": 0,
+            "white_wins": 79
+          }
+        ]
+      ]
+    }
+  ],
+  "variation_postings": false
+}

@@ -11,9 +11,9 @@ def exe(root,version):
     p=root/("probe-"+version+(".exe" if os.name=="nt" else ""))
     if os.name!="nt":p.chmod(0o755)
     return p.resolve()
-def run(cmd,timeout=180,check=True):
+def run(cmd,timeout=180,check=True,env=None):
     start=time.perf_counter_ns()
-    p=subprocess.run([str(x) for x in cmd],capture_output=True,text=True,errors="replace",timeout=timeout)
+    p=subprocess.run([str(x) for x in cmd],capture_output=True,text=True,errors="replace",timeout=timeout,env=env)
     result={"exit":p.returncode,"elapsed_ns":time.perf_counter_ns()-start,"stdout":p.stdout,"stderr":p.stderr}
     if check and p.returncode:raise RuntimeError(json.dumps(result))
     return result
@@ -128,9 +128,7 @@ def screen(binaries,fixture,out):
                     for kind in ("header","annotation"):
                         row["edit_"+kind]=call(b,"patch-"+kind,p,fixture,layout,0,31)
                         row["verify_"+kind]=call(b,"verify-"+kind,p,fixture,layout,timeout=900)
-                        # Two more toggles would preserve the edit, so return
-                        # to original by starting from patched with a 1-step reset.
-                        # The second operation in a two-step run restores original.
+                        # Restore exactly the original one-record partition.
                         call(b,"reset-"+kind,p,fixture,layout,0,1)
                         call(b,"verify",p,fixture,layout,timeout=900)
                 row["edit"]=call(b,"patch",p,fixture,layout,0,31)
@@ -146,28 +144,30 @@ def screen(binaries,fixture,out):
                 assert file.name in ("db.pbtest","db.pbtest-lock","compact.pbtest","compact.pbtest-lock")
                 file.unlink()
     shutil.rmtree(tmp)
-    assert any(r.get("verify_compact") for r in report)
+    assert all(r.get("verify_compact",{}).get("exit")==0 for r in report)
 def adaptive_screen(binaries,fixture,out):
     out.mkdir(parents=True,exist_ok=False);tmp=out/"scratch";tmp.mkdir()
     report=[]
     for i in range(3):
-        for v in (["0.9.37","1.0.3"] if i%2==0 else ["1.0.3","0.9.37"]):
+        configurations=[("0.9.37","dup8-256"),("1.0.3","dup8-256"),("1.0.3","packed8-256"),("1.0.3","packed32-1024")]
+        for v,config in (configurations if i%2==0 else reversed(configurations)):
+            env={**os.environ,"PLYBYTE_ADAPTIVE_CONFIG":config}
             b=(binaries/("adaptive-"+v+(".exe" if os.name=="nt" else ""))).resolve()
             if os.name!="nt":b.chmod(0o755)
             p=tmp/"db.pbtest";compact=tmp/"compact.pbtest"
             page=0 if v.startswith("0.") else 4096
-            row={"pair":i,"version":v,"page":page,"layout":"adaptive"}
-            row["build"]=run([b,"build",p,fixture,page],timeout=1200)
-            row["verify"]=run([b,"verify",p,fixture,0],timeout=1200)
+            row={"pair":i,"version":v,"page":page,"layout":"adaptive","config":config}
+            row["build"]=run([b,"build",p,fixture,page],timeout=1200,env=env)
+            row["verify"]=run([b,"verify",p,fixture,0],timeout=1200,env=env)
             row["original_bytes"]=p.stat().st_size
-            row["edit"]=run([b,"edit",p,fixture,0],timeout=1200)
-            row["verify_restored"]=run([b,"verify",p,fixture,0],timeout=1200)
+            row["edit"]=run([b,"edit",p,fixture,0],timeout=1200,env=env)
+            row["verify_restored"]=run([b,"verify",p,fixture,0],timeout=1200,env=env)
             row["postedit_bytes"]=p.stat().st_size
-            row["compact"]=run([b,"compact",p,fixture,0,compact],timeout=1200)
+            row["compact"]=run([b,"compact",p,fixture,0,compact],timeout=1200,env=env)
             row["compacted_bytes"]=compact.stat().st_size
-            row["verify_compact"]=run([b,"verify",compact,fixture,0],timeout=1200)
+            row["verify_compact"]=run([b,"verify",compact,fixture,0],timeout=1200,env=env)
             report.append(row);(out/"adaptive.json").write_text(json.dumps(report,indent=2))
-            print(i,v,row["compacted_bytes"],flush=True)
+            print(i,v,config,row["compacted_bytes"],flush=True)
             for f in tmp.iterdir():f.unlink()
     shutil.rmtree(tmp)
 def main():
