@@ -158,3 +158,10 @@ on identical sealed storage. New CI still required.
 - 47207031688 and 47208057613 integration build failed because prepare.py
   appended dependencies after a new example table; corrected and
   cargo metadata checked. No new compaction/SQLite typed result yet.
+
+- 47210603649 OCGDB external exchange passed five pairs and all
+  common move/result digests; ocgdb-exchange/.
+- 47210603106 bounded top-k, fair indexed prefix and full physical
+  screens passed smoke/rich; topk-smoke/, topk-rich/.
+- 47210603004 compacted native smoke and fixed-index/P3 tests passed;
+  compact-smoke/; rich job was not complete at capture.

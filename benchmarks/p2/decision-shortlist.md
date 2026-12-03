@@ -191,3 +191,45 @@ position and metadata projections for continued integration, not
 production adoption. Vortex is promising for cold metadata, but
 native Rust integration and all-query footprint/latency qualification
 remain necessary. P0 controls full combined selection.
+
+## Qualified OCGDB and compacted-native follow-up
+
+Run 47210603649, five alternating paired subprocess runs, verified
+OCGDB Version2.0 vs packed on 24,769 selected standard-start games
+(1,648,616 plies), both identical ordered mainline/result SHA-256
+70785ed87fc42b985368c7e3a0242efc972f93f90ab4c5450b7abd98c7377ba4.
+OCGDB/packed import 1.667/1.617s; export 1.567/0.816s; closed
+footprint 5,001,216/12,565,191 bytes. No full metadata or annotation
+equivalence claim. OCGDB's compact layout is a serious space control.
+Do not conflate common PGN exchange with indexed search.
+
+Run 47210603106 passed all bounded top-k and Unicode prefix tests
+and 25k/100k native sidecar queries. Bounded top-k reduces retained
+rank state, but is not uniformly faster: at 100k Vortex medium
+0.805 vs 1.018ms full-sort, while deep medium 2.388 vs 1.004ms.
+Keep both paths as an explicit resource/performance tradeoff.
+The fairer indexed SQLite prefix range is materially faster at
+100k: combined text 0.173ms vs Vortex 1.048ms. Historical scale
+text comparisons used a non-sargable SQLite prefix and must not
+be generalized to this improved baseline. Re-run scale only
+if the new comparison is necessary for final selection.
+
+Run 47210603004 native smoke compaction succeeded with P1 5b5448a.
+Indexed LMDB 33,087,488 -> 22,020,096 bytes (33.45% reduction);
+typed-SQL SQLite 18,178,048 -> 17,268,736; unindexed LMDB
+9,433,088 -> 9,379,840. Compacted indexed LMDB/SQLite ratio
+1.2751x, still above proposed 1.25x. SQLite's native SQL interface
+returns all candidate IDs, not a fully bounded SQL page; common
+year-order path rehydrates all matches. Keep the optimized KV+idx
+baseline too; do not call this strongest possible SQL plan.
+Actual compacted random game median 0.96us (indexed LMDB)
+vs 2.27us (sqlite-native); batch100 109.98 vs 176.60us.
+Compare indexed, unindexed, and compacted results separately.
+
+New optional compressed-annotations experiment: v3 sealed manifest
+requires the feature, existing v1/v2 reads/writes remain unchanged.
+Per-record Zstd level 3 or raw fallback, explicit decoded length and
+64MiB record limit, whole segment hashes retained, lease and generation
+publication preserved. Does not change metadata or moves. New
+lifecycle/corruption checks plus a paired rich-annotation read screen
+are pending hosted qualification; no speed/size claim yet.

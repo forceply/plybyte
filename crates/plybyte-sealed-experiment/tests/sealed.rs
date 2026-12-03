@@ -491,3 +491,74 @@ fn isolated_disk_full_preserves_generation() {
     let next = append(&root, sid(), [Ok(game(2))], &c).unwrap();
     assert_eq!(Sealed::open(&root).unwrap().id(), next);
 }
+
+#[cfg(feature = "compressed-annotations")]
+#[test]
+fn compressed_annotations_lifecycle_and_corruption() {
+    let tmp = Temp::new();
+    let c = Cancel::default();
+    let mut games = plybyte_conformance::fixtures::semantic_games().unwrap();
+    for (i, g) in games.iter_mut().enumerate() {
+        g.header.id = GameId(i as u64 + 1);
+        g.line
+            .initial_comments
+            .push("שלום — variation ".repeat(1024));
+    }
+    let count = games.len() as u64;
+    create_compressed(&tmp.0, sid(), count, &c, |emit| {
+        for g in &games {
+            emit(g.clone())?;
+        }
+        Ok(())
+    })
+    .unwrap();
+    let old = Sealed::open(&tmp.0).unwrap();
+    for strategy in [
+        ReadStrategy::LegacySeek,
+        ReadStrategy::Positioned,
+        ReadStrategy::Buffered,
+    ] {
+        let r = Sealed::open_with(&tmp.0, strategy).unwrap();
+        assert_eq!(r.verify(&c).unwrap().games, count);
+        for g in &games {
+            assert_eq!(r.game(g.header.id, &c).unwrap(), *g);
+        }
+        let mut actual = Vec::new();
+        r.stream(&c, &mut |g| {
+            actual.push(g);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(actual, games);
+    }
+    let next = append(&tmp.0, sid(), [Ok(game(count + 1))], &c).unwrap();
+    assert_eq!(old.count(), count);
+    let final_id = compact(&tmp.0, next, &c).unwrap();
+    assert!(matches!(
+        reclaim(&tmp.0, final_id, true, &c),
+        Err(Error::Conflict)
+    ));
+    drop(old);
+    reclaim(&tmp.0, final_id, true, &c).unwrap();
+    let latest = Sealed::open(&tmp.0).unwrap();
+    assert_eq!(latest.count(), count + 1);
+    assert_eq!(latest.verify(&c).unwrap().games, count + 1);
+    for g in &games {
+        assert_eq!(latest.game(g.header.id, &c).unwrap(), *g);
+    }
+    drop(latest);
+    let m: serde_json::Value =
+        serde_json::from_slice(&fs::read(tmp.0.join("manifest.json")).unwrap()).unwrap();
+    assert_eq!(m["version"], 3);
+    let path = tmp
+        .0
+        .join(m["segments"][0]["name"].as_str().unwrap())
+        .join("annotations");
+    let mut bytes = fs::read(&path).unwrap();
+    assert_eq!(bytes[0], 1);
+    bytes[1..5].copy_from_slice(&u32::MAX.to_le_bytes());
+    fs::write(path, bytes).unwrap();
+    let r = Sealed::open(&tmp.0).unwrap();
+    assert!(matches!(r.game(GameId(1), &c), Err(Error::Corrupt(_))));
+    assert!(r.verify(&c).is_err());
+}

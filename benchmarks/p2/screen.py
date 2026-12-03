@@ -23,6 +23,7 @@ LOGICAL = ["id","header","moves","annotations"]
 
 def packed_rows(root):
     manifest=json.loads((root/"manifest.json").read_text())
+    if manifest["version"] not in (1,2):raise ValueError("physical screen requires v1/v2 uncompressed packed format")
     for seg in manifest["segments"]:
         path=root/seg["name"]
         with (path/"offsets").open("rb") as idx, (path/"headers").open("rb") as hdr, (path/"moves").open("rb") as mv, (path/"annotations").open("rb") as ann:

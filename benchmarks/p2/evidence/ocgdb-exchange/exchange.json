@@ -1,0 +1,158 @@
+{
+  "selection": {
+    "selected": {
+      "games": 24769,
+      "ordered_mainline_result_sha256": "70785ed87fc42b985368c7e3a0242efc972f93f90ab4c5450b7abd98c7377ba4",
+      "plies": 1648616
+    },
+    "selection": "standard starting position, finished result, >=2 plies, no null moves",
+    "source_games": 25000
+  },
+  "scope": "fresh subprocess wall time; same PGN; ordered canonical mainline/result digest; no annotation/metadata equivalence claim; single worker; close files before timing export",
+  "input_bytes": 19102391,
+  "input_sha256": "155cbaa62322d23c2913d19ca1736262b4decde70c59df2db9378a6f4117e4a0",
+  "runs": [
+    {
+      "mode": "packed",
+      "pair": 0,
+      "status": "ok",
+      "import_ns": 1768323757,
+      "bytes": 12565191,
+      "export_ns": 815965476,
+      "actual": {
+        "games": 24769,
+        "ordered_mainline_result_sha256": "70785ed87fc42b985368c7e3a0242efc972f93f90ab4c5450b7abd98c7377ba4",
+        "plies": 1648616
+      }
+    },
+    {
+      "mode": "ocgdb",
+      "pair": 0,
+      "status": "ok",
+      "import_ns": 1667268349,
+      "bytes": 5001216,
+      "export_ns": 1567813693,
+      "actual": {
+        "games": 24769,
+        "ordered_mainline_result_sha256": "70785ed87fc42b985368c7e3a0242efc972f93f90ab4c5450b7abd98c7377ba4",
+        "plies": 1648616
+      }
+    },
+    {
+      "mode": "ocgdb",
+      "pair": 1,
+      "status": "ok",
+      "import_ns": 1717292495,
+      "bytes": 5001216,
+      "export_ns": 1567243744,
+      "actual": {
+        "games": 24769,
+        "ordered_mainline_result_sha256": "70785ed87fc42b985368c7e3a0242efc972f93f90ab4c5450b7abd98c7377ba4",
+        "plies": 1648616
+      }
+    },
+    {
+      "mode": "packed",
+      "pair": 1,
+      "status": "ok",
+      "import_ns": 1617260614,
+      "bytes": 12565191,
+      "export_ns": 815823494,
+      "actual": {
+        "games": 24769,
+        "ordered_mainline_result_sha256": "70785ed87fc42b985368c7e3a0242efc972f93f90ab4c5450b7abd98c7377ba4",
+        "plies": 1648616
+      }
+    },
+    {
+      "mode": "packed",
+      "pair": 2,
+      "status": "ok",
+      "import_ns": 1617120536,
+      "bytes": 12565191,
+      "export_ns": 815567486,
+      "actual": {
+        "games": 24769,
+        "ordered_mainline_result_sha256": "70785ed87fc42b985368c7e3a0242efc972f93f90ab4c5450b7abd98c7377ba4",
+        "plies": 1648616
+      }
+    },
+    {
+      "mode": "ocgdb",
+      "pair": 2,
+      "status": "ok",
+      "import_ns": 1666803956,
+      "bytes": 5001216,
+      "export_ns": 1567534745,
+      "actual": {
+        "games": 24769,
+        "ordered_mainline_result_sha256": "70785ed87fc42b985368c7e3a0242efc972f93f90ab4c5450b7abd98c7377ba4",
+        "plies": 1648616
+      }
+    },
+    {
+      "mode": "ocgdb",
+      "pair": 3,
+      "status": "ok",
+      "import_ns": 1666689680,
+      "bytes": 5001216,
+      "export_ns": 1566412929,
+      "actual": {
+        "games": 24769,
+        "ordered_mainline_result_sha256": "70785ed87fc42b985368c7e3a0242efc972f93f90ab4c5450b7abd98c7377ba4",
+        "plies": 1648616
+      }
+    },
+    {
+      "mode": "packed",
+      "pair": 3,
+      "status": "ok",
+      "import_ns": 1616509474,
+      "bytes": 12565191,
+      "export_ns": 815397605,
+      "actual": {
+        "games": 24769,
+        "ordered_mainline_result_sha256": "70785ed87fc42b985368c7e3a0242efc972f93f90ab4c5450b7abd98c7377ba4",
+        "plies": 1648616
+      }
+    },
+    {
+      "mode": "packed",
+      "pair": 4,
+      "status": "ok",
+      "import_ns": 1616497673,
+      "bytes": 12565191,
+      "export_ns": 815332075,
+      "actual": {
+        "games": 24769,
+        "ordered_mainline_result_sha256": "70785ed87fc42b985368c7e3a0242efc972f93f90ab4c5450b7abd98c7377ba4",
+        "plies": 1648616
+      }
+    },
+    {
+      "mode": "ocgdb",
+      "pair": 4,
+      "status": "ok",
+      "import_ns": 1666598472,
+      "bytes": 5001216,
+      "export_ns": 1566588241,
+      "actual": {
+        "games": 24769,
+        "ordered_mainline_result_sha256": "70785ed87fc42b985368c7e3a0242efc972f93f90ab4c5450b7abd98c7377ba4",
+        "plies": 1648616
+      }
+    }
+  ],
+  "medians": {
+    "packed": {
+      "import_ns": 1617120536,
+      "export_ns": 815567486,
+      "bytes": 12565191
+    },
+    "ocgdb": {
+      "import_ns": 1666803956,
+      "export_ns": 1567243744,
+      "bytes": 5001216
+    }
+  }
+}

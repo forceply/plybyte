@@ -58,3 +58,8 @@ and position/PGN access; Ubuntu noble packages Scid 4.7.4 (not claimed
 latest). Direct matched position comparisons require explicit treatment
 of castling rights, en-passant, repeated hits, variation scope, and
 ordering; do not rank unmatched semantics.
+
+OCGDB common-scope exchange is now verified (run 47210603649).
+OCGDB 5.00 MB, packed 12.57 MB; median import 1.667/1.617s,
+export 1.567/0.816s respectively. All selected mainline/result digests
+matched. See evidence/ocgdb-exchange. Metadata and annotations excluded.
