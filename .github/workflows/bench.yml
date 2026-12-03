@@ -1,0 +1,46 @@
+name: Benchmark laboratory
+on:
+  push:
+    branches: ['openspec/establish-plybyte-foundation']
+  schedule:
+    - cron: '23 2 * * 1'
+  workflow_dispatch:
+    inputs:
+      tier:
+        type: choice
+        options: [smoke, standard, rich, extreme, scale]
+        default: smoke
+permissions:
+  contents: read
+jobs:
+  paired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Preflight
+        run: df -h "$RUNNER_TEMP"
+      - name: Validate harness with original synthetic oracle self-comparison
+        run: |
+          cargo +1.88.0 build --release --locked -p plybyte-conformance --example oracle_bench
+          mkdir -p results
+          python3 scripts/paired-bench.py --baseline target/release/examples/oracle_bench --candidate target/release/examples/oracle_bench --workload harness-self-check --corpus-sha256 "$(sha256sum crates/plybyte-conformance/src/lib.rs | cut -d' ' -f1)" --output results/self-check.json
+          { rustc +1.88.0 -vV; uname -a; lscpu; git rev-parse HEAD; sha256sum Cargo.lock; } > results/environment.txt
+      - name: Verify upstream native corpus (fixture gate, not timed)
+        env:
+          TIER: ${{ inputs.tier || (github.event_name == 'schedule' && 'standard' || 'smoke') }}
+        run: |
+          python3 scripts/verify-corpus.py "$TIER" "$RUNNER_TEMP/plybyte-corpus"
+          cp "$RUNNER_TEMP/plybyte-corpus/verified.json" results/member-hashes.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: benchmark-lab-${{ github.run_id }}
+          path: results/
+          retention-days: 14
+      - name: Clean scratch
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/plybyte-corpus"
