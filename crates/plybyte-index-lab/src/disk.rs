@@ -2,6 +2,7 @@
 //! No transaction manager, mmap, or storage-specific unsafe code here.
 use super::*;
 use std::path::Path;
+mod hot_stream;
 mod integrity;
 mod pattern;
 mod rank;
@@ -29,6 +30,9 @@ pub struct DiskBuildStats {
     pub kv_bytes: u64,
     pub sidecar_bytes: u64,
     pub reach_bytes: u64,
+    pub streamed_hot_positions: u64,
+    pub streamed_hot_hits: u64,
+    pub peak_hot_buffer_hits: usize,
     pub scratch: SpillStats,
 }
 fn prefix(tag: u8, key: &[u8]) -> Vec<u8> {
@@ -125,6 +129,7 @@ pub fn build_disk(
                 ..Default::default()
             },
             false,
+            Vec::new(),
         ),
         cancel,
         put_record,
@@ -163,7 +168,48 @@ pub fn build_disk_hybrid_with_options(
         games,
         scratch,
         limits,
-        (options, true),
+        (options, true, Vec::new()),
+        cancel,
+        put_record,
+    )
+}
+/// Optional ordered-input construction: route selected full position keys directly
+/// into bounded posting blocks, bypassing scratch. Other positions retain normal partitioning.
+#[derive(Clone, Debug)]
+pub struct HotBuildOptions {
+    pub disk: DiskBuildOptions,
+    pub starts: Vec<Start>,
+}
+/// Standard root and all legal single-move successors; no frequency assumptions for other keys.
+pub fn standard_opening_hot_starts() -> Result<Vec<Start>> {
+    let board = Start::Standard.board()?;
+    let mut out = vec![Start::Standard];
+    for m in board.legal_moves() {
+        let mut b = board;
+        play(&mut b, m.word())?;
+        out.push(Start::Board96(
+            b.to_board96()
+                .map_err(|e| Error::Invalid(e.to_string()))?
+                .to_vec(),
+        ));
+    }
+    Ok(out)
+}
+pub fn build_disk_hybrid_ordered(
+    id: SnapshotId,
+    games: impl IntoIterator<Item = Game>,
+    scratch: &Path,
+    limits: BuildLimits,
+    options: HotBuildOptions,
+    cancel: &Cancel,
+    put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
+) -> Result<DiskBuildStats> {
+    build_internal(
+        id,
+        games,
+        scratch,
+        limits,
+        (options.disk, true, options.starts),
         cancel,
         put_record,
     )
@@ -173,11 +219,11 @@ fn build_internal(
     games: impl IntoIterator<Item = Game>,
     scratch: &Path,
     limits: BuildLimits,
-    config: (DiskBuildOptions, bool),
+    config: (DiskBuildOptions, bool, Vec<Start>),
     cancel: &Cancel,
     mut put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
 ) -> Result<DiskBuildStats> {
-    let (options, hybrid) = config;
+    let (options, hybrid, hot_starts) = config;
     let bits = options.fingerprint_bits;
     if bits > 64 {
         return Err(Error::Invalid("fingerprint width".into()));
@@ -191,37 +237,68 @@ fn build_internal(
     let mut projection = Vec::new();
     let mut seal = integrity::Seal::default();
     let mut reach_bytes = 0u64;
-    for g in games {
-        cancel.check()?;
-        if !ids.insert(g.header.id) {
-            return Err(Error::Invalid("duplicate game id".into()));
-        }
-        if let Some(m) = &mut meta {
-            m.insert(&g.header);
-            sidecar::append_projection(&mut projection, &g.header)?;
-        }
-        let mut reach = reach::Reach::default();
-        walk(&g, Scope::AllVariations, cancel, |k, h| {
-            if hybrid {
-                reach.observe(&k);
+    let mut hot = hot_stream::HotStreams::new(hot_starts)?;
+    let mut previous = None;
+    let mut bytes = 0u64;
+    let mut stats = DiskBuildStats::default();
+    {
+        let mut write = |k: &[u8], v: &[u8]| -> Result<()> {
+            cancel.check()?;
+            put_record(k, v)?;
+            seal.add(k, v)?;
+            bytes = bytes
+                .checked_add((k.len() + v.len()) as u64)
+                .ok_or_else(|| Error::Invalid("disk payload overflow".into()))?;
+            Ok(())
+        };
+        for g in games {
+            cancel.check()?;
+            if !hot.is_empty() && previous.is_some_and(|p| p >= g.header.id) {
+                return Err(Error::Invalid(
+                    "hot streaming requires strictly ascending game IDs".into(),
+                ));
             }
-            spill.push(k, h)
-        })?;
-        if hybrid {
-            let k = prefix(6, &g.header.id.0.to_be_bytes());
-            let v = reach.encode();
-            put_record(&k, &v)?;
-            seal.add(&k, &v)?;
-            reach_bytes += (k.len() + v.len()) as u64;
+            previous = Some(g.header.id);
+            if !ids.insert(g.header.id) {
+                return Err(Error::Invalid("duplicate game id".into()));
+            }
+            if let Some(m) = &mut meta {
+                m.insert(&g.header);
+                sidecar::append_projection(&mut projection, &g.header)?;
+            }
+            let mut reach = reach::Reach::default();
+            walk(&g, Scope::AllVariations, cancel, |k, h| {
+                if hybrid {
+                    reach.observe(&k);
+                }
+                if hot.contains(&k) {
+                    hot.push(
+                        &k,
+                        h,
+                        metadata::Numeric {
+                            result: g.header.result,
+                            ratings: [g.header.white_elo, g.header.black_elo],
+                        },
+                        cancel,
+                        &mut write,
+                        &mut stats,
+                    )
+                } else {
+                    spill.push(k, h)
+                }
+            })?;
+            if hybrid {
+                let k = prefix(6, &g.header.id.0.to_be_bytes());
+                let v = reach.encode();
+                write(&k, &v)?;
+                reach_bytes += (k.len() + v.len()) as u64;
+            }
         }
+        hot.finish(cancel, &mut write, &mut stats)?;
     }
     spill.finish()?;
-    let mut stats = DiskBuildStats {
-        scratch: spill.stats(),
-        reach_bytes,
-        ..DiskBuildStats::default()
-    };
-    let mut bytes = reach_bytes;
+    stats.scratch = spill.stats();
+    stats.reach_bytes = reach_bytes;
     let mut write = |k: &[u8], v: &[u8]| -> Result<()> {
         cancel.check()?;
         put_record(k, v)?;

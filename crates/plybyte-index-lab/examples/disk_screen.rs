@@ -179,11 +179,15 @@ fn run(
     games: Vec<Game>,
     root: &Path,
     engine: &str,
-    bits: u8,
+    options: DiskBuildOptions,
     hybrid: bool,
-    partitions: usize,
-    singleton_page_entries: usize,
+    ordered_hot: bool,
 ) -> Any<serde_json::Value> {
+    let DiskBuildOptions {
+        partitions,
+        fingerprint_bits: bits,
+        singleton_page_entries,
+    } = options;
     let scratch = Scratch::new(root)?;
     let id = SnapshotId {
         source: [32; 16],
@@ -351,7 +355,20 @@ fn run(
     let all_plies = src.games.values().map(|g| plies(&g.line)).sum::<usize>();
     let t = Instant::now();
     let build_for = |put_record: &mut RecordWriter<'_>| {
-        if hybrid {
+        if hybrid && ordered_hot {
+            build_disk_hybrid_ordered(
+                id,
+                src.games.values().cloned(),
+                &scratch.0,
+                limits,
+                HotBuildOptions {
+                    disk: options,
+                    starts: standard_opening_hot_starts()?,
+                },
+                &c,
+                put_record,
+            )
+        } else if hybrid {
             build_disk_hybrid_with_options(
                 id,
                 src.games.values().cloned(),
@@ -434,7 +451,7 @@ fn run(
         return Err("unknown engine".into());
     };
     Ok(
-        serde_json::json!({"engine":engine,"hybrid":hybrid,"sidecar_bytes":stats.sidecar_bytes,"reach_bytes":stats.reach_bytes,"games":src.games.len(),"mainline_plies":mainline_plies,"all_plies":all_plies,"positions":stats.positions,"singletons":stats.singletons,"singleton_pages":stats.singleton_pages,"scratch_raw_bytes":stats.scratch.raw_bytes,"scratch_compressed_blocks":stats.scratch.compressed_blocks,"configured_partitions":stats.scratch.configured_partitions,"buffer_block_bytes":stats.scratch.buffer_block_bytes,"fingerprint_bits":bits,"singleton_page_entries":singleton_page_entries,"blocks":stats.blocks,"logical_kv_bytes":stats.kv_bytes,"scratch_bytes":stats.scratch.scratch_bytes,"max_partition_records":stats.scratch.max_partition_records,"file_bytes":file_bytes,"build_ns":build_ns,"reopen_ns":open_ns,"workloads":metrics["workloads"],"projection_open_ns":metrics["projection_open_ns"],"verify_seal_ns":metrics["verify_seal_ns"],"verified_records":metrics["verified_records"],"notes":"one pinned read txn; warm page, aggregation, deep page; full rows and opening oracle verified; redb logical read-only only; LMDB READ_ONLY data open uses lock file; hybrid persists numeric projection, hot bitmaps/cache; reach persisted; seal verified before timed reads"}),
+        serde_json::json!({"engine":engine,"hybrid":hybrid,"ordered_hot":ordered_hot,"streamed_hot_positions":stats.streamed_hot_positions,"streamed_hot_hits":stats.streamed_hot_hits,"peak_hot_buffer_hits":stats.peak_hot_buffer_hits,"sidecar_bytes":stats.sidecar_bytes,"reach_bytes":stats.reach_bytes,"games":src.games.len(),"mainline_plies":mainline_plies,"all_plies":all_plies,"positions":stats.positions,"singletons":stats.singletons,"singleton_pages":stats.singleton_pages,"scratch_raw_bytes":stats.scratch.raw_bytes,"scratch_compressed_blocks":stats.scratch.compressed_blocks,"configured_partitions":stats.scratch.configured_partitions,"buffer_block_bytes":stats.scratch.buffer_block_bytes,"fingerprint_bits":bits,"singleton_page_entries":singleton_page_entries,"blocks":stats.blocks,"logical_kv_bytes":stats.kv_bytes,"scratch_bytes":stats.scratch.scratch_bytes,"max_partition_records":stats.scratch.max_partition_records,"file_bytes":file_bytes,"build_ns":build_ns,"reopen_ns":open_ns,"workloads":metrics["workloads"],"projection_open_ns":metrics["projection_open_ns"],"verify_seal_ns":metrics["verify_seal_ns"],"verified_records":metrics["verified_records"],"notes":"one pinned read txn; warm page, aggregation, deep page; full rows and opening oracle verified; redb logical read-only only; LMDB READ_ONLY data open uses lock file; hybrid persists numeric projection, hot bitmaps/cache; reach persisted; seal verified before timed reads"}),
     )
 }
 fn main() -> Any<()> {
@@ -443,6 +460,7 @@ fn main() -> Any<()> {
     let root = PathBuf::from(a.next().ok_or("scratch dir")?);
     let args = a.collect::<Vec<_>>();
     let hybrid = args.iter().any(|v| v == "--hybrid");
+    let ordered_hot = args.iter().any(|v| v == "--ordered-hot");
     let bits = args
         .iter()
         .find_map(|v| v.strip_prefix("--bits="))
@@ -494,10 +512,13 @@ fn main() -> Any<()> {
             games,
             &root,
             &engine,
-            bits,
+            DiskBuildOptions {
+                partitions,
+                fingerprint_bits: bits,
+                singleton_page_entries
+            },
             hybrid,
-            partitions,
-            singleton_page_entries
+            ordered_hot
         )?)?
     );
     Ok(())
@@ -506,7 +527,18 @@ fn main() -> Any<()> {
 fn physical_reopen_and_forced_collisions() {
     for engine in ["redb", "lmdb"] {
         let games = plybyte_conformance::fixtures::semantic_games().unwrap();
-        run(games, &std::env::temp_dir(), engine, 0, false, 64, 128).unwrap();
+        run(
+            games,
+            &std::env::temp_dir(),
+            engine,
+            DiskBuildOptions {
+                fingerprint_bits: 0,
+                ..Default::default()
+            },
+            false,
+            false,
+        )
+        .unwrap();
     }
 }
 
@@ -687,20 +719,22 @@ fn physical_blocks_and_deep_cursors_match_oracle() {
             games.clone(),
             &std::env::temp_dir(),
             engine,
-            64,
+            DiskBuildOptions::default(),
             false,
-            64,
-            128,
+            false,
         )
         .unwrap();
         run(
             games.clone(),
             &std::env::temp_dir(),
             engine,
-            48,
+            DiskBuildOptions {
+                fingerprint_bits: 48,
+                partitions: 256,
+                singleton_page_entries: 384,
+            },
             true,
-            256,
-            384,
+            true,
         )
         .unwrap();
     }
@@ -958,4 +992,115 @@ fn lmdb_map_full_preserves_committed_sealed_index() {
     );
     drop(tx);
     env.prepare_for_closing().wait();
+}
+
+#[test]
+fn ordered_hot_bypasses_partition_cap_and_rejects_unsorted_inputs() {
+    let scratch = Scratch::new(&std::env::temp_dir()).unwrap();
+    let c = Cancel::default();
+    let id = SnapshotId {
+        source: [93; 16],
+        generation: 1,
+    };
+    let mut game = plybyte_conformance::sample_game();
+    game.line.moves.clear();
+    game.header.mainline_plies = 0;
+    let games: Vec<_> = (1..=4097)
+        .map(|i| {
+            let mut g = game.clone();
+            g.header.id = GameId(i * 3);
+            g
+        })
+        .collect();
+    let limits = BuildLimits {
+        max_scratch_bytes: 1,
+        max_partition_records: 1,
+    };
+    let options = HotBuildOptions {
+        disk: DiskBuildOptions::default(),
+        starts: vec![Start::Standard],
+    };
+    let db = Database::create(scratch.0.join("hot.redb")).unwrap();
+    let tx = db.begin_write().unwrap();
+    {
+        let mut tab = tx.open_table(TABLE).unwrap();
+        let stats = build_disk_hybrid_ordered(
+            id,
+            games.iter().cloned(),
+            &scratch.0,
+            limits,
+            options.clone(),
+            &c,
+            |k, v| {
+                tab.insert(k, v).map_err(io)?;
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(stats.streamed_hot_hits, 4097);
+        assert_eq!(stats.peak_hot_buffer_hits, 128);
+        assert_eq!(stats.scratch.scratch_bytes, 0);
+        assert_eq!(stats.blocks, 33);
+        assert_eq!(stats.positions, 1);
+    }
+    tx.commit().unwrap();
+    let read = db.begin_read().unwrap();
+    let adapter = Red(read.open_table(TABLE).unwrap());
+    let idx = DiskIndex::open_verified(&adapter, id, &c).unwrap();
+    let src = Mem {
+        id,
+        games: games.iter().map(|g| (g.header.id, g.clone())).collect(),
+    };
+    let q = Query {
+        filter: Filter::All,
+        position: Some(PositionQuery {
+            position: Position::Exact(Start::Standard),
+            scope: Scope::AllVariations,
+            occurrences: Occurrences::All,
+        }),
+        sort: Sort::Id,
+    };
+    let expected = plybyte_conformance::query(&games, &q, &c).unwrap();
+    assert_eq!(idx.query(&src, &q, &c).unwrap(), expected);
+    assert_eq!(
+        idx.aggregate(&src, &q, &c).unwrap(),
+        plybyte_conformance::aggregate(&expected)
+    );
+    let page = idx
+        .page(
+            &src,
+            &q,
+            &PageRequest {
+                limit: 25,
+                after: None,
+                exact_total: true,
+            },
+            &c,
+        )
+        .unwrap();
+    assert_eq!(page.exact_total, Some(4097));
+    assert_eq!(page.rows, expected[..25]);
+    assert!(matches!(
+        build_disk_hybrid_ordered(
+            id,
+            games.iter().rev().cloned(),
+            &scratch.0,
+            limits,
+            options,
+            &c,
+            |_, _| Ok(())
+        ),
+        Err(Error::Invalid(_))
+    ));
+    assert!(matches!(
+        build_disk_hybrid(
+            id,
+            games.iter().cloned(),
+            &scratch.0,
+            limits,
+            &c,
+            |_, _| Ok(())
+        ),
+        Err(Error::Invalid(_))
+    ));
 }
