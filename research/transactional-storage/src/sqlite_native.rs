@@ -334,7 +334,7 @@ impl Store for Native {
             Sort::WhiteEloDescending => "welo DESC,id",
         };
         let tx = self.0.unchecked_transaction()?;
-        let count: u64 = tx.query_row(
+        let count: i64 = tx.query_row(
             &format!("SELECT count(*) FROM games WHERE is_game=1 AND ({pred})"),
             params_from_iter(args.iter()),
             |r| r.get(0),
