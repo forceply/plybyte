@@ -27,6 +27,15 @@ jobs:
       - run: cargo +1.88.0 fmt --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --check
       - run: cargo +1.88.0 clippy --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --locked --all-features --all-targets -- -D warnings
       - run: cargo +1.88.0 test --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --locked --all-features
+      - name: Isolated ENOSPC recovery (Linux)
+        if: matrix.os == 'ubuntu-24.04'
+        run: |
+          root="$RUNNER_TEMP/p2-enospc"
+          mkdir "$root"
+          sudo mount -t tmpfs -o size=2m,mode=1777 tmpfs "$root"
+          trap 'sudo umount "$root"' EXIT
+          P2_ENOSPC_ROOT="$root" cargo +1.88.0 test --locked --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --test sealed isolated_disk_full_preserves_generation -- --exact --nocapture
+
   physical-screen:
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
@@ -107,6 +116,12 @@ jobs:
           if test -f "$RUNNER_TEMP/p2-screen/report.json"; then cp "$RUNNER_TEMP/p2-screen/report.json" results/; fi
           rm -rf "$RUNNER_TEMP/p2-screen"
           exit "$code"
+      - name: Exact physical move-payload dictionary
+        if: matrix.tier == 'smoke' || matrix.tier == 'rich' || matrix.tier == 'standard'
+        run: |
+          python3 benchmarks/p2/dedup_screen.py "$RUNNER_TEMP/p2-packed" "$RUNNER_TEMP/p2-dedup"
+          cp "$RUNNER_TEMP/p2-dedup/report.json" results/dedup-report.json
+          rm -rf "$RUNNER_TEMP/p2-dedup"
       - name: Indexed metadata sidecar and native predicate pushdown
         run: |
           set +e

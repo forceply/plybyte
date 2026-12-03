@@ -84,3 +84,55 @@ fn pinned_index_matches_replay_oracle_and_rejects_new_generation() {
     assert!(index.query(&SnapshotSource(&new), &q, &c).is_err());
     assert_eq!(index.query(&source, &q, &c).unwrap(), expected);
 }
+
+#[test]
+fn shared_rich_fixture_composed_queries() {
+    use plybyte_conformance::{
+        fixtures::{semantic_games, semantic_queries},
+        suite::assert_query_path,
+    };
+    let root = std::env::temp_dir().join(format!("plybyte-p2-p3-rich-{}", std::process::id()));
+    std::fs::create_dir(&root).unwrap();
+    struct Cleanup(std::path::PathBuf);
+    impl Drop for Cleanup {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let _cleanup = Cleanup(root.clone());
+    let c = Cancel::default();
+    let games = semantic_games().unwrap();
+    let sid = SnapshotId {
+        source: [73; 16],
+        generation: 1,
+    };
+    create(
+        &root,
+        sid,
+        games.len() as u64,
+        games.clone().into_iter().map(Ok),
+        &c,
+    )
+    .unwrap();
+    let store = Sealed::open(&root).unwrap();
+    let source = SnapshotSource(&store);
+    for mode in [
+        Mode::Adaptive,
+        Mode::AdaptiveMeta,
+        Mode::Hybrid,
+        Mode::SparseSorted,
+    ] {
+        let idx = Index::build(sid, games.clone(), mode, &c).unwrap();
+        for q in semantic_queries(&games) {
+            assert_query_path(
+                sid,
+                &games,
+                &q,
+                3,
+                |q, p, c| idx.page(&source, q, p, c),
+                |q, c| idx.aggregate(&source, q, c),
+            )
+            .unwrap();
+        }
+    }
+}

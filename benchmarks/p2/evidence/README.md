@@ -77,3 +77,36 @@ layouts and release SQLite/LMDB comparison, delete only disposable runner
 payloads after recording checksums, and retain evidence. No 10M real-game
 fixture is available in the pinned manifest. Cross-platform Unix builds/tests
 are included; Windows publication remains explicitly unsupported.
+
+## Canonical results and lifecycle follow-up
+
+Run 47200970444 passed the shared plan including independent full/timed
+digest checks and full PGN roundtrips (6,572 expanded + 3,778 CTG coverage
+records; 412,091 total plies including alternatives). Five paired runs of
+packed legacy vs buffered show 3.39x median full fixed-ID vector retrieval,
+2.80x complex first page with total, 2.74x deep page. Random retrieval p95
+median ratio 0.94x; investigate tail variance before selection.
+Run 47200970443 passed all native comparisons on P0's normalized 2CBH
+canonical projection and P3 join. At 100k, SQLite/LMDB random game medians
+5.85/0.94 us, batch-100 705.53/149.17 us, bytes 35,352,576/37,130,240.
+Redb and DuckDB results are retained too. Packed baseline now buffered.
+Run 47200970153 passed macOS, Linux x86-64/ARM64, synthetic physical and
+block-size screens, and both native physical screens; indexed metadata
+residual text failed with Arrow string_view take kernel error. Partial
+reports are labeled; no complete metadata ranking. The residual mask now
+filters only numeric output columns after evaluating string predicates.
+
+Manifest v2 requires a shared reader lease; explicit reclaim obtains
+publisher + exclusive reader lease, verifies active records and checks
+active manifest durability before deleting only known retired/orphan
+segment file sets. v1 remains readable but not reclaimable. Benchmark
+Python readers operate on exclusive disposable fixtures and must not be
+used concurrently with maintenance. No automatic GC, no Windows publication,
+no external mutation or network-filesystem locking claim. Local 12 active
+tests passed; ENOSPC test is conditional and must run on isolated Linux
+CI filesystem. New exact physical move dictionary retains every game ID,
+start, header and annotation and measures actual net space (including
+references/offsets); not logical deduplication or a production format.
+The P3 join is updated to 40e6d2a; a real canonical P2+P3 paired test checks
+full and timed outputs against P0 independent plan, with both index modes
+on identical sealed storage. New CI still required.

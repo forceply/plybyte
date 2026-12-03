@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "engines": {
+    "legacy": {
+      "storage": "packed-legacy",
+      "index": "none",
+      "revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "executable": "/home/runner/work/plybyte/plybyte/crates/plybyte-sealed-experiment/target/release/examples/plan_screen",
+      "args": [
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{scratch}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "legacy"
+      ]
+    },
+    "buffered": {
+      "storage": "packed-buffered",
+      "index": "none",
+      "revision": "ee6ba490937d648558ccaff4ad474300851b4a9b",
+      "executable": "/home/runner/work/plybyte/plybyte/crates/plybyte-sealed-experiment/target/release/examples/plan_screen",
+      "args": [
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{scratch}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "buffered"
+      ]
+    }
+  },
+  "pairs": [
+    {
+      "id": "game-random-retrieval",
+      "mode": "storage",
+      "baseline": "legacy",
+      "candidate": "buffered",
+      "case": "game-random",
+      "metric": "retrieval"
+    },
+    {
+      "id": "metadata-complex-first-page-total",
+      "mode": "storage",
+      "baseline": "legacy",
+      "candidate": "buffered",
+      "case": "metadata-complex",
+      "metric": "first-page-total"
+    },
+    {
+      "id": "metadata-year-descending-deep-page",
+      "mode": "storage",
+      "baseline": "legacy",
+      "candidate": "buffered",
+      "case": "metadata-year-descending",
+      "metric": "deep-page"
+    }
+  ]
+}

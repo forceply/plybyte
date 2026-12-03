@@ -18,19 +18,51 @@ permissions:
 jobs:
   p3-join:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 0e34a094e417fde066b8ac1cc6f868f3722d2d82
+          ref: 40e6d2a6077513fbcd7c03656173a6cb360c7d3c
           path: integration-p3
           persist-credentials: false
       - run: rustup toolchain install 1.88.0 --profile minimal
       - run: python3 benchmarks/p2/integration/prepare.py p3 integration-p3
       - run: cargo +1.88.0 test --manifest-path integration-p3/crates/plybyte-sealed-experiment/Cargo.toml --test p3_join
+      - name: Compose sealed storage with P3 on canonical real games
+        if: github.event_name == 'push'
+        run: |
+          mkdir -p results
+          cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example canonical_prepare
+          cargo +1.88.0 build --release --locked -p plybyte-conformance --example oracle_plan
+          cargo +1.88.0 build --release --manifest-path integration-p3/crates/plybyte-sealed-experiment/Cargo.toml --features native-corpus --example native_seal --example p3_composed
+          python3 scripts/verify-corpus.py smoke "$RUNNER_TEMP/p2-corpus"
+          python3 scripts/prepare-canonical.py target/release/examples/canonical_prepare smoke "$RUNNER_TEMP/p2-corpus/native" "$RUNNER_TEMP/p2-canonical" > results/identity.json
+          python3 scripts/build-workload-plan.py target/release/examples/oracle_plan "$RUNNER_TEMP/p2-canonical" results/plan.json
+          bin=integration-p3/crates/plybyte-sealed-experiment/target/release/examples
+          read -r stem games plies sha < <(python3 -c 'import json; m=json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"]["smoke"];print(m["stem"],m["games"],m["mainline_plies"],m["sha256"])')
+          "$bin/native_seal" "$RUNNER_TEMP/p2-corpus/native/$stem.2cbh" "$RUNNER_TEMP/p2-packed" "$games" "$plies" "$sha" > results/generation.json
+          { git rev-parse HEAD; git -C integration-p3 rev-parse HEAD; rustc +1.88.0 -vV; lscpu; } > results/environment.txt
+          raw=()
+          for i in 0 1 2 3 4; do
+            modes=(Adaptive Hybrid)
+            if (( i % 2 )); then modes=(Hybrid Adaptive); fi
+            for mode in "${modes[@]}"; do
+              f="$RUNNER_TEMP/composed-$i-$mode.json"
+              /usr/bin/time -v -o "results/resources-$i-$mode.txt" "$bin/p3_composed" "$RUNNER_TEMP/p2-packed" results/plan.json results/generation.json "$mode" > "$f"
+              raw+=("$f")
+            done
+          done
+          python3 benchmarks/p2/integration/check_composed.py results/plan.json results/composed-report.json "${raw[@]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && github.event_name == 'push'
+        with:
+          name: p2-p3-composed
+          path: results/
+          retention-days: 14
+
   p1-paired:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
