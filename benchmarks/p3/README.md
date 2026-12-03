@@ -1,0 +1,141 @@
+# P3 initial screening (2026-12-03)
+
+Experimental Rust crate: plybyte-index-lab, feature experiments. Source uses the P0 v1 snapshot contract and GigaChess 0.3.0 only. No production format. Corpus is independently generated legal 12-ply mainlines, xorshift seed 123456789, half forced 1.e4; synthetic metadata; no proprietary records. Each workload is checked against P0's independent oracle before 30 warm samples. Raw samples are in the JSON files; first two runs contained four modes, final 2.5k run contains all six.
+
+Reproduce:
+```sh
+cargo test -p plybyte-index-lab --all-features --locked
+cargo run --release -p plybyte-index-lab --example screen --features experiments --locked -- 2500
+cargo run --release -p plybyte-index-lab --example screen --features experiments --locked -- 25000
+```
+
+Host CPU Intel Xeon E5-1620 v2, 8 logical CPUs, x86_64 Linux; shared host load varied substantially. Each query currently materializes all matching rows before paging; page times are not a true bounded first-page implementation. These are single-run warm in-memory screens, not P0's full paired protocol. No cache dropping, no persistent index I/O, no competitor timing. Whole-process RSS includes both fixture copies, oracle results and all candidate builds in sequence. Posting payload excludes full keys (104 semantic bytes before padding), map nodes, allocator/capacity, source data and headers; never interpret as total index size. Cache payload is a separate estimate (67 bytes per move bucket, excluding key/allocator overhead).
+
+## 25k, four-mode first screen
+|Mode|Build ms|Posting bytes|Common query p50 ms|Rare query p50 ms|Filtered query p50 ms|
+|---|---:|---:|---:|---:|---:|
+|GameIds|487.71|2599024|144.746|0.010|143.422|
+|Ply|340.12|3899016|36.106|0.002|41.474|
+|NextMove|485.31|4873770|15.290|0.001|11.909|
+|Adaptive|327.68|4005209|15.972|0.001|13.458|
+
+220181 distinct positions; common 25000 games, rare 1, filtered 3021. Process peak RSS 253092 KiB.
+
+## 2.5k, six-mode second screen
+|Mode|Build ms|Posting bytes|Cache bytes|Common query p50 ms|Common aggregate p50 ms|Filtered query p50 ms|
+|---|---:|---:|---:|---:|---:|---:|
+|GameIds|35.67|259864|0|13.3215|13.4350|16.1486|
+|Ply|30.90|389868|0|2.8199|2.9873|2.6950|
+|NextMove|31.46|487335|0|0.8917|1.1242|0.7297|
+|Adaptive|30.10|423661|0|0.8772|1.0037|0.7791|
+|AdaptiveCached|35.72|423661|264248|0.9295|0.0002|0.7646|
+|Roaring|36.37|744442|0|14.8125|15.0855|1.6261|
+
+24267 distinct positions; filtered 231 games. The cache is for exact unfiltered aggregates with four scope/occurrence combinations; filtered queries correctly fall back. Roaring currently uses a full metadata scan to construct a query-local bitmap; no persistent metadata index. Direct and adaptive modes read no game bodies in conformance fixtures. Game-ID and bitmap modes replay candidate games; ply references fetch game bodies but do not replay.
+
+## Direction and unresolved questions
+- Full keys guarantee equality, but their overhead is likely dominant on long-tail positions. Investigate compact reversible position keys and collision-verified sparse candidate indexes.
+- Inline singleton, small sorted lists, compressed blocks, and hot aggregates are promising. Threshold 8 was a screening choice, not tuned. Roaring per-position overhead loses badly on rare positions. Try a frequency cutoff plus persistent bitmap intersection, not blanket bitmaps.
+- Precompute all exact statistics for hot immutable positions when measured reuse justifies space. Filtered aggregations need efficient metadata bitmaps, date/rating buckets or direct occurrence aggregation without header clones.
+- P1/P2 can use SnapshotSource over their committed Snapshot. Bind index/data to the same source and generation. No same-generation source mutation is permitted. Generation mismatch returns Conflict; caller must rebuild or use oracle-equivalent fallback.
+- Writable design candidate: immutable base plus transactional delta posting segments/tombstones keyed by game ID and generation; atomically publish game data + metadata + index root via P1. Maintain old generations for readers. Rebuild/compact out of transaction, compare generation before publish, never expose new index with old data. Updates to ratings/results invalidate aggregate cache even without changed moves. P2 sealed publication must validate generation and exact counts.
+- Index construction currently retains an in-memory full posting map, so no bounded-memory/large-corpus promise. Streaming external sort, blocks, skip offsets, bounded cancellation and persistent verification are future work.
+- No GPL/AGPL implementation reused. See research references in docs/p3-position-index-research.md.
+
+## Direct persistent posting lookup
+Separate feature `persistent` uses the same full-key/packed occurrence values in redb 2.6.4 and LMDB via heed 0.22.1, aligned with P1 dependency versions. No whole-game backend duplicated. Each store is built in one write transaction with a snapshot manifest; each read checks the manifest in the same read transaction. The sample compares full occurrence values with oracle replay, including variation paths and terminal hits, and checks a missing key.
+
+```sh
+cargo test -p plybyte-index-lab --example kv_screen --all-features --locked
+cargo run --release -p plybyte-index-lab --example kv_screen --features persistent --locked -- 2500 /path/to/owned/scratch
+```
+
+The actual run used 2500 copies of P0's original repeated-position/variation game with unique IDs. This highly repetitive fixture is only a lookup/serialization screen, not a realistic disk-size comparison.
+
+|Engine|Build ms|Actual data file bytes|Warm read transaction + lookup + decode p50 ms|
+|---|---:|---:|---:|
+|redb|8.533|1589248|0.2110|
+|LMDB|3.211|118784|0.2172|
+
+Raw samples: kv-2500.json. Build time excludes GigaChess index construction (both use the same already-built index). File size excludes LMDB lock file and external storage. Neither mode was tested for power-loss recovery or true read-only reopen. Scratch data was cleaned by the experiment. These results do not select a physical posting engine.
+
+## Streaming exact-page screen (25k synthetic games)
+
+The direct occurrence modes now stream sorted game groups rather than materialize every matching row for exact position + ID order. Packed lists carry a seek checkpoint every 128 distinct games, plus exact mainline/all-variation game counts. Unfiltered exact totals use these counts; filtered exact totals scan membership and headers, without retaining all result rows. Other sorts/partial/candidate modes retain their correct full-materialization path. Cursor version is experimental and bound to source, generation and query. Deep page timing seeks to a real cursor halfway through verified results; constructing that cursor is not included.
+
+|Mode|Common page + total p50 ms|Common page without total p50 ms|Deep page without total p50 ms|Filtered page + total p50 ms|Filtered page without total p50 ms|
+|---|---:|---:|---:|---:|---:|
+|NextMove|0.92701|0.00689|0.00612|10.31057|0.16590|
+|Adaptive|0.01358|0.01337|0.01815|6.54978|0.09590|
+|AdaptiveCached|0.00733|0.00698|0.00960|6.67837|0.10165|
+
+Raw samples: streaming-25000.json. Packed posting estimate includes 24 bytes/checkpoint and 16 bytes/count pair. Adaptive total posting payload 4059577 bytes versus previous 4005209 (+54368 bytes, 1.36%). Earlier adaptive page + exact total p50 was 16.479 ms, but these are separate shared-host runs, not controlled paired speedups. Filtered aggregation now streams game groups directly rather than sorting/materializing rows (adaptive p50 6.630 ms in this run). No persistent checkpoints yet; the exported binary occurrence encoding itself is unchanged.
+
+Reproduce: cargo run --release -p plybyte-index-lab --example screen --features experiments --locked -- 25000 --direct-only
+
+## Real shared corpus: 25,000 games, mainline projection
+
+Source: existing CBVault benchmark-work realistic-25000.pgn.zst, SHA-256
+6a29253d82a9e20da8ecbc92f7fb33a3b92cbf79192643e606f294be74840dff, matches the P0 corpus manifest. Lichess CC0 source, generated annotations not redistributed. The restricted reader follows P1's GigaChess mainline projection approach, not a general PGN importer. Verified exactly 25000 games and 1648722 mainline plies; annotations and variations deliberately omitted (full fixture also contains 61828 variation plies). Each index checked against the slow independent oracle. Initial attempt picked a game with zero plies for the rare workload; corrected to a terminal position from a game of at least 40 plies and require a rare result count 1..10. Corrected run found exactly one.
+
+|Mode|Build ms|Posting payload bytes|Cache payload bytes|Common page + exact count p50 ms|Rare query p50 ms|Filtered page + count p50 ms|Unfiltered opening aggregate p50 ms|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|NextMove|2987.27|25105830|0|2.24736|0.00314|55.58771|43.84530|
+|Adaptive|2317.30|23591634|0|0.09990|0.00229|43.23045|43.73727|
+|AdaptiveCached|2742.42|23591634|4541260|0.19683|0.00319|42.37261|0.00042|
+
+1458017 distinct positions; common count 25000, rare 1, filtered 760. Raw samples: real-mainline-25000.json. Full common result materialization is much slower (190–265 ms, including cloning rich headers with tags); bounded page and cached aggregate numbers do not imply whole-result latency. Adaptive exact-count page without filter uses verified stored distinct counts; filtered counts still scan headers. Payload excludes full semantic keys (~152 MB if naively serialized as 104 bytes per distinct position), allocation overhead and source data. These numbers strengthen the case for compact collision-verified keys and independent metadata projection. Shared server load, single warm screen, not a paired production benchmark. No corpus data committed.
+
+Reproduce with the verified manifest fixture:
+```sh
+zstd -dc /path/to/realistic-25000.pgn.zst | cargo run --release -p plybyte-index-lab --example screen --features experiments --locked -- 25000 --direct-only --pgn
+```
+
+## Generation update and concurrency screen
+
+25,000 copies of P0's sample game with repeated positions/variations; batch of 20 metadata replacements, 20 deletes, 20 inserts. In-memory indexes only, not a durable game commit. Exact query and aggregate verified against oracle; compaction preserves results.
+
+|Metric|Median|
+|---|---:|
+|60 changes, new generation|0.352 ms|
+|Overlay full common query|21.272 ms|
+|Compaction|64.803 ms|
+|Compacted full common query|22.542 ms|
+|Cancellation signal to typed return|2.789 ms|
+|Query start to cancellation return|11.822 ms|
+
+Shared immutable Index, 1000 exact-count page queries per reader, verified each page: 1 worker 94093 queries/s, 2 workers 102686 queries/s, 4 workers 136523 queries/s. Includes equality checks and thread setup; one run per worker count, in-memory not durable/concurrent writers. Cancellation triggered deterministically inside 101st header read; deallocation of previously materialized candidates contributes to latency. Packed streaming path needs additional external-thread cancellation tests. Raw samples generation-25000.json.
+
+Reproduce: cargo run --release -p plybyte-index-lab --example generation_screen --features experiments --locked -- 25000
+
+## Compact exact keys, sparse verified candidates, and numeric metadata
+
+Same verified 25k mainline projection as above, 1,458,017 distinct positions. The compact key stores 64 four-bit piece codes plus eight semantic state bytes, retaining exact equality. The previous 104-byte key remains available for the KV experiment. Sparse and SparseSorted drop the full key only for single-occurrence positions, retain the fingerprint and occurrence reference, and reconstruct the actual position using GigaChess before accepting a candidate. All repeated positions retain full compact keys. SparseSorted stores singleton references in a flat sorted array with a variation-path arena. A forced zero-bit fingerprint test exercises collisions including missing positions and variation-only hits.
+
+|Mode|Estimated key bytes|Posting bytes|Metadata/bitmap bytes|Build ms|Process peak RSS KiB|Rare full query p50 ms|
+|---|---:|---:|---:|---:|---:|---:|
+|Adaptive|58320680|23591634|0|2842.36|1008456|0.00168|
+|AdaptiveMeta|58320680|23591634|906170|3137.51|1012676|0.00309|
+|Sparse|12637928|23591634|0|3219.54|1038032|0.02660|
+|SparseSorted|12637928|23591634|0|2857.39|1048532|0.01539|
+
+The old full-key payload would be 151633768 bytes. Sparse key estimates include eight fingerprint bytes per singleton but exclude map nodes/vector capacities and source storage. SparseSorted's actual flat singleton array and path arena capacity total 45682752 bytes; not an additional serialized payload. These modes have not reduced peak process RAM: build still creates a full temporary map, and RSS includes duplicated fixtures/oracle data. Separate process screens, shared-host load, not controlled paired runs. Sparse partial-position queries deliberately replay all source games as a correct fallback. Sparse export remains unsupported until exact-key reconstruction is integrated into the persistent writer.
+
+AdaptiveMeta builds exact u64 Roaring membership sets for numeric metadata and hot positions (128+ occurrences threshold; separate mainline/all-variation sets). Numeric Boolean expressions support missing values and empty/reversed ranges according to P0 semantics. Mixed text/numeric expressions take the full correct fallback, especially under OR/NOT. Opening aggregation uses numeric projections instead of cloning rich headers. Exact-count filtered pages use bitmap intersection cardinality, then stream occurrence groups only for requested rows.
+
+|Mode|Filtered page + exact count p50 ms|Filtered aggregate p50 ms|Unfiltered aggregate p50 ms|
+|---|---:|---:|---:|
+|Adaptive|55.7879|56.0983|65.1929|
+|AdaptiveMeta|1.7280|3.7656|7.0571|
+
+Raw samples compact-*.json and compact-rss.json. Follow-up exact full-result streaming removes the intermediate hit map and rejects metadata nonmatches before fetching headers:
+
+|Mode|Filtered full query p50 ms|Filtered aggregate p50 ms|Filtered page + count p50 ms|
+|---|---:|---:|---:|
+|Adaptive|65.8675|49.1744|53.4315|
+|AdaptiveMeta|18.8391|6.5728|3.5754|
+
+Raw samples streamed-*.json. Variability across runs is material; do not interpret these as paired production speedups. Both projection and bitmaps are generation-bound in memory, not yet independently durable. Reproduce single-mode runs with:
+```sh
+zstd -dc /path/to/realistic-25000.pgn.zst | cargo run --release -p plybyte-index-lab --example screen --features experiments --locked -- 25000 --pgn --mode=AdaptiveMeta
+```
