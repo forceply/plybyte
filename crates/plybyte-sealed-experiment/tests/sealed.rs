@@ -1,0 +1,196 @@
+use plybyte_conformance::{assert_snapshot, sample_game};
+use plybyte_core::*;
+use plybyte_sealed_experiment::*;
+use std::{
+    fs,
+    path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
+};
+static ID: AtomicU64 = AtomicU64::new(0);
+struct Temp(PathBuf);
+impl Temp {
+    fn new() -> Self {
+        let p = std::env::temp_dir().join(format!(
+            "plybyte-p2-{}-{}",
+            std::process::id(),
+            ID.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&p).unwrap();
+        Self(p)
+    }
+}
+impl Drop for Temp {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+fn game(id: u64) -> Game {
+    let mut g = sample_game();
+    g.header.id = GameId(id);
+    g.header.date.year = (!id.is_multiple_of(3)).then_some(2000 + (id % 5) as u16);
+    g.header.black_elo = (id.is_multiple_of(2)).then_some(2300);
+    g.header.black.name = (id.is_multiple_of(2)).then_some("李".into());
+    g.header.white.name = Some(
+        if id.is_multiple_of(2) {
+            "Åsa"
+        } else {
+            "Борис"
+        }
+        .into(),
+    );
+    g
+}
+fn sid() -> SnapshotId {
+    SnapshotId {
+        source: [7; 16],
+        generation: 1,
+    }
+}
+fn all() -> Query {
+    Query {
+        filter: Filter::All,
+        position: None,
+        sort: Sort::Id,
+    }
+}
+#[test]
+fn lifecycle_and_exact_queries() {
+    let tmp = Temp::new();
+    let c = Cancel::default();
+    let gs: Vec<_> = (1..=13).map(game).collect();
+    create(&tmp.0, sid(), 20, gs.clone().into_iter().map(Ok), &c).unwrap();
+    let old = Sealed::open(&tmp.0).unwrap();
+    assert_eq!(old.high_water(), 20);
+    let raw: Vec<u8> = gs[0]
+        .line
+        .moves
+        .iter()
+        .flat_map(|n| n.word.to_le_bytes())
+        .collect();
+    assert_eq!(old.move_bytes(GameId(1)).unwrap(), raw);
+    for sort in [
+        Sort::Id,
+        Sort::YearAscending,
+        Sort::YearDescending,
+        Sort::WhiteEloDescending,
+    ] {
+        for filter in [
+            Filter::All,
+            Filter::And(vec![
+                Filter::Text {
+                    field: Field::EitherPlayer,
+                    mode: TextMatch::Exact,
+                    value: "åSA".into(),
+                },
+                Filter::EloBoth {
+                    min: 2200,
+                    max: 2500,
+                },
+                Filter::Year {
+                    min: 2000,
+                    max: 2004,
+                },
+            ]),
+            Filter::Not(Box::new(Filter::Year {
+                min: 2000,
+                max: 2004,
+            })),
+            Filter::Text {
+                field: Field::Site,
+                mode: TextMatch::Contains,
+                value: "absent".into(),
+            },
+        ] {
+            assert_snapshot(
+                &old,
+                &gs,
+                &Query {
+                    filter,
+                    position: None,
+                    sort,
+                },
+                3,
+            )
+            .unwrap();
+        }
+    }
+    let page = old
+        .query(
+            &all(),
+            &PageRequest {
+                limit: 2,
+                after: None,
+                exact_total: true,
+            },
+            &c,
+        )
+        .unwrap();
+    let cursor = page.next.unwrap();
+    assert_eq!(
+        append(&tmp.0, sid(), [Ok(game(15))], &c),
+        Err(Error::Conflict)
+    );
+    let next = append(&tmp.0, sid(), [Ok(game(21)), Ok(game(22))], &c).unwrap();
+    assert_eq!(old.count(), 13);
+    assert_eq!(old.game(GameId(21), &c), Err(Error::NotFound));
+    let new = Sealed::open(&tmp.0).unwrap();
+    assert_eq!(new.count(), 15);
+    assert_eq!(new.id(), next);
+    assert_eq!(
+        new.query(
+            &all(),
+            &PageRequest {
+                limit: 2,
+                after: Some(cursor),
+                exact_total: true
+            },
+            &c
+        ),
+        Err(Error::StaleCursor)
+    );
+    let compacted = compact(&tmp.0, next, &c).unwrap();
+    let final_db = Sealed::open(&tmp.0).unwrap();
+    assert_eq!(final_db.id(), compacted);
+    assert_eq!(final_db.high_water(), 22);
+    assert_eq!(new.game(GameId(21), &c).unwrap(), game(21));
+    assert_eq!(final_db.verify(&c).unwrap().games, 15);
+    let dst = Temp::new();
+    seal(&dst.0, &final_db, 22, &c).unwrap();
+    let copy = Sealed::open(&dst.0).unwrap();
+    assert_eq!(copy.id(), compacted);
+    assert_eq!(copy.game(GameId(1), &c).unwrap(), gs[0]);
+}
+#[test]
+fn interrupted_append_and_corruption() {
+    let tmp = Temp::new();
+    let c = Cancel::default();
+    create(&tmp.0, sid(), 1, [Ok(game(1))], &c).unwrap();
+    // Error after writing a valid game leaves old manifest visible, orphan not reused.
+    assert!(append(&tmp.0, sid(), [Ok(game(2)), Err(Error::Cancelled)], &c).is_err());
+    let old = Sealed::open(&tmp.0).unwrap();
+    assert_eq!(old.id(), sid());
+    assert_eq!(old.count(), 1);
+    let next = append(&tmp.0, sid(), [Ok(game(2))], &c).unwrap();
+    let db = Sealed::open(&tmp.0).unwrap();
+    assert_eq!(db.id(), next);
+    let path = tmp.0.join("seg-1-0/moves");
+    let mut b = fs::read(&path).unwrap();
+    b[0] ^= 1;
+    fs::write(path, b).unwrap();
+    assert!(matches!(db.verify(&c), Err(Error::Corrupt(_))));
+}
+#[test]
+fn invalid_and_cancelled_publications() {
+    let t = Temp::new();
+    let c = Cancel::default();
+    let mut bad = game(1);
+    bad.line.moves[0].word = 0x9000;
+    assert!(create(&t.0, sid(), 1, [Ok(bad)], &c).is_err());
+    assert!(!t.0.join("manifest.json").exists());
+    c.cancel();
+    assert_eq!(
+        create(&t.0, sid(), 1, [Ok(game(1))], &c),
+        Err(Error::Cancelled)
+    );
+    assert!(!t.0.join("manifest.json").exists());
+}

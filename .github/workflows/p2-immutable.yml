@@ -1,0 +1,52 @@
+name: P2 immutable storage screen
+on:
+  push:
+    branches: ['research/immutable-reference-storage']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  packed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
+      - run: cargo +1.88.0 fmt --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --check
+      - run: cargo +1.88.0 clippy --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --locked --all-targets -- -D warnings
+      - run: cargo +1.88.0 test --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --locked
+  physical-screen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        games: [25000, 100000]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - run: python3 -m venv "$RUNNER_TEMP/p2-venv"
+      - run: '"$RUNNER_TEMP/p2-venv/bin/pip" install --only-binary=:all: -r benchmarks/p2/requirements.txt'
+      - name: Generate identical fixture using GigaChess
+        run: |
+          mkdir -p results
+          df -h "$RUNNER_TEMP"
+          cargo +1.88.0 run --release --locked --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --example generate -- "$RUNNER_TEMP/p2-packed" ${{ matrix.games }} > results/generation.json
+          { git rev-parse HEAD; uname -a; lscpu; rustc +1.88.0 -vV; "$RUNNER_TEMP/p2-venv/bin/pip" freeze; } > results/environment.txt
+      - name: Screen columnar APIs
+        run: |
+          set +e
+          "$RUNNER_TEMP/p2-venv/bin/python" benchmarks/p2/screen.py "$RUNNER_TEMP/p2-packed" "$RUNNER_TEMP/p2-screen"
+          code=$?
+          if test -f "$RUNNER_TEMP/p2-screen/report.json"; then cp "$RUNNER_TEMP/p2-screen/report.json" results/; fi
+          exit "$code"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: p2-screen-${{ matrix.games }}
+          path: results/
+          retention-days: 14
