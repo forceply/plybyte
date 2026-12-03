@@ -23,6 +23,37 @@ pub(super) struct Run<'a, S: Source> {
     pub(super) prepare_ns: u64,
     pub(super) c: &'a Cancel,
 }
+// Canonical ASCII JSON compatible with the independently produced Python oracle.
+fn canonical(v: &Value) -> String {
+    fn sorted(v: &Value) -> Value {
+        match v {
+            Value::Object(m) => {
+                let mut keys: Vec<_> = m.keys().collect();
+                keys.sort_unstable();
+                Value::Object(
+                    keys.into_iter()
+                        .map(|k| (k.clone(), sorted(&m[k])))
+                        .collect(),
+                )
+            }
+            Value::Array(a) => Value::Array(a.iter().map(sorted).collect()),
+            v => v.clone(),
+        }
+    }
+    let raw = sorted(v).to_string();
+    let mut out = String::with_capacity(raw.len());
+    use std::fmt::Write;
+    for ch in raw.chars() {
+        if ch.is_ascii() && ch != '\x7f' {
+            out.push(ch);
+        } else {
+            for u in ch.encode_utf16(&mut [0; 2]) {
+                write!(&mut out, "\\u{:04x}", u).unwrap();
+            }
+        }
+    }
+    out
+}
 pub(super) fn evaluate<S: Source>(
     read: &impl DiskRead,
     r: &Run<'_, S>,
@@ -105,16 +136,65 @@ pub(super) fn evaluate<S: Source>(
             return Err("timed disk result changed".into());
         }
     }
-    let rows = ix.query(r.data, &q, r.c)?;
+    let verify_start = Instant::now();
     let opening = ix
         .aggregate(r.data, &q, r.c)?
         .into_iter()
         .collect::<Vec<_>>();
-    let result = json!({"exact_total":rows.len(),"rows":rows,"opening":opening});
-    println!(
-        "{}",
-        json!({"identity":{"corpus_sha256":r.corpus_sha,"plan_sha256":r.plan_sha,"case_id":r.case["id"],"metric":r.metric},"samples_ns":samples,"result":result,"timed_result":warm,"resources":{"storage":r.storage,"index":r.mode,"prepare_open_ns":r.prepare_ns,"index_build_ns":build_ns,"index_engine_reopen_ns":open_ns,"index_projection_open_ns":projection_open_ns,"scratch_bytes":bytes(r.scratch)?,"index_build_stats":stats,"positions":ix.positions(),"read_only_mode":if r.mode=="disk-redb"{"read-transactions-only"}else{"native-read-only"}}})
-    );
+    let v = heed::lmdb_version();
+    let mut output = json!({"identity":{"corpus_sha256":r.corpus_sha,"plan_sha256":r.plan_sha,"case_id":r.case["id"],"metric":r.metric},"samples_ns":samples,"timed_result":warm,"resources":{"storage":r.storage,"index":r.mode,"prepare_open_ns":r.prepare_ns,"index_build_ns":build_ns,"index_engine_reopen_ns":open_ns,"index_projection_open_ns":projection_open_ns,"scratch_bytes":bytes(r.scratch)?,"index_build_stats":stats,"positions":ix.positions(),"read_only_mode":if r.mode=="disk-redb"{"read-transactions-only"}else{"native-read-only"},"native_lmdb":format!("{}.{}.{}",v.major,v.minor,v.patch)}});
+    if q.sort == Sort::Id {
+        let total = ix
+            .page(
+                r.data,
+                &q,
+                &PageRequest {
+                    limit: 1,
+                    after: None,
+                    exact_total: true,
+                },
+                r.c,
+            )?
+            .exact_total
+            .ok_or("missing exact total")?;
+        let mut h = Sha256::new();
+        h.update(format!(
+            "{{\"exact_total\":{},\"opening\":{},\"rows\":[",
+            total,
+            canonical(&json!(opening))
+        ));
+        let mut count = 0u64;
+        let visited = ix.visit_exact_hits(r.data, &q, r.c, |id, hits| {
+            let header = r.data.header(id)?;
+            if header.id != id {
+                return Err(Error::Corrupt("header ID differs".into()));
+            }
+            if count != 0 {
+                h.update(b",");
+            }
+            h.update(canonical(&json!(Row {
+                header,
+                hits: hits.to_vec()
+            })));
+            count += 1;
+            Ok(())
+        })?;
+        if visited != count || count != total {
+            return Err("streamed count differs".into());
+        }
+        h.update(b"]}");
+        output["result_sha256"] = json!(format!("{:x}", h.finalize()));
+        // On the smaller corpus cross-check the original full result too.
+        if r.n <= 25000 {
+            let rows = ix.query(r.data, &q, r.c)?;
+            output["result"] = json!({"exact_total":rows.len(),"rows":rows,"opening":opening});
+        }
+    } else {
+        let rows = ix.query(r.data, &q, r.c)?;
+        output["result"] = json!({"exact_total":rows.len(),"rows":rows,"opening":opening});
+    }
+    output["resources"]["full_verification_ns"] = json!(ns(verify_start));
+    println!("{}", output);
     Ok(())
 }
 pub(super) fn stream_build(

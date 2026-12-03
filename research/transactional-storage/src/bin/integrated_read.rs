@@ -274,6 +274,12 @@ fn full(source: &Data, index: Option<&Index>, q: &Query, n: u64, c: &Cancel) -> 
 }
 fn main() -> R<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args == ["native-version"] {
+        let v = heed::lmdb_version();
+        println!("{}.{}.{}", v.major, v.minor, v.patch);
+        return Ok(());
+    }
+
     if args.first().is_some_and(|s| s == "seal-control") {
         if args.len() != 5 {
             return Err("seal-control corpus count sha root".into());

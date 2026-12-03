@@ -178,7 +178,11 @@ jobs:
         if: always()
         with:
           name: lmdb-layout-screen-${{ matrix.tier }}
-          path: evidence/
+          path: |
+            evidence/**/*.json
+            evidence/*.txt
+            evidence/*.sha256
+            !evidence/**/scratch/**
           retention-days: 14
   bindings:
     needs: fixture

@@ -41,7 +41,16 @@ def measure(exe, args, timeout, identity=None, expected_timed=None):
         samples = r["samples_ns"]
         if len(samples) < 30 or any(type(x) is not int or x < 0 for x in samples):
             raise ValueError("at least 30 nonnegative integer nanosecond samples required")
-        record = {"status": "ok", "samples_ns": samples, "result_digest": digest(r["result"]),
+        if "result_sha256" in r:
+            # Digest-only verification is allowed solely in strict oracle-gated mode.
+            full_digest=r["result_sha256"]
+            if identity is None or expected_timed is None or not isinstance(full_digest,str) or not re.fullmatch("[0-9a-f]{64}",full_digest):
+                raise ValueError("invalid/unqualified streaming digest")
+            if "result" in r and digest(r["result"]) != full_digest:
+                raise ValueError("streamed digest differs from materialized result")
+        else:
+            full_digest=digest(r["result"])
+        record = {"status": "ok", "samples_ns": samples, "result_digest": full_digest,
                   "median_ns": statistics.median(samples), "p95_ns": percentile(samples, 95),
                   "p99_ns": percentile(samples, 99) if len(samples) >= 100 else None,
                   "resources": r.get("resources", {})}
