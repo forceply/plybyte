@@ -27,14 +27,9 @@ def build(out):
     for v,m in VERS.items():
         src=scratch/v;src.mkdir()
         for f,h in m["files"].items():
-            url=f"https://gitlab.com/openldap/openldap/-/raw/{m['revision']}/libraries/liblmdb/{f}"
-            for attempt in range(3):
-                try:
-                    with urllib.request.urlopen(url,timeout=60) as response:data=response.read(4*1024*1024)
-                    assert hashlib.sha256(data).hexdigest()==h,(v,f,"source hash")
-                    break
-                except Exception:
-                    if attempt==2:raise
+            source=HERE/"upstream"/v/f
+            data=source.read_bytes()
+            assert hashlib.sha256(data).hexdigest()==h,(v,f,"source hash")
             (src/f).write_bytes(data)
         bdir=scratch/("cmake-"+v)
         configure=["cmake","-S",HERE,"-B",bdir,"-DCMAKE_BUILD_TYPE=Release",f"-DLMDB_SRC={src.resolve()}"]

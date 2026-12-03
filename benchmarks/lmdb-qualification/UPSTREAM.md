@@ -80,7 +80,7 @@ including license text when redistributing. Permissive usage is plausible
 for MIT PlyByte and commercial applications; this is engineering license
 assessment, not legal certification. Full transitives, wheel/npm notice
 bundles, symbols, cross-platform native builds and known advisories remain
-gates. No upstream C modifications or vendored code committed.
+gates. Pristine pinned upstream C source snapshots (with original LICENSE) are retained for reproducibility and to avoid GitLab HTTP 429. No C code modifications or permanent fork.
 
 Use separate official C probes and typed/raw Rust probes for exact source
 comparisons. For maintained binding integration, first test upstream

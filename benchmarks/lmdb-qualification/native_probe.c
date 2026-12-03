@@ -55,7 +55,10 @@ static void choose(const char* layout){
 }
 static MDB_env* open_env(const char* file,int ro,int create,int page){
  MDB_env*e=NULL;TRY(mdb_env_create(&e));TRY(mdb_env_set_maxdbs(e,16));TRY(mdb_env_set_maxreaders(e,64));
- TRY(mdb_env_set_mapsize(e,(size_t)2*1024*1024*1024));
+ size_t map_size=(size_t)2*1024*1024*1024;
+ const char* override=getenv("PLYBYTE_LAB_MAP_MIB");
+ if(override){unsigned long mib=strtoul(override,NULL,10);REQUIRE(mib>=16&&mib<=16384);map_size=(size_t)mib*1024*1024;}
+ TRY(mdb_env_set_mapsize(e,map_size));
 #if MDB_VERSION_MAJOR >= 1
  if(create&&page)TRY(mdb_env_set_pagesize(e,page));
 #else

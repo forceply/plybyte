@@ -1,5 +1,5 @@
 //! Same-library typed-vs-raw read control. Not a production wrapper.
-use heed::{types::Bytes, Database, EnvFlags, EnvOpenOptions};
+use heed::{types::Bytes, CommitOrAbort, EnvFlags, EnvOpenOptions};
 use std::{
     ffi::{CStr, CString},
     fs,
@@ -177,19 +177,25 @@ fn main() -> R<()> {
             .open(path)?
     };
     if create {
-        let mut tx = env.write_txn()?;
-        let db: Database<Bytes, Bytes> = env.create_database(&mut tx, Some("headers"))?;
-        for (k, v) in &rows {
-            db.put(&mut tx, k, v)?;
-        }
-        tx.commit()?;
+        let tx = env.write_txn()?;
+        env.create_databases_and_commit(tx, |dbo, tx| -> R<_> {
+            let db = dbo.create_database::<Bytes, Bytes>(tx, Some("headers"))?;
+            for (k, v) in &rows {
+                db.put(tx, k, v)?;
+            }
+            Ok(CommitOrAbort::<_, ()>::Commit(db))
+        })?
+        .unwrap_commit();
     } else {
         let tx = env.read_txn()?;
-        let db: Database<Bytes, Bytes> = env
-            .open_database(&tx, Some("headers"))?
+        let db = env
+            .open_databases_and_commit(tx, |dbo, tx| -> R<_> {
+                Ok(CommitOrAbort::<_, ()>::Commit(
+                    dbo.open_database::<Bytes, Bytes>(tx, Some("headers"))?,
+                ))
+            })?
+            .unwrap_commit()
             .ok_or("missing headers")?;
-        // Named DB opening transaction completes before another DBI open.
-        tx.commit()?;
         let tx = env.read_txn()?;
         let samples = measure(&rows, |k| Ok(db.get(&tx, k)?.ok_or("missing header")?))?;
         println!(

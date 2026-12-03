@@ -29,11 +29,16 @@ def hold_test(cmd,other):
         return {"other":result,"holder_exit":p.returncode,"holder_stdout":buf.decode(errors="replace"),"holder_stderr":err}
     finally:
         if p.poll() is None:p.kill();p.wait()
-for ver,official in [("heed","0.9.37"),("heed3","1.0.3")]:
+variants=[("heed","0.9.37"),("heed3","1.0.3")]
+if (root/"heed3-official").exists():variants.append(("heed3-official","1.0.3"))
+for ver,official in variants:
     rust=root/ver;native=exe(binaries,official);row={}
     db=scratch/(ver+".pbtest")
     args=[fixture/"headers.bin"]
     row["create"]=run([rust,"create",db,*args])
+    if ver=="heed3-official":
+        version=json.loads(row["create"]["stdout"].splitlines()[0])
+        assert (version["major"],version["minor"],version["patch"])==(1,0,3)
     row["typed"]=[];row["raw"]=[]
     for i in range(5):
         for mode in (["typed","raw"] if i%2==0 else ["raw","typed"]):

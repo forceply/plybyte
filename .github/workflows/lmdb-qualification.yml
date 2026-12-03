@@ -24,6 +24,8 @@ jobs:
           path: fixture/
           retention-days: 14
   producer:
+    env:
+      PLYBYTE_LAB_MAP_MIB: 32
     needs: fixture
     strategy:
       fail-fast: false
@@ -60,6 +62,8 @@ jobs:
           path: binaries/
           retention-days: 14
   consumer:
+    env:
+      PLYBYTE_LAB_MAP_MIB: 32
     needs: [fixture, producer]
     if: always() && needs.fixture.result == 'success'
     strategy:
@@ -98,6 +102,8 @@ jobs:
           path: consumed/
           retention-days: 14
   roundtrip:
+    env:
+      PLYBYTE_LAB_MAP_MIB: 32
     needs: [fixture, consumer]
     if: always() && needs.fixture.result == 'success'
     strategy:
@@ -136,6 +142,12 @@ jobs:
           path: returned/
           retention-days: 14
   layout:
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich]
+    env:
+      TIER: ${{ matrix.tier }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -147,9 +159,9 @@ jobs:
       - run: |
           mkdir evidence
           df -h "$RUNNER_TEMP"
-          python3 scripts/verify-corpus.py smoke "$RUNNER_TEMP/lmdb-source"
+          python3 scripts/verify-corpus.py "$TIER" "$RUNNER_TEMP/lmdb-source"
           cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example canonical_prepare
-          python3 scripts/prepare-canonical.py target/release/examples/canonical_prepare smoke "$RUNNER_TEMP/lmdb-source/native" "$RUNNER_TEMP/lmdb-canonical" > evidence/identity.json
+          python3 scripts/prepare-canonical.py target/release/examples/canonical_prepare "$TIER" "$RUNNER_TEMP/lmdb-source/native" "$RUNNER_TEMP/lmdb-canonical" > evidence/identity.json
           cargo +1.97.1 build --release --locked --manifest-path research/transactional-storage/Cargo.toml --no-default-features --features consolidation --bin lmdb_fixture
           research/transactional-storage/target/release/lmdb_fixture "$RUNNER_TEMP/lmdb-fixture" "$RUNNER_TEMP/lmdb-canonical/games.jsonl"
           cp "$RUNNER_TEMP/lmdb-fixture/oracle.json" evidence/oracle.json
@@ -162,7 +174,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: lmdb-layout-screen
+          name: lmdb-layout-screen-${{ matrix.tier }}
           path: evidence/
           retention-days: 14
   bindings:
@@ -187,8 +199,23 @@ jobs:
           sha256sum native-bindings/* > evidence/binaries.txt
           cargo +1.97.1 tree --locked --manifest-path research/lmdb-binding-lab/heed/Cargo.toml > evidence/heed-tree.txt
           cargo +1.97.1 tree --locked --manifest-path research/lmdb-binding-lab/heed3/Cargo.toml > evidence/heed3-tree.txt
+      - name: Build official LMDB 1.0.3 through unchanged heed3 wrapper
+        run: |
+          python3 benchmarks/lmdb-qualification/prepare_official_binding.py "$RUNNER_TEMP/official-sys"
+          mkdir -p "$RUNNER_TEMP/official-rust/src" "$RUNNER_TEMP/official-rust/heed3"
+          cp research/lmdb-binding-lab/src/main.rs "$RUNNER_TEMP/official-rust/src/"
+          cp research/lmdb-binding-lab/heed3/Cargo.{toml,lock} "$RUNNER_TEMP/official-rust/heed3/"
+          cd "$RUNNER_TEMP/official-rust/heed3"
+          printf '\n[patch.crates-io]\nlmdb-master3-sys = { path = "%s" }\n' "$RUNNER_TEMP/official-sys" >> Cargo.toml
+          cargo +1.97.1 update -p lmdb-master3-sys
+          cargo +1.97.1 build --locked --release --features raw/bindgen
+          cp target/release/heed3-probe "$GITHUB_WORKSPACE/native-bindings/heed3-official"
+          cp Cargo.lock "$GITHUB_WORKSPACE/evidence/official-lock.txt"
+          sha256sum "$RUNNER_TEMP/official-sys/src/bindings.rs" > "$GITHUB_WORKSPACE/evidence/generated-bindings.sha256"
       - run: python3 benchmarks/lmdb-qualification/run.py build official
+        if: always()
       - run: python3 benchmarks/lmdb-qualification/binding_test.py native-bindings fixture official evidence/results
+        if: always()
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
