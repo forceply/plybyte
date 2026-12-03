@@ -35,6 +35,15 @@ jobs:
         run: |
           python3 scripts/verify-corpus.py "$TIER" "$RUNNER_TEMP/plybyte-corpus"
           cp "$RUNNER_TEMP/plybyte-corpus/verified.json" results/member-hashes.json
+      - name: Validate direct native mainline projection (smoke only)
+        if: inputs.tier == '' || inputs.tier == 'smoke'
+        env:
+          TIER: ${{ inputs.tier || (github.event_name == 'schedule' && 'standard' || 'smoke') }}
+        run: |
+          if [ "$TIER" = smoke ]; then
+            cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example native_check
+            python3 scripts/check-native-mainlines.py target/release/examples/native_check "$TIER" "$RUNNER_TEMP/plybyte-corpus/native" results/native-mainlines.json
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

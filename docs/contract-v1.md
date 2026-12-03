@@ -12,3 +12,5 @@ This is a pre-1.0 integration contract; breaking changes require an explicit ver
 - Transactions are atomic, durable only if declared; rollback/drop does not publish writes. Seal publishes validated immutable generations atomically; read-only access never modifies a source. Index generations must match data or use a correct fallback. Import/export and integrity checks report malformed/unsupported data; lossless canonical format encoding beyond logical schema is not frozen yet.
 
 Null move 0xffff is the upstream pass representation, legal only where GigaChess permits it. Other invalid promotion bits are rejected. Oracle variation depth is bounded to 128 levels.
+
+The reference memory adapter is non-durable and test-only. Its CanonicalV1 JSON Lines implementation is a provisional test codec, not a selected disk format or final interchange wire encoding. Physical fault injection must exercise each actual storage candidate.
