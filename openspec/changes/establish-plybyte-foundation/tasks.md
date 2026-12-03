@@ -1,0 +1,11 @@
+## Foundation
+- [x] Create workspace and versioned initial contracts.
+- [x] Define workload IDs and benchmark record schema.
+- [x] Implement slow replay oracle and initial conformance/lifecycle reference coverage.
+- [x] Verify public smoke corpus archive and members; validate initial paired runner.
+- [x] Verify direct native mainline projection against both CBH and 2CBH.
+- [x] Validate OpenSpec change with strict validation.
+- [x] Confirm complete cross-platform CI including macOS and special fixture gate at ad34ad8 (new revisions must independently pass).
+- [ ] Complete full annotation-preserving native/PGN import and canonical interchange specification.
+- [ ] Integrate P1/P2/P3 candidate adapters and physical fault tests; run paired competitive comparisons.
+- [ ] Complete release license notices and API review before publishing packages.

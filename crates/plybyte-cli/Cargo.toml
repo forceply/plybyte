@@ -1,0 +1,17 @@
+[package]
+name = "plybyte-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "plybyte"
+path = "src/main.rs"
+
+[dependencies]
+plybyte.workspace = true
+
+[features]
+default = []
+cbvault = ["plybyte/cbvault"]

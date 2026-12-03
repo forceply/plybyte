@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "contract_version",
+    "revision",
+    "backend",
+    "workload",
+    "corpus_sha256",
+    "profile",
+    "environment",
+    "samples_ns",
+    "result_digest",
+    "status"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "contract_version": {
+      "const": 1
+    },
+    "revision": {
+      "type": "string"
+    },
+    "backend": {
+      "type": "string"
+    },
+    "workload": {
+      "type": "string"
+    },
+    "corpus_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "profile": {
+      "const": "release"
+    },
+    "environment": {
+      "type": "object",
+      "required": [
+        "os",
+        "arch",
+        "cpu",
+        "threads",
+        "cache_state"
+      ],
+      "properties": {
+        "os": {
+          "type": "string"
+        },
+        "arch": {
+          "type": "string"
+        },
+        "cpu": {
+          "type": "string"
+        },
+        "threads": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cache_state": {
+          "enum": [
+            "process-cold",
+            "warm",
+            "os-cold-verified"
+          ]
+        }
+      }
+    },
+    "samples_ns": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "result_digest": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "unsupported",
+        "failed"
+      ]
+    },
+    "resources": {
+      "type": "object"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "harness_revision": {
+      "type": "string"
+    },
+    "pair": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "executable_sha256": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "command": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "median_ns": {
+      "type": "number",
+      "minimum": 0
+    },
+    "p95_ns": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "p99_ns": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "items_per_second": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ok"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "samples_ns": {
+            "minItems": 30
+          },
+          "result_digest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      }
+    }
+  ]
+}

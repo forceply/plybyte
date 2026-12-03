@@ -1,0 +1,37 @@
+[package]
+name = "plybyte"
+description = "Chess database engine with shared writable and immutable contracts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[dependencies]
+plybyte-core.workspace = true
+cbvault = { version = "=0.3.0", optional = true }
+gigachess = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true
+sha2 = "=0.10.9"
+
+[features]
+default = []
+# Reserved integration boundaries, not implemented capabilities.
+transactional = []
+immutable = []
+indexes = []
+cbvault = ["dep:cbvault", "dep:gigachess"]
+
+[[example]]
+name = "native_check"
+required-features = ["cbvault"]
+
+[[example]]
+name = "canonical_prepare"
+required-features = ["cbvault"]
+
+[[example]]
+name = "native_annotated_check"
+required-features = ["cbvault"]
