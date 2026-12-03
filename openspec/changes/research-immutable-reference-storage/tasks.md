@@ -18,4 +18,5 @@
 - [x] Optional compressed-annotation layout and rich benchmark (100K passed; 89.4% reduction).
 - [x] Qualify split LMDB payload + typed SQLite metadata projection (25K/100K passed, rich footprint 1.326x typed SQLite).
 - [x] Qualify lean typed metadata-only projection (25K/100K passed, 0.94x typed SQLite game+metadata bytes).
-- [ ] Direct bulk construction of lean projection (implemented; CI pending).
+- [x] Direct bulk construction of lean projection (25K/100K passed, same footprint and digest, 2.03x/2.91x construction).
+- [x] Refreshed 3.41M metadata screen with indexed prefix baseline and bounded top-k (scale job passed; unrelated macOS job cancelled).

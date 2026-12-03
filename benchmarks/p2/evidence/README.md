@@ -184,3 +184,10 @@ on identical sealed storage. New CI still required.
   lean-smoke/ and lean-rich/ retain comparative native arms.
   Isolated game + metadata footprint now smaller than typed SQLite.
   47215601242 correctness passed. Scale rerun 47215657454 queued.
+
+- 47217790755 direct bulk construction passed smoke/rich;
+  direct-smoke/, direct-rich/ preserve same-runner comparisons.
+- 47215657454 scale native metadata job passed;
+  scale-metadata-topk/ contains corrected baseline and bounded rank
+  evidence. Overall workflow non-success due to cancelled macOS
+  packed job, unrelated to native scale job.

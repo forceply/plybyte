@@ -346,3 +346,55 @@ CI is pending, so no construction improvement is claimed yet.
 Refreshed 3.41M metadata screen (47215657454) was queued at inspection;
 do not use its future results or generalize the older non-sargable
 SQLite prefix result. Prior full scale results remain archived.
+
+## Direct construction and refreshed scale metadata: qualified
+
+Run 47217790755 passed smoke/rich direct lean metadata construction.
+Both direct and stripped lean modes produce the same field digest,
+full timed digest, and exact footprint (16,285,696 / 63,483,904 bytes).
+Construction stage times (import + finish_import + compact/verify),
+same-runner smoke 1.872/0.922s (2.03x), rich 11.920/4.091s (2.91x).
+Rich direct/stripped import 2.057/9.043s, finish 0.528/0.131s,
+compact/verify 1.505/2.746s. No demonstrated peak scratch improvement:
+retained scratch remains 100,655,104 bytes in both rich arms.
+The direct layout is the preferred construction path for this
+alternative, but no cross-store atomic publication is implemented.
+
+Refreshed scale run 47215657454 native-corpus-screen succeeded
+on 3,410,497 games; overall workflow non-success because the unrelated
+macOS packed job was cancelled. Linux x86/ARM packed jobs passed.
+All exact metadata queries and bounded top-k passed. Same projection:
+SQLite 789,291,008B, Arrow 333,737,714B, Vortex 33,577,188B.
+Median ms SQLite / Vortex bounded top-k: all-first 13.807/78.506,
+all-deep 13.895/138.646, medium 149.224/19.211, medium-deep
+160.455/47.618, complex 135.227/6.609, player-site 2.177/9.342,
+text 11.548/33.164, zero 0.073/0.333. Corrected indexed prefix
+reverses the previous text-query advantage. Vortex native numeric
+pushdown plus bounded ranking performs very well for large medium
+and complex filters; SQLite better on selective and unfiltered pages.
+Still Python API screen, not Rust end-to-end.
+
+## Consolidation handoff: prefer one authoritative engine
+
+P0 dd64b0d archived 25K mixed traces: unified LMDB indexed KV
+vs typed SQLite ~1.494/1.590/1.587/1.505x median paired speedup
+professional/personal/editing/reference; 24,000 ops and exact trace
+and final state digests. Compacted mutable scratch footprint remains
+larger (202,596,352 vs 126,701,568 bytes). P0 compact reference
+matrix 10/10 comparable, LMDB vs unified SQLite common/deep
+page 3.926/3.935x; filtered opening 0.801x, rare 2.208x.
+These are different storage/index arrangements from P2 split,
+and are not interchangeable speedup estimates.
+
+P2 recommends P0 first qualify a unified LMDB candidate with
+optimized typed SQLite as equally serious control. The verified
+lean SQL metadata sidecar is a rebuildable alternative, not a
+second authoritative database or a commitment to two engines.
+Avoid implementing a new production two-store publisher until
+the comparative evidence establishes that it is necessary.
+Retain Vortex for compressed analytical projection research and
+Zstd for richly annotated immutable layouts. See handoff-p0.md.
+
+No further large local builds at the current disk threshold.
+Remaining native Vortex Rust, Scid/AIX/BBRB, Windows publication,
+and full combined architecture qualification are explicitly open.
