@@ -1,0 +1,3 @@
+Run 47200970153: full physical screen passed; metadata sidecar partial only,
+failed at residual text filter with Arrow string_view take kernel error.
+Earlier verified queries are observations, not a complete ranking.

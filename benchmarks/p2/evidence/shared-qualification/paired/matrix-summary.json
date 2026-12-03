@@ -1,0 +1,147 @@
+{
+  "corpus_sha256": "21acf1bf500d87e3bc5d04fa149961c4a6519763dc3540d57f0efa90d0f4a001",
+  "plan_sha256": "01028bec4a79cccc36e8eeb3bc3ec1425165b54c69ae25517a82f7e8fdc5d825",
+  "pairs": [
+    {
+      "id": "game-random-retrieval",
+      "mode": "storage",
+      "case": "game-random",
+      "metric": "retrieval",
+      "baseline": "legacy",
+      "candidate": "buffered",
+      "exit": 0,
+      "summary": {
+        "comparable": true,
+        "semantic_mismatch": false,
+        "pairs": 5,
+        "status_counts": {
+          "ok": 10,
+          "failed": 0,
+          "unsupported": 0
+        },
+        "ratios": {
+          "median_ns": {
+            "baseline_vs_candidate_speedup": [
+              3.3617702880864653,
+              3.4466416367177306,
+              3.391141800746766,
+              3.4961804352762367,
+              3.3677954743640215
+            ],
+            "median": 3.391141800746766,
+            "min": 3.3617702880864653,
+            "max": 3.4961804352762367,
+            "stdev": 0.05743697749396607
+          },
+          "p95_ns": {
+            "baseline_vs_candidate_speedup": [
+              1.170024403619022,
+              0.8752506389765012,
+              0.9410938877577587,
+              0.8915156105209178,
+              1.119737939549054
+            ],
+            "median": 0.9410938877577587,
+            "min": 0.8752506389765012,
+            "max": 1.170024403619022,
+            "stdev": 0.13605654832596759
+          }
+        }
+      }
+    },
+    {
+      "id": "metadata-complex-first-page-total",
+      "mode": "storage",
+      "case": "metadata-complex",
+      "metric": "first-page-total",
+      "baseline": "legacy",
+      "candidate": "buffered",
+      "exit": 0,
+      "summary": {
+        "comparable": true,
+        "semantic_mismatch": false,
+        "pairs": 5,
+        "status_counts": {
+          "ok": 10,
+          "failed": 0,
+          "unsupported": 0
+        },
+        "ratios": {
+          "median_ns": {
+            "baseline_vs_candidate_speedup": [
+              2.832448594727035,
+              2.7953665839347637,
+              2.7471124961734206,
+              2.816224861141892,
+              2.794882201782299
+            ],
+            "median": 2.7953665839347637,
+            "min": 2.7471124961734206,
+            "max": 2.832448594727035,
+            "stdev": 0.0321010131186716
+          },
+          "p95_ns": {
+            "baseline_vs_candidate_speedup": [
+              2.783180949000069,
+              2.7899971604209766,
+              2.73304519278966,
+              2.803829518921479,
+              2.785405182359988
+            ],
+            "median": 2.785405182359988,
+            "min": 2.73304519278966,
+            "max": 2.803829518921479,
+            "stdev": 0.026961785897369674
+          }
+        }
+      }
+    },
+    {
+      "id": "metadata-year-descending-deep-page",
+      "mode": "storage",
+      "case": "metadata-year-descending",
+      "metric": "deep-page",
+      "baseline": "legacy",
+      "candidate": "buffered",
+      "exit": 0,
+      "summary": {
+        "comparable": true,
+        "semantic_mismatch": false,
+        "pairs": 5,
+        "status_counts": {
+          "ok": 10,
+          "failed": 0,
+          "unsupported": 0
+        },
+        "ratios": {
+          "median_ns": {
+            "baseline_vs_candidate_speedup": [
+              2.7401524380838334,
+              2.7438326748924275,
+              2.738086919438707,
+              2.7323973438220817,
+              2.7370798392609097
+            ],
+            "median": 2.738086919438707,
+            "min": 2.7323973438220817,
+            "max": 2.7438326748924275,
+            "stdev": 0.004195744254486395
+          },
+          "p95_ns": {
+            "baseline_vs_candidate_speedup": [
+              2.7178111093880255,
+              2.7321184928020372,
+              2.744469608758489,
+              2.725806325851756,
+              2.7108446697257564
+            ],
+            "median": 2.725806325851756,
+            "min": 2.7108446697257564,
+            "max": 2.744469608758489,
+            "stdev": 0.012991548117552645
+          }
+        }
+      }
+    }
+  ]
+}

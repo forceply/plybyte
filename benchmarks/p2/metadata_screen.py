@@ -98,8 +98,11 @@ def vortex_rows(f,q,sort):
                 if a.type!=pa.string():a=pc.cast(a,pa.string())
                 cond=pc.starts_with(a,val) if op=="prefix" else pc.match_substring(a,val)
                 mask=pc.and_kleene(mask,cond)
-            batch=batch.filter(mask)
-        out.append(batch.select(["id",sortcol]))
+            # Only filter the projected numeric columns: Arrow's string_view
+            # take kernel does not support every index type.
+            out.append(batch.select(["id",sortcol]).filter(mask))
+        else:
+            out.append(batch.select(["id",sortcol]))
     return out
 
 def page(rows,sort,offset,limit=50):

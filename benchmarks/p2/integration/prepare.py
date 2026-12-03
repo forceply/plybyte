@@ -14,6 +14,7 @@ assert not dest.exists()
 shutil.copytree(root/"crates/plybyte-sealed-experiment",dest,ignore=shutil.ignore_patterns("target"))
 if a.kind=="p3":
     shutil.copyfile(root/"benchmarks/p2/integration/p3_join.rs",dest/"tests/p3_join.rs")
+    shutil.copyfile(root/"benchmarks/p2/integration/p3_composed.rs",dest/"examples/p3_composed.rs")
     with (dest/"Cargo.toml").open("a") as f:
         f.write('\nplybyte-index-lab = { path = "../plybyte-index-lab", features = ["experiments"] }\n')
 else:

@@ -392,3 +392,102 @@ fn complete_annotated_pgn_roundtrip_and_invalid_import() {
     assert!(create_pgn(&bad.0, sid(), 3, input.as_bytes(), &c).is_err());
     assert!(!bad.0.join("manifest.json").exists());
 }
+
+#[cfg(unix)]
+#[test]
+fn lease_safe_explicit_reclaim_preserves_live_and_unknown_files() {
+    let t = Temp::new();
+    let c = Cancel::default();
+    create(&t.0, sid(), 1, [Ok(game(1))], &c).unwrap();
+    let old = Sealed::open(&t.0).unwrap();
+    assert_eq!(old.id(), sid());
+    let next = append(&t.0, sid(), [Ok(game(2))], &c).unwrap();
+    assert!(append(&t.0, next, [Ok(game(3)), Err(Error::Cancelled)], &c).is_err());
+    let current = compact(&t.0, next, &c).unwrap();
+    assert_eq!(old.game(GameId(1), &c).unwrap(), game(1));
+    assert_eq!(reclaim(&t.0, current, true, &c), Err(Error::Conflict));
+    drop(old);
+    let extra = t.0.join("seg-999-0");
+    fs::create_dir(&extra).unwrap();
+    fs::write(extra.join("unrecognized"), b"keep").unwrap();
+    let symlink = t.0.join("seg-999-1");
+    std::os::unix::fs::symlink(&extra, &symlink).unwrap();
+    let dry = reclaim(&t.0, current, false, &c).unwrap();
+    assert_eq!(dry.segments.len(), 3);
+    assert!(dry.bytes > 0);
+    assert!(!dry.executed);
+    let report = reclaim(&t.0, current, true, &c).unwrap();
+    assert_eq!(report.segments, dry.segments);
+    assert_eq!(report.bytes, dry.bytes);
+    assert!(report.executed);
+    assert!(extra.join("unrecognized").exists());
+    assert!(symlink.exists());
+    assert!(reclaim(&t.0, current, false, &c)
+        .unwrap()
+        .segments
+        .is_empty());
+    let live = Sealed::open(&t.0).unwrap();
+    assert_eq!(live.verify(&c).unwrap().games, 2);
+    assert_eq!(live.game(GameId(2), &c).unwrap(), game(2));
+}
+#[cfg(unix)]
+#[test]
+fn legacy_manifest_is_readable_but_not_reclaimable() {
+    let t = Temp::new();
+    let c = Cancel::default();
+    create(&t.0, sid(), 1, [Ok(game(1))], &c).unwrap();
+    let path = t.0.join("manifest.json");
+    let mut m: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    m["version"] = 1.into();
+    fs::write(&path, serde_json::to_vec(&m).unwrap()).unwrap();
+    fs::remove_file(t.0.join("readers.lock")).unwrap();
+    assert_eq!(
+        Sealed::open(&t.0).unwrap().game(GameId(1), &c).unwrap(),
+        game(1)
+    );
+    assert!(matches!(
+        reclaim(&t.0, sid(), true, &c),
+        Err(Error::Unsupported(_))
+    ));
+}
+#[cfg(unix)]
+#[test]
+fn manifest_publication_io_failure_preserves_generation() {
+    let t = Temp::new();
+    let c = Cancel::default();
+    create(&t.0, sid(), 1, [Ok(game(1))], &c).unwrap();
+    fs::create_dir(t.0.join("manifest.pending")).unwrap();
+    assert!(matches!(
+        append(&t.0, sid(), [Ok(game(2))], &c),
+        Err(Error::Io(_))
+    ));
+    assert_eq!(Sealed::open(&t.0).unwrap().id(), sid());
+    fs::remove_dir(t.0.join("manifest.pending")).unwrap();
+    let next = append(&t.0, sid(), [Ok(game(2))], &c).unwrap();
+    assert_eq!(Sealed::open(&t.0).unwrap().id(), next);
+}
+#[cfg(target_os = "linux")]
+#[test]
+fn isolated_disk_full_preserves_generation() {
+    // Only invoked in the isolated runner-owned 2 MiB filesystem.
+    let Some(path) = std::env::var_os("P2_ENOSPC_ROOT") else {
+        return;
+    };
+    let root = PathBuf::from(path).join("db");
+    let c = Cancel::default();
+    create(&root, sid(), 1, [Ok(game(1))], &c).unwrap();
+    let mut huge = game(2);
+    huge.line.initial_comments.push("x".repeat(3 * 1024 * 1024));
+    let e = append(&root, sid(), [Ok(huge)], &c).unwrap_err();
+    assert!(
+        matches!(&e,Error::Io(s) if s.contains("No space left on device")),
+        "{e:?}"
+    );
+    let r = Sealed::open(&root).unwrap();
+    assert_eq!(r.id(), sid());
+    assert_eq!(r.verify(&c).unwrap().games, 1);
+    drop(r);
+    assert!(!reclaim(&root, sid(), true, &c).unwrap().segments.is_empty());
+    let next = append(&root, sid(), [Ok(game(2))], &c).unwrap();
+    assert_eq!(Sealed::open(&root).unwrap().id(), next);
+}
