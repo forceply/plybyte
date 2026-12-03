@@ -30,3 +30,7 @@ required-features = ["cbvault"]
 [[example]]
 name = "canonical_prepare"
 required-features = ["cbvault"]
+
+[[example]]
+name = "native_annotated_check"
+required-features = ["cbvault"]

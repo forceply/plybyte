@@ -48,6 +48,13 @@ jobs:
             cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example native_check
             python3 scripts/check-native-mainlines.py target/release/examples/native_check "$TIER" "$RUNNER_TEMP/plybyte-corpus/native" results/native-mainlines.json
           fi
+      - name: Qualify annotated native compatibility projection
+        if: matrix.tier == 'smoke'
+        run: |
+          cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example native_annotated_check
+          for ext in cbh 2cbh; do
+            target/release/examples/native_annotated_check "$RUNNER_TEMP/plybyte-corpus/native/realistic-25000.$ext" 25000 1648722 1710550 > "results/native-annotated-$ext.json"
+          done
       - name: Generate canonical benchmark input
         if: matrix.tier == 'smoke' || matrix.tier == 'rich'
         run: |
