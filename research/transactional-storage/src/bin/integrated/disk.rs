@@ -8,21 +8,22 @@ use plybyte_index_lab::{
 };
 use std::cell::RefCell;
 
-struct Run<'a> {
-    data: &'a Data,
-    scratch: &'a Path,
-    mode: &'a str,
-    case: &'a Value,
-    metric: &'a str,
-    corpus_sha: &'a str,
-    plan_sha: &'a str,
-    n: u64,
-    prepare_ns: u64,
-    c: &'a Cancel,
+pub(super) struct Run<'a, S: Source> {
+    pub(super) data: &'a S,
+    pub(super) scratch: &'a Path,
+    pub(super) mode: &'a str,
+    pub(super) storage: &'a str,
+    pub(super) case: &'a Value,
+    pub(super) metric: &'a str,
+    pub(super) corpus_sha: &'a str,
+    pub(super) plan_sha: &'a str,
+    pub(super) n: u64,
+    pub(super) prepare_ns: u64,
+    pub(super) c: &'a Cancel,
 }
-fn evaluate(
+pub(super) fn evaluate<S: Source>(
     read: &impl DiskRead,
-    r: &Run<'_>,
+    r: &Run<'_, S>,
     build_ns: u64,
     open_ns: u64,
     stats: &Value,
@@ -110,11 +111,14 @@ fn evaluate(
     let result = json!({"exact_total":rows.len(),"rows":rows,"opening":opening});
     println!(
         "{}",
-        json!({"identity":{"corpus_sha256":r.corpus_sha,"plan_sha256":r.plan_sha,"case_id":r.case["id"],"metric":r.metric},"samples_ns":samples,"result":result,"timed_result":warm,"resources":{"storage":"packed-buffered","index":r.mode,"prepare_open_ns":r.prepare_ns,"index_build_ns":build_ns,"index_engine_reopen_ns":open_ns,"index_projection_open_ns":projection_open_ns,"scratch_bytes":bytes(r.scratch)?,"index_build_stats":stats,"positions":ix.positions(),"read_only_mode":if r.mode=="disk-redb"{"read-transactions-only"}else{"native-read-only"}}})
+        json!({"identity":{"corpus_sha256":r.corpus_sha,"plan_sha256":r.plan_sha,"case_id":r.case["id"],"metric":r.metric},"samples_ns":samples,"result":result,"timed_result":warm,"resources":{"storage":r.storage,"index":r.mode,"prepare_open_ns":r.prepare_ns,"index_build_ns":build_ns,"index_engine_reopen_ns":open_ns,"index_projection_open_ns":projection_open_ns,"scratch_bytes":bytes(r.scratch)?,"index_build_stats":stats,"positions":ix.positions(),"read_only_mode":if r.mode=="disk-redb"{"read-transactions-only"}else{"native-read-only"}}})
     );
     Ok(())
 }
-fn build(r: &Run<'_>, put: impl FnMut(&[u8], &[u8]) -> Result<()>) -> R<DiskBuildStats> {
+fn build<S: Source>(
+    r: &Run<'_, S>,
+    put: impl FnMut(&[u8], &[u8]) -> Result<()>,
+) -> R<DiskBuildStats> {
     let failure = RefCell::new(None);
     let games = (1..=r.n).map_while(|id| match r.data.game(GameId(id), r.c) {
         Ok(g) => Some(g),
@@ -139,7 +143,7 @@ fn build(r: &Run<'_>, put: impl FnMut(&[u8], &[u8]) -> Result<()>) -> R<DiskBuil
     }
     Ok(s)
 }
-fn stats(s: DiskBuildStats) -> Value {
+pub(super) fn stats(s: DiskBuildStats) -> Value {
     json!({"positions":s.positions,"singletons":s.singletons,"blocks":s.blocks,"kv_bytes":s.kv_bytes,"sidecar_bytes":s.sidecar_bytes,"peak_spill_bytes":s.scratch.scratch_bytes,"max_partition_records":s.scratch.max_partition_records})
 }
 pub(super) fn run(
@@ -158,6 +162,7 @@ pub(super) fn run(
         data,
         scratch,
         mode,
+        storage: "packed-buffered",
         case,
         metric,
         corpus_sha,
@@ -173,7 +178,7 @@ pub(super) fn run(
             position: Position::Exact(_),
             ..
         })
-    ) || q.sort != Sort::Id
+    ) || q.sort != Sort::Id && metric != "aggregate"
     {
         return Err("persistent experiment requires exact position and ID order".into());
     }

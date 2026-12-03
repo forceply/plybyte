@@ -24,7 +24,7 @@ def summary(v):
             "max_ms":v[-1]/1e6,"total_ms":sum(v)/1e6,
             "over_16_7ms":sum(x>16700000 for x in v),"over_100ms":sum(x>100000000 for x in v)}
 def signature(v):
-    return (v["initial_digest"],v["final_digest"],tuple((r["profile"],r["read_count"],r["write_count"],r["trace_sha256"],r["final_digest"]) for r in v["profiles"]))
+    return (v["initial_digest"],v["final_digest"],tuple((r["profile"],r["read_count"],r["write_count"],r["trace_sha256"],r["final_digest"]) for r in v["profiles"]+[v["readonly_reference"]]))
 expected=None
 for i in range(a.pairs):
     order=engines[i%len(engines):]+engines[:i%len(engines)]
@@ -55,6 +55,8 @@ for k,vs in all_runs.items():
                         "commit_ack":summary([x["commit_ack_ns"] for x in ss if x["write"]]),
                         "per_operation":per_op,"counts":counts,
                         "median_trace_service_ms":statistics.median([r["service_ns"]/1e6 for r in rs])}
+    ro=[v["readonly_reference"] for v in vs]
+    profiles["sealed-reference"]={"read":summary([x["ns"] for r in ro for x in r["samples"]]),"median_trace_service_ms":statistics.median(r["service_ns"]/1e6 for r in ro)}
     result["engines"][k]={"profiles":profiles,"import_ms":summary([v["import_ns"] for v in vs]),
         "maintenance_ms":summary([v["maintenance_ns"] for v in vs]),
         "reopen_ms":summary([v["native_readonly_reopen_ns"] for v in vs]),

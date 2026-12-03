@@ -1,0 +1,658 @@
+{
+  "source": "P1 five local paired editor runs, recorded raw arithmetic means. Counterfactual independent operation mix; no concurrency, think time, position queries, typed SQL baseline, cache correlation or new measured trace. A batch is one action.",
+  "profiles": {
+    "professional": {
+      "write_fraction": 0.05,
+      "read_mix": {
+        "point": 0.65,
+        "compound": 0.2,
+        "player": 0.1,
+        "dedup": 0.05
+      },
+      "write_mix": {
+        "annotation": 0.6,
+        "header": 0.2,
+        "mainline": 0.1,
+        "insert": 0.1
+      },
+      "sqlite_seconds_per_1000": 8.409508051683334,
+      "lmdb_seconds_per_1000": 2.188753320523333,
+      "lmdb_saved_seconds_per_1000": 6.070633626735002,
+      "paired_ratio": 3.769785292827969
+    },
+    "personal": {
+      "write_fraction": 0.2,
+      "read_mix": {
+        "point": 0.8,
+        "compound": 0.1,
+        "player": 0.05,
+        "dedup": 0.05
+      },
+      "write_mix": {
+        "annotation": 0.4,
+        "header": 0.2,
+        "mainline": 0.15,
+        "insert": 0.15,
+        "delete": 0.1
+      },
+      "sqlite_seconds_per_1000": 3.658742270433333,
+      "lmdb_seconds_per_1000": 1.1565364838533332,
+      "lmdb_saved_seconds_per_1000": 2.4441610406800005,
+      "paired_ratio": 3.13260580992482
+    },
+    "editing": {
+      "write_fraction": 0.5,
+      "read_mix": {
+        "point": 0.5,
+        "compound": 0.2,
+        "player": 0.1,
+        "dedup": 0.2
+      },
+      "write_mix": {
+        "header": 0.25,
+        "annotation": 0.25,
+        "mainline": 0.2,
+        "delete": 0.15,
+        "insert": 0.1,
+        "batch": 0.05
+      },
+      "sqlite_seconds_per_1000": 6.992029657500001,
+      "lmdb_seconds_per_1000": 3.5155430428333334,
+      "lmdb_saved_seconds_per_1000": 3.32591234075,
+      "paired_ratio": 1.9460593428176316
+    },
+    "reference": {
+      "write_fraction": 0.01,
+      "read_mix": {
+        "point": 0.6,
+        "compound": 0.3,
+        "player": 0.1
+      },
+      "write_mix": {
+        "batch": 1.0
+      },
+      "sqlite_seconds_per_1000": 13.92551848936,
+      "lmdb_seconds_per_1000": 4.004477233152,
+      "lmdb_saved_seconds_per_1000": 9.627830033064,
+      "paired_ratio": 3.3797882224649984
+    }
+  },
+  "sensitivity": [
+    {
+      "write_fraction": 0.01,
+      "compound_fraction_of_reads": 0,
+      "sqlite_seconds_per_1000": 0.039187943085,
+      "lmdb_seconds_per_1000": 0.01827807459,
+      "lmdb_saved_seconds_per_1000": 0.019944780390000007,
+      "paired_ratio": 2.0364606227219766
+    },
+    {
+      "write_fraction": 0.01,
+      "compound_fraction_of_reads": 0.001,
+      "sqlite_seconds_per_1000": 0.08244023701512,
+      "lmdb_seconds_per_1000": 0.02949418406408,
+      "lmdb_saved_seconds_per_1000": 0.051044901199560004,
+      "paired_ratio": 2.625875305154767
+    },
+    {
+      "write_fraction": 0.01,
+      "compound_fraction_of_reads": 0.005,
+      "sqlite_seconds_per_1000": 0.2554494127356,
+      "lmdb_seconds_per_1000": 0.0730698331604,
+      "lmdb_saved_seconds_per_1000": 0.1686655534266,
+      "paired_ratio": 3.2995114941225796
+    },
+    {
+      "write_fraction": 0.01,
+      "compound_fraction_of_reads": 0.01,
+      "sqlite_seconds_per_1000": 0.4642487159576,
+      "lmdb_seconds_per_1000": 0.1275393945308,
+      "lmdb_saved_seconds_per_1000": 0.3279828674682,
+      "paired_ratio": 3.5502252474409692
+    },
+    {
+      "write_fraction": 0.01,
+      "compound_fraction_of_reads": 0.025,
+      "sqlite_seconds_per_1000": 1.0968828882350001,
+      "lmdb_seconds_per_1000": 0.29094807864199995,
+      "lmdb_saved_seconds_per_1000": 0.7964906769975001,
+      "paired_ratio": 3.737857052810361
+    },
+    {
+      "write_fraction": 0.01,
+      "compound_fraction_of_reads": 0.05,
+      "sqlite_seconds_per_1000": 2.1658172652950003,
+      "lmdb_seconds_per_1000": 0.5632958854939998,
+      "lmdb_saved_seconds_per_1000": 1.5651191535010005,
+      "paired_ratio": 3.800145896572048
+    },
+    {
+      "write_fraction": 0.01,
+      "compound_fraction_of_reads": 0.1,
+      "sqlite_seconds_per_1000": 4.303686019414999,
+      "lmdb_seconds_per_1000": 1.107991499198,
+      "lmdb_saved_seconds_per_1000": 3.1208670630520006,
+      "paired_ratio": 3.816863506375381
+    },
+    {
+      "write_fraction": 0.01,
+      "compound_fraction_of_reads": 0.2,
+      "sqlite_seconds_per_1000": 8.572728598996003,
+      "lmdb_seconds_per_1000": 2.1973827266059995,
+      "lmdb_saved_seconds_per_1000": 6.232362882154001,
+      "paired_ratio": 3.8254325459353007
+    },
+    {
+      "write_fraction": 0.01,
+      "compound_fraction_of_reads": 0.4,
+      "sqlite_seconds_per_1000": 17.065207100272005,
+      "lmdb_seconds_per_1000": 4.3761651814219995,
+      "lmdb_saved_seconds_per_1000": 12.455354520358004,
+      "paired_ratio": 3.829771173109331
+    },
+    {
+      "write_fraction": 0.05,
+      "compound_fraction_of_reads": 0,
+      "sqlite_seconds_per_1000": 0.063407667425,
+      "lmdb_seconds_per_1000": 0.06774763607499999,
+      "lmdb_saved_seconds_per_1000": -0.008124722050000003,
+      "paired_ratio": 0.8864189759404091
+    },
+    {
+      "write_fraction": 0.05,
+      "compound_fraction_of_reads": 0.001,
+      "sqlite_seconds_per_1000": 0.1049123939236,
+      "lmdb_seconds_per_1000": 0.0803574811524,
+      "lmdb_saved_seconds_per_1000": 0.021718828221800008,
+      "paired_ratio": 1.261063797886116
+    },
+    {
+      "write_fraction": 0.05,
+      "compound_fraction_of_reads": 0.005,
+      "sqlite_seconds_per_1000": 0.270931299918,
+      "lmdb_seconds_per_1000": 0.122172497962,
+      "lmdb_saved_seconds_per_1000": 0.141093029309,
+      "paired_ratio": 2.0961723956454956
+    },
+    {
+      "write_fraction": 0.05,
+      "compound_fraction_of_reads": 0.01,
+      "sqlite_seconds_per_1000": 0.471092952828,
+      "lmdb_seconds_per_1000": 0.174441268974,
+      "lmdb_saved_seconds_per_1000": 0.28680237062099995,
+      "paired_ratio": 2.644119951132361
+    },
+    {
+      "write_fraction": 0.05,
+      "compound_fraction_of_reads": 0.025,
+      "sqlite_seconds_per_1000": 1.076690705175,
+      "lmdb_seconds_per_1000": 0.33124758201,
+      "lmdb_saved_seconds_per_1000": 0.7379640347449999,
+      "paired_ratio": 3.2463010688085485
+    },
+    {
+      "write_fraction": 0.05,
+      "compound_fraction_of_reads": 0.05,
+      "sqlite_seconds_per_1000": 2.1024358144749997,
+      "lmdb_seconds_per_1000": 0.5925914370699998,
+      "lmdb_saved_seconds_per_1000": 1.4750692199050002,
+      "paired_ratio": 3.5174213912727494
+    },
+    {
+      "write_fraction": 0.05,
+      "compound_fraction_of_reads": 0.1,
+      "sqlite_seconds_per_1000": 4.153926033075,
+      "lmdb_seconds_per_1000": 1.1152791471899999,
+      "lmdb_saved_seconds_per_1000": 2.9679586280600008,
+      "paired_ratio": 3.6660496704127477
+    },
+    {
+      "write_fraction": 0.05,
+      "compound_fraction_of_reads": 0.2,
+      "sqlite_seconds_per_1000": 8.256906470275,
+      "lmdb_seconds_per_1000": 2.16065456743,
+      "lmdb_saved_seconds_per_1000": 5.953737444370001,
+      "paired_ratio": 3.7474330142197343
+    },
+    {
+      "write_fraction": 0.05,
+      "compound_fraction_of_reads": 0.4,
+      "sqlite_seconds_per_1000": 16.41562485016,
+      "lmdb_seconds_per_1000": 4.251405407909999,
+      "lmdb_saved_seconds_per_1000": 11.925295076990004,
+      "paired_ratio": 3.7900912824635427
+    },
+    {
+      "write_fraction": 0.1,
+      "compound_fraction_of_reads": 0,
+      "sqlite_seconds_per_1000": 0.09368232285,
+      "lmdb_seconds_per_1000": 0.12964769615,
+      "lmdb_saved_seconds_per_1000": -0.04321160010000001,
+      "paired_ratio": 0.6843424516676107
+    },
+    {
+      "write_fraction": 0.1,
+      "compound_fraction_of_reads": 0.001,
+      "sqlite_seconds_per_1000": 0.1330025900592,
+      "lmdb_seconds_per_1000": 0.14393660251280002,
+      "lmdb_saved_seconds_per_1000": -0.01493876300039998,
+      "paired_ratio": 0.8990223984609516
+    },
+    {
+      "write_fraction": 0.1,
+      "compound_fraction_of_reads": 0.005,
+      "sqlite_seconds_per_1000": 0.290283658896,
+      "lmdb_seconds_per_1000": 0.18355082896400002,
+      "lmdb_saved_seconds_per_1000": 0.09815258539800002,
+      "paired_ratio": 1.5144553440852873
+    },
+    {
+      "write_fraction": 0.1,
+      "compound_fraction_of_reads": 0.01,
+      "sqlite_seconds_per_1000": 0.47964824891600005,
+      "lmdb_seconds_per_1000": 0.233068612028,
+      "lmdb_saved_seconds_per_1000": 0.23532674956199998,
+      "paired_ratio": 2.009688724338946
+    },
+    {
+      "write_fraction": 0.1,
+      "compound_fraction_of_reads": 0.025,
+      "sqlite_seconds_per_1000": 1.05145047635,
+      "lmdb_seconds_per_1000": 0.38162196121999997,
+      "lmdb_saved_seconds_per_1000": 0.66360932739,
+      "paired_ratio": 2.755214802074383
+    },
+    {
+      "write_fraction": 0.1,
+      "compound_fraction_of_reads": 0.05,
+      "sqlite_seconds_per_1000": 2.02320900095,
+      "lmdb_seconds_per_1000": 0.6292108765399999,
+      "lmdb_saved_seconds_per_1000": 1.3629514723500002,
+      "paired_ratio": 3.1996179281649275
+    },
+    {
+      "write_fraction": 0.1,
+      "compound_fraction_of_reads": 0.1,
+      "sqlite_seconds_per_1000": 3.96672605015,
+      "lmdb_seconds_per_1000": 1.1243887071799998,
+      "lmdb_saved_seconds_per_1000": 2.7768230843200006,
+      "paired_ratio": 3.4798129441866648
+    },
+    {
+      "write_fraction": 0.1,
+      "compound_fraction_of_reads": 0.2,
+      "sqlite_seconds_per_1000": 7.853760148550002,
+      "lmdb_seconds_per_1000": 2.1147443684599994,
+      "lmdb_saved_seconds_per_1000": 5.605455647140002,
+      "paired_ratio": 3.645987430789059
+    },
+    {
+      "write_fraction": 0.1,
+      "compound_fraction_of_reads": 0.4,
+      "sqlite_seconds_per_1000": 15.603647037520004,
+      "lmdb_seconds_per_1000": 4.09545569102,
+      "lmdb_saved_seconds_per_1000": 11.262720772780002,
+      "paired_ratio": 3.737054942227541
+    },
+    {
+      "write_fraction": 0.2,
+      "compound_fraction_of_reads": 0,
+      "sqlite_seconds_per_1000": 0.1542316337,
+      "lmdb_seconds_per_1000": 0.25344781629999996,
+      "lmdb_saved_seconds_per_1000": -0.11338535619999998,
+      "paired_ratio": 0.5763148063119292
+    },
+    {
+      "write_fraction": 0.2,
+      "compound_fraction_of_reads": 0.001,
+      "sqlite_seconds_per_1000": 0.1891829823304,
+      "lmdb_seconds_per_1000": 0.2693719955056,
+      "lmdb_saved_seconds_per_1000": -0.08825394544479999,
+      "paired_ratio": 0.6818954630426491
+    },
+    {
+      "write_fraction": 0.2,
+      "compound_fraction_of_reads": 0.005,
+      "sqlite_seconds_per_1000": 0.328988376852,
+      "lmdb_seconds_per_1000": 0.30630749096800003,
+      "lmdb_saved_seconds_per_1000": 0.012271697576000006,
+      "paired_ratio": 1.0387466097587679
+    },
+    {
+      "write_fraction": 0.2,
+      "compound_fraction_of_reads": 0.01,
+      "sqlite_seconds_per_1000": 0.496758841092,
+      "lmdb_seconds_per_1000": 0.35032329813600005,
+      "lmdb_saved_seconds_per_1000": 0.137928751352,
+      "paired_ratio": 1.3791273119943983
+    },
+    {
+      "write_fraction": 0.2,
+      "compound_fraction_of_reads": 0.025,
+      "sqlite_seconds_per_1000": 1.0009700187000001,
+      "lmdb_seconds_per_1000": 0.48237071964,
+      "lmdb_saved_seconds_per_1000": 0.5148999126799999,
+      "paired_ratio": 2.0751052622908746
+    },
+    {
+      "write_fraction": 0.2,
+      "compound_fraction_of_reads": 0.05,
+      "sqlite_seconds_per_1000": 1.8647553739000002,
+      "lmdb_seconds_per_1000": 0.7024497554799999,
+      "lmdb_saved_seconds_per_1000": 1.14318518156,
+      "paired_ratio": 2.6546459150317028
+    },
+    {
+      "write_fraction": 0.2,
+      "compound_fraction_of_reads": 0.1,
+      "sqlite_seconds_per_1000": 3.5923260842999998,
+      "lmdb_seconds_per_1000": 1.14260782716,
+      "lmdb_saved_seconds_per_1000": 2.394551996840001,
+      "paired_ratio": 3.114749818038754
+    },
+    {
+      "write_fraction": 0.2,
+      "compound_fraction_of_reads": 0.2,
+      "sqlite_seconds_per_1000": 7.047467505100002,
+      "lmdb_seconds_per_1000": 2.02292397052,
+      "lmdb_saved_seconds_per_1000": 4.908892052680001,
+      "paired_ratio": 3.42876551416565
+    },
+    {
+      "write_fraction": 0.2,
+      "compound_fraction_of_reads": 0.4,
+      "sqlite_seconds_per_1000": 13.957750346700001,
+      "lmdb_seconds_per_1000": 3.78355625724,
+      "lmdb_saved_seconds_per_1000": 9.937572164360004,
+      "paired_ratio": 3.6177121316646224
+    },
+    {
+      "write_fraction": 0.3,
+      "compound_fraction_of_reads": 0,
+      "sqlite_seconds_per_1000": 0.21478094455,
+      "lmdb_seconds_per_1000": 0.37724793645,
+      "lmdb_saved_seconds_per_1000": -0.18355911230000002,
+      "paired_ratio": 0.5391899229227617
+    },
+    {
+      "write_fraction": 0.3,
+      "compound_fraction_of_reads": 0.001,
+      "sqlite_seconds_per_1000": 0.2453633746016,
+      "lmdb_seconds_per_1000": 0.3896619994424,
+      "lmdb_saved_seconds_per_1000": -0.1615691278892,
+      "paired_ratio": 0.6029584098093693
+    },
+    {
+      "write_fraction": 0.3,
+      "compound_fraction_of_reads": 0.005,
+      "sqlite_seconds_per_1000": 0.36769309480799994,
+      "lmdb_seconds_per_1000": 0.42906415297199996,
+      "lmdb_saved_seconds_per_1000": -0.07360919024600002,
+      "paired_ratio": 0.833200070022314
+    },
+    {
+      "write_fraction": 0.3,
+      "compound_fraction_of_reads": 0.01,
+      "sqlite_seconds_per_1000": 0.513869433268,
+      "lmdb_seconds_per_1000": 0.467577984244,
+      "lmdb_saved_seconds_per_1000": 0.0363407318079999,
+      "paired_ratio": 1.075043144424334
+    },
+    {
+      "write_fraction": 0.3,
+      "compound_fraction_of_reads": 0.025,
+      "sqlite_seconds_per_1000": 0.952225250545,
+      "lmdb_seconds_per_1000": 0.5831194780599999,
+      "lmdb_saved_seconds_per_1000": 0.3661904979699999,
+      "paired_ratio": 1.6300082518461163
+    },
+    {
+      "write_fraction": 0.3,
+      "compound_fraction_of_reads": 0.05,
+      "sqlite_seconds_per_1000": 1.7063017468499997,
+      "lmdb_seconds_per_1000": 0.7756886344199999,
+      "lmdb_saved_seconds_per_1000": 0.9159401082399997,
+      "paired_ratio": 2.199725084441698
+    },
+    {
+      "write_fraction": 0.3,
+      "compound_fraction_of_reads": 0.1,
+      "sqlite_seconds_per_1000": 3.21792611845,
+      "lmdb_seconds_per_1000": 1.16082694714,
+      "lmdb_saved_seconds_per_1000": 2.0122809093600007,
+      "paired_ratio": 2.7592437980638156
+    },
+    {
+      "write_fraction": 0.3,
+      "compound_fraction_of_reads": 0.2,
+      "sqlite_seconds_per_1000": 6.24117486165,
+      "lmdb_seconds_per_1000": 1.9311035725799994,
+      "lmdb_saved_seconds_per_1000": 4.21232845822,
+      "paired_ratio": 3.1900754008547523
+    },
+    {
+      "write_fraction": 0.3,
+      "compound_fraction_of_reads": 0.4,
+      "sqlite_seconds_per_1000": 12.28767234805,
+      "lmdb_seconds_per_1000": 3.471656823459999,
+      "lmdb_saved_seconds_per_1000": 8.61242355594,
+      "paired_ratio": 3.4766509082025876
+    },
+    {
+      "write_fraction": 0.5,
+      "compound_fraction_of_reads": 0,
+      "sqlite_seconds_per_1000": 0.33587956625,
+      "lmdb_seconds_per_1000": 0.6248481767499998,
+      "lmdb_saved_seconds_per_1000": -0.32372380049999994,
+      "paired_ratio": 0.509073349759253
+    },
+    {
+      "write_fraction": 0.5,
+      "compound_fraction_of_reads": 0.001,
+      "sqlite_seconds_per_1000": 0.35772415914399996,
+      "lmdb_seconds_per_1000": 0.6302924357619999,
+      "lmdb_saved_seconds_per_1000": -0.30800917515099996,
+      "paired_ratio": 0.5371849432161337
+    },
+    {
+      "write_fraction": 0.5,
+      "compound_fraction_of_reads": 0.005,
+      "sqlite_seconds_per_1000": 0.44372018493500004,
+      "lmdb_seconds_per_1000": 0.67457747698,
+      "lmdb_saved_seconds_per_1000": -0.24515067375499994,
+      "paired_ratio": 0.6446337664013295
+    },
+    {
+      "write_fraction": 0.5,
+      "compound_fraction_of_reads": 0.01,
+      "sqlite_seconds_per_1000": 0.54809061762,
+      "lmdb_seconds_per_1000": 0.7020873564600001,
+      "lmdb_saved_seconds_per_1000": -0.16657754701,
+      "paired_ratio": 0.7686572721249082
+    },
+    {
+      "write_fraction": 0.5,
+      "compound_fraction_of_reads": 0.025,
+      "sqlite_seconds_per_1000": 0.861201915675,
+      "lmdb_seconds_per_1000": 0.7846169949,
+      "lmdb_saved_seconds_per_1000": 0.06914183322500007,
+      "paired_ratio": 1.0936049585174465
+    },
+    {
+      "write_fraction": 0.5,
+      "compound_fraction_of_reads": 0.05,
+      "sqlite_seconds_per_1000": 1.38939449275,
+      "lmdb_seconds_per_1000": 0.9221663923,
+      "lmdb_saved_seconds_per_1000": 0.46200746695000006,
+      "paired_ratio": 1.506663552642245
+    },
+    {
+      "write_fraction": 0.5,
+      "compound_fraction_of_reads": 0.1,
+      "sqlite_seconds_per_1000": 2.46912618675,
+      "lmdb_seconds_per_1000": 1.1972651871,
+      "lmdb_saved_seconds_per_1000": 1.2477387344000008,
+      "paired_ratio": 2.062305171280128
+    },
+    {
+      "write_fraction": 0.5,
+      "compound_fraction_of_reads": 0.2,
+      "sqlite_seconds_per_1000": 4.62858957475,
+      "lmdb_seconds_per_1000": 1.7474627766999997,
+      "lmdb_saved_seconds_per_1000": 2.8175197199000004,
+      "paired_ratio": 2.634164156253909
+    },
+    {
+      "write_fraction": 0.5,
+      "compound_fraction_of_reads": 0.4,
+      "sqlite_seconds_per_1000": 8.947516350750002,
+      "lmdb_seconds_per_1000": 2.8478579558999995,
+      "lmdb_saved_seconds_per_1000": 5.958946064299999,
+      "paired_ratio": 3.1003831666026906
+    },
+    {
+      "write_fraction": 0.7,
+      "compound_fraction_of_reads": 0,
+      "sqlite_seconds_per_1000": 0.45697818795,
+      "lmdb_seconds_per_1000": 0.87244841705,
+      "lmdb_saved_seconds_per_1000": -0.4596809615,
+      "paired_ratio": 0.49605096968738904
+    },
+    {
+      "write_fraction": 0.7,
+      "compound_fraction_of_reads": 0.001,
+      "sqlite_seconds_per_1000": 0.46959173467220006,
+      "lmdb_seconds_per_1000": 0.8757149724572,
+      "lmdb_saved_seconds_per_1000": -0.4502521862906,
+      "paired_ratio": 0.5082467520236896
+    },
+    {
+      "write_fraction": 0.7,
+      "compound_fraction_of_reads": 0.005,
+      "sqlite_seconds_per_1000": 0.5196895423610001,
+      "lmdb_seconds_per_1000": 0.8981467587479999,
+      "lmdb_saved_seconds_per_1000": -0.412537085453,
+      "paired_ratio": 0.5560739735892727
+    },
+    {
+      "write_fraction": 0.7,
+      "compound_fraction_of_reads": 0.01,
+      "sqlite_seconds_per_1000": 0.582311801972,
+      "lmdb_seconds_per_1000": 0.9323026881959999,
+      "lmdb_saved_seconds_per_1000": -0.36539320940599995,
+      "paired_ratio": 0.6137898778888067
+    },
+    {
+      "write_fraction": 0.7,
+      "compound_fraction_of_reads": 0.025,
+      "sqlite_seconds_per_1000": 0.7701785808050001,
+      "lmdb_seconds_per_1000": 0.9861145117399999,
+      "lmdb_saved_seconds_per_1000": -0.22396158126499993,
+      "paired_ratio": 0.7743526496639255
+    },
+    {
+      "write_fraction": 0.7,
+      "compound_fraction_of_reads": 0.05,
+      "sqlite_seconds_per_1000": 1.08328987886,
+      "lmdb_seconds_per_1000": 1.06864415018,
+      "lmdb_saved_seconds_per_1000": 0.01175779897000012,
+      "paired_ratio": 1.0117047720900225
+    },
+    {
+      "write_fraction": 0.7,
+      "compound_fraction_of_reads": 0.1,
+      "sqlite_seconds_per_1000": 1.72032625505,
+      "lmdb_seconds_per_1000": 1.2337034270599998,
+      "lmdb_saved_seconds_per_1000": 0.4831965594400007,
+      "paired_ratio": 1.3944406875399997
+    },
+    {
+      "write_fraction": 0.7,
+      "compound_fraction_of_reads": 0.2,
+      "sqlite_seconds_per_1000": 3.016004287850001,
+      "lmdb_seconds_per_1000": 1.56382198082,
+      "lmdb_saved_seconds_per_1000": 1.4260740803800003,
+      "paired_ratio": 1.9286110086958492
+    },
+    {
+      "write_fraction": 0.7,
+      "compound_fraction_of_reads": 0.4,
+      "sqlite_seconds_per_1000": 5.607360353450001,
+      "lmdb_seconds_per_1000": 2.22405908834,
+      "lmdb_saved_seconds_per_1000": 3.30545747658,
+      "paired_ratio": 2.508798063716512
+    },
+    {
+      "write_fraction": 0.9,
+      "compound_fraction_of_reads": 0,
+      "sqlite_seconds_per_1000": 0.57478481325,
+      "lmdb_seconds_per_1000": 1.1200486573499997,
+      "lmdb_saved_seconds_per_1000": -0.5956381225,
+      "paired_ratio": 0.4887861155083012
+    },
+    {
+      "write_fraction": 0.9,
+      "compound_fraction_of_reads": 0.001,
+      "sqlite_seconds_per_1000": 0.5789596305574001,
+      "lmdb_seconds_per_1000": 1.1211375091523998,
+      "lmdb_saved_seconds_per_1000": -0.5924951974302002,
+      "paired_ratio": 0.4919695925532759
+    },
+    {
+      "write_fraction": 0.9,
+      "compound_fraction_of_reads": 0.005,
+      "sqlite_seconds_per_1000": 0.595658899787,
+      "lmdb_seconds_per_1000": 1.125492916362,
+      "lmdb_saved_seconds_per_1000": -0.5799234971510002,
+      "paired_ratio": 0.5046377598007682
+    },
+    {
+      "write_fraction": 0.9,
+      "compound_fraction_of_reads": 0.01,
+      "sqlite_seconds_per_1000": 0.6165329863240001,
+      "lmdb_seconds_per_1000": 1.1318955807320001,
+      "lmdb_saved_seconds_per_1000": -0.564208871802,
+      "paired_ratio": 0.5203265712113623
+    },
+    {
+      "write_fraction": 0.9,
+      "compound_fraction_of_reads": 0.025,
+      "sqlite_seconds_per_1000": 0.679155245935,
+      "lmdb_seconds_per_1000": 1.16605151018,
+      "lmdb_saved_seconds_per_1000": -0.5170649957550002,
+      "paired_ratio": 0.5664407174486252
+    },
+    {
+      "write_fraction": 0.9,
+      "compound_fraction_of_reads": 0.05,
+      "sqlite_seconds_per_1000": 0.78352567862,
+      "lmdb_seconds_per_1000": 1.21512190806,
+      "lmdb_saved_seconds_per_1000": -0.43849186901000003,
+      "paired_ratio": 0.6402642761993494
+    },
+    {
+      "write_fraction": 0.9,
+      "compound_fraction_of_reads": 0.1,
+      "sqlite_seconds_per_1000": 0.9922665439899999,
+      "lmdb_seconds_per_1000": 1.27014166702,
+      "lmdb_saved_seconds_per_1000": -0.28134561552,
+      "paired_ratio": 0.7774989618595931
+    },
+    {
+      "write_fraction": 0.9,
+      "compound_fraction_of_reads": 0.2,
+      "sqlite_seconds_per_1000": 1.4097482747299999,
+      "lmdb_seconds_per_1000": 1.38018118494,
+      "lmdb_saved_seconds_per_1000": 0.032946891459999836,
+      "paired_ratio": 1.025389585683636
+    },
+    {
+      "write_fraction": 0.9,
+      "compound_fraction_of_reads": 0.4,
+      "sqlite_seconds_per_1000": 2.2672043561499993,
+      "lmdb_seconds_per_1000": 1.6002602207799999,
+      "lmdb_saved_seconds_per_1000": 0.66153190542,
+      "paired_ratio": 1.4167723015978722
+    }
+  ]
+}

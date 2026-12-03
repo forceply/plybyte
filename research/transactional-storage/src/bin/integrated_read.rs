@@ -1,6 +1,9 @@
 //! Integration-only wrapper around existing P1, P2 and P3 implementations.
 #[path = "integrated/disk.rs"]
 mod disk_runner;
+#[cfg(all(feature = "sqlite", feature = "lmdb"))]
+#[path = "integrated/unified.rs"]
+mod unified_runner;
 use plybyte_conformance::canonical::read_records;
 use plybyte_core::*;
 use plybyte_index_lab::{Index, Mode, Source};
@@ -105,6 +108,7 @@ fn prepare(
             if !changes.is_empty() {
                 w.import_fresh(&changes)?;
             }
+            w.finish_import()?;
             drop(w);
         }
         fs::write(root.join("identity"), format!("{engine}:{sid:?}:{n}"))?;
@@ -352,6 +356,12 @@ fn main() -> R<()> {
         source,
         generation: 1,
     };
+    #[cfg(all(feature = "sqlite", feature = "lmdb"))]
+    if index_mode == "unified-disk" {
+        return unified_runner::run(
+            engine, scratch, corpus, sid, n, &c, case, metric, corpus_sha, plan_sha,
+        );
+    }
     let prep = Instant::now();
     let data = prepare(engine, scratch, corpus, sid, n, &c)?;
     let prepare_ns = ns(prep);

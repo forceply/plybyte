@@ -335,18 +335,36 @@ fn trace(
         } else {
             let j = nr;
             nr += 1;
-            match (j % 20, name) {
-                (0, _) => {
+            // Conditional read mixes are profile-specific hypotheses.
+            // Category order: opening, position, metadata, dedup, batch, point.
+            let mix = match name {
+                "professional" => [2, 5, 4, 1, 2, 6],
+                "personal" => [1, 2, 3, 2, 2, 10],
+                "editing" => [1, 2, 5, 4, 2, 6],
+                _ => [2, 6, 6, 1, 3, 2],
+            };
+            let mut slot = (j * 7) % 20;
+            let mut category = 5;
+            for (k, count) in mix.into_iter().enumerate() {
+                if slot < count {
+                    category = k;
+                    break;
+                }
+                slot -= count;
+            }
+            match category {
+                0 => {
                     let t = Instant::now();
-                    let actual = opening(db, &e.queries[0])?;
+                    let qi = (j % 2) as usize;
+                    let actual = opening(db, &e.queries[qi])?;
                     let ns = elapsed(t);
-                    let expected = e.opening(0);
+                    let expected = e.opening(qi);
                     if actual != expected {
                         return Err("opening oracle mismatch".into());
                     }
                     ("opening", ns, None)
                 }
-                (1 | 2 | 3, _) => {
+                1 => {
                     let qi = 1 + (j % 3) as usize;
                     let t = Instant::now();
                     let actual = row_query(db, &e.queries[qi], true)?;
@@ -356,7 +374,7 @@ fn trace(
                     }
                     ("search", ns, None)
                 }
-                (4 | 5 | 6 | 7, _) => {
+                2 => {
                     let qi = 4 + (j % 2) as usize;
                     let t = Instant::now();
                     let actual = row_query(db, &e.queries[qi], true)?;
@@ -366,7 +384,7 @@ fn trace(
                     }
                     ("metadata", ns, None)
                 }
-                (8, _) => {
+                3 => {
                     let t = Instant::now();
                     let b = db.get(id)?.ok_or("missing duplicate source")?;
                     let actual = s::metadata_index::duplicates(db, &b)?;
@@ -387,7 +405,7 @@ fn trace(
                     }
                     ("dedup", ns, None)
                 }
-                (9 | 10, _) => {
+                4 => {
                     let ids = (0..8)
                         .map(|k| pick(e, r.wrapping_add(k * 3571)))
                         .collect::<Vec<_>>();
@@ -544,16 +562,24 @@ fn main() -> R<()> {
     let original_bytes = s::maintenance::bytes(&root.join("db"))?;
     let read_path = if backed { &compact } else { &root.join("db") };
     let t = Instant::now();
-    let (ro, native) = s::open_readonly(engine, read_path)?;
+    let (mut ro, native) = s::open_readonly(engine, read_path)?;
     let reopen_ns = elapsed(t);
     if !native || checkpoint(ro.as_ref(), &e)? != final_hash {
         return Err("read-only reopen/compact verification failed".into());
     }
+    let readonly_reference = trace(
+        ro.as_mut(),
+        &mut e,
+        "sealed-reference",
+        0,
+        steps,
+        20261203 + 4 * 7919,
+    )?;
     drop(ro);
     let compacted_bytes = s::maintenance::bytes(read_path)?;
     println!(
         "{}",
-        json!({"engine":engine,"corpus_sha256":sha,"record_count":n,"steps_per_profile":steps,"import_ns":import_ns,"oracle_setup_ns":oracle_ns,"initial_digest":initial,"final_digest":final_hash,"profiles":profiles,"maintenance_ns":maintenance_ns,"maintenance_supported":reclaimed,"original_bytes":original_bytes,"compacted_bytes":compacted_bytes,"native_readonly_reopen_ns":reopen_ns,"limitations":"exact mainline positions, flat occurrence keys, no persistent hot caches or all-variation postings; one client, serial trace; native durable commit request, not power loss; oracle excluded from timing"})
+        json!({"engine":engine,"corpus_sha256":sha,"record_count":n,"steps_per_profile":steps,"import_ns":import_ns,"oracle_setup_ns":oracle_ns,"initial_digest":initial,"final_digest":final_hash,"profiles":profiles,"readonly_reference":readonly_reference,"maintenance_ns":maintenance_ns,"maintenance_supported":reclaimed,"original_bytes":original_bytes,"compacted_bytes":compacted_bytes,"native_readonly_reopen_ns":reopen_ns,"limitations":"exact mainline positions, flat occurrence keys, no persistent hot caches or all-variation postings; one client, serial trace; native durable commit request, not power loss; oracle excluded from timing"})
     );
     Ok(())
 }

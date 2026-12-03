@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "engines": {
+    "unified-lmdb": {
+      "storage": "lmdb+idx",
+      "index": "persistent-hybrid-v1",
+      "revision": "874b9600a3677962ec5ef7a423a2f6403bf63a2d",
+      "storage_revision": "ad1c0325d41ad5bd5e8d43e67dee9876bfba197b",
+      "storage_config": "unified-native",
+      "executable": "research/transactional-storage/target/release/integrated_read",
+      "args": [
+        "lmdb+idx",
+        "unified-disk",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "unified-sqlite": {
+      "storage": "sqlite-native",
+      "index": "persistent-hybrid-v1",
+      "revision": "874b9600a3677962ec5ef7a423a2f6403bf63a2d",
+      "storage_revision": "ad1c0325d41ad5bd5e8d43e67dee9876bfba197b",
+      "storage_config": "unified-native",
+      "executable": "research/transactional-storage/target/release/integrated_read",
+      "args": [
+        "sqlite-native",
+        "unified-disk",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "split-packed": {
+      "storage": "packed-buffered",
+      "index": "persistent-hybrid-v1",
+      "revision": "874b9600a3677962ec5ef7a423a2f6403bf63a2d",
+      "storage_revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
+      "storage_config": "split-packed-lmdb",
+      "executable": "research/transactional-storage/target/release/integrated_read",
+      "args": [
+        "packed-buffered",
+        "disk-lmdb",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    }
+  },
+  "pairs": [
+    {
+      "id": "unified-sqlite-common",
+      "mode": "combined",
+      "baseline": "unified-sqlite",
+      "candidate": "unified-lmdb",
+      "case": "position-start-mainline-all",
+      "metric": "first-page-total",
+      "timeout_seconds": 900
+    },
+    {
+      "id": "split-packed-common",
+      "mode": "combined",
+      "baseline": "split-packed",
+      "candidate": "unified-lmdb",
+      "case": "position-start-mainline-all",
+      "metric": "first-page-total",
+      "timeout_seconds": 900
+    },
+    {
+      "id": "unified-sqlite-deep",
+      "mode": "combined",
+      "baseline": "unified-sqlite",
+      "candidate": "unified-lmdb",
+      "case": "position-start-mainline-all",
+      "metric": "deep-page",
+      "timeout_seconds": 900
+    },
+    {
+      "id": "split-packed-deep",
+      "mode": "combined",
+      "baseline": "split-packed",
+      "candidate": "unified-lmdb",
+      "case": "position-start-mainline-all",
+      "metric": "deep-page",
+      "timeout_seconds": 900
+    },
+    {
+      "id": "unified-sqlite-opening",
+      "mode": "combined",
+      "baseline": "unified-sqlite",
+      "candidate": "unified-lmdb",
+      "case": "position-start-mainline-all",
+      "metric": "aggregate",
+      "timeout_seconds": 900
+    },
+    {
+      "id": "split-packed-opening",
+      "mode": "combined",
+      "baseline": "split-packed",
+      "candidate": "unified-lmdb",
+      "case": "position-start-mainline-all",
+      "metric": "aggregate",
+      "timeout_seconds": 900
+    },
+    {
+      "id": "unified-sqlite-filtered-opening",
+      "mode": "combined",
+      "baseline": "unified-sqlite",
+      "candidate": "unified-lmdb",
+      "case": "position-filtered",
+      "metric": "aggregate",
+      "timeout_seconds": 900
+    },
+    {
+      "id": "split-packed-filtered-opening",
+      "mode": "combined",
+      "baseline": "split-packed",
+      "candidate": "unified-lmdb",
+      "case": "position-filtered",
+      "metric": "aggregate",
+      "timeout_seconds": 900
+    },
+    {
+      "id": "unified-sqlite-rare",
+      "mode": "combined",
+      "baseline": "unified-sqlite",
+      "candidate": "unified-lmdb",
+      "case": "position-sampled-ply16",
+      "metric": "first-page",
+      "timeout_seconds": 900
+    },
+    {
+      "id": "split-packed-rare",
+      "mode": "combined",
+      "baseline": "split-packed",
+      "candidate": "unified-lmdb",
+      "case": "position-sampled-ply16",
+      "metric": "first-page",
+      "timeout_seconds": 900
+    }
+  ]
+}

@@ -2,14 +2,14 @@ mod codec_guard;
 #[cfg(feature = "consolidation")]
 pub mod position_keys;
 macro_rules! idx_sql {
-    ($q:literal) => {{
+    ($q:literal,$pos:literal) => {{
         #[cfg(feature = "consolidation")]
         {
-            $q.replace("meta_idx", "meta_pos_idx_v1")
+            $pos
         }
         #[cfg(not(feature = "consolidation"))]
         {
-            $q.to_owned()
+            $q
         }
     }};
 }
@@ -235,8 +235,8 @@ macro_rules! sql_store {
                         let mut del = tx.prepare("DELETE FROM games WHERE id=?")?;
                         let mut statements=if self.1 {Some((
                             tx.prepare("SELECT payload FROM games WHERE id=?")?,
-                            tx.prepare(&idx_sql!("DELETE FROM meta_idx WHERE k=?"))?,
-                            tx.prepare(&idx_sql!("INSERT INTO meta_idx VALUES (?)"))?
+                            tx.prepare(idx_sql!("DELETE FROM meta_idx WHERE k=?","DELETE FROM meta_pos_idx_v1 WHERE k=?"))?,
+                            tx.prepare(idx_sql!("INSERT INTO meta_idx VALUES (?)","INSERT INTO meta_pos_idx_v1 VALUES (?)"))?
                         ))}else{None};
                         for change in changes {
                             if let Some((q,d,a))=statements.as_mut() {
@@ -264,12 +264,12 @@ macro_rules! sql_store {
                 #[cfg(feature="consolidation")]
                 fn visit_index_keys(&self,low:&[u8],high:&[u8],visit:&mut dyn FnMut(&[u8])->Result<()>)->Result<()>{
                     if !self.1{return Err("position index missing".into());}
-                    let mut q=self.0.prepare(&idx_sql!("SELECT k FROM meta_idx WHERE k>=? AND k<? ORDER BY k"))?;
+                    let mut q=self.0.prepare(idx_sql!("SELECT k FROM meta_idx WHERE k>=? AND k<? ORDER BY k","SELECT k FROM meta_pos_idx_v1 WHERE k>=? AND k<? ORDER BY k"))?;
                     let mut rows=q.query(params![low,high])?;
                     while let Some(r)=rows.next()?{let k:Bytes=r.get(0)?;visit(&k)?;}Ok(())
                 }
                 fn index_range(&self,low:&[u8],high:&[u8])->Result<Vec<GameId>>{
-                    let mut q=self.0.prepare(&idx_sql!("SELECT k FROM meta_idx WHERE k>=? AND k<? ORDER BY k"))?;
+                    let mut q=self.0.prepare(idx_sql!("SELECT k FROM meta_idx WHERE k>=? AND k<? ORDER BY k","SELECT k FROM meta_pos_idx_v1 WHERE k>=? AND k<? ORDER BY k"))?;
                     let mut rows=q.query(params![low,high])?;
                     let mut out=Vec::new();
                     while let Some(r)=rows.next()?{let k:Bytes=r.get(0)?;out.push(crate::metadata_index::key_id(&k)?);}
@@ -697,9 +697,7 @@ pub fn open(engine: &str, path: &Path) -> Result<Box<dyn Store>> {
                 )?;
             }
             let found: i64 = c.query_row(
-                &idx_sql!(
-                    "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='meta_idx'"
-                ),
+                idx_sql!("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='meta_idx'","SELECT count(*) FROM sqlite_master WHERE type='table' AND name='meta_pos_idx_v1'"),
                 [],
                 |r| r.get(0),
             )?;
@@ -708,8 +706,9 @@ pub fn open(engine: &str, path: &Path) -> Result<Box<dyn Store>> {
                 if games != 0 {
                     return Err("cannot enable metadata index on populated store".into());
                 }
-                c.execute_batch(&idx_sql!(
-                    "CREATE TABLE meta_idx(k BLOB PRIMARY KEY) WITHOUT ROWID;"
+                c.execute_batch(idx_sql!(
+                    "CREATE TABLE meta_idx(k BLOB PRIMARY KEY) WITHOUT ROWID;",
+                    "CREATE TABLE meta_pos_idx_v1(k BLOB PRIMARY KEY) WITHOUT ROWID;"
                 ))?;
             }
             Ok(Box::new(sqlite::Sqlite(c, indexed || found != 0)))
@@ -719,9 +718,7 @@ pub fn open(engine: &str, path: &Path) -> Result<Box<dyn Store>> {
             let c = duckdb::Connection::open(path)?;
             c.execute_batch("SET threads=1; SET memory_limit='256MB'; CREATE TABLE IF NOT EXISTS games(id BLOB PRIMARY KEY, payload BLOB NOT NULL);")?;
             let found: i64 = c.query_row(
-                &idx_sql!(
-                    "SELECT count(*) FROM information_schema.tables WHERE table_name='meta_idx'"
-                ),
+                idx_sql!("SELECT count(*) FROM information_schema.tables WHERE table_name='meta_idx'","SELECT count(*) FROM information_schema.tables WHERE table_name='meta_pos_idx_v1'"),
                 [],
                 |r| r.get(0),
             )?;
@@ -730,7 +727,10 @@ pub fn open(engine: &str, path: &Path) -> Result<Box<dyn Store>> {
                 if games != 0 {
                     return Err("cannot enable metadata index on populated store".into());
                 }
-                c.execute_batch(&idx_sql!("CREATE TABLE meta_idx(k BLOB PRIMARY KEY);"))?;
+                c.execute_batch(idx_sql!(
+                    "CREATE TABLE meta_idx(k BLOB PRIMARY KEY);",
+                    "CREATE TABLE meta_pos_idx_v1(k BLOB PRIMARY KEY);"
+                ))?;
             }
             Ok(Box::new(duck::Duck(c, indexed || found != 0)))
         }
@@ -804,9 +804,7 @@ pub fn open_readonly(engine: &str, path: &Path) -> Result<(Box<dyn Store>, bool)
                 rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
             )?;
             let indexed: i64 = c.query_row(
-                &idx_sql!(
-                    "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='meta_idx'"
-                ),
+                idx_sql!("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='meta_idx'","SELECT count(*) FROM sqlite_master WHERE type='table' AND name='meta_pos_idx_v1'"),
                 [],
                 |r| r.get(0),
             )?;
@@ -819,9 +817,7 @@ pub fn open_readonly(engine: &str, path: &Path) -> Result<(Box<dyn Store>, bool)
                 duckdb::Config::default().access_mode(duckdb::AccessMode::ReadOnly)?,
             )?;
             let indexed: i64 = c.query_row(
-                &idx_sql!(
-                    "SELECT count(*) FROM information_schema.tables WHERE table_name='meta_idx'"
-                ),
+                idx_sql!("SELECT count(*) FROM information_schema.tables WHERE table_name='meta_idx'","SELECT count(*) FROM information_schema.tables WHERE table_name='meta_pos_idx_v1'"),
                 [],
                 |r| r.get(0),
             )?;

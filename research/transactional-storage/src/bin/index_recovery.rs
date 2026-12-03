@@ -10,6 +10,12 @@ fn game(id: u64, name: &str) -> Game {
     let mut g = plybyte_conformance::sample_game();
     g.header.id = GameId(id);
     g.header.white.name = Some(name.into());
+    #[cfg(feature = "consolidation")]
+    if name == "new" {
+        g.line.moves.clear();
+        g.header.mainline_plies = 0;
+    }
+
     g
 }
 fn find(db: &dyn s::Store, name: &str) -> Result<Vec<GameId>> {
@@ -97,6 +103,40 @@ fn main() -> Result<()> {
         } else {
             assert!(old.is_empty());
             assert_eq!(new, vec![GameId(1), GameId(3)]);
+        }
+        #[cfg(feature = "consolidation")]
+        {
+            let mut board = game(1, "old").start.board()?;
+            let sample = game(1, "old");
+            if let Some(node) = sample.line.moves.first() {
+                board.play(gigachess::Move::from_word(node.word))?;
+                let target = Start::Board96(board.to_board96()?.to_vec());
+                let q = PositionQuery {
+                    position: Position::Exact(target.clone()),
+                    scope: Scope::Mainline,
+                    occurrences: Occurrences::All,
+                };
+                let mut expected = Vec::new();
+                db.scan(&mut |_, b| {
+                    expected.extend(plybyte_conformance::position_hits(
+                        &s::decode(b)?,
+                        &q,
+                        &Cancel::default(),
+                    )?);
+                    Ok(())
+                })?;
+                let mut actual = Vec::new();
+                s::position_keys::visit(db.as_ref(), &target, &mut |h| {
+                    actual.push(h);
+                    Ok(())
+                })?;
+                actual.sort();
+                expected.sort();
+                assert_eq!(actual, expected);
+                assert_eq!(actual.is_empty(), mode == "after");
+            } else {
+                return Err("invalid test sample".into());
+            }
         }
         println!("{engine} {mode}: data/index recovery parity pass");
     }
