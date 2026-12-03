@@ -1,0 +1,49 @@
+# P2 evidence, 2026-12-03
+
+Synthetic 25k and 100k reports are exact downloaded artifacts from public Actions run 47188573081 at 638bb871cd4d07db95e485da704da928963c68a1. Both jobs passed all five configurations (Arrow IPC raw/LZ4/Zstd, Vortex, Lance file). These are Python API physical screens, not a paired native Rust SQLite comparison. Shared Arrow compute is used for filtering; no predicate-pushdown ranking. Warm process and OS cache conditions are not conflated with OS cold. The original failure in run 47188152453 was Vortex string_view compute compatibility, fixed by casting only affected projected fields. Lance's pinned prebuilt wheel raises SIGILL on aiserver's E5-1620 v2; it works on GitHub runners. Native portability must be verified.
+
+The native-corpus workflow uses P0's verified public CBVault manifests and direct canonical moves2 stream at 25k/100k/1M. Its mainline projection is deliberately not a full annotated import: names, dates, ratings, ECO, result and round are projected; native entity identity, all variations and comments are not. Full source annotation equivalence remains blocked on a lossless shared adapter. Nonstandard starts use GigaChess Board96. Counts and plies are checked before publishing. Reports from this workflow are separate from synthetic evidence.
+
+Packed control lifecycle tests: generation-pinned readers, monotonic IDs, atomic rename plus sync on Unix, streaming creation, compaction (old segments retained), corruption detection via explicit verify, cancellation/error, and real killed-publisher recovery before publication. Uses fs4 OS advisory lock, never unlinks lock inode. Not a certified power-loss protocol; crash after rename and before directory fsync, disk-full behavior, Windows, malicious/corrupt manifests, resource bounds and segment GC need further tests. No deduplication, no P3 index, no production migration.
+
+P0 baseline 5807d2d merged. P1 owns SQLite/redb/LMDB/DuckDB; do not duplicate their engines. Native paired benchmark must consume the identical canonical game stream and read-only P1 adapters, including equivalent indexes and metadata semantics. P3 index join is deferred until its contract is available. Current results justify screening uncompressed hot moves + compressed cold columns, Vortex metadata, and Lance batch reads; they do not satisfy the 1.5x SQLite acceptance gate. No production winner declared. CBH/2CBH, En Croissant, Scid and OCGDB comparisons remain open. The largest presently verified upstream fixture is 3,410,497 games, not a 10M corpus.
+
+## Follow-up: real corpus and positioned reads
+
+Actions run 47190241625 passed smoke (25,000) and rich (100,000) mainline
+projections for all five physical configurations. Downloaded evidence is in
+native-smoke and native-rich. All five agree on full record digests and
+four metadata filter fingerprints; rich counts 100000/7703/35/0.
+Native packed read optimization is measured separately in packed-local-25k:
+8.04x random moves, 5.08x full game, 4.71x header, 4.36x batch-100,
+2.59x stream, 1.93x combined metadata vs previous packed seek path.
+These are same-file release measurements, not claims against SQLite.
+Hybrid Vortex metadata / Arrow header / raw Arrow moves / Zstd annotations
+and selective column projection are new screening hypotheses, pending CI.
+
+## Million-game and cross-agent evidence
+
+Run 47190241625 completed successfully on all tiers, including 1,000,000
+games / 66,636,922 plies (native-standard). All five layouts agree on full
+canonical SHA-256 and filter counts 1,000,000 / 231,938 / 77 / 0.
+Run 47192537933 passed both hybrid tiers; hybrid-zstd at 100k consumes
+18.786 MB and raw moves are retrieved in 56.8 us median, but full physical-row
+assembly costs 1.681 ms. Hybrid-raw costs 57.230 MB. Neither is selected.
+The follow-up logical game workload excludes duplicated searchable metadata.
+Run 47192538033 passed P3 snapshot/index integration and P1 smoke native
+comparison. LMDB has 1.39 us random full-game retrieval, SQLite 7.16 us,
+redb 1.77 us and DuckDB 408.9 us. All four paired digests agree. Packed
+control random game is around 5.3 us but unindexed metadata scans are slower
+than all four P1 candidates. The PBX2 vs JSON codec difference is included,
+not an isolated engine measurement. Redb read-only wrapper is not native
+OS-level read-only. Indexed SQLite sidecar vs Vortex predicate pushdown is
+a new separate workload (no position index or full-game ranking).
+
+P1 rich run 47192538033 also passed all four native paired engine comparisons.
+The new buffered read strategy keeps independent cursors on pinned file
+descriptors with at most 128 KiB per stream buffer (plus reusable record
+buffers bounded by the existing record size limit). It passes all seven local
+tests, including multiple block reads, cancellation and sparse ID order.
+25k synthetic release results vs positioned: combined metadata 1.58x,
+all metadata 1.52x and streaming 1.40x; random read path is unchanged.
+This optimization is opt-in pending comparison on the real corpus.
