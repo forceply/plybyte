@@ -1,0 +1,52 @@
+name: LMDB generation publication
+on:
+  push:
+    branches: [integration/p0-lmdb-qualification]
+    paths: [".github/workflows/lmdb-publication.yml", "benchmarks/lmdb-qualification/publication.py"]
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: |
+          cargo +1.97.1 build --release --locked --manifest-path research/transactional-storage/Cargo.toml --no-default-features --features consolidation --bin lmdb_fixture
+          research/transactional-storage/target/release/lmdb_fixture fixture synthetic
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fixture
+          path: fixture/
+  publish:
+    needs: fixture
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: mac-arm64}
+          - {os: macos-15-intel, id: mac-x64}
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: fixture
+          path: fixture
+      - run: python benchmarks/lmdb-qualification/run.py build binaries
+      - run: python benchmarks/lmdb-qualification/publication.py binaries fixture evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: publication-${{ matrix.id }}
+          path: evidence/publication.json
+          retention-days: 14

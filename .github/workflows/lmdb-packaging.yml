@@ -54,6 +54,7 @@ jobs:
           name: packaging-${{ matrix.id }}
           path: |
             evidence/report.json
+            evidence/python-report.json
             evidence/dependency-licenses.json
             evidence/Cargo.lock
             evidence/*-symbols.txt

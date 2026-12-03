@@ -7,13 +7,25 @@ out=pathlib.Path(sys.argv[1]).resolve();out.mkdir()
 work=out/"scratch";work.mkdir()
 def call(*args,cwd=None):
     print("RUN",*map(str,args),flush=True)
-    return subprocess.check_output([str(a) for a in args],cwd=cwd,text=True)
+    cmd=[str(a) for a in args]
+    if cmd[0]=="npm" and os.name=="nt":cmd[0]=shutil.which("npm.cmd") or cmd[0]
+    return subprocess.check_output(cmd,cwd=cwd,text=True)
 def run(*args,cwd=None):
     print(call(*args,cwd=cwd),end="",flush=True)
 def hash(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 run(sys.executable,root/"prepare_official_binding.py",work/"sys")
 src=work/"package";shutil.copytree(repo/"research/lmdb-packaging-lab",src)
 manifest=src/"Cargo.toml"
+shutil.copyfile(repo/"LICENSE",src/"LICENSE")
+shutil.copyfile(root/"upstream/1.0.3/LICENSE",src/"LICENSE-LMDB")
+notices=[]
+for f in ("mdb.c","midl.c","module.c","lmdb.h","midl.h"):
+    text=(root/"upstream/1.0.3"/f).read_text(errors="replace")
+    # Preserve each file's original header (copyright and license notice).
+    start=text.index("/*");end=text.index("*/",start)+2
+    notices.append(f+"\n"+text[start:end])
+(src/"NOTICE-LMDB").write_text("\n\n".join(notices))
+
 with manifest.open("a") as f:f.write("\n[patch.crates-io]\nlmdb-master3-sys = { path = "+json.dumps(str(work/"sys"))+" }\n")
 run("cargo","generate-lockfile","--manifest-path",manifest)
 shutil.copyfile(src/"Cargo.lock",out/"Cargo.lock")
@@ -32,6 +44,7 @@ run(sys.executable,"-m","maturin","build","--release","--locked","--manifest-pat
 wheel,=wheels.glob("*.whl")
 run(sys.executable,"-m","pip","install","--force-reinstall","--no-deps",wheel)
 run(sys.executable,"-c","import sys,plybyte_native_probe as p;assert p.native_version()=='1.0.3';assert p.read_header(sys.argv[1],bytes.fromhex(sys.argv[2]))==bytes.fromhex(sys.argv[3]);print(p.native_version())",db,key.hex(),value.hex())
+(out/"python-report.json").write_text(json.dumps({"native_version":"1.0.3","wheel":wheel.name,"bytes":wheel.stat().st_size,"sha256":hash(wheel),"verified":True},indent=2))
 run("cargo","build","--release","--locked","--manifest-path",manifest,"--features","node")
 target=src/"target/release"
 binary=target/("plybyte_native_probe.dll" if os.name=="nt" else "libplybyte_native_probe.dylib" if sys.platform=="darwin" else "libplybyte_native_probe.so")
@@ -39,7 +52,8 @@ npm=work/"npm";npm.mkdir()
 addon=npm/"index.node";shutil.copyfile(binary,addon)
 (npm/"package.json").write_text(json.dumps({"name":"plybyte-native-probe","version":"0.1.0","main":"index.node","license":"MIT","private":True}))
 shutil.copyfile(repo/"LICENSE",npm/"LICENSE")
-shutil.copyfile(root/"upstream/1.0.3/LICENSE",npm/"LICENSE-LMDB")
+shutil.copyfile(src/"LICENSE-LMDB",npm/"LICENSE-LMDB")
+shutil.copyfile(src/"NOTICE-LMDB",npm/"NOTICE-LMDB")
 run("npm","pack","--ignore-scripts",cwd=npm)
 tgz,=npm.glob("*.tgz")
 # Install the tarball into a fresh private package, not just load build output.

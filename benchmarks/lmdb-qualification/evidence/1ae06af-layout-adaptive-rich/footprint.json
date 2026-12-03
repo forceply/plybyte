@@ -1,0 +1,245 @@
+{
+  "corpus": {
+    "contract_version": 1,
+    "transport": "plybyte-jsonl-v1",
+    "projection": "native-mainline-v1",
+    "source_format": "2cbh",
+    "tier": "rich",
+    "source_archive_sha256": "35bc45ad9f22dd7a0324895578f86ca2f3fd2453e96c0a1c0860384bd4c311ed",
+    "canonical_sha256": "beab08c5d59e9a8fa7e73ac38b4ea2e91ee96f690f076809f03ac08e33715d0c",
+    "mapping_sha256": "93ce0d487fed21b5fa983704f00e1cdc2266d01d22293269ce6f9eb333b54c9d",
+    "canonical_bytes": 575906916,
+    "gigachess": "0.3.0",
+    "cbvault": "0.3.0",
+    "record_count": 100000,
+    "mainline_plies": 6717385,
+    "source_revision": "1ae06afbb3fe5eabeec26fcf26209bb627f87e7c"
+  },
+  "occurrences": 6817385,
+  "unique_positions": 5825667,
+  "index_bytes_per_unique_position": 58.4335603116347,
+  "index_bytes_per_occurrence": 49.933290257188055,
+  "logical_exact_key_bytes": 233026680,
+  "results": [
+    {
+      "version": "1.0.3",
+      "layout": "split-dup",
+      "config": null,
+      "pagesize": 4096,
+      "bytes": 459362304,
+      "bytes_per_game": 4593.62304,
+      "bytes_per_ply": 68.38409648992875,
+      "bytes_per_occurrence": 67.38101251432917,
+      "tables": {
+        "headers": {
+          "branch": 19,
+          "leaf": 4011,
+          "overflow": 0,
+          "entries": 100000,
+          "bytes": 16506880
+        },
+        "moves": {
+          "branch": 20,
+          "leaf": 4132,
+          "overflow": 0,
+          "entries": 100000,
+          "bytes": 17006592
+        },
+        "annotations": {
+          "branch": 5,
+          "leaf": 842,
+          "overflow": 0,
+          "entries": 100000,
+          "bytes": 3469312
+        },
+        "dup": {
+          "branch": 1554,
+          "leaf": 101563,
+          "overflow": 0,
+          "entries": 6817385,
+          "bytes": 422367232
+        },
+        "all": {
+          "branch": 0,
+          "leaf": 0,
+          "overflow": 0,
+          "entries": 0,
+          "bytes": 0
+        }
+      },
+      "residual_bytes": 12288
+    },
+    {
+      "version": "1.0.3",
+      "layout": "mono-flat",
+      "config": null,
+      "pagesize": 4096,
+      "bytes": 515272704,
+      "bytes_per_game": 5152.72704,
+      "bytes_per_ply": 76.70733536934388,
+      "bytes_per_occurrence": 75.58216295544406,
+      "tables": {
+        "mono": {
+          "branch": 38,
+          "leaf": 8281,
+          "overflow": 0,
+          "entries": 100000,
+          "bytes": 34074624
+        },
+        "flat": {
+          "branch": 1928,
+          "leaf": 115549,
+          "overflow": 0,
+          "entries": 6817385,
+          "bytes": 481185792
+        },
+        "all": {
+          "branch": 0,
+          "leaf": 0,
+          "overflow": 0,
+          "entries": 0,
+          "bytes": 0
+        }
+      },
+      "residual_bytes": 12288
+    },
+    {
+      "version": "1.0.3",
+      "layout": "split-flat",
+      "config": null,
+      "pagesize": 4096,
+      "bytes": 518180864,
+      "bytes_per_game": 5181.80864,
+      "bytes_per_ply": 77.14026574329148,
+      "bytes_per_occurrence": 76.00874294175846,
+      "tables": {
+        "headers": {
+          "branch": 19,
+          "leaf": 4011,
+          "overflow": 0,
+          "entries": 100000,
+          "bytes": 16506880
+        },
+        "moves": {
+          "branch": 20,
+          "leaf": 4132,
+          "overflow": 0,
+          "entries": 100000,
+          "bytes": 17006592
+        },
+        "annotations": {
+          "branch": 5,
+          "leaf": 842,
+          "overflow": 0,
+          "entries": 100000,
+          "bytes": 3469312
+        },
+        "flat": {
+          "branch": 1928,
+          "leaf": 115549,
+          "overflow": 0,
+          "entries": 6817385,
+          "bytes": 481185792
+        },
+        "all": {
+          "branch": 0,
+          "leaf": 0,
+          "overflow": 0,
+          "entries": 0,
+          "bytes": 0
+        }
+      },
+      "residual_bytes": 12288
+    },
+    {
+      "version": "1.0.3",
+      "layout": "split-list",
+      "config": null,
+      "pagesize": 4096,
+      "bytes": 377409536,
+      "bytes_per_game": 3774.09536,
+      "bytes_per_ply": 56.183996599867356,
+      "bytes_per_occurrence": 55.35986833661294,
+      "tables": {
+        "headers": {
+          "branch": 19,
+          "leaf": 4011,
+          "overflow": 0,
+          "entries": 100000,
+          "bytes": 16506880
+        },
+        "moves": {
+          "branch": 20,
+          "leaf": 4132,
+          "overflow": 0,
+          "entries": 100000,
+          "bytes": 17006592
+        },
+        "annotations": {
+          "branch": 5,
+          "leaf": 842,
+          "overflow": 0,
+          "entries": 100000,
+          "bytes": 3469312
+        },
+        "list": {
+          "branch": 1022,
+          "leaf": 81583,
+          "overflow": 504,
+          "entries": 5825667,
+          "bytes": 340414464
+        },
+        "all": {
+          "branch": 0,
+          "leaf": 0,
+          "overflow": 0,
+          "entries": 0,
+          "bytes": 0
+        }
+      },
+      "residual_bytes": 12288
+    },
+    {
+      "version": "1.0.3",
+      "layout": "adaptive",
+      "config": null,
+      "pagesize": 4096,
+      "bytes": 473853952,
+      "bytes_per_game": 4738.53952,
+      "bytes_per_ply": 70.54143122658594,
+      "bytes_per_occurrence": 69.50670264331558,
+      "tables": {
+        "ad-rare": {
+          "branch": 1242,
+          "leaf": 99220,
+          "overflow": 0,
+          "entries": 6022491,
+          "bytes": 411492352
+        },
+        "ad-hot": {
+          "branch": 3,
+          "leaf": 153,
+          "overflow": 0,
+          "entries": 11715,
+          "bytes": 638976
+        },
+        "ad-base": {
+          "branch": 88,
+          "leaf": 5949,
+          "overflow": 0,
+          "entries": 339407,
+          "bytes": 24727552
+        },
+        "ad-delta": {
+          "branch": 0,
+          "leaf": 1,
+          "overflow": 0,
+          "entries": 6,
+          "bytes": 4096
+        }
+      },
+      "residual_bytes": 36990976
+    }
+  ],
+  "limits": "Mainline corpus only. No production entity dictionaries, metadata indexes or cached opening aggregates. Table stats include page headers and slack; residual is not measured fragmentation or free space. Adaptive historical output omits game tables. Named DB stats and nested duplicate pages may not be exhaustive."
+}
