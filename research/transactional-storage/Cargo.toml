@@ -17,6 +17,7 @@ redb-engine = ["dep:redb"]
 lmdb = ["dep:heed"]
 duckdb-engine = ["dep:duckdb"]
 duckdb-bundled = ["duckdb-engine", "duckdb/bundled"]
+consolidation = ["dep:plybyte-index-lab"]
 integration-lab = ["dep:plybyte-sealed-experiment", "dep:plybyte-index-lab"]
 
 [dependencies]
@@ -41,3 +42,7 @@ strip = true
 [[bin]]
 name = "integrated_read"
 required-features = ["integration-lab"]
+
+[[bin]]
+name = "consolidation_trace"
+required-features = ["consolidation"]

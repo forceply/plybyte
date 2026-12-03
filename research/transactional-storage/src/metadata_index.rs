@@ -83,7 +83,7 @@ pub(crate) fn duplicate_prefix(record: &[u8]) -> Result<Vec<u8>> {
     p.extend_from_slice(&d.finalize());
     Ok(p)
 }
-pub(crate) fn keys(id: GameId, bytes: Option<&[u8]>) -> Result<BTreeSet<Vec<u8>>> {
+fn metadata_keys(id: GameId, bytes: Option<&[u8]>) -> Result<BTreeSet<Vec<u8>>> {
     let Some(b) = bytes else {
         return Ok(BTreeSet::new());
     };
@@ -120,17 +120,31 @@ pub(crate) fn keys(id: GameId, bytes: Option<&[u8]>) -> Result<BTreeSet<Vec<u8>>
     k.insert(with_id(duplicate_prefix(b)?, h.id));
     Ok(k)
 }
+pub(crate) fn keys(id: GameId, bytes: Option<&[u8]>) -> Result<BTreeSet<Vec<u8>>> {
+    #[allow(unused_mut)]
+    let mut keys = metadata_keys(id, bytes)?;
+    #[cfg(feature = "consolidation")]
+    keys.extend(crate::position_keys::keys(id, bytes)?);
+    Ok(keys)
+}
 pub(crate) fn diff(
     id: GameId,
     old: Option<&[u8]>,
     new: Option<&[u8]>,
 ) -> Result<(Vec<Vec<u8>>, Vec<Vec<u8>>)> {
-    let a = keys(id, old)?;
-    let b = keys(id, new)?;
-    Ok((
-        a.difference(&b).cloned().collect(),
-        b.difference(&a).cloned().collect(),
-    ))
+    let a = metadata_keys(id, old)?;
+    let b = metadata_keys(id, new)?;
+    #[allow(unused_mut)]
+    let mut removed: Vec<_> = a.difference(&b).cloned().collect();
+    #[allow(unused_mut)]
+    let mut added: Vec<_> = b.difference(&a).cloned().collect();
+    #[cfg(feature = "consolidation")]
+    {
+        let (r, a) = crate::position_keys::diff(id, old, new)?;
+        removed.extend(r);
+        added.extend(a);
+    }
+    Ok((removed, added))
 }
 fn range(db: &dyn Store, low: Vec<u8>, high: Vec<u8>) -> Result<BTreeSet<GameId>> {
     Ok(db.index_range(&low, &high)?.into_iter().collect())

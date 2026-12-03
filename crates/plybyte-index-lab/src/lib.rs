@@ -646,6 +646,15 @@ impl Index {
             stats,
         ))
     }
+    /// Stream exact semantic observations using the same P3 traversal as the index.
+    pub fn visit_game_positions(
+        game: &Game,
+        scope: Scope,
+        cancel: &Cancel,
+        mut visitor: impl FnMut([u8; 40], Hit) -> Result<()>,
+    ) -> Result<()> {
+        walk(game, scope, cancel, |key, hit| visitor(key.0, hit))
+    }
     /// Compact reversible exact key used by the in-memory dictionary.
     pub fn compact_key(start: &Start) -> Result<[u8; 40]> {
         Ok(Key::of(&start.board()?).0)

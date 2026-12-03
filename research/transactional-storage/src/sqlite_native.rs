@@ -33,6 +33,24 @@ impl Native {
                  CREATE INDEX IF NOT EXISTS g_duplicate ON games(duplicate) WHERE is_game=1;"
             )?;
         }
+        #[cfg(feature = "consolidation")]
+        {
+            let present: i64 = c.query_row(
+                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='position_idx_v1'",
+                [],
+                |r| r.get(0),
+            )?;
+            if present == 0 {
+                if readonly {
+                    return Err("missing native position schema".into());
+                }
+                let rows: i64 = c.query_row("SELECT count(*) FROM games", [], |r| r.get(0))?;
+                if rows != 0 {
+                    return Err("cannot enable position index on populated store".into());
+                }
+                c.execute_batch("CREATE TABLE position_idx_v1(k BLOB PRIMARY KEY) WITHOUT ROWID;")?;
+            }
+        }
         Ok(Self(c))
     }
 }
@@ -146,7 +164,34 @@ impl Store for Native {
              result=excluded.result,duplicate=excluded.duplicate",
             )?;
             let mut del = tx.prepare_cached("DELETE FROM games WHERE id=?")?;
+            #[cfg(feature = "consolidation")]
+            let (mut prev, mut remove, mut add) = (
+                tx.prepare_cached("SELECT payload FROM games WHERE id=?")?,
+                tx.prepare_cached("DELETE FROM position_idx_v1 WHERE k=?")?,
+                tx.prepare_cached("INSERT INTO position_idx_v1 VALUES(?)")?,
+            );
             for c in changes {
+                #[cfg(feature = "consolidation")]
+                {
+                    let (i, new) = match c {
+                        Change::Put(i, b) => (*i, Some(b.as_slice())),
+                        Change::Delete(i) => (*i, None),
+                    };
+                    let old: Option<Bytes> = {
+                        let mut rows = prev.query(params![&key(i)[..]])?;
+                        match rows.next()? {
+                            Some(r) => Some(r.get(0)?),
+                            None => None,
+                        }
+                    };
+                    let (removed, added) = crate::position_keys::diff(i, old.as_deref(), new)?;
+                    for k in removed {
+                        remove.execute(params![k])?;
+                    }
+                    for k in added {
+                        add.execute(params![k])?;
+                    }
+                }
                 match c {
                     Change::Put(i, b) if b.starts_with(MAGIC) => {
                         let h = decode_header(b)?;
@@ -252,6 +297,59 @@ impl Store for Native {
     }
     fn indexed(&self) -> bool {
         true
+    }
+    #[cfg(feature = "consolidation")]
+    fn visit_index_keys(
+        &self,
+        low: &[u8],
+        high: &[u8],
+        visit: &mut dyn FnMut(&[u8]) -> Result<()>,
+    ) -> Result<()> {
+        let mut q = self
+            .0
+            .prepare_cached("SELECT k FROM position_idx_v1 WHERE k>=? AND k<? ORDER BY k")?;
+        let mut rows = q.query(params![low, high])?;
+        while let Some(r) = rows.next()? {
+            let k: Bytes = r.get(0)?;
+            visit(&k)?;
+        }
+        Ok(())
+    }
+    #[cfg(feature = "consolidation")]
+    fn native_header_page(
+        &self,
+        q: &plybyte_core::Query,
+        limit: usize,
+    ) -> Result<Option<(usize, Vec<Header>)>> {
+        use plybyte_core::Sort;
+        if q.position.is_some() {
+            return Ok(None);
+        }
+        let mut args = Vec::new();
+        let pred = predicate(&q.filter, &mut args);
+        let order = match q.sort {
+            Sort::Id => "id",
+            Sort::YearAscending => "year IS NULL,year ASC,id",
+            Sort::YearDescending => "year DESC,id",
+            Sort::WhiteEloDescending => "welo DESC,id",
+        };
+        let tx = self.0.unchecked_transaction()?;
+        let count: u64 = tx.query_row(
+            &format!("SELECT count(*) FROM games WHERE is_game=1 AND ({pred})"),
+            params_from_iter(args.iter()),
+            |r| r.get(0),
+        )?;
+        let mut headers = Vec::new();
+        {
+            let mut st=tx.prepare_cached(&format!("SELECT payload FROM games WHERE is_game=1 AND ({pred}) ORDER BY {order} LIMIT {limit}"))?;
+            let mut rows = st.query(params_from_iter(args.iter()))?;
+            while let Some(row) = rows.next()? {
+                let b: Bytes = row.get(0)?;
+                headers.push(decode_header(&b)?);
+            }
+        }
+        tx.commit()?;
+        Ok(Some((usize::try_from(count)?, headers)))
     }
     fn native_query(&self, f: &Filter) -> Result<Option<Vec<GameId>>> {
         let mut args = Vec::new();

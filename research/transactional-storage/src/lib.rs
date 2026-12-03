@@ -1,4 +1,22 @@
 mod codec_guard;
+#[cfg(feature = "consolidation")]
+pub mod position_keys;
+macro_rules! idx_sql {
+    ($q:literal) => {{
+        #[cfg(feature = "consolidation")]
+        {
+            $q.replace("meta_idx", "meta_pos_idx_v1")
+        }
+        #[cfg(not(feature = "consolidation"))]
+        {
+            $q.to_owned()
+        }
+    }};
+}
+#[cfg(feature = "consolidation")]
+const INDEX_TABLE: &str = "meta_pos_idx_v1";
+#[cfg(not(feature = "consolidation"))]
+const INDEX_TABLE: &str = "meta_idx";
 use bincode::Options;
 use plybyte_core::{Annotation, Game, GameId, Header, Line, Node, Start};
 use std::{error::Error, path::Path};
@@ -52,11 +70,28 @@ pub trait Store: Send {
     fn native_query(&self, _filter: &plybyte_core::Filter) -> Result<Option<Vec<GameId>>> {
         Ok(None)
     }
+    #[cfg(feature = "consolidation")]
+    fn native_header_page(
+        &self,
+        _q: &plybyte_core::Query,
+        _limit: usize,
+    ) -> Result<Option<(usize, Vec<Header>)>> {
+        Ok(None)
+    }
     fn native_duplicates(&self, _record: &[u8]) -> Result<Option<Vec<GameId>>> {
         Ok(None)
     }
     fn indexed(&self) -> bool {
         false
+    }
+    #[cfg(feature = "consolidation")]
+    fn visit_index_keys(
+        &self,
+        _low: &[u8],
+        _high: &[u8],
+        _visit: &mut dyn FnMut(&[u8]) -> Result<()>,
+    ) -> Result<()> {
+        Err("native index key visitor unsupported".into())
     }
     fn index_range(&self, _low: &[u8], _high: &[u8]) -> Result<Vec<GameId>> {
         Err("no metadata index".into())
@@ -200,8 +235,8 @@ macro_rules! sql_store {
                         let mut del = tx.prepare("DELETE FROM games WHERE id=?")?;
                         let mut statements=if self.1 {Some((
                             tx.prepare("SELECT payload FROM games WHERE id=?")?,
-                            tx.prepare("DELETE FROM meta_idx WHERE k=?")?,
-                            tx.prepare("INSERT INTO meta_idx VALUES (?)")?
+                            tx.prepare(&idx_sql!("DELETE FROM meta_idx WHERE k=?"))?,
+                            tx.prepare(&idx_sql!("INSERT INTO meta_idx VALUES (?)"))?
                         ))}else{None};
                         for change in changes {
                             if let Some((q,d,a))=statements.as_mut() {
@@ -226,8 +261,15 @@ macro_rules! sql_store {
                 }
                 fn reclaim(&mut self)->Result<bool>{self.0.execute_batch($compact_sql)?;Ok(true)}
                 fn indexed(&self)->bool{self.1}
+                #[cfg(feature="consolidation")]
+                fn visit_index_keys(&self,low:&[u8],high:&[u8],visit:&mut dyn FnMut(&[u8])->Result<()>)->Result<()>{
+                    if !self.1{return Err("position index missing".into());}
+                    let mut q=self.0.prepare(&idx_sql!("SELECT k FROM meta_idx WHERE k>=? AND k<? ORDER BY k"))?;
+                    let mut rows=q.query(params![low,high])?;
+                    while let Some(r)=rows.next()?{let k:Bytes=r.get(0)?;visit(&k)?;}Ok(())
+                }
                 fn index_range(&self,low:&[u8],high:&[u8])->Result<Vec<GameId>>{
-                    let mut q=self.0.prepare("SELECT k FROM meta_idx WHERE k>=? AND k<? ORDER BY k")?;
+                    let mut q=self.0.prepare(&idx_sql!("SELECT k FROM meta_idx WHERE k>=? AND k<? ORDER BY k"))?;
                     let mut rows=q.query(params![low,high])?;
                     let mut out=Vec::new();
                     while let Some(r)=rows.next()?{let k:Bytes=r.get(0)?;out.push(crate::metadata_index::key_id(&k)?);}
@@ -306,7 +348,7 @@ sql_store!(
             app.flush()?;
         }
         if self.1 {
-            let mut app = tx.appender("meta_idx")?;
+            let mut app = tx.appender(INDEX_TABLE)?;
             for c in changes {
                 let Change::Put(i, b) = c else { unreachable!() };
                 for k in crate::metadata_index::keys(*i, Some(b))? {
@@ -325,7 +367,7 @@ mod redb_store {
     use super::*;
     use redb::{Database, Durability, ReadableTable, ReadableTableMetadata, TableDefinition};
     const TABLE: TableDefinition<u64, &[u8]> = TableDefinition::new("games");
-    const IDX: TableDefinition<&[u8], u8> = TableDefinition::new("meta_idx");
+    const IDX: TableDefinition<&[u8], u8> = TableDefinition::new(INDEX_TABLE);
     pub struct Redb(pub std::sync::Arc<Database>, pub bool);
     impl Redb {
         pub fn open(path: &Path, indexed: bool) -> Result<Self> {
@@ -335,7 +377,7 @@ mod redb_store {
             t.set_durability(Durability::Immediate);
             let found = t
                 .list_tables()?
-                .any(|h| redb::TableHandle::name(&h) == "meta_idx");
+                .any(|h| redb::TableHandle::name(&h) == INDEX_TABLE);
             {
                 let games = t.open_table(TABLE)?;
                 if indexed && !found && exists && !games.is_empty()? {
@@ -480,12 +522,12 @@ mod lmdb_store {
             let mut t = env.write_txn()?;
             let db: Database<RawBytes, RawBytes> = env.create_database(&mut t, Some("games"))?;
             let found: Option<Database<RawBytes, RawBytes>> =
-                env.open_database(&t, Some("meta_idx"))?;
+                env.open_database(&t, Some(INDEX_TABLE))?;
             let idx = if indexed && found.is_none() {
                 if !db.is_empty(&t)? {
                     return Err("cannot enable metadata index on populated store".into());
                 }
-                Some(env.create_database(&mut t, Some("meta_idx"))?)
+                Some(env.create_database(&mut t, Some(INDEX_TABLE))?)
             } else {
                 found
             };
@@ -506,7 +548,7 @@ mod lmdb_store {
             let db = env
                 .open_database(&t, Some("games"))?
                 .ok_or("missing games")?;
-            let idx = env.open_database(&t, Some("meta_idx"))?;
+            let idx = env.open_database(&t, Some(INDEX_TABLE))?;
             t.commit()?;
             Ok(Self { env, db, idx })
         }
@@ -562,6 +604,27 @@ mod lmdb_store {
         }
         fn indexed(&self) -> bool {
             self.idx.is_some()
+        }
+        #[cfg(feature = "consolidation")]
+        fn visit_index_keys(
+            &self,
+            low: &[u8],
+            high: &[u8],
+            visit: &mut dyn FnMut(&[u8]) -> Result<()>,
+        ) -> Result<()> {
+            let t = self.env.read_txn()?;
+            let idx = self.idx.ok_or("missing position index")?;
+            for row in idx.range(
+                &t,
+                &(
+                    std::ops::Bound::Included(low),
+                    std::ops::Bound::Excluded(high),
+                ),
+            )? {
+                let (k, _) = row?;
+                visit(k)?;
+            }
+            Ok(())
         }
         fn index_range(&self, low: &[u8], high: &[u8]) -> Result<Vec<GameId>> {
             let t = self.env.read_txn()?;
@@ -634,7 +697,9 @@ pub fn open(engine: &str, path: &Path) -> Result<Box<dyn Store>> {
                 )?;
             }
             let found: i64 = c.query_row(
-                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='meta_idx'",
+                &idx_sql!(
+                    "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='meta_idx'"
+                ),
                 [],
                 |r| r.get(0),
             )?;
@@ -643,7 +708,9 @@ pub fn open(engine: &str, path: &Path) -> Result<Box<dyn Store>> {
                 if games != 0 {
                     return Err("cannot enable metadata index on populated store".into());
                 }
-                c.execute_batch("CREATE TABLE meta_idx(k BLOB PRIMARY KEY) WITHOUT ROWID;")?;
+                c.execute_batch(&idx_sql!(
+                    "CREATE TABLE meta_idx(k BLOB PRIMARY KEY) WITHOUT ROWID;"
+                ))?;
             }
             Ok(Box::new(sqlite::Sqlite(c, indexed || found != 0)))
         }
@@ -652,7 +719,9 @@ pub fn open(engine: &str, path: &Path) -> Result<Box<dyn Store>> {
             let c = duckdb::Connection::open(path)?;
             c.execute_batch("SET threads=1; SET memory_limit='256MB'; CREATE TABLE IF NOT EXISTS games(id BLOB PRIMARY KEY, payload BLOB NOT NULL);")?;
             let found: i64 = c.query_row(
-                "SELECT count(*) FROM information_schema.tables WHERE table_name='meta_idx'",
+                &idx_sql!(
+                    "SELECT count(*) FROM information_schema.tables WHERE table_name='meta_idx'"
+                ),
                 [],
                 |r| r.get(0),
             )?;
@@ -661,7 +730,7 @@ pub fn open(engine: &str, path: &Path) -> Result<Box<dyn Store>> {
                 if games != 0 {
                     return Err("cannot enable metadata index on populated store".into());
                 }
-                c.execute_batch("CREATE TABLE meta_idx(k BLOB PRIMARY KEY);")?;
+                c.execute_batch(&idx_sql!("CREATE TABLE meta_idx(k BLOB PRIMARY KEY);"))?;
             }
             Ok(Box::new(duck::Duck(c, indexed || found != 0)))
         }
@@ -690,6 +759,14 @@ impl Store for ReadOnly {
     fn native_query(&self, f: &plybyte_core::Filter) -> Result<Option<Vec<GameId>>> {
         self.0.native_query(f)
     }
+    #[cfg(feature = "consolidation")]
+    fn native_header_page(
+        &self,
+        q: &plybyte_core::Query,
+        limit: usize,
+    ) -> Result<Option<(usize, Vec<Header>)>> {
+        self.0.native_header_page(q, limit)
+    }
     fn native_duplicates(&self, record: &[u8]) -> Result<Option<Vec<GameId>>> {
         self.0.native_duplicates(record)
     }
@@ -698,6 +775,15 @@ impl Store for ReadOnly {
     }
     fn indexed(&self) -> bool {
         self.0.indexed()
+    }
+    #[cfg(feature = "consolidation")]
+    fn visit_index_keys(
+        &self,
+        low: &[u8],
+        high: &[u8],
+        visit: &mut dyn FnMut(&[u8]) -> Result<()>,
+    ) -> Result<()> {
+        self.0.visit_index_keys(low, high, visit)
     }
     fn index_range(&self, a: &[u8], b: &[u8]) -> Result<Vec<GameId>> {
         self.0.index_range(a, b)
@@ -718,7 +804,9 @@ pub fn open_readonly(engine: &str, path: &Path) -> Result<(Box<dyn Store>, bool)
                 rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
             )?;
             let indexed: i64 = c.query_row(
-                "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='meta_idx'",
+                &idx_sql!(
+                    "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='meta_idx'"
+                ),
                 [],
                 |r| r.get(0),
             )?;
@@ -731,7 +819,9 @@ pub fn open_readonly(engine: &str, path: &Path) -> Result<(Box<dyn Store>, bool)
                 duckdb::Config::default().access_mode(duckdb::AccessMode::ReadOnly)?,
             )?;
             let indexed: i64 = c.query_row(
-                "SELECT count(*) FROM information_schema.tables WHERE table_name='meta_idx'",
+                &idx_sql!(
+                    "SELECT count(*) FROM information_schema.tables WHERE table_name='meta_idx'"
+                ),
                 [],
                 |r| r.get(0),
             )?;

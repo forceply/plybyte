@@ -1,0 +1,46 @@
+name: Consolidation mixed traces
+on:
+  push:
+    branches: ['integration/p0-consolidation']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  trace:
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      TIER: ${{ matrix.tier }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Prepare verified canonical corpus
+        run: |
+          mkdir -p results
+          df -h "$RUNNER_TEMP"
+          python3 scripts/verify-corpus.py "$TIER" "$RUNNER_TEMP/consolidation-native"
+          cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example canonical_prepare
+          python3 scripts/prepare-canonical.py target/release/examples/canonical_prepare "$TIER" "$RUNNER_TEMP/consolidation-native/native" "$RUNNER_TEMP/consolidation-canonical" > results/identity.json
+      - name: Build native transactional trace
+        run: |
+          cargo +1.97.1 build --release --locked --manifest-path research/transactional-storage/Cargo.toml --no-default-features --features sqlite,lmdb,consolidation --bin consolidation_trace
+          { git rev-parse HEAD; rustc +1.97.1 -vV; lscpu; uname -a; sha256sum research/transactional-storage/target/release/consolidation_trace; sha256sum research/transactional-storage/Cargo.lock; } > results/environment.txt
+      - name: Execute paired mixed workloads
+        run: |
+          python3 benchmarks/consolidation/run.py research/transactional-storage/target/release/consolidation_trace "$RUNNER_TEMP/consolidation-canonical/games.jsonl" results/identity.json results/traces "$RUNNER_TEMP/consolidation-scratch" --pairs 5 --steps 400
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: consolidation-${{ github.run_id }}-${{ matrix.tier }}
+          path: results/
+          retention-days: 14
+      - name: Clean exclusive runner scratch
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/consolidation-native" "$RUNNER_TEMP/consolidation-canonical" "$RUNNER_TEMP/consolidation-scratch"
