@@ -27,7 +27,7 @@
 - [x] Stream selected exceptionally frequent full keys directly from ordered input; verify 25k/100k and tight-cap stress case.
 - [x] Implement bounded automatic hot-key discovery and validate 25k/100k physical construction.
 - [x] Qualify broad partial workloads, early-stop ID pagination, pre-replay metadata pruning and streaming aggregates on annotated 25k.
-- [x] Implement bounded multi-pass external merge for unselected skew; test forced collisions, cancellation, scratch caps, and annotated 25k.
+- [x] Implement bounded multi-pass external merge for unselected skew; test forced collisions, cancellation, scratch caps, and annotated 25k/100k.
 - [ ] Qualify external merge at million-game scale and integrate with the authoritative storage engine.
 - [x] Implement in-memory generation deltas, tombstones, compaction and update conformance.
 - [ ] Integrate durable cross-store transactional publication and fault tests with P1.
