@@ -1,0 +1,14 @@
+schema: spec-driven
+context: |
+  Language: English. PlyByte is an MIT Rust chess database engine.
+  GigaChess is the only chess computation implementation.
+  Shared semantic contracts; physical storage selection is evidence-gated.
+rules:
+  proposal:
+    - Identify provenance, non-goals and verification.
+  design:
+    - Preserve correctness and durability; identify benchmark workloads.
+  specs:
+    - Use SHALL requirements and WHEN/THEN scenarios.
+  tasks:
+    - Include fmt, clippy, tests and public CI.

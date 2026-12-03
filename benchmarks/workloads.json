@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "tiers": [
+    "smoke",
+    "standard",
+    "rich",
+    "extreme",
+    "scale"
+  ],
+  "protocol": {
+    "latency_samples": 30,
+    "p99_minimum": 100,
+    "paired_throughput_runs": 5,
+    "profile": "release",
+    "cache": [
+      "process-cold",
+      "warm"
+    ],
+    "order": "alternating",
+    "correctness": "exact result equality before timing comparison"
+  },
+  "workloads": [
+    "open-close",
+    "header-random",
+    "game-random",
+    "batch-100",
+    "stream-replay",
+    "import-pgn",
+    "export-pgn",
+    "annotations-rich",
+    "metadata-complex",
+    "metadata-sort-first-page",
+    "metadata-deep-page",
+    "metadata-count",
+    "position-exact-rare",
+    "position-exact-common",
+    "position-repeated",
+    "position-partial",
+    "position-filtered",
+    "opening-aggregate",
+    "cancel",
+    "insert-durable",
+    "update-header",
+    "update-annotations",
+    "delete",
+    "batch-10000",
+    "mixed-90-10",
+    "mixed-50-50",
+    "reader-snapshot",
+    "fault-recovery",
+    "seal",
+    "verify",
+    "index-build",
+    "index-update",
+    "compact"
+  ]
+}

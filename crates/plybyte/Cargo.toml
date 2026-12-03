@@ -1,0 +1,19 @@
+[package]
+name = "plybyte"
+description = "Chess database engine with shared writable and immutable contracts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[dependencies]
+plybyte-core.workspace = true
+
+[features]
+default = []
+# Reserved integration boundaries, not implemented capabilities.
+transactional = []
+immutable = []
+indexes = []
+cbvault = []

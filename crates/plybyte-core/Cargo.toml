@@ -1,0 +1,12 @@
+[package]
+name = "plybyte-core"
+description = "Storage-independent chess database contracts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[dependencies]
+gigachess.workspace = true
+serde.workspace = true
