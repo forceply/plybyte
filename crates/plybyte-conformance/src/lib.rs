@@ -460,3 +460,5 @@ pub mod canonical;
 pub mod suite;
 
 pub mod fixtures;
+
+pub mod workload;
