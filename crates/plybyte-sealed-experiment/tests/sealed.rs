@@ -241,3 +241,39 @@ fn killed_publisher_releases_lock_and_preserves_snapshot() {
     assert_eq!(reopened.game(GameId(2), &c).unwrap(), game(2));
     assert_eq!(reopened.verify(&c).unwrap().games, 2);
 }
+
+#[test]
+fn positioned_and_legacy_equal_for_sparse_ids_and_concurrent_reads() {
+    let t = Temp::new();
+    let c = Cancel::default();
+    let games: Vec<_> = [1, 2, 5, 8, 10].into_iter().map(game).collect();
+    create(&t.0, sid(), 10, games.clone().into_iter().map(Ok), &c).unwrap();
+    let a = Sealed::open_with(&t.0, ReadStrategy::LegacySeek).unwrap();
+    let b = Sealed::open_with(&t.0, ReadStrategy::Positioned).unwrap();
+    for (i, g) in games.iter().enumerate() {
+        assert_eq!(b.game_id_at(i as u64).unwrap(), g.header.id);
+        assert_eq!(
+            a.game(g.header.id, &c).unwrap(),
+            b.game(g.header.id, &c).unwrap()
+        );
+        assert_eq!(
+            a.move_bytes(g.header.id).unwrap(),
+            b.move_bytes(g.header.id).unwrap()
+        );
+    }
+    assert_eq!(b.game_id_at(5), Err(Error::NotFound));
+    assert_eq!(b.header(GameId(3)), Err(Error::NotFound));
+    std::thread::scope(|scope| {
+        for _ in 0..4 {
+            scope.spawn(|| {
+                for _ in 0..20 {
+                    for g in &games {
+                        assert_eq!(b.game(g.header.id, &c).unwrap(), *g);
+                    }
+                }
+            });
+        }
+    });
+    assert_snapshot(&a, &games, &all(), 2).unwrap();
+    assert_snapshot(&b, &games, &all(), 2).unwrap();
+}

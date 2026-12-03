@@ -1,0 +1,92 @@
+name: P2 native integration
+on:
+  push:
+    branches: ['research/immutable-reference-storage']
+    paths:
+      - 'benchmarks/p2/integration/**'
+      - 'crates/plybyte-sealed-experiment/**'
+      - '.github/workflows/p2-integration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  p3-join:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 0e34a094e417fde066b8ac1cc6f868f3722d2d82
+          path: integration-p3
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - run: python3 benchmarks/p2/integration/prepare.py p3 integration-p3
+      - run: cargo +1.88.0 test --manifest-path integration-p3/crates/plybyte-sealed-experiment/Cargo.toml --test p3_join
+  p1-paired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich]
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 726f0d198cf707511268f61cd1d84df10f720090
+          path: integration-p1
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Install same DuckDB library as P1
+        run: |
+          mkdir -p "$RUNNER_TEMP/duckdb" results
+          curl --fail --location --retry 3 https://github.com/duckdb/duckdb/releases/download/v1.4.2/libduckdb-linux-amd64.zip -o "$RUNNER_TEMP/duckdb.zip"
+          echo "0a68e623cbdcfa06e10e1b5d6a3092d3fd3679f616008fb1a39b92e4a10d8f43  $RUNNER_TEMP/duckdb.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/duckdb.zip" libduckdb.so duckdb.h -d "$RUNNER_TEMP/duckdb"
+          echo "DUCKDB_LIB_DIR=$RUNNER_TEMP/duckdb" >> "$GITHUB_ENV"
+          echo "DUCKDB_INCLUDE_DIR=$RUNNER_TEMP/duckdb" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/duckdb" >> "$GITHUB_ENV"
+      - run: python3 benchmarks/p2/integration/prepare.py p1 integration-p1
+      - name: Build single paired release executable
+        run: |
+          manifest=integration-p1/crates/plybyte-sealed-experiment/Cargo.toml
+          cargo +1.97.1 build --release --manifest-path "$manifest" --features native-corpus --example native_seal --example p1_read --example read_screen
+          { git rev-parse HEAD; git -C integration-p1 rev-parse HEAD; rustc +1.97.1 -vV; uname -a; lscpu; sha256sum integration-p1/crates/plybyte-sealed-experiment/Cargo.lock; } > results/environment.txt
+      - name: Verified real corpus
+        env:
+          TIER: ${{ matrix.tier }}
+        run: |
+          python3 scripts/verify-corpus.py "$TIER" "$RUNNER_TEMP/p2-corpus"
+          read -r stem games plies slots sha < <(python3 -c 'import json,os; m=json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][os.environ["TIER"]];print(m["stem"],m["games"],m["mainline_plies"],m["slots"]["cbh"],m["sha256"])')
+          bin=integration-p1/crates/plybyte-sealed-experiment/target/release/examples
+          "$bin/native_seal" "$RUNNER_TEMP/p2-corpus/native/$stem.cbh" "$RUNNER_TEMP/p2-packed" "$games" "$plies" "$slots" "$sha" > results/generation.json
+          cp "$RUNNER_TEMP/p2-corpus/verified.json" results/member-hashes.json
+      - name: Native paired comparisons
+        run: |
+          bin=integration-p1/crates/plybyte-sealed-experiment/target/release/examples
+          "$bin/read_screen" "$RUNNER_TEMP/p2-packed" > results/packed-read.json
+          failed=0
+          for engine in sqlite-optimized redb lmdb duckdb; do
+            if /usr/bin/time -v -o "results/$engine-resources.txt" "$bin/p1_read" "$RUNNER_TEMP/p2-packed" "$RUNNER_TEMP/p1-$engine" "$engine" > "results/$engine.json" 2> "results/$engine.stderr"; then
+              echo "$engine passed"
+            else
+              echo "$engine failed" >&2
+              failed=1
+            fi
+            rm -rf "$RUNNER_TEMP/p1-$engine"
+          done
+          exit "$failed"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: p2-native-paired-${{ matrix.tier }}
+          path: results/
+          retention-days: 14

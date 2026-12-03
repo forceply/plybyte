@@ -56,7 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tier: [smoke, rich, standard]
+        tier: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["smoke","rich","standard"]' || '["smoke","rich"]') }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -78,7 +78,7 @@ jobs:
       - name: Screen columnar APIs against the identical projection
         run: |
           set +e
-          "$RUNNER_TEMP/p2-venv/bin/python" benchmarks/p2/screen.py "$RUNNER_TEMP/p2-packed" "$RUNNER_TEMP/p2-screen" --fixture-label cbvault-mainline-projection
+          "$RUNNER_TEMP/p2-venv/bin/python" benchmarks/p2/screen.py "$RUNNER_TEMP/p2-packed" "$RUNNER_TEMP/p2-screen" --fixture-label cbvault-mainline-projection --kinds arrow arrow-lz4 arrow-zstd vortex lance hybrid-raw hybrid-zstd
           code=$?
           if test -f "$RUNNER_TEMP/p2-screen/report.json"; then cp "$RUNNER_TEMP/p2-screen/report.json" results/; fi
           exit "$code"
