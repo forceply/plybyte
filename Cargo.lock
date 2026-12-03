@@ -464,6 +464,7 @@ dependencies = [
  "gigachess",
  "plybyte-core",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]
