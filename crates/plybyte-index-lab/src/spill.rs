@@ -1,4 +1,4 @@
-//! Bounded block-compressed scratch. At most 64 raw buffers plus one decoded block.
+//! Bounded block-compressed scratch, configurable fanout and bounded open descriptors.
 use super::*;
 use std::{
     fs::{self, File, OpenOptions},
@@ -6,7 +6,8 @@ use std::{
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
-const BUCKETS: usize = 64;
+const DEFAULT_BUCKETS: usize = 64;
+const BUFFER_BUDGET: usize = 8 * 1024 * 1024;
 const BLOCK: usize = 64 * 1024;
 const MAX_RECORD: usize = 40 + 10 + 5 + 5 + 3 + 256 * 5;
 #[derive(Clone, Copy, Debug)]
@@ -22,6 +23,8 @@ pub struct SpillStats {
     pub partitions: usize,
     pub raw_bytes: u64,
     pub compressed_blocks: u64,
+    pub configured_partitions: usize,
+    pub buffer_block_bytes: usize,
 }
 fn io(e: std::io::Error) -> Error {
     Error::Io(e.to_string())
@@ -34,7 +37,7 @@ impl Drop for Scratch {
 }
 #[derive(Default)]
 struct Partition {
-    file: Option<File>,
+    created: bool,
     buffer: Vec<u8>,
     count: usize,
 }
@@ -43,9 +46,16 @@ pub(super) struct Spill {
     limits: BuildLimits,
     stats: SpillStats,
     bits: u8,
+    block_bytes: usize,
+    partition_bits: u32,
     root: Scratch,
 }
-fn flush(part: &mut Partition, stats: &mut SpillStats, limits: BuildLimits) -> Result<()> {
+fn flush(
+    part: &mut Partition,
+    path: &Path,
+    stats: &mut SpillStats,
+    limits: BuildLimits,
+) -> Result<()> {
     if part.buffer.is_empty() {
         return Ok(());
     }
@@ -63,10 +73,17 @@ fn flush(part: &mut Partition, stats: &mut SpillStats, limits: BuildLimits) -> R
     if total > limits.max_scratch_bytes {
         return Err(Error::Invalid("compressed scratch limit exceeded".into()));
     }
-    let f = part
-        .file
-        .as_mut()
-        .ok_or_else(|| Error::Corrupt("scratch file missing".into()))?;
+    // One open descriptor at a time, even with high partition fanout.
+    let mut opts = OpenOptions::new();
+    opts.append(true);
+    if !part.created {
+        opts.create_new(true);
+    }
+    let mut f = opts.open(path).map_err(io)?;
+    if !part.created {
+        part.created = true;
+        stats.partitions += 1;
+    }
     f.write_all(&[kind]).map_err(io)?;
     f.write_all(&(raw_len as u32).to_le_bytes()).map_err(io)?;
     f.write_all(&(data.len() as u32).to_le_bytes())
@@ -81,12 +98,25 @@ fn flush(part: &mut Partition, stats: &mut SpillStats, limits: BuildLimits) -> R
 }
 impl Spill {
     pub fn new(root: &Path, limits: BuildLimits) -> Result<Self> {
-        Self::with_bits(root, limits, 64)
+        Self::with_config(root, limits, 64, DEFAULT_BUCKETS)
     }
-    pub fn with_bits(root: &Path, limits: BuildLimits, bits: u8) -> Result<Self> {
-        if limits.max_scratch_bytes == 0 || limits.max_partition_records == 0 || bits > 64 {
-            return Err(Error::Invalid("invalid spill limits".into()));
+    pub fn with_config(
+        root: &Path,
+        limits: BuildLimits,
+        bits: u8,
+        partitions: usize,
+    ) -> Result<Self> {
+        if limits.max_scratch_bytes == 0
+            || limits.max_partition_records == 0
+            || bits > 64
+            || !(1..=1024).contains(&partitions)
+            || !partitions.is_power_of_two()
+        {
+            return Err(Error::Invalid(
+                "invalid spill limits or partition fanout".into(),
+            ));
         }
+        let block_bytes = BLOCK.min(BUFFER_BUDGET / partitions);
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(|e| Error::Io(e.to_string()))?
@@ -94,19 +124,40 @@ impl Spill {
         let path = root.join(format!("plybyte-p3-{}-{now}", std::process::id()));
         fs::create_dir(&path).map_err(io)?;
         Ok(Self {
-            parts: (0..BUCKETS).map(|_| Partition::default()).collect(),
+            parts: (0..partitions).map(|_| Partition::default()).collect(),
             limits,
-            stats: SpillStats::default(),
+            stats: SpillStats {
+                configured_partitions: partitions,
+                buffer_block_bytes: block_bytes,
+                ..Default::default()
+            },
             bits,
+            block_bytes,
+            partition_bits: partitions.trailing_zeros(),
             root: Scratch(path),
         })
+    }
+    pub fn partitions(&self) -> usize {
+        self.parts.len()
     }
     fn path(&self, i: usize) -> PathBuf {
         self.root.0.join(format!("part-{i:02}"))
     }
     pub fn push(&mut self, key: Key, hit: Hit) -> Result<()> {
         // Identical routing fingerprints must enter the same partition, even in collision tests.
-        let i = (key.fingerprint(self.bits) >> 58) as usize;
+        let fp = key.fingerprint(self.bits);
+        // Reduced fingerprints are aligned to the high end before routing.
+        // A partition owns a contiguous fingerprint range, so pages never overlap.
+        let aligned = if self.bits == 0 {
+            0
+        } else {
+            fp << (64 - self.bits)
+        };
+        let i = if self.partition_bits == 0 {
+            0
+        } else {
+            (aligned >> (64 - self.partition_bits)) as usize
+        };
         if self.parts[i].count >= self.limits.max_partition_records {
             return Err(Error::Invalid(
                 "partition observation limit exceeded".into(),
@@ -115,15 +166,9 @@ impl Spill {
         if hit.variation.len() > 256 || !hit.variation.len().is_multiple_of(2) {
             return Err(Error::Invalid("scratch variation length".into()));
         }
-        if self.parts[i].file.is_none() {
-            let file = OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(self.path(i))
-                .map_err(io)?;
-            self.parts[i].file = Some(file);
-            self.parts[i].buffer = Vec::with_capacity(BLOCK + MAX_RECORD);
-            self.stats.partitions += 1;
+        let path = self.path(i);
+        if self.parts[i].buffer.capacity() == 0 {
+            self.parts[i].buffer = Vec::with_capacity(self.block_bytes + MAX_RECORD);
         }
         let part = &mut self.parts[i];
         let before = part.buffer.len();
@@ -142,15 +187,16 @@ impl Spill {
             .ok_or_else(|| Error::Invalid("raw scratch size overflow".into()))?;
         part.count += 1;
         self.stats.max_partition_records = self.stats.max_partition_records.max(part.count);
-        if part.buffer.len() >= BLOCK {
-            flush(part, &mut self.stats, self.limits)?;
+        if part.buffer.len() >= self.block_bytes {
+            flush(part, &path, &mut self.stats, self.limits)?;
         }
         Ok(())
     }
     pub fn finish(&mut self) -> Result<()> {
-        for part in &mut self.parts {
-            flush(part, &mut self.stats, self.limits)?;
-            part.file.take();
+        for i in 0..self.parts.len() {
+            let path = self.path(i);
+            let part = &mut self.parts[i];
+            flush(part, &path, &mut self.stats, self.limits)?;
             part.buffer = Vec::new();
         }
         Ok(())
@@ -174,7 +220,7 @@ impl Spill {
             let raw_len = u32::from_le_bytes(header[1..5].try_into().unwrap()) as usize;
             let len = u32::from_le_bytes(header[5..9].try_into().unwrap()) as usize;
             if raw_len == 0
-                || raw_len > BLOCK + MAX_RECORD
+                || raw_len > self.block_bytes + MAX_RECORD
                 || len == 0
                 || len > raw_len
                 || header[0] > 1
@@ -242,4 +288,3 @@ impl Spill {
         Ok(groups)
     }
 }
-pub(super) const PARTITIONS: usize = BUCKETS;

@@ -514,11 +514,7 @@ impl Index {
             .as_ref()
             .map_or_else(SpillStats::default, spill::Spill::stats);
         let mut groups = Some(raw);
-        let partitions = if spill.is_some() {
-            spill::PARTITIONS
-        } else {
-            1
-        };
+        let partitions = spill.as_ref().map_or(1, spill::Spill::partitions);
         for i in 0..partitions {
             let groups = if let Some(spill) = &spill {
                 spill.read(i, cancel)?

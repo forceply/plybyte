@@ -12,7 +12,7 @@ pub use integrity::SealReport;
 const MANIFEST: &[u8] = b"\x00plybyte-p3-v1";
 const BLOCK_GAMES: usize = 128;
 const MAX_BLOCK: usize = 16 * 1024 * 1024;
-const VERSION: &[u8; 8] = b"P3IDX003";
+const VERSION: &[u8; 8] = b"P3IDX004";
 /// One pinned read transaction. Ranges are bytewise ascending, [from,to).
 pub type RecordVisitor<'a> = dyn FnMut(&[u8], &[u8]) -> Result<bool> + 'a;
 pub trait DiskRead {
@@ -85,6 +85,23 @@ fn block(hits: &[Hit]) -> Result<Vec<u8>> {
     }
     Ok(b)
 }
+/// Experimental construction configuration. Fingerprints route candidates only;
+/// all singleton matches still require full board verification.
+#[derive(Clone, Copy, Debug)]
+pub struct DiskBuildOptions {
+    pub partitions: usize,
+    pub fingerprint_bits: u8,
+    pub singleton_page_entries: usize,
+}
+impl Default for DiskBuildOptions {
+    fn default() -> Self {
+        Self {
+            partitions: 64,
+            fingerprint_bits: 64,
+            singleton_page_entries: 128,
+        }
+    }
+}
 /// Scratch-partition streaming build. Emit records to a fresh table in one atomic write transaction.
 /// Commit ONLY on Ok; on cancellation/error abort the entire transaction. Manifest emitted last.
 /// A failed build must not replace a prior published snapshot.
@@ -102,7 +119,13 @@ pub fn build_disk(
         games,
         scratch,
         limits,
-        (bits, false),
+        (
+            DiskBuildOptions {
+                fingerprint_bits: bits,
+                ..Default::default()
+            },
+            false,
+        ),
         cancel,
         put_record,
     )
@@ -116,22 +139,53 @@ pub fn build_disk_hybrid(
     cancel: &Cancel,
     put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
 ) -> Result<DiskBuildStats> {
-    build_internal(id, games, scratch, limits, (64, true), cancel, put_record)
+    build_disk_hybrid_with_options(
+        id,
+        games,
+        scratch,
+        limits,
+        DiskBuildOptions::default(),
+        cancel,
+        put_record,
+    )
+}
+pub fn build_disk_hybrid_with_options(
+    id: SnapshotId,
+    games: impl IntoIterator<Item = Game>,
+    scratch: &Path,
+    limits: BuildLimits,
+    options: DiskBuildOptions,
+    cancel: &Cancel,
+    put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
+) -> Result<DiskBuildStats> {
+    build_internal(
+        id,
+        games,
+        scratch,
+        limits,
+        (options, true),
+        cancel,
+        put_record,
+    )
 }
 fn build_internal(
     id: SnapshotId,
     games: impl IntoIterator<Item = Game>,
     scratch: &Path,
     limits: BuildLimits,
-    config: (u8, bool),
+    config: (DiskBuildOptions, bool),
     cancel: &Cancel,
     mut put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
 ) -> Result<DiskBuildStats> {
-    let (bits, hybrid) = config;
+    let (options, hybrid) = config;
+    let bits = options.fingerprint_bits;
     if bits > 64 {
         return Err(Error::Invalid("fingerprint width".into()));
     }
-    let mut spill = spill::Spill::with_bits(scratch, limits, bits)?;
+    if !(32..=1024).contains(&options.singleton_page_entries) {
+        return Err(Error::Invalid("singleton page capacity".into()));
+    }
+    let mut spill = spill::Spill::with_config(scratch, limits, bits, options.partitions)?;
     let mut ids = BTreeSet::new();
     let mut meta = hybrid.then(metadata::Metadata::default);
     let mut projection = Vec::new();
@@ -182,7 +236,7 @@ fn build_internal(
         stats.sidecar_bytes += (sidecar::META.len() + projection.len()) as u64;
         drop(projection);
     }
-    for part in 0..spill::PARTITIONS {
+    for part in 0..spill.partitions() {
         let mut singletons = Vec::new();
         for (key, mut hits) in spill.read(part, cancel)? {
             cancel.check()?;
@@ -244,7 +298,12 @@ fn build_internal(
                 }
             }
         }
-        stats.singleton_pages += singleton::write_pages(singletons, cancel, &mut write)?;
+        stats.singleton_pages += singleton::write_pages(
+            singletons,
+            options.singleton_page_entries,
+            cancel,
+            &mut write,
+        )?;
     }
     let mut manifest = VERSION.to_vec();
     manifest.extend(id.source);

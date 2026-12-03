@@ -1,8 +1,8 @@
 //! Sparse singleton pages keyed by their final fingerprint. Each collision group is indivisible.
 use super::*;
-const PAGE_ENTRIES: usize = 128;
 pub(super) fn write_pages(
     mut entries: Vec<(u64, Hit)>,
+    page_entries: usize,
     cancel: &Cancel,
     mut write: impl FnMut(&[u8], &[u8]) -> Result<()>,
 ) -> Result<u64> {
@@ -11,17 +11,26 @@ pub(super) fn write_pages(
     let mut begin = 0;
     while begin < entries.len() {
         cancel.check()?;
-        let mut end = (begin + PAGE_ENTRIES).min(entries.len());
+        let mut end = (begin + page_entries).min(entries.len());
         while end < entries.len() && entries[end - 1].0 == entries[end].0 {
             end += 1;
         }
         let mut bytes = Vec::new();
+        // First absolute fingerprint, then unsigned deltas. Self-delimiting hit
+        // fields avoid a separate length byte and temporary allocation per reference.
+        bytes.extend(entries[begin].0.to_be_bytes());
+        let mut prev = entries[begin].0;
         for (fp, h) in &entries[begin..end] {
             cancel.check()?;
-            bytes.extend(fp.to_be_bytes());
-            let value = pack(std::slice::from_ref(h));
-            put(value.len() as u64, &mut bytes);
-            bytes.extend(value);
+            put(fp - prev, &mut bytes);
+            prev = *fp;
+            put(h.game.0, &mut bytes);
+            put(h.ply.into(), &mut bytes);
+            put(h.variation.len() as u64, &mut bytes);
+            for &p in &h.variation {
+                put(p.into(), &mut bytes);
+            }
+            put(h.next.map_or(0, |m| u64::from(m) + 1), &mut bytes);
             if bytes.len() > MAX_BLOCK {
                 return Err(Error::Invalid("singleton collision page too large".into()));
             }
@@ -49,38 +58,53 @@ pub(super) fn lookup(
             return Err(err("bad singleton page"));
         }
         let upper = u64::from_be_bytes(k[1..].try_into().unwrap());
-        let mut at = 0;
-        let mut previous = None;
+        if v.len() < 9 {
+            return Err(err("short singleton page"));
+        }
+        let mut at = 8;
+        let mut fp = u64::from_be_bytes(v[..8].try_into().unwrap());
+        let mut seen = 0usize;
         while at < v.len() {
             cancel.check()?;
-            let fp = u64::from_be_bytes(
-                v.get(at..at + 8)
-                    .ok_or_else(|| err("short singleton fingerprint"))?
-                    .try_into()
-                    .unwrap(),
-            );
-            at += 8;
-            if fp > upper || previous.is_some_and(|p| p > fp) {
+            let delta = get(v, &mut at)?;
+            if seen == 0 && delta != 0 {
+                return Err(err("first singleton delta"));
+            }
+            fp = fp
+                .checked_add(delta)
+                .ok_or_else(|| err("singleton fingerprint overflow"))?;
+            if fp > upper {
                 return Err(err("singleton ordering"));
             }
-            previous = Some(fp);
-            let len = usize::try_from(get(v, &mut at)?).map_err(|_| err("singleton length"))?;
-            if len == 0 || len > MAX_BLOCK {
-                return Err(err("singleton length"));
+            seen += 1;
+            let game = GameId(get(v, &mut at)?);
+            let ply = u32::try_from(get(v, &mut at)?).map_err(|_| err("singleton ply"))?;
+            let n = get(v, &mut at)?;
+            if n > 256 || !n.is_multiple_of(2) {
+                return Err(err("singleton path length"));
             }
-            let end = at
-                .checked_add(len)
-                .ok_or_else(|| err("singleton length overflow"))?;
-            let value = v.get(at..end).ok_or_else(|| err("short singleton value"))?;
-            at = end;
+            let mut variation = Vec::new();
+            for _ in 0..n {
+                let p = u32::try_from(get(v, &mut at)?).map_err(|_| err("singleton path"))?;
+                if fp == wanted {
+                    variation.push(p);
+                }
+            }
+            let m = get(v, &mut at)?;
+            let next = if m == 0 {
+                None
+            } else {
+                Some(u16::try_from(m - 1).map_err(|_| err("singleton move"))?)
+            };
             if fp != wanted {
                 continue;
             }
-            let mut hits = unpack(value, cancel)?;
-            if hits.len() != 1 {
-                return Err(err("singleton occurrence count"));
-            }
-            let h = hits.pop().unwrap();
+            let h = Hit {
+                game,
+                ply,
+                variation,
+                next,
+            };
             let g = source.game(h.game, cancel)?;
             if g.header.id != h.game {
                 return Err(err("source id mismatch"));
@@ -96,7 +120,7 @@ pub(super) fn lookup(
                 found = Some(h);
             }
         }
-        if previous != Some(upper) {
+        if seen == 0 || fp != upper {
             return Err(err("singleton page boundary"));
         }
         Ok(false)
@@ -192,9 +216,9 @@ mod tests {
             games.insert(g.header.id, g);
         }
         let source = Mem { id, games };
-        for bits in [0, 8, 64] {
+        for (bits, partitions) in [(0, 64), (8, 256), (48, 1024), (64, 1)] {
             let mut records = Records(BTreeMap::new());
-            let stats = build_disk(
+            let stats = build_disk_hybrid_with_options(
                 id,
                 source.games.values().cloned(),
                 &std::env::temp_dir(),
@@ -202,7 +226,11 @@ mod tests {
                     max_scratch_bytes: 1024 * 1024,
                     max_partition_records: 2000,
                 },
-                bits,
+                DiskBuildOptions {
+                    partitions,
+                    fingerprint_bits: bits,
+                    singleton_page_entries: 128,
+                },
                 &c,
                 |k, v| {
                     assert!(records.0.insert(k.to_vec(), v.to_vec()).is_none());

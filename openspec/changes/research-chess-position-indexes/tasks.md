@@ -22,7 +22,8 @@
 - [x] Persist reachability summaries and implement bounded ranked pagination.
 - [x] Qualify annotated 100k prefix with full seal verification.
 - [x] Compress scratch blocks and pack sparse singleton pages; repeat 25k and 100k qualification.
-- [ ] Qualify broad pattern workloads and configurable fanout/external merge at full scale.
+- [x] Configurable bounded partition fanout, delta-coded singleton fingerprints and physical page-capacity screening.
+- [ ] Qualify broad pattern workloads and external merge for exceptionally hot keys at full scale.
 - [x] Implement in-memory generation deltas, tombstones, compaction and update conformance.
 - [ ] Integrate durable cross-store transactional publication and fault tests with P1.
 - [x] Screen in-memory update, concurrent read throughput and mid-flight cancellation.

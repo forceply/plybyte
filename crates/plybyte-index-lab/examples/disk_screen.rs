@@ -181,6 +181,8 @@ fn run(
     engine: &str,
     bits: u8,
     hybrid: bool,
+    partitions: usize,
+    singleton_page_entries: usize,
 ) -> Any<serde_json::Value> {
     let scratch = Scratch::new(root)?;
     let id = SnapshotId {
@@ -350,11 +352,16 @@ fn run(
     let t = Instant::now();
     let build_for = |put_record: &mut RecordWriter<'_>| {
         if hybrid {
-            build_disk_hybrid(
+            build_disk_hybrid_with_options(
                 id,
                 src.games.values().cloned(),
                 &scratch.0,
                 limits,
+                DiskBuildOptions {
+                    partitions,
+                    fingerprint_bits: bits,
+                    singleton_page_entries,
+                },
                 &c,
                 put_record,
             )
@@ -427,7 +434,7 @@ fn run(
         return Err("unknown engine".into());
     };
     Ok(
-        serde_json::json!({"engine":engine,"hybrid":hybrid,"sidecar_bytes":stats.sidecar_bytes,"reach_bytes":stats.reach_bytes,"games":src.games.len(),"mainline_plies":mainline_plies,"all_plies":all_plies,"positions":stats.positions,"singletons":stats.singletons,"singleton_pages":stats.singleton_pages,"scratch_raw_bytes":stats.scratch.raw_bytes,"scratch_compressed_blocks":stats.scratch.compressed_blocks,"blocks":stats.blocks,"logical_kv_bytes":stats.kv_bytes,"scratch_bytes":stats.scratch.scratch_bytes,"max_partition_records":stats.scratch.max_partition_records,"file_bytes":file_bytes,"build_ns":build_ns,"reopen_ns":open_ns,"workloads":metrics["workloads"],"projection_open_ns":metrics["projection_open_ns"],"verify_seal_ns":metrics["verify_seal_ns"],"verified_records":metrics["verified_records"],"notes":"one pinned read txn; warm page, aggregation, deep page; full rows and opening oracle verified; redb logical read-only only; LMDB READ_ONLY data open uses lock file; hybrid persists numeric projection, hot bitmaps/cache; reach persisted; seal verified before timed reads"}),
+        serde_json::json!({"engine":engine,"hybrid":hybrid,"sidecar_bytes":stats.sidecar_bytes,"reach_bytes":stats.reach_bytes,"games":src.games.len(),"mainline_plies":mainline_plies,"all_plies":all_plies,"positions":stats.positions,"singletons":stats.singletons,"singleton_pages":stats.singleton_pages,"scratch_raw_bytes":stats.scratch.raw_bytes,"scratch_compressed_blocks":stats.scratch.compressed_blocks,"configured_partitions":stats.scratch.configured_partitions,"buffer_block_bytes":stats.scratch.buffer_block_bytes,"fingerprint_bits":bits,"singleton_page_entries":singleton_page_entries,"blocks":stats.blocks,"logical_kv_bytes":stats.kv_bytes,"scratch_bytes":stats.scratch.scratch_bytes,"max_partition_records":stats.scratch.max_partition_records,"file_bytes":file_bytes,"build_ns":build_ns,"reopen_ns":open_ns,"workloads":metrics["workloads"],"projection_open_ns":metrics["projection_open_ns"],"verify_seal_ns":metrics["verify_seal_ns"],"verified_records":metrics["verified_records"],"notes":"one pinned read txn; warm page, aggregation, deep page; full rows and opening oracle verified; redb logical read-only only; LMDB READ_ONLY data open uses lock file; hybrid persists numeric projection, hot bitmaps/cache; reach persisted; seal verified before timed reads"}),
     )
 }
 fn main() -> Any<()> {
@@ -436,6 +443,24 @@ fn main() -> Any<()> {
     let root = PathBuf::from(a.next().ok_or("scratch dir")?);
     let args = a.collect::<Vec<_>>();
     let hybrid = args.iter().any(|v| v == "--hybrid");
+    let bits = args
+        .iter()
+        .find_map(|v| v.strip_prefix("--bits="))
+        .map(str::parse::<u8>)
+        .transpose()?
+        .unwrap_or(64);
+    let partitions = args
+        .iter()
+        .find_map(|v| v.strip_prefix("--partitions="))
+        .map(str::parse::<usize>)
+        .transpose()?
+        .unwrap_or(64);
+    let singleton_page_entries = args
+        .iter()
+        .find_map(|v| v.strip_prefix("--singleton-page="))
+        .map(str::parse::<usize>)
+        .transpose()?
+        .unwrap_or(128);
     let limit = args
         .iter()
         .find_map(|v| v.strip_prefix("--limit="))
@@ -465,7 +490,15 @@ fn main() -> Any<()> {
     }
     println!(
         "{}",
-        serde_json::to_string_pretty(&run(games, &root, &engine, 64, hybrid)?)?
+        serde_json::to_string_pretty(&run(
+            games,
+            &root,
+            &engine,
+            bits,
+            hybrid,
+            partitions,
+            singleton_page_entries
+        )?)?
     );
     Ok(())
 }
@@ -473,7 +506,7 @@ fn main() -> Any<()> {
 fn physical_reopen_and_forced_collisions() {
     for engine in ["redb", "lmdb"] {
         let games = plybyte_conformance::fixtures::semantic_games().unwrap();
-        run(games, &std::env::temp_dir(), engine, 0, false).unwrap();
+        run(games, &std::env::temp_dir(), engine, 0, false, 64, 128).unwrap();
     }
 }
 
@@ -650,8 +683,26 @@ fn physical_blocks_and_deep_cursors_match_oracle() {
         })
         .collect();
     for engine in ["redb", "lmdb"] {
-        run(games.clone(), &std::env::temp_dir(), engine, 64, false).unwrap();
-        run(games.clone(), &std::env::temp_dir(), engine, 64, true).unwrap();
+        run(
+            games.clone(),
+            &std::env::temp_dir(),
+            engine,
+            64,
+            false,
+            64,
+            128,
+        )
+        .unwrap();
+        run(
+            games.clone(),
+            &std::env::temp_dir(),
+            engine,
+            48,
+            true,
+            256,
+            384,
+        )
+        .unwrap();
     }
 }
 
