@@ -165,3 +165,11 @@ on identical sealed storage. New CI still required.
   screens passed smoke/rich; topk-smoke/, topk-rich/.
 - 47210603004 compacted native smoke and fixed-index/P3 tests passed;
   compact-smoke/; rich job was not complete at capture.
+
+- 47210603004 rich native compaction completed successfully;
+  compact-rich/. All native timed digests matched.
+- 47211694538 optional v3 compressed annotations passed canonical
+  rich qualification; annotation-compression/. 89.4% smaller
+  complete footprint, latency tradeoff retained in raw samples.
+- 47211696401, 47211696650, 47211696447, 47211696300 and
+  47211696443 completed successfully on bc105db.

@@ -25,7 +25,12 @@ Outstanding gates: combined 1.5x weighted comparison against optimized
 equivalent baseline including actual persistent index bytes and startup,
 native Vortex Rust path, total memory/scratch at real scale, direct
 Scid/AIX/BBRB tests, Windows publication, native raw annotation fidelity.
-An optional v3 Zstd annotation experiment is not yet qualified.
+Optional v3 Zstd annotations passed the 100K rich benchmark, 9.44x
+smaller with median/p95 latency +26%/+8%. Compacted indexed LMDB
+remains above the footprint gate at rich (1.32x typed SQLite). Typed
+SQLite wins the selective complex metadata case ~70x. A fresh split
+LMDB + typed SQLite header-only projection experiment is submitted;
+its intentionally redundant sidecar is an upper-bound control.
 P0's independent persistent index studies are authoritative for that
 axis; do not sum isolated best ratios or rank incomplete workload arms.
 

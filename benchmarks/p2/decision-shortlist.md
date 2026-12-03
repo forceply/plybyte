@@ -233,3 +233,53 @@ Per-record Zstd level 3 or raw fallback, explicit decoded length and
 publication preserved. Does not change metadata or moves. New
 lifecycle/corruption checks plus a paired rich-annotation read screen
 are pending hosted qualification; no speed/size claim yet.
+
+## Annotation compression and compacted rich storage: qualified
+
+Run 47211694538 passed the opt-in v3 compressed-annotation layout
+on 100,000 native annotated records. Canonical SHA-256
+0e0f4a6bb591414f9cb42375b08ee384d96ee313f6812f068d9128a0b9578625.
+Total bytes 1,249,739,209 -> 132,427,188 (89.4% reduction, 9.44x
+smaller), reseal 11.09s and verify 8.34s. Five paired medians:
+JSON/Zstd random 31.621/39.6985 us, p95 80.511/87.069 us,
+full scan 3.901/4.657s. Max RSS 7,396 KiB. Explicitly optional:
+median latency increases ~26%; p95 increases ~8.1%. No claim of
+raw proprietary annotation fidelity or compressed mainline moves.
+Full immutable, shared semantics, Windows v2 reader and native
+integration workflows passed on bc105db. Windows writer remains
+unsupported; v3 is not the default and requires its feature.
+
+Run 47210603004 rich compacted native comparisons passed all logical
+and timed digests. SQLite-native/LMDB+idx compacted footprint
+67,567,616 / 89,169,920 bytes (1.32x); LMDB+idx prior 110,342,144.
+Unindexed compact LMDB 37,076,992 bytes. Median random game
+2.36/0.96 us, native batch100 221.46/113.35 us, complex exact
+ID-first page 45.55/3201.83 us, player ID-first page 389.74/198.25 us,
+engine open+first header+close 417.35/84.31 us. Process wall is
+separate. Typed SQL wins the highly selective complex case by ~70x;
+native game retrieval and startup favor LMDB. Same runner and
+corpus; each native arm compared against identical packed control.
+No overall weighted gate inferred.
+
+New split-store experiment uses unindexed LMDB actual game records
+and P1's native typed SQL store as a header-only projection. It
+deliberately reuses the existing SQL adapter instead of duplicating
+predicate semantics. The internal PBX2 projection has a zero-move
+body and zero ply count; never expose it through the game API.
+All real headers/games come from LMDB. Every projected header and
+every native SQL filtered ID set is independently checked against
+source, and timed page/game digests checked against packed. Both
+stores are compacted and opened read-only; footprint includes both.
+The sidecar retains redundant header payloads and duplicate index
+entries required by the current generic SQL schema, so this is a
+conservative upper bound on a purpose-built typed metadata sidecar,
+not its final design. Generation publication across both stores is
+not implemented; this experiment uses fresh isolated immutable
+scratch. New CI pending.
+
+P0 run 47205824808 million-game integrated results passed:
+LMDB header retrieval 3.49x vs its SQLite control, indexed SQLite
+complex metadata 2.28x vs unindexed SQLite, packed full-body
+0.85x vs SQLite. Packed metadata 0.21x vs indexed SQLite. These
+support separation of hot retrieval from metadata; they are not a
+complete weighted architecture gate.

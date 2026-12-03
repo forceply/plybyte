@@ -54,7 +54,22 @@ fn main() -> R<()> {
         let h = if a[2] == "packed" {
             Sealed::open_with(path, ReadStrategy::Buffered)?.header(GameId(1))?
         } else {
-            let (r, _) = p1::open_readonly(&a[2], path)?;
+            let split = a[2] == "lmdb+sqlite-meta";
+            let (r, _) = p1::open_readonly(if split { "lmdb" } else { &a[2] }, path)?;
+            let _meta = if split {
+                Some(
+                    p1::open_readonly(
+                        "sqlite-native",
+                        &path
+                            .parent()
+                            .ok_or("missing parent")?
+                            .join("metadata.sqlite"),
+                    )?
+                    .0,
+                )
+            } else {
+                None
+            };
             p1::decode_header(&r.get(GameId(1))?.ok_or("missing first header")?)?
         };
         println!(
@@ -65,13 +80,22 @@ fn main() -> R<()> {
     }
     let root = Path::new(&a[1]);
     let scratch = Path::new(&a[2]);
-    let engine = &a[3];
+    let label = &a[3];
+    let split = label == "lmdb+sqlite-meta";
+    let engine = if split { "lmdb" } else { label.as_str() };
     let compact = a.get(4).is_some_and(|x| x == "--compact");
     std::fs::create_dir(scratch)?;
     let path = scratch.join("engine");
     let source = Sealed::open_with(root, ReadStrategy::Buffered)?;
     let c = Cancel::default();
     let mut w = p1::open(engine, &path)?;
+    let meta_path = scratch.join("metadata.sqlite");
+    let mut meta = if split {
+        Some(p1::open("sqlite-native", &meta_path)?)
+    } else {
+        None
+    };
+    let mut projections = Vec::with_capacity(1000);
     let mut changes = Vec::with_capacity(1000);
     let mut source_digest = Sha256::new();
     let mut failure = None;
@@ -81,9 +105,29 @@ fn main() -> R<()> {
             let res = (|| -> R<()> {
                 hash(&mut source_digest, &g)?;
                 changes.push(p1::put(&g)?);
+                if meta.is_some() {
+                    // Internal projection only. The P1 SQL adapter expects PBX2
+                    // values, so store a header with a zero-length body. Never
+                    // expose these surrogate records through the game API.
+                    let mut h = g.header.clone();
+                    h.mainline_plies = 0;
+                    let projection = Game {
+                        header: h,
+                        start: Start::Standard,
+                        line: Line {
+                            initial_comments: vec![],
+                            moves: vec![],
+                        },
+                    };
+                    projections.push(p1::put(&projection)?);
+                }
                 if changes.len() == 1000 {
                     w.import_fresh(&changes)?;
                     changes.clear();
+                    if let Some(m) = &mut meta {
+                        m.import_fresh(&projections)?;
+                        projections.clear();
+                    }
                 }
                 Ok(())
             })();
@@ -97,11 +141,20 @@ fn main() -> R<()> {
     if !changes.is_empty() {
         w.import_fresh(&changes)?;
     }
+    if let Some(m) = &mut meta {
+        if !projections.is_empty() {
+            m.import_fresh(&projections)?;
+        }
+    }
     let import_ns = t.elapsed().as_nanos() as u64;
     let t = Instant::now();
     w.finish_import()?;
+    if let Some(m) = &mut meta {
+        m.finish_import()?;
+    }
     let finish_import_ns = t.elapsed().as_nanos() as u64;
     drop(w);
+    drop(meta);
     let original_closed_bytes = size(scratch)?;
     let mut compact_ns = None;
     let mut closed_bytes = original_closed_bytes;
@@ -117,9 +170,14 @@ fn main() -> R<()> {
             return Err("compaction unsupported".into());
         };
         drop(w);
+        if split {
+            let mut m = p1::open("sqlite-native", &meta_path)?;
+            assert!(m.reclaim()?);
+            drop(m);
+        }
         compact_ns = Some(t.elapsed().as_nanos() as u64);
         closed_bytes = if result.is_dir() {
-            size(&result)?
+            size(&result)? + if split { size(&meta_path)? } else { 0 }
         } else {
             size(scratch)?
         };
@@ -130,6 +188,13 @@ fn main() -> R<()> {
     // No source mutating APIs are invoked after this point. P1 2.6 redb
     // has no native OS-read-only open; its result is labeled accordingly.
     let (mut r, native_readonly) = p1::open_readonly(engine, &path)?;
+    let meta = if split {
+        let (m, native) = p1::open_readonly("sqlite-native", &meta_path)?;
+        assert!(native);
+        Some(m)
+    } else {
+        None
+    };
     assert_eq!(
         r.indexed(),
         engine.ends_with("+idx") || engine == "sqlite-native"
@@ -149,6 +214,17 @@ fn main() -> R<()> {
     })?;
     assert_eq!(n, source.count());
     assert_eq!(digest.finalize()[..], source_digest.finalize()[..]);
+    if let Some(m) = &meta {
+        let mut n = 0u64;
+        m.scan(&mut |id, b| {
+            let mut expected = source.header(id)?;
+            expected.mainline_plies = 0;
+            assert_eq!(p1::decode_header(b)?, expected);
+            n += 1;
+            Ok(())
+        })?;
+        assert_eq!(n, source.count());
+    }
     let mut seed = 0x504c59u64;
     let mut ids = Vec::new();
     for _ in 0..128 {
@@ -212,8 +288,12 @@ fn main() -> R<()> {
             })),
         ),
     ];
+    let native_query = |f: &Filter| match &meta {
+        Some(m) => m.native_query(f),
+        None => r.native_query(f),
+    };
     for (_, f) in &filters {
-        if let Some(mut actual) = r.native_query(f)? {
+        if let Some(mut actual) = native_query(f)? {
             actual.sort_unstable();
             let mut expected = Vec::new();
             source.stream(&c, &mut |g| {
@@ -289,7 +369,7 @@ fn main() -> R<()> {
                     } else {
                         let mut top = BTreeMap::new();
                         let mut count = 0;
-                        let candidates = match r.native_query(f)? {
+                        let candidates = match native_query(f)? {
                             Some(ids) => Some(ids.into_iter().collect()),
                             None => p1::metadata_index::candidates(r.as_ref(), f)?,
                         };
@@ -327,7 +407,7 @@ fn main() -> R<()> {
                         ))
                     } else {
                         let mut matches = Vec::new();
-                        if let Some(ids) = r.native_query(f)? {
+                        if let Some(ids) = native_query(f)? {
                             // Exact predicate was independently verified over every
                             // matching ID before timing. Re-sort to common Sort::Id.
                             matches = ids;
@@ -386,6 +466,7 @@ fn main() -> R<()> {
     // Fresh process, warm filesystem cache. Exclude process spawn/loader
     // overhead from engine-open samples; also retain parent wall-clock time.
     // Native reader is closed before reopen; no cache eviction.
+    drop(meta);
     drop(r);
     let mut cold: [Samples; 2] = std::array::from_fn(|_| Samples::new());
     for rep in 0..30 {
@@ -396,7 +477,7 @@ fn main() -> R<()> {
             if i == 0 {
                 cmd.arg("packed").arg(root);
             } else {
-                cmd.arg(engine).arg(&path);
+                cmd.arg(label).arg(&path);
             }
             let out = cmd.output()?;
             let wall = t.elapsed().as_nanos() as u64;
@@ -416,7 +497,7 @@ fn main() -> R<()> {
     assert_eq!(a, b);
     println!(
         "{}",
-        serde_json::json!({"games":source.count(),"engine":engine,"read_mode":if native_readonly{"P1 native read-only open"}else{"guarded read transactions; native read-only unavailable"},"scope":"paired release; buffered packed control; P1 native defaults, typed SQL or secondary-key metadata; native batched read; warm queries, process-cold open+first header+handle close separately","indexed":engine.ends_with("+idx")||engine=="sqlite-native","compact":compact,"precompact_closed_bytes":original_closed_bytes,"compact_ns":compact_ns,"finish_import_ns":finish_import_ns,"scratch_retained_bytes":size(scratch)?,"startup_packed":cold[0],"startup_p1":cold[1],"result_digest":a,"packed_bytes":size(root)?,"engine_closed_bytes":closed_bytes,"p1_import_ns":import_ns,"packed":results[0],"p1":results[1]})
+        serde_json::json!({"games":source.count(),"engine":label,"payload_engine":engine,"metadata_projection":if split{Some("typed SQLite header-only surrogate")}else{None},"read_mode":if native_readonly{"P1 native read-only open"}else{"guarded read transactions; native read-only unavailable"},"scope":"paired release; buffered packed control; P1 native defaults, typed SQL or secondary-key metadata; native batched read; warm queries, process-cold open+first header+handle close separately","indexed":split||engine.ends_with("+idx")||engine=="sqlite-native","compact":compact,"precompact_closed_bytes":original_closed_bytes,"compact_ns":compact_ns,"finish_import_ns":finish_import_ns,"metadata_projection_bytes":if split{Some(size(&meta_path)?)}else{None},"scratch_retained_bytes":size(scratch)?,"startup_packed":cold[0],"startup_p1":cold[1],"result_digest":a,"packed_bytes":size(root)?,"engine_closed_bytes":closed_bytes,"p1_import_ns":import_ns,"packed":results[0],"p1":results[1]})
     );
     Ok(())
 }

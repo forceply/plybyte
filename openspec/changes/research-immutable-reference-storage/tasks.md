@@ -15,4 +15,5 @@
 - [x] Direct CBVault native random retrieval comparison passed.
 - [x] OCGDB external common-scope exchange passed.
 - [ ] Scid/AIX/BBRB direct qualification remains open.
-- [ ] Optional compressed-annotation layout and rich benchmark (implemented, CI pending).
+- [x] Optional compressed-annotation layout and rich benchmark (100K passed; 89.4% reduction).
+- [ ] Qualify split LMDB payload + typed SQLite metadata projection (implemented; pending CI).
