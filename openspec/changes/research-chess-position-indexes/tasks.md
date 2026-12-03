@@ -24,7 +24,8 @@
 - [x] Compress scratch blocks and pack sparse singleton pages; repeat 25k and 100k qualification.
 - [x] Configurable bounded partition fanout, delta-coded singleton fingerprints and physical page-capacity screening.
 - [x] Stream selected exceptionally frequent full keys directly from ordered input; verify 25k/100k and tight-cap stress case.
-- [ ] Qualify broad pattern workloads and general skew discovery/external merge at full scale.
+- [x] Implement bounded automatic hot-key discovery and validate 25k/100k physical construction.
+- [ ] Qualify broad pattern workloads and general external merge for unselected skew at full scale.
 - [x] Implement in-memory generation deltas, tombstones, compaction and update conformance.
 - [ ] Integrate durable cross-store transactional publication and fault tests with P1.
 - [x] Screen in-memory update, concurrent read throughput and mid-flight cancellation.

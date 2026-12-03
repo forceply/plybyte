@@ -1,6 +1,6 @@
 //! Ordered-input selected-hot-key bypass. Same physical postings as the ordinary builder.
 use super::*;
-const MAX_KEYS: usize = 32;
+pub(super) const MAX_KEYS: usize = 32;
 const MAX_BUFFER_HITS: usize = 16384;
 #[derive(Default)]
 struct State {
@@ -90,13 +90,12 @@ impl State {
 }
 pub(super) struct HotStreams(BTreeMap<Key, State>);
 impl HotStreams {
-    pub fn new(starts: Vec<Start>) -> Result<Self> {
-        if starts.len() > MAX_KEYS {
+    pub fn new(keys: Vec<Key>) -> Result<Self> {
+        if keys.len() > MAX_KEYS {
             return Err(Error::Invalid("too many streaming hot positions".into()));
         }
         let mut map = BTreeMap::new();
-        for s in starts {
-            let key = Key::of(&s.board()?);
+        for key in keys {
             if map.insert(key, State::default()).is_some() {
                 return Err(Error::Invalid("duplicate hot position".into()));
             }

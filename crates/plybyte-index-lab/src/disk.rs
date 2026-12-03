@@ -2,12 +2,14 @@
 //! No transaction manager, mmap, or storage-specific unsafe code here.
 use super::*;
 use std::path::Path;
+mod discovery;
 mod hot_stream;
 mod integrity;
 mod pattern;
 mod rank;
 mod sidecar;
 mod singleton;
+pub use discovery::{discover_hot_positions, DiscoveredPosition, DiscoveryOptions, HotPlan};
 pub use integrity::SealReport;
 
 const MANIFEST: &[u8] = b"\x00plybyte-p3-v1";
@@ -130,6 +132,7 @@ pub fn build_disk(
             },
             false,
             Vec::new(),
+            None,
         ),
         cancel,
         put_record,
@@ -168,7 +171,7 @@ pub fn build_disk_hybrid_with_options(
         games,
         scratch,
         limits,
-        (options, true, Vec::new()),
+        (options, true, Vec::new(), None),
         cancel,
         put_record,
     )
@@ -204,26 +207,62 @@ pub fn build_disk_hybrid_ordered(
     cancel: &Cancel,
     put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
 ) -> Result<DiskBuildStats> {
+    let keys = options
+        .starts
+        .iter()
+        .map(|s| s.board().map(|b| Key::of(&b)))
+        .collect::<Result<Vec<_>>>()?;
     build_internal(
         id,
         games,
         scratch,
         limits,
-        (options.disk, true, options.starts),
+        (options.disk, true, keys, None),
         cancel,
         put_record,
     )
 }
+/// Apply a discovery plan to the same immutable generation; no format change.
+/// Caller must supply the same ordered source, and abort the transaction on error.
+pub fn build_disk_hybrid_discovered(
+    id: SnapshotId,
+    games: impl IntoIterator<Item = Game>,
+    scratch: &Path,
+    limits: BuildLimits,
+    options: (DiskBuildOptions, &HotPlan),
+    cancel: &Cancel,
+    put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
+) -> Result<DiskBuildStats> {
+    let (options, plan) = options;
+    if plan.snapshot() != id {
+        return Err(Error::Conflict);
+    }
+    build_internal(
+        id,
+        games,
+        scratch,
+        limits,
+        (
+            options,
+            true,
+            plan.keys(),
+            Some((plan.game_count(), plan.observations())),
+        ),
+        cancel,
+        put_record,
+    )
+}
+type BuildConfig = (DiskBuildOptions, bool, Vec<Key>, Option<(u64, u64)>);
 fn build_internal(
     id: SnapshotId,
     games: impl IntoIterator<Item = Game>,
     scratch: &Path,
     limits: BuildLimits,
-    config: (DiskBuildOptions, bool, Vec<Start>),
+    config: BuildConfig,
     cancel: &Cancel,
     mut put_record: impl FnMut(&[u8], &[u8]) -> Result<()>,
 ) -> Result<DiskBuildStats> {
-    let (options, hybrid, hot_starts) = config;
+    let (options, hybrid, hot_starts, expected) = config;
     let bits = options.fingerprint_bits;
     if bits > 64 {
         return Err(Error::Invalid("fingerprint width".into()));
@@ -239,6 +278,7 @@ fn build_internal(
     let mut reach_bytes = 0u64;
     let mut hot = hot_stream::HotStreams::new(hot_starts)?;
     let mut previous = None;
+    let mut observations = 0u64;
     let mut bytes = 0u64;
     let mut stats = DiskBuildStats::default();
     {
@@ -253,7 +293,8 @@ fn build_internal(
         };
         for g in games {
             cancel.check()?;
-            if !hot.is_empty() && previous.is_some_and(|p| p >= g.header.id) {
+            if (!hot.is_empty() || expected.is_some()) && previous.is_some_and(|p| p >= g.header.id)
+            {
                 return Err(Error::Invalid(
                     "hot streaming requires strictly ascending game IDs".into(),
                 ));
@@ -268,6 +309,11 @@ fn build_internal(
             }
             let mut reach = reach::Reach::default();
             walk(&g, Scope::AllVariations, cancel, |k, h| {
+                if expected.is_some() {
+                    observations = observations
+                        .checked_add(1)
+                        .ok_or_else(|| Error::Invalid("observation count overflow".into()))?;
+                }
                 if hybrid {
                     reach.observe(&k);
                 }
@@ -293,6 +339,9 @@ fn build_internal(
                 write(&k, &v)?;
                 reach_bytes += (k.len() + v.len()) as u64;
             }
+        }
+        if expected.is_some_and(|(n, o)| n != ids.len() as u64 || o != observations) {
+            return Err(Error::Conflict);
         }
         hot.finish(cancel, &mut write, &mut stats)?;
     }

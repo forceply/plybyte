@@ -182,6 +182,7 @@ fn run(
     options: DiskBuildOptions,
     hybrid: bool,
     ordered_hot: bool,
+    discover_hot: bool,
 ) -> Any<serde_json::Value> {
     let DiskBuildOptions {
         partitions,
@@ -353,9 +354,35 @@ fn run(
         .map(|g| g.line.moves.len())
         .sum::<usize>();
     let all_plies = src.games.values().map(|g| plies(&g.line)).sum::<usize>();
+    let discovery_start = Instant::now();
+    let plan = if hybrid && discover_hot {
+        Some(discover_hot_positions(
+            id,
+            src.games.values(),
+            DiscoveryOptions::default(),
+            &c,
+        )?)
+    } else {
+        None
+    };
+    let discovery_ns = if plan.is_some() {
+        discovery_start.elapsed().as_nanos() as u64
+    } else {
+        0
+    };
     let t = Instant::now();
     let build_for = |put_record: &mut RecordWriter<'_>| {
-        if hybrid && ordered_hot {
+        if let Some(plan) = &plan {
+            build_disk_hybrid_discovered(
+                id,
+                src.games.values().cloned(),
+                &scratch.0,
+                limits,
+                (options, plan),
+                &c,
+                put_record,
+            )
+        } else if hybrid && ordered_hot {
             build_disk_hybrid_ordered(
                 id,
                 src.games.values().cloned(),
@@ -451,7 +478,7 @@ fn run(
         return Err("unknown engine".into());
     };
     Ok(
-        serde_json::json!({"engine":engine,"hybrid":hybrid,"ordered_hot":ordered_hot,"streamed_hot_positions":stats.streamed_hot_positions,"streamed_hot_hits":stats.streamed_hot_hits,"peak_hot_buffer_hits":stats.peak_hot_buffer_hits,"sidecar_bytes":stats.sidecar_bytes,"reach_bytes":stats.reach_bytes,"games":src.games.len(),"mainline_plies":mainline_plies,"all_plies":all_plies,"positions":stats.positions,"singletons":stats.singletons,"singleton_pages":stats.singleton_pages,"scratch_raw_bytes":stats.scratch.raw_bytes,"scratch_compressed_blocks":stats.scratch.compressed_blocks,"configured_partitions":stats.scratch.configured_partitions,"buffer_block_bytes":stats.scratch.buffer_block_bytes,"fingerprint_bits":bits,"singleton_page_entries":singleton_page_entries,"blocks":stats.blocks,"logical_kv_bytes":stats.kv_bytes,"scratch_bytes":stats.scratch.scratch_bytes,"max_partition_records":stats.scratch.max_partition_records,"file_bytes":file_bytes,"build_ns":build_ns,"reopen_ns":open_ns,"workloads":metrics["workloads"],"projection_open_ns":metrics["projection_open_ns"],"verify_seal_ns":metrics["verify_seal_ns"],"verified_records":metrics["verified_records"],"notes":"one pinned read txn; warm page, aggregation, deep page; full rows and opening oracle verified; redb logical read-only only; LMDB READ_ONLY data open uses lock file; hybrid persists numeric projection, hot bitmaps/cache; reach persisted; seal verified before timed reads"}),
+        serde_json::json!({"engine":engine,"hybrid":hybrid,"ordered_hot":ordered_hot,"discover_hot":discover_hot,"discovery_ns":discovery_ns,"discovery":plan.as_ref().map(|p|serde_json::json!({"observations":p.observations(),"error_bound":p.error_bound(),"unselected_upper_bound":p.unselected_upper_bound(),"peak_counters":p.peak_counters(),"selected_lower_bounds":p.selected().iter().map(|p|p.lower_bound).collect::<Vec<_>>()})),"streamed_hot_positions":stats.streamed_hot_positions,"streamed_hot_hits":stats.streamed_hot_hits,"peak_hot_buffer_hits":stats.peak_hot_buffer_hits,"sidecar_bytes":stats.sidecar_bytes,"reach_bytes":stats.reach_bytes,"games":src.games.len(),"mainline_plies":mainline_plies,"all_plies":all_plies,"positions":stats.positions,"singletons":stats.singletons,"singleton_pages":stats.singleton_pages,"scratch_raw_bytes":stats.scratch.raw_bytes,"scratch_compressed_blocks":stats.scratch.compressed_blocks,"configured_partitions":stats.scratch.configured_partitions,"buffer_block_bytes":stats.scratch.buffer_block_bytes,"fingerprint_bits":bits,"singleton_page_entries":singleton_page_entries,"blocks":stats.blocks,"logical_kv_bytes":stats.kv_bytes,"scratch_bytes":stats.scratch.scratch_bytes,"max_partition_records":stats.scratch.max_partition_records,"file_bytes":file_bytes,"build_ns":build_ns,"reopen_ns":open_ns,"workloads":metrics["workloads"],"projection_open_ns":metrics["projection_open_ns"],"verify_seal_ns":metrics["verify_seal_ns"],"verified_records":metrics["verified_records"],"notes":"one pinned read txn; warm page, aggregation, deep page; full rows and opening oracle verified; redb logical read-only only; LMDB READ_ONLY data open uses lock file; hybrid persists numeric projection, hot bitmaps/cache; reach persisted; seal verified before timed reads"}),
     )
 }
 fn main() -> Any<()> {
@@ -461,6 +488,7 @@ fn main() -> Any<()> {
     let args = a.collect::<Vec<_>>();
     let hybrid = args.iter().any(|v| v == "--hybrid");
     let ordered_hot = args.iter().any(|v| v == "--ordered-hot");
+    let discover_hot = args.iter().any(|v| v == "--discover-hot");
     let bits = args
         .iter()
         .find_map(|v| v.strip_prefix("--bits="))
@@ -518,7 +546,8 @@ fn main() -> Any<()> {
                 singleton_page_entries
             },
             hybrid,
-            ordered_hot
+            ordered_hot,
+            discover_hot
         )?)?
     );
     Ok(())
@@ -535,6 +564,7 @@ fn physical_reopen_and_forced_collisions() {
                 fingerprint_bits: 0,
                 ..Default::default()
             },
+            false,
             false,
             false,
         )
@@ -722,6 +752,7 @@ fn physical_blocks_and_deep_cursors_match_oracle() {
             DiskBuildOptions::default(),
             false,
             false,
+            false,
         )
         .unwrap();
         run(
@@ -734,6 +765,21 @@ fn physical_blocks_and_deep_cursors_match_oracle() {
                 singleton_page_entries: 384,
             },
             true,
+            true,
+            false,
+        )
+        .unwrap();
+        run(
+            games.clone(),
+            &std::env::temp_dir(),
+            engine,
+            DiskBuildOptions {
+                fingerprint_bits: 48,
+                partitions: 256,
+                singleton_page_entries: 384,
+            },
+            true,
+            false,
             true,
         )
         .unwrap();
