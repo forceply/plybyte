@@ -1,9 +1,9 @@
 //! Ephemeral reference adapter, not a persistent storage candidate.
-use crate::{aggregate, position_hits, query};
+use crate::{aggregate, query};
 use plybyte_core::*;
 use std::{
     collections::BTreeMap,
-    io::{BufRead, BufReader, Read, Write},
+    io::{BufReader, Read, Write},
     sync::{
         atomic::{AtomicU64, Ordering},
         Mutex,
@@ -60,19 +60,7 @@ impl Database for MemoryReference {
     }
 }
 fn validate(g: &Game, c: &Cancel) -> Result<()> {
-    position_hits(
-        g,
-        &PositionQuery {
-            position: Position::Partial {
-                masks: vec![],
-                turn: None,
-            },
-            scope: Scope::AllVariations,
-            occurrences: Occurrences::All,
-        },
-        c,
-    )?;
-    Ok(())
+    projection::validate_game(g, c)
 }
 impl Snapshot for State {
     fn id(&self) -> SnapshotId {
@@ -141,12 +129,9 @@ impl Snapshot for State {
         )?))
     }
     fn export(&self, format: ExchangeFormat, out: &mut dyn Write, c: &Cancel) -> Result<()> {
-        if format != ExchangeFormat::CanonicalV1 {
-            return Err(Error::Unsupported("PGN"));
-        }
-        self.stream(c, &mut |g| {
-            serde_json::to_writer(&mut *out, &g).map_err(|e| Error::Io(e.to_string()))?;
-            out.write_all(b"\n").map_err(|e| Error::Io(e.to_string()))
+        self.stream(c, &mut |g| match format {
+            ExchangeFormat::CanonicalV1 => crate::canonical::write_record(&mut *out, &g),
+            ExchangeFormat::Pgn => pgn::write_pgn(&g, &mut *out, c),
         })
     }
     fn verify(&self, c: &Cancel) -> Result<VerifyReport> {
@@ -200,22 +185,14 @@ impl Transaction for Tx<'_> {
             .ok_or(Error::NotFound)
     }
     fn import(&mut self, format: ExchangeFormat, input: &mut dyn Read, c: &Cancel) -> Result<u64> {
-        if format != ExchangeFormat::CanonicalV1 {
-            return Err(Error::Unsupported("PGN"));
-        }
         let before = self.working.clone();
-        let result = (|| {
-            let mut n = 0;
-            for line in BufReader::new(input).lines() {
-                c.check()?;
-                let g = serde_json::from_str(&line.map_err(|e| Error::Io(e.to_string()))?)
-                    .map_err(|e| Error::Invalid(e.to_string()))?;
-                self.insert(g)?;
-                n += 1;
+        let mut visit = |g| self.insert(g).map(|_| ());
+        let result = match format {
+            ExchangeFormat::CanonicalV1 => {
+                crate::canonical::read_records(BufReader::new(input), c, &mut visit)
             }
-            c.check()?;
-            Ok(n)
-        })();
+            ExchangeFormat::Pgn => pgn::read_pgn(BufReader::new(input), c, &mut visit),
+        };
         if result.is_err() {
             self.working = before;
         }

@@ -391,12 +391,15 @@ pub fn read_pgn(
             Some(fen) => {
                 let b =
                     gigachess::fen::parse_fen(&fen).map_err(|e| Error::Invalid(e.to_string()))?;
-                if variant.is_some() && b.is_chess960() != c960 {
-                    return Err(invalid("PGN variant/FEN mismatch"));
-                }
+                let chess960 = if variant.is_some() {
+                    c960
+                } else {
+                    b.is_chess960()
+                };
+                let board = fen_with_variant(&fen, chess960)?;
                 Start::Fen {
-                    fen: b.to_fen(),
-                    chess960: b.is_chess960(),
+                    fen: board.to_fen(),
+                    chess960,
                 }
             }
             None if c960 => return Err(invalid("Chess960 requires setup FEN")),

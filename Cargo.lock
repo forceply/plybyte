@@ -113,6 +113,7 @@ name = "plybyte"
 version = "0.1.0"
 dependencies = [
  "cbvault",
+ "gigachess",
  "plybyte-core",
  "serde_json",
 ]
