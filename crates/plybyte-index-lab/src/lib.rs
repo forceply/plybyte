@@ -57,6 +57,15 @@ impl Key {
             ep,
         }
     }
+    fn bytes(&self) -> [u8; 104] {
+        let mut out = [0; 104];
+        for (i, bb) in self.pieces.iter().enumerate() {
+            out[i * 8..i * 8 + 8].copy_from_slice(&bb.to_le_bytes());
+        }
+        out[96..100].copy_from_slice(&[self.turn, u8::from(self.variant), self.rights, self.ep]);
+        out[100..104].copy_from_slice(&self.rooks);
+        out
+    }
     fn matches(&self, masks: &[PieceMask], turn: Option<u8>) -> bool {
         turn.is_none_or(|t| t == self.turn)
             && masks.iter().all(|m| {
@@ -394,6 +403,35 @@ impl Index {
             mode,
             cached,
         })
+    }
+    /// Experimental full semantic key, not a frozen persistence format.
+    pub fn exact_key(start: &Start) -> Result<[u8; 104]> {
+        Ok(Key::of(&start.board()?).bytes())
+    }
+    /// Export exact, ordered occurrence lists as binary values for independent storage experiments.
+    /// Only direct/adaptive modes carry enough data without consulting a source.
+    pub fn visit_packed(
+        &self,
+        cancel: &Cancel,
+        mut visitor: impl FnMut([u8; 104], &[u8]) -> Result<()>,
+    ) -> Result<()> {
+        for (key, p) in &self.entries {
+            cancel.check()?;
+            match p {
+                Posting::Direct(v) => visitor(key.bytes(), &pack(v))?,
+                Posting::Single(h) => visitor(key.bytes(), &pack(std::slice::from_ref(h)))?,
+                Posting::Packed(v) => visitor(key.bytes(), v)?,
+                _ => {
+                    return Err(Error::Unsupported(
+                        "posting export requires direct occurrences",
+                    ))
+                }
+            }
+        }
+        Ok(())
+    }
+    pub fn decode_posting(bytes: &[u8], cancel: &Cancel) -> Result<Vec<Hit>> {
+        unpack(bytes, cancel)
     }
     pub fn position_count(&self) -> usize {
         self.entries.len()

@@ -41,3 +41,20 @@ Host CPU Intel Xeon E5-1620 v2, 8 logical CPUs, x86_64 Linux; shared host load v
 - Writable design candidate: immutable base plus transactional delta posting segments/tombstones keyed by game ID and generation; atomically publish game data + metadata + index root via P1. Maintain old generations for readers. Rebuild/compact out of transaction, compare generation before publish, never expose new index with old data. Updates to ratings/results invalidate aggregate cache even without changed moves. P2 sealed publication must validate generation and exact counts.
 - Index construction currently retains an in-memory full posting map, so no bounded-memory/large-corpus promise. Streaming external sort, blocks, skip offsets, bounded cancellation and persistent verification are future work.
 - No GPL/AGPL implementation reused. See research references in docs/p3-position-index-research.md.
+
+## Direct persistent posting lookup
+Separate feature `persistent` uses the same full-key/packed occurrence values in redb 2.6.4 and LMDB via heed 0.22.1, aligned with P1 dependency versions. No whole-game backend duplicated. Each store is built in one write transaction with a snapshot manifest; each read checks the manifest in the same read transaction. The sample compares full occurrence values with oracle replay, including variation paths and terminal hits, and checks a missing key.
+
+```sh
+cargo test -p plybyte-index-lab --example kv_screen --all-features --locked
+cargo run --release -p plybyte-index-lab --example kv_screen --features persistent --locked -- 2500 /path/to/owned/scratch
+```
+
+The actual run used 2500 copies of P0's original repeated-position/variation game with unique IDs. This highly repetitive fixture is only a lookup/serialization screen, not a realistic disk-size comparison.
+
+|Engine|Build ms|Actual data file bytes|Warm read transaction + lookup + decode p50 ms|
+|---|---:|---:|---:|
+|redb|8.533|1589248|0.2110|
+|LMDB|3.211|118784|0.2172|
+
+Raw samples: kv-2500.json. Build time excludes GigaChess index construction (both use the same already-built index). File size excludes LMDB lock file and external storage. Neither mode was tested for power-loss recovery or true read-only reopen. Scratch data was cleaned by the experiment. These results do not select a physical posting engine.
