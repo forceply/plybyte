@@ -1,5 +1,8 @@
 name: LMDB official integrated scale
 on:
+  push:
+    branches: [integration/p0-lmdb-qualification]
+    paths: [".github/workflows/lmdb-integrated-scale.yml", "benchmarks/lmdb-qualification/prepare_integrated.py", "benchmarks/lmdb-qualification/integrated_registrations.py"]
   workflow_dispatch:
     inputs:
       tier:
@@ -12,8 +15,12 @@ jobs:
   compare:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.tier) || '["rich","standard"]') }}
     env:
-      TIER: ${{ inputs.tier }}
+      TIER: ${{ matrix.tier }}
       CARGO_BUILD_JOBS: 2
       CARGO_INCREMENTAL: 0
       PLYBYTE_LAB_INDEX_SCRATCH_MIB: 2600
@@ -69,6 +76,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: official-integrated-${{ inputs.tier }}
+          name: official-integrated-${{ matrix.tier }}
           path: evidence/
           retention-days: 14
