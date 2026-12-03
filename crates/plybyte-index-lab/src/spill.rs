@@ -1,14 +1,14 @@
-//! Scratch partition builder. Fixed limits on scratch payload and per-partition observations.
-//! Final index remains resident; a heavily skewed partition can fail with a typed resource error.
+//! Bounded block-compressed scratch. At most 64 raw buffers plus one decoded block.
 use super::*;
 use std::{
     fs::{self, File, OpenOptions},
-    io::{BufReader, BufWriter, Read, Write},
+    io::{BufReader, Read, Write},
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
 const BUCKETS: usize = 64;
-const HEADER: usize = 40 + 8 + 4 + 4 + 2;
+const BLOCK: usize = 64 * 1024;
+const MAX_RECORD: usize = 40 + 10 + 5 + 5 + 3 + 256 * 5;
 #[derive(Clone, Copy, Debug)]
 pub struct BuildLimits {
     pub max_scratch_bytes: u64,
@@ -16,9 +16,12 @@ pub struct BuildLimits {
 }
 #[derive(Clone, Copy, Debug, Default)]
 pub struct SpillStats {
+    /// Actual encoded scratch bytes, including block headers; excludes filesystem overhead.
     pub scratch_bytes: u64,
     pub max_partition_records: usize,
     pub partitions: usize,
+    pub raw_bytes: u64,
+    pub compressed_blocks: u64,
 }
 fn io(e: std::io::Error) -> Error {
     Error::Io(e.to_string())
@@ -29,17 +32,60 @@ impl Drop for Scratch {
         let _ = fs::remove_dir_all(&self.0);
     }
 }
+#[derive(Default)]
+struct Partition {
+    file: Option<File>,
+    buffer: Vec<u8>,
+    count: usize,
+}
 pub(super) struct Spill {
-    files: Vec<Option<BufWriter<File>>>,
-    counts: [usize; BUCKETS],
+    parts: Vec<Partition>,
     limits: BuildLimits,
     stats: SpillStats,
+    bits: u8,
     root: Scratch,
+}
+fn flush(part: &mut Partition, stats: &mut SpillStats, limits: BuildLimits) -> Result<()> {
+    if part.buffer.is_empty() {
+        return Ok(());
+    }
+    let raw_len = part.buffer.len();
+    let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&part.buffer, 1);
+    let (kind, data) = if compressed.len() < raw_len {
+        (1, compressed.as_slice())
+    } else {
+        (0, part.buffer.as_slice())
+    };
+    let total = stats
+        .scratch_bytes
+        .checked_add((9 + data.len()) as u64)
+        .ok_or_else(|| Error::Invalid("scratch size overflow".into()))?;
+    if total > limits.max_scratch_bytes {
+        return Err(Error::Invalid("compressed scratch limit exceeded".into()));
+    }
+    let f = part
+        .file
+        .as_mut()
+        .ok_or_else(|| Error::Corrupt("scratch file missing".into()))?;
+    f.write_all(&[kind]).map_err(io)?;
+    f.write_all(&(raw_len as u32).to_le_bytes()).map_err(io)?;
+    f.write_all(&(data.len() as u32).to_le_bytes())
+        .map_err(io)?;
+    f.write_all(data).map_err(io)?;
+    stats.scratch_bytes = total;
+    if kind == 1 {
+        stats.compressed_blocks += 1;
+    }
+    part.buffer.clear();
+    Ok(())
 }
 impl Spill {
     pub fn new(root: &Path, limits: BuildLimits) -> Result<Self> {
-        if limits.max_scratch_bytes == 0 || limits.max_partition_records == 0 {
-            return Err(Error::Invalid("zero spill limit".into()));
+        Self::with_bits(root, limits, 64)
+    }
+    pub fn with_bits(root: &Path, limits: BuildLimits, bits: u8) -> Result<Self> {
+        if limits.max_scratch_bytes == 0 || limits.max_partition_records == 0 || bits > 64 {
+            return Err(Error::Invalid("invalid spill limits".into()));
         }
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -48,61 +94,64 @@ impl Spill {
         let path = root.join(format!("plybyte-p3-{}-{now}", std::process::id()));
         fs::create_dir(&path).map_err(io)?;
         Ok(Self {
-            root: Scratch(path),
-            files: (0..BUCKETS).map(|_| None).collect(),
-            counts: [0; BUCKETS],
+            parts: (0..BUCKETS).map(|_| Partition::default()).collect(),
             limits,
             stats: SpillStats::default(),
+            bits,
+            root: Scratch(path),
         })
     }
     fn path(&self, i: usize) -> PathBuf {
         self.root.0.join(format!("part-{i:02}"))
     }
     pub fn push(&mut self, key: Key, hit: Hit) -> Result<()> {
-        let i = (key.fingerprint(64) >> 58) as usize;
-        let len = HEADER + hit.variation.len() * 4;
-        let total = self
-            .stats
-            .scratch_bytes
-            .checked_add(len as u64)
-            .ok_or_else(|| Error::Invalid("scratch size overflow".into()))?;
-        if total > self.limits.max_scratch_bytes
-            || self.counts[i] >= self.limits.max_partition_records
-        {
+        // Identical routing fingerprints must enter the same partition, even in collision tests.
+        let i = (key.fingerprint(self.bits) >> 58) as usize;
+        if self.parts[i].count >= self.limits.max_partition_records {
             return Err(Error::Invalid(
-                "partition build resource limit exceeded".into(),
+                "partition observation limit exceeded".into(),
             ));
         }
-        if self.files[i].is_none() {
+        if hit.variation.len() > 256 || !hit.variation.len().is_multiple_of(2) {
+            return Err(Error::Invalid("scratch variation length".into()));
+        }
+        if self.parts[i].file.is_none() {
             let file = OpenOptions::new()
                 .write(true)
                 .create_new(true)
                 .open(self.path(i))
                 .map_err(io)?;
-            self.files[i] = Some(BufWriter::with_capacity(64 * 1024, file));
+            self.parts[i].file = Some(file);
+            self.parts[i].buffer = Vec::with_capacity(BLOCK + MAX_RECORD);
             self.stats.partitions += 1;
         }
-        let f = self.files[i].as_mut().unwrap();
-        f.write_all(&key.0).map_err(io)?;
-        f.write_all(&hit.game.0.to_le_bytes()).map_err(io)?;
-        f.write_all(&hit.ply.to_le_bytes()).map_err(io)?;
-        f.write_all(&hit.next.map_or(0, |m| u32::from(m) + 1).to_le_bytes())
-            .map_err(io)?;
-        f.write_all(&(hit.variation.len() as u16).to_le_bytes())
-            .map_err(io)?;
-        for v in hit.variation {
-            f.write_all(&v.to_le_bytes()).map_err(io)?;
+        let part = &mut self.parts[i];
+        let before = part.buffer.len();
+        part.buffer.extend(key.0);
+        put(hit.game.0, &mut part.buffer);
+        put(hit.ply.into(), &mut part.buffer);
+        put(hit.variation.len() as u64, &mut part.buffer);
+        for p in hit.variation {
+            put(p.into(), &mut part.buffer);
         }
-        self.counts[i] += 1;
-        self.stats.scratch_bytes = total;
-        self.stats.max_partition_records = self.stats.max_partition_records.max(self.counts[i]);
+        put(hit.next.map_or(0, |m| u64::from(m) + 1), &mut part.buffer);
+        self.stats.raw_bytes = self
+            .stats
+            .raw_bytes
+            .checked_add((part.buffer.len() - before) as u64)
+            .ok_or_else(|| Error::Invalid("raw scratch size overflow".into()))?;
+        part.count += 1;
+        self.stats.max_partition_records = self.stats.max_partition_records.max(part.count);
+        if part.buffer.len() >= BLOCK {
+            flush(part, &mut self.stats, self.limits)?;
+        }
         Ok(())
     }
     pub fn finish(&mut self) -> Result<()> {
-        for f in &mut self.files {
-            if let Some(mut f) = f.take() {
-                f.flush().map_err(io)?;
-            }
+        for part in &mut self.parts {
+            flush(part, &mut self.stats, self.limits)?;
+            part.file.take();
+            part.buffer = Vec::new();
         }
         Ok(())
     }
@@ -111,44 +160,82 @@ impl Spill {
     }
     pub fn read(&self, i: usize, cancel: &Cancel) -> Result<BTreeMap<Key, Vec<Hit>>> {
         let mut groups = BTreeMap::<Key, Vec<Hit>>::new();
-        if self.counts[i] == 0 {
+        let count = self.parts[i].count;
+        if count == 0 {
             return Ok(groups);
         }
         let path = self.path(i);
-        let mut f = BufReader::with_capacity(64 * 1024, File::open(&path).map_err(io)?);
-        for _ in 0..self.counts[i] {
+        let mut f = BufReader::with_capacity(BLOCK, File::open(&path).map_err(io)?);
+        let mut seen = 0;
+        while seen < count {
             cancel.check()?;
-            let mut buf = [0; HEADER];
-            f.read_exact(&mut buf).map_err(io)?;
-            let key = Key(buf[..40].try_into().unwrap());
-            let game = GameId(u64::from_le_bytes(buf[40..48].try_into().unwrap()));
-            let ply = u32::from_le_bytes(buf[48..52].try_into().unwrap());
-            let next = u32::from_le_bytes(buf[52..56].try_into().unwrap());
-            let next = if next == 0 {
-                None
+            let mut header = [0; 9];
+            f.read_exact(&mut header).map_err(io)?;
+            let raw_len = u32::from_le_bytes(header[1..5].try_into().unwrap()) as usize;
+            let len = u32::from_le_bytes(header[5..9].try_into().unwrap()) as usize;
+            if raw_len == 0
+                || raw_len > BLOCK + MAX_RECORD
+                || len == 0
+                || len > raw_len
+                || header[0] > 1
+            {
+                return Err(Error::Corrupt("scratch block size".into()));
+            }
+            let mut data = vec![0; len];
+            f.read_exact(&mut data).map_err(io)?;
+            let data = if header[0] == 1 {
+                miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(&data, raw_len)
+                    .map_err(|_| Error::Corrupt("scratch compression".into()))?
             } else {
-                Some(u16::try_from(next - 1).map_err(|_| Error::Corrupt("spill move".into()))?)
+                data
             };
-            let n = u16::from_le_bytes(buf[56..58].try_into().unwrap()) as usize;
-            if n > 256 || !n.is_multiple_of(2) {
-                return Err(Error::Corrupt("spill path length".into()));
+            if data.len() != raw_len {
+                return Err(Error::Corrupt("scratch decompressed length".into()));
             }
-            let mut variation = Vec::with_capacity(n);
-            for _ in 0..n {
-                let mut v = [0; 4];
-                f.read_exact(&mut v).map_err(io)?;
-                variation.push(u32::from_le_bytes(v));
+            let mut at = 0;
+            while at < data.len() {
+                cancel.check()?;
+                if seen >= count {
+                    return Err(Error::Corrupt("extra scratch observation".into()));
+                }
+                let key = Key(data
+                    .get(at..at + 40)
+                    .ok_or_else(|| Error::Corrupt("short scratch key".into()))?
+                    .try_into()
+                    .unwrap());
+                at += 40;
+                let game = GameId(get(&data, &mut at)?);
+                let ply = u32::try_from(get(&data, &mut at)?)
+                    .map_err(|_| Error::Corrupt("scratch ply".into()))?;
+                let n = get(&data, &mut at)?;
+                if n > 256 || !n.is_multiple_of(2) {
+                    return Err(Error::Corrupt("scratch variation length".into()));
+                }
+                let mut variation = Vec::with_capacity(n as usize);
+                for _ in 0..n {
+                    variation.push(
+                        u32::try_from(get(&data, &mut at)?)
+                            .map_err(|_| Error::Corrupt("scratch variation".into()))?,
+                    );
+                }
+                let m = get(&data, &mut at)?;
+                let next = if m == 0 {
+                    None
+                } else {
+                    Some(u16::try_from(m - 1).map_err(|_| Error::Corrupt("scratch move".into()))?)
+                };
+                groups.entry(key).or_default().push(Hit {
+                    game,
+                    ply,
+                    variation,
+                    next,
+                });
+                seen += 1;
             }
-            groups.entry(key).or_default().push(Hit {
-                game,
-                ply,
-                variation,
-                next,
-            });
         }
         let mut extra = [0; 1];
         if f.read(&mut extra).map_err(io)? != 0 {
-            return Err(Error::Corrupt("trailing spill records".into()));
+            return Err(Error::Corrupt("trailing scratch bytes".into()));
         }
         drop(f);
         fs::remove_file(path).map_err(io)?;

@@ -6,12 +6,13 @@ mod integrity;
 mod pattern;
 mod rank;
 mod sidecar;
+mod singleton;
 pub use integrity::SealReport;
 
 const MANIFEST: &[u8] = b"\x00plybyte-p3-v1";
 const BLOCK_GAMES: usize = 128;
 const MAX_BLOCK: usize = 16 * 1024 * 1024;
-const VERSION: &[u8; 8] = b"P3IDX002";
+const VERSION: &[u8; 8] = b"P3IDX003";
 /// One pinned read transaction. Ranges are bytewise ascending, [from,to).
 pub type RecordVisitor<'a> = dyn FnMut(&[u8], &[u8]) -> Result<bool> + 'a;
 pub trait DiskRead {
@@ -23,6 +24,7 @@ pub trait DiskRead {
 pub struct DiskBuildStats {
     pub positions: u64,
     pub singletons: u64,
+    pub singleton_pages: u64,
     pub blocks: u64,
     pub kv_bytes: u64,
     pub sidecar_bytes: u64,
@@ -129,7 +131,7 @@ fn build_internal(
     if bits > 64 {
         return Err(Error::Invalid("fingerprint width".into()));
     }
-    let mut spill = spill::Spill::new(scratch, limits)?;
+    let mut spill = spill::Spill::with_bits(scratch, limits, bits)?;
     let mut ids = BTreeSet::new();
     let mut meta = hybrid.then(metadata::Metadata::default);
     let mut projection = Vec::new();
@@ -181,14 +183,13 @@ fn build_internal(
         drop(projection);
     }
     for part in 0..spill::PARTITIONS {
+        let mut singletons = Vec::new();
         for (key, mut hits) in spill.read(part, cancel)? {
             cancel.check()?;
             hits.sort_by_key(|h| h.game);
             stats.positions += 1;
             if hits.len() == 1 {
-                let mut k = prefix(3, &key.fingerprint(bits).to_be_bytes());
-                k.extend(stats.singletons.to_be_bytes());
-                write(&k, &block(&hits)?)?;
+                singletons.push((key.fingerprint(bits), hits.pop().unwrap()));
                 stats.singletons += 1;
                 continue;
             }
@@ -243,6 +244,7 @@ fn build_internal(
                 }
             }
         }
+        stats.singleton_pages += singleton::write_pages(singletons, cancel, &mut write)?;
     }
     let mut manifest = VERSION.to_vec();
     manifest.extend(id.source);
@@ -359,35 +361,10 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
                 _ => Err(err("bad posting kind")),
             };
         }
-        let p = prefix(3, &key.fingerprint(self.bits).to_be_bytes());
-        let mut found = None;
-        self.read.scan(&p, &end(&p), &mut |k, v| {
-            cancel.check()?;
-            if k.len() != 17 || !k.starts_with(&p) || v.len() > MAX_BLOCK {
-                return Err(err("bad sparse record"));
-            }
-            let mut hits = unpack(v, cancel)?;
-            if hits.len() != 1 {
-                return Err(err("sparse record not singleton"));
-            }
-            let h = hits.pop().unwrap();
-            let g = source.game(h.game, cancel)?;
-            if g.header.id != h.game {
-                return Err(err("source id mismatch"));
-            }
-            let reconstructed = key_at(&g, &h, cancel)?;
-            if reconstructed.fingerprint(self.bits) != key.fingerprint(self.bits) {
-                return Err(err("sparse fingerprint mismatch"));
-            }
-            if reconstructed == *key {
-                if found.is_some() {
-                    return Err(err("duplicate verified singleton"));
-                }
-                found = Some(h);
-            }
-            Ok(true)
-        })?;
-        Ok(found.map_or(Entry::Missing, Entry::Single))
+        Ok(
+            singleton::lookup(self.read, source, key, self.bits, cancel)?
+                .map_or(Entry::Missing, Entry::Single),
+        )
     }
     fn visit(
         &self,

@@ -61,7 +61,7 @@ impl<R: DiskRead> DiskIndex<'_, R> {
                 }
                 Some(1) => k.len() == 41 && v.len() <= MAX_BLOCK + 17,
                 Some(2) => k.len() == 49 && v.len() <= MAX_BLOCK,
-                Some(3) => k.len() == 17 && v.len() <= MAX_BLOCK,
+                Some(3) => k.len() == 9 && v.len() <= MAX_BLOCK,
                 Some(4 | 5) => self.metadata.is_some() && k.len() == 41 && v.len() <= MAX_BLOCK,
                 Some(6) => self.metadata.is_some() && k.len() == 9 && v.len() == 217,
                 _ => false,

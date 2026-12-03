@@ -235,3 +235,21 @@ Reproduce with the previously verified corpus:
 cargo build -p plybyte-index-lab --example disk_screen --features persistent --release --locked
 zstd -dc /path/to/realistic-1000000.pgn.zst | target/release/examples/disk_screen lmdb /path/to/owned/scratch --hybrid --limit=100000
 ```
+
+## P3IDX003 compressed construction and singleton pages
+
+Scratch now writes variable-length game IDs, plies, path components and moves with full 40-byte position keys, in bounded 64 KiB blocks using miniz_oxide 0.8.9 zlib compression level 1, raw fallback if not profitable. Compressed payload plus 9-byte headers is capped before physical writes; up to 64 raw buffers and one compression/decoding block, independent of corpus size. Per-partition observation count remains capped. This is scratch-only compression, not a change to canonical game encoding. SpillStats.scratch_bytes now means encoded bytes; raw_bytes is pre-compression variable-record bytes, not the v2 fixed-record baseline. Scratch cleaned on graceful errors and completion.
+
+Sparse singleton pages sort references by fingerprint, grouping approximately 128 entries with indivisible collision groups; page key is tag plus highest fingerprint. Lookup seeks first page with maximum >= wanted, verifies page ordering and boundary, decodes only equal-fingerprint entries and verifies full reconstructed GigaChess key. Equal routing fingerprints always enter the same partition (including forced zero-bit tests). A collision group exceeding the maximum record size fails explicitly, not split. Version bumped to P3IDX003; rebuild v2 rather than migrate. Other postings, sidecars and seal semantics unchanged. New test covers 385 distinct legal custom starts at 0, 8 and 64 fingerprint bits, including collisions spanning the nominal page capacity, all keys and missing key. All local P3 tests and strict isolated lint pass.
+
+Same real annotated 25k and 100k-prefix corpora, same queries and independent oracle checks as v2. Each mode separate warm shared-host run; not a controlled paired experiment. All values from raw compact-v3-*.json; no corpus data published.
+
+| Engine / games | File bytes | Logical KV bytes | Encoded scratch bytes | Build ms | Seal ms | Common page + count ms | Deep page ms | Filtered page + count ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| LMDB 25k | 62271488 | 33502927 | 42767842 | 4137.50 | 176.88 | 0.026887 | 0.035372 | 0.115694 |
+| redb 25k | 67907584 | 33502927 | 42767842 | 4282.73 | 200.26 | 0.029891 | 0.032794 | 0.117670 |
+| LMDB 100k | 252575744 | 138572639 | 174435302 | 18350.27 | 739.41 | 0.029366 | 0.031667 | 0.123643 |
+
+100k: 6072520 positions, 5924427 singleton positions represented by 46315 pages, 300307 verified records instead of 6178419 in v2. 333260969 raw variable-record scratch bytes, 5116 compressed blocks, 217477 largest partition observations. Peak process RSS 1795896 KiB (includes source games, oracle, index construction and readers). Filtered aggregation 9.195 ms, cached aggregate 2.25 us, partial first page + count 22.77 ms, 118 candidates / 2 matches. Rare exact query uses a repeated position at 100k (2 games), not a singleton lookup; at 25k the singleton rare page is 48.30 us LMDB, 50.03 us redb. Minimum observed free bytes 6169370624, scratch removed. Physical index lengths exclude game storage and lockfiles.
+
+Full million-game qualification remains unrun: actual current server headroom above reserve is insufficient for the likely final index plus construction data, and 64 partitions can exceed the per-partition cap on highly frequent positions. Next work should use configurable partition fanout or external merge, reduce singleton fingerprint/page overhead further, and qualify scale on adequate capacity. Do not infer a million-game result from these measurements. Use same previous disk_screen reproduction commands, now at this version.
