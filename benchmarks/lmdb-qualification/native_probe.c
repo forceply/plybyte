@@ -11,7 +11,7 @@
 #include <unistd.h>
 #endif
 #define LIMIT (64u*1024u*1024u)
-#define TRY(x) do{int rc=(x);if(rc){fprintf(stderr,"%s: %d %s\n",#x,rc,mdb_strerror(rc));exit(2);}}while(0)
+#define TRY(x) do{int pb_error=(x);if(pb_error){fprintf(stderr,"%s: %d %s\n",#x,pb_error,mdb_strerror(pb_error));exit(2);}}while(0)
 #define REQUIRE(x) do{if(!(x)){fprintf(stderr,"assert: %s\n",#x);exit(3);}}while(0)
 typedef struct{MDB_val k,v;} Row;
 typedef struct{const char* name;unsigned flags;} Table;
@@ -63,7 +63,8 @@ static MDB_env* open_env(const char* file,int ro,int create,int page){
 #endif
  TRY(mdb_env_open(e,file,MDB_NOSUBDIR|(ro?MDB_RDONLY:0),0600));
  MDB_stat st;TRY(mdb_env_stat(e,&st));if(create&&page)REQUIRE(st.ms_psize==(unsigned)page);
- printf("{\"version\":\"%d.%d.%d\",\"os_page\":%u,\"db_page\":%u,\"max_key\":%d,\"pointer_bytes\":%zu}\n",MDB_VERSION_MAJOR,MDB_VERSION_MINOR,MDB_VERSION_PATCH,os_page(),st.ms_psize,mdb_env_get_maxkeysize(e),sizeof(void*));fflush(stdout);
+ int ma,mi,pa; mdb_version(&ma,&mi,&pa); REQUIRE(ma==MDB_VERSION_MAJOR&&mi==MDB_VERSION_MINOR&&pa==MDB_VERSION_PATCH);
+ printf("{\"version\":\"%d.%d.%d\",\"os_page\":%u,\"db_page\":%u,\"max_key\":%d,\"pointer_bytes\":%zu}\n",ma,mi,pa,os_page(),st.ms_psize,mdb_env_get_maxkeysize(e),sizeof(void*));fflush(stdout);
  return e;
 }
 static void stats(MDB_txn*t,MDB_dbi d,const char*name){
@@ -150,6 +151,7 @@ static void patch(MDB_env*e,const char*root,int repeat){
  }
 }
 int main(int argc,char**argv){
+ setvbuf(stdout,NULL,_IONBF,0);
  REQUIRE(argc>=5);const char* mode=argv[1],*db=argv[2],*root=argv[3];choose(argv[4]);
  int page=argc>5?atoi(argv[5]):0;
  int creating=!strcmp(mode,"build");int ro=!strcmp(mode,"verify")||!strcmp(mode,"verify-patched")||!strcmp(mode,"compact");

@@ -12,7 +12,8 @@
   "heed3": {
     "version": "0.23.0",
     "crate_sha256": "2f9d7e12488fef86b67e44e6710e5fbc406c06d15030ccc7bcd40b174208cbb7",
-    "git": "47b8af0c2f38acc697b83597d86e111e94dc7b3a"
+    "git": "47b8af0c2f38acc697b83597d86e111e94dc7b3a",
+    "package_problem": "0.23.0 archive contains no src/lib.rs or lib target"
   },
   "lmdb-master-sys": {
     "version": "0.2.6",
@@ -35,5 +36,11 @@
     "version_header": "0.9.90",
     "data": 3,
     "lock": 2
+  },
+  "heed3-latest": {
+    "version": "0.23.1",
+    "crate_sha256": "f0679469df9668f376dea10b4bbbd9a6bdc437b306ef49e940b22213467f0922",
+    "git": "c4e76efb536e8840989b16b63218ec751f2a0579",
+    "source_files": 23
   }
 }
