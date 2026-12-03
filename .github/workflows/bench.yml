@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tier: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.tier) || github.event_name == 'schedule' && '["standard","rich","extreme"]' || '["smoke"]') }}
+        tier: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.tier) || github.event_name == 'schedule' && '["standard","rich","extreme"]' || '["smoke","rich"]') }}
     env:
       TIER: ${{ matrix.tier }}
     steps:
@@ -48,8 +48,8 @@ jobs:
             cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example native_check
             python3 scripts/check-native-mainlines.py target/release/examples/native_check "$TIER" "$RUNNER_TEMP/plybyte-corpus/native" results/native-mainlines.json
           fi
-      - name: Generate canonical benchmark input (smoke)
-        if: matrix.tier == 'smoke'
+      - name: Generate canonical benchmark input
+        if: matrix.tier == 'smoke' || matrix.tier == 'rich'
         run: |
           cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example canonical_prepare
           python3 scripts/prepare-canonical.py target/release/examples/canonical_prepare "$TIER" "$RUNNER_TEMP/plybyte-corpus/native" "$RUNNER_TEMP/plybyte-canonical" > results/canonical-identity.json
@@ -58,6 +58,14 @@ jobs:
         run: |
           cargo +1.88.0 build --release --locked -p plybyte-conformance --example oracle_plan
           python3 scripts/build-workload-plan.py target/release/examples/oracle_plan "$RUNNER_TEMP/plybyte-canonical" results/workload-plan.json
+      - name: Generate memory-bounded oracle plan and cross-check smoke
+        if: matrix.tier == 'smoke' || matrix.tier == 'rich'
+        run: |
+          cargo +1.88.0 build --release --locked -p plybyte-conformance --example oracle_stream
+          python3 scripts/build-streaming-plan.py target/release/examples/oracle_stream "$RUNNER_TEMP/plybyte-canonical" results/streaming-workload-plan.json
+          if [ "$TIER" = smoke ]; then
+            cmp results/workload-plan.json results/streaming-workload-plan.json
+          fi
       - name: Run registered integrated release comparisons
         if: matrix.tier == 'smoke' && hashFiles('benchmarks/integrated/registrations.json') != ''
         run: |
