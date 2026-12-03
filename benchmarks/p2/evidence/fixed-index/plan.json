@@ -1,0 +1,786 @@
+{
+  "version": 1,
+  "contract_version": 1,
+  "seed": 20261203,
+  "canonical_sha256": "21acf1bf500d87e3bc5d04fa149961c4a6519763dc3540d57f0efa90d0f4a001",
+  "projection": "native-mainline-v1",
+  "record_count": 25000,
+  "cases": [
+    {
+      "id": "header-random",
+      "ids": [
+        142,
+        249,
+        339,
+        479,
+        513,
+        622,
+        946,
+        998,
+        1789,
+        1956,
+        1957,
+        2211,
+        2383,
+        2400,
+        2930,
+        3177,
+        3716,
+        4406,
+        5123,
+        5596,
+        5951,
+        6000,
+        6048,
+        6238,
+        6409,
+        6414,
+        6463,
+        6527,
+        6902,
+        7372,
+        7382,
+        7778,
+        7896,
+        7928,
+        8243,
+        8250,
+        8529,
+        8850,
+        8874,
+        8905,
+        8978,
+        9241,
+        9471,
+        9584,
+        9598,
+        9725,
+        9836,
+        9870,
+        10083,
+        10117,
+        10389,
+        10543,
+        10765,
+        10878,
+        11121,
+        11224,
+        11360,
+        11518,
+        11923,
+        12078,
+        12126,
+        12495,
+        12497,
+        12528,
+        12613,
+        12724,
+        13260,
+        13448,
+        13628,
+        13640,
+        14044,
+        14045,
+        14460,
+        14665,
+        15344,
+        15583,
+        16147,
+        16176,
+        16306,
+        16367,
+        16886,
+        17262,
+        17478,
+        17600,
+        17635,
+        17973,
+        18009,
+        18514,
+        18623,
+        18678,
+        18882,
+        19151,
+        19755,
+        19869,
+        19918,
+        20179,
+        20194,
+        20367,
+        20511,
+        20578,
+        21003,
+        21018,
+        21276,
+        21362,
+        21534,
+        21733,
+        21762,
+        21787,
+        21834,
+        21852,
+        22336,
+        22458,
+        22571,
+        22676,
+        22702,
+        22734,
+        23008,
+        23127,
+        23179,
+        23359,
+        23717,
+        24378,
+        24395,
+        24458,
+        24513,
+        24732,
+        24824,
+        24939
+      ],
+      "kind": "retrieval",
+      "expected_result_sha256": "d464c75ea11405a105ac142c648d7079543c44d89b19d73e9ef1ff7c58b493ee",
+      "timed_result_sha256": {
+        "retrieval": "d464c75ea11405a105ac142c648d7079543c44d89b19d73e9ef1ff7c58b493ee"
+      }
+    },
+    {
+      "id": "game-random",
+      "ids": [
+        142,
+        249,
+        339,
+        479,
+        513,
+        622,
+        946,
+        998,
+        1789,
+        1956,
+        1957,
+        2211,
+        2383,
+        2400,
+        2930,
+        3177,
+        3716,
+        4406,
+        5123,
+        5596,
+        5951,
+        6000,
+        6048,
+        6238,
+        6409,
+        6414,
+        6463,
+        6527,
+        6902,
+        7372,
+        7382,
+        7778,
+        7896,
+        7928,
+        8243,
+        8250,
+        8529,
+        8850,
+        8874,
+        8905,
+        8978,
+        9241,
+        9471,
+        9584,
+        9598,
+        9725,
+        9836,
+        9870,
+        10083,
+        10117,
+        10389,
+        10543,
+        10765,
+        10878,
+        11121,
+        11224,
+        11360,
+        11518,
+        11923,
+        12078,
+        12126,
+        12495,
+        12497,
+        12528,
+        12613,
+        12724,
+        13260,
+        13448,
+        13628,
+        13640,
+        14044,
+        14045,
+        14460,
+        14665,
+        15344,
+        15583,
+        16147,
+        16176,
+        16306,
+        16367,
+        16886,
+        17262,
+        17478,
+        17600,
+        17635,
+        17973,
+        18009,
+        18514,
+        18623,
+        18678,
+        18882,
+        19151,
+        19755,
+        19869,
+        19918,
+        20179,
+        20194,
+        20367,
+        20511,
+        20578,
+        21003,
+        21018,
+        21276,
+        21362,
+        21534,
+        21733,
+        21762,
+        21787,
+        21834,
+        21852,
+        22336,
+        22458,
+        22571,
+        22676,
+        22702,
+        22734,
+        23008,
+        23127,
+        23179,
+        23359,
+        23717,
+        24378,
+        24395,
+        24458,
+        24513,
+        24732,
+        24824,
+        24939
+      ],
+      "kind": "retrieval",
+      "expected_result_sha256": "db80a852dc5d2a9ab992745799ab4a29fb5bb11236d26192ef10924a7370062f",
+      "timed_result_sha256": {
+        "retrieval": "db80a852dc5d2a9ab992745799ab4a29fb5bb11236d26192ef10924a7370062f"
+      }
+    },
+    {
+      "deep_offset": 12450,
+      "exact_total": 25000,
+      "id": "metadata-id",
+      "kind": "query",
+      "page_sizes": [
+        50,
+        200
+      ],
+      "query": {
+        "filter": "All",
+        "position": null,
+        "sort": "Id"
+      },
+      "expected_result_sha256": "733f3101d844c136af2c47e0a2ec69a2f1a0a1ec74eb1f13703f2ccd2b6f40b8",
+      "timed_result_sha256": {
+        "full-query": "733f3101d844c136af2c47e0a2ec69a2f1a0a1ec74eb1f13703f2ccd2b6f40b8",
+        "first-page": "57673e7a58a329dfd58330119fdde946aa02cab31e5c376a041395dfe9c0cca7",
+        "first-page-total": "afb522f4ed2c345cfb167f487687c0998b6599f847a663466ec992dcf4fd204c",
+        "deep-page": "64548d11270a914eb6d3423244a329edd27730f33242fd2f1ae97b4cf7ad47c6"
+      }
+    },
+    {
+      "deep_offset": 12450,
+      "exact_total": 25000,
+      "id": "metadata-year-ascending",
+      "kind": "query",
+      "page_sizes": [
+        50,
+        200
+      ],
+      "query": {
+        "filter": "All",
+        "position": null,
+        "sort": "YearAscending"
+      },
+      "expected_result_sha256": "733f3101d844c136af2c47e0a2ec69a2f1a0a1ec74eb1f13703f2ccd2b6f40b8",
+      "timed_result_sha256": {
+        "full-query": "733f3101d844c136af2c47e0a2ec69a2f1a0a1ec74eb1f13703f2ccd2b6f40b8",
+        "first-page": "57673e7a58a329dfd58330119fdde946aa02cab31e5c376a041395dfe9c0cca7",
+        "first-page-total": "afb522f4ed2c345cfb167f487687c0998b6599f847a663466ec992dcf4fd204c",
+        "deep-page": "64548d11270a914eb6d3423244a329edd27730f33242fd2f1ae97b4cf7ad47c6"
+      }
+    },
+    {
+      "deep_offset": 12450,
+      "exact_total": 25000,
+      "id": "metadata-year-descending",
+      "kind": "query",
+      "page_sizes": [
+        50,
+        200
+      ],
+      "query": {
+        "filter": "All",
+        "position": null,
+        "sort": "YearDescending"
+      },
+      "expected_result_sha256": "733f3101d844c136af2c47e0a2ec69a2f1a0a1ec74eb1f13703f2ccd2b6f40b8",
+      "timed_result_sha256": {
+        "full-query": "733f3101d844c136af2c47e0a2ec69a2f1a0a1ec74eb1f13703f2ccd2b6f40b8",
+        "first-page": "57673e7a58a329dfd58330119fdde946aa02cab31e5c376a041395dfe9c0cca7",
+        "first-page-total": "afb522f4ed2c345cfb167f487687c0998b6599f847a663466ec992dcf4fd204c",
+        "deep-page": "64548d11270a914eb6d3423244a329edd27730f33242fd2f1ae97b4cf7ad47c6"
+      }
+    },
+    {
+      "deep_offset": 12450,
+      "exact_total": 25000,
+      "id": "metadata-elo-descending",
+      "kind": "query",
+      "page_sizes": [
+        50,
+        200
+      ],
+      "query": {
+        "filter": "All",
+        "position": null,
+        "sort": "WhiteEloDescending"
+      },
+      "expected_result_sha256": "3ee5db407af92f7520ca8e7f224d6ae2d7174bbba1607cdf4886ffd15c62696f",
+      "timed_result_sha256": {
+        "full-query": "3ee5db407af92f7520ca8e7f224d6ae2d7174bbba1607cdf4886ffd15c62696f",
+        "first-page": "f3ff07d031dae99c66c01654348ffbbc7d4b63c591750291fc6ed1cca5849133",
+        "first-page-total": "2a621d9075c3169e69268d31696332e0514b170a7c16a4000b59d334429033fb",
+        "deep-page": "40c3cdebaa651fb66b88c8755d985d7dedc52c528895971d519c1fa3d4a28bc9"
+      }
+    },
+    {
+      "deep_offset": null,
+      "exact_total": 2,
+      "id": "metadata-complex",
+      "kind": "query",
+      "page_sizes": [
+        50,
+        200
+      ],
+      "query": {
+        "filter": {
+          "And": [
+            {
+              "EloBoth": {
+                "max": 65535,
+                "min": 2500
+              }
+            },
+            {
+              "Year": {
+                "max": 2025,
+                "min": 2015
+              }
+            },
+            {
+              "Text": {
+                "field": "Eco",
+                "mode": "Prefix",
+                "value": "B"
+              }
+            },
+            {
+              "Result": "BlackWin"
+            }
+          ]
+        },
+        "position": null,
+        "sort": "WhiteEloDescending"
+      },
+      "expected_result_sha256": "b88d312ba4c7227f0c468dd81ce8b21a23dfe61024bd749d93c7d50f6991263c",
+      "timed_result_sha256": {
+        "full-query": "b88d312ba4c7227f0c468dd81ce8b21a23dfe61024bd749d93c7d50f6991263c",
+        "first-page": "af60b0181f14d5196225fa9d6a02dfc8d96b60d8142981da48b423ff62b0785d",
+        "first-page-total": "5b160822ec41d1413fcfca8c5a2486bbdd9c3a87bb354315941dcf9e9b837e52"
+      }
+    },
+    {
+      "deep_offset": 12450,
+      "exact_total": 25000,
+      "id": "metadata-not-unicode",
+      "kind": "query",
+      "page_sizes": [
+        50,
+        200
+      ],
+      "query": {
+        "filter": {
+          "Not": {
+            "Text": {
+              "field": "EitherPlayer",
+              "mode": "Contains",
+              "value": "\u00e5"
+            }
+          }
+        },
+        "position": null,
+        "sort": "Id"
+      },
+      "expected_result_sha256": "733f3101d844c136af2c47e0a2ec69a2f1a0a1ec74eb1f13703f2ccd2b6f40b8",
+      "timed_result_sha256": {
+        "full-query": "733f3101d844c136af2c47e0a2ec69a2f1a0a1ec74eb1f13703f2ccd2b6f40b8",
+        "first-page": "57673e7a58a329dfd58330119fdde946aa02cab31e5c376a041395dfe9c0cca7",
+        "first-page-total": "afb522f4ed2c345cfb167f487687c0998b6599f847a663466ec992dcf4fd204c",
+        "deep-page": "64548d11270a914eb6d3423244a329edd27730f33242fd2f1ae97b4cf7ad47c6"
+      }
+    },
+    {
+      "deep_offset": null,
+      "exact_total": 0,
+      "id": "metadata-empty",
+      "kind": "query",
+      "page_sizes": [
+        50,
+        200
+      ],
+      "query": {
+        "filter": {
+          "Or": []
+        },
+        "position": null,
+        "sort": "Id"
+      },
+      "expected_result_sha256": "564cafc551931726e1df5bbc688f9fc86522179141e74649f60ef5ee6feed853",
+      "timed_result_sha256": {
+        "full-query": "564cafc551931726e1df5bbc688f9fc86522179141e74649f60ef5ee6feed853",
+        "first-page": "7ca30dd325cd39a46cfb8d25102f3c8a069eb79cc18e8a7869442903044a9509",
+        "first-page-total": "15eba353d6401e97a2603f7abda8439a21f5d08b9f5645c5636a26427e457e26"
+      }
+    },
+    {
+      "deep_offset": 12450,
+      "exact_total": 25000,
+      "id": "position-start-mainline-first",
+      "kind": "query",
+      "page_sizes": [
+        50,
+        200
+      ],
+      "query": {
+        "filter": "All",
+        "position": {
+          "occurrences": "FirstPerGame",
+          "position": {
+            "Exact": "Standard"
+          },
+          "scope": "Mainline"
+        },
+        "sort": "Id"
+      },
+      "expected_result_sha256": "43f0c16fc9ac6c0819f50a0941ade306f9e0d1e6b34f3bef7e6cd8140bf6e1db",
+      "timed_result_sha256": {
+        "full-query": "43f0c16fc9ac6c0819f50a0941ade306f9e0d1e6b34f3bef7e6cd8140bf6e1db",
+        "first-page": "071cc5d4395cbe62a6a798268d8c3c514f1fc333859ed7c9d7a4f75861cafa01",
+        "first-page-total": "832c872c04f40d65b3d9a26df3bd0e07408f4e97b593a91e261daf7fc655cbb6",
+        "deep-page": "2b1ce171eb474d702cdf858975b4685384a200fdd90be7a2b7487748767a54fd",
+        "aggregate": "bb5477bdcdb75668f3df479970cf79c4e8ecee43b9269b8d86e872ad457846ef"
+      }
+    },
+    {
+      "deep_offset": 12450,
+      "exact_total": 25000,
+      "id": "position-start-mainline-all",
+      "kind": "query",
+      "page_sizes": [
+        50,
+        200
+      ],
+      "query": {
+        "filter": "All",
+        "position": {
+          "occurrences": "All",
+          "position": {
+            "Exact": "Standard"
+          },
+          "scope": "Mainline"
+        },
+        "sort": "Id"
+      },
+      "expected_result_sha256": "43f0c16fc9ac6c0819f50a0941ade306f9e0d1e6b34f3bef7e6cd8140bf6e1db",
+      "timed_result_sha256": {
+        "full-query": "43f0c16fc9ac6c0819f50a0941ade306f9e0d1e6b34f3bef7e6cd8140bf6e1db",
+        "first-page": "071cc5d4395cbe62a6a798268d8c3c514f1fc333859ed7c9d7a4f75861cafa01",
+        "first-page-total": "832c872c04f40d65b3d9a26df3bd0e07408f4e97b593a91e261daf7fc655cbb6",
+        "deep-page": "2b1ce171eb474d702cdf858975b4685384a200fdd90be7a2b7487748767a54fd",
+        "aggregate": "bb5477bdcdb75668f3df479970cf79c4e8ecee43b9269b8d86e872ad457846ef"
+      }
+    },
+    {
+      "deep_offset": 12450,
+      "exact_total": 25000,
+      "id": "position-start-variations-first",
+      "kind": "query",
+      "page_sizes": [
+        50,
+        200
+      ],
+      "query": {
+        "filter": "All",
+        "position": {
+          "occurrences": "FirstPerGame",
+          "position": {
+            "Exact": "Standard"
+          },
+          "scope": "AllVariations"
+        },
+        "sort": "Id"
+      },
+      "expected_result_sha256": "43f0c16fc9ac6c0819f50a0941ade306f9e0d1e6b34f3bef7e6cd8140bf6e1db",
+      "timed_result_sha256": {
+        "full-query": "43f0c16fc9ac6c0819f50a0941ade306f9e0d1e6b34f3bef7e6cd8140bf6e1db",
+        "first-page": "071cc5d4395cbe62a6a798268d8c3c514f1fc333859ed7c9d7a4f75861cafa01",
+        "first-page-total": "832c872c04f40d65b3d9a26df3bd0e07408f4e97b593a91e261daf7fc655cbb6",
+        "deep-page": "2b1ce171eb474d702cdf858975b4685384a200fdd90be7a2b7487748767a54fd",
+        "aggregate": "bb5477bdcdb75668f3df479970cf79c4e8ecee43b9269b8d86e872ad457846ef"
+      }
+    },
+    {
+      "deep_offset": 12450,
+      "exact_total": 25000,
+      "id": "position-start-variations-all",
+      "kind": "query",
+      "page_sizes": [
+        50,
+        200
+      ],
+      "query": {
+        "filter": "All",
+        "position": {
+          "occurrences": "All",
+          "position": {
+            "Exact": "Standard"
+          },
+          "scope": "AllVariations"
+        },
+        "sort": "Id"
+      },
+      "expected_result_sha256": "43f0c16fc9ac6c0819f50a0941ade306f9e0d1e6b34f3bef7e6cd8140bf6e1db",
+      "timed_result_sha256": {
+        "full-query": "43f0c16fc9ac6c0819f50a0941ade306f9e0d1e6b34f3bef7e6cd8140bf6e1db",
+        "first-page": "071cc5d4395cbe62a6a798268d8c3c514f1fc333859ed7c9d7a4f75861cafa01",
+        "first-page-total": "832c872c04f40d65b3d9a26df3bd0e07408f4e97b593a91e261daf7fc655cbb6",
+        "deep-page": "2b1ce171eb474d702cdf858975b4685384a200fdd90be7a2b7487748767a54fd",
+        "aggregate": "bb5477bdcdb75668f3df479970cf79c4e8ecee43b9269b8d86e872ad457846ef"
+      }
+    },
+    {
+      "deep_offset": 12450,
+      "exact_total": 25000,
+      "id": "position-partial",
+      "kind": "query",
+      "page_sizes": [
+        50,
+        200
+      ],
+      "query": {
+        "filter": "All",
+        "position": {
+          "occurrences": "All",
+          "position": {
+            "Partial": {
+              "masks": [
+                {
+                  "color": 0,
+                  "forbidden": 268435456,
+                  "required": 4096,
+                  "role": 0
+                }
+              ],
+              "turn": 0
+            }
+          },
+          "scope": "AllVariations"
+        },
+        "sort": "YearDescending"
+      },
+      "expected_result_sha256": "35a4178d2a4705fb85fbd7e8a5a799e6f88775d052cc232a314f23c78fb42591",
+      "timed_result_sha256": {
+        "full-query": "35a4178d2a4705fb85fbd7e8a5a799e6f88775d052cc232a314f23c78fb42591",
+        "first-page": "99d12a8a224879c80f1c41a6a6945e57d7fd0df204095c27936bf42cb47804a7",
+        "first-page-total": "aa1be35d4f7dc246883d1060705c93021423f90fc055f6b4c969613e3399a5d9",
+        "deep-page": "a128513400c29b0137fb9c6622841f74ef0c6a92e94c19be123b41f947f56667",
+        "aggregate": "8b990c9ebc223297448c5515f52a903ba8cec9762c14b5e1540a94b6d89e958e"
+      }
+    },
+    {
+      "deep_offset": 400,
+      "exact_total": 834,
+      "id": "position-filtered",
+      "kind": "query",
+      "page_sizes": [
+        50,
+        200
+      ],
+      "query": {
+        "filter": {
+          "Result": "Draw"
+        },
+        "position": {
+          "occurrences": "All",
+          "position": {
+            "Exact": "Standard"
+          },
+          "scope": "Mainline"
+        },
+        "sort": "WhiteEloDescending"
+      },
+      "expected_result_sha256": "02b3dce99dcd4efe6a6e44ed7038f9e661cf6e850146bc27570cbc51ebcec5d0",
+      "timed_result_sha256": {
+        "full-query": "02b3dce99dcd4efe6a6e44ed7038f9e661cf6e850146bc27570cbc51ebcec5d0",
+        "first-page": "0c1e42c7cf41d55dd80be5e2bc6e819d1bccc71d44f55b942e45b147b1113926",
+        "first-page-total": "dcd437e27b97657db69e7b2b6a6f0e903798a501f015eab2aade2d5377cc5d6b",
+        "deep-page": "cb6aacfbec388ddd6029f9cd9e7372eff73cc9099a9f4e6d1ffb900a7abbd02e",
+        "aggregate": "67b0ce43a55c6b5aea6e4db05c72cd187adb2bb35645dbb749a5b117eda4d526"
+      }
+    },
+    {
+      "deep_offset": null,
+      "exact_total": 1,
+      "id": "position-sampled-ply16",
+      "kind": "query",
+      "page_sizes": [
+        50,
+        200
+      ],
+      "query": {
+        "filter": "All",
+        "position": {
+          "occurrences": "All",
+          "position": {
+            "Exact": {
+              "Board96": [
+                0,
+                231,
+                0,
+                16,
+                0,
+                137,
+                102,
+                0,
+                0,
+                0,
+                4,
+                8,
+                0,
+                32,
+                0,
+                0,
+                4,
+                0,
+                0,
+                4,
+                0,
+                0,
+                0,
+                36,
+                17,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                129,
+                8,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                8,
+                64,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                16,
+                0,
+                0,
+                0,
+                8,
+                0,
+                169,
+                102,
+                189,
+                93,
+                231,
+                4,
+                20,
+                0,
+                0,
+                0,
+                0,
+                60,
+                6,
+                0,
+                0,
+                63,
+                56,
+                1,
+                12,
+                255,
+                0,
+                0,
+                0,
+                9,
+                0,
+                0,
+                0,
+                237,
+                114,
+                189,
+                161,
+                201,
+                155,
+                192,
+                172,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            }
+          },
+          "scope": "Mainline"
+        },
+        "sort": "Id"
+      },
+      "expected_result_sha256": "8dadb96316613cca9b72e2321ef323a9f3f16739b0320175e3487713b22af8db",
+      "timed_result_sha256": {
+        "full-query": "8dadb96316613cca9b72e2321ef323a9f3f16739b0320175e3487713b22af8db",
+        "first-page": "a186d15e8fa334172c78b91df1eb620961797fd08f21bab0509ec577841cada2",
+        "first-page-total": "020a1f5688dff4796c2bb729ccb7fd14dd4cbdefc5d708f0888dcfcb3b91d95c",
+        "aggregate": "08985e034b30c3ae07046d32e0ec9d1ae11b11daafa527fffa6453fceb367d66"
+      }
+    }
+  ]
+}

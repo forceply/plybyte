@@ -224,6 +224,7 @@ dependencies = [
 name = "plybyte-sealed-experiment"
 version = "0.1.0"
 dependencies = [
+ "cbvault",
  "fs4",
  "gigachess",
  "plybyte",

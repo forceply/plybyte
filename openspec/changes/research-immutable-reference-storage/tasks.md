@@ -4,9 +4,12 @@
 - [x] Import approved CBVault public corpus and shared workloads (canonical smoke/rich and P0 oracle).
 - [x] Compare compression/block sizes and indexed filters (25k/100k; exact sidecar results).
 - [x] Run paired public CI, report initial correctness and performance (25k/100k native, 1M physical).
-- [ ] Qualify P0 canonical workload and composed storage/index comparison; final gate remains open.
-- [ ] Evaluate interrupted publication, deduplication, and cross-platform lifecycle (Unix lease/ENOSPC and exact move dictionary verified; Windows reader qualification pending, publication unsupported).
+- [x] Qualify P0 canonical workload and composed storage/index comparison (fixed-index SQLite/LMDB smoke passed). Final selection gate remains open.
+- [ ] Evaluate interrupted publication, deduplication, and cross-platform lifecycle (Unix lease/ENOSPC and exact move dictionary verified; Windows read-only qualification passed, publication unsupported).
 - [ ] Make evidence-based recommendation; no production migration.
 
-- [ ] Verify 3.41M real-game scale and obtain suitable 10M stress corpus.
+- [ ] Verify 3.41M real-game scale (physical passed, corrected metadata running) and 10M repeated capacity stress (implemented; distinct 10M corpus unavailable).
 - [x] Qualify full shared PGN subset on verified special fixtures (10,350 records); native annotations still separate.
+
+- [ ] Verify native annotated compatibility projection (PGN-expressible native annotations, not raw lossless metadata).
+- [ ] Direct CBVault native random retrieval comparison; other competitors and incumbent remain separate.

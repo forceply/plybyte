@@ -1,0 +1,65 @@
+name: P2 annotated native and capacity qualification
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        type: choice
+        options: [annotated-smoke, annotated-rich, repeated-10m, cbvault-smoke, cbvault-rich]
+        default: annotated-smoke
+  push:
+    branches: ['research/immutable-reference-storage']
+    paths:
+      - 'crates/plybyte-sealed-experiment/examples/native_annotated_seal.rs'
+      - '.github/workflows/p2-annotated-stress.yml'
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      TASK: ${{ inputs.task || 'annotated-smoke' }}
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Build bounded native stream examples
+        run: |
+          mkdir -p results
+          cargo +1.88.0 build --release --locked --manifest-path crates/plybyte-sealed-experiment/Cargo.toml --features native-corpus --example native_annotated_seal --example native_seal --example repeated_stress --example cbvault_read_screen
+          { git rev-parse HEAD; rustc +1.88.0 -vV; lscpu; } > results/environment.txt
+      - name: Verify corpus and run separate projection
+        run: |
+          tier=smoke
+          if [[ "$TASK" == annotated-rich || "$TASK" == repeated-10m || "$TASK" == cbvault-rich ]]; then tier=rich; fi
+          python3 scripts/verify-corpus.py "$tier" "$RUNNER_TEMP/p2-corpus"
+          cp "$RUNNER_TEMP/p2-corpus/verified.json" results/member-hashes.json
+          read -r stem games plies all sha < <(python3 -c 'import json,sys; m=json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]];print(m["stem"],m["games"],m["mainline_plies"],m["all_plies"],m["sha256"])' "$tier")
+          bin=crates/plybyte-sealed-experiment/target/release/examples
+          if [[ "$TASK" == repeated-10m ]]; then
+            "$bin/native_seal" "$RUNNER_TEMP/p2-corpus/native/$stem.2cbh" "$RUNNER_TEMP/p2-base" "$games" "$plies" "$sha" > results/source.json
+            rm -rf "$RUNNER_TEMP/p2-corpus/native"
+            df -h "$RUNNER_TEMP"
+            python3 -c 'import shutil,sys; assert shutil.disk_usage(sys.argv[1]).free>7*1024**3,"insufficient space for repeated 10M capacity"' "$RUNNER_TEMP"
+            /usr/bin/time -v -o results/resources.txt "$bin/repeated_stress" "$RUNNER_TEMP/p2-base" "$RUNNER_TEMP/p2-repeated" 100 > results/stress.json
+            du -sb "$RUNNER_TEMP/p2-repeated" > results/storage-bytes.txt
+          elif [[ "$TASK" == cbvault-* ]]; then
+            "$bin/native_seal" "$RUNNER_TEMP/p2-corpus/native/$stem.2cbh" "$RUNNER_TEMP/p2-packed" "$games" "$plies" "$sha" > results/source.json
+            /usr/bin/time -v -o results/resources.txt "$bin/cbvault_read_screen" "$RUNNER_TEMP/p2-corpus/native/$stem.2cbh" "$RUNNER_TEMP/p2-packed" > results/cbvault-read.json
+          else
+            for ext in cbh 2cbh; do
+              /usr/bin/time -v -o "results/$ext-resources.txt" "$bin/native_annotated_seal" "$RUNNER_TEMP/p2-corpus/native/$stem.$ext" "$RUNNER_TEMP/p2-annotated-$ext" "$games" "$plies" "$all" "$sha" > "results/$ext.json"
+              du -sb "$RUNNER_TEMP/p2-annotated-$ext" > "results/$ext-bytes.txt"
+              rm -rf "$RUNNER_TEMP/p2-annotated-$ext"
+            done
+            python3 -c 'import json; a=json.load(open("results/cbh.json")); b=json.load(open("results/2cbh.json")); assert a["normalized_tree_sha256"]==b["normalized_tree_sha256"], (a,b)'
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: p2-${{ env.TASK }}
+          path: results/
+          retention-days: 14

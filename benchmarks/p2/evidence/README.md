@@ -132,3 +132,15 @@ on identical sealed storage. New CI still required.
   includes complete physical evidence and explicitly partial metadata
   evidence. Scale rerun supports metadata-only mode to avoid repeating
   the already validated 3.41M physical screen.
+
+## Fixed-index storage isolation and portable reader
+
+- Run 47205831947 fixed-index-storage passed; see fixed-index/.
+  Identical P3 Hybrid indexes, independent full/timed oracle digests.
+  Native P1 indexed smoke passed; see p1-indexed-smoke/.
+  Rich-tier job still executing at capture.
+- Run 47205832146 passed Linux publication and Windows read-only fixture
+  verification. Windows writes explicitly unsupported.
+- repeated-smoke/result.json is a local debug 256x4 correctness probe,
+  not a performance ranking. Native annotated/10M stress/CBVault direct
+  retrieval examples added, their hosted qualification is pending.

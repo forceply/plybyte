@@ -74,3 +74,42 @@ Vortex metadata prototype as compact cold/reference option pending native
 Rust integration and end-to-end measured gains. Packed reader is still
 useful as a correctness and portable exchange control. Do not choose a
 production format or migrate BlindBase without owner and P0 approval.
+
+## Fixed-index composition and native indexed follow-up
+
+Run 47205831947 fixed-index-storage passed all full/timed oracle digests
+on canonical smoke, five paired runs with 30 samples per case. Both arms
+used the same P3 Hybrid (40e6d2a), P1 6dd1d03 PBX2 native read-only storage.
+SQLite/LMDB common position page+count 167.86/45.42 us (3.70x paired
+median speedup), sampled position 10.78/5.80 us (1.87x), filtered
+aggregate 1.114/1.112 ms (~1x), cached aggregate 0.167/0.165 us (~1x).
+p95 common 195.65/70.82 us and sampled 11.25/6.56 us. Index payload
+estimates identical; storage bytes 8,921,088/9,433,088. These comparisons
+isolate storage, not index selection. Aggregate speedup is not attributable
+to LMDB. The index remains memory-resident here.
+
+Native indexed smoke in the same workflow: SQLite+idx/LMDB+idx exact
+player 25.26/6.73 us, complex filter 4.78/1.48 ms, process-cold open +
+first header + handle close 240.62/67.12 us. These engine startup samples
+exclude process launch and OS cache clearing; process wall time is also
+retained. Indexed SQLite/LMDB bytes 15,699,968/33,087,488 (2.11x), so
+the current all-secondary-key LMDB configuration fails the 1.25x
+footprint gate. Unindexed LMDB remains a finalist; avoid duplicating
+P3 metadata without measuring a narrower index or standalone columnar
+sidecar. Do not combine individual best results into an unmeasured
+end-to-end weighted gate. Native indexed rich and scale metadata still
+running at capture.
+
+Windows portable reader workflow 47205832146 passed: the Unix-published
+fixture has identical canonical digest under all three read strategies,
+and unsupported mutating APIs reject before creating/modifying a root.
+No Windows durable publication claim. The native annotation-aware path
+now consumes P0 11c6ec1's shared CBVault PGN-expressible projection;
+all-ply/count and full stored logical digests are checked independently
+of mainline-only results. Real smoke/rich native qualification pending.
+A new repeated 10M capacity test replays a verified canonical 100k
+source 100 times with fresh IDs, bounded streaming and full digests;
+the local 256x4 debug smoke passed. This is not 10M distinct games.
+Direct CBVault retrieval screen compares the same owned player/event/site
+names, Board96 and moves2 using upstream GameBuf vs packed logical game;
+not a full application or indexed query benchmark. Pending CI evidence.

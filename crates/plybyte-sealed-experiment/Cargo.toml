@@ -13,9 +13,10 @@ sha2 = "0.10"
 gigachess = "=0.3.0"
 fs4 = "=1.1.0"
 plybyte = { path = "../plybyte", features = ["cbvault"], optional = true }
+cbvault = { version = "=0.3.0", optional = true }
 
 [features]
-native-corpus = ["dep:plybyte"]
+native-corpus = ["dep:plybyte", "dep:cbvault"]
 
 [[example]]
 name = "native_seal"
@@ -24,3 +25,11 @@ required-features = ["native-corpus"]
 
 [dev-dependencies]
 plybyte-conformance = { path = "../plybyte-conformance" }
+
+[[example]]
+name = "native_annotated_seal"
+required-features = ["native-corpus"]
+
+[[example]]
+name = "cbvault_read_screen"
+required-features = ["native-corpus"]
