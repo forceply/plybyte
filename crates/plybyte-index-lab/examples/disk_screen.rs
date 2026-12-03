@@ -207,7 +207,18 @@ fn verify(
         let counted = Counting::new(src);
         assert_eq!(idx.aggregate(&counted, q, &c)?, stats);
         let aggregate_reads = [counted.bodies.get(), counted.headers.get()];
-        metrics.push(serde_json::json!({"count":rows.len(),"query":q,"candidates":candidates,"first_no_count_ns":samples(&no_count,||idx.page(src,q,&no_count_req,&c))?,"no_count_reads":no_count_reads,"count_reads":count_reads,"aggregate_reads":aggregate_reads,"page_ns":samples(&p,||idx.page(src,q,&req,&c))?,"aggregate_ns":samples(&stats,||idx.aggregate(src,q,&c))?,"deep_ns":deep}));
+        let full_ns = if matches!(
+            &q.position,
+            Some(PositionQuery {
+                position: Position::Exact(_),
+                ..
+            })
+        ) {
+            Some(samples(rows, || idx.query(src, q, &c))?)
+        } else {
+            None
+        };
+        metrics.push(serde_json::json!({"count":rows.len(),"query":q,"full_ns":full_ns,"candidates":candidates,"first_no_count_ns":samples(&no_count,||idx.page(src,q,&no_count_req,&c))?,"no_count_reads":no_count_reads,"count_reads":count_reads,"aggregate_reads":aggregate_reads,"page_ns":samples(&p,||idx.page(src,q,&req,&c))?,"aggregate_ns":samples(&stats,||idx.aggregate(src,q,&c))?,"deep_ns":deep}));
     }
     let mut stale = src.id;
     stale.generation += 1;
@@ -217,6 +228,71 @@ fn verify(
     ));
     Ok(
         serde_json::json!({"workloads":metrics,"projection_open_ns":projection_open_ns,"verify_seal_ns":verify_seal_ns,"verified_records":seal.records}),
+    )
+}
+#[cfg(target_os = "linux")]
+fn read_bytes() -> Any<u64> {
+    let io = fs::read_to_string("/proc/self/io")?;
+    Ok(io
+        .lines()
+        .find_map(|l| l.strip_prefix("read_bytes: "))
+        .ok_or("missing read_bytes")?
+        .parse()?)
+}
+#[cfg(target_os = "linux")]
+fn cold_probe(
+    path: &Path,
+    src: &Mem,
+    queries: &[Query],
+    expected: &[Vec<Row>],
+) -> Any<serde_json::Value> {
+    let c = Cancel::default();
+    let mut metrics = vec![];
+    let req = PageRequest {
+        limit: 25,
+        after: None,
+        exact_total: true,
+    };
+    for i in [0usize, 1, 3] {
+        let q = &queries[i];
+        let rows = &expected[i];
+        let mut trials = vec![];
+        for _ in 0..5 {
+            // The prior verified reader and every environment handle are closed.
+            // Advise eviction ONLY of this experiment's own sealed data file.
+            let status=std::process::Command::new("python3").args(["-c","import os,sys; f=os.open(sys.argv[1],os.O_RDONLY); os.posix_fadvise(f,0,0,os.POSIX_FADV_DONTNEED); os.close(f)"]).arg(path.join("data.mdb")).status()?;
+            if !status.success() {
+                return Err("file-local eviction advice failed".into());
+            }
+            let before = read_bytes()?;
+            let t = Instant::now();
+            // SAFETY: owned sealed immutable environment, all earlier handles closed.
+            let env = unsafe {
+                EnvOpenOptions::new()
+                    .flags(EnvFlags::READ_ONLY)
+                    .open(path)?
+            };
+            let tx = env.read_txn()?;
+            let table = env.open_database(&tx, None)?.ok_or("missing table")?;
+            let read = Lmdb { table, tx: &tx };
+            let idx = DiskIndex::open(&read, src.id, &c)?;
+            let open_ns = t.elapsed().as_nanos() as u64;
+            let after_open = read_bytes()?;
+            let t = Instant::now();
+            let page = idx.page(src, q, &req, &c)?;
+            let query_ns = t.elapsed().as_nanos() as u64;
+            let after_query = read_bytes()?;
+            assert_eq!(page.rows, rows.iter().take(25).cloned().collect::<Vec<_>>());
+            assert_eq!(page.exact_total, Some(rows.len() as u64));
+            assert_eq!(page.next.is_some(), rows.len() > 25);
+            trials.push(serde_json::json!({"open_ns":open_ns,"query_ns":query_ns,"open_read_bytes":after_open.saturating_sub(before),"query_read_bytes":after_query.saturating_sub(after_open)}));
+            drop(tx);
+            env.prepare_for_closing().wait();
+        }
+        metrics.push(serde_json::json!({"query":q,"matching_games":rows.len(),"trials":trials}));
+    }
+    Ok(
+        serde_json::json!({"method":"Linux POSIX_FADV_DONTNEED on private LMDB data file after closing all handles; previously verified immutable index, no seal scan during trials; game source remains in RAM; advisory only, actual process read_bytes recorded","workloads":metrics}),
     )
 }
 fn run(
@@ -385,6 +461,15 @@ fn run(
             });
         }
     }
+    queries.push(Query {
+        filter: Filter::All,
+        position: Some(PositionQuery {
+            position: Position::Exact(Start::Standard),
+            scope: Scope::Mainline,
+            occurrences: Occurrences::FirstPerGame,
+        }),
+        sort: Sort::Id,
+    });
     let expected = queries
         .iter()
         .map(|q| plybyte_conformance::query(&games, q, &c))
@@ -543,12 +628,20 @@ fn run(
         let metrics = verify(&Lmdb { table, tx: &tx }, &src, &queries, &expected)?;
         drop(tx);
         env.prepare_for_closing().wait();
+        #[cfg(target_os = "linux")]
+        let metrics = if std::env::var_os("P3_COLD_PROBE").is_some() {
+            let mut metrics = metrics;
+            metrics["cold_probe"] = cold_probe(&p, &src, &queries, &expected)?;
+            metrics
+        } else {
+            metrics
+        };
         (stats, build, bytes, open, metrics)
     } else {
         return Err("unknown engine".into());
     };
     Ok(
-        serde_json::json!({"engine":engine,"hybrid":hybrid,"ordered_hot":ordered_hot,"discover_hot":discover_hot,"discovery_ns":discovery_ns,"discovery":plan.as_ref().map(|p|serde_json::json!({"observations":p.observations(),"error_bound":p.error_bound(),"unselected_upper_bound":p.unselected_upper_bound(),"peak_counters":p.peak_counters(),"selected_lower_bounds":p.selected().iter().map(|p|p.lower_bound).collect::<Vec<_>>()})),"streamed_hot_positions":stats.streamed_hot_positions,"streamed_hot_hits":stats.streamed_hot_hits,"peak_hot_buffer_hits":stats.peak_hot_buffer_hits,"sidecar_bytes":stats.sidecar_bytes,"reach_bytes":stats.reach_bytes,"games":src.games.len(),"mainline_plies":mainline_plies,"all_plies":all_plies,"positions":stats.positions,"singletons":stats.singletons,"singleton_pages":stats.singleton_pages,"scratch_raw_bytes":stats.scratch.raw_bytes,"scratch_compressed_blocks":stats.scratch.compressed_blocks,"configured_partitions":stats.scratch.configured_partitions,"buffer_block_bytes":stats.scratch.buffer_block_bytes,"fingerprint_bits":bits,"singleton_page_entries":singleton_page_entries,"blocks":stats.blocks,"logical_kv_bytes":stats.kv_bytes,"scratch_bytes":stats.scratch.scratch_bytes,"max_partition_records":stats.scratch.max_partition_records,"file_bytes":file_bytes,"build_ns":build_ns,"reopen_ns":open_ns,"workloads":metrics["workloads"],"projection_open_ns":metrics["projection_open_ns"],"verify_seal_ns":metrics["verify_seal_ns"],"verified_records":metrics["verified_records"],"notes":"one pinned read txn; warm page, aggregation, deep page; full rows and opening oracle verified; redb logical read-only only; LMDB READ_ONLY data open uses lock file; hybrid persists numeric projection, hot bitmaps/cache; reach persisted; seal verified before timed reads"}),
+        serde_json::json!({"engine":engine,"hybrid":hybrid,"ordered_hot":ordered_hot,"discover_hot":discover_hot,"discovery_ns":discovery_ns,"discovery":plan.as_ref().map(|p|serde_json::json!({"observations":p.observations(),"error_bound":p.error_bound(),"unselected_upper_bound":p.unselected_upper_bound(),"peak_counters":p.peak_counters(),"selected_lower_bounds":p.selected().iter().map(|p|p.lower_bound).collect::<Vec<_>>()})),"streamed_hot_positions":stats.streamed_hot_positions,"streamed_hot_hits":stats.streamed_hot_hits,"peak_hot_buffer_hits":stats.peak_hot_buffer_hits,"sidecar_bytes":stats.sidecar_bytes,"reach_bytes":stats.reach_bytes,"games":src.games.len(),"mainline_plies":mainline_plies,"all_plies":all_plies,"positions":stats.positions,"singletons":stats.singletons,"singleton_pages":stats.singleton_pages,"scratch_raw_bytes":stats.scratch.raw_bytes,"scratch_compressed_blocks":stats.scratch.compressed_blocks,"configured_partitions":stats.scratch.configured_partitions,"buffer_block_bytes":stats.scratch.buffer_block_bytes,"fingerprint_bits":bits,"singleton_page_entries":singleton_page_entries,"blocks":stats.blocks,"logical_kv_bytes":stats.kv_bytes,"scratch_bytes":stats.scratch.scratch_bytes,"max_partition_records":stats.scratch.max_partition_records,"file_bytes":file_bytes,"build_ns":build_ns,"reopen_ns":open_ns,"workloads":metrics["workloads"],"cold_probe":metrics["cold_probe"],"projection_open_ns":metrics["projection_open_ns"],"verify_seal_ns":metrics["verify_seal_ns"],"verified_records":metrics["verified_records"],"notes":"one pinned read txn; warm page, aggregation, deep page; full rows and opening oracle verified; redb logical read-only only; LMDB READ_ONLY data open uses lock file; hybrid persists numeric projection, hot bitmaps/cache; reach persisted; seal verified before timed reads"}),
     )
 }
 fn main() -> Any<()> {

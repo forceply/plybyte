@@ -1,0 +1,34 @@
+name: P3 Tantivy candidate
+on:
+  push:
+    paths:
+      - 'research/tantivy-position/**'
+      - 'crates/plybyte-index-lab/**'
+      - 'crates/plybyte-core/**'
+      - 'crates/plybyte-conformance/**'
+      - '.github/workflows/p3-tantivy.yml'
+  pull_request:
+    paths:
+      - 'research/tantivy-position/**'
+      - 'crates/plybyte-index-lab/**'
+      - 'crates/plybyte-core/**'
+      - 'crates/plybyte-conformance/**'
+      - '.github/workflows/p3-tantivy.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: p3-tantivy-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  conformance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
+      - run: cargo +1.88.0 fmt --manifest-path research/tantivy-position/Cargo.toml --check
+      - run: cargo +1.88.0 clippy --manifest-path research/tantivy-position/Cargo.toml --all-targets --locked -- -D warnings
+      - run: cargo +1.88.0 test --manifest-path research/tantivy-position/Cargo.toml --locked

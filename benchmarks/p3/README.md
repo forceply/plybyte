@@ -315,3 +315,46 @@ Annotated 25k LMDB, 48-bit/768-entry/64-partition manually selected hot construc
 All actual rows, pages (including deep pages), aggregate values and exact counts checked. Broad no-count page reads 26 bodies vs 25000 for the counted page; next page needs 27 bodies including cursor verification. This is a work comparison between different requests, not a speedup against the previous implementation. Missing/rare positions can still require scanning all reachability summaries; sorted partial results need bounded rank scans. Source games are in RAM, so disk-backed game retrieval will affect latency. Test suite includes deterministic external cancellation (separate thread signals on the 100th body read, synchronized via bounded channels), full page verification, stale forged cursor, and numeric pruning. Not a statistical cancellation latency test. Physical file remains 34967552 bytes, scratch 42354529, minimum observed free bytes 6413307904. No raw corpus published. Raw broad-pattern-lmdb-25000.json.
 
 Reproduce with disk_screen lmdb /path/to/owned/scratch --hybrid --ordered-hot --bits=48 --singleton-page=768 on the verified annotated 25k PGN.
+
+## Tantivy candidate screening
+Actual disk-backed Tantivy 0.22.1 standalone workspace, one document per game, multivalued 40-byte full semantic keys, fast u64 GameId. Distinct per-game keys emitted by shared GigaChess walker (all variations), candidate IDs obtained from TermQuery and DocSetCollector, exact full rows reconstructed via the shared candidate replay helper. The independent oracle is used only for verification, not the timed query path. Source game bodies in RAM, 30 warm samples, same annotated 25k corpus. Separate physical reopen and shared semantic fixture tests passed.
+
+25,000 games, 1,730,734 distinct game-position pairs, physical file bytes 47,350,471, build 5,209.73 ms, reopen 0.729339 ms, whole-process peak RSS 515416 KiB (includes corpus and oracle); scratch removed. Minimum observed free bytes 6578769920. Raw tantivy-25000.json.
+
+| Query | Candidates | Matches | Candidate median ms | Verified full rows median ms |
+|---|---:|---:|---:|---:|
+| Standard all occurrences, all variations |25000|25000|2.733199|778.655021|
+| Rare terminal |1|1|0.018896|0.075259|
+| Standard all variations, drawn games |25000|834|2.714733|68.303000|
+| Standard mainline first occurrence |25000|25000|2.732121|125.827595|
+| Absent position |0|0|0.014645|0.015377|
+
+Candidate retrieval is not equivalent to exact occurrence results. Tantivy has no direct posting occurrence metadata or opening cache in this experiment. Candidate collection materializes all document matches, no bounded first/deep page, metadata pushdown, partial search, or crash-qualified cross-store publication. Native collector is not mid-search cancellable; extraction/replay is. Not a fully optimized search-engine implementation or a controlled paired ranking. Reproduction commands in research/tantivy-position/README.md. Main workspace dependency graph unchanged.
+
+### Matched full-result LMDB screen and file-local cold-read probe
+The same five complete query objects in tantivy-25000.json match exactly (including rare terminal Board96, scope, occurrences, filter and sort) in exact-full-cold-lmdb-25000.json. Each independently verified against oracle, 30 warm samples, same annotated 25k corpus and in-memory game source. LMDB P3IDX004 hybrid, 48-bit fingerprints, 768-entry singleton pages, 64 partitions, manually selected hot positions. Physical file 34967552 bytes, construction 4774.44 ms. Not controlled randomized paired runs: separate processes, time and host load, different index capabilities.
+
+| Query | Tantivy complete median ms | LMDB complete median ms |
+|---|---:|---:|
+| Standard all occurrences/all variations |778.655021|29.936474|
+| Rare terminal |0.075259|0.068364|
+| Standard draw filter |68.303000|3.798131|
+| Standard mainline first occurrence |125.827595|28.941567|
+| Absent position |0.015377|0.020896|
+
+Tantivy file size is 47350471 bytes; LMDB's 34967552-byte file includes persistent occurrence references, numeric metadata, reachability and hot aggregates. This is a comparison of these two actual layouts, not an upper bound on Tantivy performance. A Tantivy per-occurrence document model or more advanced collector might change results. No engine selection from this isolated screen alone.
+
+Optional Linux P3_COLD_PROBE=1 exercises the previously seal-verified immutable LMDB data file. After dropping every environment/read handle, advise POSIX_FADV_DONTNEED on the owned data.mdb only (via Python3), reopen a read-only environment and projection, then obtain the first 25 rows with exact total. Record /proc/self/io read_bytes deltas across open and query separately, outside timing. No global cache dropping, no other server file affected. Five trials each; actual process storage reads observed on every trial. Advisory eviction is not a proof of completely cold hardware cache. Game source remains in RAM. Seal verification intentionally excluded from reopen (already verified same immutable file); opening the numeric projection remains included.
+
+| Query | Open median ms | First page median ms | Read bytes open (each) | Read bytes query (each) | Warm page median ms |
+|---|---:|---:|---:|---:|---:|
+| Common |16.147137|3.645284|966656|483328|0.033881|
+| Rare |16.204976|3.947802|966656|524288|0.069063|
+| Absent |16.113574|4.895959|966656|655360|0.021653|
+
+All cold-probe pages verified against independent oracle. Reproduce:
+```sh
+cargo build -p plybyte-index-lab --example disk_screen --features persistent --release --locked
+zstd -dc /path/to/realistic-25000.pgn.zst | P3_COLD_PROBE=1 target/release/examples/disk_screen lmdb /path/to/owned/scratch --hybrid --ordered-hot --bits=48 --singleton-page=768
+```
+Full-result timing has been added to the ordinary exact-position screen; historical JSON remains unchanged. No final multi-engine cold ranking; fully disk-backed game retrieval and end-to-end paired scale still open.

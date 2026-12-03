@@ -1174,3 +1174,66 @@ fn filter(h: &Header, f: &Filter) -> bool {
         Filter::Not(f) => !filter(h, f),
     }
 }
+
+/// Experimental candidate-index bridge: full semantic keys, using the shared GigaChess traversal.
+pub fn visit_position_keys(
+    g: &Game,
+    scope: Scope,
+    cancel: &Cancel,
+    mut visit: impl FnMut([u8; 40]) -> Result<()>,
+) -> Result<()> {
+    walk(g, scope, cancel, |k, _| visit(k.0))
+}
+/// Verify candidate games with exact replay. Candidate generation must be complete.
+/// This helper provides canonical scope, occurrence, filter and ordering semantics,
+/// independent of physical candidate-index technology.
+pub fn replay_exact_candidates(
+    source: &impl Source,
+    q: &Query,
+    ids: impl IntoIterator<Item = GameId>,
+    cancel: &Cancel,
+) -> Result<Vec<Row>> {
+    let Some(PositionQuery {
+        position: Position::Exact(start),
+        scope,
+        occurrences,
+    }) = &q.position
+    else {
+        return Err(Error::Unsupported("exact candidates only"));
+    };
+    let key = Key::of(&start.board()?);
+    let mut rows = Vec::new();
+    let mut unique = BTreeSet::new();
+    for id in ids {
+        cancel.check()?;
+        unique.insert(id);
+    }
+    for id in unique {
+        cancel.check()?;
+        let header = source.header(id)?;
+        if header.id != id {
+            return Err(Error::Corrupt("candidate header identity".into()));
+        }
+        if !filter(&header, &q.filter) {
+            continue;
+        }
+        let g = source.game(id, cancel)?;
+        if g.header.id != id {
+            return Err(Error::Corrupt("candidate game identity".into()));
+        }
+        let mut hits = Vec::new();
+        walk_until(&g, *scope, cancel, |k, h| {
+            if k == key {
+                hits.push(h);
+                return Ok(*occurrences == Occurrences::All);
+            }
+            Ok(true)
+        })?;
+        if !hits.is_empty() {
+            rows.push(Row { header, hits });
+        }
+    }
+    sort_rows(&mut rows, q.sort);
+    cancel.check()?;
+    Ok(rows)
+}

@@ -1,0 +1,16 @@
+[workspace]
+[package]
+name = "plybyte-tantivy-position-screen"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+publish = false
+license = "MIT"
+
+[dependencies]
+tantivy = { version = "=0.22.1", default-features = false, features = ["mmap", "lz4-compression"] }
+plybyte-core = { path = "../../crates/plybyte-core" }
+plybyte-index-lab = { path = "../../crates/plybyte-index-lab", features = ["experiments"] }
+plybyte-conformance = { path = "../../crates/plybyte-conformance" }
+gigachess = "=0.3.0"
+serde_json = "1"

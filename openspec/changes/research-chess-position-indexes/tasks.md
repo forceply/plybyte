@@ -14,7 +14,8 @@
 - [x] Exercise abort and actual pre-commit process termination on both engines.
 - [x] Implement full-record integrity seal and verified open.
 - [x] Test LMDB map capacity failure and preservation of old sealed data.
-- [ ] Qualify OS disk-full, power loss, atomic publication and Tantivy comparison.
+- [x] Implement and screen disk-backed Tantivy exact candidate search against independent oracle on annotated 25k.
+- [ ] Qualify OS disk-full, power loss and atomic cross-store publication.
 - [x] Bounded ID-sorted exact first-page/deep pagination.
 - [x] Implement material/pawn pattern API and conservative reachability pruning with exact replay.
 - [x] Screen integrated hybrid and capped scratch partition construction.
@@ -32,5 +33,7 @@
 - [x] Screen in-memory update, concurrent read throughput and mid-flight cancellation.
 - [x] Screen per-mode whole-process peak RSS on shared real 25k mainlines.
 - [x] Verify persistent mid-flight cancellation from an independent thread.
-- [ ] Measure cold I/O, paired scaling, cancellation latency distribution, build/update disk and isolated index memory.
+- [x] Compare identical exact full-result workloads with Tantivy and direct LMDB hybrid on annotated 25k.
+- [x] Screen file-local cache eviction and actual LMDB first-query I/O on annotated 25k.
+- [ ] Qualify multi-engine cold I/O, paired scaling, cancellation latency distribution, build/update disk and isolated index memory.
 - [ ] Select physical format only after paired evidence and approval.
