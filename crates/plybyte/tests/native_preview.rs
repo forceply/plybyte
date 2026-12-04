@@ -264,3 +264,148 @@ fn partial_import_reports_durable_prefix() {
     assert_eq!(db.read(&c, |s| s.count()).unwrap(), 2);
     db.close();
 }
+
+#[test]
+fn staged_index_generation_preserves_source_and_rejects_staleness() {
+    let root = scratch();
+    let source =
+        NativeDatabase::create(&root.0.join("source"), IndexOptions::COMPACT, opts()).unwrap();
+    let c = Cancel::default();
+    source.import_pgn(Input::new(PGN), 1, &c).unwrap();
+    let old = source.snapshot_id().unwrap();
+    let baseline = observations(&source);
+    let candidate = root.0.join("candidate");
+    let next = source
+        .prepare_indexed_copy(old, &candidate, IndexOptions::REFERENCE, opts(), &c)
+        .unwrap();
+    assert_eq!(source.snapshot_id().unwrap(), old);
+    assert_eq!(
+        source.read(&c, |s| Ok(s.indexes())).unwrap(),
+        IndexOptions::COMPACT
+    );
+    let copy = NativeDatabase::open_read_only(&candidate, opts()).unwrap();
+    assert_eq!(copy.snapshot_id().unwrap(), next);
+    assert_eq!(
+        copy.read(&c, |s| Ok(s.indexes())).unwrap(),
+        IndexOptions::REFERENCE
+    );
+    assert_eq!(observations(&copy), baseline);
+    copy.close();
+    source.set_indexes(old, IndexOptions::PERSONAL, &c).unwrap();
+    let rejected = root.0.join("stale");
+    assert_eq!(
+        source.prepare_indexed_copy(old, &rejected, IndexOptions::REFERENCE, opts(), &c),
+        Err(Error::Conflict)
+    );
+    assert!(!rejected.exists());
+    source.close();
+}
+
+#[test]
+fn mixed_reads_imports_edits_and_cancellation() {
+    use std::{
+        sync::{
+            atomic::{AtomicBool, AtomicUsize, Ordering},
+            Barrier,
+        },
+        time::{Duration, Instant},
+    };
+    let root = scratch();
+    let db = NativeDatabase::create(&root.0.join("mixed"), IndexOptions::PERSONAL, opts()).unwrap();
+    let c = Cancel::default();
+    db.import_pgn(Input::new(PGN), 1, &c).unwrap();
+    let template = db.read(&c, |s| s.record(GameId(1))).unwrap();
+    let start = Barrier::new(5);
+    let done = AtomicBool::new(false);
+    let completed = AtomicUsize::new(0);
+    let deadline = Instant::now() + Duration::from_secs(45);
+    std::thread::scope(|scope| {
+        let mut readers = vec![];
+        for _ in 0..4 {
+            readers.push(scope.spawn(|| {
+                start.wait();
+                while !done.load(Ordering::Acquire) {
+                    assert!(Instant::now() < deadline, "reader deadline");
+                    match db.read(&c, |s| {
+                        let n = s.count()?;
+                        let first = s.page(&query(), &req())?;
+                        assert_eq!(first.exact_total, Some(n));
+                        let record = s.record(GameId(1))?;
+                        assert_eq!(record.game.header.id, GameId(1));
+                        std::thread::yield_now();
+                        assert_eq!(s.count()?, n);
+                        Ok(())
+                    }) {
+                        Ok(()) => {
+                            completed.fetch_add(1, Ordering::Relaxed);
+                        }
+                        Err(Error::Busy) => std::thread::yield_now(),
+                        Err(e) => panic!("reader error {e}"),
+                    }
+                }
+            }));
+        }
+        start.wait();
+        // Read operations remain short. One writer imports bounded batches
+        // and edits while reader threads pin independent snapshots.
+        let mut sid = db.snapshot_id().unwrap();
+        let write_result = (|| -> Result<()> {
+            for i in 0..96 {
+                let mut r = template.clone();
+                r.game.line.moves[0]
+                    .annotation
+                    .after
+                    .push(format!("revision {i}"));
+                let changes = if i < 32 {
+                    (0..4)
+                        .map(|_| Mutation::InsertRecord(r.clone()))
+                        .collect::<Vec<_>>()
+                } else if i < 64 {
+                    vec![Mutation::ReplaceRecord(r)]
+                } else {
+                    vec![Mutation::Delete(GameId(3 + (i - 64) as u64))]
+                };
+                loop {
+                    assert!(Instant::now() < deadline, "writer deadline");
+                    match db.commit(sid, changes.clone(), &c) {
+                        Ok((next, _)) => {
+                            sid = next;
+                            break;
+                        }
+                        Err(Error::Busy) => std::thread::sleep(Duration::from_millis(1)),
+                        Err(e) => return Err(e),
+                    }
+                }
+            }
+            Ok(())
+        })();
+        done.store(true, Ordering::Release);
+        for r in readers {
+            r.join().unwrap();
+        }
+        write_result.unwrap();
+    });
+    assert!(completed.load(Ordering::Relaxed) >= 4);
+    assert_eq!(db.read(&c, |s| s.verify()).unwrap(), 98);
+    let local_cancel = Cancel::default();
+    assert_eq!(
+        db.read(&local_cancel, |s| {
+            local_cancel.cancel();
+            s.page(&query(), &req())
+        }),
+        Err(Error::Cancelled)
+    );
+    let sid = db.snapshot_id().unwrap();
+    db.read(&c, |_| {
+        assert_eq!(
+            db.set_indexes(sid, IndexOptions::REFERENCE, &c),
+            Err(Error::Busy)
+        );
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(db.snapshot_id().unwrap(), sid);
+    db.set_indexes(sid, IndexOptions::REFERENCE, &c).unwrap();
+    assert_eq!(db.read(&c, |s| s.verify()).unwrap(), 98);
+    db.close();
+}

@@ -18,6 +18,7 @@ fn help() {
     delete DB ID\n\
     indexes DB [compact|personal|reference|metadata,exact,advanced|none]\n\
     rebuild-indexes DB\n\
+    prepare-indexed-copy DB DESTINATION PRESET\n\
     reclaim-names DB\n\
     verify DB\n\
     compact DB DESTINATION\n\
@@ -113,7 +114,15 @@ fn run() -> R<()> {
     let p = path(1)?;
     let db = if matches!(
         cmd,
-        "get" | "search" | "fragment" | "opening" | "stats" | "verify" | "export" | "compact"
+        "get"
+            | "search"
+            | "fragment"
+            | "opening"
+            | "stats"
+            | "verify"
+            | "export"
+            | "compact"
+            | "prepare-indexed-copy"
     ) || cmd == "indexes" && a.len() == 2
     {
         NativeDatabase::open_read_only(&p, options)?
@@ -215,6 +224,13 @@ fn run() -> R<()> {
             }
             print(&db.read(&c, |s| Ok(index_json(s.indexes())))?)?;
         }
+        "prepare-indexed-copy" => print(&db.prepare_indexed_copy(
+            db.snapshot_id()?,
+            &path(2)?,
+            indexes(arg(3)?)?,
+            options,
+            &c,
+        )?)?,
         "rebuild-indexes" => print(&db.rebuild_indexes(db.snapshot_id()?, &c)?)?,
         "reclaim-names" => {
             let (sid, r) = db.reclaim_dictionary(db.snapshot_id()?, &c)?;

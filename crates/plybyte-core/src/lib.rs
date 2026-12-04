@@ -26,6 +26,8 @@ pub enum Error {
     Unsupported(&'static str),
     ReadOnly,
     Conflict,
+    /// Retryable resource admission refusal; no transaction was started.
+    Busy,
     Cancelled,
     NotFound,
     StaleCursor,

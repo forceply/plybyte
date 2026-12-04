@@ -152,6 +152,49 @@ impl NativeDatabase {
     pub fn compact_copy(&self, path: &Path) -> plybyte_core::Result<u64> {
         self.inner.compact_copy(path)
     }
+    /// Prepare and verify a separate native generation with new index coverage.
+    /// Source transactions are unaffected. The destination must be a new path.
+    /// On error after copying, a disposable unpromoted image can remain.
+    /// Native compaction itself is noninterruptible; cancellation is checked
+    /// before and after it and during index construction and verification.
+    /// A caller must still compare the live source generation under its
+    /// publication lock before adopting this candidate. Never replace a mapped file.
+    pub fn prepare_indexed_copy(
+        &self,
+        expected: SnapshotId,
+        destination: &Path,
+        indexes: IndexOptions,
+        options: NativeOptions,
+        c: &Cancel,
+    ) -> plybyte_core::Result<SnapshotId> {
+        c.check()?;
+        if self.snapshot_id()? != expected {
+            return Err(Error::Conflict);
+        }
+        self.compact_copy(destination)?;
+        c.check()?;
+        let candidate = Self::open(destination, options)?;
+        let result = (|| {
+            if candidate.snapshot_id()? != expected {
+                return Err(Error::Conflict);
+            }
+            let sid = candidate.set_indexes(expected, indexes, c)?;
+            candidate.read(c, |s| {
+                if s.id() != sid || s.indexes() != indexes {
+                    return Err(Error::Corrupt("candidate coverage".into()));
+                }
+                s.verify()?;
+                Ok(())
+            })?;
+            // Avoid reporting a known stale candidate as ready.
+            if self.snapshot_id()? != expected {
+                return Err(Error::Conflict);
+            }
+            Ok(sid)
+        })();
+        candidate.close();
+        result
+    }
     pub fn allocated_bytes(&self) -> u64 {
         self.inner.physical_bytes()
     }

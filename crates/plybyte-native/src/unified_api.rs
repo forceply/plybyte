@@ -3,7 +3,7 @@
 //! No mapped bytes, cursor or transaction can leave the scoped reader.
 use crate::{
     encode,
-    runtime_guard::{Gate, Limits},
+    runtime_guard::{AdmissionError, Gate, Limits},
 };
 use heed::{
     types::Bytes, CompactionOption, Database as Kv, Env, EnvFlags, EnvOpenOptions, RoTxn, RwTxn,
@@ -265,6 +265,16 @@ impl SummaryMode {
             }
             _ => return Err(bad("summary mode disabled")),
         })
+    }
+}
+fn admission(e: AdmissionError) -> Error {
+    match e {
+        AdmissionError::Busy
+        | AdmissionError::ReaderLimit
+        | AdmissionError::WriterQueueFull
+        | AdmissionError::GrowthPressure => Error::Busy,
+        AdmissionError::Cancelled => Error::Cancelled,
+        AdmissionError::InvalidLimits => Error::Invalid("native resource limits".into()),
     }
 }
 fn io(e: impl std::fmt::Display) -> Error {
@@ -1768,6 +1778,7 @@ impl Pinned<'_> {
         Ok(n)
     }
 }
+#[derive(Clone)]
 pub enum Mutation {
     Insert(Game),
     Replace(Game),
@@ -1931,7 +1942,7 @@ impl UnifiedLab {
             max_read_age,
             max_retained_growth: 64 * 1024 * 1024,
         })
-        .map_err(|e| io(format!("{e:?}")))?;
+        .map_err(admission)?;
         // Exclusive generation file ownership by application; no truncation while mapped.
         let env = unsafe {
             EnvOpenOptions::new()
@@ -2079,7 +2090,7 @@ impl UnifiedLab {
                 self.allocated(),
                 Instant::now(),
             )
-            .map_err(|e| io(format!("{e:?}")))?;
+            .map_err(admission)?;
         let t = self.env.read_txn().map_err(io)?;
         let (sid, _, _, _) = self.tables.state(&t)?;
         lease.snapshot = sid;
@@ -2124,7 +2135,7 @@ impl UnifiedLab {
         if changes.is_empty() || changes.len() > MAX_BATCH {
             return Err(Error::Invalid("batch size".into()));
         }
-        let ticket = self.gate.enqueue().map_err(|e| io(format!("{e:?}")))?;
+        let ticket = self.gate.enqueue().map_err(admission)?;
         // Admission estimate, not a hard native page bound. LMDB enforces map size.
         // Large imports cannot retain old snapshots through this gate.
         let reserve = (changes.len() as u64)
@@ -2132,7 +2143,7 @@ impl UnifiedLab {
             .min(self.map_bytes as u64);
         ticket
             .try_start(self.allocated(), reserve, Instant::now())
-            .map_err(|e| io(format!("{e:?}")))?;
+            .map_err(admission)?;
         let mut t = self.env.write_txn().map_err(io)?;
         let (mut sid, mut next, mut digest, mut index_digest) = self.tables.state(&t)?;
         if sid != expected {
@@ -2382,7 +2393,7 @@ impl UnifiedLab {
             return Err(Error::ReadOnly);
         }
         c.check()?;
-        let _exclusive = self.gate.resize().map_err(|e| io(format!("{e:?}")))?;
+        let _exclusive = self.gate.resize().map_err(admission)?;
         let mut t = self.env.write_txn().map_err(io)?;
         let (mut sid, next, digest, mut index_digest) = self.tables.state(&t)?;
         if sid != expected {
@@ -2520,7 +2531,7 @@ impl UnifiedLab {
             return Err(Error::ReadOnly);
         }
         c.check()?;
-        let _exclusive = self.gate.resize().map_err(|e| io(format!("{e:?}")))?;
+        let _exclusive = self.gate.resize().map_err(admission)?;
         let mut t = self.env.write_txn().map_err(io)?;
         let (mut sid, next, digest, mut index_digest) = self.tables.state(&t)?;
         let (coverage, _) = self.tables.coverage(&t)?;
