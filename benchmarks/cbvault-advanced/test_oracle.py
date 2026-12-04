@@ -2,6 +2,7 @@ import io, unittest
 import chess.pgn
 from compare import CASES,compile_case,matches,id_sha
 from pair import validate_candidate
+from three_arm import verify_mapping
 
 def game(text):
     g=chess.pgn.read_game(io.StringIO(text))
@@ -69,6 +70,10 @@ class IndependentOracle(unittest.TestCase):
             with self.assertRaises(ValueError):compile_case(q)
         for q in CASES:compile_case(q)
         self.assertNotEqual(id_sha([1,3]),id_sha([1,4]))
+    def test_dense_mapping_validator(self):
+        self.assertEqual(verify_mapping(io.StringIO("1,1\n2,2\n"),2),2)
+        for source,n in (("",1),("1,1\n",2),("1,1\n2,3\n",2),("1,1\n1,1\n",2),("1,1\n2,2\n",1)):
+            with self.assertRaises(ValueError):verify_mapping(io.StringIO(source),n)
     def test_candidate_gate_rejects_equal_count_wrong_ids_and_stale_generation(self):
         ident={"source_archive_sha256":"a"*64,"mapping_sha256":"b"*64,"source_revision":"c"*40,"native_version":"1.0.3","snapshot":{"generation":1}}
         req={"query":{"id":"strict-last-1"},"workers":1}

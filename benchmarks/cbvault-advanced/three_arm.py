@@ -4,6 +4,13 @@ Cold is file-local best-effort eviction (not a machine-wide cache flush).
 """
 import argparse,json,os,pathlib,resource,statistics,subprocess,time
 from compare import CASES,ROOT,PIN,sha_file,id_sha,native
+def verify_mapping(lines,expected):
+    count=0
+    for count,line in enumerate(lines,1):
+        if line.strip()!=f"{count},{count}":
+            raise ValueError(f"non-dense mapping at {count}")
+    if count!=expected:raise ValueError(f"mapping count {count} != {expected}")
+    return count
 def main():
     p=argparse.ArgumentParser()
     for k in ("baseline-cli","baseline-report","candidate","native","canonical","mapping","scratch","out"):
@@ -16,7 +23,7 @@ def main():
         f=a.native/name
         assert f.stat().st_size==v["bytes"] and sha_file(f)==v["sha256"]
     with a.mapping.open() as f:
-        assert all(line.strip()==f"{i},{i}" for i,line in enumerate(f,1)) and i==m["games"]
+        verify_mapping(f,m["games"])
     builds={}
     for arm in ("direct","summary"):
         dest=a.scratch/(arm+".db")
