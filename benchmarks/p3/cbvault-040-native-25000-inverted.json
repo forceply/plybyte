@@ -1,0 +1,1579 @@
+{
+  "build_ns": 4753444401,
+  "file_bytes": 67907584,
+  "games": 25000,
+  "limitations": "same compiled predicate used by replay and index-assisted plans; independent authored edge regressions separate; in-memory game source; warm redb, separate plan runs",
+  "positions": 1518890,
+  "postings_build_ns": 235442138,
+  "postings_payload_bytes": 3824104,
+  "workloads": [
+    {
+      "case": "bh7-horizontal",
+      "count": 957,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "2530d92c93fa3a88266af3e496ca2b2ba43665533987e8d8ac5e1fd97b1ee4d1",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 1456802,
+          "ns": [
+            553582465
+          ],
+          "positions": 1481802,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 1038,
+          "headers": 0,
+          "moves": 42984,
+          "ns": [
+            25892987
+          ],
+          "positions": 44022,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 1038,
+          "headers": 0,
+          "moves": 42984,
+          "ns": [
+            26291035
+          ],
+          "positions": 44022,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 9,
+          "sampled_summaries": 128,
+          "summaries": 25000
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 1038,
+          "headers": 0,
+          "moves": 42984,
+          "ns": [
+            20876680
+          ],
+          "positions": 44022,
+          "records": 1038,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "bh7-vertical",
+      "count": 894,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "ecf6316c346ad78f486f330207c3b5a1c36636e07a6137e7c0da07f1a1e40ecf",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 1457908,
+          "ns": [
+            568704087
+          ],
+          "positions": 1482908,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 981,
+          "headers": 0,
+          "moves": 42063,
+          "ns": [
+            25379429
+          ],
+          "positions": 43044,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 981,
+          "headers": 0,
+          "moves": 42063,
+          "ns": [
+            26658413
+          ],
+          "positions": 43044,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 9,
+          "sampled_summaries": 128,
+          "summaries": 25000
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 981,
+          "headers": 0,
+          "moves": 42063,
+          "ns": [
+            19231097
+          ],
+          "positions": 43044,
+          "records": 981,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "bc4-or-nf5",
+      "count": 99,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "587cc5c177fb34f69a8ff712d649307c297c39bbc4c57cbd36bc746828adcd84",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 1477629,
+          "ns": [
+            543614586
+          ],
+          "positions": 1502629,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 718,
+          "headers": 0,
+          "moves": 46013,
+          "ns": [
+            24393414
+          ],
+          "positions": 46731,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 718,
+          "headers": 0,
+          "moves": 46013,
+          "ns": [
+            24406650
+          ],
+          "positions": 46731,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 4,
+          "sampled_summaries": 128,
+          "summaries": 25000
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 718,
+          "headers": 0,
+          "moves": 46013,
+          "ns": [
+            17499429
+          ],
+          "positions": 46731,
+          "records": 718,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "pe2-last1",
+      "count": 25000,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "c11f54599f7a80b9a7f4ce1769738c65892583406d71349050a0ed92a88a9d37",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 0,
+          "ns": [
+            89562483
+          ],
+          "positions": 25000,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 0,
+          "ns": [
+            92651809
+          ],
+          "positions": 25000,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 0,
+          "ns": [
+            91776676
+          ],
+          "positions": 25000,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 128,
+          "sampled_summaries": 128,
+          "summaries": 0
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 0,
+          "ns": [
+            86279707
+          ],
+          "positions": 25000,
+          "records": 25000,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "opening-last1",
+      "count": 0,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 49644,
+          "ns": [
+            101853867
+          ],
+          "positions": 74644,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 11275,
+          "headers": 0,
+          "moves": 22549,
+          "ns": [
+            58772581
+          ],
+          "positions": 33824,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 11275,
+          "headers": 0,
+          "moves": 22549,
+          "ns": [
+            56077642
+          ],
+          "positions": 33824,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 59,
+          "sampled_summaries": 128,
+          "summaries": 25000
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 11275,
+          "headers": 0,
+          "moves": 22549,
+          "ns": [
+            48266541
+          ],
+          "positions": 33824,
+          "records": 11275,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "opening-last2",
+      "count": 2965,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "072e3e20cd13714c983591805150c00f71fb453cffe6327d69869d0e7bfd8039",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 96122,
+          "ns": [
+            112414569
+          ],
+          "positions": 121122,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 11275,
+          "headers": 0,
+          "moves": 42206,
+          "ns": [
+            60837824
+          ],
+          "positions": 53481,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 11275,
+          "headers": 0,
+          "moves": 42206,
+          "ns": [
+            60838571
+          ],
+          "positions": 53481,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 59,
+          "sampled_summaries": 128,
+          "summaries": 25000
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 11275,
+          "headers": 0,
+          "moves": 42206,
+          "ns": [
+            52613937
+          ],
+          "positions": 53481,
+          "records": 11275,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "kg1-last5",
+      "count": 1874,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "ced71d9ceb8bffee09283b1d56fbf6108de66dd5c95907f4a439d90498684b1d",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 243306,
+          "ns": [
+            156511371
+          ],
+          "positions": 268306,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 17395,
+          "headers": 0,
+          "moves": 170682,
+          "ns": [
+            118734332
+          ],
+          "positions": 188077,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 17395,
+          "headers": 0,
+          "moves": 170682,
+          "ns": [
+            118813837
+          ],
+          "positions": 188077,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 92,
+          "sampled_summaries": 128,
+          "summaries": 25000
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 17395,
+          "headers": 0,
+          "moves": 170682,
+          "ns": [
+            109192416
+          ],
+          "positions": 188077,
+          "records": 17395,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "kg1-last10",
+      "count": 11518,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "ed6d72c17563c4ba8f261a79e665bee30fb3d8b168067ed4c9d9005fe80eb5eb",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 418922,
+          "ns": [
+            222642434
+          ],
+          "positions": 443922,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 17395,
+          "headers": 0,
+          "moves": 277662,
+          "ns": [
+            162841162
+          ],
+          "positions": 295057,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 17395,
+          "headers": 0,
+          "moves": 277662,
+          "ns": [
+            163097865
+          ],
+          "positions": 295057,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 92,
+          "sampled_summaries": 128,
+          "summaries": 25000
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 17395,
+          "headers": 0,
+          "moves": 277662,
+          "ns": [
+            152052898
+          ],
+          "positions": 295057,
+          "records": 17395,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "black-kg8-last10",
+      "count": 10156,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "d985bde7d4620e744a7b5fe3c9a577540c19f6116c9c83c08d58c8ed4363b36e",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 437308,
+          "ns": [
+            237176769
+          ],
+          "positions": 462308,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 16483,
+          "headers": 0,
+          "moves": 277890,
+          "ns": [
+            178146790
+          ],
+          "positions": 294373,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 16483,
+          "headers": 0,
+          "moves": 277890,
+          "ns": [
+            160466498
+          ],
+          "positions": 294373,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 82,
+          "sampled_summaries": 128,
+          "summaries": 25000
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 16483,
+          "headers": 0,
+          "moves": 277890,
+          "ns": [
+            148914905
+          ],
+          "positions": 294373,
+          "records": 16483,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "kg1-first10-last10",
+      "count": 11174,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "c4cb93ec4210528b357b601986ef675f6c8c598c6f786e7640657d4d4492ab17",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 477624,
+          "ns": [
+            235872024
+          ],
+          "positions": 36734,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 17395,
+          "headers": 0,
+          "moves": 336364,
+          "ns": [
+            181425304
+          ],
+          "positions": 23447,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 17395,
+          "headers": 0,
+          "moves": 336364,
+          "ns": [
+            175582454
+          ],
+          "positions": 23447,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 92,
+          "sampled_summaries": 128,
+          "summaries": 25000
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 17395,
+          "headers": 0,
+          "moves": 336364,
+          "ns": [
+            164297865
+          ],
+          "positions": 23447,
+          "records": 17395,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "kg1-first10-last40",
+      "count": 17025,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "85b36333e01e55058d4ecd40c7af5d4e54300b52092ee1dd5c9da34ab4e2230d",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 786522,
+          "ns": [
+            338506322
+          ],
+          "positions": 345632,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 17395,
+          "headers": 0,
+          "moves": 396704,
+          "ns": [
+            196679759
+          ],
+          "positions": 83787,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 17395,
+          "headers": 0,
+          "moves": 396704,
+          "ns": [
+            196741620
+          ],
+          "positions": 83787,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 92,
+          "sampled_summaries": 128,
+          "summaries": 25000
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 17395,
+          "headers": 0,
+          "moves": 396704,
+          "ns": [
+            192494933
+          ],
+          "positions": 83787,
+          "records": 17395,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "mirror-switch",
+      "count": 24875,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "2b846b1977460b46d477160689ebcda0d7f577bd3715521a84cb19ddb4f25b19",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 24875,
+          "ns": [
+            99929548
+          ],
+          "positions": 49875,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 24875,
+          "ns": [
+            100436591
+          ],
+          "positions": 49875,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 24875,
+          "ns": [
+            99078897
+          ],
+          "positions": 49875,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 128,
+          "sampled_summaries": 128,
+          "summaries": 0
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 24875,
+          "ns": [
+            91940476
+          ],
+          "positions": 49875,
+          "records": 25000,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "length2",
+      "count": 5912,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "19d9805977127f3bad45b9b0f2d1458a7988b912b795e4f514b4a942acdca49a",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 424515,
+          "ns": [
+            221265810
+          ],
+          "positions": 449515,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 8156,
+          "headers": 0,
+          "moves": 97433,
+          "ns": [
+            67859658
+          ],
+          "positions": 105589,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 8156,
+          "headers": 0,
+          "moves": 97433,
+          "ns": [
+            67587360
+          ],
+          "positions": 105589,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 41,
+          "sampled_summaries": 128,
+          "summaries": 25000
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 8156,
+          "headers": 0,
+          "moves": 97433,
+          "ns": [
+            59607236
+          ],
+          "positions": 105589,
+          "records": 8156,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "length3",
+      "count": 5167,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "c86984caa13925e4dc187fc99cf9a75910d026c47b4e43353d7554c921059c63",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 434784,
+          "ns": [
+            224742877
+          ],
+          "positions": 459784,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 8156,
+          "headers": 0,
+          "moves": 107702,
+          "ns": [
+            71340002
+          ],
+          "positions": 115858,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 8156,
+          "headers": 0,
+          "moves": 107702,
+          "ns": [
+            71334735
+          ],
+          "positions": 115858,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 41,
+          "sampled_summaries": 128,
+          "summaries": 25000
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 8156,
+          "headers": 0,
+          "moves": 107702,
+          "ns": [
+            64907820
+          ],
+          "positions": 115858,
+          "records": 8156,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "bounded-last2",
+      "count": 14763,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "d85e3913a76b9b28c4628b2cb9eafc949ca2fdc85f43969580c76110f218babc",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 56097,
+          "ns": [
+            104250559
+          ],
+          "positions": 81097,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 20438,
+          "headers": 0,
+          "moves": 38550,
+          "ns": [
+            97013116
+          ],
+          "positions": 58988,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 20438,
+          "headers": 0,
+          "moves": 38550,
+          "ns": [
+            93642052
+          ],
+          "positions": 58988,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 108,
+          "sampled_summaries": 128,
+          "summaries": 25000
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 20438,
+          "headers": 0,
+          "moves": 38550,
+          "ns": [
+            84781798
+          ],
+          "positions": 58988,
+          "records": 20438,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "relative-last2",
+      "count": 14763,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "d85e3913a76b9b28c4628b2cb9eafc949ca2fdc85f43969580c76110f218babc",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 56097,
+          "ns": [
+            104914332
+          ],
+          "positions": 81097,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 20438,
+          "headers": 0,
+          "moves": 38550,
+          "ns": [
+            90587127
+          ],
+          "positions": 58988,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 20438,
+          "headers": 0,
+          "moves": 38550,
+          "ns": [
+            90804083
+          ],
+          "positions": 58988,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 108,
+          "sampled_summaries": 128,
+          "summaries": 25000
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 20438,
+          "headers": 0,
+          "moves": 38550,
+          "ns": [
+            82432072
+          ],
+          "positions": 58988,
+          "records": 20438,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "fen-exact3",
+      "count": 11833,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "657e74d821325ba6b2a76485602ef128f7bfd1503e348941874e8ea5978957e4",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 136474,
+          "ns": [
+            121245098
+          ],
+          "positions": 37461,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 20438,
+          "headers": 0,
+          "moves": 110244,
+          "ns": [
+            108475393
+          ],
+          "positions": 28778,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 20438,
+          "headers": 0,
+          "moves": 110244,
+          "ns": [
+            105928079
+          ],
+          "positions": 28778,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 108,
+          "sampled_summaries": 128,
+          "summaries": 25000
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 20438,
+          "headers": 0,
+          "moves": 110244,
+          "ns": [
+            96323748
+          ],
+          "positions": 28778,
+          "records": 20438,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "ep",
+      "count": 1782,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "cd5599d8edd49ea16289ad9bf521e01abeda26424f0443667523137c60a5937b",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 1429888,
+          "ns": [
+            538906888
+          ],
+          "positions": 1454888,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 2300,
+          "headers": 0,
+          "moves": 104070,
+          "ns": [
+            49486603
+          ],
+          "positions": 106370,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 2300,
+          "headers": 0,
+          "moves": 104070,
+          "ns": [
+            49919914
+          ],
+          "positions": 106370,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 9,
+          "sampled_summaries": 128,
+          "summaries": 25000
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 2300,
+          "headers": 0,
+          "moves": 104070,
+          "ns": [
+            42611112
+          ],
+          "positions": 106370,
+          "records": 2300,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "promotion",
+      "count": 2,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "cb54bf86f8201c2dcc70815bce1c8e3f0cf5a690005db6ca08f2230e112fd3c3",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 1480743,
+          "ns": [
+            541962166
+          ],
+          "positions": 1505743,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 4,
+          "headers": 0,
+          "moves": 227,
+          "ns": [
+            6195912
+          ],
+          "positions": 231,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 4,
+          "headers": 0,
+          "moves": 227,
+          "ns": [
+            5562085
+          ],
+          "positions": 231,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 0,
+          "sampled_summaries": 128,
+          "summaries": 25000
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 4,
+          "headers": 0,
+          "moves": 227,
+          "ns": [
+            93333
+          ],
+          "positions": 231,
+          "records": 4,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "variation",
+      "count": 8007,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "cb289d5d5cd4d888e84bb5a4d34226dffef49832ba5e203cd32ab91eb5409c97",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 1124039,
+          "ns": [
+            437588939
+          ],
+          "positions": 1149039,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 8156,
+          "headers": 0,
+          "moves": 134660,
+          "ns": [
+            94414356
+          ],
+          "positions": 142816,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 8156,
+          "headers": 0,
+          "moves": 134660,
+          "ns": [
+            80618576
+          ],
+          "positions": 142816,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 41,
+          "sampled_summaries": 128,
+          "summaries": 25000
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 8156,
+          "headers": 0,
+          "moves": 134660,
+          "ns": [
+            72468529
+          ],
+          "positions": 142816,
+          "records": 8156,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "variation-incl",
+      "count": 8093,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "45f4665db04479716d8e865ff81876246c063b1fa3f923a44dc5eabc00b840f2",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 1150299,
+          "ns": [
+            448730084
+          ],
+          "positions": 1175299,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 8156,
+          "headers": 0,
+          "moves": 140254,
+          "ns": [
+            83719391
+          ],
+          "positions": 148410,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 8156,
+          "headers": 0,
+          "moves": 140254,
+          "ns": [
+            98735295
+          ],
+          "positions": 148410,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 41,
+          "sampled_summaries": 128,
+          "summaries": 25000
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 8156,
+          "headers": 0,
+          "moves": 140254,
+          "ns": [
+            75309121
+          ],
+          "positions": 148410,
+          "records": 8156,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "exclude-only",
+      "count": 24875,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "2b846b1977460b46d477160689ebcda0d7f577bd3715521a84cb19ddb4f25b19",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 24875,
+          "ns": [
+            99325350
+          ],
+          "positions": 49875,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 24875,
+          "ns": [
+            99942061
+          ],
+          "positions": 49875,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 24875,
+          "ns": [
+            96577022
+          ],
+          "positions": 49875,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 128,
+          "sampled_summaries": 128,
+          "summaries": 0
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 24875,
+          "ns": [
+            92705004
+          ],
+          "positions": 49875,
+          "records": 25000,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "joker",
+      "count": 19108,
+      "external_membership_verified": true,
+      "ordered_ids_sha256": "d0271269d16ba6cfe8a8dfd3d20a12daabc05202aa1a45064fa4cf8d0e7cb1c2",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 711708,
+          "ns": [
+            328491873
+          ],
+          "positions": 736708,
+          "records": 25000,
+          "requested": "Replay",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 24542,
+          "headers": 0,
+          "moves": 708310,
+          "ns": [
+            349218944
+          ],
+          "positions": 732852,
+          "records": 25000,
+          "requested": "ReachScan",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 25000
+        },
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 711708,
+          "ns": [
+            343255325
+          ],
+          "positions": 736708,
+          "records": 25000,
+          "requested": "Auto",
+          "sampled_possible": 122,
+          "sampled_summaries": 128,
+          "summaries": 0
+        },
+        {
+          "actual": "Inverted",
+          "bodies": 24542,
+          "headers": 0,
+          "moves": 708310,
+          "ns": [
+            322956861
+          ],
+          "positions": 732852,
+          "records": 24542,
+          "requested": "Inverted",
+          "sampled_possible": 0,
+          "sampled_summaries": 0,
+          "summaries": 0
+        }
+      ]
+    }
+  ],
+  "peak_rss_kib": 328304,
+  "minimum_observed_free_bytes": 6430277632,
+  "gigachess": "0.3.1",
+  "input_kind": "verified native CBVault export; external ordered IDs"
+}

@@ -1,0 +1,355 @@
+{
+  "build_ns": 4686729397,
+  "file_bytes": 67907584,
+  "games": 25000,
+  "limitations": "same compiled predicate used by replay and index-assisted plans; independent authored edge regressions separate; in-memory game source; warm redb, separate plan runs",
+  "positions": 1518890,
+  "workloads": [
+    {
+      "case": "initial",
+      "count": 25000,
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 0,
+          "ns": [
+            125832542,
+            120011252,
+            120224641,
+            119384436,
+            125441649
+          ],
+          "positions": 25000,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 0,
+          "ns": [
+            143191220,
+            123065646,
+            122803887,
+            123400110,
+            124365260
+          ],
+          "positions": 25000,
+          "requested": "ReachScan",
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 0,
+          "ns": [
+            125323836,
+            123030192,
+            130997249,
+            123841545,
+            123573357
+          ],
+          "positions": 25000,
+          "requested": "Auto",
+          "summaries": 25000
+        }
+      ]
+    },
+    {
+      "case": "rare-bishop",
+      "count": 546,
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 1466442,
+          "ns": [
+            585043760,
+            567732612,
+            571055244,
+            584014175,
+            589407669
+          ],
+          "positions": 1491442,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 589,
+          "headers": 0,
+          "moves": 23381,
+          "ns": [
+            17602534,
+            17656624,
+            17541975,
+            18710802,
+            17929806
+          ],
+          "positions": 23970,
+          "requested": "ReachScan",
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 589,
+          "headers": 0,
+          "moves": 23381,
+          "ns": [
+            19042740,
+            17710889,
+            17666259,
+            17575382,
+            17608607
+          ],
+          "positions": 23970,
+          "requested": "Auto",
+          "summaries": 25000
+        }
+      ]
+    },
+    {
+      "case": "mirrors",
+      "count": 1594,
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 1440874,
+          "ns": [
+            612914809,
+            600404958,
+            598223522,
+            596937103,
+            594087302
+          ],
+          "positions": 1465874,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 1749,
+          "headers": 0,
+          "moves": 76623,
+          "ns": [
+            45270468,
+            45111669,
+            44224309,
+            44063488,
+            44008220
+          ],
+          "positions": 78372,
+          "requested": "ReachScan",
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 1749,
+          "headers": 0,
+          "moves": 76623,
+          "ns": [
+            43904416,
+            45997096,
+            45618273,
+            43981501,
+            43997913
+          ],
+          "positions": 78372,
+          "requested": "Auto",
+          "summaries": 25000
+        }
+      ]
+    },
+    {
+      "case": "combined-elo",
+      "count": 0,
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 0,
+          "headers": 0,
+          "moves": 0,
+          "ns": [
+            3090909,
+            2630897,
+            2628536,
+            2626913,
+            2622031
+          ],
+          "positions": 0,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 0,
+          "headers": 0,
+          "moves": 0,
+          "ns": [
+            2627550,
+            2626254,
+            2621607,
+            2638880,
+            2675264
+          ],
+          "positions": 0,
+          "requested": "ReachScan",
+          "summaries": 0
+        },
+        {
+          "actual": "MetadataFirst",
+          "bodies": 0,
+          "headers": 0,
+          "moves": 0,
+          "ns": [
+            1578,
+            190,
+            184,
+            182,
+            179
+          ],
+          "positions": 0,
+          "requested": "Auto",
+          "summaries": 0
+        },
+        {
+          "actual": "MetadataFirst",
+          "bodies": 0,
+          "headers": 0,
+          "moves": 0,
+          "ns": [
+            226,
+            222,
+            206,
+            175,
+            182
+          ],
+          "positions": 0,
+          "requested": "MetadataFirst",
+          "summaries": 0
+        }
+      ]
+    },
+    {
+      "case": "or-exclude-persist",
+      "count": 4175,
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 462634,
+          "ns": [
+            269644243,
+            260703611,
+            280318616,
+            260116608,
+            260232327
+          ],
+          "positions": 412480,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 7219,
+          "headers": 0,
+          "moves": 110708,
+          "ns": [
+            77362955,
+            77671038,
+            77695159,
+            77345396,
+            77490364
+          ],
+          "positions": 95966,
+          "requested": "ReachScan",
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 7219,
+          "headers": 0,
+          "moves": 110708,
+          "ns": [
+            77563791,
+            78111091,
+            79923556,
+            77494559,
+            80385078
+          ],
+          "positions": 95966,
+          "requested": "Auto",
+          "summaries": 25000
+        }
+      ]
+    },
+    {
+      "case": "strict-castle",
+      "count": 11174,
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 25000,
+          "headers": 0,
+          "moves": 477624,
+          "ns": [
+            260814813,
+            260323853,
+            260627610,
+            260288378,
+            260387348
+          ],
+          "positions": 36734,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 17395,
+          "headers": 0,
+          "moves": 336364,
+          "ns": [
+            193544171,
+            193667784,
+            193701281,
+            193641877,
+            197058878
+          ],
+          "positions": 23447,
+          "requested": "ReachScan",
+          "summaries": 25000
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 17395,
+          "headers": 0,
+          "moves": 336364,
+          "ns": [
+            200155126,
+            195008212,
+            199769409,
+            200660649,
+            201036925
+          ],
+          "positions": 23447,
+          "requested": "Auto",
+          "summaries": 25000
+        }
+      ]
+    }
+  ],
+  "peak_rss_kib": 338976,
+  "minimum_observed_free_bytes": 6661545984,
+  "corpus_file": "realistic-25000.pgn.zst",
+  "corpus_sha256": "6a29253d82a9e20da8ecbc92f7fb33a3b92cbf79192643e606f294be74840dff",
+  "wall_seconds": 21.762049677898176,
+  "gigachess": "0.3.1"
+}

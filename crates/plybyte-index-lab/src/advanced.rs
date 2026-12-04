@@ -1,0 +1,741 @@
+//! Experimental canonical fragment membership contract, reconciled with CBVault ADR-009.
+//! Deliberately separate from exact occurrence enumeration and physical record representation.
+use super::*;
+#[cfg(feature = "persistent")]
+mod postings;
+pub mod records;
+#[cfg(feature = "persistent")]
+pub use postings::FragmentPostings;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Man {
+    Piece(Color, Role),
+    Any(Color),
+}
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Fragment(pub Vec<(u8, Man)>);
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MoveNumbering {
+    #[default]
+    Fen,
+    Relative,
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FragmentQuery {
+    pub look_for: Fragment,
+    pub either: Fragment,
+    pub exclude: Fragment,
+    pub horizontal: bool,
+    pub vertical: bool,
+    pub first: u16,
+    pub last: u16,
+    pub length: u16,
+    pub numbering: MoveNumbering,
+    pub scope: Scope,
+}
+impl Default for FragmentQuery {
+    fn default() -> Self {
+        Self {
+            look_for: Fragment::default(),
+            either: Fragment::default(),
+            exclude: Fragment::default(),
+            horizontal: false,
+            vertical: false,
+            first: 1,
+            last: 40,
+            length: 1,
+            numbering: MoveNumbering::Fen,
+            scope: Scope::Mainline,
+        }
+    }
+}
+fn invalid(s: &str) -> Error {
+    Error::Invalid(s.into())
+}
+fn man_lane(m: Man) -> usize {
+    let color = match m {
+        Man::Piece(c, _) | Man::Any(c) => c,
+    };
+    let c = usize::from(color == Color::Black);
+    match m {
+        Man::Any(_) => 12 + c,
+        Man::Piece(_, role) => 6 * c + ROLES.iter().position(|&r| r == role).unwrap(),
+    }
+}
+fn masks(f: &Fragment, h: bool, v: bool) -> [u64; 14] {
+    let mut a = [0; 14];
+    for &(sq, man) in &f.0 {
+        let m = if h {
+            match man {
+                Man::Piece(c, r) => Man::Piece(c.other(), r),
+                Man::Any(c) => Man::Any(c.other()),
+            }
+        } else {
+            man
+        };
+        a[man_lane(m)] |= 1u64 << (sq ^ (if h { 56 } else { 0 }) ^ (if v { 7 } else { 0 }));
+    }
+    a
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Orientation {
+    required: [u64; 14],
+    alternatives: [u64; 14],
+    forbidden: [u64; 14],
+    has_or: bool,
+}
+impl Orientation {
+    // For exact evaluation lower=upper=actual. For candidate rejection, lower and
+    // upper are conservative per-game always/ever masks, including joker unions.
+    fn possible(&self, lower: &[u64; 14], upper: &[u64; 14]) -> bool {
+        let mut or_match = !self.has_or;
+        for i in 0..14 {
+            if upper[i] & self.required[i] != self.required[i] || lower[i] & self.forbidden[i] != 0
+            {
+                return false;
+            }
+            or_match |= upper[i] & self.alternatives[i] != 0;
+        }
+        or_match
+    }
+}
+fn lanes(pieces: [u64; 12]) -> [u64; 14] {
+    let mut a = [0; 14];
+    a[..12].copy_from_slice(&pieces);
+    for c in 0..2 {
+        a[12 + c] = pieces[c * 6..c * 6 + 6].iter().fold(0, |a, b| a | b);
+    }
+    a
+}
+#[derive(Clone, Debug)]
+pub struct CompiledFragment {
+    query: FragmentQuery,
+    orientations: Vec<Orientation>,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Work {
+    pub positions_tested: u64,
+    pub moves_replayed: u64,
+}
+impl CompiledFragment {
+    pub fn new(q: FragmentQuery) -> Result<Self> {
+        if q.first == 0 || q.first > q.last || q.length == 0 {
+            return Err(invalid("invalid inclusive fragment window or persistence"));
+        }
+        if [&q.look_for, &q.either, &q.exclude]
+            .iter()
+            .all(|f| f.0.is_empty())
+        {
+            return Err(invalid("empty fragment"));
+        }
+        if [&q.look_for, &q.either, &q.exclude]
+            .iter()
+            .any(|f| f.0.iter().any(|(s, _)| *s >= 64))
+        {
+            return Err(invalid("fragment square outside board"));
+        }
+        let mut seen = 0u64;
+        for &(s, _) in &q.look_for.0 {
+            let bit = 1u64 << s;
+            if seen & bit != 0 {
+                return Err(invalid("multiple required men on one square"));
+            }
+            seen |= bit;
+        }
+        let mut orientations = vec![];
+        for (h, v) in [(false, false), (true, false), (false, true), (true, true)] {
+            if h && !q.horizontal || v && !q.vertical {
+                continue;
+            }
+            let o = Orientation {
+                required: masks(&q.look_for, h, v),
+                alternatives: masks(&q.either, h, v),
+                forbidden: masks(&q.exclude, h, v),
+                has_or: !q.either.0.is_empty(),
+            };
+            if !orientations.contains(&o) {
+                orientations.push(o);
+            }
+        }
+        Ok(Self {
+            query: q,
+            orientations,
+        })
+    }
+    pub fn holds(&self, b: &Board) -> bool {
+        let mut p = [0; 12];
+        for (c, color) in COLORS.into_iter().enumerate() {
+            for (r, role) in ROLES.into_iter().enumerate() {
+                p[c * 6 + r] = b.piece_bb(color, role);
+            }
+        }
+        let a = lanes(p);
+        self.orientations.iter().any(|o| o.possible(&a, &a))
+    }
+    pub(super) fn possible(&self, ever: [u64; 12], always: [u64; 12]) -> bool {
+        let upper = lanes(ever);
+        let lower = lanes(always);
+        self.orientations.iter().any(|o| o.possible(&lower, &upper))
+    }
+    fn evaluate(&self, b: &Board, label: u32, run: u16, work: &mut Work) -> u16 {
+        if label < u32::from(self.query.first) || label > u32::from(self.query.last) {
+            return 0;
+        }
+        work.positions_tested += 1;
+        if self.holds(b) {
+            run.saturating_add(1)
+        } else {
+            0
+        }
+    }
+
+    /// Visit matching occurrence endpoints in canonical mainline-first order.
+    /// A run qualifies on its Length-th board and every continuing match;
+    /// branch roots inherit their already-counted streak without incrementing it.
+    /// A branch-root alternate next move is a distinct occurrence if that root
+    /// already qualifies. This is an extension beyond CBVault game membership.
+    pub fn visit_hits(
+        &self,
+        g: &Game,
+        occurrences: Occurrences,
+        c: &Cancel,
+        work: &mut Work,
+        mut visitor: impl FnMut(Hit) -> Result<()>,
+    ) -> Result<u64> {
+        c.check()?;
+        if g.line.moves.len() != g.header.mainline_plies as usize {
+            return Err(Error::Corrupt("ply count".into()));
+        }
+        let b = g.start.board()?;
+        let number = match self.query.numbering {
+            MoveNumbering::Fen => u32::from(b.fullmove_number()),
+            MoveNumbering::Relative => 1,
+        };
+        let run = self.evaluate(&b, number, 0, work);
+        let mut count = 0u64;
+        let mut walker = FragmentWalker {
+            pattern: self,
+            id: g.header.id,
+            c,
+            work,
+            emit: |hit| {
+                visitor(hit)?;
+                count = count
+                    .checked_add(1)
+                    .ok_or_else(|| invalid("fragment occurrence count overflow"))?;
+                Ok(occurrences == Occurrences::All)
+            },
+        };
+        walker.line(
+            b,
+            &g.line,
+            BranchState {
+                next: number,
+                run,
+                base: 0,
+            },
+            &[],
+        )?;
+        c.check()?;
+        Ok(count)
+    }
+    pub fn matches(&self, g: &Game, c: &Cancel, work: &mut Work) -> Result<bool> {
+        Ok(self.visit_hits(g, Occurrences::FirstPerGame, c, work, |_| Ok(()))? != 0)
+    }
+}
+#[derive(Clone, Copy)]
+struct BranchState {
+    next: u32,
+    run: u16,
+    base: u32,
+}
+struct FragmentWalker<'a, F> {
+    pattern: &'a CompiledFragment,
+    id: GameId,
+    c: &'a Cancel,
+    work: &'a mut Work,
+    emit: F,
+}
+impl<F: FnMut(Hit) -> Result<bool>> FragmentWalker<'_, F> {
+    fn line(
+        &mut self,
+        mut b: Board,
+        line: &Line,
+        state: BranchState,
+        path: &[u32],
+    ) -> Result<bool> {
+        if path.len() > 256 {
+            return Err(invalid("fragment variation depth"));
+        }
+        let BranchState {
+            mut next,
+            mut run,
+            base,
+        } = state;
+        let mut branches = vec![];
+        for (i, node) in line.moves.iter().enumerate() {
+            self.c.check()?;
+            let i = u32::try_from(i).map_err(|_| invalid("fragment ply overflow"))?;
+            let ply = base
+                .checked_add(i)
+                .ok_or_else(|| invalid("fragment ply overflow"))?;
+            if run >= self.pattern.query.length
+                && !(self.emit)(Hit {
+                    game: self.id,
+                    variation: path.to_vec(),
+                    ply,
+                    next: Some(node.word),
+                })?
+            {
+                return Ok(false);
+            }
+            if self.pattern.query.scope == Scope::AllVariations && !node.alternatives.is_empty() {
+                branches.push((
+                    b,
+                    BranchState {
+                        next,
+                        run,
+                        base: ply,
+                    },
+                    i,
+                    &node.alternatives,
+                ));
+            }
+            if next > u32::from(self.pattern.query.last) {
+                // Root/last eligible position already emitted. Preserve its
+                // alternate edges but never decode the next out-of-window move.
+                return self.branches(branches, path);
+            }
+            let black = b.turn() == Color::Black;
+            play(&mut b, node.word)?;
+            self.work.moves_replayed += 1;
+            run = self.pattern.evaluate(&b, next, run, self.work);
+            if black {
+                next += 1;
+            }
+        }
+        let ply = base
+            .checked_add(
+                u32::try_from(line.moves.len()).map_err(|_| invalid("fragment ply overflow"))?,
+            )
+            .ok_or_else(|| invalid("fragment ply overflow"))?;
+        if run >= self.pattern.query.length
+            && !(self.emit)(Hit {
+                game: self.id,
+                variation: path.to_vec(),
+                ply,
+                next: None,
+            })?
+        {
+            return Ok(false);
+        }
+        self.branches(branches, path)
+    }
+    fn branches(
+        &mut self,
+        branches: Vec<(Board, BranchState, u32, &Vec<Line>)>,
+        path: &[u32],
+    ) -> Result<bool> {
+        for (b, state, i, alts) in branches {
+            for (j, alt) in alts.iter().enumerate() {
+                self.c.check()?;
+                let mut p = path.to_vec();
+                p.extend([
+                    i,
+                    u32::try_from(j).map_err(|_| invalid("fragment alternative overflow"))?,
+                ]);
+                if !self.line(b, alt, state, &p)? {
+                    return Ok(false);
+                }
+            }
+        }
+        Ok(true)
+    }
+}
+/// Storage-neutral, conservative all-variation game summary. Version 1 payload
+/// matches the existing 217-byte reach record; the owning store versions its schema.
+#[derive(Clone, Debug)]
+pub struct FragmentSummary(reach::Reach);
+impl FragmentSummary {
+    pub const VERSION: u32 = 1;
+    pub const BYTES: usize = 217;
+    pub fn build(g: &Game, c: &Cancel) -> Result<Self> {
+        let mut r = reach::Reach::default();
+        walk(g, Scope::AllVariations, c, |k, _| {
+            r.observe(&k);
+            Ok(())
+        })?;
+        Ok(Self(r))
+    }
+    pub fn encode(&self) -> [u8; 217] {
+        self.0.encode()
+    }
+    pub fn decode(bytes: &[u8]) -> Result<Self> {
+        Ok(Self(reach::Reach::decode(bytes)?))
+    }
+    pub fn may_match(&self, fragment: &CompiledFragment) -> bool {
+        self.0.fragment_possible(fragment)
+    }
+}
+/// Membership-only experimental query with existing composable metadata filter.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Plan {
+    #[default]
+    Auto,
+    Replay,
+    ReachScan,
+    MetadataFirst,
+    Inverted,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Diagnostics {
+    pub plan: Plan,
+    pub sampled_summaries: u64,
+    pub sampled_possible: u64,
+    pub records: u64,
+    pub summaries: u64,
+    pub headers: u64,
+    pub bodies: u64,
+    pub matches: u64,
+    pub work: Work,
+}
+pub fn replay_memberships<'a>(
+    games: impl IntoIterator<Item = &'a Game>,
+    fragment: &CompiledFragment,
+    f: &Filter,
+    c: &Cancel,
+) -> Result<(Vec<GameId>, Diagnostics)> {
+    let mut d = Diagnostics {
+        plan: Plan::Replay,
+        ..Default::default()
+    };
+    let mut ids = vec![];
+    for g in games {
+        c.check()?;
+        d.headers += 1;
+        if !filter(&g.header, f) {
+            continue;
+        }
+        d.bodies += 1;
+        if fragment.matches(g, c, &mut d.work)? {
+            ids.push(g.header.id);
+        }
+    }
+    ids.sort_unstable();
+    ids.dedup();
+    d.matches = ids.len() as u64;
+    Ok((ids, d))
+}
+
+/// Parse CBVault's compact human-facing fragment syntax; typed callers can
+/// construct Fragment directly. Empty boards are allowed individually.
+pub fn parse_fragment(text: &str) -> Result<Fragment> {
+    let mut men = vec![];
+    for token in text
+        .split(|c: char| c.is_ascii_whitespace() || c == ',' || c == ';')
+        .filter(|s| !s.is_empty())
+    {
+        let b = token.as_bytes();
+        if b.len() < 3 || b.len() % 2 != 1 {
+            return Err(invalid("invalid fragment token"));
+        }
+        let color = if b[0].is_ascii_uppercase() {
+            Color::White
+        } else {
+            Color::Black
+        };
+        let man = match b[0].to_ascii_lowercase() {
+            b'p' => Man::Piece(color, Role::Pawn),
+            b'n' => Man::Piece(color, Role::Knight),
+            b'b' => Man::Piece(color, Role::Bishop),
+            b'r' => Man::Piece(color, Role::Rook),
+            b'q' => Man::Piece(color, Role::Queen),
+            b'k' => Man::Piece(color, Role::King),
+            b'x' => Man::Any(color),
+            _ => return Err(invalid("unknown fragment man")),
+        };
+        for pair in b[1..].chunks_exact(2) {
+            let file = pair[0].to_ascii_lowercase();
+            let rank = pair[1];
+            if !(b'a'..=b'h').contains(&file) || !(b'1'..=b'8').contains(&rank) {
+                return Err(invalid("invalid square"));
+            }
+            men.push(((rank - b'1') * 8 + file - b'a', man));
+        }
+    }
+    Ok(Fragment(men))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn game(pgn: &str) -> Game {
+        let mut g = None;
+        plybyte_core::pgn::read_pgn(
+            std::io::Cursor::new(pgn.as_bytes()),
+            &Cancel::default(),
+            |v| {
+                g = Some(v);
+                Ok(())
+            },
+        )
+        .unwrap();
+        g.unwrap()
+    }
+    fn sq(s: &str) -> u8 {
+        let b = s.as_bytes();
+        (b[1] - b'1') * 8 + b[0] - b'a'
+    }
+    fn f(s: &str, c: Color, r: Role) -> Fragment {
+        Fragment(vec![(sq(s), Man::Piece(c, r))])
+    }
+    fn hit(g: &Game, q: FragmentQuery) -> bool {
+        CompiledFragment::new(q)
+            .unwrap()
+            .matches(g, &Cancel::default(), &mut Work::default())
+            .unwrap()
+    }
+    #[test]
+    fn exact_window_initial_final_and_custom_black() {
+        let g = game("1. e4 e5 2. Nf3 *");
+        let q = FragmentQuery {
+            look_for: f("f3", Color::White, Role::Knight),
+            last: 1,
+            ..Default::default()
+        };
+        assert!(!hit(&g, q.clone()));
+        assert!(hit(
+            &g,
+            FragmentQuery {
+                first: 2,
+                last: 2,
+                ..q
+            }
+        ));
+        let q = FragmentQuery {
+            look_for: f("e2", Color::White, Role::Pawn),
+            last: 1,
+            ..Default::default()
+        };
+        assert!(hit(&game("*"), q.clone()));
+        assert!(!hit(&g, FragmentQuery { length: 2, ..q }));
+        let g =
+            game("[SetUp \"1\"]\n[FEN \"4k3/8/8/8/8/8/4P3/4K3 b - - 0 10\"]\n\n10... Kd8 11. e4 *");
+        let q = FragmentQuery {
+            look_for: f("e4", Color::White, Role::Pawn),
+            first: 10,
+            last: 10,
+            ..Default::default()
+        };
+        assert!(!hit(&g, q.clone()));
+        assert!(hit(
+            &g,
+            FragmentQuery {
+                first: 11,
+                last: 11,
+                ..q.clone()
+            }
+        ));
+        assert!(!hit(
+            &g,
+            FragmentQuery {
+                first: 1,
+                last: 1,
+                numbering: MoveNumbering::Relative,
+                ..q.clone()
+            }
+        ));
+        assert!(hit(
+            &g,
+            FragmentQuery {
+                first: 2,
+                last: 2,
+                numbering: MoveNumbering::Relative,
+                ..q
+            }
+        ));
+    }
+    #[test]
+    fn null_moves_and_mirror_union() {
+        let mut g = game("1. e4 e5 2. Nf3 Nf6 *");
+        g.line.moves[2].word = Move::NULL.word();
+        let mut board = g.start.board().unwrap();
+        play(&mut board, g.line.moves[0].word).unwrap();
+        play(&mut board, g.line.moves[1].word).unwrap();
+        play(&mut board, Move::NULL.word()).unwrap();
+        assert_eq!(board.fullmove_number(), 2);
+        play(&mut board, Move::NULL.word()).unwrap();
+        assert_eq!(board.fullmove_number(), 3);
+        let q = FragmentQuery {
+            look_for: f("f6", Color::Black, Role::Knight),
+            first: 2,
+            last: 2,
+            ..Default::default()
+        };
+        assert!(hit(&g, q.clone()));
+        assert!(!hit(
+            &g,
+            FragmentQuery {
+                first: 3,
+                last: 3,
+                ..q
+            }
+        ));
+        let g = game("[SetUp \"1\"]\n[FEN \"7k/8/8/8/8/8/8/4K3 w - - 0 1\"]\n\n1. Kd1 *");
+        let q = FragmentQuery {
+            look_for: f("e1", Color::White, Role::King),
+            last: 1,
+            length: 2,
+            ..Default::default()
+        };
+        assert!(!hit(&g, q.clone()));
+        assert!(hit(
+            &g,
+            FragmentQuery {
+                vertical: true,
+                ..q
+            }
+        ));
+    }
+    #[test]
+    fn branch_local_persistence_and_window() {
+        let g = game("1. e4 e5 2. Nf3 (2. Bc4 Nf6 (2... Bc5 3. d3)) Nc6 3. d3 *");
+        let q = FragmentQuery {
+            look_for: f("c4", Color::White, Role::Bishop),
+            first: 2,
+            last: 3,
+            length: 3,
+            ..Default::default()
+        };
+        assert!(!hit(&g, q.clone()));
+        assert!(hit(
+            &g,
+            FragmentQuery {
+                scope: Scope::AllVariations,
+                ..q.clone()
+            }
+        ));
+        assert!(!hit(
+            &g,
+            FragmentQuery {
+                first: 3,
+                scope: Scope::AllVariations,
+                ..q
+            }
+        ));
+        let q = FragmentQuery {
+            either: Fragment(vec![
+                (sq("f6"), Man::Piece(Color::Black, Role::Knight)),
+                (sq("c5"), Man::Piece(Color::Black, Role::Bishop)),
+            ]),
+            first: 2,
+            last: 2,
+            length: 2,
+            scope: Scope::AllVariations,
+            ..Default::default()
+        };
+        assert!(!hit(&g, q));
+        let g = game("1. e4 (1. d4) *");
+        let q = FragmentQuery {
+            look_for: f("e2", Color::White, Role::Pawn),
+            last: 1,
+            length: 3,
+            scope: Scope::AllVariations,
+            ..Default::default()
+        };
+        assert!(!hit(&g, q));
+    }
+    #[test]
+    fn disjunction_jokers_exclusion_and_validation() {
+        let g = game("1. e4 e5 2. Nf3 Nc6 3. Bc4 *");
+        let q = FragmentQuery {
+            look_for: Fragment(vec![(sq("c4"), Man::Any(Color::White))]),
+            either: Fragment(vec![
+                (sq("f3"), Man::Piece(Color::White, Role::Knight)),
+                (sq("b8"), Man::Any(Color::Black)),
+            ]),
+            exclude: f("e2", Color::White, Role::Pawn),
+            ..Default::default()
+        };
+        assert!(hit(&g, q.clone()));
+        assert!(!hit(
+            &g,
+            FragmentQuery {
+                exclude: f("c4", Color::White, Role::Bishop),
+                ..q.clone()
+            }
+        ));
+        assert!(CompiledFragment::new(FragmentQuery::default()).is_err());
+        assert!(CompiledFragment::new(FragmentQuery {
+            look_for: Fragment(vec![(64, Man::Any(Color::White))]),
+            ..q.clone()
+        })
+        .is_err());
+        assert!(CompiledFragment::new(FragmentQuery {
+            look_for: Fragment(vec![
+                (0, Man::Any(Color::White)),
+                (0, Man::Any(Color::Black))
+            ]),
+            ..q
+        })
+        .is_err());
+    }
+    #[test]
+    fn qualifying_endpoints_and_summary_roundtrip() {
+        let g = game("1. e4 e5 2. Nf3 (2. Bc4 Nf6) Nc6 *");
+        let q = CompiledFragment::new(FragmentQuery {
+            look_for: f("e4", Color::White, Role::Pawn),
+            first: 1,
+            last: 2,
+            length: 2,
+            scope: Scope::AllVariations,
+            ..Default::default()
+        })
+        .unwrap();
+        let c = Cancel::default();
+        let mut hits = Vec::new();
+        let mut work = Work::default();
+        assert_eq!(
+            q.visit_hits(&g, Occurrences::All, &c, &mut work, |h| {
+                hits.push(h);
+                Ok(())
+            })
+            .unwrap(),
+            6
+        );
+        let alt = &g.line.moves[2].alternatives[0];
+        let expected = vec![
+            (vec![], 2, Some(g.line.moves[2].word)),
+            (vec![], 3, Some(g.line.moves[3].word)),
+            (vec![], 4, None),
+            (vec![2, 0], 2, Some(alt.moves[0].word)),
+            (vec![2, 0], 3, Some(alt.moves[1].word)),
+            (vec![2, 0], 4, None),
+        ];
+        assert_eq!(
+            hits.iter()
+                .map(|h| (h.variation.clone(), h.ply, h.next))
+                .collect::<Vec<_>>(),
+            expected
+        );
+        let mut first = Vec::new();
+        assert_eq!(
+            q.visit_hits(
+                &g,
+                Occurrences::FirstPerGame,
+                &c,
+                &mut Work::default(),
+                |h| {
+                    first.push(h);
+                    Ok(())
+                }
+            )
+            .unwrap(),
+            1
+        );
+        assert_eq!(first, hits[..1]);
+        let encoded = FragmentSummary::build(&g, &c).unwrap().encode();
+        assert_eq!(encoded.len(), FragmentSummary::BYTES);
+        assert!(FragmentSummary::decode(&encoded).unwrap().may_match(&q));
+        assert!(FragmentSummary::decode(&encoded[..216]).is_err());
+    }
+}

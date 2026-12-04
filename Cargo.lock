@@ -208,9 +208,9 @@ dependencies = [
 
 [[package]]
 name = "gigachess"
-version = "0.3.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a529f0833d311f5230179ae0562440c182edcd62fa6ee84e4237ffa21e2d8b4b"
+checksum = "8a9609d092d582896b417ddedf0b520b5753a5bcf42a46e4d6d608769b2d04cf"
 dependencies = [
  "arrayvec",
  "rayon",
@@ -518,6 +518,7 @@ dependencies = [
  "roaring",
  "serde_json",
  "sha2",
+ "unicode-normalization",
 ]
 
 [[package]]

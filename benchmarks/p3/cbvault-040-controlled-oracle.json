@@ -1,0 +1,1021 @@
+{
+  "build_ns": 3611249,
+  "file_bytes": 1589248,
+  "games": 15,
+  "limitations": "same compiled predicate used by replay and index-assisted plans; independent authored edge regressions separate; in-memory game source; warm redb, separate plan runs",
+  "positions": 43,
+  "workloads": [
+    {
+      "case": "bh7-horizontal",
+      "count": 0,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 78,
+          "ns": [
+            34982
+          ],
+          "positions": 93,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 0,
+          "headers": 0,
+          "moves": 0,
+          "ns": [
+            5171
+          ],
+          "positions": 0,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 0,
+          "headers": 0,
+          "moves": 0,
+          "ns": [
+            3779
+          ],
+          "positions": 0,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "bh7-vertical",
+      "count": 0,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 78,
+          "ns": [
+            28465
+          ],
+          "positions": 93,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 0,
+          "headers": 0,
+          "moves": 0,
+          "ns": [
+            3954
+          ],
+          "positions": 0,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 0,
+          "headers": 0,
+          "moves": 0,
+          "ns": [
+            3725
+          ],
+          "positions": 0,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "bc4-or-nf5",
+      "count": 0,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 78,
+          "ns": [
+            28114
+          ],
+          "positions": 93,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 0,
+          "headers": 0,
+          "moves": 0,
+          "ns": [
+            3887
+          ],
+          "positions": 0,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 0,
+          "headers": 0,
+          "moves": 0,
+          "ns": [
+            3757
+          ],
+          "positions": 0,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "pe2-last1",
+      "count": 11,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "7076848f2bcff4e193d1e7880a0226e494784b91bb6f010a35bc8cb4c4a1043d",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 1,
+          "ns": [
+            11799
+          ],
+          "positions": 13,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 14,
+          "headers": 0,
+          "moves": 0,
+          "ns": [
+            11974
+          ],
+          "positions": 11,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 14,
+          "headers": 0,
+          "moves": 0,
+          "ns": [
+            12394
+          ],
+          "positions": 11,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "opening-last1",
+      "count": 0,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 21,
+          "ns": [
+            15449
+          ],
+          "positions": 33,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 4,
+          "headers": 0,
+          "moves": 8,
+          "ns": [
+            7922
+          ],
+          "positions": 12,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 4,
+          "headers": 0,
+          "moves": 8,
+          "ns": [
+            8070
+          ],
+          "positions": 12,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "opening-last2",
+      "count": 4,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "d71b817eec898468e4386e0891065a2398a8117bb994921be4f8aeb368a0a27e",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 35,
+          "ns": [
+            17904
+          ],
+          "positions": 47,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 4,
+          "headers": 0,
+          "moves": 12,
+          "ns": [
+            8734
+          ],
+          "positions": 16,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 4,
+          "headers": 0,
+          "moves": 12,
+          "ns": [
+            8708
+          ],
+          "positions": 16,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "kg1-last5",
+      "count": 1,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "a111f275cc2e7588000001d300a31e76336d15b9d314cd1a1d8f3d3556975eed",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 73,
+          "ns": [
+            26493
+          ],
+          "positions": 87,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 1,
+          "headers": 0,
+          "moves": 7,
+          "ns": [
+            6604
+          ],
+          "positions": 8,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 1,
+          "headers": 0,
+          "moves": 7,
+          "ns": [
+            6595
+          ],
+          "positions": 8,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "kg1-last10",
+      "count": 1,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "a111f275cc2e7588000001d300a31e76336d15b9d314cd1a1d8f3d3556975eed",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 74,
+          "ns": [
+            25841
+          ],
+          "positions": 89,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 1,
+          "headers": 0,
+          "moves": 7,
+          "ns": [
+            6494
+          ],
+          "positions": 8,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 1,
+          "headers": 0,
+          "moves": 7,
+          "ns": [
+            6475
+          ],
+          "positions": 8,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "black-kg8-last10",
+      "count": 1,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "a111f275cc2e7588000001d300a31e76336d15b9d314cd1a1d8f3d3556975eed",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 77,
+          "ns": [
+            27628
+          ],
+          "positions": 92,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 1,
+          "headers": 0,
+          "moves": 10,
+          "ns": [
+            7579
+          ],
+          "positions": 11,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 1,
+          "headers": 0,
+          "moves": 10,
+          "ns": [
+            7444
+          ],
+          "positions": 11,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "kg1-first10-last10",
+      "count": 0,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 77,
+          "ns": [
+            25279
+          ],
+          "positions": 2,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 1,
+          "headers": 0,
+          "moves": 10,
+          "ns": [
+            7040
+          ],
+          "positions": 0,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 1,
+          "headers": 0,
+          "moves": 10,
+          "ns": [
+            7045
+          ],
+          "positions": 0,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "kg1-first10-last40",
+      "count": 0,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 78,
+          "ns": [
+            25329
+          ],
+          "positions": 3,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 1,
+          "headers": 0,
+          "moves": 10,
+          "ns": [
+            7122
+          ],
+          "positions": 0,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 1,
+          "headers": 0,
+          "moves": 10,
+          "ns": [
+            6977
+          ],
+          "positions": 0,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "mirror-switch",
+      "count": 13,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "33a362bd976a30bfa426bd39cf82f33e5bf624d8e0c7f269b6a567844dfbf53a",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 13,
+          "ns": [
+            14620
+          ],
+          "positions": 27,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 13,
+          "ns": [
+            16335
+          ],
+          "positions": 27,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 13,
+          "ns": [
+            16162
+          ],
+          "positions": 27,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "length2",
+      "count": 2,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "829bbc75666e2e83da22034ca5c3254affff64ae99b2ab04c7bc3a9be4db626b",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 72,
+          "ns": [
+            25683
+          ],
+          "positions": 87,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 4,
+          "headers": 0,
+          "moves": 20,
+          "ns": [
+            10587
+          ],
+          "positions": 24,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 4,
+          "headers": 0,
+          "moves": 20,
+          "ns": [
+            10261
+          ],
+          "positions": 24,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "length3",
+      "count": 2,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "829bbc75666e2e83da22034ca5c3254affff64ae99b2ab04c7bc3a9be4db626b",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 74,
+          "ns": [
+            25836
+          ],
+          "positions": 89,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 4,
+          "headers": 0,
+          "moves": 22,
+          "ns": [
+            11309
+          ],
+          "positions": 26,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 4,
+          "headers": 0,
+          "moves": 22,
+          "ns": [
+            10803
+          ],
+          "positions": 26,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "bounded-last2",
+      "count": 5,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "0fc493f1ec9f8b61a021345f29497ec60f417f1b6bb7bbb179409f804ed4d811",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 24,
+          "ns": [
+            15304
+          ],
+          "positions": 36,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 8,
+          "headers": 0,
+          "moves": 5,
+          "ns": [
+            10234
+          ],
+          "positions": 10,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 8,
+          "headers": 0,
+          "moves": 5,
+          "ns": [
+            9959
+          ],
+          "positions": 10,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "relative-last2",
+      "count": 8,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "433b8b35702c1f229b772616cf8675e33aa344ec156de52ea2c9ce29e8a38cf1",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 29,
+          "ns": [
+            16767
+          ],
+          "positions": 44,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 8,
+          "headers": 0,
+          "moves": 10,
+          "ns": [
+            11279
+          ],
+          "positions": 18,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 8,
+          "headers": 0,
+          "moves": 10,
+          "ns": [
+            11448
+          ],
+          "positions": 18,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "fen-exact3",
+      "count": 4,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "a9113336bdeb234ced4b9a1952d8fc41d2f7b7cb7658ba5f92d567aab41dd993",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 52,
+          "ns": [
+            20738
+          ],
+          "positions": 16,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 8,
+          "headers": 0,
+          "moves": 25,
+          "ns": [
+            14611
+          ],
+          "positions": 8,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 8,
+          "headers": 0,
+          "moves": 25,
+          "ns": [
+            14304
+          ],
+          "positions": 8,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "ep",
+      "count": 1,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "cbbd5f990c53684d7ae650b40fcb5656e02261b53da5f6a7d8c819c92f2828f8",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 78,
+          "ns": [
+            26548
+          ],
+          "positions": 93,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 1,
+          "headers": 0,
+          "moves": 5,
+          "ns": [
+            5946
+          ],
+          "positions": 6,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 1,
+          "headers": 0,
+          "moves": 5,
+          "ns": [
+            5564
+          ],
+          "positions": 6,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "promotion",
+      "count": 1,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "a4bd89d0c3e16ec03c5436d0b9b8eb1a934beeac808447459e5ee2f9a23e97d7",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 78,
+          "ns": [
+            26630
+          ],
+          "positions": 93,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 1,
+          "headers": 0,
+          "moves": 10,
+          "ns": [
+            6891
+          ],
+          "positions": 11,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 1,
+          "headers": 0,
+          "moves": 10,
+          "ns": [
+            6591
+          ],
+          "positions": 11,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "variation",
+      "count": 3,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "a53ba40d751c25ca6a63cdb8b277a24c041493068449507c9a44ab42508c3147",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 71,
+          "ns": [
+            25239
+          ],
+          "positions": 86,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 4,
+          "headers": 0,
+          "moves": 18,
+          "ns": [
+            10125
+          ],
+          "positions": 22,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 4,
+          "headers": 0,
+          "moves": 18,
+          "ns": [
+            9923
+          ],
+          "positions": 22,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "variation-incl",
+      "count": 4,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "d71b817eec898468e4386e0891065a2398a8117bb994921be4f8aeb368a0a27e",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 71,
+          "ns": [
+            25413
+          ],
+          "positions": 86,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 4,
+          "headers": 0,
+          "moves": 18,
+          "ns": [
+            10130
+          ],
+          "positions": 22,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 4,
+          "headers": 0,
+          "moves": 18,
+          "ns": [
+            9856
+          ],
+          "positions": 22,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "exclude-only",
+      "count": 14,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "4528201791541e11c336f2bf719078a880bd4fc95cf1a668f113fe93e3a2f5af",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 14,
+          "ns": [
+            15208
+          ],
+          "positions": 29,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 14,
+          "ns": [
+            16614
+          ],
+          "positions": 29,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 14,
+          "ns": [
+            16615
+          ],
+          "positions": 29,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    },
+    {
+      "case": "joker",
+      "count": 1,
+      "independent_oracle": true,
+      "ordered_ids_sha256": "5fd1b79ebdef9619a57916a3bfc264b54d37a792659b3693f8ab36ec3ebce448",
+      "plans": [
+        {
+          "actual": "Replay",
+          "bodies": 15,
+          "headers": 0,
+          "moves": 77,
+          "ns": [
+            28497
+          ],
+          "positions": 92,
+          "requested": "Replay",
+          "summaries": 0
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 5,
+          "headers": 0,
+          "moves": 26,
+          "ns": [
+            13264
+          ],
+          "positions": 31,
+          "requested": "ReachScan",
+          "summaries": 15
+        },
+        {
+          "actual": "ReachScan",
+          "bodies": 5,
+          "headers": 0,
+          "moves": 26,
+          "ns": [
+            13115
+          ],
+          "positions": 31,
+          "requested": "Auto",
+          "summaries": 15
+        }
+      ]
+    }
+  ]
+}

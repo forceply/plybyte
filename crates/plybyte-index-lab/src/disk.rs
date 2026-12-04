@@ -2,6 +2,7 @@
 //! No transaction manager, mmap, or storage-specific unsafe code here.
 use super::*;
 use std::path::Path;
+mod advanced;
 mod discovery;
 mod external;
 mod hot_stream;

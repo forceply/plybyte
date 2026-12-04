@@ -9,13 +9,14 @@ publish = false
 
 [features]
 default = []
-experiments = ["dep:roaring", "dep:miniz_oxide"]
+experiments = ["dep:roaring", "dep:miniz_oxide", "dep:unicode-normalization"]
 persistent = ["experiments", "dep:redb", "dep:heed", "dep:sha2"]
 
 [dependencies]
 gigachess.workspace = true
 plybyte-core.workspace = true
 serde_json.workspace = true
+unicode-normalization = { version = "=0.1.26", optional = true }
 miniz_oxide = { version = "=0.8.9", optional = true }
 roaring = { version = "=0.10.12", optional = true }
 redb = { version = "=2.6.4", optional = true }
@@ -52,5 +53,10 @@ test = true
 
 [[example]]
 name = "stream_scale"
+required-features = ["persistent"]
+test = true
+
+[[example]]
+name = "advanced_screen"
 required-features = ["persistent"]
 test = true

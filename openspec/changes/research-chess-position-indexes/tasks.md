@@ -30,7 +30,8 @@
 - [x] Implement bounded multi-pass external merge for unselected skew; test forced collisions, cancellation, scratch caps, and annotated 25k/100k.
 - [x] Implement fallible streaming ingestion combining hot-position bypass and external merge; add bounded independent-oracle scale harness; qualify annotated 150k prefix.
 - [x] Qualify external merge and streamed construction on verified native million-game mainline projection (run 47224222068; counts/aggregates/sample pages).
-- [ ] Verify exhaustive streamed occurrence digests at million-game scale and integrate with the authoritative storage engine.
+- [x] Verify exhaustive streamed occurrence digests at million-game scale (run 47225942657, historical GigaChess 0.3.0 pin).
+- [ ] Integrate exhaustive occurrence validation with the authoritative storage engine.
 - [x] Implement in-memory generation deltas, tombstones, compaction and update conformance.
 - [ ] Integrate durable cross-store transactional publication and fault tests with P1.
 - [x] Screen in-memory update, concurrent read throughput and mid-flight cancellation.
@@ -40,3 +41,15 @@
 - [x] Screen file-local cache eviction and actual LMDB first-query I/O on annotated 25k.
 - [ ] Qualify multi-engine cold I/O, paired scaling, cancellation latency distribution, build/update disk and isolated index memory.
 - [ ] Select physical format only after paired evidence and approval.
+
+## CBVault 0.4 canonical query alignment (P0: integrate-cbvault-040-position-parity)
+
+- [x] Review merged CBVault 0.4 source and ADR-009; inventory actual GameDataQuery and fragment semantics; pin GigaChess 0.3.1 on P3.
+- [x] Implement a single compiled fragment matcher, qualifying occurrence visitor and portable conservative summary.
+- [x] Implement typed metadata/record scope prototype, explicit adapter capability refusal, and scoped fragment execution.
+- [x] Implement diagnostic replay/reach/metadata-first planner and optional compressed piece-square/colour-square candidate projection.
+- [x] Match 23 controlled Python-chess cases and all 23 full 25k native ordered memberships in five CBVault configurations; independent 250-game prefix.
+- [x] Archive measured query/build/payload evidence, shared API and reuse assessment; hand off to P0 without a competing production schema.
+- [ ] Independently replay all native cases at 25k and qualify native metadata/record mapping, combined endings and analysis/guiding-text eligibility.
+- [ ] Integrate shared matcher/summary into authoritative transaction; verify updates, stable advanced pages, aggregation and all public API capabilities.
+- [ ] Qualify broader/cold/warm/tail/cancel/concurrency and paired advanced scale; optimize broad first-position queries and assess incremental bitmap upkeep.

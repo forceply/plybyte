@@ -1,0 +1,3071 @@
+{
+  "source": "verified public native smoke fixture",
+  "native_manifest_archive_sha256": "e876bcdf98527f254ca4c4f6e0562a1ac0a0c9b7fc892f7c4783ff35ff0c7e04",
+  "cbvault_revision": "09326bbcd8232ac766ff0d5530d38267db956930",
+  "cbvault_version": "0.4.0",
+  "gigachess": "0.3.1",
+  "python_chess_version": "1.11.2",
+  "games": 25000,
+  "exports": {
+    "2cbh": {
+      "sha256": "6e6eb235825d0d44891765b173333afeb48048a65b83cc3097ef66a168f13995",
+      "report": {
+        "records": 25000,
+        "games": 25000,
+        "guiding_texts": 0,
+        "bytes": 15515493,
+        "seconds": 0.51,
+        "failures": 0,
+        "peak_writer_bytes": 157584,
+        "threads": 1,
+        "failure_items": []
+      }
+    },
+    "cbh": {
+      "sha256": "6e6eb235825d0d44891765b173333afeb48048a65b83cc3097ef66a168f13995",
+      "report": {
+        "records": 25000,
+        "games": 25000,
+        "guiding_texts": 0,
+        "bytes": 15515493,
+        "seconds": 0.5,
+        "failures": 0,
+        "peak_writer_bytes": 150416,
+        "threads": 1,
+        "failure_items": []
+      }
+    }
+  },
+  "mapping": "physical record IDs 1..25000; complete failure-free ordered exports identical between classic and native",
+  "plybyte_index_bytes": 67907584,
+  "plybyte_build_ns": 8289724500,
+  "workloads": [
+    {
+      "case": "bh7-horizontal",
+      "args": [
+        "--look-for",
+        "Bh7",
+        "--mirror",
+        "h"
+      ],
+      "count": 957,
+      "ordered_ids_sha256": "2530d92c93fa3a88266af3e496ca2b2ba43665533987e8d8ac5e1fd97b1ee4d1",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 160716895,
+              "internal_seconds": 0.157589,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 160963501,
+              "internal_seconds": 0.158245,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 149989517,
+              "internal_seconds": 0.148171,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 72285387,
+              "internal_seconds": 0.0692,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 156322203,
+              "internal_seconds": 0.153281,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 163412215,
+              "internal_seconds": 0.159963,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 86629694,
+              "internal_seconds": 0.083409,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "bh7-horizontal",
+        "count": 957,
+        "ordered_ids_sha256": "2530d92c93fa3a88266af3e496ca2b2ba43665533987e8d8ac5e1fd97b1ee4d1",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 1456802,
+            "ns": [
+              571269305
+            ],
+            "positions": 1481802,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 1038,
+            "headers": 0,
+            "moves": 42984,
+            "ns": [
+              26371295
+            ],
+            "positions": 44022,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 1038,
+            "headers": 0,
+            "moves": 42984,
+            "ns": [
+              26467933
+            ],
+            "positions": 44022,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 15,
+        "ordered_ids_sha256": "bf923247184e6f16c3ecee21a212009f1c614ded7da16fe2cd5635a9fb31b9a4"
+      }
+    },
+    {
+      "case": "bh7-vertical",
+      "args": [
+        "--look-for",
+        "Bh7",
+        "--mirror",
+        "v"
+      ],
+      "count": 894,
+      "ordered_ids_sha256": "ecf6316c346ad78f486f330207c3b5a1c36636e07a6137e7c0da07f1a1e40ecf",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 168937976,
+              "internal_seconds": 0.166941,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 162562088,
+              "internal_seconds": 0.160722,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 158190753,
+              "internal_seconds": 0.156164,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 57066290,
+              "internal_seconds": 0.05343,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 165945606,
+              "internal_seconds": 0.16412,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 164248451,
+              "internal_seconds": 0.162334,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 66835416,
+              "internal_seconds": 0.065282,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "bh7-vertical",
+        "count": 894,
+        "ordered_ids_sha256": "ecf6316c346ad78f486f330207c3b5a1c36636e07a6137e7c0da07f1a1e40ecf",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 1457908,
+            "ns": [
+              635937237
+            ],
+            "positions": 1482908,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 981,
+            "headers": 0,
+            "moves": 42063,
+            "ns": [
+              26770808
+            ],
+            "positions": 43044,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 981,
+            "headers": 0,
+            "moves": 42063,
+            "ns": [
+              26586643
+            ],
+            "positions": 43044,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 13,
+        "ordered_ids_sha256": "9a429d6b83d95bcc3b5a379ef9141837fdd0f3132969087cf421d306ea6209f9"
+      }
+    },
+    {
+      "case": "bc4-or-nf5",
+      "args": [
+        "--look-for",
+        "Bc4",
+        "--or",
+        "Nf5"
+      ],
+      "count": 99,
+      "ordered_ids_sha256": "587cc5c177fb34f69a8ff712d649307c297c39bbc4c57cbd36bc746828adcd84",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 177398705,
+              "internal_seconds": 0.17464,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 155282491,
+              "internal_seconds": 0.153517,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 166127106,
+              "internal_seconds": 0.162764,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 52400035,
+              "internal_seconds": 0.050051,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 153184324,
+              "internal_seconds": 0.151322,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 163501887,
+              "internal_seconds": 0.160436,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 66806510,
+              "internal_seconds": 0.063616,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "bc4-or-nf5",
+        "count": 99,
+        "ordered_ids_sha256": "587cc5c177fb34f69a8ff712d649307c297c39bbc4c57cbd36bc746828adcd84",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 1477629,
+            "ns": [
+              632745779
+            ],
+            "positions": 1502629,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 718,
+            "headers": 0,
+            "moves": 46013,
+            "ns": [
+              26475945
+            ],
+            "positions": 46731,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 718,
+            "headers": 0,
+            "moves": 46013,
+            "ns": [
+              32430750
+            ],
+            "positions": 46731,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 2,
+        "ordered_ids_sha256": "b34771772d912eead748052956766a9bebd6d71048f7c117b9f172cd4f9e939b"
+      }
+    },
+    {
+      "case": "pe2-last1",
+      "args": [
+        "--look-for",
+        "Pe2",
+        "--last-move",
+        "1"
+      ],
+      "count": 25000,
+      "ordered_ids_sha256": "c11f54599f7a80b9a7f4ce1769738c65892583406d71349050a0ed92a88a9d37",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 9978469,
+              "internal_seconds": 0.006862,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 10007096,
+              "internal_seconds": 0.006859,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 9379146,
+              "internal_seconds": 0.00684,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 5372367,
+              "internal_seconds": 0.002663,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 14955580,
+              "internal_seconds": 0.012106,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 5689105,
+              "internal_seconds": 0.00323,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 23888035,
+              "internal_seconds": 0.021377,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "pe2-last1",
+        "count": 25000,
+        "ordered_ids_sha256": "c11f54599f7a80b9a7f4ce1769738c65892583406d71349050a0ed92a88a9d37",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 0,
+            "ns": [
+              105542991
+            ],
+            "positions": 25000,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 0,
+            "ns": [
+              109764698
+            ],
+            "positions": 25000,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 0,
+            "ns": [
+              108145455
+            ],
+            "positions": 25000,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 250,
+        "ordered_ids_sha256": "38787e6d040d091f4e206dec86d05bb00ab2291475ca30b70cfe0bf154c74522"
+      }
+    },
+    {
+      "case": "opening-last1",
+      "args": [
+        "--look-for",
+        "Pe4 pe5 Nf3",
+        "--last-move",
+        "1"
+      ],
+      "count": 0,
+      "ordered_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 14759613,
+              "internal_seconds": 0.013078,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 15054449,
+              "internal_seconds": 0.013209,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 18205329,
+              "internal_seconds": 0.015269,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 6320827,
+              "internal_seconds": 0.004395,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 17882748,
+              "internal_seconds": 0.015978,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 13658921,
+              "internal_seconds": 0.011469,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 20906316,
+              "internal_seconds": 0.019319,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "opening-last1",
+        "count": 0,
+        "ordered_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 49644,
+            "ns": [
+              116610057
+            ],
+            "positions": 74644,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 11275,
+            "headers": 0,
+            "moves": 22549,
+            "ns": [
+              64700338
+            ],
+            "positions": 33824,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 11275,
+            "headers": 0,
+            "moves": 22549,
+            "ns": [
+              63499177
+            ],
+            "positions": 33824,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 0,
+        "ordered_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "case": "opening-last2",
+      "args": [
+        "--look-for",
+        "Pe4 pe5 Nf3",
+        "--last-move",
+        "2"
+      ],
+      "count": 2965,
+      "ordered_ids_sha256": "072e3e20cd13714c983591805150c00f71fb453cffe6327d69869d0e7bfd8039",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 23578678,
+              "internal_seconds": 0.021491,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 21058976,
+              "internal_seconds": 0.018933,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 21085728,
+              "internal_seconds": 0.019004,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 7251128,
+              "internal_seconds": 0.005338,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 24313250,
+              "internal_seconds": 0.022444,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 15122343,
+              "internal_seconds": 0.013362,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 17962316,
+              "internal_seconds": 0.016487,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "opening-last2",
+        "count": 2965,
+        "ordered_ids_sha256": "072e3e20cd13714c983591805150c00f71fb453cffe6327d69869d0e7bfd8039",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 96122,
+            "ns": [
+              181978694
+            ],
+            "positions": 121122,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 11275,
+            "headers": 0,
+            "moves": 42206,
+            "ns": [
+              72613814
+            ],
+            "positions": 53481,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 11275,
+            "headers": 0,
+            "moves": 42206,
+            "ns": [
+              80359415
+            ],
+            "positions": 53481,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 31,
+        "ordered_ids_sha256": "7ab773704b4ed2d4e9ae0052e605a61e0f5d9db827001cd3cf432a9fa8fcce2e"
+      }
+    },
+    {
+      "case": "kg1-last5",
+      "args": [
+        "--look-for",
+        "Kg1",
+        "--last-move",
+        "5"
+      ],
+      "count": 1874,
+      "ordered_ids_sha256": "ced71d9ceb8bffee09283b1d56fbf6108de66dd5c95907f4a439d90498684b1d",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 33494000,
+              "internal_seconds": 0.031792,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 33220047,
+              "internal_seconds": 0.031378,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 39162627,
+              "internal_seconds": 0.036123,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 11532886,
+              "internal_seconds": 0.009702,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 39305229,
+              "internal_seconds": 0.036645,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 26994583,
+              "internal_seconds": 0.025464,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 36330835,
+              "internal_seconds": 0.033688,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "kg1-last5",
+        "count": 1874,
+        "ordered_ids_sha256": "ced71d9ceb8bffee09283b1d56fbf6108de66dd5c95907f4a439d90498684b1d",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 243306,
+            "ns": [
+              189549134
+            ],
+            "positions": 268306,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 17395,
+            "headers": 0,
+            "moves": 170682,
+            "ns": [
+              127782226
+            ],
+            "positions": 188077,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 17395,
+            "headers": 0,
+            "moves": 170682,
+            "ns": [
+              142072158
+            ],
+            "positions": 188077,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 19,
+        "ordered_ids_sha256": "fd98ee4bc8bef2c47b3f07a547da1a72fe54633cf0d75b33ba88842a997b8605"
+      }
+    },
+    {
+      "case": "kg1-last10",
+      "args": [
+        "--look-for",
+        "Kg1",
+        "--last-move",
+        "10"
+      ],
+      "count": 11518,
+      "ordered_ids_sha256": "ed6d72c17563c4ba8f261a79e665bee30fb3d8b168067ed4c9d9005fe80eb5eb",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 57372308,
+              "internal_seconds": 0.055056,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 46192371,
+              "internal_seconds": 0.043751,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 45915209,
+              "internal_seconds": 0.043518,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 21721271,
+              "internal_seconds": 0.019272,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 54101658,
+              "internal_seconds": 0.051977,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 50028870,
+              "internal_seconds": 0.047569,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 34784604,
+              "internal_seconds": 0.031591,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "kg1-last10",
+        "count": 11518,
+        "ordered_ids_sha256": "ed6d72c17563c4ba8f261a79e665bee30fb3d8b168067ed4c9d9005fe80eb5eb",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 418922,
+            "ns": [
+              305188692
+            ],
+            "positions": 443922,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 17395,
+            "headers": 0,
+            "moves": 277662,
+            "ns": [
+              183043927
+            ],
+            "positions": 295057,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 17395,
+            "headers": 0,
+            "moves": 277662,
+            "ns": [
+              172187650
+            ],
+            "positions": 295057,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 115,
+        "ordered_ids_sha256": "c80cc6523f38aa8a5e89263fab4a0f88c08102120d70c02f734f4678476d2e26"
+      }
+    },
+    {
+      "case": "black-kg8-last10",
+      "args": [
+        "--look-for",
+        "kg8",
+        "--last-move",
+        "10"
+      ],
+      "count": 10156,
+      "ordered_ids_sha256": "d985bde7d4620e744a7b5fe3c9a577540c19f6116c9c83c08d58c8ed4363b36e",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 46787565,
+              "internal_seconds": 0.04462,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 45009059,
+              "internal_seconds": 0.042902,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 54379370,
+              "internal_seconds": 0.05063,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 19511519,
+              "internal_seconds": 0.015637,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 47084451,
+              "internal_seconds": 0.044957,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 53666103,
+              "internal_seconds": 0.050224,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 48181816,
+              "internal_seconds": 0.046056,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "black-kg8-last10",
+        "count": 10156,
+        "ordered_ids_sha256": "d985bde7d4620e744a7b5fe3c9a577540c19f6116c9c83c08d58c8ed4363b36e",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 437308,
+            "ns": [
+              239332755
+            ],
+            "positions": 462308,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 16483,
+            "headers": 0,
+            "moves": 277890,
+            "ns": [
+              162592885
+            ],
+            "positions": 294373,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 16483,
+            "headers": 0,
+            "moves": 277890,
+            "ns": [
+              162829367
+            ],
+            "positions": 294373,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 97,
+        "ordered_ids_sha256": "c307afd7daca8943eb3996bd2db9790500cfb05e6a0f9f2e068837a788c65e94"
+      }
+    },
+    {
+      "case": "kg1-first10-last10",
+      "args": [
+        "--look-for",
+        "Kg1",
+        "--first-move",
+        "10",
+        "--last-move",
+        "10"
+      ],
+      "count": 11174,
+      "ordered_ids_sha256": "c4cb93ec4210528b357b601986ef675f6c8c598c6f786e7640657d4d4492ab17",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 45151657,
+              "internal_seconds": 0.042919,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 44851466,
+              "internal_seconds": 0.042789,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 45368394,
+              "internal_seconds": 0.043176,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 27740749,
+              "internal_seconds": 0.025432,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 50229223,
+              "internal_seconds": 0.047939,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 45710178,
+              "internal_seconds": 0.043463,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 46872982,
+              "internal_seconds": 0.044905,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "kg1-first10-last10",
+        "count": 11174,
+        "ordered_ids_sha256": "c4cb93ec4210528b357b601986ef675f6c8c598c6f786e7640657d4d4492ab17",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 477624,
+            "ns": [
+              243093918
+            ],
+            "positions": 36734,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 17395,
+            "headers": 0,
+            "moves": 336364,
+            "ns": [
+              179574959
+            ],
+            "positions": 23447,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 17395,
+            "headers": 0,
+            "moves": 336364,
+            "ns": [
+              178942449
+            ],
+            "positions": 23447,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 112,
+        "ordered_ids_sha256": "2a6f07124148b0858763ee08c2c2fca045ef4eb46d89cd573b343495d3a7e76b"
+      }
+    },
+    {
+      "case": "kg1-first10-last40",
+      "args": [
+        "--look-for",
+        "Kg1",
+        "--first-move",
+        "10",
+        "--last-move",
+        "40"
+      ],
+      "count": 17025,
+      "ordered_ids_sha256": "85b36333e01e55058d4ecd40c7af5d4e54300b52092ee1dd5c9da34ab4e2230d",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 78463580,
+              "internal_seconds": 0.076045,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 78630495,
+              "internal_seconds": 0.076246,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 78418095,
+              "internal_seconds": 0.075996,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 28852745,
+              "internal_seconds": 0.026448,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 81086310,
+              "internal_seconds": 0.078937,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 82630137,
+              "internal_seconds": 0.080331,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 42142571,
+              "internal_seconds": 0.039778,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "kg1-first10-last40",
+        "count": 17025,
+        "ordered_ids_sha256": "85b36333e01e55058d4ecd40c7af5d4e54300b52092ee1dd5c9da34ab4e2230d",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 786522,
+            "ns": [
+              350358263
+            ],
+            "positions": 345632,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 17395,
+            "headers": 0,
+            "moves": 396704,
+            "ns": [
+              202322074
+            ],
+            "positions": 83787,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 17395,
+            "headers": 0,
+            "moves": 396704,
+            "ns": [
+              215792339
+            ],
+            "positions": 83787,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 173,
+        "ordered_ids_sha256": "2413128f71096b1e4293a3dfc8c2035772dda38b6dc7ce6ad1acacc060049bd0"
+      }
+    },
+    {
+      "case": "mirror-switch",
+      "args": [
+        "--look-for",
+        "Ke1",
+        "--mirror",
+        "v",
+        "--length",
+        "2",
+        "--last-move",
+        "5"
+      ],
+      "count": 24875,
+      "ordered_ids_sha256": "2b846b1977460b46d477160689ebcda0d7f577bd3715521a84cb19ddb4f25b19",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 12365989,
+              "internal_seconds": 0.009795,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 12358007,
+              "internal_seconds": 0.009647,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 12260608,
+              "internal_seconds": 0.00969,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 8881531,
+              "internal_seconds": 0.006221,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 14353669,
+              "internal_seconds": 0.011979,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 8973872,
+              "internal_seconds": 0.006499,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 25852340,
+              "internal_seconds": 0.023363,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "mirror-switch",
+        "count": 24875,
+        "ordered_ids_sha256": "2b846b1977460b46d477160689ebcda0d7f577bd3715521a84cb19ddb4f25b19",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 24875,
+            "ns": [
+              107318963
+            ],
+            "positions": 49875,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 24875,
+            "ns": [
+              112567925
+            ],
+            "positions": 49875,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 24875,
+            "ns": [
+              109140263
+            ],
+            "positions": 49875,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 248,
+        "ordered_ids_sha256": "5251463e167f46e7027bb1d54f0a34344699b64ddb4523a6a72dbad29d166231"
+      }
+    },
+    {
+      "case": "length2",
+      "args": [
+        "--look-for",
+        "Bc4",
+        "--length",
+        "2",
+        "--last-move",
+        "10"
+      ],
+      "count": 5912,
+      "ordered_ids_sha256": "19d9805977127f3bad45b9b0f2d1458a7988b912b795e4f514b4a942acdca49a",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 46390717,
+              "internal_seconds": 0.044392,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 45161659,
+              "internal_seconds": 0.043239,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 45143248,
+              "internal_seconds": 0.043184,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 17199561,
+              "internal_seconds": 0.015199,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 46978741,
+              "internal_seconds": 0.045259,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 44400327,
+              "internal_seconds": 0.04263,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 28488954,
+              "internal_seconds": 0.026789,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "length2",
+        "count": 5912,
+        "ordered_ids_sha256": "19d9805977127f3bad45b9b0f2d1458a7988b912b795e4f514b4a942acdca49a",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 424515,
+            "ns": [
+              229642931
+            ],
+            "positions": 449515,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 8156,
+            "headers": 0,
+            "moves": 97433,
+            "ns": [
+              78079366
+            ],
+            "positions": 105589,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 8156,
+            "headers": 0,
+            "moves": 97433,
+            "ns": [
+              69851371
+            ],
+            "positions": 105589,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 54,
+        "ordered_ids_sha256": "bdf96e166bedad6140a33564cabc35abd68de57c29b30fc18ea42ad9bd775e4d"
+      }
+    },
+    {
+      "case": "length3",
+      "args": [
+        "--look-for",
+        "Bc4",
+        "--length",
+        "3",
+        "--last-move",
+        "10"
+      ],
+      "count": 5167,
+      "ordered_ids_sha256": "c86984caa13925e4dc187fc99cf9a75910d026c47b4e43353d7554c921059c63",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 46076226,
+              "internal_seconds": 0.044172,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 46267548,
+              "internal_seconds": 0.044336,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 46203506,
+              "internal_seconds": 0.044274,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 28863858,
+              "internal_seconds": 0.026855,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 48262697,
+              "internal_seconds": 0.046549,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 45671734,
+              "internal_seconds": 0.043839,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 42974046,
+              "internal_seconds": 0.041278,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "length3",
+        "count": 5167,
+        "ordered_ids_sha256": "c86984caa13925e4dc187fc99cf9a75910d026c47b4e43353d7554c921059c63",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 434784,
+            "ns": [
+              237217597
+            ],
+            "positions": 459784,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 8156,
+            "headers": 0,
+            "moves": 107702,
+            "ns": [
+              75563171
+            ],
+            "positions": 115858,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 8156,
+            "headers": 0,
+            "moves": 107702,
+            "ns": [
+              73642067
+            ],
+            "positions": 115858,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 46,
+        "ordered_ids_sha256": "05c230fad806edf182182bf13679a9c4c8db705a519a0e9ffc3c45a359c23bc7"
+      }
+    },
+    {
+      "case": "bounded-last2",
+      "args": [
+        "--look-for",
+        "Pe4",
+        "--last-move",
+        "2"
+      ],
+      "count": 14763,
+      "ordered_ids_sha256": "d85e3913a76b9b28c4628b2cb9eafc949ca2fdc85f43969580c76110f218babc",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 14162738,
+              "internal_seconds": 0.01196,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 14200421,
+              "internal_seconds": 0.011996,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 14222138,
+              "internal_seconds": 0.012004,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 6974580,
+              "internal_seconds": 0.004646,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 16423319,
+              "internal_seconds": 0.014379,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 11076218,
+              "internal_seconds": 0.009061,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 17853123,
+              "internal_seconds": 0.016041,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "bounded-last2",
+        "count": 14763,
+        "ordered_ids_sha256": "d85e3913a76b9b28c4628b2cb9eafc949ca2fdc85f43969580c76110f218babc",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 56097,
+            "ns": [
+              112238411
+            ],
+            "positions": 81097,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 20438,
+            "headers": 0,
+            "moves": 38550,
+            "ns": [
+              97711367
+            ],
+            "positions": 58988,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 20438,
+            "headers": 0,
+            "moves": 38550,
+            "ns": [
+              97776706
+            ],
+            "positions": 58988,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 149,
+        "ordered_ids_sha256": "1a7eed6c83cc7c41d9007edbabb468617a347483bad136ee74a9ccd8ddbb87b2"
+      }
+    },
+    {
+      "case": "relative-last2",
+      "args": [
+        "--look-for",
+        "Pe4",
+        "--last-move",
+        "2",
+        "--move-numbering",
+        "relative"
+      ],
+      "count": 14763,
+      "ordered_ids_sha256": "d85e3913a76b9b28c4628b2cb9eafc949ca2fdc85f43969580c76110f218babc",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 14732357,
+              "internal_seconds": 0.012565,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 15383534,
+              "internal_seconds": 0.013003,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 14883609,
+              "internal_seconds": 0.012705,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 9307594,
+              "internal_seconds": 0.006909,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 17145875,
+              "internal_seconds": 0.014706,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 11028836,
+              "internal_seconds": 0.008976,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 26957611,
+              "internal_seconds": 0.024398,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "relative-last2",
+        "count": 14763,
+        "ordered_ids_sha256": "d85e3913a76b9b28c4628b2cb9eafc949ca2fdc85f43969580c76110f218babc",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 56097,
+            "ns": [
+              113113313
+            ],
+            "positions": 81097,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 20438,
+            "headers": 0,
+            "moves": 38550,
+            "ns": [
+              98887696
+            ],
+            "positions": 58988,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 20438,
+            "headers": 0,
+            "moves": 38550,
+            "ns": [
+              97832525
+            ],
+            "positions": 58988,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 149,
+        "ordered_ids_sha256": "1a7eed6c83cc7c41d9007edbabb468617a347483bad136ee74a9ccd8ddbb87b2"
+      }
+    },
+    {
+      "case": "fen-exact3",
+      "args": [
+        "--look-for",
+        "Pe4",
+        "--first-move",
+        "3",
+        "--last-move",
+        "3"
+      ],
+      "count": 11833,
+      "ordered_ids_sha256": "657e74d821325ba6b2a76485602ef128f7bfd1503e348941874e8ea5978957e4",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 19318887,
+              "internal_seconds": 0.016957,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 18978639,
+              "internal_seconds": 0.016897,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 19539305,
+              "internal_seconds": 0.017345,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 14192686,
+              "internal_seconds": 0.0118,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 21112793,
+              "internal_seconds": 0.019159,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 16616768,
+              "internal_seconds": 0.01453,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 30371434,
+              "internal_seconds": 0.027888,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "fen-exact3",
+        "count": 11833,
+        "ordered_ids_sha256": "657e74d821325ba6b2a76485602ef128f7bfd1503e348941874e8ea5978957e4",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 136474,
+            "ns": [
+              132574246
+            ],
+            "positions": 37461,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 20438,
+            "headers": 0,
+            "moves": 110244,
+            "ns": [
+              114906657
+            ],
+            "positions": 28778,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 20438,
+            "headers": 0,
+            "moves": 110244,
+            "ns": [
+              112767928
+            ],
+            "positions": 28778,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 122,
+        "ordered_ids_sha256": "5c966f6e9c327b3353e74b7f60fa74b54c975c1e0ca891139828642ad47359a9"
+      }
+    },
+    {
+      "case": "ep",
+      "args": [
+        "--look-for",
+        "Pd6",
+        "--exclude",
+        "Xd5 xd5"
+      ],
+      "count": 1782,
+      "ordered_ids_sha256": "cd5599d8edd49ea16289ad9bf521e01abeda26424f0443667523137c60a5937b",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 217548985,
+              "internal_seconds": 0.215146,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 256663607,
+              "internal_seconds": 0.253184,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 259132662,
+              "internal_seconds": 0.257258,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 84145214,
+              "internal_seconds": 0.082142,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 151408058,
+              "internal_seconds": 0.149701,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 197240042,
+              "internal_seconds": 0.195158,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 280603989,
+              "internal_seconds": 0.278439,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "ep",
+        "count": 1782,
+        "ordered_ids_sha256": "cd5599d8edd49ea16289ad9bf521e01abeda26424f0443667523137c60a5937b",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 1429888,
+            "ns": [
+              535388057
+            ],
+            "positions": 1454888,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 2300,
+            "headers": 0,
+            "moves": 104070,
+            "ns": [
+              50020297
+            ],
+            "positions": 106370,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 2300,
+            "headers": 0,
+            "moves": 104070,
+            "ns": [
+              50312901
+            ],
+            "positions": 106370,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 18,
+        "ordered_ids_sha256": "97529cf39fd302eda10fb664877bdb75a6af6787d2e93ddf17ab92f711507687"
+      }
+    },
+    {
+      "case": "promotion",
+      "args": [
+        "--look-for",
+        "Na8 nh1"
+      ],
+      "count": 2,
+      "ordered_ids_sha256": "cb54bf86f8201c2dcc70815bce1c8e3f0cf5a690005db6ca08f2230e112fd3c3",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 148949516,
+              "internal_seconds": 0.146591,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 221931904,
+              "internal_seconds": 0.219791,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 190882434,
+              "internal_seconds": 0.18877,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 89299921,
+              "internal_seconds": 0.086796,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 173745674,
+              "internal_seconds": 0.171787,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 215782833,
+              "internal_seconds": 0.213871,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 189607879,
+              "internal_seconds": 0.182501,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "promotion",
+        "count": 2,
+        "ordered_ids_sha256": "cb54bf86f8201c2dcc70815bce1c8e3f0cf5a690005db6ca08f2230e112fd3c3",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 1480743,
+            "ns": [
+              562822760
+            ],
+            "positions": 1505743,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 4,
+            "headers": 0,
+            "moves": 227,
+            "ns": [
+              5811504
+            ],
+            "positions": 231,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 4,
+            "headers": 0,
+            "moves": 227,
+            "ns": [
+              5552088
+            ],
+            "positions": 231,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 0,
+        "ordered_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "case": "variation",
+      "args": [
+        "--look-for",
+        "Bc4"
+      ],
+      "count": 8007,
+      "ordered_ids_sha256": "cb289d5d5cd4d888e84bb5a4d34226dffef49832ba5e203cd32ab91eb5409c97",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 210818344,
+              "internal_seconds": 0.204965,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 150469924,
+              "internal_seconds": 0.147797,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 209931294,
+              "internal_seconds": 0.206904,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 106000483,
+              "internal_seconds": 0.101791,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 139418085,
+              "internal_seconds": 0.137163,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 217435706,
+              "internal_seconds": 0.214425,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 155632186,
+              "internal_seconds": 0.153002,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "variation",
+        "count": 8007,
+        "ordered_ids_sha256": "cb289d5d5cd4d888e84bb5a4d34226dffef49832ba5e203cd32ab91eb5409c97",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 1124039,
+            "ns": [
+              451756114
+            ],
+            "positions": 1149039,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 8156,
+            "headers": 0,
+            "moves": 134660,
+            "ns": [
+              83562877
+            ],
+            "positions": 142816,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 8156,
+            "headers": 0,
+            "moves": 134660,
+            "ns": [
+              83009860
+            ],
+            "positions": 142816,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 79,
+        "ordered_ids_sha256": "fa5d3d597b7972114694fac1ddfb2d553637e387f94e184f482ff29a3de678bd"
+      }
+    },
+    {
+      "case": "variation-incl",
+      "args": [
+        "--look-for",
+        "Bc4",
+        "--include-variations"
+      ],
+      "count": 8093,
+      "ordered_ids_sha256": "45f4665db04479716d8e865ff81876246c063b1fa3f923a44dc5eabc00b840f2",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 133615215,
+              "internal_seconds": 0.131026,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 138187211,
+              "internal_seconds": 0.135868,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 140278637,
+              "internal_seconds": 0.138062,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 76470193,
+              "internal_seconds": 0.073148,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 191013333,
+              "internal_seconds": 0.189087,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 133194734,
+              "internal_seconds": 0.131091,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 58611748,
+              "internal_seconds": 0.056422,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "variation-incl",
+        "count": 8093,
+        "ordered_ids_sha256": "45f4665db04479716d8e865ff81876246c063b1fa3f923a44dc5eabc00b840f2",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 1150299,
+            "ns": [
+              469764059
+            ],
+            "positions": 1175299,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 8156,
+            "headers": 0,
+            "moves": 140254,
+            "ns": [
+              85199198
+            ],
+            "positions": 148410,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 8156,
+            "headers": 0,
+            "moves": 140254,
+            "ns": [
+              86226663
+            ],
+            "positions": 148410,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 79,
+        "ordered_ids_sha256": "fa5d3d597b7972114694fac1ddfb2d553637e387f94e184f482ff29a3de678bd"
+      }
+    },
+    {
+      "case": "exclude-only",
+      "args": [
+        "--exclude",
+        "Xd5 xd5",
+        "--length",
+        "2"
+      ],
+      "count": 24875,
+      "ordered_ids_sha256": "2b846b1977460b46d477160689ebcda0d7f577bd3715521a84cb19ddb4f25b19",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 12707094,
+              "internal_seconds": 0.009928,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 13311928,
+              "internal_seconds": 0.01055,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 13004137,
+              "internal_seconds": 0.010086,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 9876787,
+              "internal_seconds": 0.006347,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 16227567,
+              "internal_seconds": 0.013686,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 10447705,
+              "internal_seconds": 0.007676,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 25695232,
+              "internal_seconds": 0.023105,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "exclude-only",
+        "count": 24875,
+        "ordered_ids_sha256": "2b846b1977460b46d477160689ebcda0d7f577bd3715521a84cb19ddb4f25b19",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 24875,
+            "ns": [
+              108903821
+            ],
+            "positions": 49875,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 24875,
+            "ns": [
+              111601399
+            ],
+            "positions": 49875,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 24875,
+            "ns": [
+              114595404
+            ],
+            "positions": 49875,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 248,
+        "ordered_ids_sha256": "5251463e167f46e7027bb1d54f0a34344699b64ddb4523a6a72dbad29d166231"
+      }
+    },
+    {
+      "case": "joker",
+      "args": [
+        "--look-for",
+        "Xf3",
+        "--exclude",
+        "Nf3",
+        "--mirror",
+        "v"
+      ],
+      "count": 19108,
+      "ordered_ids_sha256": "d0271269d16ba6cfe8a8dfd3d20a12daabc05202aa1a45064fa4cf8d0e7cb1c2",
+      "cbvault": [
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 84696336,
+              "internal_seconds": 0.081994,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 82557582,
+              "internal_seconds": 0.07993,
+              "replayed": 25000
+            },
+            {
+              "wall_ns": 87424575,
+              "internal_seconds": 0.084242,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 4,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 47441854,
+              "internal_seconds": 0.044794,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "2cbh",
+          "workers": 1,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 83712067,
+              "internal_seconds": 0.081537,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 1,
+          "positioned": false,
+          "samples": [
+            {
+              "wall_ns": 83484844,
+              "internal_seconds": 0.081071,
+              "replayed": 25000
+            }
+          ]
+        },
+        {
+          "format": "cbh",
+          "workers": 4,
+          "positioned": true,
+          "samples": [
+            {
+              "wall_ns": 42730341,
+              "internal_seconds": 0.040436,
+              "replayed": 25000
+            }
+          ]
+        }
+      ],
+      "plybyte": {
+        "case": "joker",
+        "count": 19108,
+        "ordered_ids_sha256": "d0271269d16ba6cfe8a8dfd3d20a12daabc05202aa1a45064fa4cf8d0e7cb1c2",
+        "plans": [
+          {
+            "actual": "Replay",
+            "bodies": 25000,
+            "headers": 0,
+            "moves": 711708,
+            "ns": [
+              361262283
+            ],
+            "positions": 736708,
+            "requested": "Replay",
+            "summaries": 0
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 24542,
+            "headers": 0,
+            "moves": 708310,
+            "ns": [
+              341919536
+            ],
+            "positions": 732852,
+            "requested": "ReachScan",
+            "summaries": 25000
+          },
+          {
+            "actual": "ReachScan",
+            "bodies": 24542,
+            "headers": 0,
+            "moves": 708310,
+            "ns": [
+              343760291
+            ],
+            "positions": 732852,
+            "requested": "Auto",
+            "summaries": 25000
+          }
+        ]
+      },
+      "independent_prefix": {
+        "games": 250,
+        "count": 190,
+        "ordered_ids_sha256": "41e293bacc0ab5de9aa6f107a6ee6121cf3ff0a382adca1e9a0b6570e6867ff7"
+      }
+    }
+  ],
+  "limitations": "Full ordered memberships cross-backend; independent Python-chess replay limited to prefix plus separately tested controlled fixture. CBVault internal times and PlyByte in-memory-source timed visitor are different I/O/materialization paths; separate nonpaired screening, no universal speedup."
+}
