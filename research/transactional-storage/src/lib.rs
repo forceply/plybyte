@@ -17,6 +17,7 @@ macro_rules! idx_sql {
 const INDEX_TABLE: &str = "meta_pos_idx_v1";
 #[cfg(not(feature = "consolidation"))]
 const INDEX_TABLE: &str = "meta_idx";
+pub mod runtime_guard;
 use bincode::Options;
 use plybyte_core::{Annotation, Game, GameId, Header, Line, Node, Start};
 use std::{error::Error, path::Path};

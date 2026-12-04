@@ -1,0 +1,25 @@
+{
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "python": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
+  "node": "v22.23.5",
+  "native_version": "1.0.3",
+  "cross_language_create_modify": true,
+  "verified_header_sha256": "24c8bb753185fa2530d461cad275266c40ebc1f5081a4c817784422915e50f78",
+  "wheel": {
+    "name": "plybyte_native_probe-0.1.0-cp39-abi3-manylinux_2_38_x86_64.whl",
+    "size": 320579,
+    "sha256": "733e568249908ade87bb388087b81e86ec184e459b3617146090203689d0dccd"
+  },
+  "npm": {
+    "name": "plybyte-native-probe-0.1.0.tgz",
+    "size": 348959,
+    "sha256": "028fa5ff557e75d89f464bd74e296788e91ea910ae8050d6cc410a2a7ab66f42"
+  },
+  "symbols": {
+    "node": {
+      "inspected": true,
+      "mdb_exports": []
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "native": "1.0.3",
+  "simulation": true,
+  "consumer_verified": true,
+  "archives": {
+    "lmdb-master3-sys-0.2.999.crate": "8c759d7f4192d0a9ad6a77c90590667477711889d52b4ba29d20f5f135d93512",
+    "plybyte-lmdb-distribution-probe-0.0.1.crate": "05a5bcab6f9d3a4756fbf13945afba6d2f186934f74ef4c475f8a91bf25e8edf"
+  }
+}

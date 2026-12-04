@@ -15,6 +15,7 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install 1.97.1 --profile minimal
       - run: |
+          cargo +1.97.1 test --locked --manifest-path research/transactional-storage/Cargo.toml --no-default-features --lib runtime_guard
           cargo +1.97.1 build --release --locked --manifest-path research/transactional-storage/Cargo.toml --no-default-features --features consolidation --bin lmdb_fixture
           research/transactional-storage/target/release/lmdb_fixture fixture synthetic
           sha256sum fixture/* > fixture-hashes.txt

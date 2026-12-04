@@ -9,7 +9,7 @@ def call(*args,cwd=None):
     print("RUN",*map(str,args),flush=True)
     cmd=[str(a) for a in args]
     if cmd[0]=="npm" and os.name=="nt":cmd[0]=shutil.which("npm.cmd") or cmd[0]
-    return subprocess.check_output(cmd,cwd=cwd,text=True)
+    return subprocess.check_output(cmd,cwd=cwd,encoding="utf-8")
 def run(*args,cwd=None):
     print(call(*args,cwd=cwd),end="",flush=True)
 def hash(p):return hashlib.sha256(p.read_bytes()).hexdigest()
