@@ -6,7 +6,7 @@
 - [x] Generate shared oracle-verified synthetic fixture in hosted CI.
 - [x] Finish corrected six-platform producer/consumer/return matrix; record all failures.
 - [x] Finish corrected 25k layout/page-size/append screen; preserve raw evidence.
-- [ ] Qualify exact runtime heed/heed3 typed-versus-raw access and live lock interoperability.
+- [x] Qualify exact runtime heed/heed3 typed-versus-raw access and live lock interoperability.
 - [ ] Qualify official release pinning through maintained Rust binding; no fork commitment.
 - [ ] Extend to actual 100k, 1M and licensed finalist scale; peak RSS/page faults and cold I/O.
 - [ ] Implement adaptive transactional compressed postings, full variation and metadata/planner parity.
@@ -16,5 +16,12 @@
 - [ ] Test sealed distribution, platform-specific replacement, read-only directories and backups.
 - [ ] Build minimal PyO3/maturin and NAPI-RS packaging probes, audit symbols and licenses.
 - [ ] Evaluate upstream Meilisearch/OpenLDAP/Monero architecture and licenses, maintenance risks.
-- [ ] Record ADR alternatives and implementation roadmap; do not freeze format without owner approval.
+- [x] Record draft ADR alternatives and implementation roadmap; do not freeze format without owner approval.
 - [ ] Run fmt, clippy, tests, OpenSpec strict validation and applicable public CI at candidate revision.
+
+- [x] Rehearse registry-only downstream resolution with actual packaged experimental archives.
+- [ ] Establish real publicly resolvable official native release dependency for production crate.
+- [x] Reproduce checksum compact-copy regression and record draft upstream report.
+- [ ] Resolve checksum backup/compact-copy defects, fail-closed mode and final integrity policy.
+- [x] Verify checksum-free generation publication on six platforms (47232409111).
+- [ ] Qualify larger representative schema, checksum-enabled interchange and bounded runtime admission end to end.

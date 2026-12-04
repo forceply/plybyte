@@ -1,0 +1,65 @@
+# PlyByte native storage qualification — proposed ADRs (not approved)
+
+Date: 2026-12-04. Scope: public experimental branch, no format freeze, stable release, upstream submission or BlindBase migration. Evidence: `benchmarks/lmdb-qualification/evidence/` and the referenced CI runs.
+
+## ADR-001: Single official native engine and 4 KiB format
+
+**Proposed:** official LMDB 1.0.3, pristine upstream release d4dc8e21ddbcb0c3d6a53b3c19c87559fad2b402, source hashes in upstream.json, explicit 4096-byte pages, 64-bit little-endian targets, one environment with named databases, ordinary durable transactions. All secondary indexes updated in the same native write transaction. No custom WAL/pager. Writable and sealed are operating profiles of one schema, not separate storage engines. Retain SQLite, packed, redb, DuckDB and P3 controls in research.
+**Evidence:** 108 synthetic producer/consumer/return cases per direction across six platforms and three configurations; official 100k integrated 12/12 paired tests (47229161520 rich). Common position first page + total 48.43 us vs unified SQLite 141.68 us. Native lifecycle/fault suite 47227401499. The rich unified experiment uses a sealed P3 index and monolithic PBX2, not the final transactional schema.
+**Alternatives:** unified SQLite is smaller in the current integrated experiment and established; split packed+index is smaller too, but introduces coordination between stores. Official 0.9.37 has an incompatible data format and locking mismatch with the bundled 0.9.70. Final selection still requires full million-game and adaptive mutation/query parity, representative portability, packaging, growth and storage validation. No format IDs allocated.
+
+## ADR-002: Official native dependency distributed through normal Cargo resolution
+
+**Proposed:** upstream official-release support in lmdb-master3-sys/heed3, pin audited versions and exact release hashes; verify native version, page size, data/lock format and source provenance in every binary. Standalone heed3 0.23.1 and integrated heed3 0.22.1 have distinct successful lab evidence. Never rely on the workspace patch being inherited by downstream users. Cargo only reads patches at the root: https://doc.rust-lang.org/cargo/reference/overriding-dependencies.html .
+**Evidence:** external consumer via private sparse registry, real packaged crates and registry-only dependencies, no paths/patch/Git/system library; CI 47232409078. This proves a hypothetical upstream sys release path, not an existing crates.io release. Source generation and ABI remain explicit.
+**Alternatives:** upstream configurable supported native linking, or a separately maintained narrow sys crate with upstream wrapper support. Do not fork high-level heed permanently; do not publish experimental sys or PlyByte crates without approval. See UPSTREAM-REVIEW-DRAFT.md.
+
+## ADR-003: Split records and one adaptive exact-position index
+
+**Proposed:** use normalized entity dictionaries, compact game headers, binary moves2, sparse annotations and full variation tree, shared IDs. Explicit endian/length bounds; index generation bound to content generation. Compare lossless front-coded rare blocks with P3 singleton fingerprint + exact replay verification and bounded hot segments. No probabilistic false positives or false negatives; variations/next moves/filter semantics must match independent oracle.
+**Evidence:** 100k split-list compacted 377.410 MB; 340.414 MB position postings (90.2%), 16.507 headers, 17.007 moves, 3.469 annotations. 5,698,267 / 5,825,667 distinct positions are singleton. Integrated official sealed hybrid 248.807 MB vs SQLite 190.386 MB and split packed+LMDB 198.442 MB (uncompacted, mainline workload). Initial adaptive dup8 473.85 MB not an acceptable final answer. Front-coded bounded blocks (64 rare keys, 8 occurrence threshold, 1024 hot segment) pass local boundary edits, promotions and rollback; hosted footprint still pending. Preserve hot cached aggregates and metadata projection where measured beneficial. Full representative fixture includes annotations, variations, entities, metadata and aggregates but dictionary-backed headers and complete production query planner still need integration.
+**Gate:** same codec and mutation trace on writable/sealed, full oracle equality for all query classes, no unrelated posting writes on header/annotation-only edits, bounded write amplification, explicit physical byte counts before/after compaction.
+
+## ADR-004: Integrity policy, fail closed
+
+**Proposed:** retain official 1.0.3 as candidate; native checksums OFF for initial qualification baseline, not an approved permanent default. Optional future CRC32C (Castagnoli, 4 little-endian bytes, test vector 123456789 => e3069283). Manifest declares integrity mode; reject absent/mismatched mode before exposing data. Hash sealed file at publication/transfer and validate semantic format. Keep recoverable backups, not just hashes. No page modification hacks.
+**Evidence:** pristine 1.0.3 compact-copy returns success but loses page-0 checksum size marker and fails reopen (MDB_BAD_CHECKSUM). Ordinary backup works on small Linux fixture, but representative native backup fails macOS ARM64 (EINVAL) and Windows x64 (487 invalid address). Missing callback can silently open checksummed small fixture. Preserve regressions; do not call closed-environment byte copy a live backup. Until upstream repair + performance + portability pass, block checksummed compact publication; verified exclusive copy or logical rebuild are candidate fallbacks only.
+**Gate:** verify read/write/backup/compact/corruption cases across all platforms, complete metadata and position query timings, utility interoperability, enforced mode mismatch rejection. Submit draft upstream report only after approval.
+
+## ADR-005: Generation publication
+
+**Proposed:** generation-specific immutable data file, optional tiny external publication manifest with source ID, schema, engine/page/integrity mode, digest and content count. Verify and flush candidate; atomically replace manifest; keep old generation until leases drain and deletion is safe. Never overwrite or truncate mapped files. In ordinary writable use one authoritative NOSUBDIR file and transient lock. A sealed read-only file can be opened lockless only when immutability is guaranteed externally. Raw file copying requires exclusive closed environment.
+**Evidence:** checksum-free synthetic six-platform publication CI 47232409111, including process-kill before and after pointer update, pinned old reader, verified restore. Windows file flush corrected. Not proof of hardware power-loss durability or final checksum compatibility.
+
+## ADR-006: Admission and capacity
+
+**Proposed:** bound reader count, queue, native transaction age, retained growth and max batch reservation; cooperative cancellation and restartable generation-bound cursors. Never hold a GUI/analysis session's transaction for its entire lifetime. Resize only with a coordinated barrier; handle MAP_RESIZED/MAP_FULL with bounded retry or explicit error. Monitor file growth, oldest reader age, queue depth and compactable pages.
+**Evidence:** native pinned reader grows a small DB 68 KiB -> 3764 KiB across 200 edits; reuse after releasing. Runtime gate prototype has bounded FIFO, lease cancellation, write growth reservation, exclusive resize and deterministic tests. It is not wired to all native calls and only coordinates callers sharing that gate. Multi-process policy and actual upper-bound allocation validation remain required.
+
+## Footprint comparison (100k, decimal MB)
+
+| Candidate | Physical bytes | Scope |
+|---|---:|---|
+| Official LMDB split-list compacted | 377409536 | Mainline exact postings; no complete metadata index |
+| Official unified LMDB + P3 | 248807424 | Mainline integrated, uncompact |
+| Unified SQLite + P3 | 190386176 | Same integrated workload, uncompact |
+| Packed + persistent LMDB P3 | 198441864 | Same integrated workload, scratch total |
+| P2 packed | 57190163 | Game/metadata storage, not equivalent position indexing |
+| CBH native fixture members | 90725119 | Complete native member set, annotated; not oracle-equivalent index measurement |
+| 2CBH native fixture members | 180637855 | Complete native member set, annotated; not oracle-equivalent index measurement |
+
+CBH/2CBH numbers sum published native manifest member bytes grouped by extension. Do not infer relative indexing efficiency from them. BlindBase BBRB+BBP requires same public corpus, exact index options and oracle digest; private benchmark only, no source or licensed Mega data in public evidence. En Croissant publicly advertises exact/partial position searches (https://github.com/franciscoBSalgueiro/en-croissant); no measured same-corpus result established. P3 standalone 1M streamed persistent index: 1.2735 GB (index only), 55.54M distinct keys, 54.30M singletons, 1.75 GB scratch. Not full database. Linear estimates: 100k integrated official 248.8 MB => ~24.9 GB / 10M, split-list 377.4 MB => ~37.7 GB / 10M; neither is a measured 10M result. Large-corpus distribution and compaction may be nonlinear.
+
+## Packaging and licensing
+
+The Python wheel and npm tarball probe installs into clean consumers and exchanges valid fixture headers in both directions. Unix native exports inspected where tools permit. Both Windows builds also completed interchange before a UTF-8 metadata reporting error; correction in 8fde30c. This is not full shared chess API coverage; native symbol collision against unrelated packages, Windows export-table audit, older Linux compatibility and wheel ABI/platform matrix remain gates. Cargo metadata reports 123 resolved packages in each archived Unix build, all with license declarations. MIT/Apache/BSD/ISC/Unicode/Unlicense choices appear; original LMDB C is OpenLDAP Public License 2.8, independent of sys crate's Apache declaration. Preserve original upstream LICENSE and copyright notices in source and binary distributions, audit all transitive licenses including build/runtime artifacts, archive actual wheel/npm notice contents and produce release SBOM. No legal certification or publication.
+
+## Production roadmap / exit criteria
+
+1. Finish current public CI: 1M official integrated, 100k adaptive layout comparisons, checksum screen, six-platform annotated representative interchange, package metadata correction. Retain failure traces. Investigate native backup bug without altering upstream source.
+2. Freeze logical contracts only after exact oracle parity; implement split-record + normalized dictionary + final mutable P3/rare-hot index in one native transaction, with rollback, incremental index/aggregate maintenance and no unrelated writes. Measure full header/game/position/filter/opening/variation workloads plus durable edits. Run same-corpus CBVault, P2, P3 and private BlindBase controls.
+3. Scale beyond 1M using pinned public CC0 corpus, streaming/external sort and explicit runner disk/memory/map/scratch budgets. Existing verified native scale corpus is 3,410,497 games; do not claim 5–10M without acquiring additional legally reusable unique records and verifying identities. First run focused finalist controls rather than rebuilding every engine for every sample. Record warm and cold I/O separately, actual page faults/RSS, bytes before/after compaction, build and update amplification.
+4. Complete native release strategy with upstream review, real registry-only production dependency graph, cross-platform package install and full chess API interchange. Full licenses/notice/SBOM, runtime provenance, fail-closed integrity policy, representative generation publication and safe multi-process runtime admission. Add hardware power-loss testing if available.
+5. Owner reviews all gates and ADRs. Only then approve format identifiers, production implementation and releases. No BlindBase migration as part of this qualification.
+
+Outstanding items are qualification gates, not deferred by owner choice. Pending CI is not a passed test.
