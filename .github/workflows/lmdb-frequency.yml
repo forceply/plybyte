@@ -16,6 +16,7 @@ jobs:
         include:
           - {tier: smoke, games: 25000, scratch: 1024, map: 1024, bits: 48, page: 768}
           - {tier: smoke, games: 25000, scratch: 1024, map: 1024, bits: 64, page: 768}
+          - {tier: smoke, games: 25000, scratch: 1024, map: 1024, bits: 128, page: 768}
           - {tier: smoke, games: 25000, scratch: 1024, map: 1024, bits: 32, page: 768}
           - {tier: rich, games: 100000, scratch: 2048, map: 2048, bits: 48, page: 768}
           - {tier: standard, games: 1000000, scratch: 4096, map: 4096, bits: 48, page: 768}

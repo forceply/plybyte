@@ -8,7 +8,7 @@ pub(super) struct Output<'a, W> {
     write: &'a mut W,
     stats: &'a mut DiskBuildStats,
     current: Option<(Key, hot_stream::State)>,
-    page: Vec<(u64, Hit)>,
+    page: Vec<(u64, u64, Hit)>,
     page_bytes: usize,
 }
 impl<'a, W: FnMut(&[u8], &[u8]) -> Result<()>> Output<'a, W> {
@@ -35,6 +35,7 @@ impl<'a, W: FnMut(&[u8], &[u8]) -> Result<()>> Output<'a, W> {
     fn flush_page(&mut self) -> Result<()> {
         self.stats.singleton_pages += singleton::write_pages(
             std::mem::take(&mut self.page),
+            self.bits,
             self.page_capacity,
             self.cancel,
             &mut self.write,
@@ -45,21 +46,25 @@ impl<'a, W: FnMut(&[u8], &[u8]) -> Result<()>> Output<'a, W> {
     fn flush_key(&mut self) -> Result<()> {
         if let Some((key, mut state)) = self.current.take() {
             if state.observations == 1 {
-                let fp = key.fingerprint(self.bits);
+                let (fp, suffix) = if self.bits == 128 {
+                    key.fingerprint128()
+                } else {
+                    (key.fingerprint(self.bits), 0)
+                };
                 if self.page.len() >= self.page_capacity
-                    && self.page.last().is_some_and(|(p, _)| *p != fp)
+                    && self.page.last().is_some_and(|(p, _, _)| *p != fp)
                 {
                     self.flush_page()?;
                 }
                 let hit = state.hits.pop().unwrap();
                 // Conservative maximum encoded size; do not allocate unbounded collision groups.
-                self.page_bytes += 32 + hit.variation.len() * 5;
+                self.page_bytes += 40 + hit.variation.len() * 5;
                 if self.page_bytes > MAX_BLOCK {
                     return Err(Error::Invalid(
                         "external singleton collision page limit".into(),
                     ));
                 }
-                self.page.push((fp, hit));
+                self.page.push((fp, suffix, hit));
                 self.stats.positions += 1;
                 self.stats.observe_frequency(&key, 1);
                 self.stats.singletons += 1;

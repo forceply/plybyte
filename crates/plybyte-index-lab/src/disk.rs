@@ -351,7 +351,7 @@ fn build_internal(
 ) -> Result<DiskBuildStats> {
     let (options, hybrid, hot_starts, expected, external_merge) = config;
     let bits = options.fingerprint_bits;
-    if bits > 64 {
+    if bits > 64 && bits != 128 {
         return Err(Error::Invalid("fingerprint width".into()));
     }
     if !(32..=1024).contains(&options.singleton_page_entries) {
@@ -481,7 +481,12 @@ fn build_internal(
             stats.positions += 1;
             stats.observe_frequency(&key, hits.len() as u64);
             if hits.len() == 1 {
-                singletons.push((key.fingerprint(bits), hits.pop().unwrap()));
+                let (fp, suffix) = if bits == 128 {
+                    key.fingerprint128()
+                } else {
+                    (key.fingerprint(bits), 0)
+                };
+                singletons.push((fp, suffix, hits.pop().unwrap()));
                 stats.singletons += 1;
                 continue;
             }
@@ -538,6 +543,7 @@ fn build_internal(
         }
         stats.singleton_pages += singleton::write_pages(
             singletons,
+            bits,
             options.singleton_page_entries,
             cancel,
             &mut write,
@@ -595,7 +601,7 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
         let v = read
             .get(MANIFEST, 122)?
             .ok_or_else(|| err("missing committed manifest"))?;
-        if v.len() != 122 || &v[..8] != VERSION || v[32] > 64 || v[49] > 1 {
+        if v.len() != 122 || &v[..8] != VERSION || (v[32] > 64 && v[32] != 128) || v[49] > 1 {
             return Err(err("disk manifest version/length"));
         }
         let seal = integrity::Seal::from_manifest(&v)?;

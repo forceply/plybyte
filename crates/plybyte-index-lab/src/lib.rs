@@ -99,7 +99,20 @@ impl Key {
             bb & m.required == m.required && bb & m.forbidden == 0
         })
     }
+    #[cfg(feature = "persistent")]
+    fn fingerprint128(&self) -> (u64, u64) {
+        use sha2::{Digest, Sha256};
+        let bytes = Sha256::digest(self.0);
+        (
+            u64::from_be_bytes(bytes[..8].try_into().unwrap()),
+            u64::from_be_bytes(bytes[8..16].try_into().unwrap()),
+        )
+    }
     fn fingerprint(&self, bits: u8) -> u64 {
+        #[cfg(feature = "persistent")]
+        if bits == 128 {
+            return self.fingerprint128().0;
+        }
         // Explicit deterministic FNV-1a, candidate routing only.
         let mut h = 0xcbf29ce484222325u64;
         for &b in &self.0 {

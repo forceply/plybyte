@@ -146,7 +146,7 @@ impl Spill {
     ) -> Result<Self> {
         if limits.max_scratch_bytes == 0
             || limits.max_partition_records == 0
-            || bits > 64
+            || (bits > 64 && !(cfg!(feature = "persistent") && bits == 128))
             || !(1..=1024).contains(&partitions)
             || !partitions.is_power_of_two()
         {
@@ -193,7 +193,7 @@ impl Spill {
         let aligned = if self.bits == 0 {
             0
         } else {
-            fp << (64 - self.bits)
+            fp << (64 - self.bits.min(64))
         };
         let i = if self.partition_bits == 0 {
             0

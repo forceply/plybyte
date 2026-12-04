@@ -1,12 +1,13 @@
 //! Sparse singleton pages keyed by their final fingerprint. Each collision group is indivisible.
 use super::*;
 pub(super) fn write_pages(
-    mut entries: Vec<(u64, Hit)>,
+    mut entries: Vec<(u64, u64, Hit)>,
+    bits: u8,
     page_entries: usize,
     cancel: &Cancel,
     mut write: impl FnMut(&[u8], &[u8]) -> Result<()>,
 ) -> Result<u64> {
-    entries.sort_unstable_by_key(|(fp, _)| *fp);
+    entries.sort_unstable_by_key(|(fp, suffix, _)| (*fp, *suffix));
     let mut pages = 0;
     let mut begin = 0;
     while begin < entries.len() {
@@ -20,10 +21,13 @@ pub(super) fn write_pages(
         // fields avoid a separate length byte and temporary allocation per reference.
         bytes.extend(entries[begin].0.to_be_bytes());
         let mut prev = entries[begin].0;
-        for (fp, h) in &entries[begin..end] {
+        for (fp, suffix, h) in &entries[begin..end] {
             cancel.check()?;
             put(fp - prev, &mut bytes);
             prev = *fp;
+            if bits == 128 {
+                bytes.extend(suffix.to_be_bytes());
+            }
             put(h.game.0, &mut bytes);
             put(h.ply.into(), &mut bytes);
             put(h.variation.len() as u64, &mut bytes);
@@ -48,7 +52,11 @@ pub(super) fn lookup(
     bits: u8,
     cancel: &Cancel,
 ) -> Result<Option<Hit>> {
-    let wanted = key.fingerprint(bits);
+    let (wanted, wanted_suffix) = if bits == 128 {
+        key.fingerprint128()
+    } else {
+        (key.fingerprint(bits), 0)
+    };
     let lower = prefix(3, &wanted.to_be_bytes());
     let mut found = None;
     // First page whose upper fingerprint is >= wanted. Collisions never span pages.
@@ -77,6 +85,16 @@ pub(super) fn lookup(
                 return Err(err("singleton ordering"));
             }
             seen += 1;
+            let suffix = if bits == 128 {
+                let data = v
+                    .get(at..at + 8)
+                    .ok_or_else(|| err("short 128-bit fingerprint"))?;
+                at += 8;
+                u64::from_be_bytes(data.try_into().unwrap())
+            } else {
+                0
+            };
+            let candidate = fp == wanted && suffix == wanted_suffix;
             let game = GameId(get(v, &mut at)?);
             let ply = u32::try_from(get(v, &mut at)?).map_err(|_| err("singleton ply"))?;
             let n = get(v, &mut at)?;
@@ -86,7 +104,7 @@ pub(super) fn lookup(
             let mut variation = Vec::new();
             for _ in 0..n {
                 let p = u32::try_from(get(v, &mut at)?).map_err(|_| err("singleton path"))?;
-                if fp == wanted {
+                if candidate {
                     variation.push(p);
                 }
             }
@@ -96,7 +114,7 @@ pub(super) fn lookup(
             } else {
                 Some(u16::try_from(m - 1).map_err(|_| err("singleton move"))?)
             };
-            if fp != wanted {
+            if !candidate {
                 continue;
             }
             let h = Hit {
@@ -110,7 +128,12 @@ pub(super) fn lookup(
                 return Err(err("source id mismatch"));
             }
             let actual = key_at(&g, &h, cancel)?;
-            if actual.fingerprint(bits) != fp {
+            if (if bits == 128 {
+                actual.fingerprint128()
+            } else {
+                (actual.fingerprint(bits), 0)
+            }) != (fp, suffix)
+            {
                 return Err(err("singleton fingerprint mismatch"));
             }
             if actual == *key {
@@ -221,6 +244,8 @@ mod tests {
             (8, 256, false),
             (48, 1024, false),
             (64, 1, false),
+            (128, 64, false),
+            (128, 1, true),
             (0, 1, true),
             (48, 1, true),
         ] {

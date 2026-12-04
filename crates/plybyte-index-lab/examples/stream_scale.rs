@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     fs,
-    io::{self, BufRead, BufReader, Read},
+    io::{self, BufRead, BufReader, Read, Seek, SeekFrom},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::mpsc,
@@ -130,6 +130,7 @@ fn hex(bytes: &[u8]) -> String {
 struct SampleSource {
     id: SnapshotId,
     games: BTreeMap<GameId, Game>,
+    jsonl: Option<(PathBuf, Vec<u64>)>,
 }
 impl Source for SampleSource {
     fn id(&self) -> SnapshotId {
@@ -137,13 +138,27 @@ impl Source for SampleSource {
     }
     fn game(&self, id: GameId, c: &Cancel) -> Result<Game> {
         c.check()?;
-        self.games.get(&id).cloned().ok_or(Error::NotFound)
+        if let Some(g) = self.games.get(&id) {
+            return Ok(g.clone());
+        }
+        let Some((path, offsets)) = &self.jsonl else {
+            return Err(Error::NotFound);
+        };
+        let at = *offsets
+            .get(usize::try_from(id.0.checked_sub(1).ok_or(Error::NotFound)?).map_err(failure)?)
+            .ok_or(Error::NotFound)?;
+        let mut f = BufReader::new(fs::File::open(path).map_err(failure)?);
+        f.seek(SeekFrom::Start(at)).map_err(failure)?;
+        let mut line = String::new();
+        f.read_line(&mut line).map_err(failure)?;
+        let g: Game = serde_json::from_str(&line).map_err(failure)?;
+        if g.header.id != id {
+            return Err(Error::Conflict);
+        }
+        Ok(g)
     }
     fn header(&self, id: GameId) -> Result<Header> {
-        self.games
-            .get(&id)
-            .map(|g| g.header.clone())
-            .ok_or(Error::NotFound)
+        Ok(self.game(id, &Cancel::default())?.header)
     }
 }
 // Length-delimited canonical occurrence stream: stable ID, hit count, and every
@@ -392,13 +407,56 @@ fn run(
     let mut src = SampleSource {
         id,
         games: BTreeMap::new(),
+        jsonl: None,
     };
-    let mut oracles = queries()?.into_iter().map(Oracle::new).collect::<Vec<_>>();
+    let mut qs = queries()?;
+    if matches!(input.format, Format::Jsonl) {
+        let mut file = BufReader::new(fs::File::open(&input.path)?);
+        let mut offsets = Vec::with_capacity(input.expected as usize);
+        let mut line = String::new();
+        let mut at = 0u64;
+        loop {
+            line.clear();
+            let n = file.read_line(&mut line)?;
+            if n == 0 {
+                break;
+            }
+            if offsets.is_empty() {
+                let g: Game = serde_json::from_str(&line)?;
+                let mut b = g.start.board()?;
+                for node in g.line.moves.iter().take(32) {
+                    b.play(gigachess::Move::from_word(node.word))
+                        .map_err(failure)?;
+                }
+                qs.push(Query {
+                    filter: Filter::All,
+                    position: Some(PositionQuery {
+                        position: Position::Exact(Start::Board96(
+                            b.to_board96().map_err(failure)?.to_vec(),
+                        )),
+                        scope: Scope::Mainline,
+                        occurrences: Occurrences::All,
+                    }),
+                    sort: Sort::Id,
+                });
+            }
+            offsets.push(at);
+            at += n as u64;
+        }
+        assert_eq!(offsets.len() as u64, input.expected);
+        src.jsonl = Some((input.path.clone(), offsets));
+    }
+    let mut oracles = qs.into_iter().map(Oracle::new).collect::<Vec<_>>();
     let mut prior = None;
     let mut mainline = 0u64;
     input.visit(&c, |g| {
         if prior.is_some_and(|p| p >= g.header.id) {
             return Err(Error::Invalid("unordered input".into()));
+        }
+        if src.jsonl.is_some() && g.header.id.0 != prior.map_or(1, |p: GameId| p.0 + 1) {
+            return Err(Error::Invalid(
+                "JSONL fallback requires dense ascending IDs".into(),
+            ));
         }
         prior = Some(g.header.id);
         mainline += g.line.moves.len() as u64;
@@ -466,6 +524,8 @@ fn run(
     let open_verified_ns = t.elapsed().as_nanos() as u64;
     let workloads = verify(&idx, &src, &oracles, &c)?;
     let page_stats = env.stat();
+    let v = heed::lmdb_version();
+    let native_version = format!("{}.{}.{}", v.major, v.minor, v.patch);
     drop(tx);
     env.prepare_for_closing().wait();
     assert_eq!(
@@ -478,7 +538,7 @@ fn run(
         stats.kv_bytes
     );
     Ok(
-        serde_json::json!({"games":input.expected,"input_sha256":hex(&hash),"input_format":match input.format{Format::Jsonl=>"canonical-jsonl",Format::PgnZstdPrefix=>"annotated-pgn-zstd-prefix"},"mainline_plies":mainline,"oracle_ns":oracle_ns,"build_ns":build_ns,"open_verified_ns":open_verified_ns,"file_bytes":file_bytes,"positions":stats.positions,"singletons":stats.singletons,"frequency_bands":["1","2-4","5-16","17-127","128-1023","1024+"],"material_phase_bands":["18+","7-17","0-6"],"frequency_positions":stats.frequency_positions,"frequency_occurrences":stats.frequency_occurrences,"occurrences":stats.frequency_occurrences.iter().flatten().sum::<u64>(),"record_key_bytes":stats.record_key_bytes,"record_value_bytes":stats.record_value_bytes,"logical_page_slack_and_structural_bytes":file_bytes.saturating_sub(stats.kv_bytes),"fingerprint_bits":std::env::var("PLYBYTE_FINGERPRINT_BITS").unwrap_or("48".into()),"singleton_page_entries":std::env::var("PLYBYTE_SINGLETON_PAGE").unwrap_or("768".into()),"native_version":{let v=heed::lmdb_version();format!("{}.{}.{}",v.major,v.minor,v.patch)},"page_size":page_stats.page_size,"branch_pages":page_stats.branch_pages,"leaf_pages":page_stats.leaf_pages,"overflow_pages":page_stats.overflow_pages,"logical_kv_bytes":stats.kv_bytes,"scratch_bytes":stats.scratch.scratch_bytes,"peak_scratch_bytes":stats.scratch.peak_scratch_bytes,"largest_partition":stats.scratch.max_partition_records,"merge_partitions":stats.scratch.merge_partitions,"merge_runs":stats.scratch.merge_runs,"peak_sort_records":stats.scratch.peak_sort_records,"streamed_hot_hits":stats.streamed_hot_hits,"peak_hot_buffer_hits":stats.peak_hot_buffer_hits,"retained_game_bodies":src.games.len(),"input_queue_capacity":16,"workloads":workloads,"qualification":"exact counts, aggregates and every matching occurrence group against independent oracle; first two pages verify complete headers; source retains only sampled game bodies, not a general game store; includes input parse and input rehash in build time"}),
+        serde_json::json!({"games":input.expected,"input_sha256":hex(&hash),"input_format":match input.format{Format::Jsonl=>"canonical-jsonl",Format::PgnZstdPrefix=>"annotated-pgn-zstd-prefix"},"mainline_plies":mainline,"oracle_ns":oracle_ns,"build_ns":build_ns,"open_verified_ns":open_verified_ns,"file_bytes":file_bytes,"positions":stats.positions,"singletons":stats.singletons,"frequency_bands":["1","2-4","5-16","17-127","128-1023","1024+"],"material_phase_bands":["18+","7-17","0-6"],"frequency_positions":stats.frequency_positions,"frequency_occurrences":stats.frequency_occurrences,"occurrences":stats.frequency_occurrences.iter().flatten().sum::<u64>(),"record_key_bytes":stats.record_key_bytes,"record_value_bytes":stats.record_value_bytes,"logical_page_slack_and_structural_bytes":file_bytes.saturating_sub(stats.kv_bytes),"fingerprint_bits":std::env::var("PLYBYTE_FINGERPRINT_BITS").unwrap_or("48".into()),"singleton_page_entries":std::env::var("PLYBYTE_SINGLETON_PAGE").unwrap_or("768".into()),"native_version":native_version,"page_size":page_stats.page_size,"branch_pages":page_stats.branch_pages,"leaf_pages":page_stats.leaf_pages,"overflow_pages":page_stats.overflow_pages,"logical_kv_bytes":stats.kv_bytes,"scratch_bytes":stats.scratch.scratch_bytes,"peak_scratch_bytes":stats.scratch.peak_scratch_bytes,"largest_partition":stats.scratch.max_partition_records,"merge_partitions":stats.scratch.merge_partitions,"merge_runs":stats.scratch.merge_runs,"peak_sort_records":stats.scratch.peak_sort_records,"streamed_hot_hits":stats.streamed_hot_hits,"peak_hot_buffer_hits":stats.peak_hot_buffer_hits,"retained_game_bodies":src.games.len(),"fallback_offset_bytes":src.jsonl.as_ref().map_or(0,|(_,v)|v.len()*8),"input_queue_capacity":16,"workloads":workloads,"qualification":"exact counts, aggregates and every matching occurrence group against independent oracle; first two pages verify complete headers; source retains sampled game bodies and a JSONL offset fallback for exact collision replay; not a production game store; includes input parse and input rehash in build time"}),
     )
 }
 fn main() -> Any<()> {
