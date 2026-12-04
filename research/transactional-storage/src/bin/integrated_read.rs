@@ -363,7 +363,10 @@ fn main() -> R<()> {
         generation: 1,
     };
     #[cfg(all(feature = "sqlite", feature = "lmdb"))]
-    if matches!(index_mode.as_str(), "unified-disk" | "unified-disk-baseline") {
+    if matches!(
+        index_mode.as_str(),
+        "unified-disk" | "unified-disk-baseline"
+    ) {
         return unified_runner::run(
             engine, index_mode, scratch, corpus, sid, n, &c, case, metric, corpus_sha, plan_sha,
         );
