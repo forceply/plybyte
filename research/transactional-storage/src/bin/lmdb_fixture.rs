@@ -67,7 +67,7 @@ fn parts(g: &Game) -> R<(Vec<u8>, Vec<u8>, Vec<u8>, Vec<u8>)> {
 }
 fn main() -> R<()> {
     let a = std::env::args().skip(1).collect::<Vec<_>>();
-    if a.len() != 2 {
+    if a.len() != 2 && !(a.len() == 3 && a[2] == "representative") {
         return Err("usage: lmdb_fixture OUTPUT synthetic|canonical-jsonl".into());
     }
     let p = Path::new(&a[0]);
@@ -83,6 +83,23 @@ fn main() -> R<()> {
             Ok(())
         })?;
     }
+    if a.len() == 3 {
+        let mut last = games
+            .last()
+            .ok_or("empty representative corpus")?
+            .header
+            .id
+            .0;
+        for mut game in semantic_games()? {
+            last += 1;
+            game.header.id = GameId(last);
+            // Explicit overflow-page case, not a claim about real corpus annotations.
+            game.line
+                .initial_comments
+                .push("Long annotation — Ω ".repeat(512));
+            games.push(game);
+        }
+    }
     if games.is_empty() {
         return Err("empty fixture".into());
     }
@@ -94,7 +111,7 @@ fn main() -> R<()> {
     let mut pos = BTreeMap::<[u8; 40], Vec<[u8; 16]>>::new();
     // For the portable annotated fixture, persist all-variation postings too.
     let mut vars = BTreeMap::<Vec<u8>, Vec<u8>>::new();
-    let test_vars = a[1] == "synthetic";
+    let test_vars = a[1] == "synthetic" || a.len() == 3;
     for g in &games {
         let id = g.header.id.0.to_be_bytes();
         let (f, h, m, a) = parts(g)?;
@@ -231,6 +248,129 @@ fn main() -> R<()> {
         }
         rec(&mut list, &k, &packed)?;
         occurrences += hs.len() as u64;
+    }
+    // Representative physical-schema sidecars. Dictionaries are append-only
+    // and unused entries survive deletion. Headers retain PBX2 bytes for
+    // comparison; this is not yet normalized production header encoding.
+    if a.len() == 3 {
+        use std::collections::BTreeSet;
+        let names = games
+            .iter()
+            .flat_map(|g| {
+                [
+                    &g.header.white,
+                    &g.header.black,
+                    &g.header.event,
+                    &g.header.site,
+                ]
+            })
+            .filter_map(|e| e.name.as_ref())
+            .cloned()
+            .collect::<BTreeSet<_>>();
+        let dictionary = names
+            .into_iter()
+            .enumerate()
+            .map(|(i, n)| (n, i as u32 + 1))
+            .collect::<BTreeMap<_, _>>();
+        let mut ordered = dictionary
+            .iter()
+            .map(|(n, id)| (*id, n))
+            .collect::<Vec<_>>();
+        ordered.sort_by_key(|(id, _)| *id);
+        let mut w = writer(p, "entities")?;
+        for (id, name) in ordered {
+            rec(&mut w, &id.to_be_bytes(), name.as_bytes())?;
+        }
+        w.flush()?;
+        let mut keys = BTreeSet::<[u8; 13]>::new();
+        for g in &games {
+            let mut fields = Vec::new();
+            for (i, e) in [
+                &g.header.white,
+                &g.header.black,
+                &g.header.event,
+                &g.header.site,
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                if let Some(name) = &e.name {
+                    fields.push((i as u8, dictionary[name]));
+                }
+            }
+            if let Some(v) = g.header.date.year {
+                fields.push((4, u32::from(v)));
+            }
+            if let Some(v) = g.header.white_elo {
+                fields.push((5, u32::from(v)));
+            }
+            if let Some(v) = g.header.black_elo {
+                fields.push((6, u32::from(v)));
+            }
+            let result = match g.header.result {
+                GameResult::WhiteWin => 1,
+                GameResult::BlackWin => 2,
+                GameResult::Draw => 3,
+                GameResult::Unfinished => 4,
+                GameResult::Unknown => 5,
+            };
+            fields.push((7, result));
+            for (f, v) in fields {
+                let mut k = [0u8; 13];
+                k[0] = f;
+                k[1..5].copy_from_slice(&v.to_be_bytes());
+                k[5..].copy_from_slice(&g.header.id.0.to_be_bytes());
+                if !keys.insert(k) {
+                    return Err("duplicate metadata key".into());
+                }
+            }
+        }
+        let mut m = writer(p, "metadata")?;
+        let mut d = writer(p, "delete-metadata")?;
+        let first = games[0].header.id.0.to_be_bytes();
+        for k in keys {
+            rec(&mut m, &k, &[1])?;
+            if k[5..] == first {
+                rec(&mut d, &k, &[1])?;
+            }
+        }
+        m.flush()?;
+        d.flush()?;
+        let mut aggregate_keys = vec![Start::Standard];
+        for g in &games {
+            if aggregate_keys.len() >= 5 {
+                break;
+            }
+            if !aggregate_keys.contains(&g.start) {
+                aggregate_keys.push(g.start.clone());
+            }
+        }
+        let mut rows = BTreeMap::new();
+        let mut removed = BTreeMap::new();
+        for start in aggregate_keys {
+            let key = Index::compact_key(&start)?;
+            let q = Query {
+                filter: Filter::All,
+                position: Some(PositionQuery {
+                    position: Position::Exact(start),
+                    scope: Scope::Mainline,
+                    occurrences: Occurrences::All,
+                }),
+                sort: Sort::Id,
+            };
+            for (set, map) in [(&games[..], &mut rows), (&games[1..], &mut removed)] {
+                let hits = query(set, &q, &c)?;
+                let stats = aggregate(&hits).into_iter().collect::<Vec<_>>();
+                map.insert(key, bincode::serialize(&stats)?);
+            }
+        }
+        for (name, map) in [("aggregates", rows), ("delete-aggregates", removed)] {
+            let mut w = writer(p, name)?;
+            for (k, v) in map {
+                rec(&mut w, &k, &v)?;
+            }
+            w.flush()?;
+        }
     }
     let mut del_hits = writer(p, "delete-hits")?;
     let mut del_all = writer(p, "delete-all")?;

@@ -55,17 +55,11 @@ static int space(MDB_env*e,int expect_mapfull,int n){
  return rc;
 }
 #if MDB_VERSION_MAJOR>=1
-static void crc32(const MDB_val*src,MDB_val*dst,const MDB_val*key){
- (void)key;REQUIRE(dst->mv_size==4);
- const unsigned char*p=src->mv_data;uint32_t c=~0u;
- for(size_t i=0;i<src->mv_size;i++){c^=p[i];for(unsigned b=0;b<8;b++)c=(c>>1)^((0u-(c&1u))&0x82f63b78u);}
- c=~c;unsigned char*d=dst->mv_data;d[0]=(unsigned char)c;d[1]=(unsigned char)(c>>8);d[2]=(unsigned char)(c>>16);d[3]=(unsigned char)(c>>24);
-}
 static MDB_env* check_env(const char*path,int create,int ro,int checksum){
  MDB_env*e;TRY(mdb_env_create(&e));TRY(mdb_env_set_mapsize(e,32*1024*1024));TRY(mdb_env_set_maxdbs(e,16));
  unsigned flags=MDB_NOSUBDIR|(ro?MDB_RDONLY:0);
  if(create)TRY(mdb_env_set_pagesize(e,4096));
- if(checksum){TRY(mdb_env_set_checksum(e,crc32,4));flags|=MDB_REMAP_CHUNKS;}
+ if(checksum){crc_init();TRY(mdb_env_set_checksum(e,pb_crc32c,4));flags|=MDB_REMAP_CHUNKS;}
  TRY(mdb_env_open(e,path,flags,0600));return e;
 }
 static void make_check(MDB_env*e,const char*root){

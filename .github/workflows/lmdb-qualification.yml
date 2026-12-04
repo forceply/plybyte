@@ -171,6 +171,9 @@ jobs:
       - run: |
           cp "$RUNNER_TEMP/lmdb-binaries/provenance.json" evidence/native-provenance.json
           python3 benchmarks/lmdb-qualification/run.py screen "$RUNNER_TEMP/lmdb-binaries" "$RUNNER_TEMP/lmdb-fixture" evidence/results
+      - name: Official checksum latency and backup regression
+        if: matrix.tier == 'smoke'
+        run: python3 benchmarks/lmdb-qualification/checksum_screen.py "$RUNNER_TEMP/lmdb-binaries" "$RUNNER_TEMP/lmdb-fixture" evidence/checksums
       - name: Adaptive transactional posting screen
         if: success()
         run: python3 benchmarks/lmdb-qualification/run.py adaptive "$RUNNER_TEMP/lmdb-binaries" "$RUNNER_TEMP/lmdb-fixture" evidence/adaptive

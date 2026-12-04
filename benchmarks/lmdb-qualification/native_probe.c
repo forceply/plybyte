@@ -53,6 +53,22 @@ static void choose(const char* layout){
  else REQUIRE(0);
  tables[nt++]=(Table){"all",0}; /* Empty for large mainline-only corpus. */
 }
+#if MDB_VERSION_MAJOR>=1
+/* CRC32C (Castagnoli), reflected, init/final xor all ones, little-endian
+ * four-byte result. Initialise before opening env; callback is read-only. */
+static uint32_t crc_table[256];
+static void crc_init(void){
+ for(unsigned i=0;i<256;i++){uint32_t c=i;for(unsigned j=0;j<8;j++)c=(c>>1)^((0u-(c&1u))&0x82f63b78u);crc_table[i]=c;}
+}
+static uint32_t crc_bytes(const unsigned char*p,size_t n){
+ uint32_t c=~0u;for(size_t i=0;i<n;i++)c=(c>>8)^crc_table[(c^p[i])&255u];return ~c;
+}
+static void pb_crc32c(const MDB_val*src,MDB_val*dst,const MDB_val*key){
+ (void)key;REQUIRE(dst->mv_size==4);
+ uint32_t c=crc_bytes(src->mv_data,src->mv_size);
+ unsigned char*d=dst->mv_data;d[0]=(unsigned char)c;d[1]=(unsigned char)(c>>8);d[2]=(unsigned char)(c>>16);d[3]=(unsigned char)(c>>24);
+}
+#endif
 static MDB_env* open_env(const char* file,int ro,int create,int page){
  MDB_env*e=NULL;TRY(mdb_env_create(&e));TRY(mdb_env_set_maxdbs(e,16));TRY(mdb_env_set_maxreaders(e,64));
  size_t map_size=(size_t)2*1024*1024*1024;
@@ -64,10 +80,24 @@ static MDB_env* open_env(const char* file,int ro,int create,int page){
 #else
  REQUIRE(page==0);
 #endif
- TRY(mdb_env_open(e,file,MDB_NOSUBDIR|(ro?MDB_RDONLY:0),0600));
+ unsigned flags=MDB_NOSUBDIR|(ro?MDB_RDONLY:0);
+ const char*immutable=getenv("PLYBYTE_LAB_IMMUTABLE");
+ if(immutable){REQUIRE(ro&&!strcmp(immutable,"1"));flags|=MDB_NOLOCK;}
+ const char* checksum=getenv("PLYBYTE_LAB_CHECKSUM");
+ if(checksum&&strcmp(checksum,"off")){
+#if MDB_VERSION_MAJOR>=1
+  REQUIRE(!strcmp(checksum,"crc32c"));crc_init();REQUIRE(crc_bytes((const unsigned char*)"123456789",9)==0xe3069283u);
+  TRY(mdb_env_set_checksum(e,pb_crc32c,4));flags|=MDB_REMAP_CHUNKS;
+#else
+  REQUIRE(0);
+#endif
+ }
+ uint64_t before_open=now_ns();TRY(mdb_env_open(e,file,flags,0600));
+ uint64_t open_ns=now_ns()-before_open;
  MDB_stat st;TRY(mdb_env_stat(e,&st));if(create&&page)REQUIRE(st.ms_psize==(unsigned)page);
  int ma,mi,pa; mdb_version(&ma,&mi,&pa); REQUIRE(ma==MDB_VERSION_MAJOR&&mi==MDB_VERSION_MINOR&&pa==MDB_VERSION_PATCH);
  printf("{\"version\":\"%d.%d.%d\",\"os_page\":%u,\"db_page\":%u,\"max_key\":%d,\"pointer_bytes\":%zu}\n",ma,mi,pa,os_page(),st.ms_psize,mdb_env_get_maxkeysize(e),sizeof(void*));fflush(stdout);
+ printf("{\"native_open_ns\":%llu,\"checksum\":\"%s\"}\n",(unsigned long long)open_ns,checksum?checksum:"off");
  return e;
 }
 static void stats(MDB_txn*t,MDB_dbi d,const char*name){
@@ -142,6 +172,33 @@ static void probes(MDB_env*e,const char*root){
   release(&p);
  }fclose(f);mdb_txn_abort(t);
 }
+static void read_bench(MDB_env*e,const char*root){
+ // Sample actual logical rows from each partition; verify exact bytes and
+ // distinguish point access, complete verified scan, and occurrence lookup.
+ for(int j=0;j<nt-2;j++){
+  Table s=tables[j];FILE*f=input(root,s.name);Row sample[128];unsigned n=0;
+  // 128 reproducible IDs spread across the input, bounded sample memory.
+  Row r;uint64_t count=0;
+  while(next(f,&r)){
+   count++;
+   if(n<128){sample[n++]=r;}
+   else {uint64_t x=count*6364136223846793005ull+1442695040888963407ull;uint64_t slot=x%count;
+    if(slot<128){release(&sample[slot]);sample[slot]=r;}else release(&r);}
+  }
+  fclose(f);REQUIRE(n);
+  MDB_txn*t;MDB_dbi d;TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));TRY(mdb_dbi_open(t,s.name,0,&d));
+  for(unsigned i=0;i<n;i++){MDB_val v;TRY(mdb_get(t,d,&sample[i].k,&v));REQUIRE(eq(v,sample[i].v));}
+  printf("{\"table\":\"%s\",\"point_batch\":%u,\"point_ns\":[",s.name,n);
+  for(int j=0;j<30;j++){
+   uint64_t start=now_ns();size_t total=0;
+   for(unsigned i=0;i<n;i++){MDB_val v;TRY(mdb_get(t,d,&sample[i].k,&v));REQUIRE(v.mv_size==sample[i].v.mv_size);total+=v.mv_size;}
+   printf("%s%llu",j?",":"",(unsigned long long)(now_ns()-start));REQUIRE(total>0);
+  }
+  puts("]}");
+  for(unsigned i=0;i<n;i++){MDB_val v;TRY(mdb_get(t,d,&sample[i].k,&v));REQUIRE(eq(v,sample[i].v));release(&sample[i]);}
+  mdb_txn_abort(t);
+ }
+}
 static void patch_kind(MDB_env*e,const char*root,int repeat,const char*kind){
  const char*prefix=!strcmp(kind,"header")?"patch-header-":!strcmp(kind,"annotation")?"patch-annotation-":"patch-";
  for(int i=0;i<(repeat<0?-repeat:repeat);i++){
@@ -167,15 +224,16 @@ int main(int argc,char**argv){
  int creating=!strcmp(mode,"build")||!strcmp(mode,"header-build");
  int header_only=!strcmp(mode,"header-build")||!strcmp(mode,"header-read");
  if(header_only){nt=1;tables[0].name="headers";tables[0].flags=0;}
- int ro=!strcmp(mode,"verify")||!strcmp(mode,"verify-patched")||!strcmp(mode,"verify-header")||!strcmp(mode,"verify-annotation")||!strcmp(mode,"compact")||!strcmp(mode,"header-read")||!strcmp(mode,"hold");
+ int ro=!strcmp(mode,"verify")||!strcmp(mode,"verify-patched")||!strcmp(mode,"verify-header")||!strcmp(mode,"verify-annotation")||!strcmp(mode,"compact")||!strcmp(mode,"backup")||!strcmp(mode,"header-read")||!strcmp(mode,"read-bench")||!strcmp(mode,"hold");
  MDB_env*e=open_env(db,ro,creating,page);
  if(creating)build(e,root,argc>6?atoi(argv[6]):0);
  else if(!strcmp(mode,"verify")||!strcmp(mode,"verify-patched")||!strcmp(mode,"header-read")){verify(e,root,!strcmp(mode,"verify-patched"));if(!header_only)probes(e,root);}
+ else if(!strcmp(mode,"read-bench")){uint64_t t=now_ns();verify(e,root,0);printf("{\"verified_scan_ns\":%llu}\n",(unsigned long long)(now_ns()-t));read_bench(e,root);probes(e,root);}
  else if(!strcmp(mode,"patch"))patch(e,root,argc>6?atoi(argv[6]):1);
  else if(!strcmp(mode,"patch-header")||!strcmp(mode,"patch-annotation"))patch_kind(e,root,argc>6?atoi(argv[6]):1,!strcmp(mode,"patch-header")?"header":"annotation");
  else if(!strcmp(mode,"reset-header")||!strcmp(mode,"reset-annotation"))patch_kind(e,root,-1,!strcmp(mode,"reset-header")?"header":"annotation");
  else if(!strcmp(mode,"verify-header")||!strcmp(mode,"verify-annotation")){verify(e,root,!strcmp(mode,"verify-header")?2:3);probes(e,root);}
- else if(!strcmp(mode,"compact")){REQUIRE(argc==7);TRY(mdb_env_copy2(e,argv[6],MDB_CP_COMPACT));}
+ else if(!strcmp(mode,"compact")||!strcmp(mode,"backup")){REQUIRE(argc==7);TRY(mdb_env_copy2(e,argv[6],!strcmp(mode,"compact")?MDB_CP_COMPACT:0));}
  else if(!strcmp(mode,"hold")){
   MDB_txn*t;MDB_dbi d;TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));TRY(mdb_dbi_open(t,"headers",0,&d));
   FILE*f=input(root,"headers");Row row;REQUIRE(next(f,&row));fclose(f);

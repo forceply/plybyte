@@ -1,0 +1,131 @@
+name: LMDB annotated checksum portability
+on:
+  push:
+    branches: [integration/p0-lmdb-qualification]
+    paths: [".github/workflows/lmdb-representative.yml", "benchmarks/lmdb-qualification/representative.py", "crates/plybyte/examples/native_annotated_export.rs", "research/transactional-storage/src/bin/lmdb_fixture.rs"]
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: |
+          python3 scripts/verify-corpus.py smoke "$RUNNER_TEMP/corpus"
+          cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example native_annotated_export
+          target/release/examples/native_annotated_export "$RUNNER_TEMP/corpus/native/realistic-25000.2cbh" "$RUNNER_TEMP/annotated.jsonl"
+          cargo +1.97.1 build --release --locked --manifest-path research/transactional-storage/Cargo.toml --no-default-features --features consolidation --bin lmdb_fixture
+          research/transactional-storage/target/release/lmdb_fixture fixture "$RUNNER_TEMP/annotated.jsonl" representative
+          sha256sum fixture/* > fixture/hashes.txt
+          cp "$RUNNER_TEMP/corpus/verified.json" fixture/source-members.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: representative-fixture
+          path: fixture/
+  producer:
+    needs: fixture
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: mac-arm64}
+          - {os: macos-15-intel, id: mac-x64}
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: representative-fixture
+          path: fixture
+      - run: python benchmarks/lmdb-qualification/run.py build binaries
+      - run: python benchmarks/lmdb-qualification/representative.py produce binaries fixture evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: representative-producer-${{ matrix.id }}
+          path: |
+            evidence/report.json
+            evidence/*.pbtest
+          retention-days: 14
+  consumer:
+    needs: [fixture, producer]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: mac-arm64}
+          - {os: macos-15-intel, id: mac-x64}
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: representative-fixture
+          path: fixture
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: representative-producer-*
+          path: producers
+      - run: python benchmarks/lmdb-qualification/run.py build binaries
+      - run: python benchmarks/lmdb-qualification/representative.py consume binaries fixture evidence producers
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: representative-consumer-${{ matrix.id }}
+          path: |
+            evidence/report.json
+            evidence/*/*.pbtest
+          retention-days: 14
+  return:
+    needs: [fixture, consumer]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: mac-arm64}
+          - {os: macos-15-intel, id: mac-x64}
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: representative-fixture
+          path: fixture
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: representative-consumer-*
+          path: consumers
+      - run: python benchmarks/lmdb-qualification/run.py build binaries
+      - run: python benchmarks/lmdb-qualification/representative.py return binaries fixture evidence consumers ${{ matrix.id }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: representative-return-${{ matrix.id }}
+          path: evidence/report.json
+          retention-days: 14

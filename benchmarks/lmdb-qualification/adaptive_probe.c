@@ -4,13 +4,13 @@
 #include "native_probe.c"
 #undef main
 #define WIDTH 16u
-static unsigned rare_max=8, seg_shift=8, packed_rare=0;
+static unsigned rare_max=8, seg_shift=8, packed_rare=0, representative_schema=0;
 #define RARE_MAX rare_max
 #define DELTA_MAX 32u
 #define SEG_SHIFT seg_shift
 #define MAX_HITS (LIMIT/WIDTH)
 typedef struct{unsigned char *a;size_t n,cap;} Hits;
-typedef struct{MDB_dbi rare,hot,base,delta,headers,moves,ann,all;} A;
+typedef struct{MDB_dbi rare,hot,base,delta,headers,moves,ann,all,entities,metadata,aggregates;} A;
 static void grow(Hits*h,size_t n){
  REQUIRE(n<=MAX_HITS);
  if(n<=h->cap)return;
@@ -31,13 +31,18 @@ static void open_a(MDB_txn*t,A*a,unsigned create){
  TRY(mdb_dbi_open(t,"all",create,&a->all));
  TRY(mdb_dbi_open(t,"ad-rare",create|((create&&!packed_rare)?(MDB_DUPSORT|MDB_DUPFIXED):0),&a->rare));
  MDB_dbi config;TRY(mdb_dbi_open(t,"ad-config",create,&config));
- unsigned char bytes[4]={1,(unsigned char)packed_rare,(unsigned char)rare_max,(unsigned char)seg_shift};
- MDB_val ck=val("schema",6), cv=val(bytes,4),got;
+ unsigned char bytes[5]={1,(unsigned char)packed_rare,(unsigned char)rare_max,(unsigned char)seg_shift,(unsigned char)representative_schema};
+ MDB_val ck=val("schema",6), cv=val(bytes,5),got;
  if(create)put(t,config,ck,cv,MDB_NOOVERWRITE);
  else{REQUIRE(get(t,config,ck,&got)&&eq(cv,got));}
  TRY(mdb_dbi_open(t,"ad-hot",create,&a->hot));
  TRY(mdb_dbi_open(t,"ad-base",create,&a->base));
  TRY(mdb_dbi_open(t,"ad-delta",create|(create?(MDB_DUPSORT|MDB_DUPFIXED):0),&a->delta));
+ if(representative_schema){
+  TRY(mdb_dbi_open(t,"entities",create,&a->entities));
+  TRY(mdb_dbi_open(t,"metadata",create,&a->metadata));
+  TRY(mdb_dbi_open(t,"aggregates",create,&a->aggregates));
+ }
 }
 static void segkey(unsigned char*k,const unsigned char*pos,const unsigned char*hit){memcpy(k,pos,40);bewrite(k+40,be64(hit)>>SEG_SHIFT,8);}
 static size_t vput(unsigned char*p,uint64_t n){size_t j=0;while(n>=128){p[j++]=(unsigned char)n|128;n>>=7;}p[j++]=(unsigned char)n;return j;}
@@ -271,11 +276,11 @@ static void check_cb(MDB_txn*t,A*a,unsigned char*k,Hits*h,void*ctx){
  if(h->n<=RARE_MAX)c->rare+=packed_rare?(n>0):n;else c->hot++;
  clear(&actual);
 }
-static void verify_game_table(MDB_txn*t,MDB_dbi d,const char*root,const char*name,uint64_t deleted,int var_table){
+static void verify_game_table(MDB_txn*t,MDB_dbi d,const char*root,const char*name,uint64_t deleted,int game_offset){
  FILE*f=input(root,name);Row r;MDB_cursor*c;TRY(mdb_cursor_open(t,d,&c));MDB_val k,v;size_t count=0;
  while(next(f,&r)){
-  REQUIRE(r.k.mv_size>=(var_table?48:8));
-  if(deleted&&be64((unsigned char*)r.k.mv_data+(var_table?40:0))==deleted){release(&r);continue;}
+  if(game_offset>=0)REQUIRE(r.k.mv_size>=(size_t)game_offset+8);
+  if(deleted&&game_offset>=0&&be64((unsigned char*)r.k.mv_data+game_offset)==deleted){release(&r);continue;}
   TRY(mdb_cursor_get(c,&k,&v,count?MDB_NEXT:MDB_FIRST));REQUIRE(eq(k,r.k)&&eq(v,r.v));count++;release(&r);
  }
  REQUIRE(mdb_cursor_get(c,&k,&v,count?MDB_NEXT:MDB_FIRST)==MDB_NOTFOUND);
@@ -294,24 +299,33 @@ static void verify_a(MDB_txn*t,A*a,const char*root,uint64_t deleted){
   REQUIRE(rc==MDB_NOTFOUND);mdb_cursor_close(cursor);
  }
  verify_game_table(t,a->headers,root,"headers",deleted,0);verify_game_table(t,a->moves,root,"moves",deleted,0);
- verify_game_table(t,a->ann,root,"annotations",deleted,0);verify_game_table(t,a->all,root,"all",deleted,1);
+ verify_game_table(t,a->ann,root,"annotations",deleted,0);verify_game_table(t,a->all,root,"all",deleted,40);
+ if(representative_schema){
+  verify_game_table(t,a->entities,root,"entities",0,-1);
+  verify_game_table(t,a->metadata,root,"metadata",deleted,5);
+  verify_game_table(t,a->aggregates,root,deleted?"delete-aggregates":"aggregates",0,-1);
+ }
  printf("{\"verified_occurrences\":%zu,\"position_groups\":%zu,\"deleted_id\":%llu}\n",c.count,c.groups,(unsigned long long)deleted);
 }
 static void build_a(MDB_env*e,const char*root){
- uint64_t t0=now_ns();MDB_txn*t;A a;TRY(mdb_txn_begin(e,NULL,0,&t));open_a(t,&a,MDB_CREATE);
- const char*names[]={"headers","moves","annotations","all"};MDB_dbi dbs[]={a.headers,a.moves,a.ann,a.all};
- for(int i=0;i<4;i++){FILE*f=input(root,names[i]);Row r;while(next(f,&r)){put(t,dbs[i],r.k,r.v,MDB_APPEND);release(&r);}fclose(f);}
+ uint64_t t0=now_ns();MDB_txn*t;A a={0};TRY(mdb_txn_begin(e,NULL,0,&t));open_a(t,&a,MDB_CREATE);
+ const char*names[]={"headers","moves","annotations","all","entities","metadata","aggregates"};MDB_dbi dbs[]={a.headers,a.moves,a.ann,a.all,a.entities,a.metadata,a.aggregates};
+ for(int i=0;i<(representative_schema?7:4);i++){FILE*f=input(root,names[i]);Row r;while(next(f,&r)){put(t,dbs[i],r.k,r.v,MDB_APPEND);release(&r);}fclose(f);}
  RareBlock b={0};groups(t,&a,root,init_cb,&b);if(b.n){rb_write(t,&a,b.item,b.n);rb_clear(&b);}
  uint64_t pre=now_ns();TRY(mdb_txn_commit(t));printf("{\"adaptive_build_ns\":%llu,\"commit_ns\":%llu}\n",(unsigned long long)(now_ns()-t0),(unsigned long long)(now_ns()-pre));
 }
 static uint64_t first_id(const char*root){FILE*f=input(root,"headers");Row r;REQUIRE(next(f,&r));uint64_t id=be64(r.k.mv_data);release(&r);fclose(f);return id;}
 static void edit_a(MDB_env*e,const char*root,int add,int commit){
- uint64_t start=now_ns();MDB_txn*t;A a;TRY(mdb_txn_begin(e,NULL,0,&t));open_a(t,&a,0);
+ uint64_t start=now_ns();MDB_txn*t;A a={0};TRY(mdb_txn_begin(e,NULL,0,&t));open_a(t,&a,0);
  const char*names[]={"headers","moves","annotations"};MDB_dbi dbs[]={a.headers,a.moves,a.ann};
  for(int i=0;i<3;i++){FILE*f=input(root,names[i]);Row r;REQUIRE(next(f,&r));if(add)put(t,dbs[i],r.k,r.v,MDB_NOOVERWRITE);else TRY(mdb_del(t,dbs[i],&r.k,NULL));release(&r);fclose(f);}
  FILE*f=input(root,"delete-hits");Row r;size_t n=0;
  while(next(f,&r)){REQUIRE(r.k.mv_size==40&&r.v.mv_size==16);update(t,&a,r.k.mv_data,r.v.mv_data,add);n++;release(&r);}fclose(f);
  f=input(root,"delete-all");while(next(f,&r)){if(add)put(t,a.all,r.k,r.v,MDB_NOOVERWRITE);else TRY(mdb_del(t,a.all,&r.k,NULL));release(&r);}fclose(f);
+ if(representative_schema){
+  f=input(root,"delete-metadata");while(next(f,&r)){if(add)put(t,a.metadata,r.k,r.v,MDB_NOOVERWRITE);else TRY(mdb_del(t,a.metadata,&r.k,NULL));release(&r);}fclose(f);
+  f=input(root,add?"aggregates":"delete-aggregates");while(next(f,&r)){put(t,a.aggregates,r.k,r.v,0);release(&r);}fclose(f);
+ }
  uint64_t pre=now_ns();if(commit==2){puts("READY");fflush(stdout);REQUIRE(getchar()!=EOF);mdb_txn_abort(t);}
  else if(commit){TRY(mdb_txn_commit(t));if(commit==3){puts("READY");fflush(stdout);REQUIRE(getchar()!=EOF);}}
  else mdb_txn_abort(t);
@@ -330,7 +344,7 @@ static void query_a(MDB_txn*t,A*a,const char*root){
  }fclose(f);
 }
 static void transitions(MDB_env*e){
- MDB_txn*t;A a;TRY(mdb_txn_begin(e,NULL,0,&t));open_a(t,&a,0);
+ MDB_txn*t;A a={0};TRY(mdb_txn_begin(e,NULL,0,&t));open_a(t,&a,0);
  unsigned char pos[40],hit[16]={0};memset(pos,255,40);MDB_val v;
  REQUIRE(!get(t,a.hot,val(pos,40),&v)&&!get(t,a.rare,val(pos,40),&v));
  for(uint64_t id=1;id<=64;id++){bewrite(hit,id,8);update(t,&a,pos,hit,1);}
@@ -346,9 +360,10 @@ static void transitions(MDB_env*e){
  }
  mdb_txn_abort(t);puts("{\"promotion_and_delta_merge_rollback\":true}");
 }
-static void stats_a(MDB_txn*t,A*a){stats(t,a->headers,"headers");stats(t,a->moves,"moves");stats(t,a->ann,"annotations");stats(t,a->all,"all");stats(t,a->rare,"ad-rare");stats(t,a->hot,"ad-hot");stats(t,a->base,"ad-base");stats(t,a->delta,"ad-delta");}
+static void stats_a(MDB_txn*t,A*a){if(representative_schema){stats(t,a->entities,"entities");stats(t,a->metadata,"metadata");stats(t,a->aggregates,"aggregates");}stats(t,a->headers,"headers");stats(t,a->moves,"moves");stats(t,a->ann,"annotations");stats(t,a->all,"all");stats(t,a->rare,"ad-rare");stats(t,a->hot,"ad-hot");stats(t,a->base,"ad-base");stats(t,a->delta,"ad-delta");}
 int main(int argc,char**argv){
  REQUIRE(argc>=4);setvbuf(stdout,NULL,_IONBF,0);
+ const char*rep=getenv("PLYBYTE_REPRESENTATIVE");representative_schema=rep&&!strcmp(rep,"1");
  const char*conf=getenv("PLYBYTE_ADAPTIVE_CONFIG");
  if(conf){
   if(!strcmp(conf,"packed8-256")){packed_rare=1;rare_max=8;seg_shift=8;}
@@ -359,23 +374,24 @@ int main(int argc,char**argv){
  }
  printf("{\"packed_rare\":%u,\"rare_max\":%u,\"segment_shift\":%u,\"delta_max\":%u}\n",packed_rare,rare_max,seg_shift,DELTA_MAX);
  const char*mode=argv[1],*path=argv[2],*root=argv[3];
- int create=!strcmp(mode,"build");int ro=!strcmp(mode,"verify")||!strcmp(mode,"verify-deleted")||!strcmp(mode,"compact");
+ int create=!strcmp(mode,"build");int ro=!strcmp(mode,"verify")||!strcmp(mode,"verify-deleted")||!strcmp(mode,"compact")||!strcmp(mode,"backup");
  MDB_env*e=open_env(path,ro,create,argc>4?atoi(argv[4]):0);
  if(create){build_a(e,root);}
  else if(!strcmp(mode,"edit")){
-  uint64_t id=first_id(root);MDB_txn*t;A a;transitions(e);
+  uint64_t id=first_id(root);MDB_txn*t;A a={0};transitions(e);
   edit_a(e,root,0,0);TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));open_a(t,&a,0);verify_a(t,&a,root,0);mdb_txn_abort(t);
   edit_a(e,root,0,1);TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));open_a(t,&a,0);verify_a(t,&a,root,id);mdb_txn_abort(t);
   edit_a(e,root,1,1);TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));open_a(t,&a,0);verify_a(t,&a,root,0);mdb_txn_abort(t);
   for(int i=0;i<30;i++){edit_a(e,root,0,1);edit_a(e,root,1,1);}
- }else if(!strcmp(mode,"hold-before")){edit_a(e,root,0,2);}
+ }else if(!strcmp(mode,"delete")){edit_a(e,root,0,1);}
+ else if(!strcmp(mode,"hold-before")){edit_a(e,root,0,2);}
  else if(!strcmp(mode,"hold-after")){edit_a(e,root,0,3);}
  else if(!strcmp(mode,"verify-deleted")){
-  MDB_txn*t;A a;TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));open_a(t,&a,0);verify_a(t,&a,root,first_id(root));mdb_txn_abort(t);
+  MDB_txn*t;A a={0};TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));open_a(t,&a,0);verify_a(t,&a,root,first_id(root));mdb_txn_abort(t);
  }
  else if(!strcmp(mode,"verify")){
-  MDB_txn*t;A a;TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));open_a(t,&a,0);verify_a(t,&a,root,0);query_a(t,&a,root);stats_a(t,&a);mdb_txn_abort(t);
- }else if(!strcmp(mode,"compact")){REQUIRE(argc==6);TRY(mdb_env_copy2(e,argv[5],MDB_CP_COMPACT));}
+  MDB_txn*t;A a={0};TRY(mdb_txn_begin(e,NULL,MDB_RDONLY,&t));open_a(t,&a,0);verify_a(t,&a,root,0);query_a(t,&a,root);stats_a(t,&a);mdb_txn_abort(t);
+ }else if(!strcmp(mode,"compact")||!strcmp(mode,"backup")){REQUIRE(argc==6);TRY(mdb_env_copy2(e,argv[5],!strcmp(mode,"compact")?MDB_CP_COMPACT:0));}
  else REQUIRE(0);
  mdb_env_close(e);return 0;
 }
