@@ -113,3 +113,48 @@ One start group. Zero-ply catalog two prefix groups; 25,038-byte estimated encod
 The expensive four-ply evaluation hurts selective and long-window cases; do not make it universal. Prefer start-only proof for broad start hits and a short-prefix catalog for bounded early-window or cheap early persistence workloads, otherwise use metadata/reachability/inverted candidates. Auto currently does not select this experimental projection; integration should measure a cost model and avoid doing any prefix evaluation for empty numeric selections. Catalog cap is a group cap, not a hard heap-byte cap; whole universe membership still scales with games. Incremental upkeep and cross-snapshot proof updates not implemented.
 
 Tests cover all five depths (0,1,2,4,8), 178 fragment/window/numbering/scope combinations over rich controlled games (custom Black-to-move FEN, Chess960, promotion, EP, null, nested variations, empty game), capped catalog, duplicate IDs, invalid limits, cancellation, wrong snapshot, incomplete universe, scoped record eligibility and final ending. Existing correctness test suite remains applicable. P0 can consume `MainlinePrefix::new/classify` and `PrefixCatalog::observe/resolve` using the existing native start/move columns or a lightweight native prefix adapter; no dependency on the experimental redb disk layout. Do not store a full game clone per prefix. Need actual native build/update cost and paired 25k/100k/1M/3.41M measurements before choosing a permanent layout. P0's independently verified full native smoke oracle is now available; this report is a separate same-input replay screen, not a new independently replayed native corpus gate.
+
+## Follow-up: compact summary ablation
+
+Implemented experimental lossless codecs in `advanced/compact.rs`, with unchanged canonical matcher and existing 217-byte persistent format. The compact subset codec stores 96 bytes of ever masks, one bit for every set ever-mask bit (indicating whether it is always present), and the existing 25 material/turn bytes. It reconstructs the full summary exactly. Sparse-lane encoding stores a 12-bit nonzero lower-mask map, the nonzero u64 lower masks, and the same material/turn fields. Both have explicit versions and checked length/subset/padding; neither changes the authoritative native schema. The fast fragment-only methods require complete prior validation in the same pinned snapshot. They skip irrelevant material checks and, for the bit-packed codec, lower-mask reconstruction if there is no Exclude or upper masks already reject. Do not call the verified fast path on unvalidated records.
+
+EarlySummary is an optional 98-byte conservative projection of the first ten relative move labels, retaining the original FEN start label. It includes all variations and branch roots, whose duplicate appearances do not change the union. Relative labels are derived from absolute ply and initial turn, consistent with null moves and Black-to-move starts. Only queries whose last label is within coverage can be rejected by the early mask; other windows fall back to full summary. It never proves membership, co-occurrence or persistence. Mainline-only searches can be overinclusive but not falsely rejected. This is a single early union, not a general temporal index. Terminal-board flags and block/window variants remain separate future ablations.
+
+### Measurements
+
+Verified public annotated 25k PGN, GigaChess 0.3.1, seven isolated physical bundled-heed LMDB tables, same 12 fragment queries, three warm repetitions per layout. All complete ordered memberships agree with canonical replay. On the optimized run, every table record is checked against its input encoding or decoded full original summary in the same read transaction before timing. Raw evidence `benchmarks/p3/summary-ablation-lmdb-25000.json` (initial five layouts) and `benchmarks/p3/summary-ablation-optimized-lmdb-25000.json` (seven layouts).
+
+| Layout | Average payload B/game | Isolated LMDB file bytes | Notes |
+|---|---:|---:|---|
+| Ever only | 96.00 | 3043328 | No lower masks/material/turn |
+| Both planes | 192.00 | 5730304 | No material/turn |
+| Full | 217.00 | 6443008 | Existing lossless baseline |
+| Bit-packed compact | 133.01 | 4083712 | All fields; 125–159 bytes |
+| Bit-packed compact fast | 133.01 | 4083712 | Same data, prior validation |
+| Sparse lower fast | 144.68 | 4403200 | All fields; 123–219 bytes |
+| Compact + early union | 231.01 | 6873088 | Extra 98 bytes |
+
+Logical savings vs full: bit-packed 38.7%, sparse 33.3%; isolated physical files 36.6% and 31.7% smaller. At one million games these are approximately 84 MB and 72 MB logical payload savings, **not measured native file-size savings**. A full native transaction's page packing, headers, allocation and mutation costs can differ.
+
+| Case | Ever candidates | Full/compact/sparse candidates | Compact + early candidates |
+|---|---:|---:|---:|
+| rare-early | 589 | 589 | 41 |
+| strict-castle | 17395 | 17395 | 11535 |
+| or-exclude-persist | 7222 | 7219 | 5106 |
+| exclude-stable-pawns | 25000 | 10296 | 10296 |
+| colour-joker-or | 9745 | 9745 | 270 |
+
+Actual matches respectively 33, 11174, 4175, 8888 and 270. Lower masks matter: stable-pawn exclusion eliminates 58.8% of all game bodies, so don't make ever-only the universal representation. Early projection eliminates 93.0% of rare-early candidates and 97.2% of colour-joker-or candidates relative to full. For the latter case the median scan plus replay fell from 4.461+74.917 ms to 2.510+2.745 ms. On rare-early the corresponding times are 3.793+4.007 ms vs 1.726+0.216 ms. These are separate stage medians, not a median end-to-end native latency.
+
+For rare-bishop, scan alone (ms): full 3.855, original compact 10.270, compact fast 1.167, sparse fast 1.949. For stable-pawn exclusion: full 4.123, original compact 10.580, compact fast 8.733, sparse fast 1.845. Sparse is the best current all-round candidate; packed is smallest and particularly attractive for positive fragments, but exclusion decoding costs more. Keep both experimental, use the same verification discipline when comparing native paths, and do not select solely on scan speed. A fixed validated 192/217-byte record could also skip unnecessary material validation; current Full arm deliberately measures existing decode and validation, not a lower bound on achievable fixed-width scan speed.
+
+Material/pawn extension checks preserve full and compact candidate equivalence: queenless 10878/25000, eight white pawns 25000/25000, exact e4 white pawn structure 20413/25000, no white rook 6771/25000. These are conservative candidate counts, not final match counts. The existing pattern conformance tests independently cover exact material/pawn replay; this ablation does not implement new native material/pawn API or full terminal/window query parity.
+
+### Reproduction and integration
+
+```sh
+cargo build -p plybyte-index-lab --example summary_screen --features persistent --release --locked
+zstd -dc /path/to/realistic-25000.pgn.zst | target/release/examples/summary_screen /path/to/owned/scratch
+```
+
+The benchmark builds and disposes one small LMDB table at a time. The timed scans use a pinned read transaction, borrowed in-memory game replay, no game-body I/O. Peak process RSS 299372 KiB includes corpus, all generated summaries and oracle. The summary construction pass with early union takes 1.189 s. No paired native comparison or isolated per-codec heap measurement, no native durable update/compaction/portability qualification. Both compact codec roundtrips, malformed lengths/flags, conservative early windows and exact replay on rich fixtures pass; strict isolated Clippy passed. Prior prefix commit d717765 cross-platform and Tantivy CI passed. P0 should evaluate actual native marginal bytes and update costs, early-window benefit vs prefix proofs, and pin a format only after comparative official-LMDB evidence. No storage-engine selection reopened.

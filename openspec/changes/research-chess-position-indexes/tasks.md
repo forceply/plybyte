@@ -55,3 +55,5 @@
 - [ ] Qualify broader/cold/warm/tail/cancel/concurrency and paired advanced scale; optimize broad first-position queries and assess incremental bitmap upkeep.
 - [x] Implement bounded exact shared-start/mainline-prefix membership proofs, residual fallback, snapshot/coverage and scoped metadata checks; measure broad workloads and encoded payload on annotated 25k.
 - [ ] Integrate prefix projection and cost-based plan selection with native lightweight reads, mutation/compaction, isolated memory and paired native measurements.
+- [x] Implement and measure ever-only, two-plane, full, bit-packed/sparse lossless summary codecs and optional early-window projection; verify all twelve annotated 25k fragment memberships, roundtrips and candidate rejection.
+- [ ] Qualify native marginal bytes, fixed-width verified scan, compact codec mutation costs, terminal/block summaries and paired larger-scale advanced query evidence before selecting the native summary format.

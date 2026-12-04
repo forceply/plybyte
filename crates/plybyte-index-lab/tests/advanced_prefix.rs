@@ -131,3 +131,50 @@ fn prefix_catalog_invalid_inputs_and_cancel() {
     c.cancel();
     assert!(matches!(catalog.resolve(&q, &c), Err(Error::Cancelled)));
 }
+
+#[test]
+fn compact_roundtrip_and_early_window_are_conservative() {
+    let c = Cancel::default();
+    for g in games() {
+        let (summary, early) = EarlySummary::build(&g, &c).unwrap();
+        let full = summary.encode();
+        assert_eq!(full, FragmentSummary::build(&g, &c).unwrap().encode());
+        let packed = summary.encode_compact();
+        assert_eq!(
+            full,
+            FragmentSummary::decode_compact(&packed).unwrap().encode()
+        );
+        assert!(FragmentSummary::decode_compact(&packed[..packed.len() - 1]).is_err());
+        let mut extra = packed.clone();
+        extra.push(0);
+        assert!(FragmentSummary::decode_compact(&extra).is_err());
+        let sparse = summary.encode_sparse();
+        assert_eq!(
+            full,
+            FragmentSummary::decode_sparse(&sparse).unwrap().encode()
+        );
+        assert!(FragmentSummary::decode_sparse(&sparse[..sparse.len() - 1]).is_err());
+        let mut bad = sparse.clone();
+        bad[97] |= 0x80;
+        assert!(FragmentSummary::decode_sparse(&bad).is_err());
+        let early = EarlySummary::decode(&early.encode()).unwrap();
+        assert!(EarlySummary::decode(&[0; 98]).is_err());
+        for q in queries() {
+            let f = CompiledFragment::new(q).unwrap();
+            let yes = f.matches(&g, &c, &mut Work::default()).unwrap();
+            let masks = FragmentSummary::may_match_masks(&full[..192], &f).unwrap();
+            let ever = FragmentSummary::may_match_ever(&full[..96], &f).unwrap();
+            assert_eq!(masks, summary.may_match(&f));
+            assert_eq!(
+                masks,
+                FragmentSummary::may_match_compact_verified(&packed, &f).unwrap()
+            );
+            assert_eq!(
+                masks,
+                FragmentSummary::may_match_sparse_verified(&sparse, &f).unwrap()
+            );
+            assert!(!masks || ever);
+            assert!(!yes || (masks && early.may_match(&f).unwrap_or(true)));
+        }
+    }
+}

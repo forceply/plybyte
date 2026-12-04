@@ -60,3 +60,8 @@ test = true
 name = "advanced_screen"
 required-features = ["persistent"]
 test = true
+
+[[example]]
+name = "summary_screen"
+required-features = ["persistent"]
+test = true

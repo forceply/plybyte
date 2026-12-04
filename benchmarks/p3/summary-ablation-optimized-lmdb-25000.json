@@ -1,0 +1,1454 @@
+{
+  "games": 25000,
+  "layouts": [
+    {
+      "layout": "Ever",
+      "max_record_bytes": 96,
+      "min_record_bytes": 96,
+      "payload_bytes": 2400000,
+      "physical_file_bytes": 3043328,
+      "pre_scan_verify_ns": 2575248,
+      "workloads": [
+        {
+          "candidates": 25000,
+          "case": "initial",
+          "matches": 25000,
+          "replay_ns": [
+            4365841,
+            3986338,
+            4031278
+          ],
+          "replayed_moves": 0,
+          "scan_ns": [
+            1039379,
+            1012674,
+            1008713
+          ]
+        },
+        {
+          "candidates": 11275,
+          "case": "opening-last1",
+          "matches": 0,
+          "replay_ns": [
+            8309447,
+            8299822,
+            8227294
+          ],
+          "replayed_moves": 22549,
+          "scan_ns": [
+            1037563,
+            1016036,
+            1068004
+          ]
+        },
+        {
+          "candidates": 11275,
+          "case": "opening-last2",
+          "matches": 2965,
+          "replay_ns": [
+            12979511,
+            12955160,
+            12951429
+          ],
+          "replayed_moves": 42206,
+          "scan_ns": [
+            1031755,
+            1015262,
+            1033577
+          ]
+        },
+        {
+          "candidates": 589,
+          "case": "rare-bishop",
+          "matches": 546,
+          "replay_ns": [
+            8135491,
+            7823678,
+            7609401
+          ],
+          "replayed_moves": 23381,
+          "scan_ns": [
+            750847,
+            751231,
+            743149
+          ]
+        },
+        {
+          "candidates": 1749,
+          "case": "mirrors",
+          "matches": 1594,
+          "replay_ns": [
+            27731553,
+            27248401,
+            27431998
+          ],
+          "replayed_moves": 76623,
+          "scan_ns": [
+            1152777,
+            1150272,
+            1157636
+          ]
+        },
+        {
+          "candidates": 589,
+          "case": "rare-early",
+          "matches": 33,
+          "replay_ns": [
+            3983478,
+            3467859,
+            3393661
+          ],
+          "replayed_moves": 11659,
+          "scan_ns": [
+            756550,
+            728755,
+            699593
+          ]
+        },
+        {
+          "candidates": 17395,
+          "case": "strict-castle",
+          "matches": 11174,
+          "replay_ns": [
+            125810424,
+            124132984,
+            106802069
+          ],
+          "replayed_moves": 336364,
+          "scan_ns": [
+            969454,
+            1806915,
+            1686793
+          ]
+        },
+        {
+          "candidates": 7222,
+          "case": "or-exclude-persist",
+          "matches": 4175,
+          "replay_ns": [
+            35873695,
+            36413449,
+            35705048
+          ],
+          "replayed_moves": 109227,
+          "scan_ns": [
+            935985,
+            904453,
+            908391
+          ]
+        },
+        {
+          "candidates": 25000,
+          "case": "exclude-only",
+          "matches": 24875,
+          "replay_ns": [
+            12192262,
+            12003508,
+            11868350
+          ],
+          "replayed_moves": 24875,
+          "scan_ns": [
+            1050388,
+            1031379,
+            1014382
+          ]
+        },
+        {
+          "candidates": 25000,
+          "case": "exclude-stable-pawns",
+          "matches": 8888,
+          "replay_ns": [
+            414487061,
+            414066783,
+            419923779
+          ],
+          "replayed_moves": 1249872,
+          "scan_ns": [
+            1016811,
+            1019724,
+            1019374
+          ]
+        },
+        {
+          "candidates": 246,
+          "case": "endgame",
+          "matches": 0,
+          "replay_ns": [
+            7679856,
+            7900674,
+            7665113
+          ],
+          "replayed_moves": 30272,
+          "scan_ns": [
+            811234,
+            820355,
+            818195
+          ]
+        },
+        {
+          "candidates": 9745,
+          "case": "colour-joker-or",
+          "matches": 270,
+          "replay_ns": [
+            72712539,
+            72389697,
+            76599074
+          ],
+          "replayed_moves": 204221,
+          "scan_ns": [
+            1337661,
+            1332880,
+            1339759
+          ]
+        }
+      ],
+      "write_sync_ns": 31667648
+    },
+    {
+      "layout": "Masks",
+      "max_record_bytes": 192,
+      "min_record_bytes": 192,
+      "payload_bytes": 4800000,
+      "physical_file_bytes": 5730304,
+      "pre_scan_verify_ns": 3277471,
+      "workloads": [
+        {
+          "candidates": 25000,
+          "case": "initial",
+          "matches": 25000,
+          "replay_ns": [
+            4212282,
+            4224251,
+            4689436
+          ],
+          "replayed_moves": 0,
+          "scan_ns": [
+            1377084,
+            1389438,
+            1435428
+          ]
+        },
+        {
+          "candidates": 11275,
+          "case": "opening-last1",
+          "matches": 0,
+          "replay_ns": [
+            9019952,
+            8359381,
+            8374770
+          ],
+          "replayed_moves": 22549,
+          "scan_ns": [
+            1472608,
+            1468592,
+            1428259
+          ]
+        },
+        {
+          "candidates": 11275,
+          "case": "opening-last2",
+          "matches": 2965,
+          "replay_ns": [
+            13327818,
+            14332499,
+            13617397
+          ],
+          "replayed_moves": 42206,
+          "scan_ns": [
+            1433308,
+            1447744,
+            1445861
+          ]
+        },
+        {
+          "candidates": 589,
+          "case": "rare-bishop",
+          "matches": 546,
+          "replay_ns": [
+            8111393,
+            7933842,
+            7888361
+          ],
+          "replayed_moves": 23381,
+          "scan_ns": [
+            1154559,
+            1150043,
+            1155995
+          ]
+        },
+        {
+          "candidates": 1749,
+          "case": "mirrors",
+          "matches": 1594,
+          "replay_ns": [
+            27024627,
+            27152185,
+            27084413
+          ],
+          "replayed_moves": 76623,
+          "scan_ns": [
+            1594917,
+            1597989,
+            1600232
+          ]
+        },
+        {
+          "candidates": 589,
+          "case": "rare-early",
+          "matches": 33,
+          "replay_ns": [
+            4049646,
+            3932430,
+            3859136
+          ],
+          "replayed_moves": 11659,
+          "scan_ns": [
+            1163648,
+            1165060,
+            1148624
+          ]
+        },
+        {
+          "candidates": 17395,
+          "case": "strict-castle",
+          "matches": 11174,
+          "replay_ns": [
+            117437886,
+            106259061,
+            105142672
+          ],
+          "replayed_moves": 336364,
+          "scan_ns": [
+            1407077,
+            1529143,
+            1427692
+          ]
+        },
+        {
+          "candidates": 7219,
+          "case": "or-exclude-persist",
+          "matches": 4175,
+          "replay_ns": [
+            35601006,
+            35896071,
+            35570584
+          ],
+          "replayed_moves": 109167,
+          "scan_ns": [
+            1356614,
+            1368410,
+            1332592
+          ]
+        },
+        {
+          "candidates": 25000,
+          "case": "exclude-only",
+          "matches": 24875,
+          "replay_ns": [
+            12015656,
+            11905040,
+            12102414
+          ],
+          "replayed_moves": 24875,
+          "scan_ns": [
+            1394159,
+            1403990,
+            1389031
+          ]
+        },
+        {
+          "candidates": 10296,
+          "case": "exclude-stable-pawns",
+          "matches": 8888,
+          "replay_ns": [
+            161985210,
+            161331002,
+            162455315
+          ],
+          "replayed_moves": 501177,
+          "scan_ns": [
+            1413158,
+            1421302,
+            1433372
+          ]
+        },
+        {
+          "candidates": 246,
+          "case": "endgame",
+          "matches": 0,
+          "replay_ns": [
+            8041226,
+            7679241,
+            7679311
+          ],
+          "replayed_moves": 30272,
+          "scan_ns": [
+            1231603,
+            1214344,
+            1208628
+          ]
+        },
+        {
+          "candidates": 9745,
+          "case": "colour-joker-or",
+          "matches": 270,
+          "replay_ns": [
+            72516246,
+            72769318,
+            74912755
+          ],
+          "replayed_moves": 204221,
+          "scan_ns": [
+            1740754,
+            1733833,
+            1742564
+          ]
+        }
+      ],
+      "write_sync_ns": 49766212
+    },
+    {
+      "layout": "Full",
+      "max_record_bytes": 217,
+      "min_record_bytes": 217,
+      "payload_bytes": 5425000,
+      "physical_file_bytes": 6443008,
+      "pre_scan_verify_ns": 4581973,
+      "workloads": [
+        {
+          "candidates": 25000,
+          "case": "initial",
+          "matches": 25000,
+          "replay_ns": [
+            4303812,
+            4253069,
+            4310909
+          ],
+          "replayed_moves": 0,
+          "scan_ns": [
+            4133727,
+            4089503,
+            4092701
+          ]
+        },
+        {
+          "candidates": 11275,
+          "case": "opening-last1",
+          "matches": 0,
+          "replay_ns": [
+            8355804,
+            8540605,
+            8389624
+          ],
+          "replayed_moves": 22549,
+          "scan_ns": [
+            4101080,
+            4147033,
+            4153936
+          ]
+        },
+        {
+          "candidates": 11275,
+          "case": "opening-last2",
+          "matches": 2965,
+          "replay_ns": [
+            13966709,
+            13470155,
+            13130119
+          ],
+          "replayed_moves": 42206,
+          "scan_ns": [
+            4558500,
+            4161301,
+            4404898
+          ]
+        },
+        {
+          "candidates": 589,
+          "case": "rare-bishop",
+          "matches": 546,
+          "replay_ns": [
+            8218773,
+            8726267,
+            8140773
+          ],
+          "replayed_moves": 23381,
+          "scan_ns": [
+            3855404,
+            3877177,
+            3843896
+          ]
+        },
+        {
+          "candidates": 1749,
+          "case": "mirrors",
+          "matches": 1594,
+          "replay_ns": [
+            27440122,
+            27344539,
+            27229437
+          ],
+          "replayed_moves": 76623,
+          "scan_ns": [
+            4293292,
+            4287482,
+            4350214
+          ]
+        },
+        {
+          "candidates": 589,
+          "case": "rare-early",
+          "matches": 33,
+          "replay_ns": [
+            3989018,
+            4007073,
+            4060622
+          ],
+          "replayed_moves": 11659,
+          "scan_ns": [
+            3793070,
+            3755694,
+            3825966
+          ]
+        },
+        {
+          "candidates": 17395,
+          "case": "strict-castle",
+          "matches": 11174,
+          "replay_ns": [
+            106150711,
+            104614524,
+            104743516
+          ],
+          "replayed_moves": 336364,
+          "scan_ns": [
+            4082630,
+            4123195,
+            4084304
+          ]
+        },
+        {
+          "candidates": 7219,
+          "case": "or-exclude-persist",
+          "matches": 4175,
+          "replay_ns": [
+            35607260,
+            37512524,
+            37467263
+          ],
+          "replayed_moves": 109167,
+          "scan_ns": [
+            4026932,
+            4017998,
+            4052604
+          ]
+        },
+        {
+          "candidates": 25000,
+          "case": "exclude-only",
+          "matches": 24875,
+          "replay_ns": [
+            12351694,
+            12112621,
+            11940223
+          ],
+          "replayed_moves": 24875,
+          "scan_ns": [
+            4128179,
+            4122506,
+            4086385
+          ]
+        },
+        {
+          "candidates": 10296,
+          "case": "exclude-stable-pawns",
+          "matches": 8888,
+          "replay_ns": [
+            164697303,
+            165798703,
+            163907127
+          ],
+          "replayed_moves": 501177,
+          "scan_ns": [
+            4091569,
+            4122569,
+            4140409
+          ]
+        },
+        {
+          "candidates": 246,
+          "case": "endgame",
+          "matches": 0,
+          "replay_ns": [
+            7822773,
+            7764501,
+            7813941
+          ],
+          "replayed_moves": 30272,
+          "scan_ns": [
+            3861128,
+            3877216,
+            3851122
+          ]
+        },
+        {
+          "candidates": 9745,
+          "case": "colour-joker-or",
+          "matches": 270,
+          "replay_ns": [
+            72471234,
+            74917259,
+            77594013
+          ],
+          "replayed_moves": 204221,
+          "scan_ns": [
+            4461420,
+            4442884,
+            4463083
+          ]
+        }
+      ],
+      "write_sync_ns": 70437668
+    },
+    {
+      "layout": "Compact",
+      "max_record_bytes": 159,
+      "min_record_bytes": 125,
+      "payload_bytes": 3325128,
+      "physical_file_bytes": 4083712,
+      "pre_scan_verify_ns": 12181863,
+      "workloads": [
+        {
+          "candidates": 25000,
+          "case": "initial",
+          "matches": 25000,
+          "replay_ns": [
+            4322184,
+            4247532,
+            4207941
+          ],
+          "replayed_moves": 0,
+          "scan_ns": [
+            11799698,
+            10581475,
+            10555337
+          ]
+        },
+        {
+          "candidates": 11275,
+          "case": "opening-last1",
+          "matches": 0,
+          "replay_ns": [
+            8320958,
+            8326354,
+            8294245
+          ],
+          "replayed_moves": 22549,
+          "scan_ns": [
+            10577281,
+            10622258,
+            10544922
+          ]
+        },
+        {
+          "candidates": 11275,
+          "case": "opening-last2",
+          "matches": 2965,
+          "replay_ns": [
+            13039693,
+            12977268,
+            12924357
+          ],
+          "replayed_moves": 42206,
+          "scan_ns": [
+            10575442,
+            10572256,
+            10575679
+          ]
+        },
+        {
+          "candidates": 589,
+          "case": "rare-bishop",
+          "matches": 546,
+          "replay_ns": [
+            8146623,
+            8049831,
+            8149342
+          ],
+          "replayed_moves": 23381,
+          "scan_ns": [
+            10279008,
+            10239261,
+            10269965
+          ]
+        },
+        {
+          "candidates": 1749,
+          "case": "mirrors",
+          "matches": 1594,
+          "replay_ns": [
+            27146057,
+            28211471,
+            28449992
+          ],
+          "replayed_moves": 76623,
+          "scan_ns": [
+            10751426,
+            10795818,
+            11105473
+          ]
+        },
+        {
+          "candidates": 589,
+          "case": "rare-early",
+          "matches": 33,
+          "replay_ns": [
+            4100904,
+            4316507,
+            4024101
+          ],
+          "replayed_moves": 11659,
+          "scan_ns": [
+            10304550,
+            10252078,
+            10331836
+          ]
+        },
+        {
+          "candidates": 17395,
+          "case": "strict-castle",
+          "matches": 11174,
+          "replay_ns": [
+            105319329,
+            111109156,
+            105119851
+          ],
+          "replayed_moves": 336364,
+          "scan_ns": [
+            10563085,
+            10566855,
+            10586666
+          ]
+        },
+        {
+          "candidates": 7219,
+          "case": "or-exclude-persist",
+          "matches": 4175,
+          "replay_ns": [
+            35606390,
+            37443163,
+            36144206
+          ],
+          "replayed_moves": 109167,
+          "scan_ns": [
+            10455415,
+            11231059,
+            11090913
+          ]
+        },
+        {
+          "candidates": 25000,
+          "case": "exclude-only",
+          "matches": 24875,
+          "replay_ns": [
+            12307007,
+            12137081,
+            13294678
+          ],
+          "replayed_moves": 24875,
+          "scan_ns": [
+            10585898,
+            10642215,
+            11246798
+          ]
+        },
+        {
+          "candidates": 10296,
+          "case": "exclude-stable-pawns",
+          "matches": 8888,
+          "replay_ns": [
+            165524588,
+            162333215,
+            161340753
+          ],
+          "replayed_moves": 501177,
+          "scan_ns": [
+            10706204,
+            10574739,
+            10580397
+          ]
+        },
+        {
+          "candidates": 246,
+          "case": "endgame",
+          "matches": 0,
+          "replay_ns": [
+            7809870,
+            7735596,
+            7715046
+          ],
+          "replayed_moves": 30272,
+          "scan_ns": [
+            10331141,
+            10323867,
+            10322709
+          ]
+        },
+        {
+          "candidates": 9745,
+          "case": "colour-joker-or",
+          "matches": 270,
+          "replay_ns": [
+            72397771,
+            72436639,
+            73433846
+          ],
+          "replayed_moves": 204221,
+          "scan_ns": [
+            10904315,
+            10908468,
+            10928490
+          ]
+        }
+      ],
+      "write_sync_ns": 54541468
+    },
+    {
+      "layout": "CompactFast",
+      "max_record_bytes": 159,
+      "min_record_bytes": 125,
+      "payload_bytes": 3325128,
+      "physical_file_bytes": 4083712,
+      "pre_scan_verify_ns": 13017430,
+      "workloads": [
+        {
+          "candidates": 25000,
+          "case": "initial",
+          "matches": 25000,
+          "replay_ns": [
+            4318552,
+            4133849,
+            4172371
+          ],
+          "replayed_moves": 0,
+          "scan_ns": [
+            1439759,
+            1457876,
+            1429622
+          ]
+        },
+        {
+          "candidates": 11275,
+          "case": "opening-last1",
+          "matches": 0,
+          "replay_ns": [
+            8320685,
+            8260773,
+            8260166
+          ],
+          "replayed_moves": 22549,
+          "scan_ns": [
+            1451937,
+            1483088,
+            1454335
+          ]
+        },
+        {
+          "candidates": 11275,
+          "case": "opening-last2",
+          "matches": 2965,
+          "replay_ns": [
+            13193061,
+            12926367,
+            12999809
+          ],
+          "replayed_moves": 42206,
+          "scan_ns": [
+            1466013,
+            1468546,
+            1466882
+          ]
+        },
+        {
+          "candidates": 589,
+          "case": "rare-bishop",
+          "matches": 546,
+          "replay_ns": [
+            8116751,
+            7969287,
+            7616693
+          ],
+          "replayed_moves": 23381,
+          "scan_ns": [
+            1166733,
+            1171762,
+            1146400
+          ]
+        },
+        {
+          "candidates": 1749,
+          "case": "mirrors",
+          "matches": 1594,
+          "replay_ns": [
+            27682535,
+            28103047,
+            27289299
+          ],
+          "replayed_moves": 76623,
+          "scan_ns": [
+            1519789,
+            1590048,
+            2029398
+          ]
+        },
+        {
+          "candidates": 589,
+          "case": "rare-early",
+          "matches": 33,
+          "replay_ns": [
+            3908541,
+            3514353,
+            3570272
+          ],
+          "replayed_moves": 11659,
+          "scan_ns": [
+            1162391,
+            1123958,
+            1103464
+          ]
+        },
+        {
+          "candidates": 17395,
+          "case": "strict-castle",
+          "matches": 11174,
+          "replay_ns": [
+            105125649,
+            104451497,
+            104930854
+          ],
+          "replayed_moves": 336364,
+          "scan_ns": [
+            1390307,
+            1463417,
+            1454597
+          ]
+        },
+        {
+          "candidates": 7219,
+          "case": "or-exclude-persist",
+          "matches": 4175,
+          "replay_ns": [
+            35517381,
+            36058016,
+            35629801
+          ],
+          "replayed_moves": 109167,
+          "scan_ns": [
+            3453411,
+            3449856,
+            3451685
+          ]
+        },
+        {
+          "candidates": 25000,
+          "case": "exclude-only",
+          "matches": 24875,
+          "replay_ns": [
+            11930757,
+            12004899,
+            12053359
+          ],
+          "replayed_moves": 24875,
+          "scan_ns": [
+            8787859,
+            8875548,
+            8817835
+          ]
+        },
+        {
+          "candidates": 10296,
+          "case": "exclude-stable-pawns",
+          "matches": 8888,
+          "replay_ns": [
+            162246057,
+            162004499,
+            161176686
+          ],
+          "replayed_moves": 501177,
+          "scan_ns": [
+            8732880,
+            8713135,
+            8781110
+          ]
+        },
+        {
+          "candidates": 246,
+          "case": "endgame",
+          "matches": 0,
+          "replay_ns": [
+            7680952,
+            7281623,
+            7447668
+          ],
+          "replayed_moves": 30272,
+          "scan_ns": [
+            1255688,
+            1196469,
+            1184179
+          ]
+        },
+        {
+          "candidates": 9745,
+          "case": "colour-joker-or",
+          "matches": 270,
+          "replay_ns": [
+            72469615,
+            73880932,
+            74041759
+          ],
+          "replayed_moves": 204221,
+          "scan_ns": [
+            1742718,
+            1780113,
+            1782385
+          ]
+        }
+      ],
+      "write_sync_ns": 45643817
+    },
+    {
+      "layout": "SparseFast",
+      "max_record_bytes": 219,
+      "min_record_bytes": 123,
+      "payload_bytes": 3616944,
+      "physical_file_bytes": 4403200,
+      "pre_scan_verify_ns": 7416208,
+      "workloads": [
+        {
+          "candidates": 25000,
+          "case": "initial",
+          "matches": 25000,
+          "replay_ns": [
+            4473558,
+            4502411,
+            4385179
+          ],
+          "replayed_moves": 0,
+          "scan_ns": [
+            1848362,
+            1880166,
+            1842832
+          ]
+        },
+        {
+          "candidates": 11275,
+          "case": "opening-last1",
+          "matches": 0,
+          "replay_ns": [
+            8598013,
+            9114017,
+            9268911
+          ],
+          "replayed_moves": 22549,
+          "scan_ns": [
+            1926910,
+            1862670,
+            1961612
+          ]
+        },
+        {
+          "candidates": 11275,
+          "case": "opening-last2",
+          "matches": 2965,
+          "replay_ns": [
+            14812546,
+            15137076,
+            13486767
+          ],
+          "replayed_moves": 42206,
+          "scan_ns": [
+            2590149,
+            2029932,
+            2200471
+          ]
+        },
+        {
+          "candidates": 589,
+          "case": "rare-bishop",
+          "matches": 546,
+          "replay_ns": [
+            8948894,
+            9072559,
+            10458918
+          ],
+          "replayed_moves": 23381,
+          "scan_ns": [
+            2176127,
+            1566939,
+            1949134
+          ]
+        },
+        {
+          "candidates": 1749,
+          "case": "mirrors",
+          "matches": 1594,
+          "replay_ns": [
+            35067231,
+            32903981,
+            28625097
+          ],
+          "replayed_moves": 76623,
+          "scan_ns": [
+            2944187,
+            2555609,
+            2252833
+          ]
+        },
+        {
+          "candidates": 589,
+          "case": "rare-early",
+          "matches": 33,
+          "replay_ns": [
+            4098659,
+            4679316,
+            4126360
+          ],
+          "replayed_moves": 11659,
+          "scan_ns": [
+            1551201,
+            1953395,
+            1799065
+          ]
+        },
+        {
+          "candidates": 17395,
+          "case": "strict-castle",
+          "matches": 11174,
+          "replay_ns": [
+            119112889,
+            114682125,
+            125851733
+          ],
+          "replayed_moves": 336364,
+          "scan_ns": [
+            2121523,
+            1858201,
+            2596683
+          ]
+        },
+        {
+          "candidates": 7219,
+          "case": "or-exclude-persist",
+          "matches": 4175,
+          "replay_ns": [
+            37372732,
+            40737775,
+            50267305
+          ],
+          "replayed_moves": 109167,
+          "scan_ns": [
+            1852477,
+            1897348,
+            3037756
+          ]
+        },
+        {
+          "candidates": 25000,
+          "case": "exclude-only",
+          "matches": 24875,
+          "replay_ns": [
+            12884723,
+            12775866,
+            12902504
+          ],
+          "replayed_moves": 24875,
+          "scan_ns": [
+            2221605,
+            2038966,
+            1859432
+          ]
+        },
+        {
+          "candidates": 10296,
+          "case": "exclude-stable-pawns",
+          "matches": 8888,
+          "replay_ns": [
+            162304510,
+            167660167,
+            162603966
+          ],
+          "replayed_moves": 501177,
+          "scan_ns": [
+            1797014,
+            2008727,
+            1844707
+          ]
+        },
+        {
+          "candidates": 246,
+          "case": "endgame",
+          "matches": 0,
+          "replay_ns": [
+            7731678,
+            7591165,
+            7664394
+          ],
+          "replayed_moves": 30272,
+          "scan_ns": [
+            1611430,
+            1572423,
+            1581363
+          ]
+        },
+        {
+          "candidates": 9745,
+          "case": "colour-joker-or",
+          "matches": 270,
+          "replay_ns": [
+            72371022,
+            72579578,
+            75696361
+          ],
+          "replayed_moves": 204221,
+          "scan_ns": [
+            2145874,
+            2155215,
+            2143796
+          ]
+        }
+      ],
+      "write_sync_ns": 43973698
+    },
+    {
+      "layout": "CompactEarly",
+      "max_record_bytes": 257,
+      "min_record_bytes": 223,
+      "payload_bytes": 5775128,
+      "physical_file_bytes": 6873088,
+      "pre_scan_verify_ns": 15135043,
+      "workloads": [
+        {
+          "candidates": 25000,
+          "case": "initial",
+          "matches": 25000,
+          "replay_ns": [
+            4313093,
+            4222430,
+            4208294
+          ],
+          "replayed_moves": 0,
+          "scan_ns": [
+            3105806,
+            3005942,
+            3015116
+          ]
+        },
+        {
+          "candidates": 7358,
+          "case": "opening-last1",
+          "matches": 0,
+          "replay_ns": [
+            6335061,
+            5715379,
+            5443037
+          ],
+          "replayed_moves": 14715,
+          "scan_ns": [
+            2831542,
+            2530956,
+            2476025
+          ]
+        },
+        {
+          "candidates": 7358,
+          "case": "opening-last2",
+          "matches": 2965,
+          "replay_ns": [
+            8239322,
+            8183687,
+            8339375
+          ],
+          "replayed_moves": 26538,
+          "scan_ns": [
+            2474770,
+            2500329,
+            2487341
+          ]
+        },
+        {
+          "candidates": 589,
+          "case": "rare-bishop",
+          "matches": 546,
+          "replay_ns": [
+            8076721,
+            7840163,
+            7894561
+          ],
+          "replayed_moves": 23381,
+          "scan_ns": [
+            2012047,
+            2021220,
+            2010323
+          ]
+        },
+        {
+          "candidates": 1749,
+          "case": "mirrors",
+          "matches": 1594,
+          "replay_ns": [
+            26904249,
+            26935535,
+            26840417
+          ],
+          "replayed_moves": 76623,
+          "scan_ns": [
+            2455602,
+            2450413,
+            2446377
+          ]
+        },
+        {
+          "candidates": 41,
+          "case": "rare-early",
+          "matches": 33,
+          "replay_ns": [
+            268246,
+            215826,
+            215135
+          ],
+          "replayed_moves": 699,
+          "scan_ns": [
+            1918111,
+            1725845,
+            1679270
+          ]
+        },
+        {
+          "candidates": 11535,
+          "case": "strict-castle",
+          "matches": 11174,
+          "replay_ns": [
+            68394797,
+            68295151,
+            68363060
+          ],
+          "replayed_moves": 219164,
+          "scan_ns": [
+            2425194,
+            2615986,
+            2620101
+          ]
+        },
+        {
+          "candidates": 5106,
+          "case": "or-exclude-persist",
+          "matches": 4175,
+          "replay_ns": [
+            20829886,
+            20817064,
+            20820491
+          ],
+          "replayed_moves": 64619,
+          "scan_ns": [
+            3775318,
+            3763716,
+            3761999
+          ]
+        },
+        {
+          "candidates": 25000,
+          "case": "exclude-only",
+          "matches": 24875,
+          "replay_ns": [
+            11909958,
+            11890000,
+            12899100
+          ],
+          "replayed_moves": 24875,
+          "scan_ns": [
+            9684886,
+            9673507,
+            9684420
+          ]
+        },
+        {
+          "candidates": 10296,
+          "case": "exclude-stable-pawns",
+          "matches": 8888,
+          "replay_ns": [
+            164247161,
+            160393992,
+            163284445
+          ],
+          "replayed_moves": 501177,
+          "scan_ns": [
+            10096071,
+            9676102,
+            9710900
+          ]
+        },
+        {
+          "candidates": 246,
+          "case": "endgame",
+          "matches": 0,
+          "replay_ns": [
+            7720243,
+            7866700,
+            7762555
+          ],
+          "replayed_moves": 30272,
+          "scan_ns": [
+            2102111,
+            2101392,
+            2153012
+          ]
+        },
+        {
+          "candidates": 270,
+          "case": "colour-joker-or",
+          "matches": 270,
+          "replay_ns": [
+            2888982,
+            2744528,
+            2711942
+          ],
+          "replayed_moves": 7501,
+          "scan_ns": [
+            2542237,
+            2498396,
+            2510183
+          ]
+        }
+      ],
+      "write_sync_ns": 69827029
+    }
+  ],
+  "limitations": "isolated bundled heed LMDB summary tables; not marginal bytes in official native store; warm scan plus borrowed in-memory body replay; fixed order, separate samples, no paired hardware-normalized ranking",
+  "pattern_candidates": [
+    {
+      "candidates": 10878,
+      "case": "queenless",
+      "no_summary_candidates": 25000
+    },
+    {
+      "candidates": 25000,
+      "case": "eight-white-pawns",
+      "no_summary_candidates": 25000
+    },
+    {
+      "candidates": 20413,
+      "case": "white-pawn-structure-e4",
+      "no_summary_candidates": 25000
+    },
+    {
+      "candidates": 6771,
+      "case": "no-white-rook",
+      "no_summary_candidates": 25000
+    }
+  ],
+  "summary_build_with_early_ns": 1188835650,
+  "peak_rss_kib": 299372,
+  "minimum_observed_free_bytes": 6297411584,
+  "gigachess": "0.3.1",
+  "corpus_sha256": "6a29253d82a9e20da8ecbc92f7fb33a3b92cbf79192643e606f294be74840dff"
+}
