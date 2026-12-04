@@ -121,7 +121,13 @@ pub(super) fn evaluate<S: Source>(
                 r.c,
             )?)),
             "aggregate" => Ok(Output::Aggregate(
-                ix.aggregate(r.data, &q, r.c)?.into_iter().collect(),
+                if r.mode == "unified-disk-baseline" {
+                    ix.aggregate_baseline(r.data, &q, r.c)?
+                } else {
+                    ix.aggregate(r.data, &q, r.c)?
+                }
+                .into_iter()
+                .collect(),
             )),
             _ => Err("unregistered disk metric".into()),
         }

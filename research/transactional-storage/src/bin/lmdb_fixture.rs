@@ -103,6 +103,47 @@ fn main() -> R<()> {
     if games.is_empty() {
         return Err("empty fixture".into());
     }
+    if a[1] == "synthetic" {
+        let mut before = games.clone();
+        for (i, g) in before.iter_mut().enumerate() {
+            g.header.id = GameId(i as u64 + 1);
+        }
+        let mut after = before.clone();
+        after[0].header.event.name = Some("Cross-language edit — Ω".into());
+        after[0]
+            .line
+            .initial_comments
+            .push("Unicode annotated edit".into());
+        let changed = after[0].clone();
+        let deleted = after.remove(1).header.id;
+        let mut queries = Vec::new();
+        for q in plybyte_conformance::suite::standard_queries()
+            .into_iter()
+            .chain(
+                plybyte_conformance::workload::professional_opening_queries(
+                    &before.iter().collect::<Vec<_>>(),
+                )
+                .into_iter()
+                .map(|(_, q)| q),
+            )
+        {
+            let expected = |games: &[Game]| -> R<serde_json::Value> {
+                let rows = query(games, &q, &c)?;
+                let opening = if q.position.is_some() {
+                    Some(aggregate(&rows).into_iter().collect::<Vec<_>>())
+                } else {
+                    None
+                };
+                Ok(serde_json::json!({"rows":rows,"opening":opening}))
+            };
+            queries.push(serde_json::json!({"before":expected(&before)?,"after":expected(&after)?,"query":q}));
+        }
+        let source = [7u8; 16];
+        serde_json::to_writer(
+            File::create(p.join("binding-scenario.json"))?,
+            &serde_json::json!({"games":before,"after":after,"replace":changed,"delete":deleted,"queries":queries,"source":source}),
+        )?;
+    }
     let mut mono = writer(p, "mono")?;
     let mut headers = writer(p, "headers")?;
     let mut moves = writer(p, "moves")?;

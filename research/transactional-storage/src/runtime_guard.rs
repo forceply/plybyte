@@ -92,7 +92,10 @@ impl Gate {
         }
         s.next = s.next.checked_add(1).expect("admission ID overflow");
         let id = s.next;
-        let cancel = Cancel::default();
+        let cancel = Cancel::with_deadline(
+            now.checked_add(self.0.limits.max_read_age)
+                .ok_or(AdmissionError::InvalidLimits)?,
+        );
         s.readers.insert(
             id,
             Reader {

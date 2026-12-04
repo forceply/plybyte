@@ -35,3 +35,7 @@ required-features = ["cbvault"]
 [[example]]
 name = "native_annotated_check"
 required-features = ["cbvault"]
+
+[[example]]
+name = "native_annotated_export"
+required-features = ["cbvault"]

@@ -248,13 +248,20 @@ pub struct OpeningStats {
 }
 
 #[derive(Clone, Default)]
-pub struct Cancel(Arc<AtomicBool>);
+pub struct Cancel(Arc<AtomicBool>, Option<std::time::Instant>);
 impl Cancel {
+    pub fn with_deadline(deadline: std::time::Instant) -> Self {
+        Self(Arc::new(AtomicBool::new(false)), Some(deadline))
+    }
     pub fn cancel(&self) {
         self.0.store(true, Ordering::Release);
     }
     pub fn check(&self) -> Result<()> {
-        if self.0.load(Ordering::Acquire) {
+        if self.0.load(Ordering::Acquire)
+            || self
+                .1
+                .is_some_and(|deadline| std::time::Instant::now() >= deadline)
+        {
             Err(Error::Cancelled)
         } else {
             Ok(())

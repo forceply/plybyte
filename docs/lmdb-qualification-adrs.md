@@ -63,3 +63,7 @@ The Python wheel and npm tarball probe installs into clean consumers and exchang
 5. Owner reviews all gates and ADRs. Only then approve format identifiers, production implementation and releases. No BlindBase migration as part of this qualification.
 
 Outstanding items are qualification gates, not deferred by owner choice. Pending CI is not a passed test.
+
+## Follow-up checkpoint
+
+The standalone native checksum repro verifies the isolated proposed marker correction, with original and corrected outputs archived; no upstream source modified. Header-only Python/npm package matrix passed all six platforms (47234225778). New 128-bit SHA-256-derived singleton candidate mode still requires exact replay. Frequency bands are counted by full exact key and material phase, and index key/value bytes are recorded by namespace. Existing 1M P3 index measured 54,296,771 singleton positions / 55,542,529 unique positions (97.76%). This is not a unified official-native measurement. A bounded split-record native API now passes its local bundled-LMDB conformance test, using a single native transaction for game changes and a full P3 index rebuild; not the final incremental mutable implementation. The full-chess package and multi-parameter filtered query workflows require hosted qualification.

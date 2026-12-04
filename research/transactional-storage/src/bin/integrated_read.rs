@@ -363,9 +363,9 @@ fn main() -> R<()> {
         generation: 1,
     };
     #[cfg(all(feature = "sqlite", feature = "lmdb"))]
-    if index_mode == "unified-disk" {
+    if matches!(index_mode.as_str(), "unified-disk" | "unified-disk-baseline") {
         return unified_runner::run(
-            engine, scratch, corpus, sid, n, &c, case, metric, corpus_sha, plan_sha,
+            engine, index_mode, scratch, corpus, sid, n, &c, case, metric, corpus_sha, plan_sha,
         );
     }
     let prep = Instant::now();

@@ -1142,6 +1142,12 @@ fn accumulate_numeric(
         s.rating_count += 1;
     }
 }
+pub fn order_rows(rows: &mut [Row], sort: Sort) {
+    sort_rows(rows, sort)
+}
+pub fn header_matches(h: &Header, f: &Filter) -> bool {
+    filter(h, f)
+}
 fn sort_rows(rows: &mut [Row], sort: Sort) {
     rows.sort_by(|a, b| {
         let a = &a.header;

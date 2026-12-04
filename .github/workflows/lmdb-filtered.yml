@@ -1,0 +1,72 @@
+name: LMDB professional filtered query comparison
+on:
+  push:
+    branches: [integration/p0-lmdb-qualification]
+    paths: [".github/workflows/lmdb-filtered.yml","benchmarks/lmdb-qualification/filtered_registrations.py"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      TIER: rich
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      PLYBYTE_LAB_INDEX_SCRATCH_MIB: 2600
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Build ordinary integration and independent oracle
+        run: |
+          mkdir evidence
+          { git rev-parse HEAD; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example canonical_prepare
+          cargo +1.88.0 build --release --locked -p plybyte-conformance --example oracle_stream
+          cargo +1.97.1 build --release --locked --manifest-path research/transactional-storage/Cargo.toml --no-default-features --features sqlite,lmdb,redb-engine,integration-lab --bin integrated_read
+          cp research/transactional-storage/target/release/integrated_read "$RUNNER_TEMP/bundled-integrated"
+          "$RUNNER_TEMP/bundled-integrated" native-version | tee evidence/bundled-version.txt
+      - name: Rebuild identical source against official 1.0.3
+        run: |
+          python3 benchmarks/lmdb-qualification/prepare_official_binding.py "$RUNNER_TEMP/official-sys"
+          mkdir "$RUNNER_TEMP/official-tree"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/official-tree"
+          python3 benchmarks/lmdb-qualification/prepare_integrated.py "$RUNNER_TEMP/official-tree" "$RUNNER_TEMP/official-sys"
+          manifest="$RUNNER_TEMP/official-tree/research/transactional-storage/Cargo.toml"
+          cargo +1.97.1 update --manifest-path "$manifest" --workspace
+          cargo +1.97.1 build --release --locked --manifest-path "$manifest" --no-default-features --features sqlite,lmdb,redb-engine,integration-lab --bin integrated_read
+          cp "$RUNNER_TEMP/official-tree/research/transactional-storage/target/release/integrated_read" "$RUNNER_TEMP/official-integrated"
+          cp "$RUNNER_TEMP/official-tree/research/transactional-storage/Cargo.lock" evidence/official-Cargo.lock
+          test "$("$RUNNER_TEMP/official-integrated" native-version)" = 1.0.3
+          "$RUNNER_TEMP/official-integrated" native-version > evidence/official-version.txt
+          sha256sum "$RUNNER_TEMP/"*-integrated > evidence/binaries.txt
+          rm -rf "$RUNNER_TEMP/official-tree/research/transactional-storage/target" research/transactional-storage/target
+      - name: Verified common corpus and independent complete-result oracle
+        run: |
+          python3 scripts/verify-corpus.py "$TIER" "$RUNNER_TEMP/corpus"
+          python3 scripts/prepare-canonical.py target/release/examples/canonical_prepare "$TIER" "$RUNNER_TEMP/corpus/native" "$RUNNER_TEMP/canonical" > evidence/identity.json
+          cp "$RUNNER_TEMP/corpus/verified.json" evidence/member-hashes.json
+          rm -rf "$RUNNER_TEMP/corpus"
+          python3 scripts/build-streaming-plan.py target/release/examples/oracle_stream "$RUNNER_TEMP/canonical" evidence/plan.json position-numeric-professional,position-professional
+          python3 benchmarks/lmdb-qualification/filtered_registrations.py "$RUNNER_TEMP/bundled-integrated" "$RUNNER_TEMP/official-integrated" evidence/registrations.json
+      - name: Integrated paired comparison
+        run: |
+          df -h "$RUNNER_TEMP"
+          /usr/bin/time -v -o evidence/resources.txt python3 scripts/run-integrated.py --plan evidence/plan.json --corpus "$RUNNER_TEMP/canonical/games.jsonl" --registrations evidence/registrations.json --output "$RUNNER_TEMP/matrix"
+      - name: Collect bounded reports
+        if: always()
+        run: |
+          if [ -d "$RUNNER_TEMP/matrix" ]; then
+            mkdir -p evidence/matrix
+            find "$RUNNER_TEMP/matrix" -maxdepth 1 -type f -name '*.json' -exec cp {} evidence/matrix/ \;
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: professional-filtered-rich
+          path: evidence/
+          retention-days: 14

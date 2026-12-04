@@ -58,7 +58,66 @@ pub fn cases(sample: &[&Game]) -> Result<Vec<(&'static str, Query)>> {
             },
         ));
     }
+    cases.extend(professional_opening_queries(sample));
     Ok(cases)
+}
+/// Reproducible multi-parameter opening analysis; the sampled player case
+/// intentionally uses a real corpus identity, not a fabricated name.
+pub fn professional_opening_queries(sample: &[&Game]) -> Vec<(&'static str, Query)> {
+    let query = |filter| Query {
+        filter,
+        position: Some(PositionQuery {
+            position: Position::Exact(Start::Standard),
+            scope: Scope::AllVariations,
+            occurrences: Occurrences::FirstPerGame,
+        }),
+        sort: Sort::Id,
+    };
+    let mut qs = vec![(
+        "position-numeric-professional",
+        query(Filter::And(vec![
+            Filter::Year {
+                min: 2015,
+                max: 2025,
+            },
+            Filter::EloBoth {
+                min: 2200,
+                max: 2800,
+            },
+            Filter::Result(GameResult::Draw),
+        ])),
+    )];
+    if let Some(g) = sample.iter().find(|g| {
+        g.start == Start::Standard
+            && g.header.white.name.as_ref().is_some_and(|n| !n.is_empty())
+            && g.header.date.year.is_some()
+            && g.header.white_elo.is_some()
+            && g.header.black_elo.is_some()
+    }) {
+        let h = &g.header;
+        let year = h.date.year.unwrap();
+        let a = h.white_elo.unwrap();
+        let b = h.black_elo.unwrap();
+        qs.push((
+            "position-professional",
+            query(Filter::And(vec![
+                Filter::Text {
+                    field: Field::EitherPlayer,
+                    mode: TextMatch::Exact,
+                    value: h.white.name.clone().unwrap(),
+                },
+                Filter::Year {
+                    min: year.saturating_sub(2),
+                    max: year.saturating_add(2),
+                },
+                Filter::EloBoth {
+                    min: a.min(b).saturating_sub(100),
+                    max: a.max(b).saturating_add(100),
+                },
+            ])),
+        ));
+    }
+    qs
 }
 pub fn deep_offset(total: u64) -> Option<u64> {
     (total > 50).then_some((total.saturating_sub(1) / 2 / 50).max(1) * 50)

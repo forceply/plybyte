@@ -131,6 +131,7 @@ fn build(
 }
 pub(super) fn run(
     engine: &str,
+    index_mode: &str,
     scratch: &Path,
     corpus: &Path,
     sid: SnapshotId,
@@ -254,7 +255,7 @@ pub(super) fn run(
         let r = Run {
             data: &source,
             scratch,
-            mode: "unified-disk",
+            mode: index_mode,
             storage: engine,
             case,
             metric,
@@ -293,7 +294,7 @@ pub(super) fn run(
         let r = Run {
             data: &source,
             scratch,
-            mode: "unified-disk",
+            mode: index_mode,
             storage: engine,
             case,
             metric,

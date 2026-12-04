@@ -1,0 +1,58 @@
+name: LMDB complete chess language binding qualification
+on:
+  push:
+    branches: [integration/p0-lmdb-qualification]
+    paths: [".github/workflows/lmdb-chess-bindings.yml", "research/lmdb-chess-binding-lab/**", "benchmarks/lmdb-qualification/chess_package_probe.py", "research/transactional-storage/src/unified_api.rs"]
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: |
+          cargo +1.97.1 test --locked --manifest-path research/transactional-storage/Cargo.toml --no-default-features --features lmdb,consolidation --lib unified_api
+          cargo +1.97.1 build --release --locked --manifest-path research/transactional-storage/Cargo.toml --no-default-features --features consolidation --bin lmdb_fixture
+          research/transactional-storage/target/release/lmdb_fixture fixture synthetic
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: chess-fixture
+          path: fixture/binding-scenario.json
+  package:
+    needs: fixture
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: mac-arm64}
+          - {os: macos-15-intel, id: mac-x64}
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    env:
+      RUSTUP_TOOLCHAIN: 1.97.1
+      CARGO_BUILD_JOBS: 2
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: chess-fixture
+          path: fixture
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: python benchmarks/lmdb-qualification/chess_package_probe.py evidence fixture
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: chess-package-${{ matrix.id }}
+          path: |
+            evidence/report.json
+            evidence/Cargo.lock

@@ -25,3 +25,10 @@
 - [ ] Resolve checksum backup/compact-copy defects, fail-closed mode and final integrity policy.
 - [x] Verify checksum-free generation publication on six platforms (47232409111).
 - [ ] Qualify larger representative schema, checksum-enabled interchange and bounded runtime admission end to end.
+
+- [x] Standalone native checksum reproduction and isolated minimal correction validated on Linux.
+- [x] Six-platform wheel/npm header-level interoperability (47234225778).
+- [x] Implement experimental 32/48/64/128-bit singleton replay, frequency counters and filtered aggregation improvements.
+- [ ] Complete paired official-native frequency and filtered workload benchmarks, including 3.41M.
+- [x] Bounded native split-record transaction API with content digest and scoped reader test on bundled LMDB.
+- [ ] Full chess package interoperability across platforms; symbol coexistence, final mutable index and multi-process resource qualification.
