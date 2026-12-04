@@ -6,6 +6,7 @@ mod discovery;
 mod external;
 mod hot_stream;
 mod integrity;
+pub mod mutable;
 mod pattern;
 mod rank;
 mod sidecar;

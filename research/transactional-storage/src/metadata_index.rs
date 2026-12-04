@@ -83,7 +83,7 @@ pub(crate) fn duplicate_prefix(record: &[u8]) -> Result<Vec<u8>> {
     p.extend_from_slice(&d.finalize());
     Ok(p)
 }
-fn metadata_keys(id: GameId, bytes: Option<&[u8]>) -> Result<BTreeSet<Vec<u8>>> {
+pub(crate) fn metadata_keys(id: GameId, bytes: Option<&[u8]>) -> Result<BTreeSet<Vec<u8>>> {
     let Some(b) = bytes else {
         return Ok(BTreeSet::new());
     };
@@ -146,18 +146,30 @@ pub(crate) fn diff(
     }
     Ok((removed, added))
 }
-fn range(db: &dyn Store, low: Vec<u8>, high: Vec<u8>) -> Result<BTreeSet<GameId>> {
-    Ok(db.index_range(&low, &high)?.into_iter().collect())
+fn range(
+    scan: &mut impl FnMut(&[u8], &[u8]) -> Result<Vec<GameId>>,
+    low: Vec<u8>,
+    high: Vec<u8>,
+) -> Result<BTreeSet<GameId>> {
+    Ok(scan(&low, &high)?.into_iter().collect())
 }
-fn prefix(db: &dyn Store, k: Vec<u8>) -> Result<BTreeSet<GameId>> {
+fn prefix(
+    scan: &mut impl FnMut(&[u8], &[u8]) -> Result<Vec<GameId>>,
+    k: Vec<u8>,
+) -> Result<BTreeSet<GameId>> {
     let high = successor(k.clone());
-    range(db, k, high)
+    range(scan, k, high)
 }
-fn numbers(db: &dyn Store, field: u8, min: u16, max: u16) -> Result<BTreeSet<GameId>> {
+fn numbers(
+    scan: &mut impl FnMut(&[u8], &[u8]) -> Result<Vec<GameId>>,
+    field: u8,
+    min: u16,
+    max: u16,
+) -> Result<BTreeSet<GameId>> {
     if min > max {
         return Ok(BTreeSet::new());
     }
-    range(db, number(field, min), successor(number(field, max)))
+    range(scan, number(field, min), successor(number(field, max)))
 }
 /// None means no safe narrowing; an exact predicate must still be evaluated.
 pub fn candidates(db: &dyn Store, f: &Filter) -> Result<Option<BTreeSet<GameId>>> {
@@ -167,6 +179,12 @@ pub fn candidates(db: &dyn Store, f: &Filter) -> Result<Option<BTreeSet<GameId>>
     if let Some(ids) = db.native_query(f)? {
         return Ok(Some(ids.into_iter().collect()));
     }
+    candidates_from(&mut |lo, hi| db.index_range(lo, hi), f)
+}
+pub(crate) fn candidates_from(
+    scan: &mut impl FnMut(&[u8], &[u8]) -> Result<Vec<GameId>>,
+    f: &Filter,
+) -> Result<Option<BTreeSet<GameId>>> {
     Ok(match f {
         Filter::All | Filter::Not(_) => None,
         Filter::Text { field, mode, value } => {
@@ -184,23 +202,23 @@ pub fn candidates(db: &dyn Store, f: &Filter) -> Result<Option<BTreeSet<GameId>>
             let mut out = BTreeSet::new();
             for &field in fields {
                 out.extend(prefix(
-                    db,
+                    scan,
                     text_key(field, value, *mode == TextMatch::Exact),
                 )?);
             }
             Some(out)
         }
-        Filter::Year { min, max } => Some(numbers(db, YEAR, *min, *max)?),
+        Filter::Year { min, max } => Some(numbers(scan, YEAR, *min, *max)?),
         Filter::EloBoth { min, max } => {
-            let a = numbers(db, WELO, *min, *max)?;
-            let b = numbers(db, BELO, *min, *max)?;
+            let a = numbers(scan, WELO, *min, *max)?;
+            let b = numbers(scan, BELO, *min, *max)?;
             Some(a.intersection(&b).copied().collect())
         }
-        Filter::Result(r) => Some(prefix(db, number(RESULT, result(*r)))?),
+        Filter::Result(r) => Some(prefix(scan, number(RESULT, result(*r)))?),
         Filter::And(fs) => {
             let mut out: Option<BTreeSet<GameId>> = None;
             for f in fs {
-                if let Some(a) = candidates(db, f)? {
+                if let Some(a) = candidates_from(scan, f)? {
                     out = Some(match out {
                         None => a,
                         Some(b) => a.intersection(&b).copied().collect(),
@@ -212,7 +230,7 @@ pub fn candidates(db: &dyn Store, f: &Filter) -> Result<Option<BTreeSet<GameId>>
         Filter::Or(fs) => {
             let mut out = BTreeSet::new();
             for f in fs {
-                let Some(a) = candidates(db, f)? else {
+                let Some(a) = candidates_from(scan, f)? else {
                     return Ok(None);
                 };
                 out.extend(a);
@@ -242,7 +260,10 @@ pub fn duplicates(db: &dyn Store, record: &[u8]) -> Result<Vec<GameId>> {
             check(i, &b)?;
         }
     } else if db.indexed() {
-        for i in prefix(db, duplicate_prefix(record)?)? {
+        for i in prefix(
+            &mut |lo, hi| db.index_range(lo, hi),
+            duplicate_prefix(record)?,
+        )? {
             let b = db.get(i)?.ok_or("stale duplicate index")?;
             check(i, &b)?;
         }

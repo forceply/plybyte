@@ -1,0 +1,161 @@
+{
+  "version": 1,
+  "engines": {
+    "unified-lmdb": {
+      "storage": "lmdb+idx",
+      "index": "p3-streamed-hybrid-optimized",
+      "revision": "ee224db6ea59d9eae6d5dc2538e58b3e7645f906",
+      "storage_revision": "ad1c0325d41ad5bd5e8d43e67dee9876bfba197b",
+      "storage_config": "unified-native",
+      "executable": "/home/runner/work/_temp/bundled-integrated",
+      "args": [
+        "lmdb+idx",
+        "unified-disk",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "unified-sqlite": {
+      "storage": "sqlite-native",
+      "index": "p3-streamed-hybrid-optimized",
+      "revision": "ee224db6ea59d9eae6d5dc2538e58b3e7645f906",
+      "storage_revision": "ad1c0325d41ad5bd5e8d43e67dee9876bfba197b",
+      "storage_config": "unified-native",
+      "executable": "/home/runner/work/_temp/bundled-integrated",
+      "args": [
+        "sqlite-native",
+        "unified-disk",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "split-packed": {
+      "storage": "packed-buffered",
+      "index": "p3-streamed-hybrid-optimized",
+      "revision": "ee224db6ea59d9eae6d5dc2538e58b3e7645f906",
+      "storage_revision": "b47f08cd8942e9bf520edbdd78bd84838c6ee269",
+      "storage_config": "split-packed-lmdb",
+      "executable": "/home/runner/work/_temp/bundled-integrated",
+      "args": [
+        "packed-buffered",
+        "disk-lmdb",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "official-lmdb": {
+      "storage": "lmdb+idx",
+      "index": "p3-streamed-hybrid-optimized",
+      "revision": "ee224db6ea59d9eae6d5dc2538e58b3e7645f906",
+      "storage_revision": "d4dc8e21ddbcb0c3d6a53b3c19c87559fad2b402",
+      "storage_config": "official-1.0.3-4k",
+      "executable": "/home/runner/work/_temp/official-integrated",
+      "args": [
+        "lmdb+idx",
+        "unified-disk",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    },
+    "official-original": {
+      "storage": "lmdb+idx",
+      "index": "p3-streamed-hybrid-original-aggregate",
+      "revision": "ee224db6ea59d9eae6d5dc2538e58b3e7645f906",
+      "storage_revision": "d4dc8e21ddbcb0c3d6a53b3c19c87559fad2b402",
+      "storage_config": "official-1.0.3-4k",
+      "executable": "/home/runner/work/_temp/official-integrated",
+      "args": [
+        "lmdb+idx",
+        "unified-disk-baseline",
+        "{corpus}",
+        "{plan}",
+        "{case}",
+        "{metric}",
+        "{corpus_sha256}",
+        "{plan_sha256}",
+        "{scratch}",
+        "{threads}"
+      ]
+    }
+  },
+  "pairs": [
+    {
+      "id": "position-numeric-professional-official-original",
+      "mode": "index",
+      "baseline": "official-original",
+      "candidate": "official-lmdb",
+      "case": "position-numeric-professional",
+      "metric": "aggregate",
+      "timeout_seconds": 900
+    },
+    {
+      "id": "position-numeric-professional-unified-sqlite",
+      "mode": "combined",
+      "baseline": "unified-sqlite",
+      "candidate": "official-lmdb",
+      "case": "position-numeric-professional",
+      "metric": "aggregate",
+      "timeout_seconds": 900
+    },
+    {
+      "id": "position-numeric-professional-split-packed",
+      "mode": "combined",
+      "baseline": "split-packed",
+      "candidate": "official-lmdb",
+      "case": "position-numeric-professional",
+      "metric": "aggregate",
+      "timeout_seconds": 900
+    },
+    {
+      "id": "position-professional-official-original",
+      "mode": "index",
+      "baseline": "official-original",
+      "candidate": "official-lmdb",
+      "case": "position-professional",
+      "metric": "aggregate",
+      "timeout_seconds": 900
+    },
+    {
+      "id": "position-professional-unified-sqlite",
+      "mode": "combined",
+      "baseline": "unified-sqlite",
+      "candidate": "official-lmdb",
+      "case": "position-professional",
+      "metric": "aggregate",
+      "timeout_seconds": 900
+    },
+    {
+      "id": "position-professional-split-packed",
+      "mode": "combined",
+      "baseline": "split-packed",
+      "candidate": "official-lmdb",
+      "case": "position-professional",
+      "metric": "aggregate",
+      "timeout_seconds": 900
+    }
+  ]
+}
