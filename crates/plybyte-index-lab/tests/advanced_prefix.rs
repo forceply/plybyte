@@ -1,0 +1,133 @@
+#![cfg(feature = "experiments")]
+use plybyte_core::*;
+use plybyte_index_lab::advanced::*;
+fn queries() -> Vec<FragmentQuery> {
+    let mut qs = vec![];
+    for text in [
+        "Pe2",
+        "Pe4 pe5 Nf3",
+        "Bc4",
+        "Na8",
+        "Qa8",
+        "kg8",
+        "Kg1",
+        "Kc1",
+        "Pd6",
+        "Xe4",
+        "Ke1",
+    ] {
+        for scope in [Scope::Mainline, Scope::AllVariations] {
+            for numbering in [MoveNumbering::Fen, MoveNumbering::Relative] {
+                for (first, last, length) in [(1, 1, 1), (1, 2, 2), (2, 3, 3), (10, 10, 1)] {
+                    qs.push(FragmentQuery {
+                        look_for: parse_fragment(text).unwrap(),
+                        scope,
+                        numbering,
+                        first,
+                        last,
+                        length,
+                        ..Default::default()
+                    });
+                }
+            }
+        }
+    }
+    qs.push(FragmentQuery {
+        exclude: parse_fragment("Xd5 xd5").unwrap(),
+        length: 2,
+        scope: Scope::AllVariations,
+        ..Default::default()
+    });
+    qs.push(FragmentQuery {
+        look_for: parse_fragment("Ke1").unwrap(),
+        vertical: true,
+        length: 2,
+        ..Default::default()
+    });
+    qs
+}
+fn games() -> Vec<Game> {
+    let mut gs = plybyte_conformance::fixtures::semantic_games().unwrap();
+    let pgn=b"[SetUp \"1\"]\n[FEN \"4k3/8/8/8/8/8/4P3/4K3 b - - 0 10\"]\n\n10... Kd8 11. e4 *\n\n1. e4 e5 2. Nf3 Nf6 *\n";
+    pgn::read_pgn(&pgn[..], &Cancel::default(), |mut g| {
+        g.header.id = GameId(gs.len() as u64 + 1);
+        if g.line.moves.len() == 4 {
+            g.line.moves[2].word = gigachess::Move::NULL.word();
+        }
+        gs.push(g);
+        Ok(())
+    })
+    .unwrap();
+    gs
+}
+#[test]
+fn prefix_proofs_match_exact_replay_and_capped_catalog_is_conservative() {
+    let c = Cancel::default();
+    let gs = games();
+    let id = SnapshotId {
+        source: [71; 16],
+        generation: 1,
+    };
+    for depth in [0, 1, 2, 4, 8] {
+        let mut complete = PrefixCatalog::new(id, depth, 16384).unwrap();
+        let mut capped = PrefixCatalog::new(id, depth, 1).unwrap();
+        for g in &gs {
+            let p = MainlinePrefix::from_game(g, depth).unwrap();
+            complete.observe(g.header.id, p.clone(), &c).unwrap();
+            capped.observe(g.header.id, p, &c).unwrap();
+        }
+        assert_eq!(capped.games(), gs.len() as u64);
+        assert!(capped.start_groups() <= 1 && capped.prefix_groups() <= 1);
+        for q in queries() {
+            let fragment = CompiledFragment::new(q.clone()).unwrap();
+            let a = complete.resolve(&fragment, &c).unwrap();
+            let b = capped.resolve(&fragment, &c).unwrap();
+            for g in &gs {
+                let expected = fragment.matches(g, &c, &mut Work::default()).unwrap();
+                let proof = MainlinePrefix::from_game(g, depth)
+                    .unwrap()
+                    .classify(&fragment, &c, &mut Work::default())
+                    .unwrap();
+                if proof != PrefixVerdict::Unresolved {
+                    assert_eq!(
+                        proof == PrefixVerdict::Match,
+                        expected,
+                        "{q:?} {:?} depth {depth}",
+                        g.header.id
+                    );
+                }
+                for r in [&a, &b] {
+                    assert!(
+                        !(r.matches.contains(g.header.id.0) && r.rejected.contains(g.header.id.0))
+                    );
+                    assert!(!r.matches.contains(g.header.id.0) || expected);
+                    assert!(!r.rejected.contains(g.header.id.0) || !expected);
+                }
+            }
+        }
+    }
+}
+#[test]
+fn prefix_catalog_invalid_inputs_and_cancel() {
+    let c = Cancel::default();
+    let g = games().remove(0);
+    let id = SnapshotId {
+        source: [9; 16],
+        generation: 2,
+    };
+    assert!(PrefixCatalog::new(id, 9, 1).is_err());
+    assert!(PrefixCatalog::new(id, 0, 0).is_err());
+    let mut catalog = PrefixCatalog::new(id, 4, 1).unwrap();
+    let p = MainlinePrefix::from_game(&g, 4).unwrap();
+    catalog.observe(g.header.id, p.clone(), &c).unwrap();
+    assert!(catalog.observe(g.header.id, p, &c).is_err());
+    let p = MainlinePrefix::new(&Start::Standard, vec![0; 9], false);
+    assert!(p.is_err());
+    let q = CompiledFragment::new(FragmentQuery {
+        look_for: parse_fragment("Pe2").unwrap(),
+        ..Default::default()
+    })
+    .unwrap();
+    c.cancel();
+    assert!(matches!(catalog.resolve(&q, &c), Err(Error::Cancelled)));
+}

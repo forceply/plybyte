@@ -33,6 +33,10 @@ impl Source for Mem {
         c.check()?;
         self.games.get(&id).cloned().ok_or(Error::NotFound)
     }
+    fn fragment_prefix(&self, id: GameId, plies: usize, c: &Cancel) -> Result<MainlinePrefix> {
+        c.check()?;
+        MainlinePrefix::from_game(self.games.get(&id).ok_or(Error::NotFound)?, plies)
+    }
     fn header(&self, id: GameId) -> Result<Header> {
         self.games
             .get(&id)
@@ -61,6 +65,33 @@ fn cases() -> Vec<Case> {
             Filter::All,
         ),
         ("rare-bishop", rare.clone(), Filter::All),
+        (
+            "opening-last1",
+            FragmentQuery {
+                look_for: parse_fragment("Pe4 pe5 Nf3").unwrap(),
+                last: 1,
+                ..Default::default()
+            },
+            Filter::All,
+        ),
+        (
+            "opening-last2",
+            FragmentQuery {
+                look_for: parse_fragment("Pe4 pe5 Nf3").unwrap(),
+                last: 2,
+                ..Default::default()
+            },
+            Filter::All,
+        ),
+        (
+            "exclude-only",
+            FragmentQuery {
+                exclude: parse_fragment("Xd5 xd5").unwrap(),
+                length: 2,
+                ..Default::default()
+            },
+            Filter::All,
+        ),
         (
             "mirrors",
             FragmentQuery {
@@ -233,6 +264,14 @@ fn run(games: Vec<Game>, root: &Path, samples: usize, cases: Vec<Case>) -> Any<s
     let postings_build_ns = t.elapsed().as_nanos() as u64;
     let postings_payload_bytes = postings.payload_bytes();
     assert_eq!(postings.games(), n as u64);
+    let t = Instant::now();
+    let starts = idx.build_prefix_catalog(&src, 0, 16384, &c)?;
+    let starts_ns = t.elapsed().as_nanos() as u64;
+    let t = Instant::now();
+    let prefixes = idx.build_prefix_catalog(&src, 4, 16384, &c)?;
+    let prefixes_ns = t.elapsed().as_nanos() as u64;
+    assert_eq!(starts.games(), n as u64);
+    assert_eq!(prefixes.games(), n as u64);
     let mut workloads = vec![];
     for (name, q, filter, independent) in &cases {
         let f = CompiledFragment::new(q.clone())?;
@@ -245,7 +284,11 @@ fn run(games: Vec<Game>, root: &Path, samples: usize, cases: Vec<Case>) -> Any<s
         if *filter != Filter::All {
             plans.push(Plan::MetadataFirst);
         }
-        for plan in plans {
+        let plans = plans.into_iter().map(|p| (p, None)).chain([
+            (Plan::Prefix, Some(&starts)),
+            (Plan::Prefix, Some(&prefixes)),
+        ]);
+        for (plan, catalog) in plans {
             let mut ns = vec![];
             let mut diag = Diagnostics::default();
             for _ in 0..samples {
@@ -255,7 +298,16 @@ fn run(games: Vec<Game>, root: &Path, samples: usize, cases: Vec<Case>) -> Any<s
                     ids.push(id);
                     Ok(())
                 };
-                diag = if plan == Plan::Inverted {
+                diag = if let Some(catalog) = catalog {
+                    idx.visit_fragment_prefix(
+                        &src,
+                        &f,
+                        filter,
+                        (catalog, Some(&postings)),
+                        &c,
+                        &mut visitor,
+                    )?
+                } else if plan == Plan::Inverted {
                     idx.visit_fragment_postings(&src, &f, filter, &postings, &c, &mut visitor)?
                 } else {
                     idx.visit_fragment(&src, &f, filter, plan, &c, &mut visitor)?
@@ -263,7 +315,7 @@ fn run(games: Vec<Game>, root: &Path, samples: usize, cases: Vec<Case>) -> Any<s
                 ns.push(t.elapsed().as_nanos() as u64);
                 assert_eq!(ids, expected);
             }
-            measures.push(serde_json::json!({"requested":format!("{plan:?}"),"actual":format!("{:?}",diag.plan),"ns":ns,"sampled_summaries":diag.sampled_summaries,"sampled_possible":diag.sampled_possible,"records":diag.records,"summaries":diag.summaries,"headers":diag.headers,"bodies":diag.bodies,"positions":diag.work.positions_tested,"moves":diag.work.moves_replayed}));
+            measures.push(serde_json::json!({"requested":format!("{plan:?}"),"prefix_plies":catalog.map(PrefixCatalog::plies),"prefix_groups":diag.prefix_groups,"prefix_matches":diag.prefix_matches,"prefix_rejected":diag.prefix_rejected,"prefix_positions":diag.prefix_work.positions_tested,"prefix_moves":diag.prefix_work.moves_replayed,"actual":format!("{:?}",diag.plan),"ns":ns,"sampled_summaries":diag.sampled_summaries,"sampled_possible":diag.sampled_possible,"records":diag.records,"summaries":diag.summaries,"headers":diag.headers,"bodies":diag.bodies,"positions":diag.work.positions_tested,"moves":diag.work.moves_replayed}));
         }
         let mut digest = sha2::Sha256::new();
         use sha2::Digest;
@@ -277,6 +329,35 @@ fn run(games: Vec<Game>, root: &Path, samples: usize, cases: Vec<Case>) -> Any<s
             .collect();
         workloads.push(serde_json::json!({"case":name,"count":expected.len(),"ordered_ids_sha256":hash,"external_membership_verified":independent.is_some(),"plans":measures}));
     }
+    let first = CompiledFragment::new(cases[0].1.clone())?;
+    if n > 0 {
+        let incomplete = PrefixCatalog::new(id, 0, 1)?;
+        assert!(matches!(
+            idx.visit_fragment_prefix(
+                &src,
+                &first,
+                &Filter::All,
+                (&incomplete, None),
+                &c,
+                |_| panic!("incomplete catalog")
+            ),
+            Err(Error::Corrupt(_))
+        ));
+    }
+    let stale = PrefixCatalog::new(
+        SnapshotId {
+            generation: id.generation + 1,
+            ..id
+        },
+        0,
+        1,
+    )?;
+    assert!(matches!(
+        idx.visit_fragment_prefix(&src, &first, &Filter::All, (&stale, None), &c, |_| panic!(
+            "stale catalog"
+        )),
+        Err(Error::Conflict)
+    ));
     let cancelled = Cancel::default();
     cancelled.cancel();
     assert!(matches!(
@@ -291,7 +372,7 @@ fn run(games: Vec<Game>, root: &Path, samples: usize, cases: Vec<Case>) -> Any<s
         Err(Error::Cancelled)
     ));
     Ok(
-        serde_json::json!({"games":n,"file_bytes":fs::metadata(&path)?.len(),"build_ns":build,"positions":stats.positions,"postings_build_ns":postings_build_ns,"postings_payload_bytes":postings_payload_bytes,"workloads":workloads,"limitations":"same compiled predicate used by replay and index-assisted plans; independent authored edge regressions separate; in-memory game source; warm redb, separate plan runs"}),
+        serde_json::json!({"games":n,"file_bytes":fs::metadata(&path)?.len(),"build_ns":build,"positions":stats.positions,"postings_build_ns":postings_build_ns,"postings_payload_bytes":postings_payload_bytes,"prefix_catalogs":[{"plies":0,"build_ns":starts_ns,"payload_bytes":starts.payload_bytes(),"start_groups":starts.start_groups(),"prefix_groups":starts.prefix_groups()},{"plies":4,"build_ns":prefixes_ns,"payload_bytes":prefixes.payload_bytes(),"start_groups":prefixes.start_groups(),"prefix_groups":prefixes.prefix_groups()}],"workloads":workloads,"limitations":"same compiled predicate used by replay and index-assisted plans; independent authored edge regressions separate; in-memory game source; warm redb, separate plan runs"}),
     )
 }
 fn main() -> Any<()> {
@@ -441,6 +522,7 @@ fn scoped_fragments_respect_record_kind_and_missing_metadata() {
         ..Default::default()
     })
     .unwrap();
+    let catalog = idx.build_prefix_catalog(&src, 4, 16, &c).unwrap();
     for (scope, elo, expected) in [
         (RecordScope::Games, None, vec![GameId(1)]),
         (RecordScope::Analysis, None, vec![GameId(2), GameId(4)]),
@@ -471,6 +553,50 @@ fn scoped_fragments_respect_record_kind_and_missing_metadata() {
             .unwrap();
             assert_eq!(ids, expected);
         }
+    }
+    for (scope, expected) in [
+        (RecordScope::Games, vec![GameId(1)]),
+        (RecordScope::Analysis, vec![GameId(2), GameId(4)]),
+    ] {
+        let metadata = CompiledMetadata::new(Criteria {
+            scope,
+            ..Default::default()
+        })
+        .unwrap();
+        let mut ids = vec![];
+        let diag = idx
+            .visit_fragment_prefix_scoped(
+                &src,
+                &fragment,
+                (&Filter::All, &metadata),
+                (&catalog, None),
+                &c,
+                |id| {
+                    ids.push(id);
+                    Ok(())
+                },
+            )
+            .unwrap();
+        assert_eq!(ids, expected);
+        assert_eq!(diag.bodies, 0);
+        let metadata = CompiledMetadata::new(Criteria {
+            scope,
+            endings: vec![Ending::Mate],
+            ..Default::default()
+        })
+        .unwrap();
+        let diag = idx
+            .visit_fragment_prefix_scoped(
+                &src,
+                &fragment,
+                (&Filter::All, &metadata),
+                (&catalog, None),
+                &c,
+                |_| panic!("not mate"),
+            )
+            .unwrap();
+        assert_eq!(diag.bodies, expected.len() as u64);
+        assert_eq!(diag.work.moves_replayed, 0);
     }
     let unsupported = CompiledMetadata::new(Criteria {
         time_control: Some(TimeControl::Blitz),

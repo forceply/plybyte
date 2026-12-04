@@ -85,3 +85,31 @@ P0 should promote reviewed logical types to the common core and bind one matcher
 Expose typed composable query, stable record identity and ordered visitor plus explicit snapshot, pagination/count/sort/aggregation options, cancellation, progress, completeness/errors and capability discovery. Define occurrence endpoint and opening aggregate semantics in common contract before accepting them. Preserve existing exact-query speed. P0 can reuse current typed visitor/summary with its native transaction, while CBVault adapter delegates to actual upstream query. Do not alter BlindBase GUI/MCP yet.
 
 Open gates: full independent native memberships (P0), native metadata field/record-kind mapping including analysis and guiding text, combined advanced ending/metadata comparisons, stable advanced pages and aggregates, atomic edits/rollback/compaction, incremental bitmap experiment, broad-query improvement, cold/warm/tail/first-result/cancel/concurrency and paired 100k/1M/3.41M advanced performance. P0's change owns final release and schema decisions. No claim of complete production parity or final architecture selection.
+
+## Follow-up: exact shared prefix proofs for broad searches
+
+The previous broad-query slowdown was chiefly repeated game-body materialization for identical starts/short opening prefixes. A new storage-neutral `MainlinePrefix` and optional bounded `PrefixCatalog` (0..=8 plies) group a canonical complete Board96 start and exact moves2 prefix. The start is evaluated once per distinct Board96. A shared prefix is then evaluated once, using the same compiled predicate/window/streak implementation. A proof has three states:
+
+- Match: an eligible board completes the persistence run. This proves membership for either mainline or all-variation scope.
+- NoMatch: the start is beyond the last eligible label, or a complete mainline or exhausted move window establishes no mainline match. For all-variation scope, a failed nonempty mainline never proves absence; an empty complete game has no variation.
+- Unresolved: fall back to the full canonical matcher. Capped-out start/prefix groups remain in the complete universe and are unresolved, not discarded.
+
+Full Board96 keys deliberately preserve FEN numbering and variant/turn/castling/EP information. No fingerprint equality shortcut. The source is snapshot-bound; the disk visitor rejects stale or incomplete universe coverage. The source can override `Source::fragment_prefix` with a bounded native prefix read; default loads the full body during catalog construction only. Prefix membership proofs do not stand in for all-occurrence queries or ending predicates. The scoped path checks record eligibility, metadata, and required final-board evaluation before accepting; if the fragment is already proved, it does not repeat fragment replay. Existing exact-position and reachability codecs unchanged.
+
+25,000 annotated public games, same corpus SHA256 6a29253d82a9e20da8ecbc92f7fb33a3b92cbf79192643e606f294be74840dff. Redb warm in-memory source, GigaChess 0.3.1, five samples per plan. All ordered IDs agree with canonical replay. Raw report `benchmarks/p3/advanced-prefix-redb-25000.json`.
+
+| Case | Matches | Replay ms | Inverted ms | Four-ply prefix ms | Body reads |
+|---|---:|---:|---:|---:|---:|
+| initial | 25000 | 101.078 | 96.085 | 0.609 | 0 |
+| opening-last1 | 0 | 114.675 | 53.982 | 6.005 | 0 |
+| opening-last2 | 2965 | 123.002 | 60.151 | 7.283 | 0 |
+| exclude-only, Length=2 | 24875 | 105.964 | 99.029 | 5.474 | 0 |
+| rare-bishop | 546 | 609.851 | 11.397 | 14.298 | 589 |
+| strict-castle | 11174 | 256.177 | 175.541 | 191.161 | 17395 |
+| bishop-draw | 13 | 31.710 | 0.400 | 3.060 | 18 |
+
+One start group. Zero-ply catalog two prefix groups; 25,038-byte estimated encoded payload, 9.997 ms build. Four-ply catalog 3,460 groups; 197,842 bytes (7.91 B/game) estimated encoded payload, 21.358 ms build. The estimates exclude Rust allocation/map overhead and are not a persisted file size or RSS measurement. Existing redb file 67,907,584 B; no persisted catalog changes. Peak whole process RSS 339,080 KiB. Optional inverted projection included separately, 3,824,104-byte serialized payload and 246.158 ms construction.
+
+The expensive four-ply evaluation hurts selective and long-window cases; do not make it universal. Prefer start-only proof for broad start hits and a short-prefix catalog for bounded early-window or cheap early persistence workloads, otherwise use metadata/reachability/inverted candidates. Auto currently does not select this experimental projection; integration should measure a cost model and avoid doing any prefix evaluation for empty numeric selections. Catalog cap is a group cap, not a hard heap-byte cap; whole universe membership still scales with games. Incremental upkeep and cross-snapshot proof updates not implemented.
+
+Tests cover all five depths (0,1,2,4,8), 178 fragment/window/numbering/scope combinations over rich controlled games (custom Black-to-move FEN, Chess960, promotion, EP, null, nested variations, empty game), capped catalog, duplicate IDs, invalid limits, cancellation, wrong snapshot, incomplete universe, scoped record eligibility and final ending. Existing correctness test suite remains applicable. P0 can consume `MainlinePrefix::new/classify` and `PrefixCatalog::observe/resolve` using the existing native start/move columns or a lightweight native prefix adapter; no dependency on the experimental redb disk layout. Do not store a full game clone per prefix. Need actual native build/update cost and paired 25k/100k/1M/3.41M measurements before choosing a permanent layout. P0's independently verified full native smoke oracle is now available; this report is a separate same-input replay screen, not a new independently replayed native corpus gate.

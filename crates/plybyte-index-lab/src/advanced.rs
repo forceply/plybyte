@@ -3,9 +3,13 @@
 use super::*;
 #[cfg(feature = "persistent")]
 mod postings;
+mod prefix;
 pub mod records;
 #[cfg(feature = "persistent")]
 pub use postings::FragmentPostings;
+pub use prefix::{
+    MainlinePrefix, PrefixCatalog, PrefixResolution, PrefixVerdict, MAX_PREFIX_PLIES,
+};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Man {
     Piece(Color, Role),
@@ -385,6 +389,7 @@ pub enum Plan {
     ReachScan,
     MetadataFirst,
     Inverted,
+    Prefix,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Diagnostics {
@@ -392,6 +397,10 @@ pub struct Diagnostics {
     pub sampled_summaries: u64,
     pub sampled_possible: u64,
     pub records: u64,
+    pub prefix_groups: u64,
+    pub prefix_matches: u64,
+    pub prefix_rejected: u64,
+    pub prefix_work: Work,
     pub summaries: u64,
     pub headers: u64,
     pub bodies: u64,

@@ -397,6 +397,20 @@ pub trait Source {
     fn id(&self) -> SnapshotId;
     fn game(&self, id: GameId, cancel: &Cancel) -> Result<Game>;
     fn header(&self, id: GameId) -> Result<Header>;
+    /// Native adapters may override with a bounded prefix read. Default reads
+    /// the complete body once, and is deliberately not called on query hot paths.
+    fn fragment_prefix(
+        &self,
+        id: GameId,
+        plies: usize,
+        c: &Cancel,
+    ) -> Result<advanced::MainlinePrefix> {
+        let g = self.game(id, c)?;
+        if g.header.id != id {
+            return Err(Error::Corrupt("source ID mismatch".into()));
+        }
+        advanced::MainlinePrefix::from_game(&g, plies)
+    }
 }
 /// Adapter for P1/P2's existing storage-independent snapshot contract.
 pub struct SnapshotSource<'a>(pub &'a dyn Snapshot);

@@ -53,3 +53,5 @@
 - [ ] Independently replay all native cases at 25k and qualify native metadata/record mapping, combined endings and analysis/guiding-text eligibility.
 - [ ] Integrate shared matcher/summary into authoritative transaction; verify updates, stable advanced pages, aggregation and all public API capabilities.
 - [ ] Qualify broader/cold/warm/tail/cancel/concurrency and paired advanced scale; optimize broad first-position queries and assess incremental bitmap upkeep.
+- [x] Implement bounded exact shared-start/mainline-prefix membership proofs, residual fallback, snapshot/coverage and scoped metadata checks; measure broad workloads and encoded payload on annotated 25k.
+- [ ] Integrate prefix projection and cost-based plan selection with native lightweight reads, mutation/compaction, isolated memory and paired native measurements.
