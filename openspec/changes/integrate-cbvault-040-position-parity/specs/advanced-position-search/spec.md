@@ -45,3 +45,43 @@ source-ID mapping, applicable operation semantics and GigaChess version.
 - **THEN** independent oracle membership and complete ordered digests agree on equivalent data and scope
 - **AND** warm and cold measurements, native query and end-to-end time, build and physical footprint are separately reported
 - **AND** features without equivalent CBVault results are reported independently, not assigned invented comparative ratios.
+
+### Requirement: Separate optimized search paths
+The public logical planner SHALL preserve direct exact-state postings, arbitrary
+fragment/material patterns, and temporal branch-local patterns as distinct
+execution routes sharing GigaChess semantics.
+
+#### Scenario: Exact query performance
+- **WHEN** a caller asks for exact state identity without temporal constraints
+- **THEN** the planner uses the exact-state index rather than the general fragment matcher
+- **AND** matching identity includes variant, turn, castling rights and legal en-passant state.
+
+### Requirement: Marginal summary qualification
+Additional advanced-search acceleration SHALL be selected from measured
+incremental bytes per game, pruning, import time and durable mutation costs.
+
+#### Scenario: Summary ablation
+- **WHEN** the same verified games are imported with no advanced summaries or with proposed conservative summaries
+- **THEN** compacted physical bytes and native structural overhead are measured separately from the existing singleton index
+- **AND** piece-square, material, pawn, terminal-state and move-range or block summary alternatives are screened without requiring a persistent index for every predicate
+- **AND** each prune decision is checked against independent exact membership and occurrence evidence.
+
+### Requirement: Three-arm competitive qualification
+CBVault 0.4.0 native search, PlyByte direct moves2 replay without summaries and
+PlyByte optimized summary-based replay SHALL be measured as distinct arms.
+
+#### Scenario: Equivalent comparisons
+- **WHEN** the three arms return equivalent ordered memberships and counted pages
+- **THEN** identical corpus, worker count, semantics, scope and result requirements are used
+- **AND** build time, replay work, pruning, cold and warm timings, output materialization and persistent marginal bytes are separately reported
+- **AND** slower workloads are investigated instead of excluding them from the competitive assessment.
+
+### Requirement: Consistent GigaChess dependency
+All production-bound components SHALL use a single compatible GigaChess
+revision and independently verify null-move fullmove progression, Board96,
+moves2, custom starts and variant replay after dependency upgrades.
+
+#### Scenario: Released CBVault baseline
+- **WHEN** CBVault 0.4.0 is published
+- **THEN** release tree identity, crate checksums, embedded VCS revisions and packaged source files are verified against the immutable preparation revision
+- **AND** previously measured historical corpus identities are retained unchanged.

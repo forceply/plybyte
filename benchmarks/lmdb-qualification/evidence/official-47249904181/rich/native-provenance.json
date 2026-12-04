@@ -1,0 +1,36 @@
+{
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "versions": {
+    "0.9.37": {
+      "revision": "ff3f48f7ba57ed482567ed23b0019c5eabada293",
+      "files": {
+        "lmdb.h": "b93f1d27055e722437a6ea396dbc25c34ba66dc15ec12db2eb48f916cde4f0b8",
+        "mdb.c": "5db0a5422694a1dbf2e98fb7b06372293e700000a9ec26911ee951de521f9396",
+        "midl.c": "91110543f2e84c516188c1e3960b1f504e1c60a4766027a782349c000276ca93",
+        "midl.h": "cef8236dc7dce9b5346d212d31e8330f9158bacabe270b14ab1e99745db118c6",
+        "LICENSE": "310fe25c858a9515fc8c8d7d1f24a67c9496f84a91e0a0e41ea9975b1371e569"
+      }
+    },
+    "1.0.3": {
+      "revision": "d4dc8e21ddbcb0c3d6a53b3c19c87559fad2b402",
+      "files": {
+        "lmdb.h": "59ec70972cd32b1571f2cf6235ca2ae629d71174e0f462d6a4be69cf7dd5fb1b",
+        "mdb.c": "d857b9a63124be9c36d25b84ce899cb2ccd885676ccd2fe27842949e69c7ac75",
+        "midl.c": "26a37f2e94e147e7cce4c8875c94d239d528d1b7b6ac6dfa5d73673dd7fd29f6",
+        "midl.h": "ff8babe69bb4a90aca5798789264c53de4f9efaee2f8cea3ab617c05d7e842d8",
+        "module.c": "94a6916de09dc33b0fb6d419bfcf8c25335f7296794aa00a5088173368891dec",
+        "LICENSE": "310fe25c858a9515fc8c8d7d1f24a67c9496f84a91e0a0e41ea9975b1371e569",
+        "upgrading.doc": "8a5bc11590b37a3519a2fde54834b0d77aa607562b69ff513d8cbdee8f27cc42"
+      }
+    }
+  },
+  "binaries": {
+    "adaptive-0.9.37": "32f0df8fb35447190da92b70b1c6a9258ed52ab18f7975bfe9f790386e571947",
+    "adaptive-1.0.3": "eab28ecfebffa4d45b3ad4a925d396885b97edc8f265d660ae23368a2ae048cc",
+    "lifecycle-1.0.3": "8f6d0fe6fdbaea370e722cb49380da2af8a9b1de64e129687fd274034bd81fdf",
+    "probe-1.0.3": "7081eea9cb39d16111884d0d0e9fb60530e39ca3cfee2e374d89bca3ad3b0420",
+    "probe-0.9.37": "915e030771f7b111643ccba69955481c81133ca9663c3e505264a1067e2f4187",
+    "lifecycle-0.9.37": "7d006f59e93199585fd0f97042caa6240fc10a5cdf0e887e6ee58d81f0407f9f"
+  }
+}

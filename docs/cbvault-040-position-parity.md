@@ -75,3 +75,95 @@ P0 owns API/contract review, adapter and benchmark acceptance. P3 owns algorithm
 ## Independently retrieved upstream CI evidence
 
 P0 downloaded public upstream 47241618143 smoke/extreme reports at 671014d, checked both source archive SHA-256 values, all 96 full-ID configuration signatures and three raw timing samples per cell, 46 completed public fragment checks (512-record stratified fixture), and 24 full 25k exact-key checks. Source diff from 671014d to 3ce3c52 is release metadata/version/spec/doc changes, not search implementation changes. Evidence archived in benchmarks/cbvault-advanced/evidence/upstream-47241618143. Smoke native 2CBH mapped internal medians 1/4 workers (ms): Pe2 Last=1 3.596/1.946; Bh7 78.482/41.931; Kg1 First=10 Last=20 33.741/17.784; mirrors/Length/OR/exclude 108.385/55.072; Nf3 EloBoth>=2200 1.096/0.825; Pe2+mate 81.825/41.140. Not paired against PlyByte. P0 independently re-evaluated all 23 controlled upstream requests over 15 synthetic games with its own evaluator; exact event memberships agree 23/23. Record analysis positive cases, full P0 corpus oracle, actual native integration and matched performance still outstanding.
+
+## Acceptance extension and native integration checkpoint — 2026-12-04
+
+The owner accepted the inventory and added explicit three-route, marginal
+summary-cost and three-arm competitive requirements. Production acceptance
+remains gated on advanced search. No change to storage-engine selection.
+
+Published v0.4.0: Git tag object a5f2d5f8ffcdcc95a68b214fa7fc5e90371cfdde
+peels to 09326bbcd8232ac766ff0d5530d38267db956930. Its Git tree
+ca0b7d7e60680f13d68ad1a01a30d758b287f609 equals 3ce3c52 exactly. All three
+registry archives match sparse index SHA-256, embedded release VCS metadata,
+original Cargo.toml and packaged Rust/test/example/bench source contents
+(78+17+67 files). See release-provenance.json. Retain baseline.json as the
+historical immutable evidence identity rather than modifying archived reports.
+
+P3 handoff a5547b47fbcb8526efab9c68bb14659a9109bf7d reviewed. P0 imports the
+existing matcher, typed metadata proposal, and reachability codec into the
+integration branch; only a scope accessor added to the matcher. The separate
+sealed-only disk adapter and optional bitmap projection are not included in
+this native arm. No second matcher. Existing exact postings untouched.
+GigaChess pinned =0.3.1 in all active manifests, CBVault =0.4.0 in importer;
+lockfiles refreshed. GigaChess source diff v0.3.0..v0.3.1 changes runtime
+src/board.rs null/fullmove semantics and corresponding Board96/replay fixtures;
+release/docs/tests also change. Canonical preparation obtains dependency
+versions from actual lockfile. Full corpus regeneration and cross-platform
+regression still require CI. Preserve old evidence.
+
+P0LAB03 is an experimental generation, not production format. Same native
+transaction contains optional fragment-summary table with P3 v1 217-byte
+payload, domain-separated content digest, explicit persisted summary profile,
+old/new move-tree comparison, and measured summary builds/writes. Annotation,
+text and rating-only edits skip summary construction; changed tree recomputes
+one game's summary and writes only if encoded bytes change; deletion removes
+summary and digest. Verify reconstructs each summary and checks counts and
+digest. Mainline advanced route reads split moves2 without annotation table;
+variation route currently reconstructs full tree because alternatives share
+the annotation payload. Both use P3's same compiled matcher. Current native
+API is game-only and supports existing Filter + ending predicates; typed
+analysis and extended facts, material/pawn integration, general advanced
+pagination/aggregation and resource-safe large query streaming remain open.
+P3's material/pawn Pattern remains an experimental separate route, not a new
+production integrated feature. Local bundled-binding tests: 3/3 native
+including rollback, old native reader across writer, annotation no-write,
+compaction/read-only and deletion; 9/9 P3 advanced tests; adapter and CBVault
+0.4 importer type-check. Official-native CI required.
+
+Three-arm benchmark (lmdb-advanced-native.yml) builds the released baseline
+and official 1.0.3 native candidate on the same runner. Full annotated 25k
+dense live-game source mapping is checked against verified native corpus and
+archived complete independent oracle. A CBVault; B physically no-summary
+unified store; C same schema with 217-byte summary; one worker, identical
+membership/count/page, five warm and three file-local eviction trials, rotating
+order, actual compacted file sizes/import costs, per-query replay and summary
+read counts. Cold eviction is advisory and process block-input counts recorded,
+not a guarantee of cold physical storage. Both PlyByte arms retain exact index
+for equivalent storage, but advanced queries do not use it; counted pages
+currently collect IDs before returning prefix. No comparative results yet.
+
+Baseline run 47249904324: 160 exact full independent 25k native configurations
+(20 cases x 2 formats x 2 I/O modes x 2 worker counts, three samples per cell);
+counted first pages also passed. 28 focused configurations per rich/standard/
+scale tier passed determinism and recorded IDs; independent full replay only
+smoke. P3 native 25k report independently checks a 250-game prefix and all
+23 external membership sets, not a replacement for P0's complete oracle.
+Need positive analysis fixture, independent full occurrence stream, precise
+metadata facts, final-board classification, advanced edits/cancel/cursors and
+broad workload optimization before declaring parity.
+
+Existing qualification checkpoint (before P0LAB03): 47245425306 passed all
+six package jobs and 72 consumer + 72 return legs. P0 verified package hashes,
+sealed images, all exchanged data hashes and return identities. 267 games,
+17 queries. 47245425218 checksum-free representative C workflow succeeded;
+all 36 return reports show 1.0.3 4096-byte pages, 140977 occurrences, 127956
+groups. 47249904181 official layout/lifecycle workflow succeeded; raw reports
+archived. Native checksums still disabled due to known compact-copy defect.
+47245425242 durable edits at 25k/100k succeeded, million tier remains pending.
+Individual durable edit medians 25k/100k: header .278/.286ms, annotation
+.237/.251ms, rating .833/.817ms, mainline .346/.356ms, variation .394/.398ms,
+insert .458/.499ms, delete .465/.489ms. SQLite 100k respectively .185/.149/
+.161/.202/.174/.163/.151ms; existing control maintains less index state.
+No write-speed superiority claim. Historical 25k/100k unified physical files
+214595712/645810304 bytes including side files, unchanged during trace; no
+compacted size claim. New summary update overhead still needs paired measurement.
+P0LAB02 portability evidence retained, must repeat on new generation.
+
+P3 next work: compact summary ablation (ever-only, lower/upper masks,
+material/pawns, terminal flags, move-range/block summaries), actual marginal
+native bytes and pruning, broad initial-position fast path, ordered parallel
+execution and exact occurrence digest. Avoid a full persistent inverted
+index unless measured benefit justifies bytes and update overhead. Request
+P3 independent test/benchmark evidence and interface review before final
+schema. P0 coordinates official-native three-arm and mutation/packaging reruns.

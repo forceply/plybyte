@@ -1,0 +1,1 @@
+Local bundled heed LMDB (not official-native performance), Rust 1.97.1. 3/3 native mutation tests, 9/9 advanced matcher/metadata tests, adapter and CBVault 0.4 importer type-check.

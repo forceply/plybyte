@@ -12,5 +12,5 @@ tantivy = { version = "=0.22.1", default-features = false, features = ["mmap", "
 plybyte-core = { path = "../../crates/plybyte-core" }
 plybyte-index-lab = { path = "../../crates/plybyte-index-lab", features = ["experiments"] }
 plybyte-conformance = { path = "../../crates/plybyte-conformance" }
-gigachess = "=0.3.0"
+gigachess = "=0.3.1"
 serde_json = "1"

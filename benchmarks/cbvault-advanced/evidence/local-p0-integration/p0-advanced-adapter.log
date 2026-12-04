@@ -1,0 +1,26 @@
+    Checking sha2 v0.10.9
+    Checking heed v0.22.1
+    Checking miniz_oxide v0.8.9
+    Checking redb v2.6.4
+    Checking plybyte-conformance v0.1.0 (<workspace>/crates/plybyte-conformance)
+    Checking bincode v1.3.3
+    Checking plybyte-index-lab v0.1.0 (<workspace>/crates/plybyte-index-lab)
+    Checking plybyte-transactional-experiments v0.1.0 (<workspace>/research/transactional-storage)
+warning: unused macro definition: `idx_sql`
+ --> src/lib.rs:4:14
+  |
+4 | macro_rules! idx_sql {
+  |              ^^^^^^^
+  |
+  = note: `#[warn(unused_macros)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `keys` is never used
+   --> src/metadata_index.rs:123:15
+    |
+123 | pub(crate) fn keys(id: GameId, bytes: Option<&[u8]>) -> Result<BTreeSet<Vec<u8>>> {
+    |               ^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `plybyte-transactional-experiments` (lib) generated 2 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.10s

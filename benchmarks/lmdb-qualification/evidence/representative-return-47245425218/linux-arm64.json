@@ -1,0 +1,50 @@
+{
+  "linux-x64": {
+    "off": {
+      "exit": 0,
+      "elapsed_ns": 55530504,
+      "stdout": "{\"packed_rare\":2,\"rare_max\":8,\"segment_shift\":10,\"delta_max\":32}\n{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"native_open_ns\":115648,\"checksum\":\"off\"}\n{\"verified_occurrences\":140977,\"position_groups\":127956,\"deleted_id\":1}\n",
+      "stderr": ""
+    }
+  },
+  "linux-arm64": {
+    "off": {
+      "exit": 0,
+      "elapsed_ns": 54556313,
+      "stdout": "{\"packed_rare\":2,\"rare_max\":8,\"segment_shift\":10,\"delta_max\":32}\n{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"native_open_ns\":124976,\"checksum\":\"off\"}\n{\"verified_occurrences\":140977,\"position_groups\":127956,\"deleted_id\":1}\n",
+      "stderr": ""
+    }
+  },
+  "mac-arm64": {
+    "off": {
+      "exit": 0,
+      "elapsed_ns": 54512544,
+      "stdout": "{\"packed_rare\":2,\"rare_max\":8,\"segment_shift\":10,\"delta_max\":32}\n{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"native_open_ns\":124376,\"checksum\":\"off\"}\n{\"verified_occurrences\":140977,\"position_groups\":127956,\"deleted_id\":1}\n",
+      "stderr": ""
+    }
+  },
+  "mac-x64": {
+    "off": {
+      "exit": 0,
+      "elapsed_ns": 54531561,
+      "stdout": "{\"packed_rare\":2,\"rare_max\":8,\"segment_shift\":10,\"delta_max\":32}\n{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"native_open_ns\":119192,\"checksum\":\"off\"}\n{\"verified_occurrences\":140977,\"position_groups\":127956,\"deleted_id\":1}\n",
+      "stderr": ""
+    }
+  },
+  "win-x64": {
+    "off": {
+      "exit": 0,
+      "elapsed_ns": 54587441,
+      "stdout": "{\"packed_rare\":2,\"rare_max\":8,\"segment_shift\":10,\"delta_max\":32}\n{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"native_open_ns\":121512,\"checksum\":\"off\"}\n{\"verified_occurrences\":140977,\"position_groups\":127956,\"deleted_id\":1}\n",
+      "stderr": ""
+    }
+  },
+  "win-arm64": {
+    "off": {
+      "exit": 0,
+      "elapsed_ns": 54610352,
+      "stdout": "{\"packed_rare\":2,\"rare_max\":8,\"segment_shift\":10,\"delta_max\":32}\n{\"version\":\"1.0.3\",\"os_page\":4096,\"db_page\":4096,\"max_key\":1978,\"pointer_bytes\":8}\n{\"native_open_ns\":114000,\"checksum\":\"off\"}\n{\"verified_occurrences\":140977,\"position_groups\":127956,\"deleted_id\":1}\n",
+      "stderr": ""
+    }
+  }
+}

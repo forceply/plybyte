@@ -10,6 +10,7 @@ use heed::{
 };
 use plybyte_core::*;
 use plybyte_index_lab::{
+    advanced::{records::CompiledMetadata, CompiledFragment, FragmentSummary, Work},
     disk::{mutable, DiskRead, RecordVisitor},
     disk_readers::Lmdb,
     Source,
@@ -25,7 +26,7 @@ type Table = Kv<Bytes, Bytes>;
 const MAP_BYTES: usize = 64 * 1024 * 1024;
 const MAX_BATCH: usize = 2048;
 const MAX_PAYLOAD: usize = 16 * 1024 * 1024;
-const SCHEMA: &[u8] = b"P0LAB02\x00checksum-off-4k-fp48";
+const SCHEMA: &[u8] = b"P0LAB03\x00checksum-off-4k-fp48-fragment1";
 fn io(e: impl std::fmt::Display) -> Error {
     Error::Io(e.to_string())
 }
@@ -85,6 +86,7 @@ struct Tables {
     ann: Table,
     index: Table,
     secondary: Table,
+    summary: Table,
 }
 impl Tables {
     fn create(env: &Env, t: &mut RwTxn) -> Result<Self> {
@@ -96,6 +98,7 @@ impl Tables {
             ann: table("annotations")?,
             index: table("position-index")?,
             secondary: table("secondary")?,
+            summary: table("fragment-summary")?,
         })
     }
     fn open(env: &Env, t: &RoTxn) -> Result<Self> {
@@ -111,6 +114,7 @@ impl Tables {
             ann: table("annotations")?,
             index: table("position-index")?,
             secondary: table("secondary")?,
+            summary: table("fragment-summary")?,
         })
     }
     fn state(self, t: &RoTxn) -> Result<(SnapshotId, u64, [u8; 32], [u8; 32])> {
@@ -142,6 +146,49 @@ impl Tables {
             return Err(bad("game ID"));
         }
         Ok(g)
+    }
+    // Mainline fragment/ending replay never needs the sparse annotation
+    // payload. Variations currently share the annotation representation and
+    // therefore still use full decode. Both execution plans share this path.
+    fn mainline(self, t: &RoTxn, h: Header) -> Result<Game> {
+        use bincode::Options;
+        let b = self
+            .moves
+            .get(t, &key(h.id))
+            .map_err(io)?
+            .ok_or_else(|| bad("missing moves"))?;
+        if b.len() > MAX_PAYLOAD {
+            return Err(bad("moves limit"));
+        }
+        let (start, words): (Start, Vec<MoveWord>) = bincode::DefaultOptions::new()
+            .with_fixint_encoding()
+            .with_limit(MAX_PAYLOAD as u64)
+            .reject_trailing_bytes()
+            .deserialize(b)
+            .map_err(bad)?;
+        if words.len() != h.mainline_plies as usize {
+            return Err(bad("mainline ply count"));
+        }
+        let line = Line {
+            initial_comments: vec![],
+            moves: words
+                .into_iter()
+                .map(|word| Node {
+                    word,
+                    annotation: Annotation {
+                        before: vec![],
+                        after: vec![],
+                        nags: vec![],
+                    },
+                    alternatives: vec![],
+                })
+                .collect(),
+        };
+        Ok(Game {
+            header: h,
+            start,
+            line,
+        })
     }
     fn header(self, t: &RoTxn, id: GameId) -> Result<Header> {
         let v = self
@@ -243,6 +290,8 @@ pub struct MutationStats {
     pub move_writes: u64,
     pub annotation_writes: u64,
     pub secondary_writes: u64,
+    pub summary_builds: u64,
+    pub summary_writes: u64,
     pub index: mutable::EditStats,
 }
 impl MutationStats {
@@ -254,10 +303,20 @@ impl MutationStats {
         self.index.demotions += s.demotions;
     }
 }
+#[derive(Debug, Default, Clone, Copy)]
+pub struct FragmentDiagnostics {
+    pub candidates: u64,
+    pub headers: u64,
+    pub summaries: u64,
+    pub bodies: u64,
+    pub matches: u64,
+    pub work: Work,
+}
 pub struct Pinned<'a> {
     tables: Tables,
     tx: &'a RoTxn<'a>,
     sid: SnapshotId,
+    summaries: bool,
 }
 impl Source for Pinned<'_> {
     fn id(&self) -> SnapshotId {
@@ -370,6 +429,89 @@ impl Pinned<'_> {
             c,
         )
     }
+    /// Experimental native fragment path. Existing exact paths are untouched.
+    /// This fixture source explicitly contains live games only. Other record
+    /// kinds and native-only metadata require the typed record-aware importer.
+    pub fn fragment_visit(
+        &self,
+        fragment: &CompiledFragment,
+        filter: &Filter,
+        endings: &[plybyte_index_lab::advanced::records::Ending],
+        occurrences: Occurrences,
+        prune: bool,
+        c: &Cancel,
+        mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+    ) -> Result<FragmentDiagnostics> {
+        if prune && !self.summaries {
+            return Err(Error::Unsupported("fragment summaries not built"));
+        }
+        let ending = CompiledMetadata::new(plybyte_index_lab::advanced::records::Criteria {
+            endings: endings.to_vec(),
+            ..Default::default()
+        })?;
+        let q = Query {
+            filter: filter.clone(),
+            position: None,
+            sort: Sort::Id,
+        };
+        let allowed = self.candidates(&q, c)?;
+        let mut d = FragmentDiagnostics::default();
+        let mut run = |id| -> Result<()> {
+            c.check()?;
+            d.candidates += 1;
+            let h = self.header(id)?;
+            d.headers += 1;
+            if !plybyte_conformance::filter(&h, filter) {
+                return Ok(());
+            }
+            if prune {
+                let bytes = self
+                    .tables
+                    .summary
+                    .get(self.tx, &key(id))
+                    .map_err(io)?
+                    .ok_or_else(|| bad("missing fragment summary"))?;
+                d.summaries += 1;
+                if !FragmentSummary::decode(bytes)?.may_match(fragment) {
+                    return Ok(());
+                }
+            }
+            let g = if fragment.scope() == Scope::Mainline {
+                self.tables.mainline(self.tx, h)?
+            } else {
+                self.game(id, c)?
+            };
+            d.bodies += 1;
+            let mut hits = Vec::new();
+            fragment.visit_hits(&g, occurrences, c, &mut d.work, |h| {
+                hits.push(h);
+                Ok(())
+            })?;
+            if !hits.is_empty() && ending.ending_matches(&g, c)? {
+                d.matches += 1;
+                visit(id, hits)?;
+            }
+            Ok(())
+        };
+        if let Some(ids) = allowed {
+            for id in ids {
+                run(id)?;
+            }
+        } else {
+            for row in self.tables.header.iter(self.tx).map_err(io)? {
+                let (k, _) = row.map_err(io)?;
+                run(GameId(u64::from_be_bytes(k.try_into().map_err(bad)?)))?;
+            }
+        }
+        c.check()?;
+        Ok(d)
+    }
+    pub fn summary_bytes(&self) -> Result<u64> {
+        Ok(
+            self.tables.summary.stat(self.tx).map_err(io)?.entries as u64
+                * FragmentSummary::BYTES as u64,
+        )
+    }
     pub fn duplicates(&self, g: &Game, c: &Cancel) -> Result<Vec<GameId>> {
         use std::ops::Bound;
         let mut normalized = g.clone();
@@ -414,6 +556,14 @@ impl Pinned<'_> {
             c.check()?;
             let g = self.game(id, c)?;
             projection::validate_game(&g, c)?;
+            if self.summaries {
+                let expected = FragmentSummary::build(&g, c)?.encode();
+                if self.tables.summary.get(self.tx, &key(id)).map_err(io)?
+                    != Some(expected.as_slice())
+                {
+                    return Err(bad("fragment summary semantic mismatch"));
+                }
+            }
             let encoded = encode(&g).map_err(io)?;
             xor_record(&mut digest, 0, &key(id), &encoded);
             n += 1;
@@ -423,7 +573,11 @@ impl Pinned<'_> {
             return Err(bad("game content digest mismatch"));
         }
         let mut index_digest = [0u8; 32];
-        for (domain, table) in [(1, self.tables.index), (2, self.tables.secondary)] {
+        for (domain, table) in [
+            (1, self.tables.index),
+            (2, self.tables.secondary),
+            (3, self.tables.summary),
+        ] {
             for row in table.iter(self.tx).map_err(io)? {
                 c.check()?;
                 let (k, v) = row.map_err(io)?;
@@ -437,6 +591,11 @@ impl Pinned<'_> {
             if table.stat(self.tx).map_err(io)?.entries != n {
                 return Err(bad("split table count"));
             }
+        }
+        if self.tables.summary.stat(self.tx).map_err(io)?.entries
+            != if self.summaries { n } else { 0 }
+        {
+            return Err(bad("fragment summary count"));
         }
         Ok(n)
     }
@@ -452,12 +611,13 @@ pub struct UnifiedLab {
     gate: Gate,
     map_bytes: usize,
     read_only: bool,
+    summaries: bool,
 }
 impl UnifiedLab {
     /// Trusted lab fixtures only. Checksummed files are explicitly rejected
     /// before native open. No arbitrary/untrusted database file parsing claim.
     pub fn open(path: &Path, scratch: &Path, create: Option<[u8; 16]>) -> Result<Self> {
-        Self::open_inner(path, scratch, create, false, MAP_BYTES, false)
+        Self::open_inner(path, scratch, create, false, MAP_BYTES, false, true)
     }
     /// The caller exclusively created an empty, correctly configured native
     /// environment, e.g. using official mdb_env_set_pagesize before open.
@@ -466,7 +626,7 @@ impl UnifiedLab {
         scratch: &Path,
         source: [u8; 16],
     ) -> Result<Self> {
-        Self::open_inner(path, scratch, Some(source), true, MAP_BYTES, false)
+        Self::open_inner(path, scratch, Some(source), true, MAP_BYTES, false, true)
     }
     pub fn open_with_map(
         path: &Path,
@@ -474,13 +634,32 @@ impl UnifiedLab {
         create: Option<[u8; 16]>,
         map_bytes: usize,
     ) -> Result<Self> {
-        Self::open_inner(path, scratch, create, false, map_bytes, false)
+        Self::open_inner(path, scratch, create, false, map_bytes, false, true)
     }
     /// Native read-only access to an existing, trusted qualification image.
     /// A writable lock-file directory is still required.
     pub fn open_readonly(path: &Path, scratch: &Path, map_bytes: usize) -> Result<Self> {
-        Self::open_inner(path, scratch, None, false, map_bytes, true)
+        Self::open_inner(path, scratch, None, false, map_bytes, true, true)
     }
+    /// Explicit A/B physical baseline: create with or without summary records.
+    pub fn create_profile(
+        path: &Path,
+        scratch: &Path,
+        source: [u8; 16],
+        map_bytes: usize,
+        summaries: bool,
+    ) -> Result<Self> {
+        Self::open_inner(
+            path,
+            scratch,
+            Some(source),
+            false,
+            map_bytes,
+            false,
+            summaries,
+        )
+    }
+    #[allow(clippy::too_many_arguments)]
     fn open_inner(
         path: &Path,
         _scratch: &Path,
@@ -488,6 +667,7 @@ impl UnifiedLab {
         precreated: bool,
         map_bytes: usize,
         read_only: bool,
+        summaries_on_create: bool,
     ) -> Result<Self> {
         if read_only && create.is_some() {
             return Err(Error::ReadOnly);
@@ -534,7 +714,7 @@ impl UnifiedLab {
         if env.stat().page_size != 4096 {
             return Err(bad("not a qualified 4 KiB native file"));
         }
-        let tables = if let Some(source) = create {
+        let (tables, summaries) = if let Some(source) = create {
             if env.stat().entries != 0 {
                 return Err(bad("precreated database is not empty"));
             }
@@ -548,14 +728,23 @@ impl UnifiedLab {
                 .meta
                 .put(&mut t, b"state", &meta_bytes(sid, 1, [0; 32], [0; 32]))
                 .map_err(io)?;
-            t.commit().map_err(io)?;
             tables
+                .meta
+                .put(&mut t, b"summary-mode", &[u8::from(summaries_on_create)])
+                .map_err(io)?;
+            t.commit().map_err(io)?;
+            (tables, summaries_on_create)
         } else {
             let t = env.read_txn().map_err(io)?;
             let tables = Tables::open(&env, &t)?;
             tables.state(&t)?;
+            let summaries = match tables.meta.get(&t, b"summary-mode").map_err(io)? {
+                Some([0]) => false,
+                Some([1]) => true,
+                _ => return Err(bad("summary mode")),
+            };
             t.commit().map_err(io)?;
-            tables
+            (tables, summaries)
         };
         Ok(Self {
             env,
@@ -563,6 +752,7 @@ impl UnifiedLab {
             gate,
             map_bytes,
             read_only,
+            summaries,
         })
     }
     fn allocated(&self) -> u64 {
@@ -590,6 +780,7 @@ impl UnifiedLab {
                 tables: self.tables,
                 tx: &t,
                 sid,
+                summaries: self.summaries,
             },
             &cancel,
         );
@@ -711,6 +902,40 @@ impl UnifiedLab {
             }
             if let Some(b) = new_encoded {
                 xor_record(&mut digest, 0, &k, &b);
+            }
+            // Reuse exactly the tree comparison used by the existing posting
+            // update. Summary records and their seal share the native write txn.
+            if self.summaries
+                && !old.as_ref().zip(new.as_ref()).is_some_and(|(a, b)| {
+                    a.start == b.start && mutable::same_line(&a.line, &b.line)
+                })
+            {
+                let previous = self
+                    .tables
+                    .summary
+                    .get(&t, &k)
+                    .map_err(io)?
+                    .map(|v| v.to_vec());
+                if previous.is_some() != old.is_some() {
+                    return Err(bad("summary mutation membership"));
+                }
+                let replacement = new
+                    .as_ref()
+                    .map(|g| FragmentSummary::build(g, cancel).map(|x| x.encode()))
+                    .transpose()?;
+                stats.summary_builds += u64::from(replacement.is_some());
+                if previous.as_deref() != replacement.as_ref().map(|b| b.as_slice()) {
+                    if let Some(v) = previous {
+                        xor_record(&mut index_digest, 3, &k, &v);
+                    }
+                    if let Some(v) = replacement {
+                        self.tables.summary.put(&mut t, &k, &v).map_err(io)?;
+                        xor_record(&mut index_digest, 3, &k, &v);
+                    } else if !self.tables.summary.delete(&mut t, &k).map_err(io)? {
+                        return Err(bad("summary delete"));
+                    }
+                    stats.summary_writes += 1;
+                }
             }
             stats.add(mutable::apply(
                 &mut Writer {
@@ -910,6 +1135,140 @@ mod tests {
             .unwrap();
             db.close();
         }
+    }
+
+    #[test]
+    fn native_fragment_summary_transaction_and_direct_scan() {
+        use plybyte_index_lab::advanced::{parse_fragment, FragmentQuery};
+        let root = plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "native-fragment")
+            .unwrap();
+        struct Cleanup(PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(root.clone());
+        let db = UnifiedLab::create_profile(&root.join("data"), &root, [13; 16], MAP_BYTES, true)
+            .unwrap();
+        let c = Cancel::default();
+        let mut g = plybyte_conformance::sample_game();
+        let initial = db.read(|p, _| Ok(p.id())).unwrap();
+        let (sid, ids, stats) = db
+            .apply_measured(initial, vec![Mutation::Insert(g.clone())], &c)
+            .unwrap();
+        g.header.id = ids[0];
+        assert_eq!(stats.summary_builds, 1);
+        assert_eq!(stats.summary_writes, 1);
+        let f = CompiledFragment::new(FragmentQuery {
+            look_for: parse_fragment("Pe2").unwrap(),
+            last: 1,
+            scope: Scope::AllVariations,
+            ..Default::default()
+        })
+        .unwrap();
+        let read = |p: &Pinned<'_>, c: &Cancel, prune| -> Result<Vec<Hit>> {
+            let mut hits = vec![];
+            p.fragment_visit(&f, &Filter::All, &[], Occurrences::All, prune, c, |_, v| {
+                hits.extend(v);
+                Ok(())
+            })?;
+            Ok(hits)
+        };
+        let mut expected = vec![];
+        f.visit_hits(&g, Occurrences::All, &c, &mut Work::default(), |h| {
+            expected.push(h);
+            Ok(())
+        })
+        .unwrap();
+        assert!(!expected.is_empty());
+        db.read(|p, c| {
+            assert_eq!(read(p, c, false)?, expected);
+            assert_eq!(read(p, c, true)?, expected);
+            assert_eq!(p.summary_bytes()?, 217);
+            Ok(())
+        })
+        .unwrap();
+        let mut annotation = g.clone();
+        annotation.line.initial_comments.push("unrelated".into());
+        let (sid, _, stats) = db
+            .apply_measured(sid, vec![Mutation::Replace(annotation.clone())], &c)
+            .unwrap();
+        assert_eq!(
+            (
+                stats.summary_builds,
+                stats.summary_writes,
+                stats.move_writes
+            ),
+            (0, 0, 0)
+        );
+        let mut changed = annotation.clone();
+        changed.line.moves.clear();
+        changed.header.mainline_plies = 0;
+        assert!(db
+            .apply(
+                sid,
+                vec![
+                    Mutation::Replace(changed.clone()),
+                    Mutation::Delete(GameId(u64::MAX))
+                ],
+                &c
+            )
+            .is_err());
+        db.read(|p, c| {
+            assert_eq!(p.id(), sid);
+            assert_eq!(read(p, c, true)?, expected);
+            assert_eq!(p.verify(c)?, 1);
+            Ok(())
+        })
+        .unwrap();
+        // Keep a real old native read transaction alive while a writer commits.
+        let old = db.env.read_txn().unwrap();
+        let (next, _, stats) = std::thread::scope(|scope| {
+            scope
+                .spawn(|| db.apply_measured(sid, vec![Mutation::Replace(changed)], &c))
+                .join()
+                .unwrap()
+        })
+        .unwrap();
+        assert_eq!(stats.summary_builds, 1);
+        assert_eq!(stats.summary_writes, 1);
+        let pin = Pinned {
+            tables: db.tables,
+            tx: &old,
+            sid,
+            summaries: true,
+        };
+        assert_eq!(read(&pin, &c, true).unwrap(), expected);
+        drop(old);
+        db.read(|p, c| {
+            assert_eq!(p.id(), next);
+            assert_eq!(read(p, c, true)?, read(p, c, false)?);
+            assert_eq!(p.verify(c)?, 1);
+            Ok(())
+        })
+        .unwrap();
+        let compact = root.join("compact");
+        db.compact_copy(&compact).unwrap();
+        let ro = UnifiedLab::open_readonly(&compact, &root, MAP_BYTES).unwrap();
+        ro.read(|p, c| {
+            assert_eq!(p.verify(c)?, 1);
+            assert_eq!(read(p, c, true)?, read(p, c, false)?);
+            Ok(())
+        })
+        .unwrap();
+        ro.close();
+        let (_, _, stats) = db
+            .apply_measured(next, vec![Mutation::Delete(g.header.id)], &c)
+            .unwrap();
+        assert_eq!((stats.summary_builds, stats.summary_writes), (0, 1));
+        db.read(|p, c| {
+            assert_eq!(p.verify(c)?, 0);
+            assert_eq!(p.summary_bytes()?, 0);
+            Ok(())
+        })
+        .unwrap();
+        db.close();
     }
 
     #[test]

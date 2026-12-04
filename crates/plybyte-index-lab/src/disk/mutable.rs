@@ -78,10 +78,8 @@ fn singleton_get(
         if skey(&actual, bits)? != route {
             return Err(err("singleton route mismatch"));
         }
-        if actual == *k {
-            if found.replace(h).is_some() {
-                return Err(err("duplicate singleton match"));
-            }
+        if actual == *k && found.replace(h).is_some() {
+            return Err(err("duplicate singleton match"));
         }
     }
     Ok(found)
@@ -247,6 +245,8 @@ fn write_header(
     s.posting_writes += 1;
     Ok(())
 }
+// Internal transaction/visitor parameters are explicit to avoid hidden state.
+#[allow(clippy::too_many_arguments)]
 fn transition(
     w: &mut impl Write,
     k: &Key,
@@ -302,6 +302,19 @@ pub fn apply(
 ) -> Result<EditStats> {
     apply_bits(w, old, new, DEFAULT_BITS, c)
 }
+/// Compare the move tree, ignoring all annotations.
+pub fn same_line(a: &Line, b: &Line) -> bool {
+    a.moves.len() == b.moves.len()
+        && a.moves.iter().zip(&b.moves).all(|(a, b)| {
+            a.word == b.word
+                && a.alternatives.len() == b.alternatives.len()
+                && a.alternatives
+                    .iter()
+                    .zip(&b.alternatives)
+                    .all(|(a, b)| same_line(a, b))
+        })
+}
+
 pub fn apply_bits(
     w: &mut impl Write,
     old: Option<&Game>,
@@ -314,17 +327,6 @@ pub fn apply_bits(
         return Err(err("mutation identity"));
     }
     // Annotation and text-only edits cannot affect position groups or stats.
-    fn same_line(a: &Line, b: &Line) -> bool {
-        a.moves.len() == b.moves.len()
-            && a.moves.iter().zip(&b.moves).all(|(a, b)| {
-                a.word == b.word
-                    && a.alternatives.len() == b.alternatives.len()
-                    && a.alternatives
-                        .iter()
-                        .zip(&b.alternatives)
-                        .all(|(a, b)| same_line(a, b))
-            })
-    }
     if let (Some(a), Some(b)) = (old, new) {
         if a.start == b.start
             && numeric(&a.header) == numeric(&b.header)
@@ -463,6 +465,8 @@ fn which(p: &PositionQuery) -> usize {
     usize::from(p.scope == Scope::AllVariations) * 2
         + usize::from(p.occurrences == Occurrences::All)
 }
+// Internal transaction/visitor parameters are explicit to avoid hidden state.
+#[allow(clippy::too_many_arguments)]
 fn visit_exact_from(
     r: &impl DiskRead,
     k: &Key,
@@ -610,6 +614,8 @@ fn after(source: &impl Source, digest: &[u8; 32], p: &PageRequest) -> Result<Opt
 }
 /// ID-order exact searches seek directly to the containing posting block.
 /// Other orderings/partial patterns use the bounded caller's full-query fallback.
+// Internal transaction/visitor parameters are explicit to avoid hidden state.
+#[allow(clippy::too_many_arguments)]
 pub fn page_bits(
     r: &impl DiskRead,
     source: &impl Source,

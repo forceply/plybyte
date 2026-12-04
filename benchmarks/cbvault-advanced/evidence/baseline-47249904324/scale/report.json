@@ -1,0 +1,1272 @@
+{
+  "baseline": {
+    "repo": "https://github.com/itshak/cbvault",
+    "revision": "3ce3c52b0f64ff228735ff9099fc84627b1d034d",
+    "version": "0.4.0",
+    "gigachess": "0.3.1",
+    "gigachess_registry_sha256": "8a9609d092d582896b417ddedf0b520b5753a5bcf42a46e4d6d608769b2d04cf",
+    "status": "release-preparation commit; tag and registry publication not independently verified at pin time"
+  },
+  "baseline_executable_sha256": "6c6398716d7f5cf8d08299a1cff7a55a8dababe3e6ee1a5db892cc0c166bb210",
+  "tier": "scale",
+  "games": 3410497,
+  "source_archive_sha256": "95884872953a86451e37ec99c4f4ebcb9070e5914d2e154ab7a6996ec29458aa",
+  "case_registry_sha256": "4159bcbf4e0239892aeb9235623783d7334c13e99906d9378fbe1d8ebda055a1",
+  "oracle": "cross-format/mode determinism only; independent oracle outstanding",
+  "cases": [
+    {
+      "id": "initial",
+      "matches": 3410497,
+      "ids_sha256_u64le": "f52e3e6fde0f8e1bd8e3103531c06056cda097eed12cf433c2e29cb743296247",
+      "results": [
+        {
+          "format": ".2cbh",
+          "mode": "mapped",
+          "workers": 1,
+          "samples": [
+            {
+              "matches": 3410497,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.380795,
+              "wall_ns": 463599794
+            },
+            {
+              "matches": 3410497,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.378315,
+              "wall_ns": 461254306
+            },
+            {
+              "matches": 3410497,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.378894,
+              "wall_ns": 461509941
+            }
+          ],
+          "counted_first_page": {
+            "matches": 3410497,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 0.417281,
+            "wall_ns": 424816398
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "mapped",
+          "workers": 4,
+          "samples": [
+            {
+              "matches": 3410497,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.144894,
+              "wall_ns": 226433420
+            },
+            {
+              "matches": 3410497,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.143599,
+              "wall_ns": 223492682
+            },
+            {
+              "matches": 3410497,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.144789,
+              "wall_ns": 248101035
+            }
+          ],
+          "counted_first_page": {
+            "matches": 3410497,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 0.138689,
+            "wall_ns": 150456753
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "positioned",
+          "workers": 1,
+          "samples": [
+            {
+              "matches": 3410497,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.391818,
+              "wall_ns": 478051867
+            },
+            {
+              "matches": 3410497,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.376762,
+              "wall_ns": 459256005
+            },
+            {
+              "matches": 3410497,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.366217,
+              "wall_ns": 453429217
+            }
+          ],
+          "counted_first_page": {
+            "matches": 3410497,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 0.369579,
+            "wall_ns": 371192730
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "positioned",
+          "workers": 4,
+          "samples": [
+            {
+              "matches": 3410497,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.155473,
+              "wall_ns": 257043501
+            },
+            {
+              "matches": 3410497,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.15193,
+              "wall_ns": 226756373
+            },
+            {
+              "matches": 3410497,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.150893,
+              "wall_ns": 240015697
+            }
+          ],
+          "counted_first_page": {
+            "matches": 3410497,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 0.147591,
+            "wall_ns": 149345401
+          }
+        }
+      ]
+    },
+    {
+      "id": "bounded-fen",
+      "matches": 1510429,
+      "ids_sha256_u64le": "fbcbf512d18b7eb746c789b1c8052fc7e635c27450c067b03853c97bc1246096",
+      "results": [
+        {
+          "format": ".2cbh",
+          "mode": "mapped",
+          "workers": 1,
+          "samples": [
+            {
+              "matches": 1510429,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 2.390608,
+              "wall_ns": 2430894029
+            },
+            {
+              "matches": 1510429,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 2.375959,
+              "wall_ns": 2411233789
+            },
+            {
+              "matches": 1510429,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 2.369213,
+              "wall_ns": 2402287328
+            }
+          ],
+          "counted_first_page": {
+            "matches": 1510429,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 2.380021,
+            "wall_ns": 2387687807
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "mapped",
+          "workers": 4,
+          "samples": [
+            {
+              "matches": 1510429,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.955213,
+              "wall_ns": 1001237686
+            },
+            {
+              "matches": 1510429,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.948493,
+              "wall_ns": 981626756
+            },
+            {
+              "matches": 1510429,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.937409,
+              "wall_ns": 981535407
+            }
+          ],
+          "counted_first_page": {
+            "matches": 1510429,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 0.931812,
+            "wall_ns": 939614672
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "positioned",
+          "workers": 1,
+          "samples": [
+            {
+              "matches": 1510429,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 2.462566,
+              "wall_ns": 2489867969
+            },
+            {
+              "matches": 1510429,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 2.441954,
+              "wall_ns": 2469110799
+            },
+            {
+              "matches": 1510429,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 2.414875,
+              "wall_ns": 2442348507
+            }
+          ],
+          "counted_first_page": {
+            "matches": 1510429,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 2.39222,
+            "wall_ns": 2393820509
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "positioned",
+          "workers": 4,
+          "samples": [
+            {
+              "matches": 1510429,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.938508,
+              "wall_ns": 965830174
+            },
+            {
+              "matches": 1510429,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.9525,
+              "wall_ns": 980812850
+            },
+            {
+              "matches": 1510429,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.977028,
+              "wall_ns": 1014224871
+            }
+          ],
+          "counted_first_page": {
+            "matches": 1510429,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 0.951375,
+            "wall_ns": 953131445
+          }
+        }
+      ]
+    },
+    {
+      "id": "rare",
+      "matches": 71767,
+      "ids_sha256_u64le": "fa23dc2dafe097eb9a6aa466d9d5ef16593160ffbff998feda841328d67c1efd",
+      "results": [
+        {
+          "format": ".2cbh",
+          "mode": "mapped",
+          "workers": 1,
+          "samples": [
+            {
+              "matches": 71767,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 7.999011,
+              "wall_ns": 8007729769
+            },
+            {
+              "matches": 71767,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 8.076343,
+              "wall_ns": 8084992604
+            },
+            {
+              "matches": 71767,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 7.989653,
+              "wall_ns": 7998267040
+            }
+          ],
+          "counted_first_page": {
+            "matches": 71767,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 8.113518,
+            "wall_ns": 8121077756
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "mapped",
+          "workers": 4,
+          "samples": [
+            {
+              "matches": 71767,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 3.222278,
+              "wall_ns": 3231103309
+            },
+            {
+              "matches": 71767,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 3.211855,
+              "wall_ns": 3220505619
+            },
+            {
+              "matches": 71767,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 3.20506,
+              "wall_ns": 3213832516
+            }
+          ],
+          "counted_first_page": {
+            "matches": 71767,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 3.221017,
+            "wall_ns": 3228635364
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "positioned",
+          "workers": 1,
+          "samples": [
+            {
+              "matches": 71767,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 8.084919,
+              "wall_ns": 8087482990
+            },
+            {
+              "matches": 71767,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 8.254082,
+              "wall_ns": 8256734873
+            },
+            {
+              "matches": 71767,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 8.412353,
+              "wall_ns": 8414962226
+            }
+          ],
+          "counted_first_page": {
+            "matches": 71767,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 8.415767,
+            "wall_ns": 8417085109
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "positioned",
+          "workers": 4,
+          "samples": [
+            {
+              "matches": 71767,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 3.405511,
+              "wall_ns": 3409328532
+            },
+            {
+              "matches": 71767,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 3.393339,
+              "wall_ns": 3396934263
+            },
+            {
+              "matches": 71767,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 3.363788,
+              "wall_ns": 3366820070
+            }
+          ],
+          "counted_first_page": {
+            "matches": 71767,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 3.389641,
+            "wall_ns": 3391196217
+          }
+        }
+      ]
+    },
+    {
+      "id": "mirror-both-or-exclude-length",
+      "matches": 9736,
+      "ids_sha256_u64le": "ff8d1e40a9fe1e83d206c97804b96e2114bca2c0e23598fe06ec2d0336215d09",
+      "results": [
+        {
+          "format": ".2cbh",
+          "mode": "mapped",
+          "workers": 1,
+          "samples": [
+            {
+              "matches": 9736,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 10.682174,
+              "wall_ns": 10690214893
+            },
+            {
+              "matches": 9736,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 10.763761,
+              "wall_ns": 10771870202
+            },
+            {
+              "matches": 9736,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 10.864019,
+              "wall_ns": 10871793143
+            }
+          ],
+          "counted_first_page": {
+            "matches": 9736,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 10.932285,
+            "wall_ns": 10940416712
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "mapped",
+          "workers": 4,
+          "samples": [
+            {
+              "matches": 9736,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 4.287788,
+              "wall_ns": 4295885040
+            },
+            {
+              "matches": 9736,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 4.300545,
+              "wall_ns": 4308546975
+            },
+            {
+              "matches": 9736,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 4.430523,
+              "wall_ns": 4438343958
+            }
+          ],
+          "counted_first_page": {
+            "matches": 9736,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 4.500054,
+            "wall_ns": 4508723331
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "positioned",
+          "workers": 1,
+          "samples": [
+            {
+              "matches": 9736,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 10.8033,
+              "wall_ns": 10805152595
+            },
+            {
+              "matches": 9736,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 11.234377,
+              "wall_ns": 11236249492
+            },
+            {
+              "matches": 9736,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 11.55881,
+              "wall_ns": 11561049600
+            }
+          ],
+          "counted_first_page": {
+            "matches": 9736,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 11.450539,
+            "wall_ns": 11452198819
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "positioned",
+          "workers": 4,
+          "samples": [
+            {
+              "matches": 9736,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 4.243816,
+              "wall_ns": 4246871527
+            },
+            {
+              "matches": 9736,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 4.277811,
+              "wall_ns": 4280233320
+            },
+            {
+              "matches": 9736,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 4.381633,
+              "wall_ns": 4383854139
+            }
+          ],
+          "counted_first_page": {
+            "matches": 9736,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 4.309898,
+            "wall_ns": 4311492442
+          }
+        }
+      ]
+    },
+    {
+      "id": "variation-length",
+      "matches": 798165,
+      "ids_sha256_u64le": "ff39b00ed6653bd78cf59b4f9686327dc510298f83b51eee58aa0a421455a1df",
+      "results": [
+        {
+          "format": ".2cbh",
+          "mode": "mapped",
+          "workers": 1,
+          "samples": [
+            {
+              "matches": 798165,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 7.274013,
+              "wall_ns": 7295196555
+            },
+            {
+              "matches": 798165,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 7.488388,
+              "wall_ns": 7510529791
+            },
+            {
+              "matches": 798165,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 7.422504,
+              "wall_ns": 7445098438
+            }
+          ],
+          "counted_first_page": {
+            "matches": 798165,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 7.427996,
+            "wall_ns": 7435895220
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "mapped",
+          "workers": 4,
+          "samples": [
+            {
+              "matches": 798165,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 3.169454,
+              "wall_ns": 3199956426
+            },
+            {
+              "matches": 798165,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 3.140223,
+              "wall_ns": 3165133336
+            },
+            {
+              "matches": 798165,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 3.160892,
+              "wall_ns": 3191670918
+            }
+          ],
+          "counted_first_page": {
+            "matches": 798165,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 2.993392,
+            "wall_ns": 3001375154
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "positioned",
+          "workers": 1,
+          "samples": [
+            {
+              "matches": 798165,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 7.166276,
+              "wall_ns": 7181373599
+            },
+            {
+              "matches": 798165,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 7.261723,
+              "wall_ns": 7276889167
+            },
+            {
+              "matches": 798165,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 7.200985,
+              "wall_ns": 7216265006
+            }
+          ],
+          "counted_first_page": {
+            "matches": 798165,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 7.260199,
+            "wall_ns": 7261862787
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "positioned",
+          "workers": 4,
+          "samples": [
+            {
+              "matches": 798165,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 2.880183,
+              "wall_ns": 2896945858
+            },
+            {
+              "matches": 798165,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 2.884556,
+              "wall_ns": 2900281458
+            },
+            {
+              "matches": 798165,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 2.949243,
+              "wall_ns": 2965340235
+            }
+          ],
+          "counted_first_page": {
+            "matches": 798165,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 2.900571,
+            "wall_ns": 2902337252
+          }
+        }
+      ]
+    },
+    {
+      "id": "metadata-selective",
+      "matches": 53580,
+      "ids_sha256_u64le": "846ebeb29543316f4bc25d39e097f9a867e1ac5679f149847cd6f1041eacde7a",
+      "results": [
+        {
+          "format": ".2cbh",
+          "mode": "mapped",
+          "workers": 1,
+          "samples": [
+            {
+              "matches": 53580,
+              "records": 3410497,
+              "replayed": 61298,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.12107,
+              "wall_ns": 129704157
+            },
+            {
+              "matches": 53580,
+              "records": 3410497,
+              "replayed": 61298,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.123657,
+              "wall_ns": 132250217
+            },
+            {
+              "matches": 53580,
+              "records": 3410497,
+              "replayed": 61298,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.120939,
+              "wall_ns": 129237936
+            }
+          ],
+          "counted_first_page": {
+            "matches": 53580,
+            "records": 3410497,
+            "replayed": 61298,
+            "failed": 0,
+            "complete": true,
+            "seconds": 0.117245,
+            "wall_ns": 125014464
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "mapped",
+          "workers": 4,
+          "samples": [
+            {
+              "matches": 53580,
+              "records": 3410497,
+              "replayed": 61298,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.046199,
+              "wall_ns": 54869470
+            },
+            {
+              "matches": 53580,
+              "records": 3410497,
+              "replayed": 61298,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.046325,
+              "wall_ns": 55241712
+            },
+            {
+              "matches": 53580,
+              "records": 3410497,
+              "replayed": 61298,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.046366,
+              "wall_ns": 55326076
+            }
+          ],
+          "counted_first_page": {
+            "matches": 53580,
+            "records": 3410497,
+            "replayed": 61298,
+            "failed": 0,
+            "complete": true,
+            "seconds": 0.049421,
+            "wall_ns": 57093354
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "positioned",
+          "workers": 1,
+          "samples": [
+            {
+              "matches": 53580,
+              "records": 3410497,
+              "replayed": 61298,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.140964,
+              "wall_ns": 143521510
+            },
+            {
+              "matches": 53580,
+              "records": 3410497,
+              "replayed": 61298,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.15061,
+              "wall_ns": 154161400
+            },
+            {
+              "matches": 53580,
+              "records": 3410497,
+              "replayed": 61298,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.167598,
+              "wall_ns": 171921335
+            }
+          ],
+          "counted_first_page": {
+            "matches": 53580,
+            "records": 3410497,
+            "replayed": 61298,
+            "failed": 0,
+            "complete": true,
+            "seconds": 0.13359,
+            "wall_ns": 135106232
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "positioned",
+          "workers": 4,
+          "samples": [
+            {
+              "matches": 53580,
+              "records": 3410497,
+              "replayed": 61298,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.055533,
+              "wall_ns": 58244349
+            },
+            {
+              "matches": 53580,
+              "records": 3410497,
+              "replayed": 61298,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.055494,
+              "wall_ns": 58116813
+            },
+            {
+              "matches": 53580,
+              "records": 3410497,
+              "replayed": 61298,
+              "failed": 0,
+              "complete": true,
+              "seconds": 0.054725,
+              "wall_ns": 57185859
+            }
+          ],
+          "counted_first_page": {
+            "matches": 53580,
+            "records": 3410497,
+            "replayed": 61298,
+            "failed": 0,
+            "complete": true,
+            "seconds": 0.05816,
+            "wall_ns": 59581396
+          }
+        }
+      ]
+    },
+    {
+      "id": "ending-plus-position",
+      "matches": 864239,
+      "ids_sha256_u64le": "3c31de47f1aaf3e0d01a79d1243966bdd3f1809453edc007b7362cea97e681ad",
+      "results": [
+        {
+          "format": ".2cbh",
+          "mode": "mapped",
+          "workers": 1,
+          "samples": [
+            {
+              "matches": 864239,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 9.138761,
+              "wall_ns": 9161225650
+            },
+            {
+              "matches": 864239,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 8.93768,
+              "wall_ns": 8960262471
+            },
+            {
+              "matches": 864239,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 8.923268,
+              "wall_ns": 8945638826
+            }
+          ],
+          "counted_first_page": {
+            "matches": 864239,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 8.801805,
+            "wall_ns": 8809410946
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "mapped",
+          "workers": 4,
+          "samples": [
+            {
+              "matches": 864239,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 3.267551,
+              "wall_ns": 3289608326
+            },
+            {
+              "matches": 864239,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 3.269237,
+              "wall_ns": 3295605016
+            },
+            {
+              "matches": 864239,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 3.287622,
+              "wall_ns": 3311250128
+            }
+          ],
+          "counted_first_page": {
+            "matches": 864239,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 3.298049,
+            "wall_ns": 3305827552
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "positioned",
+          "workers": 1,
+          "samples": [
+            {
+              "matches": 864239,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 8.920402,
+              "wall_ns": 8936659987
+            },
+            {
+              "matches": 864239,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 8.898383,
+              "wall_ns": 8914764612
+            },
+            {
+              "matches": 864239,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 8.994021,
+              "wall_ns": 9010183167
+            }
+          ],
+          "counted_first_page": {
+            "matches": 864239,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 8.956299,
+            "wall_ns": 8957821413
+          }
+        },
+        {
+          "format": ".2cbh",
+          "mode": "positioned",
+          "workers": 4,
+          "samples": [
+            {
+              "matches": 864239,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 3.298427,
+              "wall_ns": 3316561485
+            },
+            {
+              "matches": 864239,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 3.26842,
+              "wall_ns": 3289736427
+            },
+            {
+              "matches": 864239,
+              "records": 3410497,
+              "replayed": 3410497,
+              "failed": 0,
+              "complete": true,
+              "seconds": 3.304586,
+              "wall_ns": 3321425662
+            }
+          ],
+          "counted_first_page": {
+            "matches": 864239,
+            "records": 3410497,
+            "replayed": 3410497,
+            "failed": 0,
+            "complete": true,
+            "seconds": 3.337168,
+            "wall_ns": 3338927968
+          }
+        }
+      ]
+    }
+  ],
+  "passed": true
+}

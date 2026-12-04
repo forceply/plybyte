@@ -1,0 +1,21 @@
+   Compiling arrayvec v0.7.8
+   Compiling gigachess v0.3.1
+   Compiling plybyte-core v0.1.0 (<workspace>/crates/plybyte-core)
+   Compiling plybyte-conformance v0.1.0 (<workspace>/crates/plybyte-conformance)
+   Compiling plybyte-index-lab v0.1.0 (<workspace>/crates/plybyte-index-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.80s
+     Running unittests src/lib.rs (.p0-advanced-test/debug/deps/plybyte_index_lab-886149e05d38cc4b)
+
+running 9 tests
+test advanced::records::tests::dates_eco_and_missing_facts ... ok
+test advanced::records::tests::numeric_missing_and_exact_average ... ok
+test advanced::records::tests::record_scope_swapped_wins_and_text ... ok
+test advanced::records::tests::ending_classification_uses_final_mainline ... ok
+test advanced::tests::disjunction_jokers_exclusion_and_validation ... ok
+test advanced::tests::exact_window_initial_final_and_custom_black ... ok
+test advanced::tests::null_moves_and_mirror_union ... ok
+test advanced::tests::qualifying_endpoints_and_summary_roundtrip ... ok
+test advanced::tests::branch_local_persistence_and_window ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s
+

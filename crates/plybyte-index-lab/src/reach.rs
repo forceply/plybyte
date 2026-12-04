@@ -77,6 +77,9 @@ impl Default for Reach {
     }
 }
 impl Reach {
+    pub(super) fn fragment_possible(&self, p: &crate::advanced::CompiledFragment) -> bool {
+        p.possible(self.ever, self.always)
+    }
     pub fn observe(&mut self, key: &Key) {
         self.turns |= 1 << key.0[32];
         for (i, b) in key.pieces().into_iter().enumerate() {
@@ -87,7 +90,6 @@ impl Reach {
             self.max[i] = self.max[i].max(n);
         }
     }
-    #[cfg(feature = "persistent")]
     pub(super) fn encode(&self) -> [u8; 217] {
         let mut out = [0; 217];
         for (i, v) in self.ever.iter().chain(self.always.iter()).enumerate() {
@@ -98,7 +100,6 @@ impl Reach {
         out[216] = self.turns;
         out
     }
-    #[cfg(feature = "persistent")]
     pub(super) fn decode(b: &[u8]) -> Result<Self> {
         if b.len() != 217 || b[216] == 0 || b[216] > 3 {
             return Err(Error::Corrupt("reach record shape".into()));

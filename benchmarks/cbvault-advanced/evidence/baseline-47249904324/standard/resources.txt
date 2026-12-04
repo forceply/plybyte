@@ -1,0 +1,23 @@
+	Command being timed: "/home/runner/work/_temp/oracle/bin/python benchmarks/cbvault-advanced/compare.py --cli /home/runner/work/_temp/cbvault-baseline --native /home/runner/work/_temp/native/native --tier standard --out evidence/results --reps 3 --format 2cbh --case initial --case bounded-fen --case rare --case mirror-both-or-exclude-length --case variation-length --case metadata-selective --case ending-plus-position"
+	User time (seconds): 380.82
+	System time (seconds): 5.48
+	Percent of CPU this job got: 180%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:34.52
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 469764
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 929444
+	Voluntary context switches: 32036
+	Involuntary context switches: 36794
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 376
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

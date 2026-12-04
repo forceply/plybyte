@@ -1,0 +1,302 @@
+{
+  "linux-x64-python": {
+    "input_sha256": "eb418eb66b3550a99f0fa96c8bd56d58661f75a2f3635d8c1d899dc986ce39fa",
+    "output_sha256": "7524f6c4fea2966a8bff6978bf7fad1744fee35b81f2b4d7b5dee524939607a3",
+    "snapshot": {
+      "generation": 4,
+      "source": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ]
+    }
+  },
+  "linux-x64-node": {
+    "input_sha256": "eb418eb66b3550a99f0fa96c8bd56d58661f75a2f3635d8c1d899dc986ce39fa",
+    "output_sha256": "7524f6c4fea2966a8bff6978bf7fad1744fee35b81f2b4d7b5dee524939607a3",
+    "snapshot": {
+      "generation": 4,
+      "source": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ]
+    }
+  },
+  "linux-arm64-python": {
+    "input_sha256": "eb418eb66b3550a99f0fa96c8bd56d58661f75a2f3635d8c1d899dc986ce39fa",
+    "output_sha256": "7524f6c4fea2966a8bff6978bf7fad1744fee35b81f2b4d7b5dee524939607a3",
+    "snapshot": {
+      "generation": 4,
+      "source": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ]
+    }
+  },
+  "linux-arm64-node": {
+    "input_sha256": "eb418eb66b3550a99f0fa96c8bd56d58661f75a2f3635d8c1d899dc986ce39fa",
+    "output_sha256": "7524f6c4fea2966a8bff6978bf7fad1744fee35b81f2b4d7b5dee524939607a3",
+    "snapshot": {
+      "generation": 4,
+      "source": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ]
+    }
+  },
+  "mac-arm64-python": {
+    "input_sha256": "eb418eb66b3550a99f0fa96c8bd56d58661f75a2f3635d8c1d899dc986ce39fa",
+    "output_sha256": "7524f6c4fea2966a8bff6978bf7fad1744fee35b81f2b4d7b5dee524939607a3",
+    "snapshot": {
+      "generation": 4,
+      "source": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ]
+    }
+  },
+  "mac-arm64-node": {
+    "input_sha256": "eb418eb66b3550a99f0fa96c8bd56d58661f75a2f3635d8c1d899dc986ce39fa",
+    "output_sha256": "7524f6c4fea2966a8bff6978bf7fad1744fee35b81f2b4d7b5dee524939607a3",
+    "snapshot": {
+      "generation": 4,
+      "source": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ]
+    }
+  },
+  "mac-x64-python": {
+    "input_sha256": "eb418eb66b3550a99f0fa96c8bd56d58661f75a2f3635d8c1d899dc986ce39fa",
+    "output_sha256": "7524f6c4fea2966a8bff6978bf7fad1744fee35b81f2b4d7b5dee524939607a3",
+    "snapshot": {
+      "generation": 4,
+      "source": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ]
+    }
+  },
+  "mac-x64-node": {
+    "input_sha256": "eb418eb66b3550a99f0fa96c8bd56d58661f75a2f3635d8c1d899dc986ce39fa",
+    "output_sha256": "7524f6c4fea2966a8bff6978bf7fad1744fee35b81f2b4d7b5dee524939607a3",
+    "snapshot": {
+      "generation": 4,
+      "source": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ]
+    }
+  },
+  "win-x64-python": {
+    "input_sha256": "eb418eb66b3550a99f0fa96c8bd56d58661f75a2f3635d8c1d899dc986ce39fa",
+    "output_sha256": "7524f6c4fea2966a8bff6978bf7fad1744fee35b81f2b4d7b5dee524939607a3",
+    "snapshot": {
+      "generation": 4,
+      "source": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ]
+    }
+  },
+  "win-x64-node": {
+    "input_sha256": "eb418eb66b3550a99f0fa96c8bd56d58661f75a2f3635d8c1d899dc986ce39fa",
+    "output_sha256": "7524f6c4fea2966a8bff6978bf7fad1744fee35b81f2b4d7b5dee524939607a3",
+    "snapshot": {
+      "generation": 4,
+      "source": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ]
+    }
+  },
+  "win-arm64-python": {
+    "input_sha256": "eb418eb66b3550a99f0fa96c8bd56d58661f75a2f3635d8c1d899dc986ce39fa",
+    "output_sha256": "7524f6c4fea2966a8bff6978bf7fad1744fee35b81f2b4d7b5dee524939607a3",
+    "snapshot": {
+      "generation": 4,
+      "source": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ]
+    }
+  },
+  "win-arm64-node": {
+    "input_sha256": "eb418eb66b3550a99f0fa96c8bd56d58661f75a2f3635d8c1d899dc986ce39fa",
+    "output_sha256": "7524f6c4fea2966a8bff6978bf7fad1744fee35b81f2b4d7b5dee524939607a3",
+    "snapshot": {
+      "generation": 4,
+      "source": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ]
+    }
+  }
+}

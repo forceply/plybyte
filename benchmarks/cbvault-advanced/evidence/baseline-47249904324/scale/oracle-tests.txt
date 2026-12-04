@@ -1,0 +1,14 @@
+test_candidate_gate_rejects_equal_count_wrong_ids_and_stale_generation (test_oracle.IndependentOracle.test_candidate_gate_rejects_equal_count_wrong_ids_and_stale_generation) ... ok
+test_custom_black_null_and_numbering (test_oracle.IndependentOracle.test_custom_black_null_and_numbering) ... ok
+test_invalid_and_membership_digest (test_oracle.IndependentOracle.test_invalid_and_membership_digest) ... ok
+test_metadata (test_oracle.IndependentOracle.test_metadata) ... ok
+test_mirror_orientation_changes_inside_run (test_oracle.IndependentOracle.test_mirror_orientation_changes_inside_run) ... ok
+test_mirrors_jokers_exclusions (test_oracle.IndependentOracle.test_mirrors_jokers_exclusions) ... ok
+test_special_moves (test_oracle.IndependentOracle.test_special_moves) ... ok
+test_variations_inherit_prefix_not_sibling (test_oracle.IndependentOracle.test_variations_inherit_prefix_not_sibling) ... ok
+test_window_initial_final (test_oracle.IndependentOracle.test_window_initial_final) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.003s
+
+OK

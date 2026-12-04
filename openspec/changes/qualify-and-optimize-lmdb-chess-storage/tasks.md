@@ -43,3 +43,7 @@
 - [x] Archive official 3,410,497-game sealed frequency run with verified identities and resource metrics.
 
 - [ ] Mandatory CBVault 0.4.0 advanced-position parity: dependent change integrate-cbvault-040-position-parity; do not close production acceptance on exact-position measurements alone.
+
+- [x] Prior P0LAB02 six-platform installed package qualification 47245425306 (72 consumer and 72 return legs verified); representative C checksum-free 36 return cells verified (47245425218).
+- [x] Archive official corrected layout/lifecycle reports 47249904181 and durable edits 25k/100k 47245425242; evaluate raw tradeoffs.
+- [ ] Finish 1M durable edit run, new P0LAB03 summary marginal overhead, updated six-platform/package/resource and advanced parity gates.

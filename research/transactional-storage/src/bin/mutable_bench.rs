@@ -91,7 +91,7 @@ fn root_contribution(g: &Game, q: &Query, c: &Cancel) -> plybyte_core::Result<St
     Ok(aggregate(&query(std::slice::from_ref(g), q, c)?))
 }
 fn metrics(s: MutationStats) -> Value {
-    json!({"changed_games":s.changed_games,"header_writes":s.header_writes,"move_writes":s.move_writes,"annotation_writes":s.annotation_writes,"secondary_writes":s.secondary_writes,"posting_writes":s.index.posting_writes,"aggregate_writes":s.index.aggregate_writes,"positions_changed":s.index.positions_changed,"promotions":s.index.promotions,"demotions":s.index.demotions})
+    json!({"changed_games":s.changed_games,"header_writes":s.header_writes,"move_writes":s.move_writes,"annotation_writes":s.annotation_writes,"secondary_writes":s.secondary_writes,"summary_builds":s.summary_builds,"summary_writes":s.summary_writes,"posting_writes":s.index.posting_writes,"aggregate_writes":s.index.aggregate_writes,"positions_changed":s.index.positions_changed,"promotions":s.index.promotions,"demotions":s.index.demotions})
 }
 enum Engine {
     Unified { db: UnifiedLab, sid: SnapshotId },
