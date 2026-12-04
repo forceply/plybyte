@@ -12,6 +12,17 @@ def probe(checksum,op,*args):
     return run([b,op,*args],timeout=900,env={**env,"PLYBYTE_LAB_CHECKSUM":checksum})
 def check(checksum,db,deleted=False):
     return probe(checksum,"verify-deleted" if deleted else "verify",db,fixture,0)
+def backup_fallback(checksum,file,dst,deleted,r):
+    # All probe subprocesses have exited, so no environment or writer is live.
+    # Never use a filesystem copy for a concurrent writable database.
+    r["backup_fallback"]=run([b,"backup",file,fixture,0,dst],check=False,timeout=900,env={**env,"PLYBYTE_LAB_CHECKSUM":checksum})
+    if r["backup_fallback"]["exit"]:
+        dst.unlink(missing_ok=True)
+        original_hash=sha(file)
+        shutil.copyfile(file,dst)
+        assert sha(dst)==original_hash==sha(file)
+        r["closed_environment_copy"]={"sha256":original_hash,"bytes":dst.stat().st_size}
+    r["verify_backup_fallback"]=check(checksum,dst,deleted)
 report={}
 for checksum in ["off","crc32c"]:
     if mode=="produce":
@@ -24,8 +35,7 @@ for checksum in ["off","crc32c"]:
             assert checksum=="crc32c" and "MDB_BAD_CHECKSUM" in r["verify_compact"]["stderr"]
             # Preserve the known upstream regression; never publish its output.
             dst.unlink()
-            r["backup_fallback"]=probe(checksum,"backup",file,fixture,0,dst)
-            r["verify_backup_fallback"]=check(checksum,dst)
+            backup_fallback(checksum,file,dst,False,r)
 
         r["sha256"]=sha(dst);r["bytes"]=dst.stat().st_size
         if os.name!="nt":
@@ -58,8 +68,7 @@ for checksum in ["off","crc32c"]:
             if r["verify_compact"]["exit"]:
                 assert checksum=="crc32c" and "MDB_BAD_CHECKSUM" in r["verify_compact"]["stderr"]
                 dest.unlink()
-                r["backup_fallback"]=probe(checksum,"backup",file,fixture,0,dest)
-                r["verify_backup_fallback"]=check(checksum,dest,True)
+                backup_fallback(checksum,file,dest,True,r)
 
             r["sha256"]=sha(dest);report.setdefault(platform,{})[checksum]=r
     elif mode=="return":
