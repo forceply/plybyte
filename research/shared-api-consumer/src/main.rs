@@ -13,6 +13,10 @@ fn main() {
         }),
         ..Default::default()
     };
+    let portable: &plybyte::metadata::MetadataQuery = &q;
+    assert!(std::ptr::eq(portable, &q));
+    let _compiled =
+        plybyte_index_lab::advanced::records::CompiledMetadata::from_shared(portable).unwrap();
     let native = &q.position.as_ref().unwrap();
     // Compile-time identity: no From, Into, clone or new query allocation.
     let shared: &SharedPositionQuery = native;
@@ -45,6 +49,11 @@ fn main() {
     let expected = hits(&legacy);
     assert!(!expected.is_empty());
     assert_eq!(hits(&common), expected);
+    for h in &expected {
+        let occurrence = plybyte_index_lab::advanced::occurrence_ref(h);
+        assert!(occurrence.well_formed());
+        assert_eq!(occurrence.variation.as_ptr(), h.variation.as_ptr());
+    }
     println!(
         "identical native query type, same borrowed object, {} matching occurrence(s)",
         expected.len()

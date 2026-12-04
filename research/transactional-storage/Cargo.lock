@@ -334,9 +334,10 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 [[package]]
 name = "chessdb-core-poc"
 version = "0.0.0"
-source = "git+https://github.com/itshak/plybyte.git?rev=0a3a2dfdd2c34e6e38ed1ec321d0fee85d0dec45#0a3a2dfdd2c34e6e38ed1ec321d0fee85d0dec45"
+source = "git+https://github.com/itshak/plybyte.git?rev=5b80e3ef89a59d7a1b8f15993cd9f2d40bafc2c2#5b80e3ef89a59d7a1b8f15993cd9f2d40bafc2c2"
 dependencies = [
  "gigachess",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -1280,6 +1281,7 @@ name = "plybyte-transactional-experiments"
 version = "0.1.0"
 dependencies = [
  "bincode",
+ "chessdb-core-poc",
  "duckdb",
  "gigachess",
  "heed",

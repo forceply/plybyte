@@ -13,7 +13,7 @@ experiments = ["dep:roaring", "dep:miniz_oxide", "dep:unicode-normalization"]
 persistent = ["experiments", "dep:redb", "dep:heed", "dep:sha2"]
 
 [dependencies]
-chessdb-core-poc = { git = "https://github.com/itshak/plybyte.git", rev = "0a3a2dfdd2c34e6e38ed1ec321d0fee85d0dec45" }
+chessdb-core-poc = { git = "https://github.com/itshak/plybyte.git", rev = "5b80e3ef89a59d7a1b8f15993cd9f2d40bafc2c2" }
 gigachess.workspace = true
 plybyte-core.workspace = true
 serde_json.workspace = true

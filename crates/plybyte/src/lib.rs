@@ -9,3 +9,10 @@ pub mod cbvault_bridge;
 pub mod fragment {
     pub use chessdb_core_poc::{Fragment, Man, MoveNumbering, PositionQuery, SearchOptions};
 }
+
+/// The same concrete portable metadata query accepted by CBVault.
+pub mod metadata {
+    pub use chessdb_core_poc::metadata::*;
+    pub use chessdb_core_poc::parse::{parse_fragment, parse_range};
+}
+pub use chessdb_core_poc::{BorrowedRecords, OccurrenceRef};

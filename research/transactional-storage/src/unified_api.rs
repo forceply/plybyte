@@ -578,6 +578,106 @@ pub struct Pinned<'a> {
     sid: SnapshotId,
     summaries: SummaryMode,
 }
+/// Experimental transaction-bound native header, without dictionary string
+/// allocation. Decode requested fields via the native database as needed.
+pub struct NativeHeaderRef<'a> {
+    pub id: GameId,
+    pub mainline_plies: u32,
+    pub names: [Option<&'a str>; 4],
+}
+pub struct NativeRecordRef<'a> {
+    pub header: NativeHeaderRef<'a>,
+    pub start: Start,
+    moves: &'a [u8],
+    variation_bytes: Option<&'a [u8]>,
+    annotation_bytes: Option<&'a [u8]>,
+}
+impl NativeRecordRef<'_> {
+    pub fn mainline(&self) -> impl ExactSizeIterator<Item = u16> + '_ {
+        self.moves
+            .chunks_exact(2)
+            .map(|w| u16::from_le_bytes([w[0], w[1]]))
+    }
+    pub fn has_variations(&self) -> bool {
+        self.variation_bytes.is_some()
+    }
+    pub fn has_annotations(&self) -> bool {
+        self.annotation_bytes.is_some()
+    }
+}
+impl chessdb_core_poc::BorrowedRecords for Pinned<'_> {
+    type Error = Error;
+    type Scratch = ();
+    type Header<'a>
+        = NativeHeaderRef<'a>
+    where
+        Self: 'a;
+    type Record<'a>
+        = NativeRecordRef<'a>
+    where
+        Self: 'a;
+    fn header(&self, id: chessdb_core_poc::GameId) -> Result<Self::Header<'_>> {
+        let local = GameId(id.0);
+        let bytes = self
+            .tables
+            .header
+            .get(self.tx, &key(local))
+            .map_err(io)?
+            .ok_or(Error::NotFound)?;
+        let (id, mainline_plies) = compact_record::header_identity(bytes)?;
+        if id != local {
+            return Err(bad("header ID"));
+        }
+        let mut names = [None; 4];
+        for (i, name) in names.iter_mut().enumerate() {
+            let n = u32::from_le_bytes(bytes[12 + 4 * i..16 + 4 * i].try_into().unwrap());
+            if n == 0 {
+                continue;
+            }
+            let mut k = [0u8; 5];
+            k[0] = b'i';
+            k[1..].copy_from_slice(&n.to_be_bytes());
+            let v = self
+                .tables
+                .dictionary
+                .get(self.tx, &k)
+                .map_err(io)?
+                .ok_or_else(|| bad("missing entity name"))?;
+            if v.len() > MAX_PAYLOAD {
+                return Err(bad("entity name limit"));
+            }
+            *name = Some(std::str::from_utf8(v).map_err(bad)?);
+        }
+        Ok(NativeHeaderRef {
+            id,
+            mainline_plies,
+            names,
+        })
+    }
+    fn record<'a>(
+        &'a self,
+        id: chessdb_core_poc::GameId,
+        _: &'a mut (),
+    ) -> Result<Self::Record<'a>> {
+        let header = chessdb_core_poc::BorrowedRecords::header(self, id)?;
+        let (start, moves) =
+            self.tables
+                .borrowed_moves(self.tx, header.id, header.mainline_plies)?;
+        let variation_bytes = self
+            .tables
+            .variations
+            .get(self.tx, &key(header.id))
+            .map_err(io)?;
+        let annotation_bytes = self.tables.ann.get(self.tx, &key(header.id)).map_err(io)?;
+        Ok(NativeRecordRef {
+            header,
+            start,
+            moves,
+            variation_bytes,
+            annotation_bytes,
+        })
+    }
+}
 impl Source for Pinned<'_> {
     fn id(&self) -> SnapshotId {
         self.sid
@@ -606,7 +706,16 @@ impl plybyte_index_lab::advanced::records::RecordSource for Pinned<'_> {
         let header = self.header(id)?;
         let attributes = match self.tables.attributes(self.tx, id)? {
             Some(a) => a,
-            None => RecordAttributes::authored(&self.tables.mainline(self.tx, header.clone())?)?,
+            None => {
+                let (start, _) = self
+                    .tables
+                    .borrowed_moves(self.tx, id, header.mainline_plies)?;
+                RecordAttributes::authored(&Game {
+                    header: header.clone(),
+                    start,
+                    line: Line::default(),
+                })?
+            }
         };
         Ok(attributes.facts(header))
     }
@@ -733,6 +842,103 @@ impl Pinned<'_> {
             allowed.as_ref(),
             c,
         )
+    }
+    /// Portable query object accepted directly by the native pinned reader.
+    /// The native planner chooses indexed candidates and replay/summary path.
+    /// Output remains source-local and ordered by native ID.
+    pub fn visit_shared_query(
+        &self,
+        q: &chessdb_core_poc::metadata::MetadataQuery,
+        occurrences: Occurrences,
+        c: &Cancel,
+        mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+    ) -> Result<FragmentDiagnostics> {
+        use chessdb_core_poc::metadata::EloMode;
+        use plybyte_index_lab::advanced::records::RecordSource;
+        let metadata = CompiledMetadata::from_shared(q)?;
+        self.validate_metadata(metadata.criteria())?;
+        let mut filters = vec![];
+        if q.date.from.is_some() || q.date.to.is_some() {
+            filters.push(Filter::Year {
+                min: q.date.from.map_or(1, |d| d.year),
+                max: q.date.to.map_or(u16::MAX, |d| d.year),
+            });
+        }
+        if let Some(e) = q.elo {
+            if e.mode == EloMode::Both {
+                // from_shared validated native width. Zero is never a known rating.
+                filters.push(Filter::EloBoth {
+                    min: e.range.from.unwrap_or(1).max(1) as u16,
+                    max: e.range.to.unwrap_or(i32::from(u16::MAX)) as u16,
+                });
+            }
+        }
+        let filter = match filters.len() {
+            0 => Filter::All,
+            1 => filters.pop().unwrap(),
+            _ => Filter::And(filters),
+        };
+        if let Some(f) = &q.position {
+            return self.search_shared_fragment(f, &filter, &metadata, occurrences, c, visit);
+        }
+        let plan = Query {
+            filter,
+            position: None,
+            sort: Sort::Id,
+        };
+        let candidates = self.candidates(&plan, c)?;
+        let mut d = FragmentDiagnostics {
+            metadata_ranges: u64::from(candidates.is_some()),
+            ..Default::default()
+        };
+        let mut check = |id: GameId| -> Result<()> {
+            c.check()?;
+            d.candidates += 1;
+            let facts = self.facts(id)?;
+            d.headers += 1;
+            if !metadata.header_matches(&facts) {
+                return Ok(());
+            }
+            if metadata.needs_ending() {
+                let terminal = if self.summaries == SummaryMode::SparseEarlyTerminal {
+                    let v = self
+                        .tables
+                        .summary
+                        .get(self.tx, &key(id))
+                        .map_err(io)?
+                        .ok_or_else(|| bad("missing fragment summary"))?;
+                    d.summaries += 1;
+                    self.summaries.terminal(v)?
+                } else {
+                    None
+                };
+                if let Some(e) = terminal {
+                    if !metadata.accepts_ending(e) {
+                        return Ok(());
+                    }
+                } else {
+                    let g = self.tables.mainline(self.tx, facts.header)?;
+                    d.bodies += 1;
+                    if !metadata.ending_matches(&g, c)? {
+                        return Ok(());
+                    }
+                }
+            }
+            d.matches += 1;
+            visit(id, Vec::new())
+        };
+        if let Some(ids) = candidates {
+            for id in ids {
+                check(id)?;
+            }
+        } else {
+            for row in self.tables.header.iter(self.tx).map_err(io)? {
+                let (k, _) = row.map_err(io)?;
+                check(GameId(u64::from_be_bytes(k.try_into().map_err(bad)?)))?;
+            }
+        }
+        c.check()?;
+        Ok(d)
     }
     /// Experimental native fragment path. Existing exact paths are untouched.
     /// This fixture source explicitly contains live games only. Other record
@@ -2491,6 +2697,48 @@ mod tests {
                 Ok(())
             })?;
             assert_eq!(hits, direct);
+            let portable = chessdb_core_poc::metadata::MetadataQuery {
+                position: Some(q.clone()),
+                ..Default::default()
+            };
+            let mut shared = vec![];
+            p.visit_shared_query(&portable, Occurrences::All, c, |id, h| {
+                shared.push((id, h));
+                Ok(())
+            })?;
+            assert_eq!(shared, hits);
+            let mut scratch = ();
+            let record = chessdb_core_poc::BorrowedRecords::record(
+                p,
+                chessdb_core_poc::GameId(hits[0].0 .0),
+                &mut scratch,
+            )?;
+            let game = p.game(hits[0].0, c)?;
+            assert_eq!(
+                record.mainline().collect::<Vec<_>>(),
+                game.line.moves.iter().map(|n| n.word).collect::<Vec<_>>()
+            );
+            assert_eq!(record.header.names[0], game.header.white.name.as_deref());
+            let mut metadata = chessdb_core_poc::metadata::MetadataQuery::default();
+            let mut found = vec![];
+            p.visit_shared_query(&metadata, Occurrences::FirstPerGame, c, |id, h| {
+                assert!(h.is_empty());
+                found.push(id);
+                Ok(())
+            })?;
+            assert_eq!(found, vec![hits[0].0]);
+            metadata.elo = Some(chessdb_core_poc::metadata::EloQuery {
+                range: chessdb_core_poc::metadata::Range::at_least(65535),
+                mode: chessdb_core_poc::metadata::EloMode::Both,
+            });
+            assert_eq!(
+                p.visit_shared_query(&metadata, Occurrences::FirstPerGame, c, |_, _| panic!(
+                    "unexpected rating match"
+                ))?
+                .matches,
+                0
+            );
+
             Ok(())
         })
         .unwrap();
