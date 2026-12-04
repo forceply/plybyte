@@ -50,3 +50,7 @@ required-features = ["consolidation"]
 [[bin]]
 name = "lmdb_fixture"
 required-features = ["consolidation"]
+
+[[bin]]
+name = "mutable_bench"
+required-features = ["lmdb", "consolidation"]

@@ -470,6 +470,7 @@ fn visit_exact_from(
     source: &impl Source,
     c: &Cancel,
     after: Option<GameId>,
+    allowed: Option<&BTreeSet<GameId>>,
     mut visit: impl FnMut(&[Hit]) -> Result<bool>,
 ) -> Result<()> {
     let (n, inline, _) = load(r, k, bits, c, |id, c| source.game(id, c))?;
@@ -478,12 +479,58 @@ fn visit_exact_from(
         while i < inline.len() {
             c.check()?;
             let end = i + inline[i..].partition_point(|h| h.game == inline[i].game);
-            if after.is_none_or(|a| inline[i].game > a) && !visit(&inline[i..end])? {
+            if after.is_none_or(|a| inline[i].game > a)
+                && allowed.is_none_or(|a| a.contains(&inline[i].game))
+                && !visit(&inline[i..end])?
+            {
                 break;
             }
             i = end;
         }
         return Ok(());
+    }
+    if let Some(ids) = allowed {
+        if ids.is_empty() {
+            return Ok(());
+        }
+        // If metadata is selective, seek only candidate ID-range blocks.
+        // The lower bound on occupied blocks is n/SPAN; avoid a long series
+        // of random reads for broad predicates.
+        if ids.len() as u64 <= n / 8 {
+            let mut buckets = BTreeSet::new();
+            for &id in ids {
+                c.check()?;
+                if after.is_none_or(|a| id > a) {
+                    buckets.insert(id.0 / SPAN);
+                }
+            }
+            if (buckets.len() as u64).saturating_mul(2) < n.div_ceil(SPAN) {
+                for bucket in buckets {
+                    c.check()?;
+                    let key = block_key(&bprefix(k), GameId(bucket));
+                    let Some(v) = r.get(&key, MAX_BLOCK)? else {
+                        continue;
+                    };
+                    let hits = unpack(&v, c)?;
+                    if hits.is_empty() || hits.iter().any(|h| h.game.0 / SPAN != bucket) {
+                        return Err(err("mutable block range"));
+                    }
+                    let mut i = 0;
+                    while i < hits.len() {
+                        let id = hits[i].game;
+                        let end = i + hits[i..].partition_point(|h| h.game == id);
+                        if after.is_none_or(|a| id > a)
+                            && ids.contains(&id)
+                            && !visit(&hits[i..end])?
+                        {
+                            return Ok(());
+                        }
+                        i = end;
+                    }
+                }
+                return Ok(());
+            }
+        }
     }
     let p = bprefix(k);
     let lower = after.map_or_else(|| p.clone(), |id| bkey(k, id));
@@ -503,7 +550,10 @@ fn visit_exact_from(
         while i < hits.len() {
             c.check()?;
             let end = i + hits[i..].partition_point(|h| h.game == hits[i].game);
-            if after.is_none_or(|a| hits[i].game > a) && !visit(&hits[i..end])? {
+            if after.is_none_or(|a| hits[i].game > a)
+                && allowed.is_none_or(|a| a.contains(&hits[i].game))
+                && !visit(&hits[i..end])?
+            {
                 stopped = true;
                 return Ok(false);
             }
@@ -523,9 +573,10 @@ fn visit_exact(
     bits: u8,
     source: &impl Source,
     c: &Cancel,
+    allowed: Option<&BTreeSet<GameId>>,
     mut visit: impl FnMut(&[Hit]) -> Result<()>,
 ) -> Result<()> {
-    visit_exact_from(r, k, bits, source, c, None, |hits| {
+    visit_exact_from(r, k, bits, source, c, None, allowed, |hits| {
         visit(hits)?;
         Ok(true)
     })
@@ -580,7 +631,7 @@ pub fn page_bits(
             if let Position::Exact(start) = &pos.position {
                 let k = Key::of(&start.board()?);
                 let mut rows = Vec::new();
-                visit_exact_from(r, &k, bits, source, c, after.map(GameId), |hits| {
+                visit_exact_from(r, &k, bits, source, c, after.map(GameId), allowed, |hits| {
                     let id = hits[0].game;
                     if allowed.is_some_and(|a| !a.contains(&id)) {
                         return Ok(true);
@@ -617,7 +668,7 @@ pub fn page_bits(
                         })?)
                     } else {
                         let mut n = 0u64;
-                        visit_exact(r, &k, bits, source, c, |hits| {
+                        visit_exact(r, &k, bits, source, c, allowed, |hits| {
                             let id = hits[0].game;
                             if allowed.is_none_or(|a| a.contains(&id))
                                 && scope_hits(hits, which(pos) & !1).next().is_some()
@@ -679,7 +730,7 @@ pub fn query_bits(
         match &p.position {
             Position::Exact(start) => {
                 let k = Key::of(&start.board()?);
-                visit_exact(r, &k, bits, source, c, |hits| {
+                visit_exact(r, &k, bits, source, c, allowed, |hits| {
                     let id = hits[0].game;
                     if allowed.is_some_and(|a| !a.contains(&id)) {
                         return Ok(());
@@ -771,7 +822,7 @@ pub fn aggregate_bits(
                 }
             }
             let mut stats = Stats::new();
-            visit_exact(r, &k, bits, source, c, |hits| {
+            visit_exact(r, &k, bits, source, c, allowed, |hits| {
                 let id = hits[0].game;
                 if allowed.is_some_and(|a| !a.contains(&id)) {
                     return Ok(());

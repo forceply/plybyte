@@ -117,6 +117,57 @@ pub fn professional_opening_queries(sample: &[&Game]) -> Vec<(&'static str, Quer
             ])),
         ));
     }
+    qs.push((
+        "position-result-broad",
+        query(Filter::Result(GameResult::Draw)),
+    ));
+    if let Some(g) = sample.iter().find(|g| {
+        g.start == Start::Standard
+            && g.header.date.year.is_some()
+            && g.header.white_elo.is_some()
+            && g.header.black_elo.is_some()
+    }) {
+        let h = &g.header;
+        let year = h.date.year.unwrap();
+        let a = h.white_elo.unwrap();
+        let b = h.black_elo.unwrap();
+        qs.push((
+            "position-numeric-nonempty",
+            query(Filter::And(vec![
+                Filter::Year {
+                    min: year.saturating_sub(3),
+                    max: year.saturating_add(3),
+                },
+                Filter::EloBoth {
+                    min: a.min(b).saturating_sub(100),
+                    max: a.max(b).saturating_add(100),
+                },
+                Filter::Result(h.result),
+            ])),
+        ));
+        if let (Some(event), Some(eco)) = (h.event.name.as_ref(), h.eco.as_ref()) {
+            qs.push((
+                "position-event-eco",
+                query(Filter::And(vec![
+                    Filter::Text {
+                        field: Field::Event,
+                        mode: TextMatch::Exact,
+                        value: event.clone(),
+                    },
+                    Filter::Text {
+                        field: Field::Eco,
+                        mode: TextMatch::Exact,
+                        value: eco.clone(),
+                    },
+                    Filter::Year {
+                        min: year.saturating_sub(2),
+                        max: year.saturating_add(2),
+                    },
+                    Filter::Result(h.result),
+                ])),
+            ));
+        }
+    }
     qs
 }
 pub fn deep_offset(total: u64) -> Option<u64> {

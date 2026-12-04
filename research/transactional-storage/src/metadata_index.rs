@@ -223,6 +223,9 @@ pub(crate) fn candidates_from(
                         None => a,
                         Some(b) => a.intersection(&b).copied().collect(),
                     });
+                    if out.as_ref().is_some_and(|a| a.is_empty()) {
+                        break;
+                    }
                 }
             }
             out

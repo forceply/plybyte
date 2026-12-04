@@ -1,0 +1,113 @@
+name: LMDB incremental durable edits
+on:
+  push:
+    branches: [integration/p0-lmdb-qualification]
+    paths:
+      - ".github/workflows/lmdb-mutable.yml"
+      - "crates/plybyte-index-lab/src/disk/mutable.rs"
+      - "research/transactional-storage/src/unified_api.rs"
+      - "research/transactional-storage/src/bin/mutable_bench.rs"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  conformance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Forced collisions and native mutation conformance
+        run: |
+          set -o pipefail
+          mkdir evidence
+          cargo +1.97.1 test --locked -p plybyte-index-lab --features persistent --lib disk::mutable 2>&1 | tee evidence/collision.txt
+          cargo +1.97.1 test --locked --manifest-path research/transactional-storage/Cargo.toml --no-default-features --features lmdb,consolidation --lib unified_api 2>&1 | tee evidence/native-tests.txt
+          cargo +1.97.1 check --locked --manifest-path research/transactional-storage/Cargo.toml --no-default-features --features sqlite,lmdb,consolidation --bin mutable_bench 2>&1 | tee evidence/build.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: incremental-conformance
+          path: evidence/
+  benchmark:
+    needs: conformance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {tier: smoke, games: 25000, map: 2048}
+          - {tier: rich, games: 100000, map: 4096}
+          - {tier: standard, games: 1000000, map: 12288}
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      P1_LMDB_MAP_BYTES: "12884901888"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Build official native candidate and previous P1 controls
+        run: |
+          set -o pipefail
+          mkdir evidence
+          { git rev-parse HEAD; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          cargo +1.97.1 build --release --locked -p plybyte --features cbvault --example canonical_prepare 2>&1 | tee evidence/importer-build.txt
+          python3 benchmarks/lmdb-qualification/prepare_official_binding.py "$RUNNER_TEMP/official-sys"
+          mkdir "$RUNNER_TEMP/official-tree"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/official-tree"
+          python3 benchmarks/lmdb-qualification/prepare_integrated.py "$RUNNER_TEMP/official-tree" "$RUNNER_TEMP/official-sys"
+          manifest="$RUNNER_TEMP/official-tree/research/transactional-storage/Cargo.toml"
+          cargo +1.97.1 update --manifest-path "$manifest" --workspace
+          cargo +1.97.1 test --locked --manifest-path "$manifest" --no-default-features --features lmdb,consolidation --lib unified_api 2>&1 | tee evidence/official-native-tests.txt
+          cargo +1.97.1 build --release --locked --manifest-path "$manifest" --no-default-features --features sqlite,lmdb,consolidation --bin mutable_bench 2>&1 | tee evidence/official-build.txt
+          cp "$RUNNER_TEMP/official-tree/research/transactional-storage/target/release/mutable_bench" "$RUNNER_TEMP/mutable-bench"
+          cp "$RUNNER_TEMP/official-tree/research/transactional-storage/Cargo.lock" evidence/official-Cargo.lock
+          test "$("$RUNNER_TEMP/mutable-bench" native-version)" = 1.0.3
+          rm -rf "$RUNNER_TEMP/official-tree/research/transactional-storage/target"
+      - name: Verified corpus
+        run: |
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/native"
+          python3 scripts/prepare-canonical.py target/release/examples/canonical_prepare "${{ matrix.tier }}" "$RUNNER_TEMP/native/native" "$RUNNER_TEMP/canonical" > evidence/identity.json
+          rm -rf "$RUNNER_TEMP/native" target
+      - name: Actual durable edits, same corpus and trace
+        run: |
+          set -euo pipefail
+          for engine in unified sqlite-native lmdb+idx; do
+            python3 - <<'PY'
+          import os,shutil
+          free=shutil.disk_usage(os.environ["RUNNER_TEMP"]).free
+          assert free>= (6 if ${{ matrix.games }}==1000000 else 2)*1024**3, free
+          PY
+            path="$RUNNER_TEMP/mutable-$engine"
+            /usr/bin/time -v -o "evidence/$engine.resources.txt" "$RUNNER_TEMP/mutable-bench" "$engine" "$RUNNER_TEMP/canonical/games.jsonl" ${{ matrix.games }} "$path" ${{ matrix.map }} > "evidence/$engine.json" 2> "evidence/$engine.stderr.txt"
+            rm -rf "$path"
+          done
+          python3 - <<'PY'
+          import json,pathlib,statistics
+          p=pathlib.Path("evidence");i=json.loads((p/"identity.json").read_text())
+          a={k:json.loads((p/(k+".json")).read_text()) for k in ("unified","sqlite-native","lmdb+idx")}
+          for k,v in a.items():
+              assert v["canonical_sha256"]==i["canonical_sha256"] and v["games"]==i["record_count"] and v["mainline_plies"]==i["mainline_plies"]
+              assert v["root_aggregate"]==a["unified"]["root_aggregate"]
+              assert v["native_lmdb"]=="1.0.3"
+              assert set(v["samples"])==set(a["unified"]["samples"])
+              for op,x in v["samples"].items():
+                  assert len(x)==30, (k,op,len(x))
+                  assert [s["game_id"] for s in x]==[s["game_id"] for s in a["unified"]["samples"][op]]
+          summary={k:{op:{"median_ns":statistics.median(s["ns"] for s in x),"p95_ns":sorted(s["ns"] for s in x)[28]} for op,x in v["samples"].items()} for k,v in a.items()}
+          (p/"summary.json").write_text(json.dumps(summary,indent=2))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: durable-edits-${{ matrix.tier }}
+          path: evidence/
+          retention-days: 14
