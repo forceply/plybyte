@@ -33,7 +33,7 @@ fn precreate(path: &Path) -> R<()> {
         let result = (|| -> R<()> {
             check(raw::mdb_env_set_pagesize(env, 4096))?;
             check(raw::mdb_env_set_mapsize(env, 64 * 1024 * 1024))?;
-            check(raw::mdb_env_set_maxdbs(env, 8))?;
+            check(raw::mdb_env_set_maxdbs(env, 10))?;
             check(raw::mdb_env_set_maxreaders(env, 32))?;
             check(raw::mdb_env_open(
                 env,
@@ -84,6 +84,13 @@ fn execute(path: &str, request: &str) -> R<String> {
                 Ok(json!({"snapshot":snapshot,"inserted":inserted}))
             }
             "read" => Ok(db.read(|p, c| Ok(json!({"snapshot":p.id(),"games":p.games(c)?})))?),
+            "record" => {
+                let id: GameId = serde_json::from_value(request["id"].clone())?;
+                Ok(db.read(|p, c| {
+                    serde_json::to_value(p.playable_record(id, c)?)
+                        .map_err(|e| Error::Invalid(e.to_string()))
+                })?)
+            }
             "verify" => Ok(db.read(|p, c| {
                 Ok(json!({"snapshot":p.id(),"games":p.verify(c)?,"native_version":version()}))
             })?),
@@ -97,6 +104,78 @@ fn execute(path: &str, request: &str) -> R<String> {
                         None
                     };
                     Ok(json!({"rows":rows,"opening":opening}))
+                })?)
+            }
+            "fragment" => {
+                use plybyte_core::records::{Ending, RecordScope};
+                use plybyte_index_lab::advanced::records::{CompiledMetadata, Criteria};
+                use plybyte_index_lab::advanced::{
+                    parse_fragment, CompiledFragment, FragmentQuery, MoveNumbering,
+                };
+                let q = &request["query"];
+                let txt = |k: &str| q[k].as_str().unwrap_or("");
+                let n = |k: &str, d: u16| -> R<u16> {
+                    Ok(q[k].as_u64().map(u16::try_from).transpose()?.unwrap_or(d))
+                };
+                let f = CompiledFragment::new(FragmentQuery {
+                    look_for: parse_fragment(txt("look"))?,
+                    either: parse_fragment(txt("or"))?,
+                    exclude: parse_fragment(txt("exclude"))?,
+                    horizontal: txt("mirror").contains('h'),
+                    vertical: txt("mirror").contains('v'),
+                    first: n("first", 1)?,
+                    last: n("last", 40)?,
+                    length: n("length", 1)?,
+                    numbering: if txt("numbering") == "relative" {
+                        MoveNumbering::Relative
+                    } else {
+                        MoveNumbering::Fen
+                    },
+                    scope: if q["variations"] == true {
+                        Scope::AllVariations
+                    } else {
+                        Scope::Mainline
+                    },
+                })?;
+                let metadata = CompiledMetadata::new(Criteria {
+                    scope: match txt("records") {
+                        "" | "games" => RecordScope::Games,
+                        "analysis" => RecordScope::Analysis,
+                        "all" => RecordScope::GamesAndAnalysis,
+                        _ => return Err("record scope".into()),
+                    },
+                    endings: match txt("ending") {
+                        "" => vec![],
+                        "mate" => vec![Ending::Mate],
+                        "check" => vec![Ending::Check],
+                        "stalemate" => vec![Ending::Stalemate],
+                        _ => return Err("ending".into()),
+                    },
+                    ..Default::default()
+                })?;
+                let filter: Filter = if request["filter"].is_null() {
+                    Filter::All
+                } else {
+                    serde_json::from_value(request["filter"].clone())?
+                };
+                let limit = request["limit"].as_u64().unwrap_or(0) as usize;
+                Ok(db.read(|p, c| {
+                    let mut rows = vec![];
+                    let d = p.fragment_visit_scoped(
+                        &f,
+                        &filter,
+                        &metadata,
+                        Occurrences::All,
+                        request["prune"] != false,
+                        c,
+                        |id, hits| {
+                            if limit == 0 || rows.len() < limit {
+                                rows.push(json!({"id":id,"hits":hits}));
+                            }
+                            Ok(())
+                        },
+                    )?;
+                    Ok(json!({"rows":rows,"total":d.matches}))
                 })?)
             }
             "page" => {
@@ -117,7 +196,11 @@ fn execute(path: &str, request: &str) -> R<String> {
                 let sid: SnapshotId = serde_json::from_value(request["expected"].clone())?;
                 let mut changes = Vec::new();
                 for item in request["changes"].as_array().ok_or("changes required")? {
-                    if let Some(g) = item.get("replace") {
+                    if let Some(g) = item.get("insert_record") {
+                        changes.push(Mutation::InsertRecord(serde_json::from_value(g.clone())?));
+                    } else if let Some(g) = item.get("replace_record") {
+                        changes.push(Mutation::ReplaceRecord(serde_json::from_value(g.clone())?));
+                    } else if let Some(g) = item.get("replace") {
                         changes.push(Mutation::Replace(serde_json::from_value(g.clone())?));
                     } else if let Some(g) = item.get("insert") {
                         changes.push(Mutation::Insert(serde_json::from_value(g.clone())?));

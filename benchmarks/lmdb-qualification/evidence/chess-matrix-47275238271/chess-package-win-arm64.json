@@ -1,0 +1,22 @@
+{
+  "native_version": "1.0.3",
+  "scenario_sha256": "e54a8226ad6db63be1a0edbeb3689521b99143807d265f844d341a8597f675e1",
+  "games": 267,
+  "queries": 17,
+  "operation_counts": {
+    "python": 171,
+    "node": 171
+  },
+  "rollback_verified": true,
+  "read_only_compact_verified": true,
+  "pagination_verified": true,
+  "pre_cancel_verified": true,
+  "stale_generation_rejected": true,
+  "wheel_sha256": "021af0ac10c77dfce416aaee087b377ea3d16c6638f942134b2b3d1f1def01e2",
+  "npm_sha256": "c94ed784ba294f7ac98606a19f29ade2929d2554f0008aae72f71eeac1210ba2",
+  "sealed_sha256": {
+    "python": "eb91f68afecc23546fb61dccc56649e2c895c9572ccef7019a60d15d01a4506e",
+    "node": "eb91f68afecc23546fb61dccc56649e2c895c9572ccef7019a60d15d01a4506e"
+  },
+  "qualification": "incremental native split records and P3 posting deltas; packages not published"
+}

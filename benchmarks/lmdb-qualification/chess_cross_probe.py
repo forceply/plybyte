@@ -33,6 +33,8 @@ def verify(lang,db):
     assert execute(lang,db,{"op":"verify","read_only":True})=={"snapshot":state["snapshot"],"games":len(scenario["after"]),"native_version":"1.0.3"}
     for case in scenario["queries"][::max(1,len(scenario["queries"])//4)]:
         assert execute(lang,db,{"op":"query","query":case["query"],"read_only":True})==case["after"]
+    for case in scenario["advanced"]:
+        assert execute(lang,db,{"op":"fragment","query":case["query"],"read_only":True})==case["after"]
     assert sha(db)==before
     return state["snapshot"]
 report={}

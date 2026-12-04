@@ -8,6 +8,7 @@ use plybyte_transactional_experiments::unified_api::{
     FragmentDiagnostics, Mutation, SummaryMode, UnifiedLab,
 };
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use std::{
     fs::File,
     io::{BufRead, BufReader},
@@ -162,52 +163,67 @@ fn query(a: &[String]) -> R<()> {
     let (sid, high) = db.read(|p, _| Ok((p.id(), p.high_water()?)))?;
     let limit = usize::try_from(req["limit"].as_u64().unwrap_or(0))?;
     let per = (high / (workers as u64) + u64::from(high % (workers as u64) != 0)).max(1);
-    let all = std::thread::scope(|threads| -> R<Vec<(Vec<u64>, FragmentDiagnostics)>> {
-        let mut handles = vec![];
-        for worker in 0..workers {
-            let lo = (worker as u64) * per + 1;
-            let hi = high.min((worker as u64 + 1) * per);
-            if lo > hi {
-                continue;
-            }
-            let db = &db;
-            let f = &f;
-            let filter = &filter;
-            let metadata = &metadata;
-            handles.push(threads.spawn(move || {
+    let all_hits = req["occurrences"] == "all";
+    let all = std::thread::scope(
+        |threads| -> R<Vec<(Vec<u64>, FragmentDiagnostics, Value)>> {
+            let mut handles = vec![];
+            for worker in 0..workers {
+                let lo = (worker as u64) * per + 1;
+                let hi = high.min((worker as u64 + 1) * per);
+                if lo > hi {
+                    continue;
+                }
+                let db = &db;
+                let f = &f;
+                let filter = &filter;
+                let metadata = &metadata;
+                handles.push(threads.spawn(move || {
                 db.read(|p, c| {
                     if p.id() != sid {
                         return Err(Error::Conflict);
                     }
                     let mut ids = vec![];
+                    let mut digest=Sha256::new();
+                    let mut count=0u64;
                     let d = p.fragment_visit_range(
                         f,
                         filter,
                         metadata,
-                        Occurrences::FirstPerGame,
+                        if all_hits {Occurrences::All}else{Occurrences::FirstPerGame},
                         prune,
                         Some((GameId(lo), GameId(hi))),
                         c,
-                        |id, _| {
+                        |id, hits| {
+                            for h in hits.into_iter().filter(|_|all_hits) {
+                                digest.update(h.game.0.to_le_bytes());
+                                digest.update((h.variation.len() as u32).to_le_bytes());
+                                for v in h.variation {digest.update(v.to_le_bytes());}
+                                digest.update(h.ply.to_le_bytes());
+                                digest.update(h.next.map_or(0,|w|u32::from(w)+1).to_le_bytes());
+                                count+=1;
+                            }
                             if limit == 0 || ids.len() < limit {
                                 ids.push(id.0);
                             }
                             Ok(())
                         },
                     )?;
-                    Ok((ids, d))
+                    Ok((ids, d, json!({"lo":lo,"hi":hi,"hits":count,"sha256":format!("{:x}",digest.finalize())})))
                 })
             }));
-        }
-        let mut out = vec![];
-        for h in handles {
-            out.push(h.join().map_err(|_| "query worker panicked")??);
-        }
-        Ok(out)
-    })?;
+            }
+            let mut out = vec![];
+            for h in handles {
+                out.push(h.join().map_err(|_| "query worker panicked")??);
+            }
+            Ok(out)
+        },
+    )?;
     let mut ids = vec![];
     let mut d = FragmentDiagnostics::default();
-    for (v, x) in all {
+    let mut occurrence_ranges = vec![];
+    for (v, x, digest) in all {
+        occurrence_ranges.push(digest);
         ids.extend(v);
         d.candidates += x.candidates;
         d.headers += x.headers;
@@ -225,7 +241,7 @@ fn query(a: &[String]) -> R<()> {
     db.close();
     println!(
         "{}",
-        json!({"query_id":q["id"],"complete":true,"failed":0,"matches":total,"ids":ids,"query_ns":query_ns,"workers":workers,"native_version":version(),"snapshot":sid,"candidates":d.candidates,"replayed":d.bodies,"summary_reads":d.summaries,"positions":d.work.positions_tested,"moves":d.work.moves_replayed})
+        json!({"query_id":q["id"],"complete":true,"failed":0,"matches":total,"ids":ids,"query_ns":query_ns,"workers":workers,"native_version":version(),"snapshot":sid,"candidates":d.candidates,"replayed":d.bodies,"summary_reads":d.summaries,"positions":d.work.positions_tested,"moves":d.work.moves_replayed,"occurrence_ranges":occurrence_ranges})
     );
     Ok(())
 }
@@ -324,12 +340,172 @@ fn typed_scope(a: &[String]) -> R<()> {
     );
     Ok(())
 }
+fn exact_regression(a: &[String]) -> R<()> {
+    let path = Path::new(&a[2]);
+    let db = UnifiedLab::open_readonly(path, path.parent().unwrap(), MAP)?;
+    let root = Query {
+        filter: Filter::All,
+        position: Some(PositionQuery {
+            position: Position::Exact(Start::Standard),
+            scope: Scope::Mainline,
+            occurrences: Occurrences::FirstPerGame,
+        }),
+        sort: Sort::Id,
+    };
+    let first = PageRequest {
+        limit: 25,
+        after: None,
+        exact_total: true,
+    };
+    let mut cases = vec![];
+    let mut qs = vec![("root", root.clone())];
+    let g = db.read(|p, c| p.game(GameId(1), c))?;
+    let mut b = g.start.board()?;
+    for (i, n) in g.line.moves.iter().take(12).enumerate() {
+        let m = gigachess::Move::from_word(n.word);
+        if m.is_null() {
+            break;
+        }
+        b.play(m).map_err(|_| "illegal fixture move")?;
+        if i == 0 || i == 11 {
+            let start = Start::Board96(b.to_board96().map_err(|e| format!("{e:?}"))?.to_vec());
+            let mut q = root.clone();
+            q.position.as_mut().unwrap().position = Position::Exact(start);
+            qs.push((
+                if i == 0 {
+                    "first-move"
+                } else {
+                    "deep-position"
+                },
+                q,
+            ));
+        }
+    }
+    for (name, q) in qs {
+        let reference = db.read(|p, c| p.page(&q, &first, c))?;
+        let aggregate = db.read(|p, c| p.aggregate(&q, c))?;
+        let mut page_ns = vec![];
+        let mut aggregate_ns = vec![];
+        for _ in 0..30 {
+            let t = Instant::now();
+            let page = db.read(|p, c| p.page(&q, &first, c))?;
+            page_ns.push(ns(t));
+            assert_eq!(page, reference);
+            let t = Instant::now();
+            let stats = db.read(|p, c| p.aggregate(&q, c))?;
+            aggregate_ns.push(ns(t));
+            assert_eq!(stats, aggregate);
+        }
+        let bytes =
+            serde_json::to_vec(&(reference.clone(), aggregate.into_iter().collect::<Vec<_>>()))?;
+        cases.push(json!({"case":name,"page_ns":page_ns,"aggregate_ns":aggregate_ns,"total":reference.exact_total,"sha256":format!("{:x}",Sha256::digest(bytes))}));
+    }
+    db.close();
+    println!("{}", json!({"cases":cases}));
+    Ok(())
+}
+fn repeated_edits(a: &[String]) -> R<()> {
+    let path = Path::new(&a[2]);
+    let db = UnifiedLab::open_with_map(path, path.parent().unwrap(), None, MAP)?;
+    let c = Cancel::default();
+    let (mut sid, originals) = db.read(|p, c| {
+        Ok((
+            p.id(),
+            (1..=128)
+                .map(|i| p.game(GameId(i), c))
+                .collect::<Result<Vec<_>>>()?,
+        ))
+    })?;
+    let initial = std::fs::metadata(path)?.len();
+    let mut cases = vec![];
+    for (kind, batch, rounds) in [
+        ("rating", 1, 30),
+        ("annotation", 1, 30),
+        ("rating-batch", 16, 12),
+        ("rating-batch", 128, 12),
+    ] {
+        let mut samples = vec![];
+        for i in 0..rounds {
+            let mut updates = vec![];
+            for g in originals.iter().take(batch) {
+                let mut next = g.clone();
+                if i % 2 == 0 {
+                    if kind == "annotation" {
+                        next.line.initial_comments.push("Repeated edit".into());
+                    } else {
+                        next.header.white_elo = Some(if g.header.white_elo == Some(2000) {
+                            2001
+                        } else {
+                            2000
+                        });
+                    }
+                }
+                updates.push(Mutation::Replace(next));
+            }
+            let start = Instant::now();
+            let (next, _, m) = db.apply_measured(sid, updates, &c)?;
+            let elapsed = ns(start);
+            sid = next;
+            assert_eq!(m.move_writes, 0);
+            assert_eq!(m.index.posting_writes, 0);
+            assert_eq!(m.summary_writes, 0);
+            samples.push(json!({"ns":elapsed,"bytes":std::fs::metadata(path)?.len(),"aggregate_writes":m.index.aggregate_writes}));
+        }
+        cases.push(json!({"case":kind,"batch":batch,"samples":samples}));
+    }
+    // Same-process pinned read proof with actual edit and restored game.
+    let old_game = originals[0].clone();
+    let mut new_game = old_game.clone();
+    new_game.header.white_elo = Some(if old_game.header.white_elo == Some(1999) {
+        1998
+    } else {
+        1999
+    });
+    let (new_sid, writer_ns) = db.read(|p, c| {
+        assert_eq!(p.game(old_game.header.id, c)?, old_game);
+        let t = Instant::now();
+        let (next, _) = std::thread::scope(|s| {
+            s.spawn(|| {
+                db.apply(
+                    sid,
+                    vec![Mutation::Replace(new_game.clone())],
+                    &Cancel::default(),
+                )
+            })
+            .join()
+            .unwrap()
+        })?;
+        let elapsed = ns(t);
+        assert_eq!(p.id(), sid);
+        assert_eq!(p.game(old_game.header.id, c)?, old_game);
+        Ok((next, elapsed))
+    })?;
+    sid = new_sid;
+    assert_eq!(db.read(|p, c| p.game(new_game.header.id, c))?, new_game);
+    let (sid, _) = db.apply(sid, vec![Mutation::Replace(old_game)], &c)?;
+    db.read(|p, c| {
+        assert_eq!(p.id(), sid);
+        for g in &originals {
+            assert_eq!(p.game(g.header.id, c)?, *g);
+        }
+        Ok(())
+    })?;
+    let bytes = std::fs::metadata(path)?.len();
+    db.close();
+    println!(
+        "{}",
+        json!({"initial_bytes":initial,"final_bytes":bytes,"cases":cases,"pinned_reader_verified":true,"concurrent_commit_ns":writer_ns})
+    );
+    Ok(())
+}
 fn main() -> R<()> {
     let a: Vec<_> = std::env::args().collect();
     match a.get(1).map(String::as_str) {
         Some("create") if a.len() == 5 => create(&a),
         Some("typed-scope") if a.len() == 4 => typed_scope(&a),
         Some("query") if a.len() == 4 => query(&a),
+        Some("exact-regression") if a.len() == 3 => exact_regression(&a),
+        Some("repeated-edits") if a.len() == 3 => repeated_edits(&a),
         Some("native-version") => {
             println!("{}", version());
             Ok(())

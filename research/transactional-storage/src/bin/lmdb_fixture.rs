@@ -150,10 +150,52 @@ fn main() -> R<()> {
             };
             queries.push(serde_json::json!({"before":expected(&before)?,"after":expected(&after)?,"query":q}));
         }
+        // Expected occurrence identities from the common matcher on logical games,
+        // independent of the database's storage/index implementation.
+        use plybyte_index_lab::advanced::{parse_fragment, CompiledFragment, FragmentQuery, Work};
+        let mut advanced = vec![];
+        for (look, or, exclude, mirror, first, last, length, vars) in [
+            ("Pe2", "", "", "", 1, 1, 1, false),
+            ("Bh7", "", "", "hv", 1, 40, 1, false),
+            ("", "Xc4 Xf4", "pe7", "v", 1, 10, 2, true),
+            ("Pe4", "", "", "", 1, 5, 2, true),
+        ] {
+            let f = CompiledFragment::new(FragmentQuery {
+                look_for: parse_fragment(look)?,
+                either: parse_fragment(or)?,
+                exclude: parse_fragment(exclude)?,
+                horizontal: mirror.contains('h'),
+                vertical: mirror.contains('v'),
+                first,
+                last,
+                length,
+                scope: if vars {
+                    Scope::AllVariations
+                } else {
+                    Scope::Mainline
+                },
+                ..Default::default()
+            })?;
+            let expected = |games: &[Game]| -> R<serde_json::Value> {
+                let mut rows = vec![];
+                for g in games {
+                    let mut hits = vec![];
+                    f.visit_hits(g, Occurrences::All, &c, &mut Work::default(), |h| {
+                        hits.push(h);
+                        Ok(())
+                    })?;
+                    if !hits.is_empty() {
+                        rows.push(serde_json::json!({"id":g.header.id,"hits":hits}));
+                    }
+                }
+                Ok(serde_json::json!({"total":rows.len(),"rows":rows}))
+            };
+            advanced.push(serde_json::json!({"query":{"look":look,"or":or,"exclude":exclude,"mirror":mirror,"first":first,"last":last,"length":length,"variations":vars},"before":expected(&before)?,"after":expected(&after)?}));
+        }
         let source = [7u8; 16];
         serde_json::to_writer(
             File::create(p.join("binding-scenario.json"))?,
-            &serde_json::json!({"games":before,"after":after,"replace":changed,"delete":deleted,"queries":queries,"source":source}),
+            &serde_json::json!({"games":before,"after":after,"replace":changed,"delete":deleted,"queries":queries,"advanced":advanced,"source":source}),
         )?;
     }
     let mut mono = writer(p, "mono")?;

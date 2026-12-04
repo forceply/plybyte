@@ -75,6 +75,11 @@ for writer,reader in [("python","node"),("node","python")]:
     assert execute(reader,db,{"op":"read"})=={"snapshot":sid,"games":scenario["games"]}
     for case in scenario["queries"]:
         assert execute(reader,db,{"op":"query","query":case["query"]})==case["before"]
+    for case in scenario["advanced"]:
+        for prune in (False,True):
+            assert execute(reader,db,{"op":"fragment","query":case["query"],"prune":prune})==case["before"]
+        page=execute(reader,db,{"op":"fragment","query":case["query"],"limit":23})
+        assert page=={"rows":case["before"]["rows"][:23],"total":case["before"]["total"]}
     # Cross-language generation-bound cursor, including exact totals.
     for case in scenario["queries"]:
         after=None; rows=[]
@@ -94,6 +99,8 @@ for writer,reader in [("python","node"),("node","python")]:
     assert execute(writer,db,{"op":"read"})=={"snapshot":sid2,"games":scenario["after"]}
     for case in scenario["queries"]:
         assert execute(writer,db,{"op":"query","query":case["query"]})==case["after"]
+    for case in scenario["advanced"]:
+        assert execute(writer,db,{"op":"fragment","query":case["query"]})==case["after"]
     for lang in (reader,writer):
         assert execute(lang,db,{"op":"verify"})=={"snapshot":sid2,"games":len(scenario["after"]),"native_version":"1.0.3"}
     # The compacted file uses the same authoritative schema, not an export codec.
@@ -108,6 +115,6 @@ for writer,reader in [("python","node"),("node","python")]:
 # A second matrix can reuse the exact wheel and tarball rather than rebuild.
 shutil.copyfile(wheel,out/wheel.name)
 shutil.copyfile(tgz,out/tgz.name)
-report={"native_version":"1.0.3","scenario_sha256":hash(fixture/"binding-scenario.json"),"games":len(scenario["games"]),"queries":len(scenario["queries"]),"operation_counts":counts,"rollback_verified":True,"read_only_compact_verified":True,"pagination_verified":True,"pre_cancel_verified":True,"stale_generation_rejected":True,"wheel_sha256":hash(wheel),"npm_sha256":hash(tgz),"sealed_sha256":{lang:hash(out/(lang+"-sealed.pbtest")) for lang in ("python","node")},"qualification":"incremental native split records and P3 posting deltas; packages not published"}
+report={"native_version":"1.0.3","scenario_sha256":hash(fixture/"binding-scenario.json"),"games":len(scenario["games"]),"queries":len(scenario["queries"]),"advanced_queries":len(scenario["advanced"]),"operation_counts":counts,"rollback_verified":True,"read_only_compact_verified":True,"pagination_verified":True,"pre_cancel_verified":True,"stale_generation_rejected":True,"wheel_sha256":hash(wheel),"npm_sha256":hash(tgz),"sealed_sha256":{lang:hash(out/(lang+"-sealed.pbtest")) for lang in ("python","node")},"qualification":"incremental native split records and P3 posting deltas; packages not published"}
 (out/"report.json").write_text(json.dumps(report,indent=2))
 shutil.rmtree(work)

@@ -2,7 +2,8 @@
 """Three-arm actual native benchmark, matched worker counts, verified corpus.
 Cold is file-local best-effort eviction (not a machine-wide cache flush).
 """
-import argparse,json,os,pathlib,resource,statistics,subprocess,time
+import argparse,json,os,pathlib,resource,statistics,subprocess,time,tempfile,shutil
+from occurrence_oracle import oracle as occurrence_oracle
 from compare import CASES,ROOT,PIN,sha_file,id_sha,native
 def verify_mapping(lines,expected):
     count=0
@@ -42,16 +43,45 @@ def main():
     def checkpoint():
         (a.out/"report.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     checkpoint()
+    report["exact_regression"]={}
+    report["repeated_edits"]={}
+    for arm,b in builds.items():
+        r=json.loads(subprocess.check_output([str(a.candidate),"exact-regression",b["compact_path"]],text=True))
+        report["exact_regression"][arm]=r
+        if arm!="direct":
+            assert [(v["case"],v["total"],v["sha256"]) for v in r["cases"]]==[(v["case"],v["total"],v["sha256"]) for v in report["exact_regression"]["direct"]["cases"]]
+        # Never mutate the sealed benchmark image.
+        edit=a.scratch/"edit-copy.db";shutil.copyfile(b["compact_path"],edit)
+        try:report["repeated_edits"][arm]=json.loads(subprocess.check_output([str(a.candidate),"repeated-edits",str(edit)],text=True))
+        finally:
+            edit.unlink()
+            lock=pathlib.Path(str(edit)+"-lock")
+            if lock.exists():lock.unlink()
+        checkpoint()
     def evict(paths):
         for f in paths:
             with f.open("rb") as stream:os.posix_fadvise(stream.fileno(),0,0,os.POSIX_FADV_DONTNEED)
     db=a.native/(m["stem"]+".2cbh")
     cases={q["id"]:q for q in CASES}
     request_file=a.scratch/"request.json"
+    with tempfile.TemporaryDirectory(prefix="plybyte-occurrence-") as tmp:
+        pgn=pathlib.Path(tmp)/"oracle.pgn"
+        subprocess.run([str(a.baseline_cli),"pgn",str(db),str(pgn),"--threads","4"],check=True)
+        assert sha_file(pgn)==m["export_sha256"]["2cbh"]
+        occurrence=occurrence_oracle(pgn,m["games"],a.workers)
+    report["occurrence_oracle"]=[]
     for item in ref["cases"]:
         q=cases[item["id"]]
         expected,stats=native(a.baseline_cli,db,q,a.workers,"mapped")
         assert len(expected)==item["matches"] and id_sha(expected)==item["ids_sha256_u64le"]
+        want_occ=occurrence[q["id"]]
+        assert want_occ["ids"]==expected
+        for arm,b in builds.items():
+            request_file.write_text(json.dumps({"query":q,"limit":0,"exact_total":True,"profile":arm,"workers":a.workers,"occurrences":"all"}),encoding="utf-8")
+            r=json.loads(subprocess.check_output([str(a.candidate),"query",b["compact_path"],str(request_file)],text=True))
+            assert r["ids"]==expected and r["occurrence_ranges"]==want_occ["ranges"],(q["id"],arm,r["occurrence_ranges"],want_occ["ranges"])
+            report["occurrence_oracle"].append({"id":q["id"],"arm":arm,"ranges":r["occurrence_ranges"]})
+        checkpoint()
         for limit in (0,25):
             want=expected if limit==0 else expected[:limit]
             def run(arm,mode):

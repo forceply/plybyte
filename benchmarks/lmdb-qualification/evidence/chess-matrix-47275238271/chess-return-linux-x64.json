@@ -1,0 +1,50 @@
+{
+  "linux-x64-python": {
+    "sha256": "a8997385f88ff79352790cb68c1955460826af4de29dec3ae4587b95af3c59d3",
+    "verified": true
+  },
+  "linux-x64-node": {
+    "sha256": "a8997385f88ff79352790cb68c1955460826af4de29dec3ae4587b95af3c59d3",
+    "verified": true
+  },
+  "linux-arm64-python": {
+    "sha256": "b164b959f626735ab47b8f356098f49ae0420a41a6961e4be2011859cb7de2ab",
+    "verified": true
+  },
+  "linux-arm64-node": {
+    "sha256": "b164b959f626735ab47b8f356098f49ae0420a41a6961e4be2011859cb7de2ab",
+    "verified": true
+  },
+  "mac-arm64-python": {
+    "sha256": "ef11358bc14d60848b970e620264914bc9de22296d598a69693d29d4c6aa329a",
+    "verified": true
+  },
+  "mac-arm64-node": {
+    "sha256": "ef11358bc14d60848b970e620264914bc9de22296d598a69693d29d4c6aa329a",
+    "verified": true
+  },
+  "mac-x64-python": {
+    "sha256": "5b3df087bba1531fc75eafb0526d95c1f1b05487d67a6253d7af937be19f9e47",
+    "verified": true
+  },
+  "mac-x64-node": {
+    "sha256": "5b3df087bba1531fc75eafb0526d95c1f1b05487d67a6253d7af937be19f9e47",
+    "verified": true
+  },
+  "win-x64-python": {
+    "sha256": "a8997385f88ff79352790cb68c1955460826af4de29dec3ae4587b95af3c59d3",
+    "verified": true
+  },
+  "win-x64-node": {
+    "sha256": "a8997385f88ff79352790cb68c1955460826af4de29dec3ae4587b95af3c59d3",
+    "verified": true
+  },
+  "win-arm64-python": {
+    "sha256": "ef11358bc14d60848b970e620264914bc9de22296d598a69693d29d4c6aa329a",
+    "verified": true
+  },
+  "win-arm64-node": {
+    "sha256": "ef11358bc14d60848b970e620264914bc9de22296d598a69693d29d4c6aa329a",
+    "verified": true
+  }
+}
