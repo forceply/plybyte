@@ -29,8 +29,15 @@
 - [x] Standalone native checksum reproduction and isolated minimal correction validated on Linux.
 - [x] Six-platform wheel/npm header-level interoperability (47234225778).
 - [x] Implement experimental 32/48/64/128-bit singleton replay, frequency counters and filtered aggregation improvements.
-- [ ] Complete paired official-native frequency and filtered workload benchmarks, including 3.41M.
+- [x] Complete sealed-index official-native frequency and filtered workload screen through 3.41M (47238959932, seven passed jobs).
+- [ ] Complete broad selectivity and cold/warm mutable-native query comparisons.
 - [x] Bounded native split-record transaction API with content digest and scoped reader test on bundled LMDB.
 - [ ] Full chess package interoperability across platforms; symbol coexistence, final mutable index and multi-process resource qualification.
 
 - [x] Official 1.0.3 integrated 1M baseline, six comparisons with five paired repetitions each, no semantic mismatch (47229161520).
+
+- [x] Implement incremental atomic split-record/P3/secondary/dedup/aggregate mutation prototype; bundled native delta and old-reader tests passed (96d389a).
+- [ ] Finish official-native forced collision, pagination and 25k/100k/1M durable edit matrix (47243234844); select mutable representation from evidence.
+- [ ] Complete checksum-free representative C probe and actual incremental Rust schema installed-package producer/consumer/return matrix.
+- [x] Archive professional 100k filtered paired comparisons (47238960046); numeric 369x case is empty, mixed query 64 matches.
+- [x] Archive official 3,410,497-game sealed frequency run with verified identities and resource metrics.

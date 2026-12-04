@@ -1,4 +1,4 @@
-name: LMDB annotated checksum portability
+name: LMDB annotated checksum-free portability
 on:
   push:
     branches: [integration/p0-lmdb-qualification]

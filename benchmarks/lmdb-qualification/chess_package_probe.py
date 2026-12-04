@@ -1,14 +1,24 @@
 #!/usr/bin/env python3
 """Full chess-record interoperability, no published packages."""
-import json,os,pathlib,shutil,subprocess,sys,hashlib
+import json,os,pathlib,shutil,subprocess,sys,hashlib,traceback
 root=pathlib.Path(__file__).resolve().parent
 repo=root.parents[1];out=pathlib.Path(sys.argv[1]).resolve();out.mkdir()
 fixture=pathlib.Path(sys.argv[2]).resolve();work=out/"scratch";work.mkdir()
+os.environ["PYTHONUTF8"]="1"
+os.environ["PYTHONIOENCODING"]="utf-8"
+def diagnostic(exc_type,exc,tb):
+    (out/"failure.txt").write_text("".join(traceback.format_exception(exc_type,exc,tb)),encoding="utf-8")
+    sys.__excepthook__(exc_type,exc,tb)
+sys.excepthook=diagnostic
 def run(*args,cwd=None):
     a=list(map(str,args))
     if a[0]=="npm" and os.name=="nt":a[0]=shutil.which("npm.cmd") or a[0]
     print("RUN",*a,flush=True)
-    return subprocess.check_output(a,cwd=cwd,encoding="utf-8")
+    proc=subprocess.run(a,cwd=cwd,encoding="utf-8",errors="replace",stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+    with (out/"build.log").open("a",encoding="utf-8") as f:f.write("RUN "+repr(a)+"\n"+proc.stdout+"\n")
+    print(proc.stdout[-8000:],flush=True)
+    proc.check_returncode()
+    return proc.stdout
 def hash(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 run(sys.executable,root/"prepare_official_binding.py",work/"sys")
 tree=work/"tree";tree.mkdir()
@@ -42,15 +52,17 @@ for n in ("LICENSE","LICENSE-LMDB","NOTICE-LMDB"):shutil.copyfile(src/n,npm/n)
 run("npm","pack","--ignore-scripts",cwd=npm);tgz,=npm.glob("*.tgz")
 consumer=work/"node";consumer.mkdir();(consumer/"package.json").write_text('{"name":"consumer","version":"0.0.0","private":true}')
 run("npm","install","--ignore-scripts","--no-audit","--no-fund",tgz,cwd=consumer)
-scenario=json.loads((fixture/"binding-scenario.json").read_text())
+scenario=json.loads((fixture/"binding-scenario.json").read_text(encoding="utf-8"))
 # Send JSON using stdin/file, not command-line size-limited payloads.
 py_runner=work/"run.py";py_runner.write_text('import json,sys,plybyte_chess_probe as p\nassert p.native_version()=="1.0.3"\nprint(p.execute(sys.argv[1],open(sys.argv[2],encoding="utf-8").read()))\n')
 node_runner=consumer/"run.cjs";node_runner.write_text('const p=require("plybyte-chess-probe");if(p.nativeVersion()!=="1.0.3")throw Error("version");console.log(p.execute(process.argv[2],require("fs").readFileSync(process.argv[3],"utf8")))\n')
 req=work/"request.json";counts={}
 def execute(lang,db,request,fail=False):
+    print("EXEC",lang,db.name,request["op"],"expected_failure",fail,flush=True)
     req.write_text(json.dumps(request),encoding="utf-8")
     cmd=[py,py_runner,db,req] if lang=="python" else ["node",node_runner,db,req]
     proc=subprocess.run(list(map(str,cmd)),cwd=consumer,encoding="utf-8",capture_output=True,timeout=120)
+    with (out/"operations.log").open("a",encoding="utf-8") as f:f.write(f"{lang} {db.name} {request['op']} rc={proc.returncode} expected_failure={fail}\n"+proc.stderr[-4000:]+"\n")
     if fail:
         assert proc.returncode!=0,proc.stdout
         return None
@@ -63,6 +75,17 @@ for writer,reader in [("python","node"),("node","python")]:
     assert execute(reader,db,{"op":"read"})=={"snapshot":sid,"games":scenario["games"]}
     for case in scenario["queries"]:
         assert execute(reader,db,{"op":"query","query":case["query"]})==case["before"]
+    # Cross-language generation-bound cursor, including exact totals.
+    for case in scenario["queries"]:
+        after=None; rows=[]
+        while True:
+            page=execute(reader,db,{"op":"page","query":case["query"],"page":{"limit":23,"after":after,"exact_total":True},"read_only":True})
+            rows.extend(page["rows"]);assert page["exact_total"]==len(case["before"]["rows"])
+            after=page["next"]
+            if after is None:break
+        assert rows==case["before"]["rows"]
+    execute(reader,db,{"op":"apply","expected":sid,"changes":[{"replace":scenario["replace"]}],"cancelled":True},True)
+    assert execute(writer,db,{"op":"read"})=={"snapshot":sid,"games":scenario["games"]}
     # Force partial mutation failure; prior header and annotation must roll back.
     execute(reader,db,{"op":"apply","expected":sid,"changes":[{"replace":scenario["replace"]},{"delete":999999}]},True)
     assert execute(writer,db,{"op":"read"})=={"snapshot":sid,"games":scenario["games"]}
@@ -73,6 +96,18 @@ for writer,reader in [("python","node"),("node","python")]:
         assert execute(writer,db,{"op":"query","query":case["query"]})==case["after"]
     for lang in (reader,writer):
         assert execute(lang,db,{"op":"verify"})=={"snapshot":sid2,"games":len(scenario["after"]),"native_version":"1.0.3"}
-report={"native_version":"1.0.3","scenario_sha256":hash(fixture/"binding-scenario.json"),"games":len(scenario["games"]),"queries":len(scenario["queries"]),"operation_counts":counts,"rollback_verified":True,"stale_generation_rejected":True,"wheel_sha256":hash(wheel),"npm_sha256":hash(tgz),"qualification":"bounded same native transaction rebuild, not production incremental index; packages not published"}
+    # The compacted file uses the same authoritative schema, not an export codec.
+    sealed=work/(writer+"-sealed.pbtest")
+    assert execute(reader,db,{"op":"compact","destination":str(sealed)})["bytes"]==sealed.stat().st_size
+    before_hash=hash(sealed)
+    assert execute(writer,sealed,{"op":"read","read_only":True})=={"snapshot":sid2,"games":scenario["after"]}
+    execute(writer,sealed,{"op":"apply","expected":sid2,"changes":[{"replace":scenario["replace"]}],"read_only":True},True)
+    assert hash(sealed)==before_hash
+    shutil.copyfile(sealed,out/(writer+"-sealed.pbtest"))
+# Optionally verify images produced by other architectures using installed packages.
+# A second matrix can reuse the exact wheel and tarball rather than rebuild.
+shutil.copyfile(wheel,out/wheel.name)
+shutil.copyfile(tgz,out/tgz.name)
+report={"native_version":"1.0.3","scenario_sha256":hash(fixture/"binding-scenario.json"),"games":len(scenario["games"]),"queries":len(scenario["queries"]),"operation_counts":counts,"rollback_verified":True,"read_only_compact_verified":True,"pagination_verified":True,"pre_cancel_verified":True,"stale_generation_rejected":True,"wheel_sha256":hash(wheel),"npm_sha256":hash(tgz),"sealed_sha256":{lang:hash(out/(lang+"-sealed.pbtest")) for lang in ("python","node")},"qualification":"incremental native split records and P3 posting deltas; packages not published"}
 (out/"report.json").write_text(json.dumps(report,indent=2))
 shutil.rmtree(work)

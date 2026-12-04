@@ -273,7 +273,14 @@ fn main() -> R<()> {
         assert_eq!(g.header.id.0, count);
         plies += u64::from(g.header.mainline_plies);
         merge(&mut expected, root_contribution(&g, &q, &c)?, true);
-        if wanted.contains(&count) && g.line.moves.len() >= 2 {
+        if wanted.contains(&count)
+            && g.line.moves.len() >= 2
+            && g.start
+                .board()?
+                .legal_moves()
+                .into_iter()
+                .any(|m| m.word() != g.line.moves[0].word)
+        {
             sample.push(g.clone());
         }
         batch.push(g);

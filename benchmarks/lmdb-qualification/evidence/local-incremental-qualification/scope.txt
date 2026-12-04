@@ -1,0 +1,1 @@
+Local Linux tests, bundled heed 0.22.1 LMDB 0.9.70. No official-native performance claims. Native 2/2 tests (including read-only compact-copy and pre-cancel), forced collision 1/1 across 0/32/48/64/128-bit routes, mutable_bench and lmdb_fixture type-check pass.

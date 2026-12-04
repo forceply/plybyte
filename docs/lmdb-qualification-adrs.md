@@ -1,4 +1,4 @@
-# PlyByte native storage qualification — proposed ADRs (not approved)
+# PlyByte native storage qualification — ADRs (architecture provisionally approved; physical format not frozen)
 
 Date: 2026-12-04. Scope: public experimental branch, no format freeze, stable release, upstream submission or BlindBase migration. Evidence: `benchmarks/lmdb-qualification/evidence/` and the referenced CI runs.
 
@@ -82,3 +82,27 @@ CI 47229161520 passed rich and standard; standard artifact archived in `benchmar
 Official unified footprint is 19.3% above SQLite; 55,542,529 distinct positions, 54,296,771 singletons, 1,024,831,485 logical index KV bytes including 65,473,277 sidecar bytes. The physical before/after difference is 1,317,888,000 bytes, not a separately measured compacted index file. Maximum observed harness RSS 2,097,204 KiB, elapsed matrix 57m50.63s; these are whole-matrix measurements, not backend-specific cold I/O results. The 1M baseline gate now passes; final mutable index, 3.41M tier, cold I/O, competitor parity and optimized filtered timings remain open.
 
 The first frequency matrix 47236282860 failed; corrected codec/report revision b5cb6cb has a new run 47237078345. Do not report unmeasured frequency bands or fingerprint winners. Representative portability 47234376299 and correctness at earlier revisions remain failed; job log retrieval intermittently returns HTTP 502. Full-chess bindings and professional-filter workflow introduced in ee224db; pending evidence.
+
+## Owner decision and current implementation checkpoint — 2026-12-04
+
+Owner provisionally approved ADR-001's architectural direction: official LMDB 1.0.x, explicit portable 4 KiB pages, one schema, split binary records, shared exact-position/query architecture, ordinary atomic native transactions and writable/sealed profiles. This is not approval of a physical format, stable package publication, upstream submissions or migration.
+
+### Incremental mutable index
+Revision 96d389a introduced experimental P0LAB02 with six named tables; 88c4654 introduced selectivity-based posting-block seeks and the real-corpus durable mutation benchmark. A mutation updates only changed split values, secondary/dedup keys, affected position groups and four cached aggregate modes. Record integrity digests are incrementally maintained (domain-separated record SHA-256 XOR, not authentication). Singleton lookup always reconstructs the actual chess position. Rare inline postings (up to eight distinct game groups) promote/demote into stable 128-ID-range blocks. Metadata and annotation-only edits avoid unrelated moves/posting writes; rating edits update affected caches. Bundled native tests passed rollback, exact replay, annotation/metadata deltas, transitions and old-reader snapshot consistency. Pagination and forced collision cases plus official-native durable edit benchmarks are pending run 47243234844, not performance evidence. The controls index mainline only and have no incrementally cached aggregate; report these differences. Candidate fingerprint width and block boundaries remain experimental; no format freeze. Dictionary-backed headers, common compact mutable/sealed codec and full independent post-edit semantic audit remain open.
+
+### Sealed position index frequency and filtered performance
+Run 47238959932 completed all seven jobs on official LMDB 1.0.3, 4096-byte pages. Raw artifacts in evidence/frequency-47238959932. Corpus identities, occurrence totals and frequency counts verified. Decimals below are GB/MB, not GiB/MiB.
+
+| Corpus | Distinct positions | Singletons | Physical bytes (48-bit) | Logical bytes |
+|---|---:|---:|---:|---:|
+| 25000 | 1458017 | 1427586 | 30629888 | 25185678 |
+| 100000 | 5825667 | 5698267 | 148566016 | 103499209 |
+| 1000000 | 55542529 | 54296771 | 1337782272 | 1024831485 |
+| 3410497 | 185458647 | 181182923 | 4353421312 | 3516033904 |
+
+25k width screen physical bytes: 32=30650368; 48=30629888; 64=37040128; 128=46964736. 48 is provisional sealed-layout leader (32 is effectively same physical bytes; 128 uses a different hash algorithm; not an isolated width-only comparison). Need mutable-layout physical screen and cold positive/negative replay workload. At 3.41M: 230882742 occurrences, 97.6945% singleton positions, build 1002.656s including parsing/rehash, scratch peak 5970934794 bytes, process peak RSS 5125412 KiB, complete wall time 23:25.90; no claim of cold I/O isolation. Logical page slack/structural overhead 837387408 bytes. Exact frequency bands [181182923,3373997,686693,190174,22014,2846]. Sealed index only; input bodies retained via sampled games/JSONL offsets, not full unified game store.
+
+Scale median start page with total 63.193us; cached aggregate 2.1235us. Draw-filter aggregation (121171 games) 344.503 -> 216.839ms (1.589x); numeric three-filter opening (1358 games) 271.313 -> 142.897ms (1.899x), page+total 127.589ms. 1M draw-filter 35270 matches 64.91 -> 39.54ms; numeric opening 340 matches 42.13 -> 19.31ms. Professional rich result 47238960046 has six successful paired comparisons; numeric 369.2x is an EMPTY result, not representative nonempty performance; mixed player/date/rating query has 64 matches, 47.044 -> 24.087ms. New selectivity planner still requires mutable-native measurements. Do not infer complete database size or edit performance from the sealed screen.
+
+### Portability and bindings
+Previous representative run 47238960012 is failed, Linux checksum-off leg did build/read/compact/read-only verification successfully, followed by failed CRC32C leg. Required baseline now tests only checksum-off, CRC32C remains opt-in diagnostic. Full chess installed wheel/npm run 47238960048 failed Windows fixture CP1252 decode; explicit UTF-8 correction and per-stage diagnostics prepared. New package run uses 256 real annotated games and semantic cases, checks exact oracle queries, paging, rollback, stale generations, pre-cancelled mutation, native readonly and compact copy, then cross-platform read/edit/restore/compact/return using the actual installed wheel/tarball and exact data files. These are new CI gates, not passed results. No arbitrary untrusted image parsing, physical-device durability, or complete OS-level resource qualification claimed.

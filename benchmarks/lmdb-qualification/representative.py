@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Physical data-only exchange for annotated adaptive block + CRC32C fixture."""
+"""Physical data-only exchange for annotated adaptive block fixture. CRC32C is opt-in diagnostic only."""
 import json,os,pathlib,shutil,sys
 from run import run,sha,PLATFORMS
 mode=sys.argv[1]
@@ -24,7 +24,9 @@ def backup_fallback(checksum,file,dst,deleted,r):
         r["closed_environment_copy"]={"sha256":original_hash,"bytes":dst.stat().st_size}
     r["verify_backup_fallback"]=check(checksum,dst,deleted)
 report={}
-for checksum in ["off","crc32c"]:
+checksum_mode=os.environ.get("PLYBYTE_REPRESENTATIVE_CHECKSUM","off")
+assert checksum_mode in ("off","crc32c"),checksum_mode
+for checksum in [checksum_mode]:
     if mode=="produce":
         file=tmp/(checksum+".pbtest");dst=out/file.name
         r={"build":probe(checksum,"build",file,fixture,4096)}

@@ -1,0 +1,13 @@
+   Compiling arrayvec v0.7.8
+   Compiling gigachess v0.3.0
+   Compiling plybyte-core v0.1.0 (/home/debian/worktrees/plybyte-p0-integration/crates/plybyte-core)
+   Compiling plybyte-conformance v0.1.0 (/home/debian/worktrees/plybyte-p0-integration/crates/plybyte-conformance)
+   Compiling plybyte-index-lab v0.1.0 (/home/debian/worktrees/plybyte-p0-integration/crates/plybyte-index-lab)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.88s
+     Running unittests src/lib.rs (.p0-verify-target/debug/deps/plybyte_index_lab-9aa3ee78b6abbb5c)
+
+running 1 test
+test disk::mutable::tests::deliberately_colliding_singletons_survive_mutation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.15s
+

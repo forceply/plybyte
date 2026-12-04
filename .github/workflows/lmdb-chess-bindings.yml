@@ -2,7 +2,7 @@ name: LMDB complete chess language binding qualification
 on:
   push:
     branches: [integration/p0-lmdb-qualification]
-    paths: [".github/workflows/lmdb-chess-bindings.yml", "research/lmdb-chess-binding-lab/**", "benchmarks/lmdb-qualification/chess_package_probe.py", "research/transactional-storage/src/unified_api.rs"]
+    paths: [".github/workflows/lmdb-chess-bindings.yml", "research/lmdb-chess-binding-lab/**", "benchmarks/lmdb-qualification/chess_package_probe.py", "research/transactional-storage/src/unified_api.rs", "research/transactional-storage/src/bin/lmdb_fixture.rs", "benchmarks/lmdb-qualification/chess_cross_probe.py"]
 permissions:
   contents: read
 jobs:
@@ -17,7 +17,10 @@ jobs:
       - run: |
           cargo +1.97.1 test --locked --manifest-path research/transactional-storage/Cargo.toml --no-default-features --features lmdb,consolidation --lib unified_api
           cargo +1.97.1 build --release --locked --manifest-path research/transactional-storage/Cargo.toml --no-default-features --features consolidation --bin lmdb_fixture
-          research/transactional-storage/target/release/lmdb_fixture fixture synthetic
+          python3 scripts/verify-corpus.py smoke "$RUNNER_TEMP/corpus"
+          cargo +1.97.1 build --release --locked -p plybyte --features cbvault --example native_annotated_export
+          target/release/examples/native_annotated_export "$RUNNER_TEMP/corpus/native/realistic-25000.2cbh" "$RUNNER_TEMP/annotated.jsonl"
+          research/transactional-storage/target/release/lmdb_fixture fixture "$RUNNER_TEMP/annotated.jsonl" representative
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: chess-fixture
@@ -39,6 +42,8 @@ jobs:
     env:
       RUSTUP_TOOLCHAIN: 1.97.1
       CARGO_BUILD_JOBS: 2
+      PYTHONUTF8: 1
+      PYTHONIOENCODING: utf-8
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -56,3 +61,88 @@ jobs:
           path: |
             evidence/report.json
             evidence/Cargo.lock
+            evidence/build.log
+            evidence/operations.log
+            evidence/failure.txt
+            evidence/*-sealed.pbtest
+            evidence/*.whl
+            evidence/*.tgz
+
+  consume:
+    needs: [fixture, package]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: mac-arm64}
+          - {os: macos-15-intel, id: mac-x64}
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    env:
+      PYTHONUTF8: 1
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: chess-fixture
+          path: fixture
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: chess-package-*
+          path: artifacts
+      - run: python benchmarks/lmdb-qualification/chess_cross_probe.py consume ${{ matrix.id }} artifacts fixture evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: chess-consumer-${{ matrix.id }}
+          path: |
+            evidence/report.json
+            evidence/*.pbtest
+
+  return:
+    needs: [fixture, package, consume]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: mac-arm64}
+          - {os: macos-15-intel, id: mac-x64}
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    env:
+      PYTHONUTF8: 1
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: chess-fixture
+          path: fixture
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: chess-package-*
+          path: artifacts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: chess-consumer-*
+          path: artifacts
+      - run: python benchmarks/lmdb-qualification/chess_cross_probe.py return ${{ matrix.id }} artifacts fixture evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: chess-return-${{ matrix.id }}
+          path: |
+            evidence/report.json

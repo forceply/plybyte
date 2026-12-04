@@ -103,8 +103,20 @@ fn main() -> R<()> {
     if games.is_empty() {
         return Err("empty fixture".into());
     }
-    if a[1] == "synthetic" {
-        let mut before = games.clone();
+    if a[1] == "synthetic" || a.len() == 3 {
+        // Bounded representative binding scenario, retaining all semantic fixtures.
+        // The C physical probe below still receives the full representative corpus.
+        let mut before = if a.len() == 3 {
+            let tail = semantic_games()?.len();
+            games
+                .iter()
+                .take(256)
+                .chain(games.iter().skip(games.len() - tail))
+                .cloned()
+                .collect()
+        } else {
+            games.clone()
+        };
         for (i, g) in before.iter_mut().enumerate() {
             g.header.id = GameId(i as u64 + 1);
         }

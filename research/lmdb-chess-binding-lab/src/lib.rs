@@ -63,6 +63,8 @@ fn execute(path: &str, request: &str) -> R<String> {
         let source: [u8; 16] = serde_json::from_value(request["source"].clone())?;
         precreate(path)?;
         UnifiedLab::initialize_precreated_empty(path, scratch, source)?
+    } else if request["read_only"].as_bool().unwrap_or(false) {
+        UnifiedLab::open_readonly(path, scratch, 64 * 1024 * 1024)?
     } else {
         UnifiedLab::open(path, scratch, None)?
     };
@@ -97,6 +99,20 @@ fn execute(path: &str, request: &str) -> R<String> {
                     Ok(json!({"rows":rows,"opening":opening}))
                 })?)
             }
+            "page" => {
+                let q: Query = serde_json::from_value(request["query"].clone())?;
+                let page: PageRequest = serde_json::from_value(request["page"].clone())?;
+                Ok(db.read(|p, c| {
+                    Ok(serde_json::to_value(p.page(&q, &page, c)?)
+                        .map_err(|e| Error::Invalid(e.to_string()))?)
+                })?)
+            }
+            "compact" => {
+                let dst = request["destination"]
+                    .as_str()
+                    .ok_or("destination required")?;
+                Ok(json!({"bytes":db.compact_copy(Path::new(dst))?}))
+            }
             "apply" => {
                 let sid: SnapshotId = serde_json::from_value(request["expected"].clone())?;
                 let mut changes = Vec::new();
@@ -111,7 +127,11 @@ fn execute(path: &str, request: &str) -> R<String> {
                         return Err("unknown mutation".into());
                     }
                 }
-                let (snapshot, inserted) = db.apply(sid, changes, &Cancel::default())?;
+                let cancel = Cancel::default();
+                if request["cancelled"].as_bool().unwrap_or(false) {
+                    cancel.cancel();
+                }
+                let (snapshot, inserted) = db.apply(sid, changes, &cancel)?;
                 Ok(json!({"snapshot":snapshot,"inserted":inserted}))
             }
             _ => Err("unknown operation".into()),

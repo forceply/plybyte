@@ -5,7 +5,9 @@ use crate::{
     decode, decode_header, encode,
     runtime_guard::{Gate, Limits},
 };
-use heed::{types::Bytes, Database as Kv, Env, EnvFlags, EnvOpenOptions, RoTxn, RwTxn};
+use heed::{
+    types::Bytes, CompactionOption, Database as Kv, Env, EnvFlags, EnvOpenOptions, RoTxn, RwTxn,
+};
 use plybyte_core::*;
 use plybyte_index_lab::{
     disk::{mutable, DiskRead, RecordVisitor},
@@ -449,12 +451,13 @@ pub struct UnifiedLab {
     tables: Tables,
     gate: Gate,
     map_bytes: usize,
+    read_only: bool,
 }
 impl UnifiedLab {
     /// Trusted lab fixtures only. Checksummed files are explicitly rejected
     /// before native open. No arbitrary/untrusted database file parsing claim.
     pub fn open(path: &Path, scratch: &Path, create: Option<[u8; 16]>) -> Result<Self> {
-        Self::open_inner(path, scratch, create, false, MAP_BYTES)
+        Self::open_inner(path, scratch, create, false, MAP_BYTES, false)
     }
     /// The caller exclusively created an empty, correctly configured native
     /// environment, e.g. using official mdb_env_set_pagesize before open.
@@ -463,7 +466,7 @@ impl UnifiedLab {
         scratch: &Path,
         source: [u8; 16],
     ) -> Result<Self> {
-        Self::open_inner(path, scratch, Some(source), true, MAP_BYTES)
+        Self::open_inner(path, scratch, Some(source), true, MAP_BYTES, false)
     }
     pub fn open_with_map(
         path: &Path,
@@ -471,7 +474,12 @@ impl UnifiedLab {
         create: Option<[u8; 16]>,
         map_bytes: usize,
     ) -> Result<Self> {
-        Self::open_inner(path, scratch, create, false, map_bytes)
+        Self::open_inner(path, scratch, create, false, map_bytes, false)
+    }
+    /// Native read-only access to an existing, trusted qualification image.
+    /// A writable lock-file directory is still required.
+    pub fn open_readonly(path: &Path, scratch: &Path, map_bytes: usize) -> Result<Self> {
+        Self::open_inner(path, scratch, None, false, map_bytes, true)
     }
     fn open_inner(
         path: &Path,
@@ -479,7 +487,11 @@ impl UnifiedLab {
         create: Option<[u8; 16]>,
         precreated: bool,
         map_bytes: usize,
+        read_only: bool,
     ) -> Result<Self> {
+        if read_only && create.is_some() {
+            return Err(Error::ReadOnly);
+        }
         if create.is_some() && !precreated {
             std::fs::OpenOptions::new()
                 .create_new(true)
@@ -508,7 +520,14 @@ impl UnifiedLab {
                 .map_size(map_bytes)
                 .max_dbs(8)
                 .max_readers(32)
-                .flags(EnvFlags::NO_SUB_DIR)
+                .flags(
+                    EnvFlags::NO_SUB_DIR
+                        | if read_only {
+                            EnvFlags::READ_ONLY
+                        } else {
+                            EnvFlags::empty()
+                        },
+                )
                 .open(path)
         }
         .map_err(io)?;
@@ -543,6 +562,7 @@ impl UnifiedLab {
             tables,
             gate,
             map_bytes,
+            read_only,
         })
     }
     fn allocated(&self) -> u64 {
@@ -594,6 +614,10 @@ impl UnifiedLab {
         changes: Vec<Mutation>,
         cancel: &Cancel,
     ) -> Result<(SnapshotId, Vec<GameId>, MutationStats)> {
+        if self.read_only {
+            return Err(Error::ReadOnly);
+        }
+        cancel.check()?;
         if changes.is_empty() || changes.len() > MAX_BATCH {
             return Err(Error::Invalid("batch size".into()));
         }
@@ -717,6 +741,29 @@ impl UnifiedLab {
         drop(ticket);
         Ok((sid, inserted, stats))
     }
+    /// Copy a consistent native snapshot into an exclusively created file.
+    /// The caller must verify the output before publishing it. Never overwrite
+    /// an existing or potentially mapped image.
+    pub fn compact_copy(&self, destination: &Path) -> Result<u64> {
+        let mut file = std::fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(destination)
+            .map_err(io)?;
+        let result = self
+            .env
+            .copy_to_file(&mut file, CompactionOption::Enabled)
+            .map_err(io)
+            .and_then(|()| {
+                file.sync_all().map_err(io)?;
+                Ok(file.metadata().map_err(io)?.len())
+            });
+        drop(file);
+        if result.is_err() {
+            let _ = std::fs::remove_file(destination);
+        }
+        result
+    }
     pub fn physical_bytes(&self) -> u64 {
         self.allocated()
     }
@@ -824,6 +871,33 @@ mod tests {
             .is_err());
         games[0] = changed;
         games.remove(1);
+        let copy = root.join("compacted.pbtest");
+        assert!(db.compact_copy(&copy).unwrap() > 0);
+        assert!(db.compact_copy(&copy).is_err());
+        let sealed = UnifiedLab::open_readonly(&copy, &root, MAP_BYTES).unwrap();
+        sealed
+            .read(|p, c| {
+                assert_eq!(p.id(), sid2);
+                assert_eq!(p.games(c)?, games);
+                assert_eq!(p.verify(c)?, games.len());
+                Ok(())
+            })
+            .unwrap();
+        assert!(matches!(
+            sealed.apply(
+                sid2,
+                vec![Mutation::Delete(games[0].header.id)],
+                &Cancel::default()
+            ),
+            Err(Error::ReadOnly)
+        ));
+        sealed.close();
+        let cancel = Cancel::default();
+        cancel.cancel();
+        assert!(matches!(
+            db.apply(sid2, vec![Mutation::Delete(games[0].header.id)], &cancel),
+            Err(Error::Cancelled)
+        ));
         db.close();
         for _ in 0..3 {
             let db = UnifiedLab::open(&path, &root, None).unwrap();
