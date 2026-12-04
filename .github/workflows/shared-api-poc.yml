@@ -15,11 +15,12 @@ jobs:
     env:
       CARGO_BUILD_JOBS: 2
       CARGO_INCREMENTAL: 0
-      CARGO_TARGET_DIR: ${{ runner.temp }}/shared-api-target
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Configure runner-local build path
+        run: echo "CARGO_TARGET_DIR=$RUNNER_TEMP/shared-api-target" >> "$GITHUB_ENV"
       - name: Exact source and original native build
         run: |
           set -euo pipefail
