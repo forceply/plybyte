@@ -1,0 +1,134 @@
+name: P3 official native summary qualification
+on:
+  push:
+    branches: [research/p3-borrowed-moves]
+    paths:
+      - "crates/plybyte-index-lab/**"
+      - "research/transactional-storage/src/**"
+      - "benchmarks/cbvault-advanced/summary_qualification.py"
+      - ".github/workflows/p3-native-summary-qualification.yml"
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: 'Select a resource-gated tier'
+        type: choice
+        options: [smoke, rich, standard, scale]
+        default: smoke
+permissions:
+  contents: read
+concurrency:
+  group: p3-native-summary-${{ github.ref }}-${{ inputs.tier || 'push' }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('[{{"tier":"{0}","workers":4}}]', inputs.tier) || '[{"tier":"smoke","workers":1},{"tier":"smoke","workers":4},{"tier":"rich","workers":4}]') }}
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Resource gate
+        id: resource
+        run: |
+          mkdir -p evidence
+          avail=$(df -B1 --output=avail "$RUNNER_TEMP" | tail -1)
+          if [ "${{ matrix.tier }}" = scale ] && [ "$avail" -lt $((65*1024*1024*1024)) ]; then
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            printf '{"complete":false,"tier":"scale","resource_skip":"65 GiB initial disk headroom required","available_bytes":%s}\n' "$avail" > evidence/report.json
+          else
+            echo "eligible=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build public corpus importer and paired baseline
+        if: steps.resource.outputs.eligible == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          { git rev-parse HEAD; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          rustup toolchain install 1.97.1 --profile minimal
+          cargo +1.97.1 test --locked -p plybyte-index-lab --test advanced_prefix --all-features
+          cargo +1.97.1 build --release --locked -p plybyte --features cbvault --example native_advanced_export
+          cp target/release/examples/native_advanced_export "$RUNNER_TEMP/importer"
+          rm -rf target
+          if [ "${{ matrix.tier }}" = smoke ]; then
+            git init "$RUNNER_TEMP/cbvault"
+            git -C "$RUNNER_TEMP/cbvault" fetch --depth=1 https://github.com/itshak/cbvault.git 09326bbcd8232ac766ff0d5530d38267db956930
+            git -C "$RUNNER_TEMP/cbvault" checkout --detach FETCH_HEAD
+            test "$(git -C "$RUNNER_TEMP/cbvault" rev-parse HEAD^{tree})" = ca0b7d7e60680f13d68ad1a01a30d758b287f609
+            (cd "$RUNNER_TEMP/cbvault" && cargo +1.97.1 build --release --locked -p cbvault-cli)
+            cp "$RUNNER_TEMP/cbvault/target/release/cbvault" "$RUNNER_TEMP/cbvault-cli"
+            rm -rf "$RUNNER_TEMP/cbvault"
+          fi
+      - name: Official LMDB 1.0.3 native build and mutation gates
+        if: steps.resource.outputs.eligible == 'true'
+        run: |
+          set -euo pipefail
+          python3 benchmarks/lmdb-qualification/prepare_official_binding.py "$RUNNER_TEMP/official-sys"
+          mkdir "$RUNNER_TEMP/official-tree"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/official-tree"
+          python3 benchmarks/lmdb-qualification/prepare_integrated.py "$RUNNER_TEMP/official-tree" "$RUNNER_TEMP/official-sys"
+          manifest="$RUNNER_TEMP/official-tree/research/transactional-storage/Cargo.toml"
+          cargo +1.97.1 update --manifest-path "$manifest" --workspace
+          cargo +1.97.1 test --locked --manifest-path "$manifest" --no-default-features --features lmdb,consolidation --lib unified_api 2>&1 | tee evidence/native-tests.txt
+          cargo +1.97.1 build --release --locked --manifest-path "$manifest" --no-default-features --features lmdb,consolidation --bin advanced_native
+          cp "$RUNNER_TEMP/official-tree/research/transactional-storage/target/release/advanced_native" "$RUNNER_TEMP/advanced-native"
+          cp "$RUNNER_TEMP/official-tree/research/transactional-storage/Cargo.lock" evidence/official-Cargo.lock
+          test "$("$RUNNER_TEMP/advanced-native" native-version)" = 1.0.3
+          rm -rf "$RUNNER_TEMP/official-tree"
+      - name: Verified public tier and bounded native qualification
+        if: steps.resource.outputs.eligible == 'true'
+        run: |
+          set -euo pipefail
+          tier="${{ matrix.tier }}"
+          stem=$(python3 -c "import json;print(json.load(open('benchmarks/upstream/native-manifest.json'))['tiers']['$tier']['stem'])")
+          # Avoid expanding large inputs on a runner whose local disk cannot hold
+          # the canonical projection and one compacted native database.
+          if [ "$tier" = scale ] && [ "$(df -B1 --output=avail "$RUNNER_TEMP" | tail -1)" -lt $((65*1024*1024*1024)) ]; then
+            printf '{"complete":false,"tier":"scale","resource_skip":"65 GiB initial disk headroom required"}\n' > evidence/report.json
+            exit 0
+          fi
+          python3 scripts/verify-corpus.py "$tier" "$RUNNER_TEMP/native"
+          canonical="$RUNNER_TEMP/games.jsonl"
+          if [ "$tier" = smoke ]; then
+            "$RUNNER_TEMP/importer" "$RUNNER_TEMP/native/native/$stem.2cbh" "$canonical" "$RUNNER_TEMP/mapping.csv" > evidence/import.json
+          else
+            fifo="$RUNNER_TEMP/canonical.fifo"
+            canonical="$RUNNER_TEMP/games.jsonl.zst"
+            mkfifo "$fifo"
+            zstd -T2 -3 -c < "$fifo" > "$canonical" &
+            compressor=$!
+            trap 'kill "$compressor" 2>/dev/null || true' EXIT
+            "$RUNNER_TEMP/importer" "$RUNNER_TEMP/native/native/$stem.2cbh" "$fifo" "$RUNNER_TEMP/mapping.csv" > evidence/import.json
+            wait "$compressor"
+            trap - EXIT
+            rm "$fifo"
+          fi
+          extra=()
+          if [ "$tier" = smoke ]; then
+            python3 -m venv "$RUNNER_TEMP/oracle"
+            "$RUNNER_TEMP/oracle/bin/pip" install chess==1.11.2
+            py="$RUNNER_TEMP/oracle/bin/python"
+            extra=(--baseline-cli "$RUNNER_TEMP/cbvault-cli" --native "$RUNNER_TEMP/native/native")
+          else
+            py=python3
+            rm -rf "$RUNNER_TEMP/native"
+          fi
+          /usr/bin/time -v -o evidence/resources.txt "$py" benchmarks/cbvault-advanced/summary_qualification.py --tier "$tier" --workers "${{ matrix.workers }}" --candidate "$RUNNER_TEMP/advanced-native" --canonical "$canonical" --mapping "$RUNNER_TEMP/mapping.csv" --scratch "$RUNNER_TEMP/p3-native-summary" --out evidence/report.json "${extra[@]}"
+          python3 - <<'PY'
+          import json
+          d=json.load(open("evidence/report.json"))
+          assert d["complete"] or "resource_skip" in d
+          if not d["complete"]:print("Explicit resource skip:",d["resource_skip"])
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: p3-native-summary-${{ matrix.tier }}-${{ matrix.workers }}
+          path: evidence/
+          retention-days: 14

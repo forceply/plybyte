@@ -2,6 +2,10 @@
 //! Deliberately separate from exact occurrence enumeration and physical record representation.
 use super::*;
 mod compact;
+mod prefix;
+pub use prefix::{
+    MainlinePrefix, PrefixCatalog, PrefixFirst, PrefixResolution, PrefixVerdict, MAX_PREFIX_PLIES,
+};
 pub mod records;
 pub use compact::{EarlySummary, EARLY_LABELS};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,13 +84,14 @@ struct Orientation {
     alternatives: [u64; 14],
     forbidden: [u64; 14],
     has_or: bool,
+    active: Vec<usize>,
 }
 impl Orientation {
     // For exact evaluation lower=upper=actual. For candidate rejection, lower and
     // upper are conservative per-game always/ever masks, including joker unions.
     fn possible(&self, lower: &[u64; 14], upper: &[u64; 14]) -> bool {
         let mut or_match = !self.has_or;
-        for i in 0..14 {
+        for &i in &self.active {
             if upper[i] & self.required[i] != self.required[i] || lower[i] & self.forbidden[i] != 0
             {
                 return false;
@@ -144,12 +149,16 @@ impl CompiledFragment {
             if h && !q.horizontal || v && !q.vertical {
                 continue;
             }
-            let o = Orientation {
+            let mut o = Orientation {
                 required: masks(&q.look_for, h, v),
                 alternatives: masks(&q.either, h, v),
                 forbidden: masks(&q.exclude, h, v),
                 has_or: !q.either.0.is_empty(),
+                active: vec![],
             };
+            o.active = (0..14)
+                .filter(|&i| o.required[i] | o.forbidden[i] | o.alternatives[i] != 0)
+                .collect();
             if !orientations.contains(&o) {
                 orientations.push(o);
             }
@@ -163,14 +172,89 @@ impl CompiledFragment {
         self.query.scope
     }
     pub fn holds(&self, b: &Board) -> bool {
-        let mut p = [0; 12];
-        for (c, color) in COLORS.into_iter().enumerate() {
-            for (r, role) in ROLES.into_iter().enumerate() {
-                p[c * 6 + r] = b.piece_bb(color, role);
+        self.orientations.iter().any(|o| {
+            let mut or_match = !o.has_or;
+            for &i in &o.active {
+                let have = if i < 12 {
+                    b.piece_bb(COLORS[i / 6], ROLES[i % 6])
+                } else {
+                    b.occ_color(COLORS[i - 12])
+                };
+                if have & o.required[i] != o.required[i] || have & o.forbidden[i] != 0 {
+                    return false;
+                }
+                or_match |= have & o.alternatives[i] != 0;
+            }
+            or_match
+        })
+    }
+    /// Mainline-only visitor on an exact-sized borrowed moves2 byte stream.
+    /// The next word is read before emitting an endpoint, including at the
+    /// inclusive window boundary. No Node or annotation allocation.
+    pub fn visit_mainline_bytes(
+        &self,
+        source: (GameId, &Start, &[u8]),
+        occurrences: Occurrences,
+        c: &Cancel,
+        work: &mut Work,
+        mut emit: impl FnMut(Hit) -> Result<()>,
+    ) -> Result<u64> {
+        let (id, start, words) = source;
+        if self.query.scope != Scope::Mainline
+            || !words.len().is_multiple_of(2)
+            || words.len() / 2 > u32::MAX as usize
+        {
+            return Err(invalid("mainline bytes/scope"));
+        }
+        c.check()?;
+        let mut board = start.board()?;
+        let mut number = match self.query.numbering {
+            MoveNumbering::Fen => u32::from(board.fullmove_number()),
+            MoveNumbering::Relative => 1,
+        };
+        let mut run = self.evaluate(&board, number, 0, work);
+        let mut count = 0;
+        for (ply, word) in words.chunks_exact(2).enumerate() {
+            c.check()?;
+            let word = u16::from_le_bytes([word[0], word[1]]);
+            if run >= self.query.length {
+                emit(Hit {
+                    game: id,
+                    variation: vec![],
+                    ply: ply as u32,
+                    next: Some(word),
+                })?;
+                count += 1;
+                if occurrences == Occurrences::FirstPerGame {
+                    return Ok(count);
+                }
+            }
+            if number > u32::from(self.query.last) {
+                return Ok(count);
+            }
+            let black = board.turn() == Color::Black;
+            // The fast checked GigaChess path skips hash and checker caches.
+            // Neither is observed by this pure piece-square visitor.
+            board
+                .play_fast(Move::from_word(word))
+                .map_err(|_| Error::Corrupt("illegal moves2".into()))?;
+            work.moves_replayed += 1;
+            run = self.evaluate(&board, number, run, work);
+            if black {
+                number += 1;
             }
         }
-        let a = lanes(p);
-        self.orientations.iter().any(|o| o.possible(&a, &a))
+        if run >= self.query.length {
+            emit(Hit {
+                game: id,
+                variation: vec![],
+                ply: (words.len() / 2) as u32,
+                next: None,
+            })?;
+            count += 1;
+        }
+        c.check()?;
+        Ok(count)
     }
     pub(super) fn possible(&self, ever: [u64; 12], always: [u64; 12]) -> bool {
         let upper = lanes(ever);

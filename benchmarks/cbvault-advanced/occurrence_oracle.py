@@ -1,6 +1,6 @@
 """Independent ordered occurrence oracle. CBVault compares memberships; it has no occurrence-ID API.
 Path pairs represent a replacing variation's local parent ply and sibling ordinal.
-Digest bytes: game u64, path length u32, path words u32, ply u32, next+1 u32 (0=None), all LE.
+Digest bytes: game u64, hit count u64, then ply u32, path length u64, path words u32, next+1 u32 (0=None), all LE.
 """
 import chess
 import chess.pgn
@@ -46,10 +46,12 @@ def hits(game,q,c):
         for args in branches:yield from line(*args)
     yield from line(game,b,start,count(b,start,0),(),0)
 
-def digest_hit(h,game,path,ply,next_word):
-    h.update(struct.pack("<QI",game,len(path)))
-    for v in path:h.update(struct.pack("<I",v))
-    h.update(struct.pack("<II",ply,0 if next_word is None else next_word+1))
+def digest_hits(h,game,hits):
+    h.update(struct.pack("<QQ",game,len(hits)))
+    for path,ply,next_word in hits:
+        h.update(struct.pack("<IQ",ply,len(path)))
+        for v in path:h.update(struct.pack("<I",v))
+        h.update(struct.pack("<I",0 if next_word is None else next_word+1))
 
 def oracle(pgn,n,workers):
     width=(n+workers-1)//workers
@@ -65,10 +67,10 @@ def oracle(pgn,n,workers):
             if game.errors or not game.board().is_valid():raise ValueError("invalid game")
             k=(i-1)//width
             for j,(q,c) in enumerate(zip(CASES,compiled)):
-                found=False
-                for path,ply,word in hits(game,q,c):
-                    digest_hit(digests[j][k],i,path,ply,word)
-                    counts[j][k]+=1;found=True
-                if found:ids[j].append(i)
+                found=list(hits(game,q,c))
+                if found:
+                    digest_hits(digests[j][k],i,found)
+                    counts[j][k]+=len(found)
+                    ids[j].append(i)
     if i!=n:raise ValueError("wrong oracle count")
     return {q["id"]:{"ids":ids[j],"ranges":[{"lo":lo,"hi":hi,"hits":counts[j][k],"sha256":digests[j][k].hexdigest()} for k,(lo,hi) in enumerate(ranges)]} for j,q in enumerate(CASES)}

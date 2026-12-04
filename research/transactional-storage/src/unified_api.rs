@@ -13,10 +13,13 @@ use plybyte_core::records::{
 };
 use plybyte_core::*;
 use plybyte_index_lab::{
-    advanced::{records::CompiledMetadata, CompiledFragment, EarlySummary, FragmentSummary, Work},
+    advanced::{
+        records::CompiledMetadata, CompiledFragment, EarlySummary, FragmentSummary, MainlinePrefix,
+        PrefixFirst, Work,
+    },
     disk::{mutable, DiskRead, RecordVisitor},
     disk_readers::Lmdb,
-    Source,
+    Pattern, Source,
 };
 use sha2::{Digest, Sha256};
 use std::{
@@ -40,6 +43,11 @@ pub enum SummaryMode {
     Sparse = 3,
     Ever = 4,
     Early = 5,
+    SparseEarly16 = 6,
+    SparseEarly32 = 7,
+    SparseEarly64 = 8,
+    SparseEarlyFull = 9,
+    SparseEarlyTerminal = 10,
 }
 impl SummaryMode {
     pub fn profile(s: &str) -> Result<Self> {
@@ -50,13 +58,67 @@ impl SummaryMode {
             "sparse" => Ok(Self::Sparse),
             "ever" => Ok(Self::Ever),
             "early" => Ok(Self::Early),
+            "sparse-early16" => Ok(Self::SparseEarly16),
+            "sparse-early32" => Ok(Self::SparseEarly32),
+            "sparse-early64" => Ok(Self::SparseEarly64),
+            "sparse-early-full" => Ok(Self::SparseEarlyFull),
+            "sparse-early32-terminal" => Ok(Self::SparseEarlyTerminal),
             _ => Err(Error::Unsupported("summary profile")),
         }
+    }
+    fn early_cap(self) -> Option<usize> {
+        match self {
+            Self::SparseEarly16 => Some(16),
+            Self::SparseEarly32 | Self::SparseEarlyTerminal => Some(32),
+            Self::SparseEarly64 => Some(64),
+            Self::SparseEarlyFull => Some(98),
+            _ => None,
+        }
+    }
+    fn payload(self, b: &[u8]) -> Result<&[u8]> {
+        if self == Self::SparseEarlyTerminal {
+            let (&last, base) = b
+                .split_last()
+                .ok_or_else(|| bad("terminal summary missing"))?;
+            if last > 3 {
+                return Err(bad("terminal summary code"));
+            }
+            Ok(base)
+        } else {
+            Ok(b)
+        }
+    }
+    fn terminal(self, b: &[u8]) -> Result<Option<plybyte_index_lab::advanced::records::Ending>> {
+        use plybyte_index_lab::advanced::records::Ending;
+        if self != Self::SparseEarlyTerminal {
+            return Ok(None);
+        }
+        Ok(Some(match b.last() {
+            Some(0) => Ending::Other,
+            Some(1) => Ending::Check,
+            Some(2) => Ending::Mate,
+            Some(3) => Ending::Stalemate,
+            _ => return Err(bad("terminal summary code")),
+        }))
     }
     fn enabled(self) -> bool {
         self != Self::Off
     }
     fn encode_game(self, g: &Game, c: &Cancel) -> Result<Vec<u8>> {
+        if let Some(cap) = self.early_cap() {
+            let (f, e) = EarlySummary::build(g, c)?;
+            let mut b = e.encode_sparse_early(&f, cap)?;
+            if self == Self::SparseEarlyTerminal {
+                use plybyte_index_lab::advanced::records::{classify_ending, Ending};
+                b.push(match classify_ending(g, c)? {
+                    Ending::Other => 0,
+                    Ending::Check => 1,
+                    Ending::Mate => 2,
+                    Ending::Stalemate => 3,
+                });
+            }
+            return Ok(b);
+        }
         if self == Self::Early {
             let (f, e) = EarlySummary::build(g, c)?;
             let mut b = f.encode_compact();
@@ -72,7 +134,31 @@ impl SummaryMode {
             _ => return Err(bad("summary mode disabled")),
         })
     }
+    fn may_match_pattern(self, b: &[u8], q: &Pattern) -> Result<bool> {
+        let b = self.payload(b)?;
+        if let Some(cap) = self.early_cap() {
+            return EarlySummary::sparse_early_base(b, cap)?.may_match_pattern(q);
+        }
+        match self {
+            Self::Full => FragmentSummary::decode(b)?.may_match_pattern(q),
+            Self::Compact => FragmentSummary::decode_compact(b)?.may_match_pattern(q),
+            Self::Sparse => FragmentSummary::decode_sparse(b)?.may_match_pattern(q),
+            Self::Early => {
+                let n = b
+                    .len()
+                    .checked_sub(EarlySummary::BYTES)
+                    .ok_or_else(|| bad("early summary length"))?;
+                FragmentSummary::decode_compact(&b[..n])?.may_match_pattern(q)
+            }
+            Self::Ever if b.len() == 96 => Ok(true),
+            _ => Err(bad("pattern summary mode")),
+        }
+    }
     fn may_match(self, b: &[u8], q: &CompiledFragment) -> Result<bool> {
+        let b = self.payload(b)?;
+        if let Some(cap) = self.early_cap() {
+            return EarlySummary::sparse_early_may_match(b, cap, q);
+        }
         Ok(match self {
             Self::Full => FragmentSummary::decode(b)?.may_match(q),
             Self::Compact => FragmentSummary::decode_compact(b)?.may_match(q),
@@ -87,7 +173,7 @@ impl SummaryMode {
                 let e = EarlySummary::decode(&b[n..])?;
                 f.may_match(q) && e.may_match(q).unwrap_or(true)
             }
-            Self::Off => return Err(bad("summary mode disabled")),
+            _ => return Err(bad("summary mode disabled")),
         })
     }
 }
@@ -235,6 +321,50 @@ impl Tables {
     // Mainline fragment/ending replay never needs the sparse annotation
     // payload. Variations currently share the annotation representation and
     // therefore still use full decode. Both execution plans share this path.
+    fn borrowed_moves<'a>(self, t: &'a RoTxn, id: GameId, plies: u32) -> Result<(Start, &'a [u8])> {
+        use bincode::Options;
+        let b = self
+            .moves
+            .get(t, &key(id))
+            .map_err(io)?
+            .ok_or_else(|| bad("missing moves"))?;
+        if b.len() > MAX_PAYLOAD {
+            return Err(bad("moves limit"));
+        }
+        let (start, offset) = if b.starts_with(&[0, 0, 0, 0]) {
+            (Start::Standard, 4)
+        } else {
+            let mut cursor = std::io::Cursor::new(b);
+            let start: Start = bincode::DefaultOptions::new()
+                .with_fixint_encoding()
+                .with_limit(MAX_PAYLOAD as u64)
+                .deserialize_from(&mut cursor)
+                .map_err(bad)?;
+            (start, usize::try_from(cursor.position()).map_err(bad)?)
+        };
+        let count_bytes = b
+            .get(offset..offset + 8)
+            .ok_or_else(|| bad("moves length"))?;
+        let count =
+            usize::try_from(u64::from_le_bytes(count_bytes.try_into().unwrap())).map_err(bad)?;
+        let words = &b[offset + 8..];
+        if count != plies as usize || count.checked_mul(2) != Some(words.len()) {
+            return Err(bad("mainline ply count"));
+        }
+        Ok((start, words))
+    }
+    fn fragment_prefix(self, t: &RoTxn, h: &Header, plies: usize) -> Result<MainlinePrefix> {
+        if plies > plybyte_index_lab::advanced::MAX_PREFIX_PLIES {
+            return Err(Error::Invalid("prefix depth".into()));
+        }
+        let (start, words) = self.borrowed_moves(t, h.id, h.mainline_plies)?;
+        let prefix = words
+            .chunks_exact(2)
+            .take(plies)
+            .map(|v| u16::from_le_bytes([v[0], v[1]]))
+            .collect();
+        MainlinePrefix::new(&start, prefix, words.len() / 2 <= plies)
+    }
     fn mainline(self, t: &RoTxn, h: Header) -> Result<Game> {
         use bincode::Options;
         let b = self
@@ -393,10 +523,41 @@ impl MutationStats {
 pub struct FragmentDiagnostics {
     pub candidates: u64,
     pub headers: u64,
+    pub header_projections: u64,
     pub summaries: u64,
+    pub header_ns: u64,
+    pub summary_get_ns: u64,
+    pub summary_filter_ns: u64,
+    pub body_ns: u64,
+    pub replay_ns: u64,
+    pub result_ns: u64,
+    pub prefix_ns: u64,
+    pub prefix_matches: u64,
+    pub prefix_rejections: u64,
     pub bodies: u64,
     pub matches: u64,
     pub work: Work,
+}
+impl FragmentDiagnostics {
+    pub fn merge(&mut self, x: Self) {
+        self.candidates += x.candidates;
+        self.headers += x.headers;
+        self.header_projections += x.header_projections;
+        self.summaries += x.summaries;
+        self.bodies += x.bodies;
+        self.matches += x.matches;
+        self.header_ns += x.header_ns;
+        self.summary_get_ns += x.summary_get_ns;
+        self.summary_filter_ns += x.summary_filter_ns;
+        self.body_ns += x.body_ns;
+        self.replay_ns += x.replay_ns;
+        self.result_ns += x.result_ns;
+        self.prefix_ns += x.prefix_ns;
+        self.prefix_matches += x.prefix_matches;
+        self.prefix_rejections += x.prefix_rejections;
+        self.work.positions_tested += x.work.positions_tested;
+        self.work.moves_replayed += x.work.moves_replayed;
+    }
 }
 pub struct Pinned<'a> {
     tables: Tables,
@@ -598,6 +759,34 @@ impl Pinned<'_> {
         prune: bool,
         range: Option<(GameId, GameId)>,
         c: &Cancel,
+        visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+    ) -> Result<FragmentDiagnostics> {
+        self.fragment_visit_range_profiled(
+            fragment,
+            filter,
+            metadata,
+            occurrences,
+            prune,
+            range,
+            c,
+            false,
+            None,
+            visit,
+        )
+    }
+    /// Diagnostic stage timers deliberately opt-in; do not compare profiled
+    /// wall time to uninstrumented production latency.
+    pub fn fragment_visit_range_profiled(
+        &self,
+        fragment: &CompiledFragment,
+        filter: &Filter,
+        metadata: &CompiledMetadata,
+        occurrences: Occurrences,
+        prune: bool,
+        range: Option<(GameId, GameId)>,
+        c: &Cancel,
+        profile: bool,
+        prefix_plies: Option<usize>,
         mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
     ) -> Result<FragmentDiagnostics> {
         if range.is_some_and(|(a, b)| a > b) {
@@ -613,6 +802,10 @@ impl Pinned<'_> {
         // a per-game lookup in that case. For the scoped path, facts must
         // be checked against the exact typed predicate, not guessed.
         let scope = metadata.scope();
+        if !has_facts && !scope.accepts(RecordKind::Game) {
+            c.check()?;
+            return Ok(FragmentDiagnostics::default());
+        }
         let q = Query {
             filter: filter.clone(),
             position: None,
@@ -620,10 +813,109 @@ impl Pinned<'_> {
         };
         let allowed = self.candidates(&q, c)?;
         let mut d = FragmentDiagnostics::default();
-        let mut run = |id| -> Result<()> {
+        let borrowed = |id,
+                        plies,
+                        d: &mut FragmentDiagnostics,
+                        visit: &mut dyn FnMut(GameId, Vec<Hit>) -> Result<()>|
+         -> Result<()> {
+            let t = profile.then(Instant::now);
+            let (start, words) = self.tables.borrowed_moves(self.tx, id, plies)?;
+            d.bodies += 1;
+            if let Some(t) = t {
+                d.body_ns += t.elapsed().as_nanos() as u64;
+            }
+            let t = profile.then(Instant::now);
+            let mut hits = vec![];
+            fragment.visit_mainline_bytes(
+                (id, &start, words),
+                occurrences,
+                c,
+                &mut d.work,
+                |h| {
+                    hits.push(h);
+                    Ok(())
+                },
+            )?;
+            if let Some(t) = t {
+                d.replay_ns += t.elapsed().as_nanos() as u64;
+            }
+            if !hits.is_empty() {
+                let t = profile.then(Instant::now);
+                d.matches += 1;
+                visit(id, hits)?;
+                if let Some(t) = t {
+                    d.result_ns += t.elapsed().as_nanos() as u64;
+                }
+            }
+            Ok(())
+        };
+        let mut run = |id,
+                       header: Option<&[u8]>,
+                       summary: Option<&[u8]>,
+                       cursor_ns: u64|
+         -> Result<()> {
             c.check()?;
             d.candidates += 1;
-            let h = self.header(id)?;
+            let mut ending_proved = false;
+            if let Some(bytes) = summary {
+                d.summaries += 1;
+                d.summary_get_ns += cursor_ns;
+                let t = profile.then(Instant::now);
+                if metadata.needs_ending() {
+                    if let Some(e) = self.summaries.terminal(bytes)? {
+                        if !metadata.accepts_ending(e) {
+                            if let Some(t) = t {
+                                d.summary_filter_ns += t.elapsed().as_nanos() as u64;
+                            }
+                            return Ok(());
+                        }
+                        ending_proved = true;
+                    }
+                }
+
+                let possible = self.summaries.may_match(bytes, fragment)?;
+                if let Some(t) = t {
+                    d.summary_filter_ns += t.elapsed().as_nanos() as u64;
+                }
+                if !possible {
+                    return Ok(());
+                }
+            }
+            // For game-only, scope-only requests the header cursor already
+            // proves record identity. Read the fixed ID and ply count only;
+            // no entity strings or metadata are constructed. Other filters
+            // retain the complete typed header decoder.
+            if !has_facts
+                && matches!(filter, Filter::All)
+                && !metadata.needs_header_facts()
+                && (!prune || summary.is_some())
+                && prefix_plies.is_none()
+                && fragment.scope() == Scope::Mainline
+                && (!metadata.needs_ending() || ending_proved)
+            {
+                if let Some(bytes) = header {
+                    let t = profile.then(Instant::now);
+                    let (header_id, plies) = crate::header_identity(bytes).map_err(bad)?;
+                    if header_id != id {
+                        return Err(bad("header identity"));
+                    }
+                    d.header_projections += 1;
+                    if let Some(t) = t {
+                        d.header_ns += t.elapsed().as_nanos() as u64;
+                    }
+                    return borrowed(id, plies, &mut d, &mut visit);
+                }
+            }
+            let t = profile.then(Instant::now);
+            let h = if let Some(bytes) = header {
+                let h = decode_header(bytes).map_err(bad)?;
+                if h.id != id {
+                    return Err(bad("header ID"));
+                }
+                h
+            } else {
+                self.header(id)?
+            };
             d.headers += 1;
             if !plybyte_conformance::filter(&h, filter) {
                 return Ok(());
@@ -638,10 +930,10 @@ impl Pinned<'_> {
                 return Ok(());
             }
             if let Some(a) = explicit {
-                if !metadata.header_matches(&a.facts(h.clone())) {
+                if metadata.needs_header_facts() && !metadata.header_matches(&a.facts(h.clone())) {
                     return Ok(());
                 }
-            } else {
+            } else if metadata.needs_header_facts() {
                 // Authored native metadata fields not supplied are unknown.
                 // Header facts remain available, without loading the body.
                 let facts = RecordFacts {
@@ -663,7 +955,11 @@ impl Pinned<'_> {
                     return Ok(());
                 }
             }
-            if prune {
+            if let Some(t) = t {
+                d.header_ns += t.elapsed().as_nanos() as u64;
+            }
+            if prune && summary.is_none() {
+                let t = profile.then(Instant::now);
                 let bytes = self
                     .tables
                     .summary
@@ -671,60 +967,278 @@ impl Pinned<'_> {
                     .map_err(io)?
                     .ok_or_else(|| bad("missing fragment summary"))?;
                 d.summaries += 1;
-                if !self.summaries.may_match(bytes, fragment)? {
+                if let Some(t) = t {
+                    d.summary_get_ns += t.elapsed().as_nanos() as u64;
+                }
+                let t = profile.then(Instant::now);
+                if metadata.needs_ending() {
+                    if let Some(e) = self.summaries.terminal(bytes)? {
+                        if !metadata.accepts_ending(e) {
+                            return Ok(());
+                        }
+                        ending_proved = true;
+                    }
+                }
+                let possible = self.summaries.may_match(bytes, fragment)?;
+                if let Some(t) = t {
+                    d.summary_filter_ns += t.elapsed().as_nanos() as u64;
+                }
+                if !possible {
                     return Ok(());
                 }
             }
+            if let Some(plies) = prefix_plies {
+                if occurrences == Occurrences::FirstPerGame
+                    && (!metadata.needs_ending() || ending_proved)
+                {
+                    let t = profile.then(Instant::now);
+                    let proof = self.tables.fragment_prefix(self.tx, &h, plies)?.first_hit(
+                        id,
+                        fragment,
+                        c,
+                        &mut d.work,
+                    )?;
+                    if let Some(t) = t {
+                        d.prefix_ns += t.elapsed().as_nanos() as u64;
+                    }
+                    match proof {
+                        PrefixFirst::Hit(hit) => {
+                            d.prefix_matches += 1;
+                            d.matches += 1;
+                            let t = profile.then(Instant::now);
+                            visit(id, vec![hit])?;
+                            if let Some(t) = t {
+                                d.result_ns += t.elapsed().as_nanos() as u64;
+                            }
+                            return Ok(());
+                        }
+                        PrefixFirst::NoMatch => {
+                            d.prefix_rejections += 1;
+                            return Ok(());
+                        }
+                        PrefixFirst::Unresolved => {}
+                    }
+                }
+            }
+            // The canonical moves2 stream can be replayed directly.
+            // Endings require current checker state; keep their original
+            // checked route until the separate terminal projection is selected.
+            if fragment.scope() == Scope::Mainline && (!metadata.needs_ending() || ending_proved) {
+                return borrowed(id, h.mainline_plies, &mut d, &mut visit);
+            }
+            let t = profile.then(Instant::now);
             let g = if fragment.scope() == Scope::Mainline {
                 self.tables.mainline(self.tx, h)?
             } else {
                 self.game(id, c)?
             };
             d.bodies += 1;
+            if let Some(t) = t {
+                d.body_ns += t.elapsed().as_nanos() as u64;
+            }
+            let t = profile.then(Instant::now);
             let mut hits = Vec::new();
             fragment.visit_hits(&g, occurrences, c, &mut d.work, |h| {
                 hits.push(h);
                 Ok(())
             })?;
-            if !hits.is_empty() && metadata.ending_matches(&g, c)? {
+            let matched = !hits.is_empty() && (ending_proved || metadata.ending_matches(&g, c)?);
+            if let Some(t) = t {
+                d.replay_ns += t.elapsed().as_nanos() as u64;
+            }
+            if matched {
+                let t = profile.then(Instant::now);
                 d.matches += 1;
                 visit(id, hits)?;
+                if let Some(t) = t {
+                    d.result_ns += t.elapsed().as_nanos() as u64;
+                }
             }
             Ok(())
         };
         if let Some(ids) = allowed {
             if let Some((lo, hi)) = range {
                 for &id in ids.range(lo..=hi) {
-                    run(id)?;
+                    run(id, None, None, 0)?;
                 }
             } else {
                 for id in ids {
-                    run(id)?;
+                    run(id, None, None, 0)?;
                 }
             }
-        } else if let Some((lo, hi)) = range {
-            use std::ops::Bound;
-            let lo = key(lo);
-            let hi = key(hi);
-            for row in self
-                .tables
-                .header
-                .range(
-                    self.tx,
-                    &(
-                        Bound::Included(lo.as_slice()),
-                        Bound::Included(hi.as_slice()),
-                    ),
-                )
-                .map_err(io)?
-            {
-                let (k, _) = row.map_err(io)?;
-                run(GameId(u64::from_be_bytes(k.try_into().map_err(bad)?)))?;
-            }
         } else {
-            for row in self.tables.header.iter(self.tx).map_err(io)? {
-                let (k, _) = row.map_err(io)?;
-                run(GameId(u64::from_be_bytes(k.try_into().map_err(bad)?)))?;
+            // Merge the header and summary cursors in the same read transaction.
+            // Validate one-to-one ID coverage instead of assuming that counts
+            // alone prove coverage. No header decode for rejected candidates.
+            macro_rules! scan {
+                ($headers:expr,$summaries:expr) => {{
+                    let headers = $headers;
+                    if prune {
+                        let mut summaries = $summaries;
+                        for row in headers {
+                            c.check()?;
+                            let (k, h) = row.map_err(io)?;
+                            let t = profile.then(Instant::now);
+                            let (sk, v) = summaries
+                                .next()
+                                .transpose()
+                                .map_err(io)?
+                                .ok_or_else(|| bad("missing summary cursor row"))?;
+                            let elapsed = t.map_or(0, |t| t.elapsed().as_nanos() as u64);
+                            if k != sk {
+                                return Err(bad("summary cursor ID coverage"));
+                            }
+                            run(
+                                GameId(u64::from_be_bytes(k.try_into().map_err(bad)?)),
+                                Some(h),
+                                Some(v),
+                                elapsed,
+                            )?;
+                        }
+                        if summaries.next().transpose().map_err(io)?.is_some() {
+                            return Err(bad("orphan summary cursor row"));
+                        }
+                    } else {
+                        for row in headers {
+                            let (k, h) = row.map_err(io)?;
+                            run(
+                                GameId(u64::from_be_bytes(k.try_into().map_err(bad)?)),
+                                Some(h),
+                                None,
+                                0,
+                            )?;
+                        }
+                    }
+                }};
+            }
+            if let Some((lo, hi)) = range {
+                use std::ops::Bound;
+                let lo = key(lo);
+                let hi = key(hi);
+                let bounds = (
+                    Bound::Included(lo.as_slice()),
+                    Bound::Included(hi.as_slice()),
+                );
+                scan!(
+                    self.tables.header.range(self.tx, &bounds).map_err(io)?,
+                    self.tables.summary.range(self.tx, &bounds).map_err(io)?
+                );
+            } else {
+                scan!(
+                    self.tables.header.iter(self.tx).map_err(io)?,
+                    self.tables.summary.iter(self.tx).map_err(io)?
+                );
+            }
+        }
+        c.check()?;
+        Ok(d)
+    }
+    /// Native material/pawn extension benchmark. Uses the same authoritative
+    /// tables and shared exact Pattern matcher; no alternate game store.
+    pub fn pattern_visit_range(
+        &self,
+        q: &Pattern,
+        scope: Scope,
+        occurrences: Occurrences,
+        prune: bool,
+        range: (GameId, GameId),
+        profile: bool,
+        c: &Cancel,
+        mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+    ) -> Result<FragmentDiagnostics> {
+        use std::ops::Bound;
+        q.validate()?;
+        c.check()?;
+        if range.0 > range.1 || prune && !self.summaries.enabled() {
+            return Err(Error::Invalid("pattern range/profile".into()));
+        }
+        let lo = key(range.0);
+        let hi = key(range.1);
+        let bounds = (
+            Bound::Included(lo.as_slice()),
+            Bound::Included(hi.as_slice()),
+        );
+        let mut summaries = if prune {
+            Some(self.tables.summary.range(self.tx, &bounds).map_err(io)?)
+        } else {
+            None
+        };
+        let mut d = FragmentDiagnostics::default();
+        for row in self.tables.header.range(self.tx, &bounds).map_err(io)? {
+            c.check()?;
+            let (k, h) = row.map_err(io)?;
+            let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
+            d.candidates += 1;
+            if let Some(rows) = &mut summaries {
+                let t = profile.then(Instant::now);
+                let (sk, v) = rows
+                    .next()
+                    .transpose()
+                    .map_err(io)?
+                    .ok_or_else(|| bad("missing pattern summary"))?;
+                if sk != k {
+                    return Err(bad("pattern summary coverage"));
+                }
+                if let Some(t) = t {
+                    d.summary_get_ns += t.elapsed().as_nanos() as u64;
+                }
+                d.summaries += 1;
+                let t = profile.then(Instant::now);
+                let possible = self.summaries.may_match_pattern(v, q)?;
+                if let Some(t) = t {
+                    d.summary_filter_ns += t.elapsed().as_nanos() as u64;
+                }
+                if !possible {
+                    continue;
+                }
+            }
+            let t = profile.then(Instant::now);
+            let header = decode_header(h).map_err(bad)?;
+            if header.id != id {
+                return Err(bad("header ID"));
+            }
+            d.headers += 1;
+            if self
+                .tables
+                .attributes(self.tx, id)?
+                .is_some_and(|a| a.kind != RecordKind::Game)
+            {
+                continue;
+            }
+            if let Some(t) = t {
+                d.header_ns += t.elapsed().as_nanos() as u64;
+            }
+            let t = profile.then(Instant::now);
+            let g = if scope == Scope::Mainline {
+                self.tables.mainline(self.tx, header)?
+            } else {
+                self.game(id, c)?
+            };
+            d.bodies += 1;
+            if let Some(t) = t {
+                d.body_ns += t.elapsed().as_nanos() as u64;
+            }
+            let t = profile.then(Instant::now);
+            let mut hits = vec![];
+            q.visit_hits(&g, scope, occurrences, c, &mut d.work, |h| {
+                hits.push(h);
+                Ok(())
+            })?;
+            if let Some(t) = t {
+                d.replay_ns += t.elapsed().as_nanos() as u64;
+            }
+            if !hits.is_empty() {
+                let t = profile.then(Instant::now);
+                d.matches += 1;
+                visit(id, hits)?;
+                if let Some(t) = t {
+                    d.result_ns += t.elapsed().as_nanos() as u64;
+                }
+            }
+        }
+        if let Some(mut rows) = summaries {
+            if rows.next().transpose().map_err(io)?.is_some() {
+                return Err(bad("orphan pattern summary"));
             }
         }
         c.check()?;
@@ -732,6 +1246,60 @@ impl Pinned<'_> {
     }
     pub fn high_water(&self) -> Result<u64> {
         Ok(self.tables.state(self.tx)?.1.saturating_sub(1))
+    }
+    /// Allocated live B-tree pages (excludes shared freelist and meta pages).
+    pub fn physical_table_bytes(&self) -> Result<BTreeMap<&'static str, u64>> {
+        let mut result = BTreeMap::new();
+        for (name, table) in [
+            ("meta", self.tables.meta),
+            ("headers", self.tables.header),
+            ("moves", self.tables.moves),
+            ("annotations", self.tables.ann),
+            ("position-index", self.tables.index),
+            ("secondary", self.tables.secondary),
+            ("fragment-summary", self.tables.summary),
+            ("record-facts", self.tables.facts),
+        ] {
+            let st = table.stat(self.tx).map_err(io)?;
+            result.insert(
+                name,
+                (st.branch_pages + st.leaf_pages + st.overflow_pages) as u64
+                    * u64::from(st.page_size),
+            );
+        }
+        Ok(result)
+    }
+    pub fn summary_physical_bytes(&self) -> Result<u64> {
+        let st = self.tables.summary.stat(self.tx).map_err(io)?;
+        Ok((st.branch_pages + st.leaf_pages + st.overflow_pages) as u64 * u64::from(st.page_size))
+    }
+    pub fn early_extension_stats(&self) -> Result<(u64, u64)> {
+        let Some(cap) = self.summaries.early_cap() else {
+            return Ok((0, 0));
+        };
+        let mut count = 0;
+        let mut bytes = 0;
+        for row in self.tables.summary.iter(self.tx).map_err(io)? {
+            let (_, v) = row.map_err(io)?;
+            let v = self.summaries.payload(v)?;
+            if v.len() < 123 {
+                return Err(bad("sparse early size"));
+            }
+            let flags = u16::from_le_bytes(v[96..98].try_into().unwrap());
+            let base = 123 + 8 * flags.count_ones() as usize;
+            let ext = v
+                .len()
+                .checked_sub(base)
+                .ok_or_else(|| bad("sparse early size"))?;
+            if flags >> 12 != 0 || ext > cap || cap == 98 && ext != 98 {
+                return Err(bad("early extension shape"));
+            }
+            if ext != 0 {
+                count += 1;
+            }
+            bytes += ext as u64;
+        }
+        Ok((count, bytes))
     }
     pub fn summary_bytes(&self) -> Result<u64> {
         let mut n = 0u64;
@@ -1034,6 +1602,11 @@ impl UnifiedLab {
                 Some([3]) => SummaryMode::Sparse,
                 Some([4]) => SummaryMode::Ever,
                 Some([5]) => SummaryMode::Early,
+                Some([6]) => SummaryMode::SparseEarly16,
+                Some([7]) => SummaryMode::SparseEarly32,
+                Some([8]) => SummaryMode::SparseEarly64,
+                Some([9]) => SummaryMode::SparseEarlyFull,
+                Some([10]) => SummaryMode::SparseEarlyTerminal,
                 _ => return Err(bad("summary mode")),
             };
             t.commit().map_err(io)?;
@@ -1473,7 +2046,34 @@ mod tests {
     }
 
     #[test]
+    fn native_header_identity_projection() {
+        for g in plybyte_conformance::fixtures::semantic_games().unwrap() {
+            let parts = split_game(&g).unwrap();
+            assert_eq!(
+                crate::header_identity(&parts[0]).unwrap(),
+                (g.header.id, g.header.mainline_plies)
+            );
+            assert!(crate::header_identity(&parts[0][..parts[0].len() - 1]).is_err());
+        }
+    }
+    #[test]
     fn native_fragment_summary_transaction_and_direct_scan() {
+        for mode in [
+            SummaryMode::Full,
+            SummaryMode::Compact,
+            SummaryMode::Sparse,
+            SummaryMode::Ever,
+            SummaryMode::Early,
+            SummaryMode::SparseEarly16,
+            SummaryMode::SparseEarly32,
+            SummaryMode::SparseEarly64,
+            SummaryMode::SparseEarlyFull,
+            SummaryMode::SparseEarlyTerminal,
+        ] {
+            native_fragment_summary_case(mode);
+        }
+    }
+    fn native_fragment_summary_case(mode: SummaryMode) {
         use plybyte_index_lab::advanced::{parse_fragment, FragmentQuery};
         let root = plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "native-fragment")
             .unwrap();
@@ -1484,8 +2084,14 @@ mod tests {
             }
         }
         let _cleanup = Cleanup(root.clone());
-        let db = UnifiedLab::create_profile(&root.join("data"), &root, [13; 16], MAP_BYTES, true)
-            .unwrap();
+        let db = UnifiedLab::create_summary_profile(
+            &root.join("data"),
+            &root,
+            [13; 16],
+            MAP_BYTES,
+            mode,
+        )
+        .unwrap();
         let c = Cancel::default();
         let mut g = plybyte_conformance::sample_game();
         let initial = db.read(|p, _| Ok(p.id())).unwrap();
@@ -1520,12 +2126,45 @@ mod tests {
         db.read(|p, c| {
             assert_eq!(read(p, c, false)?, expected);
             assert_eq!(read(p, c, true)?, expected);
-            assert_eq!(p.summary_bytes()?, 217);
+            assert_eq!(p.summary_bytes()?, mode.encode_game(&g, c)?.len() as u64);
+            let metadata = CompiledMetadata::new(Default::default())?;
+            for depth in [0, 1, 4, 8] {
+                let mut hits = vec![];
+                p.fragment_visit_range_profiled(
+                    &f,
+                    &Filter::All,
+                    &metadata,
+                    Occurrences::FirstPerGame,
+                    true,
+                    None,
+                    c,
+                    true,
+                    Some(depth),
+                    |_, v| {
+                        hits.extend(v);
+                        Ok(())
+                    },
+                )?;
+                assert_eq!(hits, expected[..1]);
+            }
+
             Ok(())
         })
         .unwrap();
         let mut annotation = g.clone();
         annotation.line.initial_comments.push("unrelated".into());
+        let (sid, _, stats) = db
+            .apply_measured(sid, vec![Mutation::Replace(annotation.clone())], &c)
+            .unwrap();
+        assert_eq!(
+            (
+                stats.summary_builds,
+                stats.summary_writes,
+                stats.move_writes
+            ),
+            (0, 0, 0)
+        );
+        annotation.header.event.name = Some("metadata only".into());
         let (sid, _, stats) = db
             .apply_measured(sid, vec![Mutation::Replace(annotation.clone())], &c)
             .unwrap();
@@ -1572,7 +2211,7 @@ mod tests {
             tables: db.tables,
             tx: &old,
             sid,
-            summaries: SummaryMode::Full,
+            summaries: mode,
         };
         assert_eq!(read(&pin, &c, true).unwrap(), expected);
         drop(old);
@@ -1593,6 +2232,89 @@ mod tests {
         })
         .unwrap();
         ro.close();
+        let rich = plybyte_conformance::fixtures::semantic_games().unwrap();
+        let mut promotion = rich[4].clone();
+        promotion.header.id = g.header.id;
+        let (next, _, stats) = db
+            .apply_measured(next, vec![Mutation::Replace(promotion.clone())], &c)
+            .unwrap();
+        assert_eq!(stats.summary_builds, 1);
+        let promotion_query = CompiledFragment::new(FragmentQuery {
+            look_for: parse_fragment("Qa8").unwrap(),
+            scope: Scope::AllVariations,
+            ..Default::default()
+        })
+        .unwrap();
+        let check_promotion = |p: &Pinned<'_>, c: &Cancel| -> Result<()> {
+            let mut direct = vec![];
+            let mut indexed = vec![];
+            p.fragment_visit(
+                &promotion_query,
+                &Filter::All,
+                &[],
+                Occurrences::All,
+                false,
+                c,
+                |_, h| {
+                    direct.extend(h);
+                    Ok(())
+                },
+            )?;
+            p.fragment_visit(
+                &promotion_query,
+                &Filter::All,
+                &[],
+                Occurrences::All,
+                true,
+                c,
+                |_, h| {
+                    indexed.extend(h);
+                    Ok(())
+                },
+            )?;
+            assert_eq!(direct, indexed);
+            assert_eq!(p.verify(c)?, 1);
+            Ok(())
+        };
+        db.read(check_promotion).unwrap();
+        promotion.line.moves[0].alternatives.clear();
+        let (next, _, stats) = db
+            .apply_measured(next, vec![Mutation::Replace(promotion.clone())], &c)
+            .unwrap();
+        assert_eq!(stats.summary_builds, 1);
+        db.read(check_promotion).unwrap();
+        let mut new_promotion = rich[4].clone();
+        new_promotion.header.id = g.header.id;
+        new_promotion.line.moves[0].word = new_promotion.line.moves[0]
+            .alternatives
+            .last()
+            .unwrap()
+            .moves[0]
+            .word;
+        new_promotion.line.moves[0].alternatives.clear();
+        let (next, _, stats) = db
+            .apply_measured(next, vec![Mutation::Replace(new_promotion)], &c)
+            .unwrap();
+        assert_eq!(stats.summary_builds, 1);
+        db.read(check_promotion).unwrap();
+        db.read(|p, _| {
+            let cancelled = Cancel::default();
+            cancelled.cancel();
+            assert!(matches!(
+                p.fragment_visit(
+                    &f,
+                    &Filter::All,
+                    &[],
+                    Occurrences::All,
+                    true,
+                    &cancelled,
+                    |_, _| panic!("cancelled visitor")
+                ),
+                Err(Error::Cancelled)
+            ));
+            Ok(())
+        })
+        .unwrap();
         let (_, _, stats) = db
             .apply_measured(next, vec![Mutation::Delete(g.header.id)], &c)
             .unwrap();

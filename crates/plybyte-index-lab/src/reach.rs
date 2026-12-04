@@ -33,6 +33,39 @@ impl Pattern {
         }
         Ok(())
     }
+    /// Shared exact pattern replay used by native and lab qualification.
+    pub fn visit_hits(
+        &self,
+        g: &Game,
+        scope: Scope,
+        occurrences: Occurrences,
+        c: &Cancel,
+        work: &mut advanced::Work,
+        mut visit: impl FnMut(Hit) -> Result<()>,
+    ) -> Result<u64> {
+        self.validate()?;
+        let mut n = 0u64;
+        walk_until(g, scope, c, |key, hit| {
+            work.positions_tested += 1;
+            let base = hit
+                .variation
+                .chunks_exact(2)
+                .map(|p| u64::from(p[0]))
+                .sum::<u64>();
+            if u64::from(hit.ply) > base {
+                work.moves_replayed += 1;
+            }
+            if self.matches(&key) {
+                visit(hit)?;
+                n += 1;
+                Ok(occurrences == Occurrences::All)
+            } else {
+                Ok(true)
+            }
+        })?;
+        c.check()?;
+        Ok(n)
+    }
     pub(super) fn matches(&self, key: &Key) -> bool {
         if self.turn.is_some_and(|t| t != key.0[32]) {
             return false;

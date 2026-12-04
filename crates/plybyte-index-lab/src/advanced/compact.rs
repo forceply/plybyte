@@ -241,6 +241,140 @@ impl EarlySummary {
             ever: read_planes(&b[2..])?,
         })
     }
+    /// Encode the early union as a subset of the full ever mask. The bound
+    /// includes the two-byte FEN label. An empty extension is an explicit
+    /// fallback, never evidence of absence. Both inputs must describe the
+    /// same validated game tree.
+    pub fn encode_subset(&self, full: &FragmentSummary, cap: usize) -> Result<Vec<u8>> {
+        if ![16, 32, 64, 98].contains(&cap) {
+            return Err(invalid("early subset cap"));
+        }
+        let ever = read_planes(&full.encode()[..96])?;
+        if ever.iter().zip(self.ever).any(|(e, a)| a & !e != 0) {
+            return Err(Error::Corrupt("early union not a subset".into()));
+        }
+        let n = bit_count(&ever).div_ceil(8);
+        if n + 2 > cap {
+            return Ok(vec![]);
+        }
+        let mut out = self.start.to_le_bytes().to_vec();
+        out.extend(pack_lower(ever, self.ever));
+        Ok(out)
+    }
+    pub fn decode_subset(bytes: &[u8], full: &FragmentSummary, cap: usize) -> Result<Option<Self>> {
+        if ![16, 32, 64, 98].contains(&cap) {
+            return Err(invalid("early subset cap"));
+        }
+        if bytes.is_empty() {
+            return Ok(None);
+        }
+        if bytes.len() < 2 || bytes.len() > cap {
+            return Err(Error::Corrupt("early subset size".into()));
+        }
+        let start = u16::from_le_bytes(bytes[..2].try_into().unwrap());
+        if start == 0 {
+            return Err(Error::Corrupt("zero FEN label".into()));
+        }
+        let ever = read_planes(&full.encode()[..96])?;
+        let early = unpack_lower(ever, &bytes[2..])?;
+        Ok(Some(Self { start, ever: early }))
+    }
+    /// The sparse record is self-delimiting; append a bounded subset without
+    /// an extra length field. cap=98 is the complete raw early extension.
+    pub fn encode_sparse_early(&self, full: &FragmentSummary, cap: usize) -> Result<Vec<u8>> {
+        let mut out = full.encode_sparse();
+        if cap == 98 {
+            out.extend_from_slice(&self.encode());
+        } else {
+            out.extend(self.encode_subset(full, cap)?);
+        }
+        Ok(out)
+    }
+    /// Parse the self-delimiting sparse base without expanding its extension.
+    fn sparse_early_parts(bytes: &[u8], cap: usize) -> Result<(&[u8], &[u8])> {
+        if ![16, 32, 64, 98].contains(&cap) || bytes.len() < 123 {
+            return Err(Error::Corrupt("sparse early length".into()));
+        }
+        let flags = u16::from_le_bytes(bytes[96..98].try_into().unwrap());
+        let n = 123 + 8 * flags.count_ones() as usize;
+        if flags >> 12 != 0 || n > bytes.len() {
+            return Err(Error::Corrupt("sparse early flags".into()));
+        }
+        let (base, tail) = bytes.split_at(n);
+        if tail.len() > cap || cap == 98 && tail.len() != 98 || !tail.is_empty() && tail.len() < 2 {
+            return Err(Error::Corrupt("early extension shape".into()));
+        }
+        Ok((base, tail))
+    }
+    /// Only expand the early projection for eligible windows and candidates.
+    /// Full semantic validation is performed by the owning store's seal.
+    pub fn sparse_early_may_match(bytes: &[u8], cap: usize, q: &CompiledFragment) -> Result<bool> {
+        let (base, tail) = Self::sparse_early_parts(bytes, cap)?;
+        let full = FragmentSummary::decode_sparse(base)?;
+        if !full.may_match(q) {
+            return Ok(false);
+        }
+        if tail.is_empty() {
+            return Ok(true);
+        }
+        let label = u16::from_le_bytes([tail[0], tail[1]]);
+        if label == 0 {
+            return Err(Error::Corrupt("zero FEN label".into()));
+        }
+        let start = if q.query.numbering == MoveNumbering::Relative {
+            1
+        } else {
+            u32::from(label)
+        };
+        let last = u32::from(q.query.last);
+        if last < start {
+            return Ok(false);
+        }
+        if last >= start + EARLY_LABELS {
+            return Ok(true);
+        }
+        let e = if cap == 98 {
+            Self::decode(tail)?
+        } else {
+            Self::decode_subset(tail, &full, cap)?
+                .ok_or_else(|| Error::Corrupt("missing early extension".into()))?
+        };
+        Ok(e.may_match(q).unwrap_or(true))
+    }
+    pub fn sparse_early_base(bytes: &[u8], cap: usize) -> Result<FragmentSummary> {
+        FragmentSummary::decode_sparse(Self::sparse_early_parts(bytes, cap)?.0)
+    }
+    pub fn decode_sparse_early(
+        bytes: &[u8],
+        cap: usize,
+    ) -> Result<(FragmentSummary, Option<Self>)> {
+        if bytes.len() < 123 {
+            return Err(Error::Corrupt("sparse early length".into()));
+        }
+        let flags = u16::from_le_bytes(bytes[96..98].try_into().unwrap());
+        if flags >> 12 != 0 {
+            return Err(Error::Corrupt("sparse early flags".into()));
+        }
+        let n = 123 + 8 * flags.count_ones() as usize;
+        let full = FragmentSummary::decode_sparse(
+            bytes
+                .get(..n)
+                .ok_or_else(|| Error::Corrupt("sparse early record".into()))?,
+        )?;
+        let tail = &bytes[n..];
+        let early = if cap == 98 {
+            Some(Self::decode(tail)?)
+        } else {
+            Self::decode_subset(tail, &full, cap)?
+        };
+        if let Some(e) = &early {
+            let ever = read_planes(&full.encode()[..96])?;
+            if ever.iter().zip(e.ever).any(|(a, b)| b & !a != 0) {
+                return Err(Error::Corrupt("early union not a subset".into()));
+            }
+        }
+        Ok((full, early))
+    }
     /// None means the requested window extends past coverage: no rejection.
     /// A true result is still only a candidate, never a membership proof.
     pub fn may_match(&self, q: &CompiledFragment) -> Option<bool> {

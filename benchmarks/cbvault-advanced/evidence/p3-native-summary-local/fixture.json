@@ -1,0 +1,1019 @@
+{
+  "passed": true,
+  "games": 11,
+  "case_count": 27,
+  "full_and_counted_page_checks": 540,
+  "builds": {
+    "direct": {
+      "early_bytes": 0,
+      "early_covered": 0,
+      "games": 11,
+      "native_version": "0.9.70",
+      "physical_bytes": 36864,
+      "profile": "direct",
+      "summary_builds": 0,
+      "summary_bytes": 0,
+      "summary_physical_bytes": 0,
+      "summary_writes": 0
+    },
+    "summary": {
+      "early_bytes": 0,
+      "early_covered": 0,
+      "games": 11,
+      "native_version": "0.9.70",
+      "physical_bytes": 40960,
+      "profile": "summary",
+      "summary_builds": 11,
+      "summary_bytes": 2387,
+      "summary_physical_bytes": 4096,
+      "summary_writes": 11
+    },
+    "compact": {
+      "early_bytes": 0,
+      "early_covered": 0,
+      "games": 11,
+      "native_version": "0.9.70",
+      "physical_bytes": 40960,
+      "profile": "compact",
+      "summary_builds": 11,
+      "summary_bytes": 1361,
+      "summary_physical_bytes": 4096,
+      "summary_writes": 11
+    },
+    "sparse": {
+      "early_bytes": 0,
+      "early_covered": 0,
+      "games": 11,
+      "native_version": "0.9.70",
+      "physical_bytes": 40960,
+      "profile": "sparse",
+      "summary_builds": 11,
+      "summary_bytes": 1929,
+      "summary_physical_bytes": 4096,
+      "summary_writes": 11
+    },
+    "sparse-early16": {
+      "early_bytes": 52,
+      "early_covered": 11,
+      "games": 11,
+      "native_version": "0.9.70",
+      "physical_bytes": 40960,
+      "profile": "sparse-early16",
+      "summary_builds": 11,
+      "summary_bytes": 1981,
+      "summary_physical_bytes": 4096,
+      "summary_writes": 11
+    },
+    "sparse-early32": {
+      "early_bytes": 52,
+      "early_covered": 11,
+      "games": 11,
+      "native_version": "0.9.70",
+      "physical_bytes": 40960,
+      "profile": "sparse-early32",
+      "summary_builds": 11,
+      "summary_bytes": 1981,
+      "summary_physical_bytes": 4096,
+      "summary_writes": 11
+    },
+    "sparse-early64": {
+      "early_bytes": 52,
+      "early_covered": 11,
+      "games": 11,
+      "native_version": "0.9.70",
+      "physical_bytes": 40960,
+      "profile": "sparse-early64",
+      "summary_builds": 11,
+      "summary_bytes": 1981,
+      "summary_physical_bytes": 4096,
+      "summary_writes": 11
+    },
+    "sparse-early-full": {
+      "early_bytes": 1078,
+      "early_covered": 11,
+      "games": 11,
+      "native_version": "0.9.70",
+      "physical_bytes": 40960,
+      "profile": "sparse-early-full",
+      "summary_builds": 11,
+      "summary_bytes": 3007,
+      "summary_physical_bytes": 4096,
+      "summary_writes": 11
+    }
+  },
+  "mutations": {
+    "direct": [
+      {
+        "case": "insert",
+        "move_writes": 1,
+        "posting_writes": 5,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "annotation",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "metadata",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "variation",
+        "move_writes": 0,
+        "posting_writes": 2,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "mainline",
+        "move_writes": 1,
+        "posting_writes": 4,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "promotion-start",
+        "move_writes": 1,
+        "posting_writes": 11,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "promotion",
+        "move_writes": 1,
+        "posting_writes": 8,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "delete",
+        "move_writes": 1,
+        "posting_writes": 3,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "insert",
+        "move_writes": 1,
+        "posting_writes": 5,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "annotation",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "metadata",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "variation",
+        "move_writes": 0,
+        "posting_writes": 2,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "mainline",
+        "move_writes": 1,
+        "posting_writes": 4,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "promotion-start",
+        "move_writes": 1,
+        "posting_writes": 11,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "promotion",
+        "move_writes": 1,
+        "posting_writes": 8,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "delete",
+        "move_writes": 1,
+        "posting_writes": 3,
+        "summary_builds": 0,
+        "summary_writes": 0
+      }
+    ],
+    "summary": [
+      {
+        "case": "insert",
+        "move_writes": 1,
+        "posting_writes": 5,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "annotation",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "metadata",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "variation",
+        "move_writes": 0,
+        "posting_writes": 2,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "mainline",
+        "move_writes": 1,
+        "posting_writes": 4,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion-start",
+        "move_writes": 1,
+        "posting_writes": 11,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion",
+        "move_writes": 1,
+        "posting_writes": 8,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "delete",
+        "move_writes": 1,
+        "posting_writes": 3,
+        "summary_builds": 0,
+        "summary_writes": 1
+      },
+      {
+        "case": "insert",
+        "move_writes": 1,
+        "posting_writes": 5,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "annotation",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "metadata",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "variation",
+        "move_writes": 0,
+        "posting_writes": 2,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "mainline",
+        "move_writes": 1,
+        "posting_writes": 4,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion-start",
+        "move_writes": 1,
+        "posting_writes": 11,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion",
+        "move_writes": 1,
+        "posting_writes": 8,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "delete",
+        "move_writes": 1,
+        "posting_writes": 3,
+        "summary_builds": 0,
+        "summary_writes": 1
+      }
+    ],
+    "compact": [
+      {
+        "case": "insert",
+        "move_writes": 1,
+        "posting_writes": 5,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "annotation",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "metadata",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "variation",
+        "move_writes": 0,
+        "posting_writes": 2,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "mainline",
+        "move_writes": 1,
+        "posting_writes": 4,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion-start",
+        "move_writes": 1,
+        "posting_writes": 11,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion",
+        "move_writes": 1,
+        "posting_writes": 8,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "delete",
+        "move_writes": 1,
+        "posting_writes": 3,
+        "summary_builds": 0,
+        "summary_writes": 1
+      },
+      {
+        "case": "insert",
+        "move_writes": 1,
+        "posting_writes": 5,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "annotation",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "metadata",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "variation",
+        "move_writes": 0,
+        "posting_writes": 2,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "mainline",
+        "move_writes": 1,
+        "posting_writes": 4,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion-start",
+        "move_writes": 1,
+        "posting_writes": 11,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion",
+        "move_writes": 1,
+        "posting_writes": 8,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "delete",
+        "move_writes": 1,
+        "posting_writes": 3,
+        "summary_builds": 0,
+        "summary_writes": 1
+      }
+    ],
+    "sparse": [
+      {
+        "case": "insert",
+        "move_writes": 1,
+        "posting_writes": 5,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "annotation",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "metadata",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "variation",
+        "move_writes": 0,
+        "posting_writes": 2,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "mainline",
+        "move_writes": 1,
+        "posting_writes": 4,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion-start",
+        "move_writes": 1,
+        "posting_writes": 11,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion",
+        "move_writes": 1,
+        "posting_writes": 8,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "delete",
+        "move_writes": 1,
+        "posting_writes": 3,
+        "summary_builds": 0,
+        "summary_writes": 1
+      },
+      {
+        "case": "insert",
+        "move_writes": 1,
+        "posting_writes": 5,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "annotation",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "metadata",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "variation",
+        "move_writes": 0,
+        "posting_writes": 2,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "mainline",
+        "move_writes": 1,
+        "posting_writes": 4,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion-start",
+        "move_writes": 1,
+        "posting_writes": 11,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion",
+        "move_writes": 1,
+        "posting_writes": 8,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "delete",
+        "move_writes": 1,
+        "posting_writes": 3,
+        "summary_builds": 0,
+        "summary_writes": 1
+      }
+    ],
+    "sparse-early16": [
+      {
+        "case": "insert",
+        "move_writes": 1,
+        "posting_writes": 5,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "annotation",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "metadata",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "variation",
+        "move_writes": 0,
+        "posting_writes": 2,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "mainline",
+        "move_writes": 1,
+        "posting_writes": 4,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion-start",
+        "move_writes": 1,
+        "posting_writes": 11,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion",
+        "move_writes": 1,
+        "posting_writes": 8,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "delete",
+        "move_writes": 1,
+        "posting_writes": 3,
+        "summary_builds": 0,
+        "summary_writes": 1
+      },
+      {
+        "case": "insert",
+        "move_writes": 1,
+        "posting_writes": 5,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "annotation",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "metadata",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "variation",
+        "move_writes": 0,
+        "posting_writes": 2,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "mainline",
+        "move_writes": 1,
+        "posting_writes": 4,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion-start",
+        "move_writes": 1,
+        "posting_writes": 11,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion",
+        "move_writes": 1,
+        "posting_writes": 8,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "delete",
+        "move_writes": 1,
+        "posting_writes": 3,
+        "summary_builds": 0,
+        "summary_writes": 1
+      }
+    ],
+    "sparse-early32": [
+      {
+        "case": "insert",
+        "move_writes": 1,
+        "posting_writes": 5,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "annotation",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "metadata",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "variation",
+        "move_writes": 0,
+        "posting_writes": 2,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "mainline",
+        "move_writes": 1,
+        "posting_writes": 4,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion-start",
+        "move_writes": 1,
+        "posting_writes": 11,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion",
+        "move_writes": 1,
+        "posting_writes": 8,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "delete",
+        "move_writes": 1,
+        "posting_writes": 3,
+        "summary_builds": 0,
+        "summary_writes": 1
+      },
+      {
+        "case": "insert",
+        "move_writes": 1,
+        "posting_writes": 5,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "annotation",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "metadata",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "variation",
+        "move_writes": 0,
+        "posting_writes": 2,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "mainline",
+        "move_writes": 1,
+        "posting_writes": 4,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion-start",
+        "move_writes": 1,
+        "posting_writes": 11,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion",
+        "move_writes": 1,
+        "posting_writes": 8,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "delete",
+        "move_writes": 1,
+        "posting_writes": 3,
+        "summary_builds": 0,
+        "summary_writes": 1
+      }
+    ],
+    "sparse-early64": [
+      {
+        "case": "insert",
+        "move_writes": 1,
+        "posting_writes": 5,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "annotation",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "metadata",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "variation",
+        "move_writes": 0,
+        "posting_writes": 2,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "mainline",
+        "move_writes": 1,
+        "posting_writes": 4,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion-start",
+        "move_writes": 1,
+        "posting_writes": 11,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion",
+        "move_writes": 1,
+        "posting_writes": 8,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "delete",
+        "move_writes": 1,
+        "posting_writes": 3,
+        "summary_builds": 0,
+        "summary_writes": 1
+      },
+      {
+        "case": "insert",
+        "move_writes": 1,
+        "posting_writes": 5,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "annotation",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "metadata",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "variation",
+        "move_writes": 0,
+        "posting_writes": 2,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "mainline",
+        "move_writes": 1,
+        "posting_writes": 4,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion-start",
+        "move_writes": 1,
+        "posting_writes": 11,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion",
+        "move_writes": 1,
+        "posting_writes": 8,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "delete",
+        "move_writes": 1,
+        "posting_writes": 3,
+        "summary_builds": 0,
+        "summary_writes": 1
+      }
+    ],
+    "sparse-early-full": [
+      {
+        "case": "insert",
+        "move_writes": 1,
+        "posting_writes": 5,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "annotation",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "metadata",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "variation",
+        "move_writes": 0,
+        "posting_writes": 2,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "mainline",
+        "move_writes": 1,
+        "posting_writes": 4,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion-start",
+        "move_writes": 1,
+        "posting_writes": 11,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion",
+        "move_writes": 1,
+        "posting_writes": 8,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "delete",
+        "move_writes": 1,
+        "posting_writes": 3,
+        "summary_builds": 0,
+        "summary_writes": 1
+      },
+      {
+        "case": "insert",
+        "move_writes": 1,
+        "posting_writes": 5,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "annotation",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "metadata",
+        "move_writes": 0,
+        "posting_writes": 0,
+        "summary_builds": 0,
+        "summary_writes": 0
+      },
+      {
+        "case": "variation",
+        "move_writes": 0,
+        "posting_writes": 2,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "mainline",
+        "move_writes": 1,
+        "posting_writes": 4,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion-start",
+        "move_writes": 1,
+        "posting_writes": 11,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "promotion",
+        "move_writes": 1,
+        "posting_writes": 8,
+        "summary_builds": 1,
+        "summary_writes": 1
+      },
+      {
+        "case": "delete",
+        "move_writes": 1,
+        "posting_writes": 3,
+        "summary_builds": 0,
+        "summary_writes": 1
+      }
+    ]
+  },
+  "limitations": "local bundled LMDB correctness only, synthetic fixture, debug build; no latency claims"
+}
