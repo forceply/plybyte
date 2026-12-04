@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build verified controls and independent patch arms; retain every outcome."""
-import argparse, hashlib, json, os, pathlib, platform, shutil, subprocess, tempfile
+import argparse, hashlib, json, mmap, os, pathlib, platform, shutil, subprocess, tempfile
 from concurrent.futures import ThreadPoolExecutor
 HERE=pathlib.Path(__file__).resolve().parent
 QUAL=HERE.parents[1]/"benchmarks/lmdb-qualification"
@@ -63,6 +63,15 @@ def main():
                     details={"callback":checksum if sum_override is None else sum_override}
                     if op=="copy":
                         details.update(destination=extra[0].name,compact=bool(extra[1]))
+                        # Only classify specific errors on older controls; patched
+                        # failures are always unexpected. Mapping granularity is
+                        # OS-specific (e.g. 16 KiB on Apple ARM).
+                        if kind!="patched" and checksum and not extra[1] and (2*page)%mmap.ALLOCATIONGRANULARITY and result.returncode:
+                            for known in ("Invalid argument","Invalid address","The parameter is incorrect"):
+                                if known in result.stderr:
+                                    expected=known
+                                    details["known_control"]="unaligned remapped copy offset"
+                                    break
                         # Controls may fail on direct-I/O filesystems before the marker is read.
                         if kind!="patched" and checksum and extra[1] and n and result.returncode:
                             for known in ("Invalid argument","Invalid address"):
@@ -77,10 +86,7 @@ def main():
                 for consumer in bins: call(consumer,"verify",db)
                 for copy_mode in (0,1):
                     target=path/("compact" if copy_mode else "ordinary")
-                    # Linux unaligned mapping control. Other OS failures remain
-                    # red, visible evidence rather than assumed expected errors.
-                    expected="Invalid argument" if not copy_mode and page==1024 and checksum and producer!="patched" and platform.system()=="Linux" else "ok"
-                    ok,rc=call(producer,"copy",db,extra=(target,copy_mode),expected=expected)
+                    ok,rc=call(producer,"copy",db,extra=(target,copy_mode))
                     if not ok or rc: continue
                     expect="MDB_BAD_CHECKSUM" if copy_mode and checksum and producer=="official" else "ok"
                     verifies=[call(consumer,"verify",target,expected=expect)[0] for consumer in bins]

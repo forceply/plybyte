@@ -42,7 +42,8 @@ a chess corpus or cold-cache benchmark. No database layout change.
   encrypted environments, retaining Windows write-through and normal copy
   behavior for standard environments. It is a reliability fallback, not a
   performance optimization; encryption and FD-copy API still need separate
-  testing. No fix is claimed for overflow buffer lifetime/leak concerns.
+  testing. Buffered POSIX output is not proof of power-loss durability; an
+  explicit file sync and safe publication protocol must be qualified. No fix is claimed for overflow buffer lifetime/leak concerns.
 - Expanded tmpfs suite (first two patches): 757 checks, zero unexpected outcomes, including official /
   patched processes sharing a lockfile and verifying old reader snapshots.
   Ext4 suite (all three patches): 733 checks, zero unexpected outcomes, with
