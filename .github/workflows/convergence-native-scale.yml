@@ -1,0 +1,78 @@
+name: Native identifier scale and independent CBVault matcher
+on:
+  push:
+    branches: [experiment/shared-chessdb-convergence]
+    paths:
+      - "research/shared-api-poc/id_scale.rs"
+      - "research/shared-api-poc/standalone_compare.py"
+      - ".github/workflows/convergence-native-scale.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  id-scale:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Native million-result list, stream and counted page
+        run: |
+          set -euo pipefail
+          mkdir evidence "$RUNNER_TEMP/cb"
+          { git rev-parse HEAD; uname -a; lscpu; free -m; } > evidence/environment.txt
+          git init "$RUNNER_TEMP/cb"
+          git -C "$RUNNER_TEMP/cb" fetch --depth=1 https://github.com/itshak/cbvault.git 44515db8f977369a5682f84e9b3641e96feb6424
+          git -C "$RUNNER_TEMP/cb" checkout --detach FETCH_HEAD
+          cp research/shared-api-poc/id_scale.rs "$RUNNER_TEMP/cb/crates/cbvault/examples/id_scale.rs"
+          rustup toolchain install 1.97.1 --profile minimal
+          cargo +1.97.1 build --locked --release --manifest-path "$RUNNER_TEMP/cb/Cargo.toml" -p cbvault --example id_scale
+          python3 scripts/verify-corpus.py standard "$RUNNER_TEMP/native"
+          db="$RUNNER_TEMP/native/native/realistic-1000000.2cbh"
+          exe="$RUNNER_TEMP/cb/target/release/examples/id_scale"
+          for workers in 1 4; do
+            # Each arm has its own process peak RSS, no second result list.
+            for rep in 1 2 3; do
+              order="narrow wide stream page"; if [ "$rep" = 2 ]; then order="wide narrow page stream"; fi
+              for mode in $order; do
+                /usr/bin/time -v -o "evidence/$workers-$mode-$rep.resources.txt" "$exe" "$db" "$workers" "$mode" 1000000 > "evidence/$workers-$mode-$rep.txt"
+              done
+            done
+          done
+          cp "$RUNNER_TEMP/cb/Cargo.lock" evidence/Cargo.lock
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: native-million-result-width
+          path: evidence/
+  nonbreaking:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Paired exact native baseline and standalone candidate
+        run: |
+          set -euo pipefail
+          mkdir evidence "$RUNNER_TEMP/cb"
+          { git rev-parse HEAD; uname -a; lscpu; free -m; } > evidence/environment.txt
+          git init "$RUNNER_TEMP/cb"
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/target"
+          rustup toolchain install 1.97.1 --profile minimal
+          for arm in before after; do
+            rev=09326bbcd8232ac766ff0d5530d38267db956930
+            if [ "$arm" = after ]; then rev=5579978cb77c03d9da83246716dd49b6f9a54840; fi
+            git -C "$RUNNER_TEMP/cb" fetch --depth=1 https://github.com/itshak/cbvault.git "$rev"
+            git -C "$RUNNER_TEMP/cb" checkout --detach FETCH_HEAD
+            cp research/shared-api-poc/bench.rs "$RUNNER_TEMP/cb/crates/cbvault/examples/paired.rs"
+            printf '\n[features]\nshared-poc=[]\n' >> "$RUNNER_TEMP/cb/crates/cbvault/Cargo.toml"
+            cargo +1.97.1 build --locked --release --manifest-path "$RUNNER_TEMP/cb/Cargo.toml" -p cbvault --example paired
+            cp "$CARGO_TARGET_DIR/release/examples/paired" "$RUNNER_TEMP/$arm"
+            cp "$RUNNER_TEMP/cb/Cargo.lock" "evidence/$arm-Cargo.lock"
+            git -C "$RUNNER_TEMP/cb" restore crates/cbvault/Cargo.toml
+          done
+          python3 scripts/verify-corpus.py smoke "$RUNNER_TEMP/native"
+          python3 research/shared-api-poc/standalone_compare.py --before "$RUNNER_TEMP/before" --after "$RUNNER_TEMP/after" --db "$RUNNER_TEMP/native/native/realistic-25000.2cbh" --out evidence/paired.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: standalone-native-matcher
+          path: evidence/

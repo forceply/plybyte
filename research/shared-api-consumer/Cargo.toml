@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 [workspace]
 [dependencies]
-cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "5f82829bff27e1f9eb2a9ea162160f7cf36ece22" }
+cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "44515db8f977369a5682f84e9b3641e96feb6424" }
 plybyte = { path = "../../crates/plybyte" }
 plybyte-index-lab = { path = "../../crates/plybyte-index-lab", features = ["experiments"] }
 plybyte-core = { path = "../../crates/plybyte-core" }
