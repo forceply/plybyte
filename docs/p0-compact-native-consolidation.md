@@ -52,3 +52,46 @@ mainline .886/1.071, variation 1.240/1.335, rating 1.601/2.520, insert
 2.147/2.184, delete 2.169/2.208. Native physical allocation including side
 files was 4,941,019,264 bytes before and after the measured trace. These
 remain historical noncompacted measurements, not final schema data.
+
+## Accepted P0LAB05 evidence and next integration
+
+Official compact layout run 47311637475 passed at 25k and 100k: physical
+107859968 -> 101670912 and 1609248768 -> 1072394240 bytes respectively.
+The canonical logical hashes, exact page and aggregate identities, restored
+record hashes and repeated-edit traces agreed. Position-index table is
+unchanged at 76468224 and 862449664 bytes respectively (including aggregate
+rows); separate sparse text/variation tables account for the major rich
+corpus savings. No inferred 1M figure; extend the same hosted comparison.
+Independent 47311637288 passed both worker counts, 40 membership/page and
+40 occurrence checks per worker configuration. Positive typed scope tests
+also passed. Installed package run 47311637290 passed 19/19 jobs; representative
+native portability rerun 47311637314 passed after a cancelled macOS ARM
+producer. The newer 1M mutation run remains pending.
+
+Automatic fragment planning: real secondary candidate set used before
+replay; selective indexed metadata and broad short initial fragments choose
+direct borrowed replay; other fragments use combined sparse/early/terminal
+summary, with terminal pruning favored even for early queries. All paths
+retain the same matcher, prefix proof off, exact path unchanged. Material
+patterns use the existing conservative summary path. Developer diagnostics
+record route counts, stages and actual replay work; exact diagnostics expose
+cached aggregate eligibility. Same-file auto/direct/summary vs CBVault
+benchmark added with matched workers and five paired warm samples. Still
+requires measured planner results, larger-tier tests and broader adaptive
+selectivity (not a fully qualified planner yet). Repeated chunk metadata
+candidate construction remains a potential optimization.
+
+Dictionary reclamation is explicit and transactional: no refcount write
+on ordinary edits, scan compact headers to collect live names, rebuild
+dictionary and remap internal IDs while preserving stable logical records.
+Bounded at 1M dictionary names and 64 MiB live name payload; run on private
+maintenance generation, then compact/verify/publish. Names are exact
+UTF-8 interned strings, not normalized entity identities; case-normalized
+search remains in secondary keys. No global rename implied by changing a
+game association. Local test covers repeated name edits, unrelated records,
+pre-cancel, generation change and subsequent insertion. Large maintenance
+and multi-process fairness remain acceptance work.
+
+Shared API proposal establish-shared-chessdb-contract is additive and
+provisional. Do not extract/publish until maintainers agree. Existing
+exact/advanced semantic tests remain authoritative.

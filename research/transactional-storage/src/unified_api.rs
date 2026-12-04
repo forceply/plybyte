@@ -490,6 +490,12 @@ impl mutable::Write for Writer<'_, '_> {
         self.tables.game(self.t, id)
     }
 }
+#[derive(Debug, Clone, Copy)]
+pub struct DictionaryMaintenance {
+    pub before: u64,
+    pub after: u64,
+    pub headers_rewritten: u64,
+}
 #[derive(Default, Debug, Clone, Copy)]
 pub struct MutationStats {
     pub changed_games: u64,
@@ -529,6 +535,13 @@ pub struct FragmentDiagnostics {
     pub prefix_rejections: u64,
     pub bodies: u64,
     pub matches: u64,
+    pub direct_ranges: u64,
+    pub summary_ranges: u64,
+    pub metadata_ranges: u64,
+    pub terminal_ranges: u64,
+    pub temporal_ranges: u64,
+    pub pattern_ranges: u64,
+    pub planning_ns: u64,
     pub work: Work,
 }
 impl FragmentDiagnostics {
@@ -539,6 +552,13 @@ impl FragmentDiagnostics {
         self.summaries += x.summaries;
         self.bodies += x.bodies;
         self.matches += x.matches;
+        self.direct_ranges += x.direct_ranges;
+        self.summary_ranges += x.summary_ranges;
+        self.metadata_ranges += x.metadata_ranges;
+        self.terminal_ranges += x.terminal_ranges;
+        self.temporal_ranges += x.temporal_ranges;
+        self.pattern_ranges += x.pattern_ranges;
+        self.planning_ns += x.planning_ns;
         self.header_ns += x.header_ns;
         self.summary_get_ns += x.summary_get_ns;
         self.summary_filter_ns += x.summary_filter_ns;
@@ -638,6 +658,30 @@ impl Pinned<'_> {
             Some(a) => Ok(a.iter().copied().collect()),
             None => self.tables.ids(self.tx),
         }
+    }
+    /// Explain the existing exact path without changing its execution.
+    pub fn explain_query(&self, q: &Query, c: &Cancel) -> Result<serde_json::Value> {
+        c.check()?;
+        let timer = Instant::now();
+        let allowed = self.candidates(q, c)?;
+        let exact = matches!(
+            q.position.as_ref().map(|p| &p.position),
+            Some(Position::Exact(_))
+        );
+        let cached = mutable::has_cached_aggregate(
+            &Lmdb {
+                table: self.tables.index,
+                tx: self.tx,
+            },
+            q,
+        )?;
+        Ok(serde_json::json!({
+            "strategy":if exact{"exact-postings"}else{"metadata-or-replay"},
+            "exact_postings":exact,
+            "metadata_candidates":allowed.as_ref().map(|v|v.len()),
+            "cached_aggregate":cached,
+            "planning_ns":timer.elapsed().as_nanos() as u64
+        }))
     }
     pub fn query(&self, q: &Query, c: &Cancel) -> Result<Vec<Row>> {
         let allowed = self.candidates(q, c)?;
@@ -780,12 +824,65 @@ impl Pinned<'_> {
         c: &Cancel,
         profile: bool,
         prefix_plies: Option<usize>,
+        visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+    ) -> Result<FragmentDiagnostics> {
+        self.fragment_execute(
+            fragment,
+            filter,
+            metadata,
+            occurrences,
+            Some(prune),
+            range,
+            c,
+            profile,
+            prefix_plies,
+            visit,
+        )
+    }
+    /// Production policy selects execution on the pinned generation. The
+    /// caller controls workers, result collection and cancellation.
+    #[allow(clippy::too_many_arguments)]
+    pub fn fragment_visit_auto(
+        &self,
+        fragment: &CompiledFragment,
+        filter: &Filter,
+        metadata: &CompiledMetadata,
+        occurrences: Occurrences,
+        range: Option<(GameId, GameId)>,
+        c: &Cancel,
+        profile: bool,
+        visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+    ) -> Result<FragmentDiagnostics> {
+        self.fragment_execute(
+            fragment,
+            filter,
+            metadata,
+            occurrences,
+            None,
+            range,
+            c,
+            profile,
+            None,
+            visit,
+        )
+    }
+    fn fragment_execute(
+        &self,
+        fragment: &CompiledFragment,
+        filter: &Filter,
+        metadata: &CompiledMetadata,
+        occurrences: Occurrences,
+        prune: Option<bool>,
+        range: Option<(GameId, GameId)>,
+        c: &Cancel,
+        profile: bool,
+        prefix_plies: Option<usize>,
         mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
     ) -> Result<FragmentDiagnostics> {
         if range.is_some_and(|(a, b)| a > b) {
             return Err(Error::Invalid("invalid id range".into()));
         }
-        if prune && !self.summaries.enabled() {
+        if prune == Some(true) && !self.summaries.enabled() {
             return Err(Error::Unsupported("fragment summaries not built"));
         }
         use plybyte_index_lab::advanced::records::RecordSource;
@@ -804,8 +901,31 @@ impl Pinned<'_> {
             position: None,
             sort: Sort::Id,
         };
+        let planning = profile.then(Instant::now);
         let allowed = self.candidates(&q, c)?;
-        let mut d = FragmentDiagnostics::default();
+        let live = self.tables.header.stat(self.tx).map_err(io)?.entries;
+        let selective = allowed
+            .as_ref()
+            .is_some_and(|ids| ids.len() <= 1024 || ids.len().saturating_mul(16) <= live);
+        // Terminal classification is cheap and decisive even for short windows.
+        // Metadata-first selective scans avoid per-candidate summary seeks.
+        let prune = prune.unwrap_or_else(|| {
+            self.summaries.enabled()
+                && (metadata.needs_ending() || (!selective && !fragment.prefers_direct_replay()))
+        });
+        let mut d = FragmentDiagnostics {
+            direct_ranges: u64::from(!prune),
+            summary_ranges: u64::from(prune),
+            metadata_ranges: u64::from(allowed.is_some()),
+            terminal_ranges: u64::from(
+                prune
+                    && metadata.needs_ending()
+                    && self.summaries == SummaryMode::SparseEarlyTerminal,
+            ),
+            temporal_ranges: u64::from(fragment.is_temporal()),
+            planning_ns: planning.map_or(0, |t| t.elapsed().as_nanos() as u64),
+            ..Default::default()
+        };
         let borrowed = |id,
                         plies,
                         d: &mut FragmentDiagnostics,
@@ -1161,7 +1281,12 @@ impl Pinned<'_> {
         } else {
             None
         };
-        let mut d = FragmentDiagnostics::default();
+        let mut d = FragmentDiagnostics {
+            pattern_ranges: 1,
+            direct_ranges: u64::from(!prune),
+            summary_ranges: u64::from(prune),
+            ..Default::default()
+        };
         let has_facts = self.tables.facts.stat(self.tx).map_err(io)?.entries != 0;
         for row in self.tables.header.range(self.tx, &bounds).map_err(io)? {
             c.check()?;
@@ -1966,6 +2091,156 @@ impl UnifiedLab {
         drop(ticket);
         Ok((sid, inserted, stats))
     }
+    /// Explicit dictionary maintenance on a private writable generation.
+    /// No per-record reference counts or ordinary-edit write amplification.
+    /// Internal dictionary IDs are dense and may be reassigned; public
+    /// GameId and source EntityId values never change. Cancel/MapFull rolls
+    /// back every rewrite. Compact and publish a separate verified copy next.
+    pub fn reclaim_dictionary(
+        &self,
+        expected: SnapshotId,
+        c: &Cancel,
+    ) -> Result<(SnapshotId, DictionaryMaintenance)> {
+        use std::collections::BTreeSet;
+        use std::ops::Bound;
+        if self.read_only {
+            return Err(Error::ReadOnly);
+        }
+        c.check()?;
+        let _exclusive = self.gate.resize().map_err(|e| io(format!("{e:?}")))?;
+        let mut t = self.env.write_txn().map_err(io)?;
+        let (mut sid, next, digest, mut index_digest) = self.tables.state(&t)?;
+        if sid != expected {
+            return Err(Error::Conflict);
+        }
+        let entries = self.tables.dictionary.stat(&t).map_err(io)?.entries;
+        if entries % 2 != 0 || entries > 2_000_000 {
+            return Err(Error::Invalid("dictionary maintenance entry limit".into()));
+        }
+        let before = entries / 2;
+        let mut live = BTreeSet::new();
+        for row in self.tables.header.iter(&t).map_err(io)? {
+            c.check()?;
+            let (_, h) = row.map_err(io)?;
+            compact_record::header_identity(h)?;
+            for b in h[12..28].chunks_exact(4) {
+                let id = u32::from_le_bytes(b.try_into().unwrap());
+                if id != 0 {
+                    live.insert(id);
+                }
+            }
+            if live.len() > before {
+                return Err(bad("dictionary coverage"));
+            }
+        }
+        let mut names = vec![];
+        let mut bytes = 0usize;
+        let mut remap = BTreeMap::new();
+        for id in live {
+            c.check()?;
+            let name = self.tables.name(&t, id)?;
+            bytes = bytes
+                .checked_add(name.len())
+                .ok_or_else(|| bad("dictionary bytes"))?;
+            if bytes > 64 * 1024 * 1024 {
+                return Err(Error::Invalid("dictionary maintenance memory limit".into()));
+            }
+            let new = u32::try_from(names.len() + 1).map_err(bad)?;
+            let mut lookup = vec![b'n'];
+            lookup.extend(Sha256::digest(name.as_bytes()));
+            if self.tables.dictionary.get(&t, &lookup).map_err(io)?
+                != Some(id.to_le_bytes().as_slice())
+            {
+                return Err(bad("dictionary reverse mismatch"));
+            }
+            remap.insert(id, new);
+            names.push(name);
+        }
+        let mut report = DictionaryMaintenance {
+            before: before as u64,
+            after: names.len() as u64,
+            headers_rewritten: 0,
+        };
+        if before == names.len() {
+            return Ok((sid, report));
+        }
+        // Remove the old dictionary contribution to the shared index seal.
+        for row in self.tables.dictionary.iter(&t).map_err(io)? {
+            c.check()?;
+            let (k, v) = row.map_err(io)?;
+            xor_record(&mut index_digest, 5, k, v);
+        }
+        // Read/rewrite bounded batches; no mutating a live immutable cursor.
+        let mut last = None;
+        loop {
+            c.check()?;
+            let batch = {
+                let lo = last.as_ref().map_or(Bound::Unbounded, |v: &[u8; 8]| {
+                    Bound::Excluded(v.as_slice())
+                });
+                let mut out = Vec::new();
+                for row in self
+                    .tables
+                    .header
+                    .range(&t, &(lo, Bound::Unbounded))
+                    .map_err(io)?
+                    .take(256)
+                {
+                    let (k, v) = row.map_err(io)?;
+                    let k: [u8; 8] = k.try_into().map_err(bad)?;
+                    let mut h = v.to_vec();
+                    compact_record::header_identity(&h)?;
+                    let mut changed = false;
+                    for b in h[12..28].chunks_exact_mut(4) {
+                        let id = u32::from_le_bytes(b.try_into().unwrap());
+                        if id == 0 {
+                            continue;
+                        }
+                        let new = *remap.get(&id).ok_or_else(|| bad("missing live name"))?;
+                        if new != id {
+                            b.copy_from_slice(&new.to_le_bytes());
+                            changed = true;
+                        }
+                    }
+                    out.push((k, changed.then_some(h)));
+                }
+                out
+            };
+            if batch.is_empty() {
+                break;
+            }
+            for (k, v) in batch {
+                last = Some(k);
+                if let Some(h) = v {
+                    self.tables.header.put(&mut t, &k, &h).map_err(io)?;
+                    report.headers_rewritten += 1;
+                }
+            }
+        }
+        self.tables.dictionary.clear(&mut t).map_err(io)?;
+        for (name, id) in names.iter().zip(1u32..) {
+            c.check()?;
+            let actual = self.tables.intern(&mut t, name, &mut index_digest)?;
+            if actual != id {
+                return Err(bad("dictionary rebuild identity"));
+            }
+        }
+        sid.generation = sid
+            .generation
+            .checked_add(1)
+            .ok_or_else(|| bad("generation exhaustion"))?;
+        self.tables
+            .meta
+            .put(
+                &mut t,
+                b"state",
+                &meta_bytes(sid, next, digest, index_digest),
+            )
+            .map_err(io)?;
+        c.check()?;
+        t.commit().map_err(io)?;
+        Ok((sid, report))
+    }
     /// Copy a consistent native snapshot into an exclusively created file.
     /// The caller must verify the output before publishing it. Never overwrite
     /// an existing or potentially mapped image.
@@ -2148,6 +2423,154 @@ mod tests {
             assert!(crate::header_identity(&parts[0][..parts[0].len() - 1]).is_err());
         }
     }
+    #[test]
+    fn automatic_plans_preserve_occurrences() {
+        use plybyte_index_lab::advanced::{
+            parse_fragment,
+            records::{Criteria, Ending},
+            FragmentQuery,
+        };
+        let root =
+            plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "auto-planner").unwrap();
+        struct Cleanup(PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(root.clone());
+        let db = UnifiedLab::open(&root.join("db"), &root, Some([99; 16])).unwrap();
+        let c = Cancel::default();
+        let games = plybyte_conformance::fixtures::semantic_games().unwrap();
+        db.apply(
+            db.read(|p, _| Ok(p.id())).unwrap(),
+            games.into_iter().map(Mutation::Insert).collect(),
+            &c,
+        )
+        .unwrap();
+        db.read(|p, c| {
+            for (look, last, endings, scope, direct) in [
+                ("Pe2", 1, vec![], Scope::Mainline, true),
+                ("Bh7", 40, vec![], Scope::Mainline, false),
+                ("Pe2", 1, vec![Ending::Mate], Scope::Mainline, false),
+                ("Pe2", 2, vec![], Scope::AllVariations, false),
+            ] {
+                let f = CompiledFragment::new(FragmentQuery {
+                    look_for: parse_fragment(look)?,
+                    last,
+                    scope,
+                    ..Default::default()
+                })?;
+                let m = CompiledMetadata::new(Criteria {
+                    endings,
+                    ..Default::default()
+                })?;
+                for occurrences in [Occurrences::FirstPerGame, Occurrences::All] {
+                    let mut expected = vec![];
+                    p.fragment_visit_scoped(
+                        &f,
+                        &Filter::All,
+                        &m,
+                        occurrences,
+                        false,
+                        c,
+                        |id, h| {
+                            expected.push((id, h));
+                            Ok(())
+                        },
+                    )?;
+                    let mut actual = vec![];
+                    let d = p.fragment_visit_auto(
+                        &f,
+                        &Filter::All,
+                        &m,
+                        occurrences,
+                        None,
+                        c,
+                        true,
+                        |id, h| {
+                            actual.push((id, h));
+                            Ok(())
+                        },
+                    )?;
+                    assert_eq!(actual, expected);
+                    assert_eq!(d.direct_ranges, u64::from(direct));
+                    assert_eq!(d.summary_ranges, u64::from(!direct));
+                }
+            }
+            Ok(())
+        })
+        .unwrap();
+        db.close();
+    }
+
+    #[test]
+    fn dictionary_reclaim_preserves_associations_and_snapshot() {
+        let root =
+            plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "dict-reclaim").unwrap();
+        struct Cleanup(PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(root.clone());
+        let db = UnifiedLab::open(&root.join("db"), &root, Some([81; 16])).unwrap();
+        let c = Cancel::default();
+        let mut a = plybyte_conformance::sample_game();
+        a.header.white.name = Some("Shared".into());
+        a.header.white.id = Some(EntityId(42));
+        let mut b = a.clone();
+        b.header.black.name = Some("Other".into());
+        let (mut sid, ids) = db
+            .apply(
+                db.read(|p, _| Ok(p.id())).unwrap(),
+                vec![Mutation::Insert(a.clone()), Mutation::Insert(b.clone())],
+                &c,
+            )
+            .unwrap();
+        a.header.id = ids[0];
+        b.header.id = ids[1];
+        for i in 0..20 {
+            a.header.white.name = Some(format!("Edited {i}"));
+            (sid, _) = db
+                .apply(sid, vec![Mutation::Replace(a.clone())], &c)
+                .unwrap();
+        }
+        db.read(|p, c| {
+            assert_eq!(p.game(ids[1], c)?, b);
+            assert_eq!(p.verify(c)?, 2);
+            Ok(())
+        })
+        .unwrap();
+        let cancelled = Cancel::default();
+        cancelled.cancel();
+        assert!(db.reclaim_dictionary(sid, &cancelled).is_err());
+        let (new, stats) = db.reclaim_dictionary(sid, &c).unwrap();
+        assert!(stats.before >= stats.after + 19);
+        assert!(stats.headers_rewritten > 0);
+        assert_ne!(new, sid);
+        db.read(|p, c| {
+            assert_eq!(p.games(c)?, vec![a.clone(), b.clone()]);
+            assert_eq!(p.verify(c)?, 2);
+            Ok(())
+        })
+        .unwrap();
+        // New names may be added after maintenance without ID collision.
+        a.header.white.name = Some("New after GC".into());
+        let (new, _) = db
+            .apply(new, vec![Mutation::Replace(a.clone())], &c)
+            .unwrap();
+        db.read(|p, c| {
+            assert_eq!(p.games(c)?, vec![a, b]);
+            assert_eq!(p.id(), new);
+            assert_eq!(p.verify(c)?, 2);
+            Ok(())
+        })
+        .unwrap();
+        db.close();
+    }
+
     #[test]
     fn compact_columns_dictionary_and_sparse_text() {
         let root = plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "compact-columns")

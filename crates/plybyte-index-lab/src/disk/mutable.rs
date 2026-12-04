@@ -840,6 +840,19 @@ pub fn query_bits(
     sort_rows(&mut rows, q.sort);
     Ok(rows)
 }
+/// Diagnostic only: true when the requested exact aggregate can use the
+/// complete cached statistics rather than replay or filtered postings.
+pub fn has_cached_aggregate(r: &impl DiskRead, q: &Query) -> Result<bool> {
+    if q.filter != Filter::All {
+        return Ok(false);
+    }
+    match q.position.as_ref().map(|p| &p.position) {
+        Some(Position::Exact(start)) => Ok(r
+            .get(&akey(&Key::of(&start.board()?)), MAX_BLOCK)?
+            .is_some()),
+        _ => Ok(false),
+    }
+}
 pub fn aggregate(
     r: &impl DiskRead,
     source: &impl Source,

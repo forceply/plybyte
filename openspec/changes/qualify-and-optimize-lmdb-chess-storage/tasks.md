@@ -52,3 +52,9 @@
 - [x] Archive completed historical million-game durable edit baseline 47245425242; verified corpus identity and 30 samples per operation.
 - [x] Consolidate P3 borrowed replay and compact terminal-summary candidate; integrate compact dictionary, unframed standard starts, sparse text and independent variation columns (experimental P0LAB05).
 - [ ] Complete isolated official-native compact layout 25k/100k gate, independent occurrence identities and final schema package matrix; no format freeze.
+
+- [x] Official P0LAB05 compact storage and logical/exact regression 25k/100k (47311637475).
+- [x] Official independent membership/occurrence and typed scope gate (47311637288); installed package workflow 19/19 (47311637290); representative native rerun passed (47311637314).
+- [x] Implement automatic fragment route, opt-in diagnostics and explicit dictionary maintenance; local 8/8 native tests.
+- [ ] Inspect automatic planner same-file paired measurements, official dictionary maintenance and 1M compact footprint.
+- [ ] Final shared public API coordination (establish-shared-chessdb-contract), optional-index fallbacks, native dependency and resource/distribution release gates.

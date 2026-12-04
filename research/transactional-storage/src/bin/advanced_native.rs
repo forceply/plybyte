@@ -119,8 +119,14 @@ fn query(a: &[String]) -> R<()> {
     let db_path = Path::new(&a[2]);
     let req: Value = serde_json::from_reader(File::open(&a[3])?)?;
     let q = &req["query"];
-    let prune =
-        SummaryMode::profile(req["profile"].as_str().ok_or("profile")?)? != SummaryMode::Off;
+    let auto = req["plan"] == "auto";
+    let prune = if auto {
+        true
+    } else if req["plan"] == "direct" {
+        false
+    } else {
+        SummaryMode::profile(req["profile"].as_str().ok_or("profile")?)? != SummaryMode::Off
+    };
     let profiled = req["profiled"] == true;
     let verify_hits = req["verify_hits"] == true || req["occurrences"] == "all";
     let occurrences = if req["occurrences"] == "all" {
@@ -325,6 +331,17 @@ fn query(a: &[String]) -> R<()> {
                                     c,
                                     visitor,
                                 )
+                            } else if auto {
+                                p.fragment_visit_auto(
+                                    f.as_ref().unwrap(),
+                                    filter,
+                                    metadata,
+                                    occurrences,
+                                    Some((GameId(begin), GameId(end))),
+                                    c,
+                                    profiled,
+                                    visitor,
+                                )
                             } else {
                                 p.fragment_visit_range_profiled(
                                     f.as_ref().unwrap(),
@@ -373,7 +390,7 @@ fn query(a: &[String]) -> R<()> {
     db.close();
     println!(
         "{}",
-        json!({"query_id":q["id"],"complete":true,"failed":0,"matches":total,"ids":ids,"query_ns":query_ns,"workers":workers,"native_version":version(),"snapshot":sid,"candidates":d.candidates,"replayed":d.bodies,"summary_reads":d.summaries,"header_reads":d.headers,"header_projections":d.header_projections,"positions":d.work.positions_tested,"moves":d.work.moves_replayed,"profiled":profiled,"prefix_plies":prefix_plies,"after":after,"verify_hits":verify_hits,"occurrence_digests":if verify_hits{Some(digests)}else{None},"hit_count":hit_count,"occurrence_ranges":occurrence_ranges,"prefix_matches":d.prefix_matches,"prefix_rejections":d.prefix_rejections,"stage_ns":{"header":d.header_ns,"summary_get":d.summary_get_ns,"summary_filter":d.summary_filter_ns,"body":d.body_ns,"replay":d.replay_ns,"result":d.result_ns,"prefix":d.prefix_ns}})
+        json!({"query_id":q["id"],"complete":true,"failed":0,"matches":total,"ids":ids,"query_ns":query_ns,"workers":workers,"native_version":version(),"snapshot":sid,"candidates":d.candidates,"replayed":d.bodies,"summary_reads":d.summaries,"header_reads":d.headers,"header_projections":d.header_projections,"positions":d.work.positions_tested,"moves":d.work.moves_replayed,"profiled":profiled,"prefix_plies":prefix_plies,"after":after,"verify_hits":verify_hits,"occurrence_digests":if verify_hits{Some(digests)}else{None},"hit_count":hit_count,"occurrence_ranges":occurrence_ranges,"prefix_matches":d.prefix_matches,"prefix_rejections":d.prefix_rejections,"plan":{"automatic":auto,"direct_ranges":d.direct_ranges,"summary_ranges":d.summary_ranges,"metadata_ranges":d.metadata_ranges,"terminal_ranges":d.terminal_ranges,"temporal_ranges":d.temporal_ranges,"pattern_ranges":d.pattern_ranges},"stage_ns":{"planning":d.planning_ns,"header":d.header_ns,"summary_get":d.summary_get_ns,"summary_filter":d.summary_filter_ns,"body":d.body_ns,"replay":d.replay_ns,"result":d.result_ns,"prefix":d.prefix_ns}})
     );
     Ok(())
 }

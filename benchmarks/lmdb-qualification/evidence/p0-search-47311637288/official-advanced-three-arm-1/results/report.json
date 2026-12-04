@@ -1,0 +1,2086 @@
+{
+  "baseline": {
+    "repo": "https://github.com/itshak/cbvault",
+    "revision": "3ce3c52b0f64ff228735ff9099fc84627b1d034d",
+    "version": "0.4.0",
+    "gigachess": "0.3.1",
+    "gigachess_registry_sha256": "8a9609d092d582896b417ddedf0b520b5753a5bcf42a46e4d6d608769b2d04cf",
+    "status": "release-preparation commit; tag and registry publication not independently verified at pin time"
+  },
+  "baseline_binary_sha256": "6c6398716d7f5cf8d08299a1cff7a55a8dababe3e6ee1a5db892cc0c166bb210",
+  "candidate_binary_sha256": "77e841dbfc7d59e60be0d4c8a9f7400ade9eff3518517391a1d0df3df867b36e",
+  "source_archive_sha256": "e876bcdf98527f254ca4c4f6e0562a1ac0a0c9b7fc892f7c4783ff35ff0c7e04",
+  "canonical_sha256": "dead200810acc0a6051eebcbc67c89a5b0dd94bebd75ec8bf11d834172f91755",
+  "mapping_sha256": "be1a1342e94193745391dd6d59d157aa2582d4b90047edcc073911d259d70d06",
+  "builds": {
+    "direct": {
+      "build_ns": 9257286027,
+      "compact_ns": 66626958,
+      "compact_path": "/home/runner/work/_temp/three-arm/direct.compact",
+      "early_bytes": 0,
+      "early_covered": 0,
+      "games": 25000,
+      "native_version": "1.0.3",
+      "physical_bytes": 96841728,
+      "profile": "direct",
+      "snapshot": {
+        "generation": 49,
+        "source": [
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40
+        ]
+      },
+      "summary_builds": 0,
+      "summary_bytes": 0,
+      "summary_physical_bytes": 0,
+      "summary_writes": 0,
+      "table_physical_bytes": {
+        "annotations": 520192,
+        "entity-names": 897024,
+        "fragment-summary": 0,
+        "headers": 1921024,
+        "meta": 4096,
+        "moves": 4030464,
+        "position-index": 76468224,
+        "record-facts": 0,
+        "secondary": 12652544,
+        "variation-moves": 335872
+      }
+    },
+    "sparse-early32-terminal": {
+      "build_ns": 10153854025,
+      "compact_ns": 58471106,
+      "compact_path": "/home/runner/work/_temp/three-arm/sparse-early32-terminal.compact",
+      "early_bytes": 349459,
+      "early_covered": 24981,
+      "games": 25000,
+      "native_version": "1.0.3",
+      "physical_bytes": 101670912,
+      "profile": "sparse-early32-terminal",
+      "snapshot": {
+        "generation": 49,
+        "source": [
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40
+        ]
+      },
+      "summary_builds": 25000,
+      "summary_bytes": 3991403,
+      "summary_physical_bytes": 4829184,
+      "summary_writes": 25000,
+      "table_physical_bytes": {
+        "annotations": 520192,
+        "entity-names": 897024,
+        "fragment-summary": 4829184,
+        "headers": 1921024,
+        "meta": 4096,
+        "moves": 4030464,
+        "position-index": 76468224,
+        "record-facts": 0,
+        "secondary": 12652544,
+        "variation-moves": 335872
+      }
+    }
+  },
+  "summary_marginal_bytes_per_game": 193.16736,
+  "oracle_report_sha256": "fbdc5f0985ac3730c972881f5178c1c00a51e01b72cf603534a56befd23bfc73",
+  "workers": 1,
+  "cold_policy": "file-local POSIX_FADV_DONTNEED; advisory; record observed process block-input counts, do not assume zero cache residency",
+  "scope": "game-only verified fixture; mainline moves table without annotations, variation tree full decode; game-only corpus; separate positive typed-scope gate; matched workers and ordered ID ranges",
+  "rows": [
+    {
+      "id": "initial",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 25000,
+      "ids_sha256": "c11f54599f7a80b9a7f4ce1769738c65892583406d71349050a0ed92a88a9d37",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 5214016,
+            "query_ns": 3609000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 9481024,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 25000,
+            "moves": 0,
+            "wall_ns": 12646561,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 22940878,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 25000,
+            "positions": 25000,
+            "moves": 0,
+            "wall_ns": 25844809,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "initial",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 25000,
+      "ids_sha256": "c11f54599f7a80b9a7f4ce1769738c65892583406d71349050a0ed92a88a9d37",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 5150499,
+            "query_ns": 4106000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 8112719,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 25000,
+            "moves": 0,
+            "wall_ns": 9061861,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 23835111,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 25000,
+            "positions": 25000,
+            "moves": 0,
+            "wall_ns": 24976132,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "strict-last-1",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 0,
+      "ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 6606289,
+            "query_ns": 5596000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 10037777,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 74644,
+            "moves": 49644,
+            "wall_ns": 11040248,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 13851644,
+            "candidates": 25000,
+            "replayed": 7363,
+            "summary_reads": 25000,
+            "positions": 22088,
+            "moves": 14725,
+            "wall_ns": 14893272,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "strict-last-1",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 0,
+      "ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 6639720,
+            "query_ns": 5548000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 10099272,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 74644,
+            "moves": 49644,
+            "wall_ns": 11119452,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 13783120,
+            "candidates": 25000,
+            "replayed": 7363,
+            "summary_reads": 25000,
+            "positions": 22088,
+            "moves": 14725,
+            "wall_ns": 14884274,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "strict-last-2",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 2965,
+      "ids_sha256": "072e3e20cd13714c983591805150c00f71fb453cffe6327d69869d0e7bfd8039",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 8573196,
+            "query_ns": 7362000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 12756098,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 121122,
+            "moves": 96122,
+            "wall_ns": 13942827,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 14830146,
+            "candidates": 25000,
+            "replayed": 7363,
+            "summary_reads": 25000,
+            "positions": 33921,
+            "moves": 26558,
+            "wall_ns": 16033677,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "strict-last-2",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 2965,
+      "ids_sha256": "072e3e20cd13714c983591805150c00f71fb453cffe6327d69869d0e7bfd8039",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 9447559,
+            "query_ns": 8520000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 12632204,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 121122,
+            "moves": 96122,
+            "wall_ns": 13602885,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 14880629,
+            "candidates": 25000,
+            "replayed": 7363,
+            "summary_reads": 25000,
+            "positions": 33921,
+            "moves": 26558,
+            "wall_ns": 15907824,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "bounded-fen",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 11174,
+      "ids_sha256": "c4cb93ec4210528b357b601986ef675f6c8c598c6f786e7640657d4d4492ab17",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 25558056,
+            "query_ns": 24204000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 34432661,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 36734,
+            "moves": 477624,
+            "wall_ns": 36433335,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 30290091,
+            "candidates": 25000,
+            "replayed": 11541,
+            "summary_reads": 25000,
+            "positions": 11739,
+            "moves": 219284,
+            "wall_ns": 32385885,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "bounded-fen",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 11174,
+      "ids_sha256": "c4cb93ec4210528b357b601986ef675f6c8c598c6f786e7640657d4d4492ab17",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 28851417,
+            "query_ns": 27559000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 33796049,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 36734,
+            "moves": 477624,
+            "wall_ns": 34958391,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 28907895,
+            "candidates": 25000,
+            "replayed": 11541,
+            "summary_reads": 25000,
+            "positions": 11739,
+            "moves": 219284,
+            "wall_ns": 30031586,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "bounded-relative",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 11174,
+      "ids_sha256": "c4cb93ec4210528b357b601986ef675f6c8c598c6f786e7640657d4d4492ab17",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 25568477,
+            "query_ns": 24267000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 33458284,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 36734,
+            "moves": 477624,
+            "wall_ns": 35473138,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 29076288,
+            "candidates": 25000,
+            "replayed": 11541,
+            "summary_reads": 25000,
+            "positions": 11739,
+            "moves": 219284,
+            "wall_ns": 31238475,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "bounded-relative",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 11174,
+      "ids_sha256": "c4cb93ec4210528b357b601986ef675f6c8c598c6f786e7640657d4d4492ab17",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 28887178,
+            "query_ns": 27811000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 34938585,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 36734,
+            "moves": 477624,
+            "wall_ns": 36074469,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 29013899,
+            "candidates": 25000,
+            "replayed": 11541,
+            "summary_reads": 25000,
+            "positions": 11739,
+            "moves": 219284,
+            "wall_ns": 30227258,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "rare",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 546,
+      "ids_sha256": "0286e5c69aaebb954727c2761360117eb49da3a981f9f95483eea7ada5e7a393",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 81283537,
+            "query_ns": 79978000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 96582875,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 1491442,
+            "moves": 1466442,
+            "wall_ns": 98069877,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 8085279,
+            "candidates": 25000,
+            "replayed": 589,
+            "summary_reads": 25000,
+            "positions": 23970,
+            "moves": 23381,
+            "wall_ns": 9545964,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "rare",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 546,
+      "ids_sha256": "0286e5c69aaebb954727c2761360117eb49da3a981f9f95483eea7ada5e7a393",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 94990788,
+            "query_ns": 93444000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 97676969,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 1491442,
+            "moves": 1466442,
+            "wall_ns": 99167082,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 8482978,
+            "candidates": 25000,
+            "replayed": 589,
+            "summary_reads": 25000,
+            "positions": 23970,
+            "moves": 23381,
+            "wall_ns": 9826543,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "mirror-horizontal",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 957,
+      "ids_sha256": "2530d92c93fa3a88266af3e496ca2b2ba43665533987e8d8ac5e1fd97b1ee4d1",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 85436905,
+            "query_ns": 83862000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 100964080,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 1481802,
+            "moves": 1456802,
+            "wall_ns": 102615681,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 10077829,
+            "candidates": 25000,
+            "replayed": 1038,
+            "summary_reads": 25000,
+            "positions": 44022,
+            "moves": 42984,
+            "wall_ns": 11596388,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "mirror-horizontal",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 957,
+      "ids_sha256": "2530d92c93fa3a88266af3e496ca2b2ba43665533987e8d8ac5e1fd97b1ee4d1",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 99275963,
+            "query_ns": 97928000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 98043280,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 1481802,
+            "moves": 1456802,
+            "wall_ns": 99619265,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 10123246,
+            "candidates": 25000,
+            "replayed": 1038,
+            "summary_reads": 25000,
+            "positions": 44022,
+            "moves": 42984,
+            "wall_ns": 11582419,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "mirror-vertical",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 894,
+      "ids_sha256": "ecf6316c346ad78f486f330207c3b5a1c36636e07a6137e7c0da07f1a1e40ecf",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 92072693,
+            "query_ns": 90687000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 100081672,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 1482908,
+            "moves": 1457908,
+            "wall_ns": 101656139,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 11593603,
+            "candidates": 25000,
+            "replayed": 981,
+            "summary_reads": 25000,
+            "positions": 43044,
+            "moves": 42063,
+            "wall_ns": 13051216,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "mirror-vertical",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 894,
+      "ids_sha256": "ecf6316c346ad78f486f330207c3b5a1c36636e07a6137e7c0da07f1a1e40ecf",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 107156171,
+            "query_ns": 105838000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 99165453,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 1482908,
+            "moves": 1457908,
+            "wall_ns": 100740016,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 10089155,
+            "candidates": 25000,
+            "replayed": 981,
+            "summary_reads": 25000,
+            "positions": 43044,
+            "moves": 42063,
+            "wall_ns": 11507750,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "mirror-both-or-exclude-length",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 65,
+      "ids_sha256": "8455e252a6a7cfb3997329b74a39b5cecd4c2ee7d3ad669c81d927ed851f3ca9",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 107643099,
+            "query_ns": 106095000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 112002246,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 1504545,
+            "moves": 1479545,
+            "wall_ns": 113486131,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 10828420,
+            "candidates": 25000,
+            "replayed": 480,
+            "summary_reads": 25000,
+            "positions": 30665,
+            "moves": 30185,
+            "wall_ns": 12169684,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "mirror-both-or-exclude-length",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 65,
+      "ids_sha256": "8455e252a6a7cfb3997329b74a39b5cecd4c2ee7d3ad669c81d927ed851f3ca9",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 142282185,
+            "query_ns": 140800000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 112932026,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 1504545,
+            "moves": 1479545,
+            "wall_ns": 114451036,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 8974836,
+            "candidates": 25000,
+            "replayed": 480,
+            "summary_reads": 25000,
+            "positions": 30665,
+            "moves": 30185,
+            "wall_ns": 10363814,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "joker-exclude",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 13768,
+      "ids_sha256": "b57ab47f42eab51ac8c2ca2db47dceaa32cbf7f32f0e306a1216dd6355df0a63",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 36325216,
+            "query_ns": 34576000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 41784640,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 540940,
+            "moves": 515940,
+            "wall_ns": 44204471,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 46050718,
+            "candidates": 25000,
+            "replayed": 24542,
+            "summary_reads": 25000,
+            "positions": 537749,
+            "moves": 513207,
+            "wall_ns": 48423593,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "joker-exclude",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 13768,
+      "ids_sha256": "b57ab47f42eab51ac8c2ca2db47dceaa32cbf7f32f0e306a1216dd6355df0a63",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 41493815,
+            "query_ns": 40235000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 41451692,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 540940,
+            "moves": 515940,
+            "wall_ns": 42748104,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 46378188,
+            "candidates": 25000,
+            "replayed": 24542,
+            "summary_reads": 25000,
+            "positions": 537749,
+            "moves": 513207,
+            "wall_ns": 47844649,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "exclude-only",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 24875,
+      "ids_sha256": "2b846b1977460b46d477160689ebcda0d7f577bd3715521a84cb19ddb4f25b19",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 6584200,
+            "query_ns": 4938000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 9394745,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 49875,
+            "moves": 24875,
+            "wall_ns": 12405929,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 23756148,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 25000,
+            "positions": 49875,
+            "moves": 24875,
+            "wall_ns": 26772028,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "exclude-only",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 24875,
+      "ids_sha256": "2b846b1977460b46d477160689ebcda0d7f577bd3715521a84cb19ddb4f25b19",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 6627297,
+            "query_ns": 5591000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 9012997,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 49875,
+            "moves": 24875,
+            "wall_ns": 10066328,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 23306620,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 25000,
+            "positions": 49875,
+            "moves": 24875,
+            "wall_ns": 24481228,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "or-only",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 25000,
+      "ids_sha256": "c11f54599f7a80b9a7f4ce1769738c65892583406d71349050a0ed92a88a9d37",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 5270517,
+            "query_ns": 3740000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 8541490,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 25000,
+            "moves": 0,
+            "wall_ns": 11481390,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 22658163,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 25000,
+            "positions": 25000,
+            "moves": 0,
+            "wall_ns": 25688196,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "or-only",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 25000,
+      "ids_sha256": "c11f54599f7a80b9a7f4ce1769738c65892583406d71349050a0ed92a88a9d37",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 5741735,
+            "query_ns": 4635000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 7832375,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 25000,
+            "moves": 0,
+            "wall_ns": 8877402,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 22145743,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 25000,
+            "positions": 25000,
+            "moves": 0,
+            "wall_ns": 23152932,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "variation",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 6765,
+      "ids_sha256": "3afd5cd96f2ad6fc3c227a9f9a2f2e757b9e302a12e26db6eebebd32ff7c8351",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 69567257,
+            "query_ns": 67937000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 192871671,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 631502,
+            "moves": 606502,
+            "wall_ns": 194960631,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 51468675,
+            "candidates": 25000,
+            "replayed": 8156,
+            "summary_reads": 25000,
+            "positions": 122487,
+            "moves": 114331,
+            "wall_ns": 53508942,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "variation",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 6765,
+      "ids_sha256": "3afd5cd96f2ad6fc3c227a9f9a2f2e757b9e302a12e26db6eebebd32ff7c8351",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 80223887,
+            "query_ns": 78906000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 190015438,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 631502,
+            "moves": 606502,
+            "wall_ns": 191548072,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 48947314,
+            "candidates": 25000,
+            "replayed": 8156,
+            "summary_reads": 25000,
+            "positions": 122487,
+            "moves": 114331,
+            "wall_ns": 50403160,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "mainline-control",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 6699,
+      "ids_sha256": "df04e9c185f98a2317e4ef3f6f76646fa5dc4ceaf8c5c4d8a8a63e6612a49de4",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 34556192,
+            "query_ns": 32984000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 44938961,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 617099,
+            "moves": 592099,
+            "wall_ns": 46712957,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 15720169,
+            "candidates": 25000,
+            "replayed": 8156,
+            "summary_reads": 25000,
+            "positions": 117523,
+            "moves": 109367,
+            "wall_ns": 17957335,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "mainline-control",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 6699,
+      "ids_sha256": "df04e9c185f98a2317e4ef3f6f76646fa5dc4ceaf8c5c4d8a8a63e6612a49de4",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 39887118,
+            "query_ns": 38646000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 42841776,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 617099,
+            "moves": 592099,
+            "wall_ns": 44223568,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 15467585,
+            "candidates": 25000,
+            "replayed": 8156,
+            "summary_reads": 25000,
+            "positions": 117523,
+            "moves": 109367,
+            "wall_ns": 16696137,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "variation-length",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 5743,
+      "ids_sha256": "902e0a1aba72e58d57a1581a029647a70c4654cfd3003f2c1535571371bfaed5",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 73094058,
+            "query_ns": 71604000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 197187778,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 658929,
+            "moves": 633929,
+            "wall_ns": 199186345,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 56222106,
+            "candidates": 25000,
+            "replayed": 8156,
+            "summary_reads": 25000,
+            "positions": 149914,
+            "moves": 141758,
+            "wall_ns": 58390461,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "variation-length",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 5743,
+      "ids_sha256": "902e0a1aba72e58d57a1581a029647a70c4654cfd3003f2c1535571371bfaed5",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 83967074,
+            "query_ns": 82605000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 198295536,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 658929,
+            "moves": 633929,
+            "wall_ns": 199990349,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 55819338,
+            "candidates": 25000,
+            "replayed": 8156,
+            "summary_reads": 25000,
+            "positions": 149914,
+            "moves": 141758,
+            "wall_ns": 57514278,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "metadata-selective",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 255,
+      "ids_sha256": "667912f9e2924ab8b523ca6621ffc1cdea5f1d0077c1c19d9a7320e0d8f21e91",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 2663501,
+            "query_ns": 1542000,
+            "replayed": 279,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 1079894,
+            "candidates": 279,
+            "replayed": 279,
+            "summary_reads": 0,
+            "positions": 2408,
+            "moves": 2129,
+            "wall_ns": 2141411,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 1509042,
+            "candidates": 279,
+            "replayed": 259,
+            "summary_reads": 279,
+            "positions": 1798,
+            "moves": 1539,
+            "wall_ns": 2529317,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "metadata-selective",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 255,
+      "ids_sha256": "667912f9e2924ab8b523ca6621ffc1cdea5f1d0077c1c19d9a7320e0d8f21e91",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 2399160,
+            "query_ns": 1421000,
+            "replayed": 279,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 1153796,
+            "candidates": 279,
+            "replayed": 279,
+            "summary_reads": 0,
+            "positions": 2408,
+            "moves": 2129,
+            "wall_ns": 2169742,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 1581777,
+            "candidates": 279,
+            "replayed": 259,
+            "summary_reads": 279,
+            "positions": 1798,
+            "moves": 1539,
+            "wall_ns": 2633875,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "metadata-result",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 530,
+      "ids_sha256": "a2282cf828f4d37d33ade8ecca71ac42d2bb85ae2f958d7c892259c762ca1c83",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 2733522,
+            "query_ns": 1549000,
+            "replayed": 834,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 2124902,
+            "candidates": 834,
+            "replayed": 834,
+            "summary_reads": 0,
+            "positions": 4813,
+            "moves": 3979,
+            "wall_ns": 3150218,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 3159864,
+            "candidates": 834,
+            "replayed": 586,
+            "summary_reads": 834,
+            "positions": 2094,
+            "moves": 1508,
+            "wall_ns": 5004175,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "metadata-result",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 530,
+      "ids_sha256": "a2282cf828f4d37d33ade8ecca71ac42d2bb85ae2f958d7c892259c762ca1c83",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 2611290,
+            "query_ns": 1592000,
+            "replayed": 834,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 2171498,
+            "candidates": 834,
+            "replayed": 834,
+            "summary_reads": 0,
+            "positions": 4813,
+            "moves": 3979,
+            "wall_ns": 3120415,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 3180980,
+            "candidates": 834,
+            "replayed": 586,
+            "summary_reads": 834,
+            "positions": 2094,
+            "moves": 1508,
+            "wall_ns": 4424113,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "ending-plus-position",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 6205,
+      "ids_sha256": "054d0b79ae94297519b0d96aa57ffeff59300e35f9f3db9e11caf23356d5bb33",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 83813002,
+            "query_ns": 82229000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 147206634,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 25000,
+            "moves": 0,
+            "wall_ns": 149365916,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 9020907,
+            "candidates": 25000,
+            "replayed": 6205,
+            "summary_reads": 25000,
+            "positions": 6205,
+            "moves": 0,
+            "wall_ns": 10965533,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "ending-plus-position",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 6205,
+      "ids_sha256": "054d0b79ae94297519b0d96aa57ffeff59300e35f9f3db9e11caf23356d5bb33",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 97432884,
+            "query_ns": 95935000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 146296367,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 25000,
+            "moves": 0,
+            "wall_ns": 147799434,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 9220003,
+            "candidates": 25000,
+            "replayed": 6205,
+            "summary_reads": 25000,
+            "positions": 6205,
+            "moves": 0,
+            "wall_ns": 10950884,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "analysis-only",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 0,
+      "ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 1919816,
+            "query_ns": 725000,
+            "replayed": 0,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 100840,
+            "candidates": 0,
+            "replayed": 0,
+            "summary_reads": 0,
+            "positions": 0,
+            "moves": 0,
+            "wall_ns": 1059646,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 92551,
+            "candidates": 0,
+            "replayed": 0,
+            "summary_reads": 0,
+            "positions": 0,
+            "moves": 0,
+            "wall_ns": 1008067,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "analysis-only",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 0,
+      "ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 1633426,
+            "query_ns": 649000,
+            "replayed": 0,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 148384,
+            "candidates": 0,
+            "replayed": 0,
+            "summary_reads": 0,
+            "positions": 0,
+            "moves": 0,
+            "wall_ns": 1112163,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 84355,
+            "candidates": 0,
+            "replayed": 0,
+            "summary_reads": 0,
+            "positions": 0,
+            "moves": 0,
+            "wall_ns": 920889,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "all-records",
+      "operation": "full_ids",
+      "cache": "warm",
+      "matches": 25000,
+      "ids_sha256": "c11f54599f7a80b9a7f4ce1769738c65892583406d71349050a0ed92a88a9d37",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 5062396,
+            "query_ns": 3566000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 8154003,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 25000,
+            "moves": 0,
+            "wall_ns": 11062694,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 22259740,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 25000,
+            "positions": 25000,
+            "moves": 0,
+            "wall_ns": 25116911,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "all-records",
+      "operation": "counted_first_page",
+      "cache": "warm",
+      "matches": 25000,
+      "ids_sha256": "c11f54599f7a80b9a7f4ce1769738c65892583406d71349050a0ed92a88a9d37",
+      "samples": [
+        {
+          "cbvault": {
+            "wall_ns": 4956177,
+            "query_ns": 3998000,
+            "replayed": 25000,
+            "block_input_operations": 0
+          },
+          "direct": {
+            "query_ns": 7893882,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 0,
+            "positions": 25000,
+            "moves": 0,
+            "wall_ns": 8862423,
+            "block_input_operations": 0
+          },
+          "sparse-early32-terminal": {
+            "query_ns": 22051295,
+            "candidates": 25000,
+            "replayed": 25000,
+            "summary_reads": 25000,
+            "positions": 25000,
+            "moves": 0,
+            "wall_ns": 23170164,
+            "block_input_operations": 0
+          }
+        }
+      ]
+    }
+  ],
+  "exact_regression": {},
+  "repeated_edits": {},
+  "production_correctness_only": true,
+  "occurrence_oracle": [
+    {
+      "id": "initial",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 45222,
+          "lo": 1,
+          "sha256": "c04a58c15181ce0ba7d8c5ae60dc0f93bbb258afe8ccfd43eb3f1fc87e35f95a"
+        }
+      ]
+    },
+    {
+      "id": "initial",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 45222,
+          "lo": 1,
+          "sha256": "c04a58c15181ce0ba7d8c5ae60dc0f93bbb258afe8ccfd43eb3f1fc87e35f95a"
+        }
+      ]
+    },
+    {
+      "id": "strict-last-1",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 0,
+          "lo": 1,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "id": "strict-last-1",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 0,
+          "lo": 1,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "id": "strict-last-2",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 5856,
+          "lo": 1,
+          "sha256": "08309ceb547fdbbc754ef38cbd3881599ab8d6326755cf17d4f2701ea7e0478d"
+        }
+      ]
+    },
+    {
+      "id": "strict-last-2",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 5856,
+          "lo": 1,
+          "sha256": "08309ceb547fdbbc754ef38cbd3881599ab8d6326755cf17d4f2701ea7e0478d"
+        }
+      ]
+    },
+    {
+      "id": "bounded-fen",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 22319,
+          "lo": 1,
+          "sha256": "f647a2e37fd8aa8d42cbd3d3aabd7eeddf27dcc7322c0bdd27ca00bce0e39b3e"
+        }
+      ]
+    },
+    {
+      "id": "bounded-fen",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 22319,
+          "lo": 1,
+          "sha256": "f647a2e37fd8aa8d42cbd3d3aabd7eeddf27dcc7322c0bdd27ca00bce0e39b3e"
+        }
+      ]
+    },
+    {
+      "id": "bounded-relative",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 22319,
+          "lo": 1,
+          "sha256": "f647a2e37fd8aa8d42cbd3d3aabd7eeddf27dcc7322c0bdd27ca00bce0e39b3e"
+        }
+      ]
+    },
+    {
+      "id": "bounded-relative",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 22319,
+          "lo": 1,
+          "sha256": "f647a2e37fd8aa8d42cbd3d3aabd7eeddf27dcc7322c0bdd27ca00bce0e39b3e"
+        }
+      ]
+    },
+    {
+      "id": "rare",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 2184,
+          "lo": 1,
+          "sha256": "558d0f73eb32cf1f75f905234fe15257bfaa2d3affff3513b0ef7d2bf86c9ba6"
+        }
+      ]
+    },
+    {
+      "id": "rare",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 2184,
+          "lo": 1,
+          "sha256": "558d0f73eb32cf1f75f905234fe15257bfaa2d3affff3513b0ef7d2bf86c9ba6"
+        }
+      ]
+    },
+    {
+      "id": "mirror-horizontal",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 3858,
+          "lo": 1,
+          "sha256": "bf2a085679f4296b7bbc81a8fec659ec7d6518bd66f7749f8d7a6ba7182410a0"
+        }
+      ]
+    },
+    {
+      "id": "mirror-horizontal",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 3858,
+          "lo": 1,
+          "sha256": "bf2a085679f4296b7bbc81a8fec659ec7d6518bd66f7749f8d7a6ba7182410a0"
+        }
+      ]
+    },
+    {
+      "id": "mirror-vertical",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 4256,
+          "lo": 1,
+          "sha256": "c65cfdca3ab1b8606bc249d449397e688bdd581c3c6b00d65ed3a4541605a322"
+        }
+      ]
+    },
+    {
+      "id": "mirror-vertical",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 4256,
+          "lo": 1,
+          "sha256": "c65cfdca3ab1b8606bc249d449397e688bdd581c3c6b00d65ed3a4541605a322"
+        }
+      ]
+    },
+    {
+      "id": "mirror-both-or-exclude-length",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 235,
+          "lo": 1,
+          "sha256": "b5ba0d095325f2e3e917a88f20fe6e0063bebefcd90b95f8480e8b9bd6718187"
+        }
+      ]
+    },
+    {
+      "id": "mirror-both-or-exclude-length",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 235,
+          "lo": 1,
+          "sha256": "b5ba0d095325f2e3e917a88f20fe6e0063bebefcd90b95f8480e8b9bd6718187"
+        }
+      ]
+    },
+    {
+      "id": "joker-exclude",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 165508,
+          "lo": 1,
+          "sha256": "bba656e9f26a870c613f5a72e5fdd9009328669899b962ee97bed7417cd2dcd6"
+        }
+      ]
+    },
+    {
+      "id": "joker-exclude",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 165508,
+          "lo": 1,
+          "sha256": "bba656e9f26a870c613f5a72e5fdd9009328669899b962ee97bed7417cd2dcd6"
+        }
+      ]
+    },
+    {
+      "id": "exclude-only",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 176145,
+          "lo": 1,
+          "sha256": "f59d2e2f9c30194b67498d2192e5b3d6ffb995dfba09b0742a6a791a81d483af"
+        }
+      ]
+    },
+    {
+      "id": "exclude-only",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 176145,
+          "lo": 1,
+          "sha256": "f59d2e2f9c30194b67498d2192e5b3d6ffb995dfba09b0742a6a791a81d483af"
+        }
+      ]
+    },
+    {
+      "id": "or-only",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 166858,
+          "lo": 1,
+          "sha256": "0d33aaf5d07b35cfb0d1d0b8e1bfc231ae489026051934f448eb54d233843c4c"
+        }
+      ]
+    },
+    {
+      "id": "or-only",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 166858,
+          "lo": 1,
+          "sha256": "0d33aaf5d07b35cfb0d1d0b8e1bfc231ae489026051934f448eb54d233843c4c"
+        }
+      ]
+    },
+    {
+      "id": "variation",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 73540,
+          "lo": 1,
+          "sha256": "c2e595da239ddb5d12a4487be70dddc475af51c6c588b236803ea959b05d31a7"
+        }
+      ]
+    },
+    {
+      "id": "variation",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 73540,
+          "lo": 1,
+          "sha256": "c2e595da239ddb5d12a4487be70dddc475af51c6c588b236803ea959b05d31a7"
+        }
+      ]
+    },
+    {
+      "id": "mainline-control",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 70304,
+          "lo": 1,
+          "sha256": "2be85b72b4e0355a52e85010a21f0462c310e57ddc10f3767142e42a8de5319a"
+        }
+      ]
+    },
+    {
+      "id": "mainline-control",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 70304,
+          "lo": 1,
+          "sha256": "2be85b72b4e0355a52e85010a21f0462c310e57ddc10f3767142e42a8de5319a"
+        }
+      ]
+    },
+    {
+      "id": "variation-length",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 59564,
+          "lo": 1,
+          "sha256": "d0112776773521f5fa19438e1c32c400929e97af66ca2843924222c17bc1c478"
+        }
+      ]
+    },
+    {
+      "id": "variation-length",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 59564,
+          "lo": 1,
+          "sha256": "d0112776773521f5fa19438e1c32c400929e97af66ca2843924222c17bc1c478"
+        }
+      ]
+    },
+    {
+      "id": "metadata-selective",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 4515,
+          "lo": 1,
+          "sha256": "8ad8149a1f3a55667270a0142b2537da428684451179781c1eee9a66612fac07"
+        }
+      ]
+    },
+    {
+      "id": "metadata-selective",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 4515,
+          "lo": 1,
+          "sha256": "8ad8149a1f3a55667270a0142b2537da428684451179781c1eee9a66612fac07"
+        }
+      ]
+    },
+    {
+      "id": "metadata-result",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 3876,
+          "lo": 1,
+          "sha256": "3e6a041044ace1a90f08f5fe63af7d0132f2c032e064048787396c19a8260462"
+        }
+      ]
+    },
+    {
+      "id": "metadata-result",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 3876,
+          "lo": 1,
+          "sha256": "3e6a041044ace1a90f08f5fe63af7d0132f2c032e064048787396c19a8260462"
+        }
+      ]
+    },
+    {
+      "id": "ending-plus-position",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 11147,
+          "lo": 1,
+          "sha256": "16e907f7f0554a3964e82de35aeb161f672483c6ba9d7254f94dd0bf77584f8c"
+        }
+      ]
+    },
+    {
+      "id": "ending-plus-position",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 11147,
+          "lo": 1,
+          "sha256": "16e907f7f0554a3964e82de35aeb161f672483c6ba9d7254f94dd0bf77584f8c"
+        }
+      ]
+    },
+    {
+      "id": "analysis-only",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 0,
+          "lo": 1,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "id": "analysis-only",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 0,
+          "lo": 1,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ]
+    },
+    {
+      "id": "all-records",
+      "arm": "direct",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 45222,
+          "lo": 1,
+          "sha256": "c04a58c15181ce0ba7d8c5ae60dc0f93bbb258afe8ccfd43eb3f1fc87e35f95a"
+        }
+      ]
+    },
+    {
+      "id": "all-records",
+      "arm": "sparse-early32-terminal",
+      "ranges": [
+        {
+          "hi": 25000,
+          "hits": 45222,
+          "lo": 1,
+          "sha256": "c04a58c15181ce0ba7d8c5ae60dc0f93bbb258afe8ccfd43eb3f1fc87e35f95a"
+        }
+      ]
+    }
+  ],
+  "passed": true
+}

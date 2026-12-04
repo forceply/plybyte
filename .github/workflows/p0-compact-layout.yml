@@ -13,13 +13,14 @@ permissions:
 jobs:
   compact:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
         include:
           - {tier: smoke, games: 25000, stem: realistic-25000}
           - {tier: rich, games: 100000, stem: rich-100000}
+          - {tier: standard, games: 1000000, stem: realistic-1000000}
     env:
       CARGO_BUILD_JOBS: 2
       CARGO_INCREMENTAL: 0

@@ -115,5 +115,38 @@ def main():
                 report["rows"].append({"id":q["id"],"operation":"full_ids" if limit==0 else "counted_first_page","cache":mode,"matches":len(expected),"ids_sha256":item["ids_sha256_u64le"],"samples":samples})
                 checkpoint()
         print(q["id"],len(expected),flush=True)
+    if a.production:
+        report["automatic"]=[]
+        build=builds["sparse-early32-terminal"]
+        # Same physical file, same result, same workers. No profile-shopping.
+        for item in ref["cases"]:
+            q=cases[item["id"]]
+            expected,_=native(a.baseline_cli,db,q,a.workers,"mapped")
+            for limit in (0,25):
+                want=expected if limit==0 else expected[:limit]
+                def candidate(plan,profiled=False,occurrences="first"):
+                    request_file.write_text(json.dumps({"query":q,"limit":limit,"exact_total":True,"profile":"sparse-early32-terminal","plan":plan,"workers":a.workers,"profiled":profiled,"occurrences":occurrences}),encoding="utf-8")
+                    r=json.loads(subprocess.check_output([str(a.candidate),"query",build["compact_path"],str(request_file)],text=True))
+                    assert r["ids"]==want and r["matches"]==len(expected) and r["snapshot"]==build["snapshot"] and r["complete"] and r["failed"]==0
+                    if occurrences=="all":assert r["occurrence_ranges"]==occurrence[q["id"]]["ranges"]
+                    return {k:r[k] for k in ("query_ns","plan","stage_ns","candidates","replayed","positions","summary_reads")}
+                # independent occurrence identity and opt-in stage diagnostics
+                explanation=candidate("auto",True,"all")
+                samples=[]
+                arms=["cbvault","direct","summary","auto"]
+                for arm in arms:
+                    if arm=="cbvault":native(a.baseline_cli,db,q,a.workers,"mapped",limit)
+                    else:candidate(arm)
+                for rep in range(5):
+                    row={}
+                    for arm in arms[rep%4:]+arms[:rep%4]:
+                        if arm=="cbvault":
+                            ids,r=native(a.baseline_cli,db,q,a.workers,"mapped",limit)
+                            assert ids==want and r["matches"]==len(expected)
+                            row[arm]={"query_ns":round(r["seconds"]*1e9)}
+                        else:row[arm]=candidate(arm)
+                    samples.append(row)
+                report["automatic"].append({"id":q["id"],"operation":"full_ids" if limit==0 else "counted_first_page","matches":len(expected),"explanation":explanation,"samples":samples})
+                checkpoint()
     report["passed"]=True;checkpoint()
 if __name__=="__main__":main()

@@ -94,6 +94,10 @@ fn execute(path: &str, request: &str) -> R<String> {
             "verify" => Ok(db.read(|p, c| {
                 Ok(json!({"snapshot":p.id(),"games":p.verify(c)?,"native_version":version()}))
             })?),
+            "explain" => {
+                let q: Query = serde_json::from_value(request["query"].clone())?;
+                Ok(db.read(|p, c| p.explain_query(&q, c))?)
+            }
             "query" => {
                 let q: Query = serde_json::from_value(request["query"].clone())?;
                 Ok(db.read(|p, c| {
@@ -161,20 +165,18 @@ fn execute(path: &str, request: &str) -> R<String> {
                 let limit = request["limit"].as_u64().unwrap_or(0) as usize;
                 Ok(db.read(|p, c| {
                     let mut rows = vec![];
-                    let d = p.fragment_visit_scoped(
-                        &f,
-                        &filter,
-                        &metadata,
-                        Occurrences::All,
-                        request["prune"] != false,
-                        c,
-                        |id, hits| {
-                            if limit == 0 || rows.len() < limit {
-                                rows.push(json!({"id":id,"hits":hits}));
-                            }
-                            Ok(())
-                        },
-                    )?;
+                    let visitor=|id,hits|{
+                        if limit==0||rows.len()<limit{rows.push(json!({"id":id,"hits":hits}));}
+                        Ok(())
+                    };
+                    let d=if let Some(prune)=request["prune"].as_bool(){
+                        p.fragment_visit_scoped(&f,&filter,&metadata,Occurrences::All,prune,c,visitor)?
+                    }else{
+                        p.fragment_visit_auto(&f,&filter,&metadata,Occurrences::All,None,c,request["explain"]==true,visitor)?
+                    };
+                    if request["explain"]==true{
+                        return Ok(json!({"rows":rows,"total":d.matches,"plan":{"direct_ranges":d.direct_ranges,"summary_ranges":d.summary_ranges,"metadata_ranges":d.metadata_ranges,"terminal_ranges":d.terminal_ranges,"temporal_ranges":d.temporal_ranges},"work":{"candidates":d.candidates,"replayed":d.bodies,"positions":d.work.positions_tested,"summary_reads":d.summaries},"stage_ns":{"planning":d.planning_ns,"header":d.header_ns,"summary_get":d.summary_get_ns,"summary_filter":d.summary_filter_ns,"replay":d.replay_ns,"result":d.result_ns,"body":d.body_ns}}));
+                    }
                     Ok(json!({"rows":rows,"total":d.matches}))
                 })?)
             }
@@ -185,6 +187,17 @@ fn execute(path: &str, request: &str) -> R<String> {
                     Ok(serde_json::to_value(p.page(&q, &page, c)?)
                         .map_err(|e| Error::Invalid(e.to_string()))?)
                 })?)
+            }
+            "reclaim_dictionary" => {
+                let expected: SnapshotId = serde_json::from_value(request["expected"].clone())?;
+                let c = Cancel::default();
+                if request["cancelled"] == true {
+                    c.cancel();
+                }
+                let (snapshot, m) = db.reclaim_dictionary(expected, &c)?;
+                Ok(
+                    json!({"snapshot":snapshot,"before":m.before,"after":m.after,"headers_rewritten":m.headers_rewritten}),
+                )
             }
             "compact" => {
                 let dst = request["destination"]

@@ -171,6 +171,20 @@ impl CompiledFragment {
     pub fn scope(&self) -> Scope {
         self.query.scope
     }
+    /// A cheap plan hint, never a semantic proof about an individual game.
+    /// Broad initial patterns and short prefixes are cheaper to replay directly.
+    pub fn prefers_direct_replay(&self) -> bool {
+        self.query.scope == Scope::Mainline
+            && self.query.first == 1
+            && self.query.last <= 5
+            && self.holds(&Board::startpos())
+    }
+    pub fn is_temporal(&self) -> bool {
+        self.query.length > 1
+            || self.query.first > 1
+            || self.query.last < 40
+            || self.query.scope == Scope::AllVariations
+    }
     pub fn holds(&self, b: &Board) -> bool {
         self.orientations.iter().any(|o| {
             let mut or_match = !o.has_or;
