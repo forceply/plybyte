@@ -1,0 +1,186 @@
+{
+  "bh7-horizontal": {
+    "matches": 27,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 0.002222
+  },
+  "bh7-vertical": {
+    "matches": 22,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 0.002165
+  },
+  "bc4-or-nf5": {
+    "matches": 3,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 0.00189
+  },
+  "pe2-last1": {
+    "matches": 512,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 5.1e-05
+  },
+  "opening-last1": {
+    "matches": 0,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 9.4e-05
+  },
+  "opening-last2": {
+    "matches": 64,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 0.000161
+  },
+  "kg1-last5": {
+    "matches": 54,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 0.000352
+  },
+  "kg1-last10": {
+    "matches": 248,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 0.00058
+  },
+  "black-kg8-last10": {
+    "matches": 206,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 0.000527
+  },
+  "kg1-first10-last10": {
+    "matches": 244,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 0.000527
+  },
+  "kg1-first10-last40": {
+    "matches": 359,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 0.000961
+  },
+  "mirror-switch": {
+    "matches": 508,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 8e-05
+  },
+  "length2": {
+    "matches": 107,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 0.00053
+  },
+  "length3": {
+    "matches": 95,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 0.000554
+  },
+  "bounded-last2": {
+    "matches": 305,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 0.000131
+  },
+  "relative-last2": {
+    "matches": 305,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 0.00011
+  },
+  "fen-exact3": {
+    "matches": 250,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 0.000175
+  },
+  "ep": {
+    "matches": 40,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 0.001843
+  },
+  "promotion": {
+    "matches": 0,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 0.001692
+  },
+  "variation": {
+    "matches": 154,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 0.001432
+  },
+  "variation-incl": {
+    "matches": 154,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 0.00156
+  },
+  "exclude-only": {
+    "matches": 508,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 7.4e-05
+  },
+  "joker": {
+    "matches": 400,
+    "records": 512,
+    "replayed": 512,
+    "failed": 0,
+    "complete": true,
+    "seconds": 0.00103
+  }
+}

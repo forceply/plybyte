@@ -1,0 +1,10 @@
+{
+  "source_revision": "671014d1dadbc18db6394af23eacc5f0f615ceeb",
+  "release_preparation_revision": "3ce3c52b0f64ff228735ff9099fc84627b1d034d",
+  "run": 47241618143,
+  "scope": "upstream pre-release CI evidence, independently checked raw report consistency; not P0 full independent replay or paired PlyByte benchmark",
+  "source_changes_between_revisions": "version declarations, lock local crate versions, changelog, README, accepted spec archive and docs; crates implementation unchanged",
+  "position_configurations": 96,
+  "stratified_public_fragment_checks": 46,
+  "exact_key_configurations": 24
+}

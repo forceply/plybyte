@@ -3,6 +3,7 @@
 - [x] Pin immutable 0.4.0 release-preparation source and GigaChess dependency checksum; inspect actual API/specs/tests/algorithms.
 - [ ] Independently confirm public 0.4.0 release/tag/package identity; compare package VCS revision to pin.
 - [x] Record full capability matrix, historical upstream evidence and unsupported features.
+- [x] Independently retrieve and validate upstream 96 position configuration reports, 46 fragment and 24 exact audit configurations; cross-check 23/23 controlled synthetic requests with P0 oracle.
 - [x] Create separate P0 independent oracle with synthetic regression tests (9/9 local, including paired-result negative controls).
 - [x] Register 20 matched baseline workloads and exact ordered ID verification harness.
 - [x] Implement candidate-neutral paired verifier (5 alternating repetitions, full IDs and counted page, exact membership and snapshot checks); awaiting actual native adapter.

@@ -1,0 +1,196 @@
+{
+  "source_run": 47241618143,
+  "source_revision": "671014d1dadbc18db6394af23eacc5f0f615ceeb",
+  "pgn_sha256": "134f96a2d922d147c5f6def694109f9e9dfab4e974c25321bb4e3e8f4cf1be44",
+  "expected_sha256": "3b3ef7e57a21121964b448af7e03bddd631655de8617b3e16bef072c0876a1d4",
+  "games": 15,
+  "checks": 23,
+  "passed": true,
+  "cases": [
+    {
+      "id": "bh7-horizontal",
+      "matches": []
+    },
+    {
+      "id": "bh7-vertical",
+      "matches": []
+    },
+    {
+      "id": "bc4-or-nf5",
+      "matches": []
+    },
+    {
+      "id": "pe2-last1",
+      "matches": [
+        "CBV-audit-empty",
+        "CBV-audit-bishop-end",
+        "CBV-audit-bishop-stays",
+        "CBV-audit-variation-only",
+        "CBV-audit-ep",
+        "CBV-audit-castle",
+        "CBV-audit-joker-pawn",
+        "CBV-audit-promotion-q",
+        "CBV-audit-promotion-r",
+        "CBV-audit-promotion-b",
+        "CBV-audit-promotion-n"
+      ]
+    },
+    {
+      "id": "opening-last1",
+      "matches": []
+    },
+    {
+      "id": "opening-last2",
+      "matches": [
+        "CBV-audit-bishop-end",
+        "CBV-audit-bishop-stays",
+        "CBV-audit-variation-only",
+        "CBV-audit-castle"
+      ]
+    },
+    {
+      "id": "kg1-last5",
+      "matches": [
+        "CBV-audit-castle"
+      ]
+    },
+    {
+      "id": "kg1-last10",
+      "matches": [
+        "CBV-audit-castle"
+      ]
+    },
+    {
+      "id": "black-kg8-last10",
+      "matches": [
+        "CBV-audit-castle"
+      ]
+    },
+    {
+      "id": "kg1-first10-last10",
+      "matches": []
+    },
+    {
+      "id": "kg1-first10-last40",
+      "matches": []
+    },
+    {
+      "id": "mirror-switch",
+      "matches": [
+        "CBV-audit-bishop-end",
+        "CBV-audit-bishop-stays",
+        "CBV-audit-variation-only",
+        "CBV-audit-mirror-switch",
+        "CBV-audit-custom-white3",
+        "CBV-audit-custom-black3",
+        "CBV-audit-ep",
+        "CBV-audit-castle",
+        "CBV-audit-joker-pawn",
+        "CBV-audit-promotion-q",
+        "CBV-audit-promotion-r",
+        "CBV-audit-promotion-b",
+        "CBV-audit-promotion-n"
+      ]
+    },
+    {
+      "id": "length2",
+      "matches": [
+        "CBV-audit-bishop-stays",
+        "CBV-audit-castle"
+      ]
+    },
+    {
+      "id": "length3",
+      "matches": [
+        "CBV-audit-bishop-stays",
+        "CBV-audit-castle"
+      ]
+    },
+    {
+      "id": "bounded-last2",
+      "matches": [
+        "CBV-audit-bishop-end",
+        "CBV-audit-bishop-stays",
+        "CBV-audit-variation-only",
+        "CBV-audit-ep",
+        "CBV-audit-castle"
+      ]
+    },
+    {
+      "id": "relative-last2",
+      "matches": [
+        "CBV-audit-bishop-end",
+        "CBV-audit-bishop-stays",
+        "CBV-audit-variation-only",
+        "CBV-audit-custom-white3",
+        "CBV-audit-custom-black3",
+        "CBV-audit-custom-black10",
+        "CBV-audit-ep",
+        "CBV-audit-castle"
+      ]
+    },
+    {
+      "id": "fen-exact3",
+      "matches": [
+        "CBV-audit-bishop-end",
+        "CBV-audit-bishop-stays",
+        "CBV-audit-custom-white3",
+        "CBV-audit-castle"
+      ]
+    },
+    {
+      "id": "ep",
+      "matches": [
+        "CBV-audit-ep"
+      ]
+    },
+    {
+      "id": "promotion",
+      "matches": [
+        "CBV-audit-promotion-n"
+      ]
+    },
+    {
+      "id": "variation",
+      "matches": [
+        "CBV-audit-bishop-end",
+        "CBV-audit-bishop-stays",
+        "CBV-audit-castle"
+      ]
+    },
+    {
+      "id": "variation-incl",
+      "matches": [
+        "CBV-audit-bishop-end",
+        "CBV-audit-bishop-stays",
+        "CBV-audit-variation-only",
+        "CBV-audit-castle"
+      ]
+    },
+    {
+      "id": "exclude-only",
+      "matches": [
+        "CBV-audit-bishop-end",
+        "CBV-audit-bishop-stays",
+        "CBV-audit-variation-only",
+        "CBV-audit-mirror-switch",
+        "CBV-audit-custom-white3",
+        "CBV-audit-custom-black3",
+        "CBV-audit-custom-black10",
+        "CBV-audit-ep",
+        "CBV-audit-castle",
+        "CBV-audit-joker-pawn",
+        "CBV-audit-promotion-q",
+        "CBV-audit-promotion-r",
+        "CBV-audit-promotion-b",
+        "CBV-audit-promotion-n"
+      ]
+    },
+    {
+      "id": "joker",
+      "matches": [
+        "CBV-audit-joker-pawn"
+      ]
+    }
+  ]
+}
