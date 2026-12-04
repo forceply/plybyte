@@ -59,16 +59,15 @@ pub fn decode_header(b: &[u8], mut name: impl FnMut(u32) -> Result<String>) -> R
     let (id, mainline_plies) = header_identity(b)?;
     let (ids, date, white_elo, black_elo, result, eco, round, tags): Tail =
         opts().deserialize(&b[28..]).map_err(bad)?;
-    let mut entities = Vec::with_capacity(4);
-    for (i, source_id) in ids.into_iter().enumerate() {
+    // Four fixed fields: no temporary heap vector before the owned Header.
+    let mut entity = |i: usize| -> Result<Entity> {
         let n = u32::from_le_bytes(b[12 + 4 * i..16 + 4 * i].try_into().unwrap());
-        entities.push(Entity {
-            id: source_id,
+        Ok(Entity {
+            id: ids[i],
             name: if n == 0 { None } else { Some(name(n)?) },
-        });
-    }
-    let [white, black, event, site]: [Entity; 4] =
-        entities.try_into().map_err(|_| bad("entities"))?;
+        })
+    };
+    let [white, black, event, site] = [entity(0)?, entity(1)?, entity(2)?, entity(3)?];
     Ok(Header {
         id,
         mainline_plies,
