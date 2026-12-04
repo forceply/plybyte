@@ -220,12 +220,15 @@ impl CompiledFragment {
         self.query.scope
     }
     /// A cheap plan hint, never a semantic proof about an individual game.
-    /// Broad initial patterns and short prefixes are cheaper to replay directly.
+    /// Very short windows and broad initial patterns are cheaper to replay
+    /// directly on the qualified ordinary corpus. A terminal predicate
+    /// or selective metadata plan may override this performance hint.
     pub fn prefers_direct_replay(&self) -> bool {
         self.query.scope == Scope::Mainline
-            && self.query.first == 1
-            && self.query.last <= 5
-            && self.holds(&Board::startpos())
+            && (self.query.last <= 2
+                || (self.query.first == 1
+                    && self.query.last <= 5
+                    && self.holds(&Board::startpos())))
     }
     pub fn is_temporal(&self) -> bool {
         self.query.length > 1

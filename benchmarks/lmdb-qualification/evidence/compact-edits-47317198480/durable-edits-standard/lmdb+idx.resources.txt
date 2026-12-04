@@ -1,0 +1,23 @@
+	Command being timed: "/home/runner/work/_temp/mutable-bench lmdb+idx /home/runner/work/_temp/canonical/games.jsonl 1000000 /home/runner/work/_temp/mutable-lmdb+idx 12288"
+	User time (seconds): 216.55
+	System time (seconds): 247.53
+	Percent of CPU this job got: 32%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 23:40.28
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 8306404
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 6360
+	Minor (reclaiming a frame) page faults: 143856
+	Voluntary context switches: 3754284
+	Involuntary context switches: 11594
+	Swaps: 0
+	File system inputs: 504504
+	File system outputs: 6019600272
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

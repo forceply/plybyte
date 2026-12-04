@@ -1,0 +1,5092 @@
+{
+  "canonical_sha256": "beab08c5d59e9a8fa7e73ac38b4ea2e91ee96f690f076809f03ac08e33715d0c",
+  "durability": "native default LMDB commit or SQLite FULL; all edit results checked; common root aggregate verified; no physical power-loss claim",
+  "engine": "unified",
+  "final_physical_bytes_including_side_files": 651421824,
+  "games": 100000,
+  "import_ns": 194142605378,
+  "initial_physical_bytes_including_side_files": 651421824,
+  "mainline_plies": 6717385,
+  "native_lmdb": "1.0.3",
+  "root_aggregate": [
+    [
+      1025,
+      {
+        "black_wins": 3,
+        "count": 3,
+        "draws": 0,
+        "rating_count": 6,
+        "rating_sum": 9473,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 0
+      }
+    ],
+    [
+      1032,
+      {
+        "black_wins": 41,
+        "count": 78,
+        "draws": 1,
+        "rating_count": 156,
+        "rating_sum": 231229,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 36
+      }
+    ],
+    [
+      1097,
+      {
+        "black_wins": 500,
+        "count": 1055,
+        "draws": 34,
+        "rating_count": 2109,
+        "rating_sum": 3332698,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 521
+      }
+    ],
+    [
+      1153,
+      {
+        "black_wins": 193,
+        "count": 341,
+        "draws": 12,
+        "rating_count": 677,
+        "rating_sum": 1059917,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 136
+      }
+    ],
+    [
+      1162,
+      {
+        "black_wins": 238,
+        "count": 536,
+        "draws": 11,
+        "rating_count": 1071,
+        "rating_sum": 1689084,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 287
+      }
+    ],
+    [
+      1227,
+      {
+        "black_wins": 387,
+        "count": 718,
+        "draws": 18,
+        "rating_count": 1435,
+        "rating_sum": 2225754,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 313
+      }
+    ],
+    [
+      1292,
+      {
+        "black_wins": 2070,
+        "count": 3785,
+        "draws": 110,
+        "rating_count": 7560,
+        "rating_sum": 11453262,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 1605
+      }
+    ],
+    [
+      1350,
+      {
+        "black_wins": 1078,
+        "count": 2573,
+        "draws": 73,
+        "rating_count": 5133,
+        "rating_sum": 8466635,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 1422
+      }
+    ],
+    [
+      1357,
+      {
+        "black_wins": 64,
+        "count": 133,
+        "draws": 6,
+        "rating_count": 266,
+        "rating_sum": 416218,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 63
+      }
+    ],
+    [
+      1422,
+      {
+        "black_wins": 1060,
+        "count": 2289,
+        "draws": 50,
+        "rating_count": 4577,
+        "rating_sum": 7332982,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 1179
+      }
+    ],
+    [
+      1478,
+      {
+        "black_wins": 11,
+        "count": 14,
+        "draws": 0,
+        "rating_count": 28,
+        "rating_sum": 41021,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 3
+      }
+    ],
+    [
+      1487,
+      {
+        "black_wins": 19,
+        "count": 30,
+        "draws": 2,
+        "rating_count": 56,
+        "rating_sum": 86188,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 9
+      }
+    ],
+    [
+      1544,
+      {
+        "black_wins": 30,
+        "count": 36,
+        "draws": 1,
+        "rating_count": 70,
+        "rating_sum": 95686,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 5
+      }
+    ],
+    [
+      1609,
+      {
+        "black_wins": 187,
+        "count": 350,
+        "draws": 11,
+        "rating_count": 699,
+        "rating_sum": 1042290,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 152
+      }
+    ],
+    [
+      1674,
+      {
+        "black_wins": 1400,
+        "count": 3232,
+        "draws": 155,
+        "rating_count": 6456,
+        "rating_sum": 10558365,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 1677
+      }
+    ],
+    [
+      1739,
+      {
+        "black_wins": 10168,
+        "count": 24119,
+        "draws": 909,
+        "rating_count": 48210,
+        "rating_sum": 78558783,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 13042
+      }
+    ],
+    [
+      1804,
+      {
+        "black_wins": 27438,
+        "count": 59449,
+        "draws": 1883,
+        "rating_count": 118799,
+        "rating_sum": 189335367,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 30128
+      }
+    ],
+    [
+      1869,
+      {
+        "black_wins": 456,
+        "count": 958,
+        "draws": 20,
+        "rating_count": 1914,
+        "rating_sum": 3002589,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 482
+      }
+    ],
+    [
+      1934,
+      {
+        "black_wins": 76,
+        "count": 135,
+        "draws": 3,
+        "rating_count": 268,
+        "rating_sum": 421903,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 56
+      }
+    ],
+    [
+      1999,
+      {
+        "black_wins": 85,
+        "count": 166,
+        "draws": 2,
+        "rating_count": 331,
+        "rating_sum": 475662,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 79
+      }
+    ]
+  ],
+  "samples": {
+    "annotation": [
+      {
+        "game_id": 513,
+        "ns": 396777,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 1789,
+        "ns": 359066,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 2211,
+        "ns": 499601,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 3716,
+        "ns": 384224,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 7928,
+        "ns": 374325,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 8905,
+        "ns": 292842,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 9598,
+        "ns": 346653,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 9725,
+        "ns": 385145,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 9836,
+        "ns": 304544,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 10083,
+        "ns": 506214,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 10878,
+        "ns": 474022,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 11360,
+        "ns": 549204,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 11923,
+        "ns": 415883,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 12078,
+        "ns": 1782737,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 12724,
+        "ns": 365559,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 14665,
+        "ns": 504540,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 15344,
+        "ns": 375988,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 16367,
+        "ns": 310194,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 16886,
+        "ns": 420923,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 17973,
+        "ns": 302130,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 18009,
+        "ns": 486837,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 18678,
+        "ns": 383753,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 19869,
+        "ns": 340140,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 20578,
+        "ns": 325092,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21003,
+        "ns": 455888,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21276,
+        "ns": 380998,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21362,
+        "ns": 309273,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21762,
+        "ns": 321476,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21834,
+        "ns": 374897,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21852,
+        "ns": 315614,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      }
+    ],
+    "delete": [
+      {
+        "game_id": 100001,
+        "ns": 793845,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100002,
+        "ns": 975868,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100003,
+        "ns": 1205861,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100004,
+        "ns": 1176145,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100005,
+        "ns": 927236,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100006,
+        "ns": 795738,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100007,
+        "ns": 755532,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100008,
+        "ns": 727780,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100009,
+        "ns": 1193748,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100010,
+        "ns": 1038345,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100011,
+        "ns": 1496307,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100012,
+        "ns": 910715,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100013,
+        "ns": 1034288,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100014,
+        "ns": 994993,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100015,
+        "ns": 1418752,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100016,
+        "ns": 894233,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100017,
+        "ns": 759811,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100018,
+        "ns": 1104769,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100019,
+        "ns": 785199,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100020,
+        "ns": 718073,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100021,
+        "ns": 20844583,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100022,
+        "ns": 813472,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100023,
+        "ns": 763699,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100024,
+        "ns": 768468,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100025,
+        "ns": 1232472,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100026,
+        "ns": 784618,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100027,
+        "ns": 740806,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100028,
+        "ns": 741256,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100029,
+        "ns": 762556,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100030,
+        "ns": 729193,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 0,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      }
+    ],
+    "header": [
+      {
+        "game_id": 513,
+        "ns": 798373,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 1789,
+        "ns": 438997,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 2211,
+        "ns": 478661,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 3716,
+        "ns": 630938,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 7928,
+        "ns": 643041,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 8905,
+        "ns": 489041,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 9598,
+        "ns": 481537,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 9725,
+        "ns": 535708,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 9836,
+        "ns": 442603,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 10083,
+        "ns": 740174,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 10878,
+        "ns": 20200317,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 11360,
+        "ns": 752868,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 11923,
+        "ns": 675993,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 12078,
+        "ns": 696361,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 12724,
+        "ns": 608245,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 14665,
+        "ns": 838649,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 15344,
+        "ns": 514549,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 16367,
+        "ns": 484011,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 16886,
+        "ns": 599689,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 17973,
+        "ns": 442894,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 18009,
+        "ns": 454726,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 18678,
+        "ns": 618525,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 19869,
+        "ns": 486867,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 20578,
+        "ns": 685852,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21003,
+        "ns": 432745,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21276,
+        "ns": 618895,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21362,
+        "ns": 420712,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21762,
+        "ns": 483020,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21834,
+        "ns": 481417,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21852,
+        "ns": 515902,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 0,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      }
+    ],
+    "insert": [
+      {
+        "game_id": 100001,
+        "ns": 885017,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100002,
+        "ns": 2315450,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100003,
+        "ns": 23950912,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100004,
+        "ns": 1223243,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100005,
+        "ns": 1156658,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100006,
+        "ns": 857605,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100007,
+        "ns": 859960,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100008,
+        "ns": 792903,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100009,
+        "ns": 1798857,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100010,
+        "ns": 1095102,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100011,
+        "ns": 1579224,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100012,
+        "ns": 1040770,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100013,
+        "ns": 1167459,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100014,
+        "ns": 13749282,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100015,
+        "ns": 1625100,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100016,
+        "ns": 1001757,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100017,
+        "ns": 867173,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100018,
+        "ns": 841846,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100019,
+        "ns": 964297,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100020,
+        "ns": 812391,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100021,
+        "ns": 837578,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100022,
+        "ns": 851855,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100023,
+        "ns": 868506,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100024,
+        "ns": 813282,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100025,
+        "ns": 990034,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100026,
+        "ns": 803213,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100027,
+        "ns": 824433,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100028,
+        "ns": 855832,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100029,
+        "ns": 1380841,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 100030,
+        "ns": 938559,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 5,
+          "posting_writes": 9,
+          "promotions": 0,
+          "secondary_writes": 5,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      }
+    ],
+    "mainline": [
+      {
+        "game_id": 513,
+        "ns": 779427,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 1789,
+        "ns": 611621,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 2211,
+        "ns": 729093,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 3716,
+        "ns": 901647,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 7928,
+        "ns": 652879,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 8905,
+        "ns": 641519,
+        "records": {
+          "aggregate_writes": 2,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 9598,
+        "ns": 39114917,
+        "records": {
+          "aggregate_writes": 2,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 9725,
+        "ns": 572317,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 9836,
+        "ns": 768287,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 10083,
+        "ns": 976920,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 10878,
+        "ns": 789106,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 11360,
+        "ns": 712983,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 11923,
+        "ns": 685120,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 12078,
+        "ns": 1081456,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 12724,
+        "ns": 989984,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 14665,
+        "ns": 1032375,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 15344,
+        "ns": 546008,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 16367,
+        "ns": 713444,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 16886,
+        "ns": 783826,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 17973,
+        "ns": 539706,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 18009,
+        "ns": 698065,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 18678,
+        "ns": 795959,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 19869,
+        "ns": 613255,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 20578,
+        "ns": 618766,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21003,
+        "ns": 570725,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21276,
+        "ns": 879977,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21362,
+        "ns": 762406,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21762,
+        "ns": 619096,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21834,
+        "ns": 872032,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21852,
+        "ns": 654152,
+        "records": {
+          "aggregate_writes": 0,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 2,
+          "posting_writes": 3,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 0
+        }
+      }
+    ],
+    "rating": [
+      {
+        "game_id": 513,
+        "ns": 1019400,
+        "records": {
+          "aggregate_writes": 6,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 6,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 1789,
+        "ns": 816398,
+        "records": {
+          "aggregate_writes": 8,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 8,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 2211,
+        "ns": 921666,
+        "records": {
+          "aggregate_writes": 10,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 10,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 3716,
+        "ns": 865299,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 4,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 7928,
+        "ns": 1247078,
+        "records": {
+          "aggregate_writes": 8,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 8,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 8905,
+        "ns": 624666,
+        "records": {
+          "aggregate_writes": 3,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 3,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 9598,
+        "ns": 572288,
+        "records": {
+          "aggregate_writes": 3,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 3,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 9725,
+        "ns": 873104,
+        "records": {
+          "aggregate_writes": 9,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 9,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 9836,
+        "ns": 788634,
+        "records": {
+          "aggregate_writes": 10,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 10,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 10083,
+        "ns": 1079192,
+        "records": {
+          "aggregate_writes": 7,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 7,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 10878,
+        "ns": 1093369,
+        "records": {
+          "aggregate_writes": 8,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 8,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 11360,
+        "ns": 709426,
+        "records": {
+          "aggregate_writes": 3,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 3,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 11923,
+        "ns": 1060968,
+        "records": {
+          "aggregate_writes": 7,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 7,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 12078,
+        "ns": 2463719,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 4,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 12724,
+        "ns": 1013849,
+        "records": {
+          "aggregate_writes": 11,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 11,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 14665,
+        "ns": 1441714,
+        "records": {
+          "aggregate_writes": 10,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 10,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 15344,
+        "ns": 1023928,
+        "records": {
+          "aggregate_writes": 6,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 6,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 16367,
+        "ns": 769860,
+        "records": {
+          "aggregate_writes": 5,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 5,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 16886,
+        "ns": 1010343,
+        "records": {
+          "aggregate_writes": 5,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 5,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 17973,
+        "ns": 950440,
+        "records": {
+          "aggregate_writes": 13,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 13,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 18009,
+        "ns": 789277,
+        "records": {
+          "aggregate_writes": 7,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 7,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 18678,
+        "ns": 1182838,
+        "records": {
+          "aggregate_writes": 16,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 16,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 19869,
+        "ns": 716800,
+        "records": {
+          "aggregate_writes": 7,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 7,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 20578,
+        "ns": 777134,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 4,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21003,
+        "ns": 783836,
+        "records": {
+          "aggregate_writes": 12,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 12,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21276,
+        "ns": 1235287,
+        "records": {
+          "aggregate_writes": 9,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 9,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21362,
+        "ns": 873816,
+        "records": {
+          "aggregate_writes": 8,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 8,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21762,
+        "ns": 786201,
+        "records": {
+          "aggregate_writes": 9,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 9,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21834,
+        "ns": 19318518,
+        "records": {
+          "aggregate_writes": 5,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 5,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      },
+      {
+        "game_id": 21852,
+        "ns": 748119,
+        "records": {
+          "aggregate_writes": 7,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 0,
+          "positions_changed": 7,
+          "posting_writes": 0,
+          "promotions": 0,
+          "secondary_writes": 4,
+          "summary_builds": 0,
+          "summary_writes": 0,
+          "variation_writes": 0
+        }
+      }
+    ],
+    "restore": [
+      {
+        "game_id": 513,
+        "ns": 2064067,
+        "records": {
+          "aggregate_writes": 6,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 9,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 1789,
+        "ns": 1541513,
+        "records": {
+          "aggregate_writes": 8,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 11,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 2211,
+        "ns": 2075188,
+        "records": {
+          "aggregate_writes": 10,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 13,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 3716,
+        "ns": 1592519,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 7,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 7928,
+        "ns": 1399266,
+        "records": {
+          "aggregate_writes": 8,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 11,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 8905,
+        "ns": 761795,
+        "records": {
+          "aggregate_writes": 3,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 4,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 9598,
+        "ns": 1026393,
+        "records": {
+          "aggregate_writes": 3,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 4,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 9725,
+        "ns": 1254232,
+        "records": {
+          "aggregate_writes": 9,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 12,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 9836,
+        "ns": 2454472,
+        "records": {
+          "aggregate_writes": 10,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 13,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 10083,
+        "ns": 1833072,
+        "records": {
+          "aggregate_writes": 7,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 10,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 10878,
+        "ns": 1916139,
+        "records": {
+          "aggregate_writes": 8,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 11,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 11360,
+        "ns": 1061428,
+        "records": {
+          "aggregate_writes": 3,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 6,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 11923,
+        "ns": 2172882,
+        "records": {
+          "aggregate_writes": 7,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 10,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 12078,
+        "ns": 2803750,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 7,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 12724,
+        "ns": 1800811,
+        "records": {
+          "aggregate_writes": 11,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 14,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 14665,
+        "ns": 3391266,
+        "records": {
+          "aggregate_writes": 10,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 13,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 15344,
+        "ns": 948486,
+        "records": {
+          "aggregate_writes": 6,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 9,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 16367,
+        "ns": 1934744,
+        "records": {
+          "aggregate_writes": 5,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 8,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 16886,
+        "ns": 1588492,
+        "records": {
+          "aggregate_writes": 5,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 8,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 17973,
+        "ns": 1251809,
+        "records": {
+          "aggregate_writes": 13,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 16,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 18009,
+        "ns": 1727814,
+        "records": {
+          "aggregate_writes": 7,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 10,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 18678,
+        "ns": 1885872,
+        "records": {
+          "aggregate_writes": 16,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 19,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 19869,
+        "ns": 1255428,
+        "records": {
+          "aggregate_writes": 7,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 10,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 20578,
+        "ns": 1058564,
+        "records": {
+          "aggregate_writes": 4,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 7,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 21003,
+        "ns": 39642772,
+        "records": {
+          "aggregate_writes": 12,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 15,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 21276,
+        "ns": 3074972,
+        "records": {
+          "aggregate_writes": 9,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 12,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 21362,
+        "ns": 2309290,
+        "records": {
+          "aggregate_writes": 8,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 11,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 21762,
+        "ns": 1402642,
+        "records": {
+          "aggregate_writes": 9,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 12,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 21834,
+        "ns": 2072954,
+        "records": {
+          "aggregate_writes": 5,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 8,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 21852,
+        "ns": 1648876,
+        "records": {
+          "aggregate_writes": 7,
+          "annotation_writes": 1,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 1,
+          "move_writes": 1,
+          "positions_changed": 10,
+          "posting_writes": 5,
+          "promotions": 0,
+          "secondary_writes": 6,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      }
+    ],
+    "variation": [
+      {
+        "game_id": 513,
+        "ns": 1079403,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 1789,
+        "ns": 712702,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 0,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 2211,
+        "ns": 680973,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 3716,
+        "ns": 859328,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 7928,
+        "ns": 627912,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 8905,
+        "ns": 513697,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 9598,
+        "ns": 556668,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 9725,
+        "ns": 631599,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 9836,
+        "ns": 680431,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 10083,
+        "ns": 1378476,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 10878,
+        "ns": 824022,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 11360,
+        "ns": 685341,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 11923,
+        "ns": 844671,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 12078,
+        "ns": 863366,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 12724,
+        "ns": 826216,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 14665,
+        "ns": 895156,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 15344,
+        "ns": 587647,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 16367,
+        "ns": 19678841,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 16886,
+        "ns": 831446,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 17973,
+        "ns": 696352,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 18009,
+        "ns": 668409,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 18678,
+        "ns": 836396,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 19869,
+        "ns": 610149,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 20578,
+        "ns": 596984,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 21003,
+        "ns": 551879,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 21276,
+        "ns": 886660,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 21362,
+        "ns": 730646,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 21762,
+        "ns": 635947,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 21834,
+        "ns": 823100,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      },
+      {
+        "game_id": 21852,
+        "ns": 670242,
+        "records": {
+          "aggregate_writes": 1,
+          "annotation_writes": 0,
+          "changed_games": 1,
+          "demotions": 0,
+          "fact_writes": 0,
+          "header_writes": 0,
+          "move_writes": 0,
+          "positions_changed": 2,
+          "posting_writes": 2,
+          "promotions": 0,
+          "secondary_writes": 2,
+          "summary_builds": 1,
+          "summary_writes": 1,
+          "variation_writes": 1
+        }
+      }
+    ]
+  },
+  "scope": "all-variation positions, metadata/dedup and incremental aggregate"
+}

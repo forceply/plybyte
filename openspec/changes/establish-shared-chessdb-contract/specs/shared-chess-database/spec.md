@@ -62,3 +62,18 @@ implicit record conversion, duplicated query object, or dynamic dispatch.
 - **THEN** original and changed native searches are compared on equivalent verified workloads
 - **AND** ordered result and replay identities agree
 - **AND** performance losses are investigated before release adoption.
+
+### Requirement: Deliberate coordinated adoption
+Experimental convergence SHALL remain isolated from normal CBVault
+development and release packages until practical maturity, performance,
+independent conformance, migration and explicit owner approval.
+
+#### Scenario: Experiment passes qualification
+- **WHEN** experimental tests and performance gates pass
+- **THEN** the draft remains unmerged until the readiness criteria are satisfied
+- **AND** neither elapsed time nor a PlyByte version number authorizes adoption.
+
+#### Scenario: Normal native development advances
+- **WHEN** an existing production branch changes
+- **THEN** the experimental branch is synchronized through controlled changes
+- **AND** current development compatibility and reproducibly pinned performance are recorded separately.

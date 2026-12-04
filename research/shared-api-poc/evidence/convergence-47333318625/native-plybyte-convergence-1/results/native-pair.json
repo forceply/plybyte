@@ -1,0 +1,1450 @@
+{
+  "complete": true,
+  "workers": 1,
+  "canonical_sha256": "dead200810acc0a6051eebcbc67c89a5b0dd94bebd75ec8bf11d834172f91755",
+  "mapping_sha256": "be1a1342e94193745391dd6d59d157aa2582d4b90047edcc073911d259d70d06",
+  "database_sha256": "e37a0d5563edee42488a78ce8372f79aff4960a8fb999b4280a9c275d6da64f6",
+  "oracle_sha256": "d95614d56975d3b7a44464dc65d97c1b53c1a6b122f5bee1e9680520290712bb",
+  "rows": [
+    {
+      "id": "initial",
+      "limit": 0,
+      "matches": 25000,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 25000,
+        "positions": 25000,
+        "moves": 0,
+        "summary_reads": 0
+      },
+      "samples_ns": {
+        "before": [
+          10746289,
+          11134792,
+          11032290,
+          13894697,
+          11415135,
+          11838934,
+          11893646
+        ],
+        "after": [
+          15265046,
+          11079429,
+          12002919,
+          10972693,
+          13520266,
+          14772900,
+          11324184
+        ]
+      },
+      "median_ns": {
+        "before": 11415135,
+        "after": 12002919
+      }
+    },
+    {
+      "id": "initial",
+      "limit": 25,
+      "matches": 25000,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 25000,
+        "positions": 25000,
+        "moves": 0,
+        "summary_reads": 0
+      },
+      "samples_ns": {
+        "before": [
+          10151136,
+          10939478,
+          11489969,
+          11320391,
+          10085547,
+          12881545,
+          10165607
+        ],
+        "after": [
+          10608542,
+          13022859,
+          10491253,
+          13354669,
+          10414350,
+          9978138,
+          9913367
+        ]
+      },
+      "median_ns": {
+        "before": 10939478,
+        "after": 10491253
+      }
+    },
+    {
+      "id": "strict-last-1",
+      "limit": 0,
+      "matches": 0,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 7363,
+        "positions": 22088,
+        "moves": 14725,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          18968434,
+          20477476,
+          18353930,
+          22064261,
+          18335235,
+          18197249,
+          18843552
+        ],
+        "after": [
+          17783387,
+          17529855,
+          18132989,
+          22270295,
+          20583253,
+          18016421,
+          18147365
+        ]
+      },
+      "median_ns": {
+        "before": 18843552,
+        "after": 18132989
+      }
+    },
+    {
+      "id": "strict-last-1",
+      "limit": 25,
+      "matches": 0,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 7363,
+        "positions": 22088,
+        "moves": 14725,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          17860882,
+          18345995,
+          18013556,
+          20121813,
+          17382510,
+          20072201,
+          18168194
+        ],
+        "after": [
+          18160539,
+          18417588,
+          19769587,
+          17299976,
+          17297933,
+          17639889,
+          17654738
+        ]
+      },
+      "median_ns": {
+        "before": 18168194,
+        "after": 17654738
+      }
+    },
+    {
+      "id": "strict-last-2",
+      "limit": 0,
+      "matches": 2965,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 7363,
+        "positions": 33921,
+        "moves": 26558,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          19057430,
+          19328445,
+          19901703,
+          19215274,
+          19125467,
+          18620346,
+          19737577
+        ],
+        "after": [
+          18891792,
+          21449937,
+          18703621,
+          19098767,
+          18872937,
+          18861005,
+          21933899
+        ]
+      },
+      "median_ns": {
+        "before": 19215274,
+        "after": 18891792
+      }
+    },
+    {
+      "id": "strict-last-2",
+      "limit": 25,
+      "matches": 2965,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 7363,
+        "positions": 33921,
+        "moves": 26558,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          20358795,
+          19478735,
+          19083558,
+          19544267,
+          19090181,
+          18832852,
+          19199514
+        ],
+        "after": [
+          19291015,
+          22111780,
+          19052801,
+          21723968,
+          18571555,
+          19757955,
+          19064203
+        ]
+      },
+      "median_ns": {
+        "before": 19199514,
+        "after": 19291015
+      }
+    },
+    {
+      "id": "bounded-fen",
+      "limit": 0,
+      "matches": 11174,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 11541,
+        "positions": 11739,
+        "moves": 219284,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          36450961,
+          38638105,
+          36269503,
+          38200550,
+          37084661,
+          38960095,
+          37005484
+        ],
+        "after": [
+          35897931,
+          37155533,
+          36864691,
+          38867773,
+          38010616,
+          36406447,
+          38940789
+        ]
+      },
+      "median_ns": {
+        "before": 37084661,
+        "after": 37155533
+      }
+    },
+    {
+      "id": "bounded-fen",
+      "limit": 25,
+      "matches": 11174,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 11541,
+        "positions": 11739,
+        "moves": 219284,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          39110891,
+          35346875,
+          36127820,
+          35645041,
+          35222955,
+          35574668,
+          35465015
+        ],
+        "after": [
+          36410066,
+          35606069,
+          35735619,
+          35365981,
+          36140543,
+          35224708,
+          36103786
+        ]
+      },
+      "median_ns": {
+        "before": 35574668,
+        "after": 35735619
+      }
+    },
+    {
+      "id": "bounded-relative",
+      "limit": 0,
+      "matches": 11174,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 11541,
+        "positions": 11739,
+        "moves": 219284,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          37146718,
+          41084754,
+          35905456,
+          37782433,
+          38085467,
+          36911871,
+          38041695
+        ],
+        "after": [
+          37130579,
+          36602224,
+          36843042,
+          39177491,
+          37231265,
+          38112086,
+          36867879
+        ]
+      },
+      "median_ns": {
+        "before": 37782433,
+        "after": 37130579
+      }
+    },
+    {
+      "id": "bounded-relative",
+      "limit": 25,
+      "matches": 11174,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 11541,
+        "positions": 11739,
+        "moves": 219284,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          35625134,
+          36308737,
+          35953696,
+          35815749,
+          37791659,
+          35364337,
+          35370249
+        ],
+        "after": [
+          35223756,
+          38088152,
+          37727851,
+          38127906,
+          37434494,
+          38972760,
+          35995994
+        ]
+      },
+      "median_ns": {
+        "before": 35815749,
+        "after": 37727851
+      }
+    },
+    {
+      "id": "rare",
+      "limit": 0,
+      "matches": 546,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 589,
+        "positions": 23970,
+        "moves": 23381,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          12807128,
+          10579598,
+          10851584,
+          10696441,
+          14275463,
+          10202486,
+          12313920
+        ],
+        "after": [
+          11728308,
+          11052953,
+          14422867,
+          12016735,
+          10688761,
+          10407944,
+          10208026
+        ]
+      },
+      "median_ns": {
+        "before": 10851584,
+        "after": 11052953
+      }
+    },
+    {
+      "id": "rare",
+      "limit": 25,
+      "matches": 546,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 589,
+        "positions": 23970,
+        "moves": 23381,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          14248774,
+          12660675,
+          10344771,
+          10506562,
+          10176998,
+          10289117,
+          9580138
+        ],
+        "after": [
+          13974993,
+          10959988,
+          10185504,
+          10021087,
+          10619142,
+          10371150,
+          10457771
+        ]
+      },
+      "median_ns": {
+        "before": 10344771,
+        "after": 10457771
+      }
+    },
+    {
+      "id": "mirror-horizontal",
+      "limit": 0,
+      "matches": 957,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 1038,
+        "positions": 44022,
+        "moves": 42984,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          16352241,
+          12219773,
+          12610341,
+          12307316,
+          12405600,
+          12622354,
+          12596796
+        ],
+        "after": [
+          12613151,
+          12137050,
+          12234832,
+          12891605,
+          12546753,
+          12134605,
+          12246683
+        ]
+      },
+      "median_ns": {
+        "before": 12596796,
+        "after": 12246683
+      }
+    },
+    {
+      "id": "mirror-horizontal",
+      "limit": 25,
+      "matches": 957,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 1038,
+        "positions": 44022,
+        "moves": 42984,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          16005928,
+          12540130,
+          12115744,
+          12944293,
+          12097085,
+          14649331,
+          11729824
+        ],
+        "after": [
+          12354067,
+          12483805,
+          13780791,
+          14290100,
+          12554276,
+          16269787,
+          12080003
+        ]
+      },
+      "median_ns": {
+        "before": 12540130,
+        "after": 12554276
+      }
+    },
+    {
+      "id": "mirror-vertical",
+      "limit": 0,
+      "matches": 894,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 981,
+        "positions": 43044,
+        "moves": 42063,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          13717223,
+          12733140,
+          12196400,
+          16918937,
+          12639855,
+          17293284,
+          12998775
+        ],
+        "after": [
+          12334161,
+          12600222,
+          13025815,
+          12917363,
+          12562191,
+          12430927,
+          13465815
+        ]
+      },
+      "median_ns": {
+        "before": 12998775,
+        "after": 12600222
+      }
+    },
+    {
+      "id": "mirror-vertical",
+      "limit": 25,
+      "matches": 894,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 981,
+        "positions": 43044,
+        "moves": 42063,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          12490638,
+          12638172,
+          13174462,
+          16659975,
+          15684107,
+          12190108,
+          11921628
+        ],
+        "after": [
+          13353449,
+          15000653,
+          15988524,
+          16656352,
+          14834244,
+          12525823,
+          16378120
+        ]
+      },
+      "median_ns": {
+        "before": 12638172,
+        "after": 15000653
+      }
+    },
+    {
+      "id": "mirror-both-or-exclude-length",
+      "limit": 0,
+      "matches": 65,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 480,
+        "positions": 30665,
+        "moves": 30185,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          12032525,
+          11869751,
+          12049797,
+          12171132,
+          14123519,
+          12936007,
+          14111778
+        ],
+        "after": [
+          13402156,
+          11419706,
+          12566189,
+          12580245,
+          13374564,
+          13196112,
+          13184080
+        ]
+      },
+      "median_ns": {
+        "before": 12171132,
+        "after": 13184080
+      }
+    },
+    {
+      "id": "mirror-both-or-exclude-length",
+      "limit": 25,
+      "matches": 65,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 480,
+        "positions": 30665,
+        "moves": 30185,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          13103293,
+          12356628,
+          12158479,
+          11910287,
+          11550647,
+          14433447,
+          16066249
+        ],
+        "after": [
+          12381575,
+          12160568,
+          12220555,
+          12432540,
+          15404556,
+          15965231,
+          13961778
+        ]
+      },
+      "median_ns": {
+        "before": 12356628,
+        "after": 12432540
+      }
+    },
+    {
+      "id": "joker-exclude",
+      "limit": 0,
+      "matches": 13768,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 24542,
+        "positions": 537749,
+        "moves": 513207,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          57498300,
+          55583403,
+          55241806,
+          54952788,
+          54815803,
+          55336523,
+          55646049
+        ],
+        "after": [
+          56468161,
+          58448320,
+          56648336,
+          56660429,
+          57312023,
+          56363575,
+          61215607
+        ]
+      },
+      "median_ns": {
+        "before": 55336523,
+        "after": 56660429
+      }
+    },
+    {
+      "id": "joker-exclude",
+      "limit": 25,
+      "matches": 13768,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 24542,
+        "positions": 537749,
+        "moves": 513207,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          57426296,
+          54052281,
+          53891050,
+          54938862,
+          55145998,
+          55386175,
+          54817076
+        ],
+        "after": [
+          56849802,
+          55436769,
+          56081942,
+          55261943,
+          55907546,
+          55644126,
+          57594168
+        ]
+      },
+      "median_ns": {
+        "before": 54938862,
+        "after": 55907546
+      }
+    },
+    {
+      "id": "exclude-only",
+      "limit": 0,
+      "matches": 24875,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 25000,
+        "positions": 49875,
+        "moves": 24875,
+        "summary_reads": 0
+      },
+      "samples_ns": {
+        "before": [
+          14864721,
+          14340424,
+          17251567,
+          13668552,
+          13351191,
+          17667131,
+          12851290
+        ],
+        "after": [
+          13115011,
+          12988365,
+          13502332,
+          13632274,
+          13289706,
+          13463981,
+          13196443
+        ]
+      },
+      "median_ns": {
+        "before": 14340424,
+        "after": 13289706
+      }
+    },
+    {
+      "id": "exclude-only",
+      "limit": 25,
+      "matches": 24875,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 25000,
+        "positions": 49875,
+        "moves": 24875,
+        "summary_reads": 0
+      },
+      "samples_ns": {
+        "before": [
+          12425346,
+          17315486,
+          13652901,
+          12696802,
+          12027065,
+          16801449,
+          15449080
+        ],
+        "after": [
+          12488263,
+          11819608,
+          11898254,
+          12330123,
+          12227518,
+          12751193,
+          12429040
+        ]
+      },
+      "median_ns": {
+        "before": 13652901,
+        "after": 12330123
+      }
+    },
+    {
+      "id": "or-only",
+      "limit": 0,
+      "matches": 25000,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 25000,
+        "positions": 25000,
+        "moves": 0,
+        "summary_reads": 0
+      },
+      "samples_ns": {
+        "before": [
+          11372996,
+          11558833,
+          10767825,
+          11507146,
+          11040585,
+          12254959,
+          10930616
+        ],
+        "after": [
+          11557509,
+          11652655,
+          12184295,
+          11288719,
+          12077166,
+          10995674,
+          16035463
+        ]
+      },
+      "median_ns": {
+        "before": 11372996,
+        "after": 11652655
+      }
+    },
+    {
+      "id": "or-only",
+      "limit": 25,
+      "matches": 25000,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 25000,
+        "positions": 25000,
+        "moves": 0,
+        "summary_reads": 0
+      },
+      "samples_ns": {
+        "before": [
+          11501955,
+          10400364,
+          11231102,
+          10422967,
+          10168377,
+          10205772,
+          15401991
+        ],
+        "after": [
+          10178591,
+          10168906,
+          15193724,
+          13629441,
+          9541944,
+          10460457,
+          15337070
+        ]
+      },
+      "median_ns": {
+        "before": 10422967,
+        "after": 10460457
+      }
+    },
+    {
+      "id": "variation",
+      "limit": 0,
+      "matches": 6765,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 8156,
+        "positions": 122487,
+        "moves": 114331,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          68791066,
+          67188742,
+          67447365,
+          67881485,
+          67415096,
+          68046001,
+          67599529
+        ],
+        "after": [
+          67984804,
+          67361493,
+          67592636,
+          67753728,
+          68020574,
+          67567320,
+          68111232
+        ]
+      },
+      "median_ns": {
+        "before": 67599529,
+        "after": 67753728
+      }
+    },
+    {
+      "id": "variation",
+      "limit": 25,
+      "matches": 6765,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 8156,
+        "positions": 122487,
+        "moves": 114331,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          67833014,
+          68765746,
+          67921018,
+          70024216,
+          67219481,
+          69159215,
+          66746611
+        ],
+        "after": [
+          70026641,
+          67183414,
+          67650805,
+          67485277,
+          67174046,
+          66417397,
+          68290987
+        ]
+      },
+      "median_ns": {
+        "before": 67921018,
+        "after": 67485277
+      }
+    },
+    {
+      "id": "mainline-control",
+      "limit": 0,
+      "matches": 6699,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 8156,
+        "positions": 117523,
+        "moves": 109367,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          21665100,
+          20357924,
+          22508230,
+          25299941,
+          20750950,
+          23821276,
+          20349608
+        ],
+        "after": [
+          21833432,
+          19849528,
+          20598082,
+          20753070,
+          20439887,
+          19879052,
+          20511440
+        ]
+      },
+      "median_ns": {
+        "before": 21665100,
+        "after": 20511440
+      }
+    },
+    {
+      "id": "mainline-control",
+      "limit": 25,
+      "matches": 6699,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 8156,
+        "positions": 117523,
+        "moves": 109367,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          24814967,
+          21167803,
+          21241731,
+          21125575,
+          19935677,
+          19937592,
+          21484503
+        ],
+        "after": [
+          20579066,
+          22406971,
+          21035186,
+          19867651,
+          20054008,
+          19927834,
+          21896801
+        ]
+      },
+      "median_ns": {
+        "before": 21167803,
+        "after": 20579066
+      }
+    },
+    {
+      "id": "variation-length",
+      "limit": 0,
+      "matches": 5743,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 8156,
+        "positions": 149914,
+        "moves": 141758,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          77312634,
+          75194337,
+          75533459,
+          76175696,
+          79599062,
+          76293865,
+          76816279
+        ],
+        "after": [
+          76365219,
+          76937114,
+          76925812,
+          76021558,
+          76098121,
+          75653343,
+          80264943
+        ]
+      },
+      "median_ns": {
+        "before": 76293865,
+        "after": 76365219
+      }
+    },
+    {
+      "id": "variation-length",
+      "limit": 25,
+      "matches": 5743,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 8156,
+        "positions": 149914,
+        "moves": 141758,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          80502606,
+          76349490,
+          75242357,
+          76200462,
+          75737549,
+          77522344,
+          80840626
+        ],
+        "after": [
+          76193348,
+          76068766,
+          79459423,
+          75498224,
+          78580656,
+          81107633,
+          77054583
+        ]
+      },
+      "median_ns": {
+        "before": 76349490,
+        "after": 77054583
+      }
+    },
+    {
+      "id": "metadata-selective",
+      "limit": 0,
+      "matches": 255,
+      "counters": {
+        "candidates": 279,
+        "replayed": 279,
+        "positions": 2408,
+        "moves": 2129,
+        "summary_reads": 0
+      },
+      "samples_ns": {
+        "before": [
+          1193123,
+          1110058,
+          1659401,
+          1124776,
+          1316820,
+          1661555,
+          1651566
+        ],
+        "after": [
+          1924605,
+          1112853,
+          1135365,
+          1388476,
+          1125045,
+          1677695,
+          1777471
+        ]
+      },
+      "median_ns": {
+        "before": 1316820,
+        "after": 1388476
+      }
+    },
+    {
+      "id": "metadata-selective",
+      "limit": 25,
+      "matches": 255,
+      "counters": {
+        "candidates": 279,
+        "replayed": 279,
+        "positions": 2408,
+        "moves": 2129,
+        "summary_reads": 0
+      },
+      "samples_ns": {
+        "before": [
+          1107062,
+          1761061,
+          1140975,
+          1552088,
+          1089499,
+          1089129,
+          1440373
+        ],
+        "after": [
+          2275207,
+          1122943,
+          1604699,
+          1089489,
+          1775958,
+          1639775,
+          1111450
+        ]
+      },
+      "median_ns": {
+        "before": 1140975,
+        "after": 1604699
+      }
+    },
+    {
+      "id": "metadata-result",
+      "limit": 0,
+      "matches": 530,
+      "counters": {
+        "candidates": 834,
+        "replayed": 834,
+        "positions": 4813,
+        "moves": 3979,
+        "summary_reads": 0
+      },
+      "samples_ns": {
+        "before": [
+          2678650,
+          2687855,
+          2226759,
+          2982466,
+          2903097,
+          2357302,
+          3671969
+        ],
+        "after": [
+          2970203,
+          2880817,
+          3431492,
+          2899745,
+          2890107,
+          2297141,
+          3348972
+        ]
+      },
+      "median_ns": {
+        "before": 2687855,
+        "after": 2899745
+      }
+    },
+    {
+      "id": "metadata-result",
+      "limit": 25,
+      "matches": 530,
+      "counters": {
+        "candidates": 834,
+        "replayed": 834,
+        "positions": 4813,
+        "moves": 3979,
+        "summary_reads": 0
+      },
+      "samples_ns": {
+        "before": [
+          2944815,
+          2947089,
+          2611053,
+          4797437,
+          2820317,
+          2845391,
+          4370682
+        ],
+        "after": [
+          3417702,
+          3249594,
+          3525636,
+          3111873,
+          3086049,
+          4149210,
+          3345773
+        ]
+      },
+      "median_ns": {
+        "before": 2944815,
+        "after": 3345773
+      }
+    },
+    {
+      "id": "ending-plus-position",
+      "limit": 0,
+      "matches": 6205,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 6205,
+        "positions": 6205,
+        "moves": 0,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          11943469,
+          11916819,
+          12368191,
+          12019680,
+          12534160,
+          12314625,
+          13159975
+        ],
+        "after": [
+          15408734,
+          12146167,
+          11652567,
+          13001649,
+          12435436,
+          13422695,
+          12291437
+        ]
+      },
+      "median_ns": {
+        "before": 12314625,
+        "after": 12435436
+      }
+    },
+    {
+      "id": "ending-plus-position",
+      "limit": 25,
+      "matches": 6205,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 6205,
+        "positions": 6205,
+        "moves": 0,
+        "summary_reads": 25000
+      },
+      "samples_ns": {
+        "before": [
+          16184535,
+          12084312,
+          12261272,
+          12856450,
+          11883407,
+          11728028,
+          11952025
+        ],
+        "after": [
+          12002579,
+          11994144,
+          15730203,
+          15347780,
+          12067570,
+          12432178,
+          11945693
+        ]
+      },
+      "median_ns": {
+        "before": 12084312,
+        "after": 12067570
+      }
+    },
+    {
+      "id": "analysis-only",
+      "limit": 0,
+      "matches": 0,
+      "counters": {
+        "candidates": 0,
+        "replayed": 0,
+        "positions": 0,
+        "moves": 0,
+        "summary_reads": 0
+      },
+      "samples_ns": {
+        "before": [
+          186001,
+          161561,
+          144800,
+          251729,
+          169115,
+          146602,
+          179244
+        ],
+        "after": [
+          147054,
+          168188,
+          147555,
+          167132,
+          148867,
+          207095,
+          163475
+        ]
+      },
+      "median_ns": {
+        "before": 169115,
+        "after": 163475
+      }
+    },
+    {
+      "id": "analysis-only",
+      "limit": 25,
+      "matches": 0,
+      "counters": {
+        "candidates": 0,
+        "replayed": 0,
+        "positions": 0,
+        "moves": 0,
+        "summary_reads": 0
+      },
+      "samples_ns": {
+        "before": [
+          167683,
+          149038,
+          164356,
+          145000,
+          155931,
+          172522,
+          153446
+        ],
+        "after": [
+          188091,
+          161010,
+          164666,
+          185465,
+          145582,
+          163335,
+          146483
+        ]
+      },
+      "median_ns": {
+        "before": 155931,
+        "after": 163335
+      }
+    },
+    {
+      "id": "all-records",
+      "limit": 0,
+      "matches": 25000,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 25000,
+        "positions": 25000,
+        "moves": 0,
+        "summary_reads": 0
+      },
+      "samples_ns": {
+        "before": [
+          11912100,
+          11559423,
+          12488915,
+          11668328,
+          11337380,
+          13460844,
+          10871422
+        ],
+        "after": [
+          12288803,
+          12634586,
+          12338615,
+          12116842,
+          10800891,
+          12246430,
+          11204222
+        ]
+      },
+      "median_ns": {
+        "before": 11668328,
+        "after": 12246430
+      }
+    },
+    {
+      "id": "all-records",
+      "limit": 25,
+      "matches": 25000,
+      "counters": {
+        "candidates": 25000,
+        "replayed": 25000,
+        "positions": 25000,
+        "moves": 0,
+        "summary_reads": 0
+      },
+      "samples_ns": {
+        "before": [
+          10564841,
+          15331380,
+          12606461,
+          13898522,
+          17089335,
+          10564741,
+          12250851
+        ],
+        "after": [
+          10606669,
+          10665537,
+          13521758,
+          10818608,
+          17371441,
+          11502788,
+          10516120
+        ]
+      },
+      "median_ns": {
+        "before": 12606461,
+        "after": 10818608
+      }
+    }
+  ]
+}

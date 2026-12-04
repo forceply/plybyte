@@ -1,0 +1,1 @@
+mode=narrow matches=1000000 ns=85857546 capacity_bytes=4194304 sort_ns=767008 replayed=1000000

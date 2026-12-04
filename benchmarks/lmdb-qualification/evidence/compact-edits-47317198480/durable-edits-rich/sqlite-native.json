@@ -1,0 +1,1492 @@
+{
+  "canonical_sha256": "beab08c5d59e9a8fa7e73ac38b4ea2e91ee96f690f076809f03ac08e33715d0c",
+  "durability": "native default LMDB commit or SQLite FULL; all edit results checked; common root aggregate verified; no physical power-loss claim",
+  "engine": "sqlite-native",
+  "final_physical_bytes_including_side_files": 558899200,
+  "games": 100000,
+  "import_ns": 169980922230,
+  "initial_physical_bytes_including_side_files": 651487320,
+  "mainline_plies": 6717385,
+  "native_lmdb": "1.0.3",
+  "root_aggregate": [
+    [
+      1025,
+      {
+        "black_wins": 3,
+        "count": 3,
+        "draws": 0,
+        "rating_count": 6,
+        "rating_sum": 9473,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 0
+      }
+    ],
+    [
+      1032,
+      {
+        "black_wins": 41,
+        "count": 78,
+        "draws": 1,
+        "rating_count": 156,
+        "rating_sum": 231229,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 36
+      }
+    ],
+    [
+      1097,
+      {
+        "black_wins": 500,
+        "count": 1055,
+        "draws": 34,
+        "rating_count": 2109,
+        "rating_sum": 3332698,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 521
+      }
+    ],
+    [
+      1153,
+      {
+        "black_wins": 193,
+        "count": 341,
+        "draws": 12,
+        "rating_count": 677,
+        "rating_sum": 1059917,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 136
+      }
+    ],
+    [
+      1162,
+      {
+        "black_wins": 238,
+        "count": 536,
+        "draws": 11,
+        "rating_count": 1071,
+        "rating_sum": 1689084,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 287
+      }
+    ],
+    [
+      1227,
+      {
+        "black_wins": 387,
+        "count": 718,
+        "draws": 18,
+        "rating_count": 1435,
+        "rating_sum": 2225754,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 313
+      }
+    ],
+    [
+      1292,
+      {
+        "black_wins": 2070,
+        "count": 3785,
+        "draws": 110,
+        "rating_count": 7560,
+        "rating_sum": 11453262,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 1605
+      }
+    ],
+    [
+      1350,
+      {
+        "black_wins": 1078,
+        "count": 2573,
+        "draws": 73,
+        "rating_count": 5133,
+        "rating_sum": 8466635,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 1422
+      }
+    ],
+    [
+      1357,
+      {
+        "black_wins": 64,
+        "count": 133,
+        "draws": 6,
+        "rating_count": 266,
+        "rating_sum": 416218,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 63
+      }
+    ],
+    [
+      1422,
+      {
+        "black_wins": 1060,
+        "count": 2289,
+        "draws": 50,
+        "rating_count": 4577,
+        "rating_sum": 7332982,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 1179
+      }
+    ],
+    [
+      1478,
+      {
+        "black_wins": 11,
+        "count": 14,
+        "draws": 0,
+        "rating_count": 28,
+        "rating_sum": 41021,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 3
+      }
+    ],
+    [
+      1487,
+      {
+        "black_wins": 19,
+        "count": 30,
+        "draws": 2,
+        "rating_count": 56,
+        "rating_sum": 86188,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 9
+      }
+    ],
+    [
+      1544,
+      {
+        "black_wins": 30,
+        "count": 36,
+        "draws": 1,
+        "rating_count": 70,
+        "rating_sum": 95686,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 5
+      }
+    ],
+    [
+      1609,
+      {
+        "black_wins": 187,
+        "count": 350,
+        "draws": 11,
+        "rating_count": 699,
+        "rating_sum": 1042290,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 152
+      }
+    ],
+    [
+      1674,
+      {
+        "black_wins": 1400,
+        "count": 3232,
+        "draws": 155,
+        "rating_count": 6456,
+        "rating_sum": 10558365,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 1677
+      }
+    ],
+    [
+      1739,
+      {
+        "black_wins": 10168,
+        "count": 24119,
+        "draws": 909,
+        "rating_count": 48210,
+        "rating_sum": 78558783,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 13042
+      }
+    ],
+    [
+      1804,
+      {
+        "black_wins": 27438,
+        "count": 59449,
+        "draws": 1883,
+        "rating_count": 118799,
+        "rating_sum": 189335367,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 30128
+      }
+    ],
+    [
+      1869,
+      {
+        "black_wins": 456,
+        "count": 958,
+        "draws": 20,
+        "rating_count": 1914,
+        "rating_sum": 3002589,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 482
+      }
+    ],
+    [
+      1934,
+      {
+        "black_wins": 76,
+        "count": 135,
+        "draws": 3,
+        "rating_count": 268,
+        "rating_sum": 421903,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 56
+      }
+    ],
+    [
+      1999,
+      {
+        "black_wins": 85,
+        "count": 166,
+        "draws": 2,
+        "rating_count": 331,
+        "rating_sum": 475662,
+        "unfinished": 0,
+        "unknown": 0,
+        "white_wins": 79
+      }
+    ]
+  ],
+  "samples": {
+    "annotation": [
+      {
+        "game_id": 513,
+        "ns": 228450,
+        "records": null
+      },
+      {
+        "game_id": 1789,
+        "ns": 375487,
+        "records": null
+      },
+      {
+        "game_id": 2211,
+        "ns": 475206,
+        "records": null
+      },
+      {
+        "game_id": 3716,
+        "ns": 402207,
+        "records": null
+      },
+      {
+        "game_id": 7928,
+        "ns": 405674,
+        "records": null
+      },
+      {
+        "game_id": 8905,
+        "ns": 389394,
+        "records": null
+      },
+      {
+        "game_id": 9598,
+        "ns": 219854,
+        "records": null
+      },
+      {
+        "game_id": 9725,
+        "ns": 434699,
+        "records": null
+      },
+      {
+        "game_id": 9836,
+        "ns": 256533,
+        "records": null
+      },
+      {
+        "game_id": 10083,
+        "ns": 349138,
+        "records": null
+      },
+      {
+        "game_id": 10878,
+        "ns": 191902,
+        "records": null
+      },
+      {
+        "game_id": 11360,
+        "ns": 189968,
+        "records": null
+      },
+      {
+        "game_id": 11923,
+        "ns": 367743,
+        "records": null
+      },
+      {
+        "game_id": 12078,
+        "ns": 405484,
+        "records": null
+      },
+      {
+        "game_id": 12724,
+        "ns": 317307,
+        "records": null
+      },
+      {
+        "game_id": 14665,
+        "ns": 395585,
+        "records": null
+      },
+      {
+        "game_id": 15344,
+        "ns": 183485,
+        "records": null
+      },
+      {
+        "game_id": 16367,
+        "ns": 207340,
+        "records": null
+      },
+      {
+        "game_id": 16886,
+        "ns": 213602,
+        "records": null
+      },
+      {
+        "game_id": 17973,
+        "ns": 210256,
+        "records": null
+      },
+      {
+        "game_id": 18009,
+        "ns": 408710,
+        "records": null
+      },
+      {
+        "game_id": 18678,
+        "ns": 410744,
+        "records": null
+      },
+      {
+        "game_id": 19869,
+        "ns": 195488,
+        "records": null
+      },
+      {
+        "game_id": 20578,
+        "ns": 406586,
+        "records": null
+      },
+      {
+        "game_id": 21003,
+        "ns": 407988,
+        "records": null
+      },
+      {
+        "game_id": 21276,
+        "ns": 217489,
+        "records": null
+      },
+      {
+        "game_id": 21362,
+        "ns": 216899,
+        "records": null
+      },
+      {
+        "game_id": 21762,
+        "ns": 203503,
+        "records": null
+      },
+      {
+        "game_id": 21834,
+        "ns": 235844,
+        "records": null
+      },
+      {
+        "game_id": 21852,
+        "ns": 194727,
+        "records": null
+      }
+    ],
+    "delete": [
+      {
+        "game_id": 100001,
+        "ns": 255561,
+        "records": null
+      },
+      {
+        "game_id": 100002,
+        "ns": 215566,
+        "records": null
+      },
+      {
+        "game_id": 100003,
+        "ns": 293312,
+        "records": null
+      },
+      {
+        "game_id": 100004,
+        "ns": 494801,
+        "records": null
+      },
+      {
+        "game_id": 100005,
+        "ns": 224723,
+        "records": null
+      },
+      {
+        "game_id": 100006,
+        "ns": 214634,
+        "records": null
+      },
+      {
+        "game_id": 100007,
+        "ns": 200778,
+        "records": null
+      },
+      {
+        "game_id": 100008,
+        "ns": 209365,
+        "records": null
+      },
+      {
+        "game_id": 100009,
+        "ns": 455958,
+        "records": null
+      },
+      {
+        "game_id": 100010,
+        "ns": 187504,
+        "records": null
+      },
+      {
+        "game_id": 100011,
+        "ns": 367753,
+        "records": null
+      },
+      {
+        "game_id": 100012,
+        "ns": 208742,
+        "records": null
+      },
+      {
+        "game_id": 100013,
+        "ns": 182123,
+        "records": null
+      },
+      {
+        "game_id": 100014,
+        "ns": 190269,
+        "records": null
+      },
+      {
+        "game_id": 100015,
+        "ns": 189547,
+        "records": null
+      },
+      {
+        "game_id": 100016,
+        "ns": 189076,
+        "records": null
+      },
+      {
+        "game_id": 100017,
+        "ns": 223030,
+        "records": null
+      },
+      {
+        "game_id": 100018,
+        "ns": 365398,
+        "records": null
+      },
+      {
+        "game_id": 100019,
+        "ns": 482028,
+        "records": null
+      },
+      {
+        "game_id": 100020,
+        "ns": 197823,
+        "records": null
+      },
+      {
+        "game_id": 100021,
+        "ns": 210797,
+        "records": null
+      },
+      {
+        "game_id": 100022,
+        "ns": 219413,
+        "records": null
+      },
+      {
+        "game_id": 100023,
+        "ns": 179478,
+        "records": null
+      },
+      {
+        "game_id": 100024,
+        "ns": 210026,
+        "records": null
+      },
+      {
+        "game_id": 100025,
+        "ns": 373633,
+        "records": null
+      },
+      {
+        "game_id": 100026,
+        "ns": 365598,
+        "records": null
+      },
+      {
+        "game_id": 100027,
+        "ns": 435250,
+        "records": null
+      },
+      {
+        "game_id": 100028,
+        "ns": 504149,
+        "records": null
+      },
+      {
+        "game_id": 100029,
+        "ns": 392158,
+        "records": null
+      },
+      {
+        "game_id": 100030,
+        "ns": 194256,
+        "records": null
+      }
+    ],
+    "header": [
+      {
+        "game_id": 513,
+        "ns": 683878,
+        "records": null
+      },
+      {
+        "game_id": 1789,
+        "ns": 298411,
+        "records": null
+      },
+      {
+        "game_id": 2211,
+        "ns": 272073,
+        "records": null
+      },
+      {
+        "game_id": 3716,
+        "ns": 268847,
+        "records": null
+      },
+      {
+        "game_id": 7928,
+        "ns": 270129,
+        "records": null
+      },
+      {
+        "game_id": 8905,
+        "ns": 252676,
+        "records": null
+      },
+      {
+        "game_id": 9598,
+        "ns": 485754,
+        "records": null
+      },
+      {
+        "game_id": 9725,
+        "ns": 238990,
+        "records": null
+      },
+      {
+        "game_id": 9836,
+        "ns": 528825,
+        "records": null
+      },
+      {
+        "game_id": 10083,
+        "ns": 249259,
+        "records": null
+      },
+      {
+        "game_id": 10878,
+        "ns": 228410,
+        "records": null
+      },
+      {
+        "game_id": 11360,
+        "ns": 244961,
+        "records": null
+      },
+      {
+        "game_id": 11923,
+        "ns": 260941,
+        "records": null
+      },
+      {
+        "game_id": 12078,
+        "ns": 315054,
+        "records": null
+      },
+      {
+        "game_id": 12724,
+        "ns": 553172,
+        "records": null
+      },
+      {
+        "game_id": 14665,
+        "ns": 227128,
+        "records": null
+      },
+      {
+        "game_id": 15344,
+        "ns": 210166,
+        "records": null
+      },
+      {
+        "game_id": 16367,
+        "ns": 415232,
+        "records": null
+      },
+      {
+        "game_id": 16886,
+        "ns": 284586,
+        "records": null
+      },
+      {
+        "game_id": 17973,
+        "ns": 240042,
+        "records": null
+      },
+      {
+        "game_id": 18009,
+        "ns": 261082,
+        "records": null
+      },
+      {
+        "game_id": 18678,
+        "ns": 447834,
+        "records": null
+      },
+      {
+        "game_id": 19869,
+        "ns": 388712,
+        "records": null
+      },
+      {
+        "game_id": 20578,
+        "ns": 220115,
+        "records": null
+      },
+      {
+        "game_id": 21003,
+        "ns": 252295,
+        "records": null
+      },
+      {
+        "game_id": 21276,
+        "ns": 242677,
+        "records": null
+      },
+      {
+        "game_id": 21362,
+        "ns": 240072,
+        "records": null
+      },
+      {
+        "game_id": 21762,
+        "ns": 256103,
+        "records": null
+      },
+      {
+        "game_id": 21834,
+        "ns": 443455,
+        "records": null
+      },
+      {
+        "game_id": 21852,
+        "ns": 255151,
+        "records": null
+      }
+    ],
+    "insert": [
+      {
+        "game_id": 100001,
+        "ns": 438536,
+        "records": null
+      },
+      {
+        "game_id": 100002,
+        "ns": 422646,
+        "records": null
+      },
+      {
+        "game_id": 100003,
+        "ns": 365388,
+        "records": null
+      },
+      {
+        "game_id": 100004,
+        "ns": 209254,
+        "records": null
+      },
+      {
+        "game_id": 100005,
+        "ns": 421774,
+        "records": null
+      },
+      {
+        "game_id": 100006,
+        "ns": 216598,
+        "records": null
+      },
+      {
+        "game_id": 100007,
+        "ns": 384524,
+        "records": null
+      },
+      {
+        "game_id": 100008,
+        "ns": 451190,
+        "records": null
+      },
+      {
+        "game_id": 100009,
+        "ns": 2642256,
+        "records": null
+      },
+      {
+        "game_id": 100010,
+        "ns": 387480,
+        "records": null
+      },
+      {
+        "game_id": 100011,
+        "ns": 209675,
+        "records": null
+      },
+      {
+        "game_id": 100012,
+        "ns": 201198,
+        "records": null
+      },
+      {
+        "game_id": 100013,
+        "ns": 197642,
+        "records": null
+      },
+      {
+        "game_id": 100014,
+        "ns": 224082,
+        "records": null
+      },
+      {
+        "game_id": 100015,
+        "ns": 381959,
+        "records": null
+      },
+      {
+        "game_id": 100016,
+        "ns": 448555,
+        "records": null
+      },
+      {
+        "game_id": 100017,
+        "ns": 358004,
+        "records": null
+      },
+      {
+        "game_id": 100018,
+        "ns": 620869,
+        "records": null
+      },
+      {
+        "game_id": 100019,
+        "ns": 217200,
+        "records": null
+      },
+      {
+        "game_id": 100020,
+        "ns": 214805,
+        "records": null
+      },
+      {
+        "game_id": 100021,
+        "ns": 238740,
+        "records": null
+      },
+      {
+        "game_id": 100022,
+        "ns": 224183,
+        "records": null
+      },
+      {
+        "game_id": 100023,
+        "ns": 200347,
+        "records": null
+      },
+      {
+        "game_id": 100024,
+        "ns": 386338,
+        "records": null
+      },
+      {
+        "game_id": 100025,
+        "ns": 222759,
+        "records": null
+      },
+      {
+        "game_id": 100026,
+        "ns": 226928,
+        "records": null
+      },
+      {
+        "game_id": 100027,
+        "ns": 224903,
+        "records": null
+      },
+      {
+        "game_id": 100028,
+        "ns": 1198918,
+        "records": null
+      },
+      {
+        "game_id": 100029,
+        "ns": 204465,
+        "records": null
+      },
+      {
+        "game_id": 100030,
+        "ns": 221457,
+        "records": null
+      }
+    ],
+    "mainline": [
+      {
+        "game_id": 513,
+        "ns": 615550,
+        "records": null
+      },
+      {
+        "game_id": 1789,
+        "ns": 490764,
+        "records": null
+      },
+      {
+        "game_id": 2211,
+        "ns": 467220,
+        "records": null
+      },
+      {
+        "game_id": 3716,
+        "ns": 515782,
+        "records": null
+      },
+      {
+        "game_id": 7928,
+        "ns": 471739,
+        "records": null
+      },
+      {
+        "game_id": 8905,
+        "ns": 401085,
+        "records": null
+      },
+      {
+        "game_id": 9598,
+        "ns": 246364,
+        "records": null
+      },
+      {
+        "game_id": 9725,
+        "ns": 471167,
+        "records": null
+      },
+      {
+        "game_id": 9836,
+        "ns": 349338,
+        "records": null
+      },
+      {
+        "game_id": 10083,
+        "ns": 442944,
+        "records": null
+      },
+      {
+        "game_id": 10878,
+        "ns": 474463,
+        "records": null
+      },
+      {
+        "game_id": 11360,
+        "ns": 230084,
+        "records": null
+      },
+      {
+        "game_id": 11923,
+        "ns": 276090,
+        "records": null
+      },
+      {
+        "game_id": 12078,
+        "ns": 327116,
+        "records": null
+      },
+      {
+        "game_id": 12724,
+        "ns": 223261,
+        "records": null
+      },
+      {
+        "game_id": 14665,
+        "ns": 518446,
+        "records": null
+      },
+      {
+        "game_id": 15344,
+        "ns": 233761,
+        "records": null
+      },
+      {
+        "game_id": 16367,
+        "ns": 283444,
+        "records": null
+      },
+      {
+        "game_id": 16886,
+        "ns": 492287,
+        "records": null
+      },
+      {
+        "game_id": 17973,
+        "ns": 246795,
+        "records": null
+      },
+      {
+        "game_id": 18009,
+        "ns": 291599,
+        "records": null
+      },
+      {
+        "game_id": 18678,
+        "ns": 296980,
+        "records": null
+      },
+      {
+        "game_id": 19869,
+        "ns": 281881,
+        "records": null
+      },
+      {
+        "game_id": 20578,
+        "ns": 262394,
+        "records": null
+      },
+      {
+        "game_id": 21003,
+        "ns": 533174,
+        "records": null
+      },
+      {
+        "game_id": 21276,
+        "ns": 557641,
+        "records": null
+      },
+      {
+        "game_id": 21362,
+        "ns": 2974562,
+        "records": null
+      },
+      {
+        "game_id": 21762,
+        "ns": 255131,
+        "records": null
+      },
+      {
+        "game_id": 21834,
+        "ns": 479904,
+        "records": null
+      },
+      {
+        "game_id": 21852,
+        "ns": 294895,
+        "records": null
+      }
+    ],
+    "rating": [
+      {
+        "game_id": 513,
+        "ns": 625989,
+        "records": null
+      },
+      {
+        "game_id": 1789,
+        "ns": 220847,
+        "records": null
+      },
+      {
+        "game_id": 2211,
+        "ns": 226095,
+        "records": null
+      },
+      {
+        "game_id": 3716,
+        "ns": 213743,
+        "records": null
+      },
+      {
+        "game_id": 7928,
+        "ns": 259889,
+        "records": null
+      },
+      {
+        "game_id": 8905,
+        "ns": 218622,
+        "records": null
+      },
+      {
+        "game_id": 9598,
+        "ns": 217760,
+        "records": null
+      },
+      {
+        "game_id": 9725,
+        "ns": 384184,
+        "records": null
+      },
+      {
+        "game_id": 9836,
+        "ns": 224252,
+        "records": null
+      },
+      {
+        "game_id": 10083,
+        "ns": 351852,
+        "records": null
+      },
+      {
+        "game_id": 10878,
+        "ns": 495193,
+        "records": null
+      },
+      {
+        "game_id": 11360,
+        "ns": 521211,
+        "records": null
+      },
+      {
+        "game_id": 11923,
+        "ns": 367392,
+        "records": null
+      },
+      {
+        "game_id": 12078,
+        "ns": 242046,
+        "records": null
+      },
+      {
+        "game_id": 12724,
+        "ns": 197933,
+        "records": null
+      },
+      {
+        "game_id": 14665,
+        "ns": 210557,
+        "records": null
+      },
+      {
+        "game_id": 15344,
+        "ns": 353726,
+        "records": null
+      },
+      {
+        "game_id": 16367,
+        "ns": 207170,
+        "records": null
+      },
+      {
+        "game_id": 16886,
+        "ns": 388762,
+        "records": null
+      },
+      {
+        "game_id": 17973,
+        "ns": 400004,
+        "records": null
+      },
+      {
+        "game_id": 18009,
+        "ns": 223611,
+        "records": null
+      },
+      {
+        "game_id": 18678,
+        "ns": 437113,
+        "records": null
+      },
+      {
+        "game_id": 19869,
+        "ns": 215907,
+        "records": null
+      },
+      {
+        "game_id": 20578,
+        "ns": 482079,
+        "records": null
+      },
+      {
+        "game_id": 21003,
+        "ns": 217830,
+        "records": null
+      },
+      {
+        "game_id": 21276,
+        "ns": 391106,
+        "records": null
+      },
+      {
+        "game_id": 21362,
+        "ns": 470245,
+        "records": null
+      },
+      {
+        "game_id": 21762,
+        "ns": 365448,
+        "records": null
+      },
+      {
+        "game_id": 21834,
+        "ns": 475957,
+        "records": null
+      },
+      {
+        "game_id": 21852,
+        "ns": 378874,
+        "records": null
+      }
+    ],
+    "restore": [
+      {
+        "game_id": 513,
+        "ns": 338538,
+        "records": null
+      },
+      {
+        "game_id": 1789,
+        "ns": 311316,
+        "records": null
+      },
+      {
+        "game_id": 2211,
+        "ns": 316496,
+        "records": null
+      },
+      {
+        "game_id": 3716,
+        "ns": 267094,
+        "records": null
+      },
+      {
+        "game_id": 7928,
+        "ns": 283715,
+        "records": null
+      },
+      {
+        "game_id": 8905,
+        "ns": 391808,
+        "records": null
+      },
+      {
+        "game_id": 9598,
+        "ns": 222930,
+        "records": null
+      },
+      {
+        "game_id": 9725,
+        "ns": 300686,
+        "records": null
+      },
+      {
+        "game_id": 9836,
+        "ns": 528345,
+        "records": null
+      },
+      {
+        "game_id": 10083,
+        "ns": 267945,
+        "records": null
+      },
+      {
+        "game_id": 10878,
+        "ns": 294565,
+        "records": null
+      },
+      {
+        "game_id": 11360,
+        "ns": 419911,
+        "records": null
+      },
+      {
+        "game_id": 11923,
+        "ns": 458213,
+        "records": null
+      },
+      {
+        "game_id": 12078,
+        "ns": 504811,
+        "records": null
+      },
+      {
+        "game_id": 12724,
+        "ns": 222178,
+        "records": null
+      },
+      {
+        "game_id": 14665,
+        "ns": 368123,
+        "records": null
+      },
+      {
+        "game_id": 15344,
+        "ns": 417516,
+        "records": null
+      },
+      {
+        "game_id": 16367,
+        "ns": 2586050,
+        "records": null
+      },
+      {
+        "game_id": 16886,
+        "ns": 279557,
+        "records": null
+      },
+      {
+        "game_id": 17973,
+        "ns": 431704,
+        "records": null
+      },
+      {
+        "game_id": 18009,
+        "ns": 585012,
+        "records": null
+      },
+      {
+        "game_id": 18678,
+        "ns": 494141,
+        "records": null
+      },
+      {
+        "game_id": 19869,
+        "ns": 448815,
+        "records": null
+      },
+      {
+        "game_id": 20578,
+        "ns": 244310,
+        "records": null
+      },
+      {
+        "game_id": 21003,
+        "ns": 258988,
+        "records": null
+      },
+      {
+        "game_id": 21276,
+        "ns": 345431,
+        "records": null
+      },
+      {
+        "game_id": 21362,
+        "ns": 635376,
+        "records": null
+      },
+      {
+        "game_id": 21762,
+        "ns": 465206,
+        "records": null
+      },
+      {
+        "game_id": 21834,
+        "ns": 284004,
+        "records": null
+      },
+      {
+        "game_id": 21852,
+        "ns": 464565,
+        "records": null
+      }
+    ],
+    "variation": [
+      {
+        "game_id": 513,
+        "ns": 215887,
+        "records": null
+      },
+      {
+        "game_id": 1789,
+        "ns": 215917,
+        "records": null
+      },
+      {
+        "game_id": 2211,
+        "ns": 226437,
+        "records": null
+      },
+      {
+        "game_id": 3716,
+        "ns": 231806,
+        "records": null
+      },
+      {
+        "game_id": 7928,
+        "ns": 366811,
+        "records": null
+      },
+      {
+        "game_id": 8905,
+        "ns": 206038,
+        "records": null
+      },
+      {
+        "game_id": 9598,
+        "ns": 465988,
+        "records": null
+      },
+      {
+        "game_id": 9725,
+        "ns": 368204,
+        "records": null
+      },
+      {
+        "game_id": 9836,
+        "ns": 507035,
+        "records": null
+      },
+      {
+        "game_id": 10083,
+        "ns": 230364,
+        "records": null
+      },
+      {
+        "game_id": 10878,
+        "ns": 205307,
+        "records": null
+      },
+      {
+        "game_id": 11360,
+        "ns": 194917,
+        "records": null
+      },
+      {
+        "game_id": 11923,
+        "ns": 414971,
+        "records": null
+      },
+      {
+        "game_id": 12078,
+        "ns": 497387,
+        "records": null
+      },
+      {
+        "game_id": 12724,
+        "ns": 377411,
+        "records": null
+      },
+      {
+        "game_id": 14665,
+        "ns": 186962,
+        "records": null
+      },
+      {
+        "game_id": 15344,
+        "ns": 226897,
+        "records": null
+      },
+      {
+        "game_id": 16367,
+        "ns": 370668,
+        "records": null
+      },
+      {
+        "game_id": 16886,
+        "ns": 271882,
+        "records": null
+      },
+      {
+        "game_id": 17973,
+        "ns": 194716,
+        "records": null
+      },
+      {
+        "game_id": 18009,
+        "ns": 499871,
+        "records": null
+      },
+      {
+        "game_id": 18678,
+        "ns": 197151,
+        "records": null
+      },
+      {
+        "game_id": 19869,
+        "ns": 581205,
+        "records": null
+      },
+      {
+        "game_id": 20578,
+        "ns": 418919,
+        "records": null
+      },
+      {
+        "game_id": 21003,
+        "ns": 223241,
+        "records": null
+      },
+      {
+        "game_id": 21276,
+        "ns": 213552,
+        "records": null
+      },
+      {
+        "game_id": 21362,
+        "ns": 217289,
+        "records": null
+      },
+      {
+        "game_id": 21762,
+        "ns": 194476,
+        "records": null
+      },
+      {
+        "game_id": 21834,
+        "ns": 212300,
+        "records": null
+      },
+      {
+        "game_id": 21852,
+        "ns": 192783,
+        "records": null
+      }
+    ]
+  },
+  "scope": "P1 mainline positions and metadata/dedup; no cached aggregate"
+}

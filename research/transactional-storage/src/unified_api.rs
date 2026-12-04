@@ -338,8 +338,9 @@ impl Tables {
         if id == 0 {
             return Err(bad("zero dictionary ID"));
         }
-        let mut key = vec![b'i'];
-        key.extend(id.to_be_bytes());
+        let mut key = [0u8; 5];
+        key[0] = b'i';
+        key[1..].copy_from_slice(&id.to_be_bytes());
         let v = self
             .dictionary
             .get(t, &key)
@@ -348,7 +349,7 @@ impl Tables {
         if v.len() > MAX_PAYLOAD {
             return Err(bad("entity name limit"));
         }
-        String::from_utf8(v.to_vec()).map_err(bad)
+        std::str::from_utf8(v).map(str::to_owned).map_err(bad)
     }
     fn decode_header(self, t: &RoTxn, bytes: &[u8]) -> Result<Header> {
         compact_record::decode_header(bytes, |id| self.name(t, id))
@@ -2773,6 +2774,8 @@ mod tests {
         db.read(|p, c| {
             for (look, last, endings, scope, direct) in [
                 ("Pe2", 1, vec![], Scope::Mainline, true),
+                ("Pe4 pe5 Nf3", 1, vec![], Scope::Mainline, true),
+                ("Pe4 pe5 Nf3", 2, vec![], Scope::Mainline, true),
                 ("Bh7", 40, vec![], Scope::Mainline, false),
                 ("Pe2", 1, vec![Ending::Mate], Scope::Mainline, false),
                 ("Pe2", 2, vec![], Scope::AllVariations, false),
