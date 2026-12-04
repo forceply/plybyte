@@ -185,3 +185,47 @@ impl TryFrom<GameId> for u32 {
 
 #[cfg(test)]
 mod matcher_tests;
+
+pub mod metadata;
+pub mod text;
+
+/// A branch-path pair is (zero-based replacement ply in its parent line,
+/// zero-based sibling ordinal). Ply is absolute from the record start.
+/// A next move is the canonical moves2 word; None denotes a terminal board.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OccurrenceRef<'a> {
+    pub game: GameId,
+    pub variation: &'a [u32],
+    pub ply: u32,
+    pub next: Option<u16>,
+}
+impl OccurrenceRef<'_> {
+    pub fn well_formed(&self) -> bool {
+        self.variation.len().is_multiple_of(2)
+            && self
+                .variation
+                .chunks_exact(2)
+                .map(|p| u64::from(p[0]))
+                .sum::<u64>()
+                <= u64::from(self.ply)
+    }
+}
+/// Borrowed game access may require reusable format-native scratch.
+pub trait BorrowedRecords {
+    type Error;
+    type Scratch: Default;
+    type Header<'a>
+    where
+        Self: 'a;
+    type Record<'a>
+    where
+        Self: 'a;
+    fn header(&self, id: GameId) -> Result<Self::Header<'_>, Self::Error>;
+    fn record<'a>(
+        &'a self,
+        id: GameId,
+        scratch: &'a mut Self::Scratch,
+    ) -> Result<Self::Record<'a>, Self::Error>;
+}
+
+pub mod parse;

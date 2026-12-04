@@ -1,7 +1,7 @@
 [package]
 name = "chessdb-core-poc"
 version = "0.0.0"
-edition = "2021"
+edition = "2024"
 rust-version = "1.88"
 license = "MIT"
 publish = false
@@ -10,6 +10,7 @@ publish = false
 
 [dependencies]
 gigachess = "=0.3.1"
+unicode-normalization = "=0.1.26"
 
 [features]
 active-lanes = []
