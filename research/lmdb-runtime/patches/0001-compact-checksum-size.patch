@@ -1,0 +1,15 @@
+--- a/libraries/liblmdb/mdb.c
++++ b/libraries/liblmdb/mdb.c
+@@ -11619,6 +11619,12 @@
+ 		mm->mm_txnid = 1;		/* use metapage 1 */
+ 	}
+ 
++#if MDB_RPAGE_CACHE
++	if (env->me_sumsize) {
++		unsigned short *u = (unsigned short *)(my.mc_wbuf[0] + env->me_psize - 2);
++		*u = env->me_sumsize;
++	}
++#endif
+ 	my.mc_wlen[0] = env->me_psize * NUM_METAS;
+ 	my.mc_txn = txn;
+ 	rc = mdb_env_cwalk(&my, &root, 0);

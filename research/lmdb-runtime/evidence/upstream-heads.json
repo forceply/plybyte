@@ -1,0 +1,7 @@
+{
+  "remote": "https://git.openldap.org/openldap/openldap.git",
+  "observed_date": "2026-12-04",
+  "release": {"tag_object":"f3a1532a73b08725ebd26e1047129ca4569ff3be","commit":"d4dc8e21ddbcb0c3d6a53b3c19c87559fad2b402"},
+  "mdb.master":{"commit":"806bcc043f49f391e1177c46fdd4bbaa253ece47","version":"0.9.70","checksum_api":false},
+  "mdb.master3":{"commit":"80d20016b3d1f6fb5ab6e8263b57a5cc86b0bbcb","version":"0.9.90","source_hashes":{"mdb.c":"8be6f4349e41657990cfea6531f00f4d9abe5c1826e25651cb03b4ca749072c5","lmdb.h":"1623a83b47bdc399d9d715a7aa72abbd0bd58ad4fd0f8acde2a130dc3e68cee1","midl.h":"ff8babe69bb4a90aca5798789264c53de4f9efaee2f8cea3ab617c05d7e842d8","midl.c":"26a37f2e94e147e7cce4c8875c94d239d528d1b7b6ac6dfa5d73673dd7fd29f6","module.c":"94a6916de09dc33b0fb6d419bfcf8c25335f7296794aa00a5088173368891dec"},"repro":{"source_marker":4,"compact_marker":0,"compact_rc":0,"compact_verify":-30778,"backup_marker":4,"backup_rc":0,"backup_verify":0,"without_callback":0}}
+}

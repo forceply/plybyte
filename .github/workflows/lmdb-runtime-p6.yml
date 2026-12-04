@@ -1,0 +1,56 @@
+name: P6 LMDB runtime qualification
+on:
+  push:
+    branches: ['research/lmdb-runtime-and-specialized-driver']
+    paths:
+      - 'research/lmdb-runtime/**'
+      - '.github/workflows/lmdb-runtime-p6.yml'
+      - 'benchmarks/lmdb-qualification/upstream/**'
+      - 'vendor/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python research/lmdb-runtime/qualify.py --output p6-native.json
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: p6-native-${{ matrix.os }}
+          path: p6-native.json
+          retention-days: 14
+  driver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: cargo +1.97.1 build --release --locked --manifest-path research/lmdb-runtime/driver/Cargo.toml
+      - run: |
+          set -eu
+          mkdir p6-driver-results
+          scratch=$(mktemp -d)
+          trap 'rm -r "$scratch"' EXIT
+          for n in 25000 100000 1000000; do
+            research/lmdb-runtime/driver/target/release/plybyte-lmdb-driver-experiment "$scratch/data-$n" "$n" > "p6-driver-results/$n.jsonl"
+          done
+          rustc +1.97.1 -Vv > p6-driver-results/environment.txt
+          uname -smr >> p6-driver-results/environment.txt
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: p6-driver-results
+          path: p6-driver-results/
+          retention-days: 14

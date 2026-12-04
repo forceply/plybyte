@@ -1,0 +1,11 @@
+[package]
+name = "plybyte-lmdb-driver-experiment"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+raw = { package = "lmdb-master3-sys", path = "../../../vendor/lmdb-master3-sys", features = ["bindgen"] }
+heed = { package = "heed3", path = "../../../vendor/heed3", default-features = false }

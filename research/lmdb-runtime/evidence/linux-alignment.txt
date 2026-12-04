@@ -1,0 +1,48 @@
+arm=official page=1024 checksum=0
+copy_rc=0
+verify_rc=0
+arm=official page=1024 checksum=1
+copy_rc=2
+arm=official page=2048 checksum=0
+copy_rc=0
+verify_rc=0
+arm=official page=2048 checksum=1
+copy_rc=0
+verify_rc=0
+arm=official page=4096 checksum=0
+copy_rc=0
+verify_rc=0
+arm=official page=4096 checksum=1
+copy_rc=0
+verify_rc=0
+arm=official page=16384 checksum=0
+copy_rc=0
+verify_rc=0
+arm=official page=16384 checksum=1
+copy_rc=0
+verify_rc=0
+patching file libraries/liblmdb/mdb.c
+arm=aligned page=1024 checksum=0
+copy_rc=0
+verify_rc=0
+arm=aligned page=1024 checksum=1
+copy_rc=0
+verify_rc=0
+arm=aligned page=2048 checksum=0
+copy_rc=0
+verify_rc=0
+arm=aligned page=2048 checksum=1
+copy_rc=0
+verify_rc=0
+arm=aligned page=4096 checksum=0
+copy_rc=0
+verify_rc=0
+arm=aligned page=4096 checksum=1
+copy_rc=0
+verify_rc=0
+arm=aligned page=16384 checksum=0
+copy_rc=0
+verify_rc=0
+arm=aligned page=16384 checksum=1
+copy_rc=0
+verify_rc=0
