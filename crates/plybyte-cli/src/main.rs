@@ -94,8 +94,7 @@ fn run() -> R<()> {
         "contract" => {
             let (a, b, c) = NativeDatabase::runtime_version();
             println!(
-                "Semantic contract v{}; native LMDB {a}.{b}.{c}; experimental format",
-                CONTRACT_VERSION
+                "Semantic contract v{CONTRACT_VERSION}; native LMDB {a}.{b}.{c}; experimental format"
             );
             return Ok(());
         }

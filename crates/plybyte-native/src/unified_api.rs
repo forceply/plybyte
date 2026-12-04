@@ -3736,8 +3736,7 @@ mod tests {
         assert!(stats.index.posting_writes > 0);
         games[0] = alternate;
         check(&db, &games, sid);
-        while !games.is_empty() {
-            let g = games.pop().unwrap();
+        while let Some(g) = games.pop() {
             let (next, _, stats) = db
                 .apply_measured(sid, vec![Mutation::Delete(g.header.id)], &c)
                 .unwrap();
