@@ -158,6 +158,8 @@ fn split(bytes: &[u8]) -> Result<(&[u8], &[u8])> {
 }
 /// Fixed-field projection of our own trusted, validated PBX2 header table.
 /// Does not replace full header decoding or validation of imported records.
+#[cfg(test)]
+#[cfg(all(feature = "lmdb", feature = "consolidation"))]
 pub(crate) fn header_identity(bytes: &[u8]) -> Result<(GameId, u32)> {
     let (h, rest) = split(bytes)?;
     if h.len() < 12 || !rest.is_empty() {

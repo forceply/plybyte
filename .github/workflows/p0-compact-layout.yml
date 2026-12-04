@@ -1,0 +1,78 @@
+name: P0 compact native record consolidation
+on:
+  push:
+    branches: [integration/p0-lmdb-qualification]
+    paths:
+      - "research/transactional-storage/src/compact_record.rs"
+      - "research/transactional-storage/src/bin/storage_probe.rs"
+      - "benchmarks/lmdb-qualification/compact_layout.py"
+      - ".github/workflows/p0-compact-layout.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compact:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {tier: smoke, games: 25000, stem: realistic-25000}
+          - {tier: rich, games: 100000, stem: rich-100000}
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      BASELINE: fd8cc5d4b4be8a5488d937bcb313951d9c3669e5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build canonical importer and pinned native arms
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          { git rev-parse HEAD; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          rustup toolchain install 1.97.1 --profile minimal
+          cargo +1.97.1 build --release --locked -p plybyte --features cbvault --example native_advanced_export
+          cp target/release/examples/native_advanced_export "$RUNNER_TEMP/importer"
+          rm -rf target
+          git fetch --depth=1 origin "$BASELINE"
+          python3 benchmarks/lmdb-qualification/prepare_official_binding.py "$RUNNER_TEMP/official-sys"
+          for arm in before after; do
+            tree="$RUNNER_TEMP/$arm-tree"; mkdir "$tree"
+            ref=HEAD; if [ "$arm" = before ]; then ref="$BASELINE"; fi
+            git archive "$ref" | tar -x -C "$tree"
+            cp research/transactional-storage/src/bin/storage_probe.rs "$tree/research/transactional-storage/src/bin/storage_probe.rs"
+            python3 benchmarks/lmdb-qualification/prepare_integrated.py "$tree" "$RUNNER_TEMP/official-sys"
+            manifest="$tree/research/transactional-storage/Cargo.toml"
+            if [ "$arm" = before ]; then
+              printf '\n[[bin]]\nname = "storage_probe"\nrequired-features = ["lmdb", "consolidation"]\n' >> "$manifest"
+            fi
+            cargo +1.97.1 update --manifest-path "$manifest" --workspace
+            if [ "$arm" = after ]; then
+              cargo +1.97.1 test --locked --manifest-path "$manifest" --no-default-features --features lmdb,consolidation --lib unified_api 2>&1 | tee evidence/official-native-tests.txt
+            fi
+            cargo +1.97.1 build --release --locked --manifest-path "$manifest" --no-default-features --features lmdb,consolidation --bin advanced_native --bin storage_probe
+            cp "$tree/research/transactional-storage/target/release/advanced_native" "$RUNNER_TEMP/$arm"
+            cp "$tree/research/transactional-storage/target/release/storage_probe" "$RUNNER_TEMP/$arm-probe"
+            cp "$tree/research/transactional-storage/Cargo.lock" "evidence/$arm-Cargo.lock"
+            test "$("$RUNNER_TEMP/$arm" native-version)" = 1.0.3
+            rm -rf "$tree"
+          done
+      - name: Verified native annotated input
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/native"
+          "$RUNNER_TEMP/importer" "$RUNNER_TEMP/native/native/${{ matrix.stem }}.2cbh" "$RUNNER_TEMP/games.jsonl" "$RUNNER_TEMP/mapping.csv" > evidence/import.json
+          rm -rf "$RUNNER_TEMP/native"
+      - name: Compare only physical record layout
+        run: |
+          set -euo pipefail
+          python3 benchmarks/lmdb-qualification/compact_layout.py --games ${{ matrix.games }} --canonical "$RUNNER_TEMP/games.jsonl" --mapping "$RUNNER_TEMP/mapping.csv" --before "$RUNNER_TEMP/before" --after "$RUNNER_TEMP/after" --before-probe "$RUNNER_TEMP/before-probe" --after-probe "$RUNNER_TEMP/after-probe" --scratch "$RUNNER_TEMP/layout" --out evidence/results
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: compact-layout-${{ matrix.tier }}
+          path: evidence/
+          retention-days: 14

@@ -47,3 +47,8 @@
 - [x] Prior P0LAB02 six-platform installed package qualification 47245425306 (72 consumer and 72 return legs verified); representative C checksum-free 36 return cells verified (47245425218).
 - [x] Archive official corrected layout/lifecycle reports 47249904181 and durable edits 25k/100k 47245425242; evaluate raw tradeoffs.
 - [ ] Finish 1M durable edit run, new P0LAB03 summary marginal overhead, updated six-platform/package/resource and advanced parity gates.
+
+
+- [x] Archive completed historical million-game durable edit baseline 47245425242; verified corpus identity and 30 samples per operation.
+- [x] Consolidate P3 borrowed replay and compact terminal-summary candidate; integrate compact dictionary, unframed standard starts, sparse text and independent variation columns (experimental P0LAB05).
+- [ ] Complete isolated official-native compact layout 25k/100k gate, independent occurrence identities and final schema package matrix; no format freeze.

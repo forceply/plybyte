@@ -58,3 +58,7 @@ required-features = ["lmdb", "consolidation"]
 [[bin]]
 name = "advanced_native"
 required-features = ["lmdb","consolidation"]
+
+[[bin]]
+name = "storage_probe"
+required-features = ["lmdb", "consolidation"]

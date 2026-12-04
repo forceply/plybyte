@@ -1,0 +1,1 @@
+Prior P0LAB05 local bundled-LMDB compact column tests (6/6), before 2e88026 material integration and terminal default; official final schema qualification still required.

@@ -66,6 +66,83 @@ impl Pattern {
         c.check()?;
         Ok(n)
     }
+    /// Evaluate only the board information requested by this pattern.
+    /// Castling/EP identity and hashes belong to exact position searches,
+    /// not material, placement or pawn predicates.
+    fn holds_board(&self, b: &Board) -> bool {
+        if self
+            .turn
+            .is_some_and(|t| t != u8::from(b.turn() == Color::Black))
+        {
+            return false;
+        }
+        self.masks.iter().all(|m| {
+            let bb = b.piece_bb(COLORS[m.color as usize], ROLES[m.role as usize]);
+            bb & m.required == m.required && bb & m.forbidden == 0
+        }) && self.material.iter().all(|m| {
+            let n = b
+                .piece_bb(COLORS[m.color as usize], ROLES[m.role as usize])
+                .count_ones();
+            n >= u32::from(m.min) && n <= u32::from(m.max)
+        }) && self
+            .pawns
+            .iter()
+            .enumerate()
+            .all(|(i, p)| p.is_none_or(|p| p == b.piece_bb(COLORS[i], Role::Pawn)))
+    }
+    /// Borrow an exact-sized mainline moves2 stream. First/all endpoints are
+    /// identical to the original key-based visitor; no full position key or
+    /// annotated Node allocation is needed.
+    pub fn visit_mainline_bytes(
+        &self,
+        source: (GameId, &Start, &[u8]),
+        occurrences: Occurrences,
+        c: &Cancel,
+        work: &mut advanced::Work,
+        mut visit: impl FnMut(Hit) -> Result<()>,
+    ) -> Result<u64> {
+        self.validate()?;
+        c.check()?;
+        let (id, start, words) = source;
+        if !words.len().is_multiple_of(2) || words.len() / 2 > u32::MAX as usize {
+            return Err(Error::Invalid("pattern moves2 length".into()));
+        }
+        let mut b = start.board()?;
+        let mut n = 0u64;
+        for (i, word) in words.chunks_exact(2).enumerate() {
+            c.check()?;
+            let word = u16::from_le_bytes([word[0], word[1]]);
+            work.positions_tested += 1;
+            if self.holds_board(&b) {
+                visit(Hit {
+                    game: id,
+                    variation: vec![],
+                    ply: i as u32,
+                    next: Some(word),
+                })?;
+                n += 1;
+                if occurrences == Occurrences::FirstPerGame {
+                    return Ok(n);
+                }
+            }
+            b.play_fast(Move::from_word(word))
+                .map_err(|_| Error::Corrupt("illegal pattern move".into()))?;
+            work.moves_replayed += 1;
+        }
+        c.check()?;
+        work.positions_tested += 1;
+        if self.holds_board(&b) {
+            visit(Hit {
+                game: id,
+                variation: vec![],
+                ply: (words.len() / 2) as u32,
+                next: None,
+            })?;
+            n += 1;
+        }
+        c.check()?;
+        Ok(n)
+    }
     pub(super) fn matches(&self, key: &Key) -> bool {
         if self.turn.is_some_and(|t| t != key.0[32]) {
             return false;

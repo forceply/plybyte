@@ -17,6 +17,7 @@ def main():
     for k in ("baseline-cli","baseline-report","candidate","native","canonical","mapping","scratch","out"):
         p.add_argument("--"+k,type=pathlib.Path,required=True)
     p.add_argument("--workers",type=int,choices=(1,4),default=1)
+    p.add_argument("--production",action="store_true",help="selected codec correctness/occurrence gate, not P3 performance replication")
     a=p.parse_args();a.out.mkdir(parents=True,exist_ok=True);a.scratch.mkdir()
     ref=json.loads(a.baseline_report.read_text());m=json.loads((ROOT/"benchmarks/upstream/native-manifest.json").read_text())["tiers"]["smoke"]
     assert ref["passed"] and ref["baseline"]==PIN and ref["oracle"].startswith("complete independent") and ref["games"]==m["games"]
@@ -27,7 +28,7 @@ def main():
     with a.mapping.open() as f:
         verify_mapping(f,m["games"])
     builds={}
-    for arm in ("direct","summary","compact","sparse","ever","early"):
+    for arm in (("direct","sparse-early32-terminal") if a.production else ("direct","summary","compact","sparse","ever","early")):
         dest=a.scratch/(arm+".db")
         b=json.loads(subprocess.check_output([str(a.candidate),"create",str(dest),str(a.canonical),arm],text=True))
         assert b["games"]==m["games"] and b["native_version"]=="1.0.3"
@@ -38,14 +39,14 @@ def main():
         dest.unlink()
         lock=pathlib.Path(str(dest)+"-lock")
         if lock.exists():lock.unlink()
-    assert builds["direct"]["snapshot"]==builds["summary"]["snapshot"]
-    report={"baseline":ref["baseline"],"baseline_binary_sha256":sha_file(a.baseline_cli),"candidate_binary_sha256":sha_file(a.candidate),"source_archive_sha256":m["sha256"],"canonical_sha256":sha_file(a.canonical),"mapping_sha256":sha_file(a.mapping),"builds":builds,"summary_marginal_bytes_per_game":(builds["summary"]["physical_bytes"]-builds["direct"]["physical_bytes"])/m["games"],"oracle_report_sha256":sha_file(a.baseline_report),"workers":a.workers,"cold_policy":"file-local POSIX_FADV_DONTNEED; advisory; record observed process block-input counts, do not assume zero cache residency","scope":"game-only verified fixture; mainline moves table without annotations, variation tree full decode; game-only corpus; separate positive typed-scope gate; matched workers and ordered ID ranges","rows":[]}
+    assert all(b["snapshot"]==builds["direct"]["snapshot"] for b in builds.values())
+    report={"baseline":ref["baseline"],"baseline_binary_sha256":sha_file(a.baseline_cli),"candidate_binary_sha256":sha_file(a.candidate),"source_archive_sha256":m["sha256"],"canonical_sha256":sha_file(a.canonical),"mapping_sha256":sha_file(a.mapping),"builds":builds,"summary_marginal_bytes_per_game":(builds["sparse-early32-terminal" if a.production else "summary"]["physical_bytes"]-builds["direct"]["physical_bytes"])/m["games"],"oracle_report_sha256":sha_file(a.baseline_report),"workers":a.workers,"cold_policy":"file-local POSIX_FADV_DONTNEED; advisory; record observed process block-input counts, do not assume zero cache residency","scope":"game-only verified fixture; mainline moves table without annotations, variation tree full decode; game-only corpus; separate positive typed-scope gate; matched workers and ordered ID ranges","rows":[]}
     def checkpoint():
         (a.out/"report.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     checkpoint()
     report["exact_regression"]={}
     report["repeated_edits"]={}
-    for arm,b in builds.items():
+    for arm,b in ({} if a.production else builds).items():
         r=json.loads(subprocess.check_output([str(a.candidate),"exact-regression",b["compact_path"]],text=True))
         report["exact_regression"][arm]=r
         if arm!="direct":
@@ -69,6 +70,7 @@ def main():
         subprocess.run([str(a.baseline_cli),"pgn",str(db),str(pgn),"--threads","4"],check=True)
         assert sha_file(pgn)==m["export_sha256"]["2cbh"]
         occurrence=occurrence_oracle(pgn,m["games"],a.workers)
+    report["production_correctness_only"]=a.production
     report["occurrence_oracle"]=[]
     for item in ref["cases"]:
         q=cases[item["id"]]
@@ -103,9 +105,9 @@ def main():
                     v["wall_ns"]=wall
                 v["block_input_operations"]=resource.getrusage(resource.RUSAGE_CHILDREN).ru_inblock-before
                 return v
-            for mode,reps in (("warm",5),("cold",3)):
+            for mode,reps in ((("warm",1),) if a.production else (("warm",5),("cold",3))):
                 samples=[];arms=["cbvault",*builds]
-                if mode=="warm":
+                if mode=="warm" and not a.production:
                     for arm in arms:run(arm,mode)
                 for i in range(reps):
                     order=arms[i%len(arms):]+arms[:i%len(arms)]

@@ -2,7 +2,7 @@
 //! Experimental exact-key adaptive layout; no stable physical format.
 //! No mapped bytes, cursor or transaction can leave the scoped reader.
 use crate::{
-    decode, decode_header, encode,
+    encode,
     runtime_guard::{Gate, Limits},
 };
 use heed::{
@@ -32,7 +32,9 @@ type Table = Kv<Bytes, Bytes>;
 const MAP_BYTES: usize = 64 * 1024 * 1024;
 const MAX_BATCH: usize = 2048;
 const MAX_PAYLOAD: usize = 16 * 1024 * 1024;
-const SCHEMA: &[u8] = b"P0LAB04\x00checksum-off-4k-fp48-fragment1-records1";
+const SCHEMA: &[u8] = b"P0LAB05\x00checksum-off-4k-fp48-fragment1-compact1";
+#[path = "compact_record.rs"]
+mod compact_record;
 /// Explicit experimental summary codecs in one authoritative database.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -234,6 +236,8 @@ struct Tables {
     header: Table,
     moves: Table,
     ann: Table,
+    variations: Table,
+    dictionary: Table,
     index: Table,
     secondary: Table,
     summary: Table,
@@ -247,6 +251,8 @@ impl Tables {
             header: table("headers")?,
             moves: table("moves")?,
             ann: table("annotations")?,
+            variations: table("variation-moves")?,
+            dictionary: table("entity-names")?,
             index: table("position-index")?,
             secondary: table("secondary")?,
             summary: table("fragment-summary")?,
@@ -264,6 +270,8 @@ impl Tables {
             header: table("headers")?,
             moves: table("moves")?,
             ann: table("annotations")?,
+            variations: table("variation-moves")?,
+            dictionary: table("entity-names")?,
             index: table("position-index")?,
             secondary: table("secondary")?,
             summary: table("fragment-summary")?,
@@ -296,62 +304,78 @@ impl Tables {
             })
             .transpose()
     }
-    fn game(self, t: &RoTxn, id: GameId) -> Result<Game> {
-        let k = key(id);
-        let mut bytes = Vec::new();
-        for (i, table) in [self.header, self.moves, self.ann].into_iter().enumerate() {
-            let v = table.get(t, &k).map_err(io)?.ok_or_else(|| {
-                if i == 0 {
-                    Error::NotFound
-                } else {
-                    bad("missing split record")
-                }
-            })?;
-            if bytes.len().saturating_add(v.len()) > MAX_PAYLOAD {
-                return Err(bad("record limit"));
+    fn intern(self, t: &mut RwTxn, name: &str, digest: &mut [u8; 32]) -> Result<u32> {
+        // Bidirectional dictionary; exact UTF-8 bytes are retained. Hash keys
+        // bound native key length. A collision is rejected rather than aliased.
+        let mut lookup = vec![b'n'];
+        lookup.extend(Sha256::digest(name.as_bytes()));
+        if let Some(v) = self.dictionary.get(t, &lookup).map_err(io)? {
+            let id = u32::from_le_bytes(v.try_into().map_err(bad)?);
+            if self.name(t, id)? != name {
+                return Err(bad("entity dictionary hash collision"));
             }
-            bytes.extend(v);
+            return Ok(id);
         }
-        let g = decode(&bytes).map_err(bad)?;
-        if g.header.id != id {
-            return Err(bad("game ID"));
+        let count = self.dictionary.stat(t).map_err(io)?.entries;
+        if count % 2 != 0 {
+            return Err(bad("dictionary pair count"));
+        }
+        let id = u32::try_from(count / 2 + 1).map_err(bad)?;
+        let mut key = vec![b'i'];
+        key.extend(id.to_be_bytes());
+        if self.dictionary.get(t, &key).map_err(io)?.is_some() {
+            return Err(bad("dictionary ID reused"));
+        }
+        self.dictionary
+            .put(t, &lookup, &id.to_le_bytes())
+            .map_err(io)?;
+        self.dictionary.put(t, &key, name.as_bytes()).map_err(io)?;
+        xor_record(digest, 5, &lookup, &id.to_le_bytes());
+        xor_record(digest, 5, &key, name.as_bytes());
+        Ok(id)
+    }
+    fn name(self, t: &RoTxn, id: u32) -> Result<String> {
+        if id == 0 {
+            return Err(bad("zero dictionary ID"));
+        }
+        let mut key = vec![b'i'];
+        key.extend(id.to_be_bytes());
+        let v = self
+            .dictionary
+            .get(t, &key)
+            .map_err(io)?
+            .ok_or_else(|| bad("missing entity name"))?;
+        if v.len() > MAX_PAYLOAD {
+            return Err(bad("entity name limit"));
+        }
+        String::from_utf8(v.to_vec()).map_err(bad)
+    }
+    fn decode_header(self, t: &RoTxn, bytes: &[u8]) -> Result<Header> {
+        compact_record::decode_header(bytes, |id| self.name(t, id))
+    }
+    fn game(self, t: &RoTxn, id: GameId) -> Result<Game> {
+        let mut g = self.game_moves(t, self.header(t, id)?)?;
+        if let Some(a) = self.ann.get(t, &key(id)).map_err(io)? {
+            compact_record::apply_annotations(&mut g.line, a)?;
         }
         Ok(g)
     }
-    // Mainline fragment/ending replay never needs the sparse annotation
-    // payload. Variations currently share the annotation representation and
-    // therefore still use full decode. Both execution plans share this path.
+    fn game_moves(self, t: &RoTxn, h: Header) -> Result<Game> {
+        let id = h.id;
+        let mut g = self.mainline(t, h)?;
+        if let Some(v) = self.variations.get(t, &key(id)).map_err(io)? {
+            compact_record::apply_variations(&mut g.line, v)?;
+        }
+        Ok(g)
+    }
+    // Pinned borrowed canonical moves2. Standard starts are entirely unframed.
     fn borrowed_moves<'a>(self, t: &'a RoTxn, id: GameId, plies: u32) -> Result<(Start, &'a [u8])> {
-        use bincode::Options;
         let b = self
             .moves
             .get(t, &key(id))
             .map_err(io)?
             .ok_or_else(|| bad("missing moves"))?;
-        if b.len() > MAX_PAYLOAD {
-            return Err(bad("moves limit"));
-        }
-        let (start, offset) = if b.starts_with(&[0, 0, 0, 0]) {
-            (Start::Standard, 4)
-        } else {
-            let mut cursor = std::io::Cursor::new(b);
-            let start: Start = bincode::DefaultOptions::new()
-                .with_fixint_encoding()
-                .with_limit(MAX_PAYLOAD as u64)
-                .deserialize_from(&mut cursor)
-                .map_err(bad)?;
-            (start, usize::try_from(cursor.position()).map_err(bad)?)
-        };
-        let count_bytes = b
-            .get(offset..offset + 8)
-            .ok_or_else(|| bad("moves length"))?;
-        let count =
-            usize::try_from(u64::from_le_bytes(count_bytes.try_into().unwrap())).map_err(bad)?;
-        let words = &b[offset + 8..];
-        if count != plies as usize || count.checked_mul(2) != Some(words.len()) {
-            return Err(bad("mainline ply count"));
-        }
-        Ok((start, words))
+        compact_record::borrowed(b, plies)
     }
     fn fragment_prefix(self, t: &RoTxn, h: &Header, plies: usize) -> Result<MainlinePrefix> {
         if plies > plybyte_index_lab::advanced::MAX_PREFIX_PLIES {
@@ -366,43 +390,11 @@ impl Tables {
         MainlinePrefix::new(&start, prefix, words.len() / 2 <= plies)
     }
     fn mainline(self, t: &RoTxn, h: Header) -> Result<Game> {
-        use bincode::Options;
-        let b = self
-            .moves
-            .get(t, &key(h.id))
-            .map_err(io)?
-            .ok_or_else(|| bad("missing moves"))?;
-        if b.len() > MAX_PAYLOAD {
-            return Err(bad("moves limit"));
-        }
-        let (start, words): (Start, Vec<MoveWord>) = bincode::DefaultOptions::new()
-            .with_fixint_encoding()
-            .with_limit(MAX_PAYLOAD as u64)
-            .reject_trailing_bytes()
-            .deserialize(b)
-            .map_err(bad)?;
-        if words.len() != h.mainline_plies as usize {
-            return Err(bad("mainline ply count"));
-        }
-        let line = Line {
-            initial_comments: vec![],
-            moves: words
-                .into_iter()
-                .map(|word| Node {
-                    word,
-                    annotation: Annotation {
-                        before: vec![],
-                        after: vec![],
-                        nags: vec![],
-                    },
-                    alternatives: vec![],
-                })
-                .collect(),
-        };
+        let (start, words) = self.borrowed_moves(t, h.id, h.mainline_plies)?;
         Ok(Game {
             header: h,
             start,
-            line,
+            line: compact_record::line(words),
         })
     }
     fn header(self, t: &RoTxn, id: GameId) -> Result<Header> {
@@ -411,7 +403,7 @@ impl Tables {
             .get(t, &key(id))
             .map_err(io)?
             .ok_or(Error::NotFound)?;
-        let h = decode_header(v).map_err(bad)?;
+        let h = self.decode_header(t, v)?;
         if h.id != id {
             return Err(bad("header ID"));
         }
@@ -504,6 +496,7 @@ pub struct MutationStats {
     pub header_writes: u64,
     pub move_writes: u64,
     pub annotation_writes: u64,
+    pub variation_writes: u64,
     pub secondary_writes: u64,
     pub summary_builds: u64,
     pub summary_writes: u64,
@@ -895,7 +888,7 @@ impl Pinned<'_> {
             {
                 if let Some(bytes) = header {
                     let t = profile.then(Instant::now);
-                    let (header_id, plies) = crate::header_identity(bytes).map_err(bad)?;
+                    let (header_id, plies) = compact_record::header_identity(bytes)?;
                     if header_id != id {
                         return Err(bad("header identity"));
                     }
@@ -908,7 +901,7 @@ impl Pinned<'_> {
             }
             let t = profile.then(Instant::now);
             let h = if let Some(bytes) = header {
-                let h = decode_header(bytes).map_err(bad)?;
+                let h = self.tables.decode_header(self.tx, bytes)?;
                 if h.id != id {
                     return Err(bad("header ID"));
                 }
@@ -944,7 +937,12 @@ impl Pinned<'_> {
                     source: None,
                     score: h.result.into(),
                     eco: None,
-                    chess960: false,
+                    chess960: self
+                        .tables
+                        .borrowed_moves(self.tx, id, h.mainline_plies)?
+                        .0
+                        .board()?
+                        .is_chess960(),
                     moves: None,
                     round: None,
                     subround: None,
@@ -1030,7 +1028,7 @@ impl Pinned<'_> {
             let g = if fragment.scope() == Scope::Mainline {
                 self.tables.mainline(self.tx, h)?
             } else {
-                self.game(id, c)?
+                self.tables.game_moves(self.tx, h)?
             };
             d.bodies += 1;
             if let Some(t) = t {
@@ -1164,6 +1162,7 @@ impl Pinned<'_> {
             None
         };
         let mut d = FragmentDiagnostics::default();
+        let has_facts = self.tables.facts.stat(self.tx).map_err(io)?.entries != 0;
         for row in self.tables.header.range(self.tx, &bounds).map_err(io)? {
             c.check()?;
             let (k, h) = row.map_err(io)?;
@@ -1193,39 +1192,61 @@ impl Pinned<'_> {
                 }
             }
             let t = profile.then(Instant::now);
-            let header = decode_header(h).map_err(bad)?;
-            if header.id != id {
-                return Err(bad("header ID"));
-            }
-            d.headers += 1;
-            if self
-                .tables
-                .attributes(self.tx, id)?
-                .is_some_and(|a| a.kind != RecordKind::Game)
+            if has_facts
+                && self
+                    .tables
+                    .attributes(self.tx, id)?
+                    .is_some_and(|a| a.kind != RecordKind::Game)
             {
                 continue;
             }
-            if let Some(t) = t {
-                d.header_ns += t.elapsed().as_nanos() as u64;
-            }
-            let t = profile.then(Instant::now);
-            let g = if scope == Scope::Mainline {
-                self.tables.mainline(self.tx, header)?
-            } else {
-                self.game(id, c)?
-            };
-            d.bodies += 1;
-            if let Some(t) = t {
-                d.body_ns += t.elapsed().as_nanos() as u64;
-            }
-            let t = profile.then(Instant::now);
             let mut hits = vec![];
-            q.visit_hits(&g, scope, occurrences, c, &mut d.work, |h| {
-                hits.push(h);
-                Ok(())
-            })?;
-            if let Some(t) = t {
-                d.replay_ns += t.elapsed().as_nanos() as u64;
+            if scope == Scope::Mainline {
+                let (header_id, plies) = compact_record::header_identity(h)?;
+                if header_id != id {
+                    return Err(bad("header ID"));
+                }
+                d.header_projections += 1;
+                if let Some(t) = t {
+                    d.header_ns += t.elapsed().as_nanos() as u64;
+                }
+                let t = profile.then(Instant::now);
+                let (start, words) = self.tables.borrowed_moves(self.tx, id, plies)?;
+                d.bodies += 1;
+                if let Some(t) = t {
+                    d.body_ns += t.elapsed().as_nanos() as u64;
+                }
+                let t = profile.then(Instant::now);
+                q.visit_mainline_bytes((id, &start, words), occurrences, c, &mut d.work, |h| {
+                    hits.push(h);
+                    Ok(())
+                })?;
+                if let Some(t) = t {
+                    d.replay_ns += t.elapsed().as_nanos() as u64;
+                }
+            } else {
+                let header = self.tables.decode_header(self.tx, h)?;
+                if header.id != id {
+                    return Err(bad("header ID"));
+                }
+                d.headers += 1;
+                if let Some(t) = t {
+                    d.header_ns += t.elapsed().as_nanos() as u64;
+                }
+                let t = profile.then(Instant::now);
+                let g = self.tables.game_moves(self.tx, header)?;
+                d.bodies += 1;
+                if let Some(t) = t {
+                    d.body_ns += t.elapsed().as_nanos() as u64;
+                }
+                let t = profile.then(Instant::now);
+                q.visit_hits(&g, scope, occurrences, c, &mut d.work, |h| {
+                    hits.push(h);
+                    Ok(())
+                })?;
+                if let Some(t) = t {
+                    d.replay_ns += t.elapsed().as_nanos() as u64;
+                }
             }
             if !hits.is_empty() {
                 let t = profile.then(Instant::now);
@@ -1255,6 +1276,8 @@ impl Pinned<'_> {
             ("headers", self.tables.header),
             ("moves", self.tables.moves),
             ("annotations", self.tables.ann),
+            ("variation-moves", self.tables.variations),
+            ("entity-names", self.tables.dictionary),
             ("position-index", self.tables.index),
             ("secondary", self.tables.secondary),
             ("fragment-summary", self.tables.summary),
@@ -1378,6 +1401,7 @@ impl Pinned<'_> {
             (2, self.tables.secondary),
             (3, self.tables.summary),
             (4, self.tables.facts),
+            (5, self.tables.dictionary),
         ] {
             for row in table.iter(self.tx).map_err(io)? {
                 c.check()?;
@@ -1391,7 +1415,40 @@ impl Pinned<'_> {
         if index_digest != expected_index {
             return Err(bad("index content digest mismatch"));
         }
-        for table in [self.tables.moves, self.tables.ann] {
+        for table in [self.tables.ann, self.tables.variations] {
+            for row in table.iter(self.tx).map_err(io)? {
+                c.check()?;
+                let (k, v) = row.map_err(io)?;
+                if v.is_empty() || self.tables.header.get(self.tx, k).map_err(io)?.is_none() {
+                    return Err(bad("orphan or empty sparse record"));
+                }
+            }
+        }
+        let mut names = 0usize;
+        for row in self.tables.dictionary.iter(self.tx).map_err(io)? {
+            c.check()?;
+            let (k, v) = row.map_err(io)?;
+            match k.first() {
+                Some(b'i') if k.len() == 5 => {
+                    let id = u32::from_be_bytes(k[1..].try_into().unwrap());
+                    let mut lookup = vec![b'n'];
+                    lookup.extend(Sha256::digest(v));
+                    if id == 0
+                        || self.tables.dictionary.get(self.tx, &lookup).map_err(io)?
+                            != Some(id.to_le_bytes().as_slice())
+                    {
+                        return Err(bad("dictionary reverse mismatch"));
+                    }
+                    names += 1;
+                }
+                Some(b'n') if k.len() == 33 && v.len() == 4 => {}
+                _ => return Err(bad("dictionary record shape")),
+            }
+        }
+        if self.tables.dictionary.stat(self.tx).map_err(io)?.entries != names * 2 {
+            return Err(bad("dictionary cardinality"));
+        }
+        for table in [self.tables.moves] {
             if table.stat(self.tx).map_err(io)?.entries != n {
                 return Err(bad("split table count"));
             }
@@ -1430,7 +1487,7 @@ impl UnifiedLab {
             false,
             MAP_BYTES,
             false,
-            SummaryMode::Full,
+            SummaryMode::SparseEarlyTerminal,
         )
     }
     /// The caller exclusively created an empty, correctly configured native
@@ -1447,7 +1504,7 @@ impl UnifiedLab {
             true,
             MAP_BYTES,
             false,
-            SummaryMode::Full,
+            SummaryMode::SparseEarlyTerminal,
         )
     }
     pub fn open_with_map(
@@ -1463,7 +1520,7 @@ impl UnifiedLab {
             false,
             map_bytes,
             false,
-            SummaryMode::Full,
+            SummaryMode::SparseEarlyTerminal,
         )
     }
     /// Native read-only access to an existing, trusted qualification image.
@@ -1476,7 +1533,7 @@ impl UnifiedLab {
             false,
             map_bytes,
             true,
-            SummaryMode::Full,
+            SummaryMode::SparseEarlyTerminal,
         )
     }
     /// Explicit A/B physical baseline: create with or without summary records.
@@ -1593,8 +1650,16 @@ impl UnifiedLab {
             (tables, summaries_on_create)
         } else {
             let t = env.read_txn().map_err(io)?;
+            let meta = env
+                .open_database::<Bytes, Bytes>(&t, Some("meta"))
+                .map_err(io)?
+                .ok_or_else(|| bad("missing meta"))?;
+            parse_meta(
+                meta.get(&t, b"state")
+                    .map_err(io)?
+                    .ok_or_else(|| bad("missing state"))?,
+            )?;
             let tables = Tables::open(&env, &t)?;
-            tables.state(&t)?;
             let summaries = match tables.meta.get(&t, b"summary-mode").map_err(io)? {
                 Some([0]) => SummaryMode::Off,
                 Some([1]) => SummaryMode::Full,
@@ -1779,31 +1844,58 @@ impl UnifiedLab {
                 xor_record(&mut index_digest, 2, k, b"");
                 stats.secondary_writes += 1;
             }
-            if let Some(g) = &new {
-                let parts = split_game(g)?;
-                for (i, (table, part)) in [self.tables.header, self.tables.moves, self.tables.ann]
-                    .into_iter()
-                    .zip(parts)
-                    .enumerate()
-                {
-                    if table.get(&t, &k).map_err(io)? != Some(part.as_slice()) {
-                        table.put(&mut t, &k, &part).map_err(io)?;
-                        match i {
-                            0 => stats.header_writes += 1,
-                            1 => stats.move_writes += 1,
-                            _ => stats.annotation_writes += 1,
-                        }
-                    }
+            // Compact columns are versioned together. Logical content and
+            // secondary/dedup digests still use the unchanged PBX2 transport.
+            let both = old.as_ref().zip(new.as_ref());
+            let same_header = both.is_some_and(|(a, b)| a.header == b.header);
+            let same_moves = both.is_some_and(|(a, b)| {
+                a.start == b.start
+                    && a.line
+                        .moves
+                        .iter()
+                        .map(|n| n.word)
+                        .eq(b.line.moves.iter().map(|n| n.word))
+            });
+            let same_tree = both.is_some_and(|(a, b)| mutable::same_line(&a.line, &b.line));
+            let same_annotations = both.is_some_and(|(a, b)| a.line == b.line);
+            for (i, table) in [
+                self.tables.header,
+                self.tables.moves,
+                self.tables.ann,
+                self.tables.variations,
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                if [same_header, same_moves, same_annotations, same_tree][i] {
+                    continue;
                 }
-            } else {
-                for table in [self.tables.header, self.tables.moves, self.tables.ann] {
-                    if !table.delete(&mut t, &k).map_err(io)? {
-                        return Err(bad("missing split record"));
+                let part = if let Some(g) = &new {
+                    match i {
+                        0 => Some(compact_record::header(&g.header, |name| {
+                            self.tables.intern(&mut t, name, &mut index_digest)
+                        })?),
+                        1 => Some(compact_record::moves(g)?),
+                        2 => compact_record::annotations(&g.line)?,
+                        _ => compact_record::variations(&g.line)?,
                     }
+                } else {
+                    None
+                };
+                if table.get(&t, &k).map_err(io)? == part.as_deref() {
+                    continue;
                 }
-                stats.header_writes += 1;
-                stats.move_writes += 1;
-                stats.annotation_writes += 1;
+                if let Some(part) = part {
+                    table.put(&mut t, &k, &part).map_err(io)?;
+                } else if !table.delete(&mut t, &k).map_err(io)? {
+                    return Err(bad("missing compact column"));
+                }
+                match i {
+                    0 => stats.header_writes += 1,
+                    1 => stats.move_writes += 1,
+                    2 => stats.annotation_writes += 1,
+                    _ => stats.variation_writes += 1,
+                }
             }
             if let Some(b) = old_encoded {
                 xor_record(&mut digest, 0, &k, &b);
@@ -2056,6 +2148,146 @@ mod tests {
             assert!(crate::header_identity(&parts[0][..parts[0].len() - 1]).is_err());
         }
     }
+    #[test]
+    fn compact_columns_dictionary_and_sparse_text() {
+        let root = plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "compact-columns")
+            .unwrap();
+        struct Cleanup(PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(root.clone());
+        let db = UnifiedLab::open(&root.join("db"), &root, Some([67; 16])).unwrap();
+        let c = Cancel::default();
+        let mut g = plybyte_conformance::fixtures::semantic_games()
+            .unwrap()
+            .into_iter()
+            .find(|g| {
+                g.start == Start::Standard
+                    && g.line.moves.iter().any(|n| !n.alternatives.is_empty())
+            })
+            .unwrap();
+        for entity in [
+            &mut g.header.white,
+            &mut g.header.black,
+            &mut g.header.event,
+            &mut g.header.site,
+        ] {
+            entity.name = Some("Shared exact entity — Ω".into());
+        }
+        // Logical source identities remain separate from dictionary IDs.
+        g.header.white.id = Some(EntityId(42));
+        g.header.black.id = Some(EntityId(77));
+        let mut plain = g.clone();
+        plain.line = compact_record::line(&compact_record::moves(&plain).unwrap());
+        let initial = db.read(|p, _| Ok(p.id())).unwrap();
+        let (mut sid, ids, _) = db
+            .apply_measured(
+                initial,
+                vec![Mutation::Insert(g.clone()), Mutation::Insert(plain.clone())],
+                &c,
+            )
+            .unwrap();
+        g.header.id = ids[0];
+        plain.header.id = ids[1];
+        db.read(|p, c| {
+            assert_eq!(p.games(c)?, vec![g.clone(), plain.clone()]);
+            assert_eq!(p.tables.dictionary.stat(p.tx).map_err(io)?.entries, 2);
+            assert_eq!(
+                p.tables
+                    .moves
+                    .get(p.tx, &key(ids[0]))
+                    .map_err(io)?
+                    .unwrap()
+                    .len(),
+                g.header.mainline_plies as usize * 2
+            );
+            assert!(p.tables.ann.get(p.tx, &key(ids[1])).map_err(io)?.is_none());
+            assert!(p
+                .tables
+                .variations
+                .get(p.tx, &key(ids[1]))
+                .map_err(io)?
+                .is_none());
+            let stripped = p.tables.game_moves(p.tx, g.header.clone())?;
+            assert_eq!(
+                compact_record::variations(&stripped.line)?,
+                compact_record::variations(&g.line)?
+            );
+            assert!(compact_record::annotations(&stripped.line)?.is_none());
+            assert_eq!(p.verify(c)?, 2);
+            Ok(())
+        })
+        .unwrap();
+        let before = g.clone();
+        let n = g
+            .line
+            .moves
+            .iter_mut()
+            .find(|n| !n.alternatives.is_empty())
+            .unwrap();
+        n.alternatives[0]
+            .initial_comments
+            .push("Text-only variation annotation".into());
+        let (next, _, stats) = db
+            .apply_measured(sid, vec![Mutation::Replace(g.clone())], &c)
+            .unwrap();
+        sid = next;
+        assert_eq!(
+            (
+                stats.header_writes,
+                stats.move_writes,
+                stats.variation_writes,
+                stats.summary_writes,
+                stats.index.posting_writes,
+                stats.annotation_writes
+            ),
+            (0, 0, 0, 0, 0, 1)
+        );
+        let mut renamed = g.clone();
+        renamed.header.event.name = Some("New name".into());
+        assert!(db
+            .apply(
+                sid,
+                vec![
+                    Mutation::Replace(renamed),
+                    Mutation::Delete(GameId(u64::MAX))
+                ],
+                &c
+            )
+            .is_err());
+        db.read(|p, c| {
+            assert_eq!(p.game(ids[0], c)?, g);
+            assert_eq!(p.tables.dictionary.stat(p.tx).map_err(io)?.entries, 2);
+            assert_eq!(p.verify(c)?, 2);
+            Ok(())
+        })
+        .unwrap();
+        let (next, _, stats) = db
+            .apply_measured(sid, vec![Mutation::Replace(before)], &c)
+            .unwrap();
+        sid = next;
+        assert_eq!(stats.variation_writes, 0);
+        assert_eq!(stats.annotation_writes, 1);
+        let (_, _, stats) = db
+            .apply_measured(
+                sid,
+                vec![Mutation::Replace(plain.clone()), Mutation::Delete(ids[0])],
+                &c,
+            )
+            .unwrap();
+        assert_eq!(stats.variation_writes, 1);
+        db.read(|p, c| {
+            assert_eq!(p.verify(c)?, 1);
+            assert_eq!(p.game(ids[1], c)?, plain);
+            Ok(())
+        })
+        .unwrap();
+        db.close();
+    }
+
     #[test]
     fn native_fragment_summary_transaction_and_direct_scan() {
         for mode in [

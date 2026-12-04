@@ -312,3 +312,82 @@ fn terminal_codes_follow_actual_board_not_result_tags() {
         )
         .is_err());
 }
+
+#[test]
+fn borrowed_material_and_pawn_patterns_preserve_exact_hits() {
+    use plybyte_index_lab::{MaterialRange, Pattern};
+    let c = Cancel::default();
+    let mut qs = vec![
+        Pattern::default(),
+        Pattern {
+            turn: Some(0),
+            ..Default::default()
+        },
+        Pattern {
+            turn: Some(1),
+            ..Default::default()
+        },
+    ];
+    for color in 0..2 {
+        for role in 0..6 {
+            for (min, max) in [(0, 0), (1, 1), (2, 8), (8, 64)] {
+                qs.push(Pattern {
+                    material: vec![MaterialRange {
+                        color,
+                        role,
+                        min,
+                        max,
+                    }],
+                    ..Default::default()
+                });
+            }
+        }
+        for pawns in [
+            0,
+            0x000000000000ff00,
+            0x00ff000000000000,
+            0x000000001000ef00,
+        ] {
+            let mut p = Pattern::default();
+            p.pawns[color as usize] = Some(pawns);
+            qs.push(p);
+        }
+    }
+    for g in games() {
+        let bytes: Vec<_> = g
+            .line
+            .moves
+            .iter()
+            .flat_map(|n| n.word.to_le_bytes())
+            .collect();
+        for q in &qs {
+            for occ in [Occurrences::FirstPerGame, Occurrences::All] {
+                let mut a = vec![];
+                let mut b = vec![];
+                let mut wa = Work::default();
+                let mut wb = Work::default();
+                q.visit_hits(&g, Scope::Mainline, occ, &c, &mut wa, |h| {
+                    a.push(h);
+                    Ok(())
+                })
+                .unwrap();
+                q.visit_mainline_bytes((g.header.id, &g.start, &bytes), occ, &c, &mut wb, |h| {
+                    b.push(h);
+                    Ok(())
+                })
+                .unwrap();
+                assert_eq!(a, b, "game {:?}, {q:?}", g.header.id);
+                assert_eq!(wa, wb);
+            }
+        }
+    }
+    assert!(Pattern::default()
+        .visit_mainline_bytes(
+            (GameId(1), &Start::Standard, &[1]),
+            Occurrences::All,
+            &c,
+            &mut Work::default(),
+            |_| Ok(())
+        )
+        .is_err());
+}

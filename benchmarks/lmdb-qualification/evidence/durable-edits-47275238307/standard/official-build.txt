@@ -1,0 +1,116 @@
+ Downloading crates ...
+  Downloaded fallible-streaming-iterator v0.1.9
+  Downloaded foldhash v0.2.0
+  Downloaded fallible-iterator v0.3.0
+  Downloaded pkg-config v0.3.34
+  Downloaded hashlink v0.12.2
+  Downloaded smallvec v1.16.6
+  Downloaded hashbrown v0.17.2
+  Downloaded rusqlite v0.41.1
+  Downloaded vcpkg v0.2.15
+  Downloaded libsqlite3-sys v0.39.1
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling serde_core v1.0.229
+   Compiling syn v3.0.10
+   Compiling crossbeam-utils v0.8.23
+   Compiling serde v1.0.229
+   Compiling serde_derive v1.0.229
+   Compiling rand_core v0.6.4
+   Compiling find-msvc-tools v0.1.16
+   Compiling shlex v2.0.1
+   Compiling siphasher v1.0.4
+   Compiling glob v0.3.4
+   Compiling version_check v0.9.5
+   Compiling generic-array v0.14.7
+   Compiling clang-sys v1.9.1
+   Compiling phf_shared v0.11.3
+   Compiling cc v1.12.0
+   Compiling rand v0.8.8
+   Compiling syn v2.0.119
+   Compiling crossbeam-epoch v0.9.21
+   Compiling libc v0.2.191
+   Compiling phf_generator v0.11.3
+   Compiling crossbeam-deque v0.8.8
+   Compiling minimal-lexical v0.2.1
+   Compiling memchr v2.8.3
+   Compiling regex-syntax v0.8.12
+   Compiling typenum v1.20.1
+   Compiling cfg-if v1.0.5
+   Compiling libloading v0.8.9
+   Compiling phf_macros v0.11.3
+   Compiling regex-automata v0.4.19
+   Compiling nom v7.1.3
+   Compiling rayon-core v1.13.0
+   Compiling either v1.19.0
+   Compiling bindgen v0.71.1
+   Compiling itertools v0.13.0
+   Compiling regex v1.13.2
+   Compiling cexpr v0.6.0
+   Compiling phf v0.11.3
+   Compiling bitflags v2.13.2
+   Compiling rustc-hash v2.1.3
+   Compiling shlex v1.3.0
+   Compiling doxygen-rs v0.4.2
+   Compiling crypto-common v0.1.7
+   Compiling gigachess v0.3.1
+   Compiling zmij v1.0.23
+   Compiling rayon v1.12.0
+   Compiling lmdb-master3-sys v0.2.6 (/home/runner/work/_temp/official-sys)
+   Compiling byteorder v1.5.1
+   Compiling arrayvec v0.7.9
+   Compiling serde_json v1.0.154
+   Compiling vcpkg v0.2.15
+   Compiling pkg-config v0.3.34
+   Compiling libsqlite3-sys v0.39.1
+warning: lmdb-master3-sys@0.2.6: /home/runner/work/_temp/official-sys/lmdb/libraries/liblmdb/mdb.c: In function 'mdb_page_dirty':
+warning: lmdb-master3-sys@0.2.6: /home/runner/work/_temp/official-sys/lmdb/libraries/liblmdb/mdb.c:2673:13: warning: variable 'rc' set but not used [-Wunused-but-set-variable]
+warning: lmdb-master3-sys@0.2.6:  2673 |         int rc;
+warning: lmdb-master3-sys@0.2.6:       |             ^~
+warning: lmdb-master3-sys@0.2.6: /home/runner/work/_temp/official-sys/lmdb/libraries/liblmdb/mdb.c: In function '_mdb_txn_abort':
+warning: lmdb-master3-sys@0.2.6: /home/runner/work/_temp/official-sys/lmdb/libraries/liblmdb/mdb.c:3846:21: warning: unused variable 'count' [-Wunused-variable]
+warning: lmdb-master3-sys@0.2.6:  3846 |                 int count = txn->mt_rdonly_child_count;
+warning: lmdb-master3-sys@0.2.6:       |                     ^~~~~
+   Compiling block-buffer v0.10.4
+   Compiling crossbeam-queue v0.3.14
+   Compiling redb v2.6.4
+   Compiling foldhash v0.2.0
+   Compiling heed-traits v0.20.0
+   Compiling itoa v1.0.19
+   Compiling heed3 v0.22.1
+   Compiling heed-types v0.21.0
+   Compiling hashbrown v0.17.2
+   Compiling synchronoise v1.0.1
+   Compiling digest v0.10.7
+   Compiling plybyte-core v0.1.0 (/home/runner/work/_temp/official-tree/crates/plybyte-core)
+   Compiling aead v0.5.2
+   Compiling page_size v0.6.0
+   Compiling tinyvec v1.13.3
+   Compiling cpufeatures v0.2.17
+   Compiling bytemuck v1.25.2
+   Compiling once_cell v1.21.4
+   Compiling adler2 v2.0.1
+   Compiling miniz_oxide v0.8.9
+   Compiling sha2 v0.10.9
+   Compiling roaring v0.10.12
+   Compiling unicode-normalization v0.1.26
+   Compiling hashlink v0.12.2
+   Compiling smallvec v1.16.6
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling fallible-iterator v0.3.0
+   Compiling plybyte-index-lab v0.1.0 (/home/runner/work/_temp/official-tree/crates/plybyte-index-lab)
+   Compiling plybyte-conformance v0.1.0 (/home/runner/work/_temp/official-tree/crates/plybyte-conformance)
+   Compiling bincode v1.3.3
+   Compiling rusqlite v0.41.1
+   Compiling plybyte-transactional-experiments v0.1.0 (/home/runner/work/_temp/official-tree/research/transactional-storage)
+warning: function `keys` is never used
+   --> src/metadata_index.rs:123:15
+    |
+123 | pub(crate) fn keys(id: GameId, bytes: Option<&[u8]>) -> Result<BTreeSet<Vec<u8>>> {
+    |               ^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `plybyte-transactional-experiments` (lib) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 1m 03s
