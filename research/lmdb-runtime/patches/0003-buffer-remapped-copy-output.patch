@@ -1,0 +1,35 @@
+--- a/libraries/liblmdb/mdb.c
++++ b/libraries/liblmdb/mdb.c
+@@ -5382,6 +5382,12 @@
+ #else
+ 	int flags;
+ #endif
++	/* Remapped/checksummed compact-copy overflow buffers are malloc-backed.
++	 * They do not satisfy the alignment contract of direct writes. */
++	int buffered_copy = MDB_REMAPPING(env->me_flags);
++#if MDB_RPAGE_CACHE
++	buffered_copy = buffered_copy || env->me_sumfunc || env->me_encfunc;
++#endif
+ 
+ 	if (fname->mn_alloced)		/* modifiable copy */
+ 		mdb_name_cpy(fname->mn_val + fname->mn_len,
+@@ -5422,7 +5428,9 @@
+ 		acc = GENERIC_WRITE;
+ 		share = 0;
+ 		disp = CREATE_NEW;
+-		attrs = FILE_FLAG_NO_BUFFERING|FILE_FLAG_WRITE_THROUGH;
++		attrs = FILE_FLAG_WRITE_THROUGH;
++		if (!buffered_copy && env->me_psize >= env->me_os_psize)
++			attrs |= FILE_FLAG_NO_BUFFERING;
+ 		break;
+ 	default: break;	/* silence gcc -Wswitch (not all enum values handled) */
+ 	}
+@@ -5439,7 +5447,7 @@
+ 		if (!MDB_CLOEXEC && (flags = fcntl(fd, F_GETFD)) != -1) {
+ 			(void) fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
+ 		}
+-		if (which == MDB_O_COPY && env->me_psize >= env->me_os_psize) {
++		if (which == MDB_O_COPY && !buffered_copy && env->me_psize >= env->me_os_psize) {
+ 			/* This may require buffer alignment.  There is no portable
+ 			 * way to ask how much, so we require OS pagesize alignment.
+ 			 */

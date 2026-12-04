@@ -22,6 +22,7 @@ def main():
     def save():
         a.output.parent.mkdir(parents=True,exist_ok=True)
         a.output.write_text(json.dumps(report,indent=2)+"\n")
+    save()
     with tempfile.TemporaryDirectory(prefix="plybyte-p6-") as td:
         root=pathlib.Path(td)
         bins={}
@@ -29,7 +30,7 @@ def main():
             tree=root/kind/"libraries/liblmdb";shutil.copytree(source,tree)
             for patch in patches:
                 for mode in ("--check","--apply"):
-                    subprocess.run(["git","apply",mode,str(patch)],cwd=tree.parents[1],check=True)
+                    subprocess.run(["git","-c","core.autocrlf=false","apply",mode,"-"],input=patch.read_bytes().replace(b"\r\n",b"\n"),cwd=tree.parents[1],check=True)
             if a.check_only: continue
             if not shutil.which("cmake") and os.name!="nt":
                 exe=root/kind/"probe"
@@ -59,7 +60,17 @@ def main():
                     save();return passed
                 def call(kind,op,file,gen=0,extra=(),expected="ok",sum_override=None):
                     result=run([bins[kind],op,file,page,checksum if sum_override is None else sum_override,n,gen,*extra])
-                    return record(kind,op,file,result.returncode,result.stderr,expected,callback=checksum if sum_override is None else sum_override),result.returncode
+                    details={"callback":checksum if sum_override is None else sum_override}
+                    if op=="copy":
+                        details.update(destination=extra[0].name,compact=bool(extra[1]))
+                        # Controls may fail on direct-I/O filesystems before the marker is read.
+                        if kind!="patched" and checksum and extra[1] and n and result.returncode:
+                            for known in ("Invalid argument","Invalid address"):
+                                if known in result.stderr:
+                                    expected=known
+                                    details["known_control"]="unaligned direct copy output"
+                                    break
+                    return record(kind,op,file,result.returncode,result.stderr,expected,**details),result.returncode
                 db=path/"source"
                 ok,_=call(producer,"create",db)
                 if not ok: continue

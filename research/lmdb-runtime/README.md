@@ -35,8 +35,20 @@ a chess corpus or cold-cache benchmark. No database layout change.
   on 1024-byte database pages with Linux 4096-byte OS pages. Original copy
   returns EINVAL; patched copy verifies. Windows allocation granularity and
   Apple larger OS pages are explicit hypotheses pending CI.
-- Expanded suite: 757 checks, zero unexpected outcomes, including official /
+- Patch 0003 addresses a separate failure in compact copying: malloc-backed
+  overflow buffers are not guaranteed to meet direct-I/O alignment. Linux ARM
+  CI failed in all earlier arms. The defect also reproduces on aiserver ext4,
+  unlike its tmpfs. This candidate uses buffered output for remapped/checksum/
+  encrypted environments, retaining Windows write-through and normal copy
+  behavior for standard environments. It is a reliability fallback, not a
+  performance optimization; encryption and FD-copy API still need separate
+  testing. No fix is claimed for overflow buffer lifetime/leak concerns.
+- Expanded tmpfs suite (first two patches): 757 checks, zero unexpected outcomes, including official /
   patched processes sharing a lockfile and verifying old reader snapshots.
+  Ext4 suite (all three patches): 733 checks, zero unexpected outcomes, with
+  four expected direct-output failures in the older controls and all 36
+  copy operations by the fully patched arm succeeding. The smaller count
+  reflects dependent steps skipped after the expected control failures.
 - Incorrect same-size callbacks and deliberate page corruption fail on
   access. Open without callback succeeds; this is not verification. Preserve
   explicit application integrity policy; do not reinterpret upstream behavior.
@@ -65,9 +77,9 @@ these results.
 ## Handoff to P0
 
 Continue native developer preview with the existing official 1.0.3
-checksum-free production configuration. Do not adopt either patch or the
+checksum-free production configuration. Do not adopt the patches or the
 driver yet. If checksummed operation is exposed later, require the explicit
-checksum callback and verified backups. The two reliability fixes merit
+checksum callback and verified backups. The three experimental reliability fixes merit
 separate cross-platform qualification and an internal patch series. No
 permanent fork, publication or upstream communication has been made.
 See the OpenSpec tasks for pending crash/map/disk/reader exhaustion, true empty
