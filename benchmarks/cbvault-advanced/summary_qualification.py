@@ -75,7 +75,7 @@ def main():
    assert p.stat().st_size==v["bytes"] and sha_file(p)==v["sha256"]
 
  cases=CASES+EXTRA if a.tier in ("smoke","rich") else [c for c in CASES if c["id"] in refs]
- defaults=("direct","summary","compact","sparse","sparse-early16","sparse-early32","sparse-early64","sparse-early-full") if a.tier=="smoke" else ("direct","summary","sparse","sparse-early32")
+ defaults=("direct","summary","compact","sparse","sparse-early16","sparse-early32","sparse-early32-terminal","sparse-early64","sparse-early-full") if a.tier=="smoke" else ("direct","sparse","sparse-early32","sparse-early32-terminal")
  profiles=a.profiles.split(",") if a.profiles else defaults
  assert profiles[0]=="direct" and len(set(profiles))==len(profiles)
  report={"tier":a.tier,"workers":a.workers,"games":m["games"],"source_archive_sha256":m["sha256"],
@@ -107,7 +107,7 @@ def main():
   if profile=="direct":assert b["summary_bytes"]==0
   if profile=="summary":assert b["summary_bytes"]==217*m["games"]
   if profile.startswith("sparse-early"):
-   cap={"sparse-early16":16,"sparse-early32":32,"sparse-early64":64,"sparse-early-full":98}[profile]
+   cap={"sparse-early16":16,"sparse-early32":32,"sparse-early32-terminal":32,"sparse-early64":64,"sparse-early-full":98}[profile]
    assert 0<=b["early_covered"]<=m["games"] and b["early_bytes"]<=cap*b["early_covered"]
   b.update(u);report["builds"][profile]=b;builds[profile]=b
   path.unlink();lock=pathlib.Path(str(path)+"-lock")

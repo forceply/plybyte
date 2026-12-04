@@ -438,8 +438,8 @@ pub fn read_playable_record(
         first: (!p.first.is_empty()).then(|| p.first.clone()),
     };
     let names = [
-        meta.white.as_ref().map(&parts).unwrap_or_default(),
-        meta.black.as_ref().map(&parts).unwrap_or_default(),
+        meta.white.as_ref().map(parts).unwrap_or_default(),
+        meta.black.as_ref().map(parts).unwrap_or_default(),
     ];
     let score = if meta.result.field() == 7 {
         Score::BothLost

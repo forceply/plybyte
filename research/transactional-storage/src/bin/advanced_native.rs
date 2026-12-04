@@ -105,11 +105,12 @@ fn create(a: &[String]) -> R<()> {
     let sealed = UnifiedLab::open_readonly(&copy, path.parent().unwrap(), MAP)?;
     assert_eq!(sealed.read(|p, _| Ok(p.id()))?, sid);
     let summary_physical_bytes = sealed.read(|p, _| p.summary_physical_bytes())?;
+    let table_physical_bytes = sealed.read(|p, _| p.physical_table_bytes())?;
     let (early_covered, early_bytes) = sealed.read(|p, _| p.early_extension_stats())?;
     sealed.close();
     println!(
         "{}",
-        json!({"snapshot":sid,"games":count,"profile":a[4],"native_version":version(),"build_ns":build_ns,"physical_bytes":physical,"compact_ns":compact_ns,"summary_bytes":summary_bytes,"summary_physical_bytes":summary_physical_bytes,"early_covered":early_covered,"early_bytes":early_bytes,"summary_builds":builds,"summary_writes":writes,"compact_path":copy})
+        json!({"snapshot":sid,"games":count,"profile":a[4],"native_version":version(),"build_ns":build_ns,"physical_bytes":physical,"compact_ns":compact_ns,"summary_bytes":summary_bytes,"summary_physical_bytes":summary_physical_bytes,"table_physical_bytes":table_physical_bytes,"early_covered":early_covered,"early_bytes":early_bytes,"summary_builds":builds,"summary_writes":writes,"compact_path":copy})
     );
     Ok(())
 }
@@ -370,7 +371,7 @@ fn query(a: &[String]) -> R<()> {
     db.close();
     println!(
         "{}",
-        json!({"query_id":q["id"],"complete":true,"failed":0,"matches":total,"ids":ids,"query_ns":query_ns,"workers":workers,"native_version":version(),"snapshot":sid,"candidates":d.candidates,"replayed":d.bodies,"summary_reads":d.summaries,"positions":d.work.positions_tested,"moves":d.work.moves_replayed,"profiled":profiled,"prefix_plies":prefix_plies,"after":after,"verify_hits":verify_hits,"occurrence_digests":if verify_hits{Some(digests)}else{None},"hit_count":hit_count,"prefix_matches":d.prefix_matches,"prefix_rejections":d.prefix_rejections,"stage_ns":{"header":d.header_ns,"summary_get":d.summary_get_ns,"summary_filter":d.summary_filter_ns,"body":d.body_ns,"replay":d.replay_ns,"result":d.result_ns,"prefix":d.prefix_ns}})
+        json!({"query_id":q["id"],"complete":true,"failed":0,"matches":total,"ids":ids,"query_ns":query_ns,"workers":workers,"native_version":version(),"snapshot":sid,"candidates":d.candidates,"replayed":d.bodies,"summary_reads":d.summaries,"header_reads":d.headers,"header_projections":d.header_projections,"positions":d.work.positions_tested,"moves":d.work.moves_replayed,"profiled":profiled,"prefix_plies":prefix_plies,"after":after,"verify_hits":verify_hits,"occurrence_digests":if verify_hits{Some(digests)}else{None},"hit_count":hit_count,"prefix_matches":d.prefix_matches,"prefix_rejections":d.prefix_rejections,"stage_ns":{"header":d.header_ns,"summary_get":d.summary_get_ns,"summary_filter":d.summary_filter_ns,"body":d.body_ns,"replay":d.replay_ns,"result":d.result_ns,"prefix":d.prefix_ns}})
     );
     Ok(())
 }

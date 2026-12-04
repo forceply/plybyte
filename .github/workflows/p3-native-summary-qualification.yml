@@ -1,7 +1,7 @@
 name: P3 official native summary qualification
 on:
   push:
-    branches: [research/p3-native-summary-qualification]
+    branches: [research/p3-borrowed-moves]
     paths:
       - "crates/plybyte-index-lab/**"
       - "research/transactional-storage/src/**"
@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('[{{"tier":"{0}","workers":4}}]', inputs.tier) || '[{"tier":"smoke","workers":1},{"tier":"smoke","workers":4},{"tier":"rich","workers":4},{"tier":"standard","workers":4},{"tier":"scale","workers":4}]') }}
+        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('[{{"tier":"{0}","workers":4}}]', inputs.tier) || '[{"tier":"smoke","workers":1},{"tier":"smoke","workers":4},{"tier":"rich","workers":4}]') }}
     env:
       CARGO_BUILD_JOBS: 2
       CARGO_INCREMENTAL: 0

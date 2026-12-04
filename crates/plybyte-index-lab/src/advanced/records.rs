@@ -385,32 +385,41 @@ impl CompiledMetadata {
     pub fn needs_ending(&self) -> bool {
         !self.criteria.endings.is_empty()
     }
+    pub fn accepts_ending(&self, ending: Ending) -> bool {
+        !self.needs_ending() || self.criteria.endings.contains(&ending)
+    }
     pub fn ending_matches(&self, g: &Game, c: &Cancel) -> Result<bool> {
         c.check()?;
         if !self.needs_ending() {
             return Ok(true);
         }
-        if g.line.moves.len() != g.header.mainline_plies as usize {
-            return Err(Error::Corrupt("ply count".into()));
-        }
-        let mut board = g.start.board()?;
-        for n in &g.line.moves {
-            c.check()?;
-            play(&mut board, n.word)?;
-        }
-        let check = board.in_check();
-        let stuck = board.count_legal_moves() == 0;
-        let end = match (check, stuck) {
-            (true, true) => Ending::Mate,
-            (false, true) => Ending::Stalemate,
-            (true, false) => Ending::Check,
-            _ => Ending::Other,
-        };
-        Ok(self.criteria.endings.contains(&end))
+        Ok(self.accepts_ending(classify_ending(g, c)?))
     }
     pub fn scope(&self) -> RecordScope {
         self.criteria.scope
     }
+}
+/// Actual terminal mainline classification, independent of the result tag.
+pub fn classify_ending(g: &Game, c: &Cancel) -> Result<Ending> {
+    c.check()?;
+    if g.line.moves.len() != g.header.mainline_plies as usize {
+        return Err(Error::Corrupt("ply count".into()));
+    }
+    let mut board = g.start.board()?;
+    for n in &g.line.moves {
+        c.check()?;
+        board
+            .play_checkered(Move::from_word(n.word))
+            .map_err(|_| Error::Corrupt("illegal terminal replay".into()))?;
+    }
+    let check = board.in_check();
+    let stuck = board.count_legal_moves() == 0;
+    Ok(match (check, stuck) {
+        (true, true) => Ending::Mate,
+        (false, true) => Ending::Stalemate,
+        (true, false) => Ending::Check,
+        _ => Ending::Other,
+    })
 }
 /// Adapter contract for typed facts. It must reject a requested field that
 /// the backend cannot represent, rather than silently returning missing facts.
