@@ -10,3 +10,6 @@ publish = false
 
 [dependencies]
 gigachess = "=0.3.1"
+
+[features]
+active-lanes = []

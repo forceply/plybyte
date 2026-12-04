@@ -42,6 +42,7 @@ impl Masks {
     }
 }
 
+#[cfg(not(feature = "active-lanes"))]
 const COLOURS: [Color; 2] = [Color::Black, Color::White];
 const ROLES: [Role; 6] = [
     Role::Pawn,
@@ -53,6 +54,7 @@ const ROLES: [Role; 6] = [
 ];
 
 /// A fragment in one orientation.
+#[cfg(not(feature = "active-lanes"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Oriented {
     look_for: Masks,
@@ -60,7 +62,15 @@ struct Oriented {
     exclude: Masks,
 }
 
+#[cfg(not(feature = "active-lanes"))]
 impl Oriented {
+    fn compile(look_for: Masks, or: Masks, exclude: Masks) -> Self {
+        Self {
+            look_for,
+            or: (!or.is_empty()).then_some(or),
+            exclude,
+        }
+    }
     #[inline]
     fn holds(&self, board: &Board) -> bool {
         let mut any_or = self.or.is_none();
@@ -92,6 +102,64 @@ impl Oriented {
     }
 }
 
+// Alternative kernel uses the exact same active-lane primitive as PlyByte.
+// Fixed-size active lane list: no extra heap allocation for the compiler.
+#[cfg(feature = "active-lanes")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Oriented {
+    required: [u64; 14],
+    alternatives: [u64; 14],
+    forbidden: [u64; 14],
+    active: [usize; 14],
+    count: usize,
+    has_or: bool,
+}
+#[cfg(feature = "active-lanes")]
+impl Oriented {
+    fn compile(look_for: Masks, or: Masks, exclude: Masks) -> Self {
+        fn lanes(m: Masks) -> [u64; 14] {
+            let mut out = [0u64; 14];
+            for (i, c) in [Color::White, Color::Black].into_iter().enumerate() {
+                for (j, r) in ROLES.into_iter().enumerate() {
+                    out[i * 6 + j] = m.pieces[c.index()][r.index()];
+                }
+                out[12 + i] = m.any[c.index()];
+            }
+            out
+        }
+        let required = lanes(look_for);
+        let alternatives = lanes(or);
+        let forbidden = lanes(exclude);
+        let mut active = [0usize; 14];
+        let mut count = 0;
+        for i in 0..14 {
+            if required[i] | alternatives[i] | forbidden[i] != 0 {
+                active[count] = i;
+                count += 1;
+            }
+        }
+        Self {
+            required,
+            alternatives,
+            forbidden,
+            active,
+            count,
+            has_or: !or.is_empty(),
+        }
+    }
+    #[inline]
+    fn holds(&self, board: &Board) -> bool {
+        holds_lanes(
+            board,
+            &self.required,
+            &self.alternatives,
+            &self.forbidden,
+            &self.active[..self.count],
+            self.has_or,
+        )
+    }
+}
+
 /// A [`PositionQuery`] ready to test positions.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pattern {
@@ -108,12 +176,11 @@ impl Pattern {
         debug_assert!(query.validate().is_ok());
         let mut orientations: Vec<Oriented> = Vec::with_capacity(4);
         let mut add = |flip_files: bool, flip_ranks: bool| {
-            let or = Masks::of(&query.or, flip_files, flip_ranks);
-            let o = Oriented {
-                look_for: Masks::of(&query.look_for, flip_files, flip_ranks),
-                or: (!or.is_empty()).then_some(or),
-                exclude: Masks::of(&query.exclude, flip_files, flip_ranks),
-            };
+            let o = Oriented::compile(
+                Masks::of(&query.look_for, flip_files, flip_ranks),
+                Masks::of(&query.or, flip_files, flip_ranks),
+                Masks::of(&query.exclude, flip_files, flip_ranks),
+            );
             // A symmetric fragment reflects onto itself: test it once.
             if !orientations.contains(&o) {
                 orientations.push(o);

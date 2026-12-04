@@ -10,7 +10,21 @@ fn expected(q: &PositionQuery, b: &Board) -> bool {
             }
             let one = |(sq, man): (u8, Man)| {
                 let sq = sq ^ (if h { 56 } else { 0 }) ^ (if v { 7 } else { 0 });
-                let man = if h { man.swapped() } else { man };
+                let swap = |c| {
+                    if c == Color::White {
+                        Color::Black
+                    } else {
+                        Color::White
+                    }
+                };
+                let man = if h {
+                    match man {
+                        Man::Piece(c, r) => Man::Piece(swap(c), r),
+                        Man::Any(c) => Man::Any(swap(c)),
+                    }
+                } else {
+                    man
+                };
                 b.piece_at(Square::from_coords(sq % 8, sq / 8))
                     .is_some_and(|p| match man {
                         Man::Piece(c, r) => p.color == c && p.role == r,
@@ -78,6 +92,50 @@ fn independent_square_oracle() {
         for b in &boards {
             assert_eq!(p.holds(b), expected(&q, b), "{q:?}");
         }
+    }
+}
+#[test]
+fn deliberate_mirror_or_exclude_controls() {
+    let b = Board::startpos();
+    for (look, or, exclude, mirror, want) in [
+        (
+            (12, Man::Piece(Color::White, Role::Pawn)),
+            (4, Man::Any(Color::White)),
+            (28, Man::Any(Color::Black)),
+            false,
+            true,
+        ),
+        (
+            (12, Man::Piece(Color::White, Role::Pawn)),
+            (4, Man::Any(Color::Black)),
+            (28, Man::Any(Color::Black)),
+            false,
+            false,
+        ),
+        (
+            (52, Man::Piece(Color::Black, Role::Pawn)),
+            (60, Man::Any(Color::Black)),
+            (36, Man::Any(Color::White)),
+            true,
+            true,
+        ),
+        (
+            (12, Man::Piece(Color::White, Role::Pawn)),
+            (4, Man::Any(Color::White)),
+            (12, Man::Any(Color::White)),
+            false,
+            false,
+        ),
+    ] {
+        let q = PositionQuery {
+            look_for: Fragment { men: vec![look] },
+            or: Fragment { men: vec![or] },
+            exclude: Fragment { men: vec![exclude] },
+            mirror_horizontal: mirror,
+            ..Default::default()
+        };
+        assert_eq!(expected(&q, &b), want);
+        assert_eq!(Pattern::new(&q).holds(&b), want);
     }
 }
 #[test]
