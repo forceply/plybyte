@@ -1,0 +1,308 @@
+//! Compact native record columns. Logical Game/PBX2 transport is unchanged.
+use super::{bad, MAX_PAYLOAD};
+use bincode::Options;
+use plybyte_core::*;
+
+type Tail = (
+    [Option<EntityId>; 4],
+    PartialDate,
+    Option<u16>,
+    Option<u16>,
+    GameResult,
+    Option<String>,
+    Option<String>,
+    std::collections::BTreeMap<String, String>,
+);
+fn opts() -> impl Options {
+    bincode::DefaultOptions::new()
+        .with_varint_encoding()
+        .with_limit(MAX_PAYLOAD as u64)
+        .reject_trailing_bytes()
+}
+pub fn header_identity(b: &[u8]) -> Result<(GameId, u32)> {
+    if b.len() < 28 || b.len() > MAX_PAYLOAD {
+        return Err(bad("compact header size"));
+    }
+    Ok((
+        GameId(u64::from_le_bytes(b[..8].try_into().unwrap())),
+        u32::from_le_bytes(b[8..12].try_into().unwrap()),
+    ))
+}
+pub fn header(h: &Header, mut intern: impl FnMut(&str) -> Result<u32>) -> Result<Vec<u8>> {
+    let mut b = Vec::with_capacity(48);
+    b.extend(h.id.0.to_le_bytes());
+    b.extend(h.mainline_plies.to_le_bytes());
+    for e in [&h.white, &h.black, &h.event, &h.site] {
+        let id = match e.name.as_deref() {
+            None => 0,
+            Some(s) => intern(s)?,
+        };
+        b.extend(id.to_le_bytes());
+    }
+    let tail = (
+        [h.white.id, h.black.id, h.event.id, h.site.id],
+        &h.date,
+        h.white_elo,
+        h.black_elo,
+        h.result,
+        &h.eco,
+        &h.round,
+        &h.tags,
+    );
+    b.extend(opts().serialize(&tail).map_err(bad)?);
+    if b.len() > MAX_PAYLOAD {
+        return Err(bad("compact header limit"));
+    }
+    Ok(b)
+}
+pub fn decode_header(b: &[u8], mut name: impl FnMut(u32) -> Result<String>) -> Result<Header> {
+    let (id, mainline_plies) = header_identity(b)?;
+    let (ids, date, white_elo, black_elo, result, eco, round, tags): Tail =
+        opts().deserialize(&b[28..]).map_err(bad)?;
+    // Four fixed fields: no temporary heap vector before the owned Header.
+    let mut entity = |i: usize| -> Result<Entity> {
+        let n = u32::from_le_bytes(b[12 + 4 * i..16 + 4 * i].try_into().unwrap());
+        Ok(Entity {
+            id: ids[i],
+            name: if n == 0 { None } else { Some(name(n)?) },
+        })
+    };
+    let [white, black, event, site] = [entity(0)?, entity(1)?, entity(2)?, entity(3)?];
+    Ok(Header {
+        id,
+        mainline_plies,
+        white,
+        black,
+        event,
+        site,
+        date,
+        white_elo,
+        black_elo,
+        result,
+        eco,
+        round,
+        tags,
+    })
+}
+// The header count provides framing. Standard starts have exactly 2 bytes/ply;
+// nonstandard starts retain their precise logical representation in a prefix.
+pub fn moves(g: &Game) -> Result<Vec<u8>> {
+    let mut b = if g.start == Start::Standard {
+        vec![]
+    } else {
+        opts().serialize(&g.start).map_err(bad)?
+    };
+    for n in &g.line.moves {
+        b.extend(n.word.to_le_bytes());
+    }
+    Ok(b)
+}
+pub fn borrowed(b: &[u8], plies: u32) -> Result<(Start, &[u8])> {
+    let n = (plies as usize)
+        .checked_mul(2)
+        .ok_or_else(|| bad("move count"))?;
+    if b.len() > MAX_PAYLOAD || b.len() < n {
+        return Err(bad("moves size"));
+    }
+    let (prefix, words) = b.split_at(b.len() - n);
+    let start = if prefix.is_empty() {
+        Start::Standard
+    } else {
+        let start: Start = opts().deserialize(prefix).map_err(bad)?;
+        if start == Start::Standard {
+            return Err(bad("noncanonical standard start"));
+        }
+        start
+    };
+    Ok((start, words))
+}
+fn blank(word: u16) -> Node {
+    Node {
+        word,
+        annotation: Annotation {
+            before: vec![],
+            after: vec![],
+            nags: vec![],
+        },
+        alternatives: vec![],
+    }
+}
+pub fn line(words: &[u8]) -> Line {
+    Line {
+        initial_comments: vec![],
+        moves: words
+            .chunks_exact(2)
+            .map(|v| blank(u16::from_le_bytes([v[0], v[1]])))
+            .collect(),
+    }
+}
+fn put(b: &mut Vec<u8>, n: usize) -> Result<()> {
+    b.extend(u32::try_from(n).map_err(bad)?.to_le_bytes());
+    Ok(())
+}
+fn branches(l: &Line, b: &mut Vec<u8>, depth: usize) -> Result<()> {
+    if depth > 128 {
+        return Err(bad("variation depth"));
+    }
+    put(
+        b,
+        l.moves
+            .iter()
+            .filter(|n| !n.alternatives.is_empty())
+            .count(),
+    )?;
+    for (i, n) in l
+        .moves
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| !n.alternatives.is_empty())
+    {
+        put(b, i)?;
+        put(b, n.alternatives.len())?;
+        for alt in &n.alternatives {
+            put(b, alt.moves.len())?;
+            for m in &alt.moves {
+                b.extend(m.word.to_le_bytes());
+            }
+            branches(alt, b, depth + 1)?;
+        }
+    }
+    Ok(())
+}
+pub fn variations(l: &Line) -> Result<Option<Vec<u8>>> {
+    if !l.moves.iter().any(|n| !n.alternatives.is_empty()) {
+        return Ok(None);
+    }
+    let mut b = vec![];
+    branches(l, &mut b, 0)?;
+    if b.len() > MAX_PAYLOAD {
+        return Err(bad("variation size"));
+    }
+    Ok(Some(b))
+}
+fn take<'a>(b: &mut &'a [u8], n: usize) -> Result<&'a [u8]> {
+    if n > b.len() {
+        return Err(bad("truncated variation"));
+    }
+    let (a, rest) = b.split_at(n);
+    *b = rest;
+    Ok(a)
+}
+fn count(b: &mut &[u8]) -> Result<usize> {
+    Ok(u32::from_le_bytes(take(b, 4)?.try_into().unwrap()) as usize)
+}
+fn read_branches(l: &mut Line, b: &mut &[u8], depth: usize) -> Result<()> {
+    if depth > 128 {
+        return Err(bad("variation depth"));
+    }
+    let n = count(b)?;
+    if n > l.moves.len() || n > b.len() / 8 {
+        return Err(bad("variation branch count"));
+    }
+    let mut prev = None;
+    for _ in 0..n {
+        let i = count(b)?;
+        if prev.is_some_and(|p| p >= i) {
+            return Err(bad("variation branch order"));
+        }
+        prev = Some(i);
+        let m = l.moves.get_mut(i).ok_or_else(|| bad("variation index"))?;
+        let alts = count(b)?;
+        if alts == 0 || alts > b.len() / 8 {
+            return Err(bad("alternative count"));
+        }
+        for _ in 0..alts {
+            let words = count(b)?
+                .checked_mul(2)
+                .ok_or_else(|| bad("variation words"))?;
+            let mut alt = line(take(b, words)?);
+            read_branches(&mut alt, b, depth + 1)?;
+            m.alternatives.push(alt);
+        }
+    }
+    Ok(())
+}
+pub fn apply_variations(l: &mut Line, mut b: &[u8]) -> Result<()> {
+    if b.len() > MAX_PAYLOAD {
+        return Err(bad("variation limit"));
+    }
+    read_branches(l, &mut b, 0)?;
+    if !b.is_empty() {
+        return Err(bad("trailing variation bytes"));
+    }
+    Ok(())
+}
+type TextEntry = (Vec<u32>, Vec<String>, Vec<(u32, Annotation)>);
+fn collect_text(l: &Line, path: &mut Vec<u32>, out: &mut Vec<TextEntry>) {
+    let a: Vec<_> = l
+        .moves
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| {
+            !n.annotation.before.is_empty()
+                || !n.annotation.after.is_empty()
+                || !n.annotation.nags.is_empty()
+        })
+        .map(|(i, n)| (i as u32, n.annotation.clone()))
+        .collect();
+    if !a.is_empty() || !l.initial_comments.is_empty() {
+        out.push((path.clone(), l.initial_comments.clone(), a));
+    }
+    for (i, n) in l.moves.iter().enumerate() {
+        for (j, alt) in n.alternatives.iter().enumerate() {
+            path.extend([i as u32, j as u32]);
+            collect_text(alt, path, out);
+            path.truncate(path.len() - 2);
+        }
+    }
+}
+pub fn annotations(l: &Line) -> Result<Option<Vec<u8>>> {
+    let mut out = vec![];
+    collect_text(l, &mut vec![], &mut out);
+    if out.is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(opts().serialize(&out).map_err(bad)?))
+    }
+}
+fn locate<'a>(l: &'a mut Line, path: &[u32]) -> Result<&'a mut Line> {
+    if path.len() % 2 != 0 || path.len() > 256 {
+        return Err(bad("annotation path"));
+    }
+    let mut l = l;
+    for p in path.chunks_exact(2) {
+        l = l
+            .moves
+            .get_mut(p[0] as usize)
+            .and_then(|n| n.alternatives.get_mut(p[1] as usize))
+            .ok_or_else(|| bad("annotation variation"))?;
+    }
+    Ok(l)
+}
+pub fn apply_annotations(l: &mut Line, b: &[u8]) -> Result<()> {
+    if b.len() > MAX_PAYLOAD {
+        return Err(bad("annotation limit"));
+    }
+    let entries: Vec<TextEntry> = opts().deserialize(b).map_err(bad)?;
+    let mut prev = None;
+    for (path, comments, annotations) in entries {
+        if prev.as_ref().is_some_and(|p: &Vec<u32>| p >= &path) {
+            return Err(bad("annotation path order"));
+        }
+        let dest = locate(l, &path)?;
+        prev = Some(path);
+        dest.initial_comments = comments;
+        let mut previous = None;
+        for (i, a) in annotations {
+            if previous.is_some_and(|p| p >= i) {
+                return Err(bad("annotation node order"));
+            }
+            previous = Some(i);
+            dest.moves
+                .get_mut(i as usize)
+                .ok_or_else(|| bad("annotation node"))?
+                .annotation = a;
+        }
+    }
+    Ok(())
+}

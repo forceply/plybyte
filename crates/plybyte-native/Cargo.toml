@@ -1,0 +1,21 @@
+[package]
+name = "plybyte-native"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+plybyte-core.workspace = true
+plybyte-index-lab = { path = "../plybyte-index-lab", features = ["native"] }
+gigachess.workspace = true
+heed = { version = "=0.22.1", default-features = false }
+bincode = "=1.3.3"
+serde_json.workspace = true
+sha2 = "=0.10.9"
+getrandom = "=0.3.4"
+
+[dev-dependencies]
+plybyte-conformance.workspace = true

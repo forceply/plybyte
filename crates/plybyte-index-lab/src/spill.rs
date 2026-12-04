@@ -171,11 +171,11 @@ impl Spill {
             allow_overflow: false,
         })
     }
-    #[cfg(feature = "persistent")]
+    #[cfg(feature = "native")]
     pub fn enable_merge(&mut self) {
         self.allow_overflow = true;
     }
-    #[cfg(feature = "persistent")]
+    #[cfg(feature = "native")]
     pub fn oversized(&self, i: usize) -> bool {
         self.parts[i].count > self.limits.max_partition_records
     }
@@ -349,5 +349,5 @@ impl Spill {
     }
 }
 
-#[cfg(feature = "persistent")]
+#[cfg(feature = "native")]
 mod external;

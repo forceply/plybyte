@@ -1,0 +1,444 @@
+//! Native application API. No selectable summary codec or engine.
+use crate::unified_api::{DictionaryMaintenance, IndexOptions, Mutation, Pinned, UnifiedLab};
+use plybyte_core::{records::PlayableRecord, *};
+use plybyte_index_lab::{
+    advanced::{
+        records::{CompiledMetadata, Criteria},
+        CompiledFragment, FragmentQuery,
+    },
+    Pattern, Source,
+};
+use std::{
+    collections::BTreeMap,
+    io::{BufRead, Write},
+    path::Path,
+    time::Duration,
+};
+
+#[derive(Clone, Copy, Debug)]
+pub struct NativeOptions {
+    /// Address-space/map bound, not a preallocation target on official LMDB.
+    pub map_bytes: usize,
+    pub max_read_age: Duration,
+}
+impl Default for NativeOptions {
+    fn default() -> Self {
+        Self {
+            map_bytes: 16usize * 1024 * 1024 * 1024,
+            max_read_age: Duration::from_secs(120),
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ImportReport {
+    pub committed: u64,
+    pub snapshot: SnapshotId,
+}
+#[derive(Debug)]
+pub struct ImportFailure {
+    pub progress: ImportReport,
+    pub error: Error,
+}
+impl std::fmt::Display for ImportFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "import stopped after {} committed records: {}",
+            self.progress.committed, self.error
+        )
+    }
+}
+impl std::error::Error for ImportFailure {}
+fn io(e: impl std::fmt::Display) -> Error {
+    Error::Io(e.to_string())
+}
+/// A native handle. Use scoped snapshots rather than retaining mapped records
+/// across threads or across transaction boundaries.
+pub struct NativeDatabase {
+    inner: UnifiedLab,
+}
+impl NativeDatabase {
+    pub fn create(
+        path: &Path,
+        indexes: IndexOptions,
+        options: NativeOptions,
+    ) -> plybyte_core::Result<Self> {
+        let mut source = [0; 16];
+        getrandom::fill(&mut source).map_err(io)?;
+        Ok(Self {
+            inner: UnifiedLab::open_configured(
+                path,
+                Some((source, indexes)),
+                false,
+                options.map_bytes,
+                options.max_read_age,
+            )?,
+        })
+    }
+    pub fn open(path: &Path, options: NativeOptions) -> plybyte_core::Result<Self> {
+        Ok(Self {
+            inner: UnifiedLab::open_configured(
+                path,
+                None,
+                false,
+                options.map_bytes,
+                options.max_read_age,
+            )?,
+        })
+    }
+    pub fn open_read_only(path: &Path, options: NativeOptions) -> plybyte_core::Result<Self> {
+        Ok(Self {
+            inner: UnifiedLab::open_configured(
+                path,
+                None,
+                true,
+                options.map_bytes,
+                options.max_read_age,
+            )?,
+        })
+    }
+    pub fn runtime_version() -> (i32, i32, i32) {
+        let v = heed::lmdb_version();
+        (v.major, v.minor, v.patch)
+    }
+    pub fn read<T>(
+        &self,
+        c: &Cancel,
+        f: impl FnOnce(&ReadSnapshot<'_>) -> plybyte_core::Result<T>,
+    ) -> plybyte_core::Result<T> {
+        self.inner.read_with_cancel(c, |p, c| {
+            f(&ReadSnapshot {
+                inner: p,
+                cancel: c,
+            })
+        })
+    }
+    pub fn snapshot_id(&self) -> plybyte_core::Result<SnapshotId> {
+        self.read(&Cancel::default(), |s| Ok(s.id()))
+    }
+    /// All mutations commit in one durable transaction. A stale generation,
+    /// invalid record, cancellation or map-full failure commits none.
+    pub fn commit(
+        &self,
+        expected: SnapshotId,
+        mutations: Vec<Mutation>,
+        c: &Cancel,
+    ) -> plybyte_core::Result<(SnapshotId, Vec<GameId>)> {
+        self.inner.apply(expected, mutations, c)
+    }
+    pub fn set_indexes(
+        &self,
+        expected: SnapshotId,
+        indexes: IndexOptions,
+        c: &Cancel,
+    ) -> plybyte_core::Result<SnapshotId> {
+        self.inner.set_indexes(expected, indexes, c)
+    }
+    pub fn rebuild_indexes(
+        &self,
+        expected: SnapshotId,
+        c: &Cancel,
+    ) -> plybyte_core::Result<SnapshotId> {
+        self.inner.rebuild_indexes(expected, c)
+    }
+    pub fn reclaim_dictionary(
+        &self,
+        expected: SnapshotId,
+        c: &Cancel,
+    ) -> plybyte_core::Result<(SnapshotId, DictionaryMaintenance)> {
+        self.inner.reclaim_dictionary(expected, c)
+    }
+    pub fn compact_copy(&self, path: &Path) -> plybyte_core::Result<u64> {
+        self.inner.compact_copy(path)
+    }
+    pub fn allocated_bytes(&self) -> u64 {
+        self.inner.physical_bytes()
+    }
+    pub fn close(self) {
+        self.inner.close()
+    }
+    /// Stream source records into bounded durable batches. Failures report
+    /// the committed prefix; never claim the entire import was atomic.
+    pub fn import_batches(
+        &self,
+        expected: SnapshotId,
+        batch_size: usize,
+        c: &Cancel,
+        produce: impl FnOnce(
+            &mut dyn FnMut(Mutation) -> plybyte_core::Result<()>,
+        ) -> plybyte_core::Result<()>,
+    ) -> std::result::Result<ImportReport, ImportFailure> {
+        let mut progress = ImportReport {
+            committed: 0,
+            snapshot: expected,
+        };
+        if !(1..=2048).contains(&batch_size) {
+            return Err(ImportFailure {
+                progress,
+                error: Error::Invalid("batch size 1..=2048".into()),
+            });
+        }
+        let mut batch = Vec::with_capacity(batch_size);
+        let flush =
+            |batch: &mut Vec<Mutation>, progress: &mut ImportReport| -> plybyte_core::Result<()> {
+                if batch.is_empty() {
+                    return Ok(());
+                }
+                let (snapshot, ids) = self.commit(
+                    progress.snapshot,
+                    std::mem::replace(batch, Vec::with_capacity(batch_size)),
+                    c,
+                )?;
+                progress.snapshot = snapshot;
+                progress.committed += ids.len() as u64;
+                Ok(())
+            };
+        let result = produce(&mut |m| {
+            c.check()?;
+            if !matches!(m, Mutation::Insert(_) | Mutation::InsertRecord(_)) {
+                return Err(Error::Invalid("import accepts insertion only".into()));
+            }
+            batch.push(m);
+            if batch.len() == batch_size {
+                flush(&mut batch, &mut progress)?;
+            }
+            Ok(())
+        })
+        .and_then(|()| flush(&mut batch, &mut progress));
+        result
+            .map(|()| progress)
+            .map_err(|error| ImportFailure { progress, error })
+    }
+    pub fn import_pgn(
+        &self,
+        input: impl BufRead,
+        batch: usize,
+        c: &Cancel,
+    ) -> std::result::Result<ImportReport, ImportFailure> {
+        let expected = self.snapshot_id().map_err(|error| ImportFailure {
+            progress: ImportReport {
+                committed: 0,
+                snapshot: SnapshotId {
+                    source: [0; 16],
+                    generation: 0,
+                },
+            },
+            error,
+        })?;
+        self.import_batches(expected, batch, c, |visit| {
+            pgn::read_pgn(input, c, |g| visit(Mutation::Insert(g)))?;
+            Ok(())
+        })
+    }
+    /// Lossless logical exchange for playable records, including typed
+    /// source facts and annotations. New database-local IDs are assigned.
+    pub fn import_records(
+        &self,
+        mut input: impl BufRead,
+        batch: usize,
+        c: &Cancel,
+    ) -> std::result::Result<ImportReport, ImportFailure> {
+        let expected = self.snapshot_id().map_err(|error| ImportFailure {
+            progress: ImportReport {
+                committed: 0,
+                snapshot: SnapshotId {
+                    source: [0; 16],
+                    generation: 0,
+                },
+            },
+            error,
+        })?;
+        self.import_batches(expected, batch, c, |visit| {
+            let mut line = Vec::new();
+            loop {
+                c.check()?;
+                line.clear();
+                // Bounded line reader: stop before allocating an unbounded JSON record.
+                let n = std::io::Read::take(&mut input, 64 * 1024 * 1024 + 1)
+                    .read_until(b'\n', &mut line)
+                    .map_err(io)?;
+                if n == 0 {
+                    break;
+                }
+                if n > 64 * 1024 * 1024 {
+                    return Err(Error::Invalid("canonical JSON record size".into()));
+                }
+                let r: PlayableRecord =
+                    serde_json::from_slice(&line).map_err(|e| Error::Invalid(e.to_string()))?;
+                visit(Mutation::InsertRecord(r))?;
+            }
+            Ok(())
+        })
+    }
+}
+/// A read-only view scoped to one native MVCC transaction.
+pub struct ReadSnapshot<'a> {
+    inner: &'a Pinned<'a>,
+    cancel: &'a Cancel,
+}
+impl ReadSnapshot<'_> {
+    pub fn id(&self) -> SnapshotId {
+        self.inner.id()
+    }
+    pub fn count(&self) -> plybyte_core::Result<u64> {
+        self.inner.count()
+    }
+    pub fn indexes(&self) -> IndexOptions {
+        self.inner.indexes()
+    }
+    pub fn header(&self, id: GameId) -> plybyte_core::Result<Header> {
+        self.cancel.check()?;
+        self.inner.header(id)
+    }
+    pub fn game(&self, id: GameId) -> plybyte_core::Result<Game> {
+        self.inner.game(id, self.cancel)
+    }
+    pub fn record(&self, id: GameId) -> plybyte_core::Result<PlayableRecord> {
+        self.inner.playable_record(id, self.cancel)
+    }
+    pub fn page(&self, q: &Query, p: &PageRequest) -> plybyte_core::Result<Page> {
+        self.inner.page(q, p, self.cancel)
+    }
+    pub fn aggregate(
+        &self,
+        q: &Query,
+    ) -> plybyte_core::Result<BTreeMap<Option<MoveWord>, OpeningStats>> {
+        self.inner.aggregate(q, self.cancel)
+    }
+    pub fn explain(&self, q: &Query) -> plybyte_core::Result<serde_json::Value> {
+        self.inner.explain_query(q, self.cancel)
+    }
+    pub fn visit(
+        &self,
+        visit: impl FnMut(PlayableRecord) -> plybyte_core::Result<()>,
+    ) -> plybyte_core::Result<()> {
+        self.inner.visit_records(self.cancel, visit)
+    }
+    /// Complete ordered advanced-search membership and occurrence stream.
+    /// The native planner chooses pruning automatically.
+    pub fn fragment(
+        &self,
+        q: &FragmentQuery,
+        filter: &Filter,
+        metadata: &Criteria,
+        occurrences: Occurrences,
+        visit: impl FnMut(GameId, Vec<Hit>) -> plybyte_core::Result<()>,
+    ) -> plybyte_core::Result<u64> {
+        let f = CompiledFragment::new(q.clone())?;
+        let m = CompiledMetadata::new(metadata.clone())?;
+        Ok(self
+            .inner
+            .fragment_visit_auto(&f, filter, &m, occurrences, None, self.cancel, false, visit)?
+            .matches)
+    }
+    pub fn pattern(
+        &self,
+        q: &Pattern,
+        scope: Scope,
+        occurrences: Occurrences,
+        visit: impl FnMut(GameId, Vec<Hit>) -> plybyte_core::Result<()>,
+    ) -> plybyte_core::Result<u64> {
+        let high = self.inner.high_water()?;
+        if high == 0 {
+            q.validate()?;
+            return Ok(0);
+        }
+        Ok(self
+            .inner
+            .pattern_visit_range(
+                q,
+                scope,
+                occurrences,
+                self.indexes().advanced_search,
+                (GameId(1), GameId(high)),
+                false,
+                self.cancel,
+                visit,
+            )?
+            .matches)
+    }
+    /// ID-order counted advanced pages; cursor bound to generation and the
+    /// exact provisional query definition. No complete result list retained.
+    pub fn fragment_page(
+        &self,
+        q: &FragmentQuery,
+        filter: &Filter,
+        metadata: &Criteria,
+        occurrences: Occurrences,
+        p: &PageRequest,
+    ) -> plybyte_core::Result<Page> {
+        use sha2::{Digest, Sha256};
+        if p.limit == 0 || p.limit > 10000 {
+            return Err(Error::Invalid("page limit".into()));
+        }
+        // Developer-preview cursor codec; not a permanent wire identifier.
+        let binding =
+            Sha256::digest(format!("{q:?}|{filter:?}|{metadata:?}|{occurrences:?}").as_bytes());
+        let mut prefix = b"FRAGPAGE1".to_vec();
+        prefix.extend(binding);
+        let offset = if let Some(c) = &p.after {
+            if c.snapshot != self.id()
+                || c.opaque.len() != prefix.len() + 8
+                || !c.opaque.starts_with(&prefix)
+            {
+                return Err(Error::StaleCursor);
+            }
+            u64::from_le_bytes(c.opaque[prefix.len()..].try_into().unwrap())
+        } else {
+            0
+        };
+        let mut rows = vec![];
+        let mut n = 0;
+        self.fragment(q, filter, metadata, occurrences, |id, hits| {
+            if n >= offset && rows.len() < p.limit as usize {
+                rows.push(Row {
+                    header: self.header(id)?,
+                    hits,
+                });
+            }
+            n += 1;
+            Ok(())
+        })?;
+        if offset > n {
+            return Err(Error::StaleCursor);
+        }
+        let next = if offset + (rows.len() as u64) < n {
+            prefix.extend((offset + rows.len() as u64).to_le_bytes());
+            Some(Cursor {
+                snapshot: self.id(),
+                opaque: prefix,
+            })
+        } else {
+            None
+        };
+        Ok(Page {
+            rows,
+            next,
+            exact_total: p.exact_total.then_some(n),
+        })
+    }
+    pub fn verify(&self) -> plybyte_core::Result<usize> {
+        self.inner.verify(self.cancel)
+    }
+    pub fn table_bytes(&self) -> plybyte_core::Result<BTreeMap<&'static str, u64>> {
+        self.inner.physical_table_bytes()
+    }
+    pub fn export_records(&self, mut out: impl Write) -> plybyte_core::Result<()> {
+        self.visit(|r| {
+            serde_json::to_writer(&mut out, &r).map_err(io)?;
+            out.write_all(b"\n").map_err(io)
+        })
+    }
+    /// Strict PGN export. Native-only record facts and entity IDs cannot
+    /// always be represented; use export_records for lossless interchange.
+    pub fn export_pgn(&self, mut out: impl Write) -> plybyte_core::Result<()> {
+        self.visit(|r| {
+            if r.attributes != records::RecordAttributes::authored(&r.game)? {
+                return Err(Error::Unsupported(
+                    "native record facts require canonical export",
+                ));
+            }
+            pgn::write_pgn(&r.game, &mut out, self.cancel)
+        })
+    }
+}

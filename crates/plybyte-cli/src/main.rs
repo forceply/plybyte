@@ -1,48 +1,292 @@
-use std::{ffi::OsString, process::ExitCode};
+use plybyte::*;
+use std::{
+    io::{BufReader, BufWriter, Write},
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
+
 fn help() {
-    println!("PlyByte — chess database engine foundation\n\nUsage: plybyte [--help|--version|contract|native-summary PATH]\n\n  contract       Print semantic contract version and storage status\n  native-summary Count native mainline games/plies (requires cbvault feature)");
+    println!(
+        "PlyByte 0.1 native developer preview (experimental format)\n\
+    create DB [compact|personal|reference]\n\
+    import DB INPUT.pgn|INPUT.jsonl|INPUT.cbh|INPUT.2cbh\n\
+    get DB ID                  complete annotated record (JSON)\n\
+    search DB QUERY.json [LIMIT] [CURSOR.json]\n\
+    fragment DB PATTERN [FIRST] [LAST] [LIMIT]\n\
+    opening DB [FEN]            next-move statistics\n\
+    replace DB RECORD.json      complete typed record\n\
+    delete DB ID\n\
+    indexes DB [compact|personal|reference|metadata,exact,advanced|none]\n\
+    rebuild-indexes DB\n\
+    reclaim-names DB\n\
+    verify DB\n\
+    compact DB DESTINATION\n\
+    export DB DESTINATION.pgn|DESTINATION.jsonl\n\
+    stats DB\n\
+    contract | --version | native-summary PATH"
+    );
 }
-fn run(mut args: impl Iterator<Item = OsString>) -> Result<(), String> {
-    let command = args.next();
-    match command.as_deref().and_then(|s| s.to_str()) {
-        None | Some("--help" | "-h") => help(),
-        Some("--version" | "-V") => println!("plybyte {}", env!("CARGO_PKG_VERSION")),
-        Some("contract") => println!(
-            "Semantic contract v{}; production storage not selected",
-            plybyte::CONTRACT_VERSION
-        ),
-        Some("native-summary") => {
-            let path = args.next().ok_or("native-summary requires a path")?;
-            native_summary(&path)?;
+type R<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+fn indexes(s: &str) -> R<IndexOptions> {
+    Ok(match s {
+        "compact" | "none" => IndexOptions::COMPACT,
+        "personal" => IndexOptions::PERSONAL,
+        "reference" => IndexOptions::REFERENCE,
+        _ => {
+            let mut p = IndexOptions::COMPACT;
+            for field in s.split(',') {
+                match field {
+                    "metadata" => p.metadata = true,
+                    "exact" => p.exact_positions = true,
+                    "advanced" => p.advanced_search = true,
+                    _ => return Err("unknown index name".into()),
+                }
+            }
+            p
         }
-        Some(other) => return Err(format!("unknown command: {other}")),
+    })
+}
+fn index_json(p: IndexOptions) -> serde_json::Value {
+    serde_json::json!({"metadata":p.metadata,"exact_positions":p.exact_positions,"advanced_search":p.advanced_search})
+}
+fn print(v: &impl serde::Serialize) -> R<()> {
+    println!("{}", serde_json::to_string(v)?);
+    Ok(())
+}
+fn file(p: &Path) -> R<BufReader<std::fs::File>> {
+    Ok(BufReader::new(std::fs::File::open(p)?))
+}
+fn extension(p: &Path) -> String {
+    p.extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase()
+}
+fn run() -> R<()> {
+    let a: Vec<_> = std::env::args_os().skip(1).collect();
+    let cmd = a.first().and_then(|s| s.to_str()).unwrap_or("--help");
+    let arg = |i: usize| -> R<&str> {
+        Ok(a.get(i)
+            .ok_or("missing argument")?
+            .to_str()
+            .ok_or("non-UTF8 argument")?)
+    };
+    let path = |i: usize| -> R<PathBuf> { Ok(PathBuf::from(a.get(i).ok_or("missing path")?)) };
+    let opt = |i: usize, d: &str| -> R<String> {
+        Ok(a.get(i)
+            .map(|s| s.to_str().ok_or("non-UTF8 argument"))
+            .transpose()?
+            .unwrap_or(d)
+            .to_owned())
+    };
+    let limit = |i: usize| -> R<u32> { Ok(opt(i, "25")?.parse()?) };
+    let options = NativeOptions::default();
+    let c = Cancel::default();
+    match cmd {
+        "--help" | "-h" => {
+            help();
+            return Ok(());
+        }
+        "--version" | "-V" => {
+            println!("plybyte {}", env!("CARGO_PKG_VERSION"));
+            return Ok(());
+        }
+        "contract" => {
+            let (a, b, c) = NativeDatabase::runtime_version();
+            println!(
+                "Semantic contract v{}; native LMDB {a}.{b}.{c}; experimental format",
+                CONTRACT_VERSION
+            );
+            return Ok(());
+        }
+        "native-summary" => {
+            native_summary(&path(1)?)?;
+            return Ok(());
+        }
+        "create" => {
+            let db = NativeDatabase::create(&path(1)?, indexes(&opt(2, "personal")?)?, options)?;
+            print(&db.snapshot_id()?)?;
+            db.close();
+            return Ok(());
+        }
+        _ => {}
     }
-    if args.next().is_some() {
-        return Err("unexpected extra argument".into());
+    let p = path(1)?;
+    let db = if matches!(
+        cmd,
+        "get" | "search" | "fragment" | "opening" | "stats" | "verify" | "export" | "compact"
+    ) || cmd == "indexes" && a.len() == 2
+    {
+        NativeDatabase::open_read_only(&p, options)?
+    } else {
+        NativeDatabase::open(&p, options)?
+    };
+    match cmd {
+        "import" => {
+            let source = path(2)?;
+            let report = match extension(&source).as_str() {
+                "pgn" => db.import_pgn(file(&source)?, 128, &c)?,
+                "jsonl" => db.import_records(file(&source)?, 128, &c)?,
+                "cbh" | "2cbh" => import_cb(&db, &source, &c)?,
+                _ => return Err("unsupported input extension".into()),
+            };
+            print(&serde_json::json!({"committed":report.committed,"snapshot":report.snapshot}))?;
+        }
+        "get" => print(&db.read(&c, |s| {
+            s.record(GameId(
+                arg(2)
+                    .map_err(|e| Error::Invalid(e.to_string()))?
+                    .parse()
+                    .map_err(|_| Error::Invalid("game ID".into()))?,
+            ))
+        })?)?,
+        "search" => {
+            let q: Query = serde_json::from_reader(file(&path(2)?)?)?;
+            let after = if a.len() > 4 {
+                Some(serde_json::from_reader(file(&path(4)?)?)?)
+            } else {
+                None
+            };
+            let req = PageRequest {
+                limit: limit(3)?,
+                after,
+                exact_total: true,
+            };
+            print(&db.read(&c, |s| s.page(&q, &req))?)?;
+        }
+        "fragment" => {
+            let q = advanced::FragmentQuery {
+                look_for: advanced::parse_fragment(arg(2)?)?,
+                first: opt(3, "1")?.parse()?,
+                last: opt(4, "40")?.parse()?,
+                ..Default::default()
+            };
+            let req = PageRequest {
+                limit: limit(5)?,
+                after: None,
+                exact_total: true,
+            };
+            print(&db.read(&c, |s| {
+                s.fragment_page(
+                    &q,
+                    &Filter::All,
+                    &advanced::Criteria::default(),
+                    Occurrences::All,
+                    &req,
+                )
+            })?)?;
+        }
+        "opening" => {
+            let start = if a.len() > 2 {
+                Start::Fen {
+                    fen: arg(2)?.into(),
+                    chess960: false,
+                }
+            } else {
+                Start::Standard
+            };
+            let q = Query {
+                filter: Filter::All,
+                position: Some(PositionQuery {
+                    position: Position::Exact(start),
+                    scope: Scope::Mainline,
+                    occurrences: Occurrences::FirstPerGame,
+                }),
+                sort: Sort::Id,
+            };
+            let rows: Vec<_> = db.read(&c, |s| s.aggregate(&q))?.into_iter().collect();
+            print(&rows)?;
+        }
+        "replace" => {
+            let r = serde_json::from_reader(file(&path(2)?)?)?;
+            let (sid, _) = db.commit(db.snapshot_id()?, vec![Mutation::ReplaceRecord(r)], &c)?;
+            print(&sid)?;
+        }
+        "delete" => {
+            let (sid, _) = db.commit(
+                db.snapshot_id()?,
+                vec![Mutation::Delete(GameId(arg(2)?.parse()?))],
+                &c,
+            )?;
+            print(&sid)?;
+        }
+        "indexes" => {
+            if a.len() > 2 {
+                db.set_indexes(db.snapshot_id()?, indexes(arg(2)?)?, &c)?;
+            }
+            print(&db.read(&c, |s| Ok(index_json(s.indexes())))?)?;
+        }
+        "rebuild-indexes" => print(&db.rebuild_indexes(db.snapshot_id()?, &c)?)?,
+        "reclaim-names" => {
+            let (sid, r) = db.reclaim_dictionary(db.snapshot_id()?, &c)?;
+            println!("{sid:?} {r:?}");
+        }
+        "verify" => print(&serde_json::json!({"verified":db.read(&c,|s|s.verify())?}))?,
+        "compact" => print(&serde_json::json!({"bytes":db.compact_copy(&path(2)?)?}))?,
+        "stats" => {
+            let result=db.read(&c,|s|Ok(serde_json::json!({"snapshot":s.id(),"records":s.count()?,"indexes":index_json(s.indexes()),"tables":s.table_bytes()?,"allocated_bytes":db.allocated_bytes()})))?;
+            print(&result)?;
+        }
+        "export" => {
+            let dest = path(2)?;
+            let ext = extension(&dest);
+            if ext != "pgn" && ext != "jsonl" {
+                return Err("export extension must be pgn or jsonl".into());
+            }
+            let f = std::fs::OpenOptions::new()
+                .create_new(true)
+                .write(true)
+                .open(&dest)?;
+            let mut out = BufWriter::new(f);
+            let result = db
+                .read(&c, |s| {
+                    if ext == "pgn" {
+                        s.export_pgn(&mut out)
+                    } else {
+                        s.export_records(&mut out)
+                    }
+                })
+                .and_then(|()| out.flush().map_err(|e| Error::Io(e.to_string())));
+            drop(out);
+            if let Err(e) = result {
+                let _ = std::fs::remove_file(&dest);
+                return Err(e.into());
+            }
+        }
+        _ => return Err(format!("unknown command: {cmd}").into()),
     }
+    db.close();
     Ok(())
 }
 #[cfg(feature = "cbvault")]
-fn native_summary(path: &std::ffi::OsStr) -> Result<(), String> {
-    let report = plybyte::cbvault_bridge::stream_mainlines(
-        std::path::Path::new(path),
-        false,
-        &plybyte::Cancel::default(),
-        |_| Ok(()),
-    )
-    .map_err(|e| e.to_string())?;
+fn import_cb(db: &NativeDatabase, p: &Path, c: &Cancel) -> R<ImportReport> {
+    Ok(plybyte::native_import::import_chessbase(
+        db,
+        p,
+        records::RecordScope::GamesAndAnalysis,
+        128,
+        c,
+    )?)
+}
+#[cfg(not(feature = "cbvault"))]
+fn import_cb(_: &NativeDatabase, _: &Path, _: &Cancel) -> R<ImportReport> {
+    Err("ChessBase import requires cbvault feature".into())
+}
+#[cfg(feature = "cbvault")]
+fn native_summary(path: &Path) -> R<()> {
+    let r = plybyte::cbvault_bridge::stream_mainlines(path, false, &Cancel::default(), |_| Ok(()))?;
     println!(
         "games={} plies={} skipped_non_games={}",
-        report.games, report.plies, report.skipped_non_games
+        r.games, r.plies, r.skipped_non_games
     );
     Ok(())
 }
 #[cfg(not(feature = "cbvault"))]
-fn native_summary(_: &std::ffi::OsStr) -> Result<(), String> {
-    Err("native-summary requires the cbvault feature".into())
+fn native_summary(_: &Path) -> R<()> {
+    Err("native-summary requires cbvault feature".into())
 }
 fn main() -> ExitCode {
-    match run(std::env::args_os().skip(1)) {
+    match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("plybyte: {e}");

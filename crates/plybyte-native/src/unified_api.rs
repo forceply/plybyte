@@ -35,6 +35,34 @@ const MAX_PAYLOAD: usize = 16 * 1024 * 1024;
 const SCHEMA: &[u8] = b"P0LAB05\x00checksum-off-4k-fp48-fragment1-compact1";
 #[path = "compact_record.rs"]
 mod compact_record;
+/// Optional acceleration coverage. Exact postings and their associated
+/// opening aggregate cache are maintained as one unit in this generation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct IndexOptions {
+    pub metadata: bool,
+    pub exact_positions: bool,
+    pub advanced_search: bool,
+}
+impl IndexOptions {
+    pub const COMPACT: Self = Self {
+        metadata: false,
+        exact_positions: false,
+        advanced_search: false,
+    };
+    pub const PERSONAL: Self = Self {
+        metadata: true,
+        exact_positions: false,
+        advanced_search: true,
+    };
+    pub const REFERENCE: Self = Self {
+        metadata: true,
+        exact_positions: true,
+        advanced_search: true,
+    };
+    fn flags(self) -> u8 {
+        u8::from(self.metadata) | (u8::from(self.exact_positions) << 1)
+    }
+}
 /// Explicit experimental summary codecs in one authoritative database.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -285,6 +313,36 @@ impl Tables {
                 .map_err(io)?
                 .ok_or_else(|| bad("missing state"))?,
         )
+    }
+    fn coverage(self, t: &RoTxn) -> Result<(IndexOptions, SummaryMode)> {
+        // Older P0LAB05 files always have both exact and metadata tables.
+        let flags = match self.meta.get(t, b"index-coverage").map_err(io)? {
+            None => 3,
+            Some([v]) if *v <= 3 => *v,
+            _ => return Err(bad("index coverage")),
+        };
+        let mode = match self.meta.get(t, b"summary-mode").map_err(io)? {
+            Some([0]) => SummaryMode::Off,
+            Some([1]) => SummaryMode::Full,
+            Some([2]) => SummaryMode::Compact,
+            Some([3]) => SummaryMode::Sparse,
+            Some([4]) => SummaryMode::Ever,
+            Some([5]) => SummaryMode::Early,
+            Some([6]) => SummaryMode::SparseEarly16,
+            Some([7]) => SummaryMode::SparseEarly32,
+            Some([8]) => SummaryMode::SparseEarly64,
+            Some([9]) => SummaryMode::SparseEarlyFull,
+            Some([10]) => SummaryMode::SparseEarlyTerminal,
+            _ => return Err(bad("summary mode")),
+        };
+        Ok((
+            IndexOptions {
+                metadata: flags & 1 != 0,
+                exact_positions: flags & 2 != 0,
+                advanced_search: mode.enabled(),
+            },
+            mode,
+        ))
     }
     fn attributes(self, t: &RoTxn, id: GameId) -> Result<Option<RecordAttributes>> {
         use bincode::Options;
@@ -577,6 +635,7 @@ pub struct Pinned<'a> {
     tables: Tables,
     tx: &'a RoTxn<'a>,
     sid: SnapshotId,
+    coverage: IndexOptions,
     summaries: SummaryMode,
 }
 impl Source for Pinned<'_> {
@@ -625,6 +684,9 @@ impl Pinned<'_> {
         q: &Query,
         c: &Cancel,
     ) -> Result<Option<std::collections::BTreeSet<GameId>>> {
+        if !self.coverage.metadata {
+            return Ok(None);
+        }
         use std::ops::Bound;
         crate::metadata_index::candidates_from(
             &mut |lo, hi| {
@@ -649,10 +711,12 @@ impl Pinned<'_> {
         q: &Query,
         allowed: Option<&std::collections::BTreeSet<GameId>>,
     ) -> Result<Vec<GameId>> {
-        if matches!(
-            q.position.as_ref().map(|p| &p.position),
-            Some(Position::Exact(_))
-        ) {
+        if self.coverage.exact_positions
+            && matches!(
+                q.position.as_ref().map(|p| &p.position),
+                Some(Position::Exact(_))
+            )
+        {
             return Ok(vec![]);
         }
         match allowed {
@@ -665,17 +729,19 @@ impl Pinned<'_> {
         c.check()?;
         let timer = Instant::now();
         let allowed = self.candidates(q, c)?;
-        let exact = matches!(
-            q.position.as_ref().map(|p| &p.position),
-            Some(Position::Exact(_))
-        );
-        let cached = mutable::has_cached_aggregate(
-            &Lmdb {
-                table: self.tables.index,
-                tx: self.tx,
-            },
-            q,
-        )?;
+        let exact = self.coverage.exact_positions
+            && matches!(
+                q.position.as_ref().map(|p| &p.position),
+                Some(Position::Exact(_))
+            );
+        let cached = self.coverage.exact_positions
+            && mutable::has_cached_aggregate(
+                &Lmdb {
+                    table: self.tables.index,
+                    tx: self.tx,
+                },
+                q,
+            )?;
         Ok(serde_json::json!({
             "strategy":if exact{"exact-postings"}else{"metadata-or-replay"},
             "exact_postings":exact,
@@ -687,6 +753,9 @@ impl Pinned<'_> {
     pub fn query(&self, q: &Query, c: &Cancel) -> Result<Vec<Row>> {
         let allowed = self.candidates(q, c)?;
         let ids = self.scan_ids(q, allowed.as_ref())?;
+        if !self.coverage.exact_positions {
+            return mutable::scan_query(self, q, ids, c);
+        }
         mutable::query(
             &Lmdb {
                 table: self.tables.index,
@@ -702,6 +771,9 @@ impl Pinned<'_> {
     pub fn page(&self, q: &Query, p: &PageRequest, c: &Cancel) -> Result<Page> {
         let allowed = self.candidates(q, c)?;
         let ids = self.scan_ids(q, allowed.as_ref())?;
+        if !self.coverage.exact_positions {
+            return mutable::scan_page(self, q, p, ids, c);
+        }
         mutable::page_bits(
             &Lmdb {
                 table: self.tables.index,
@@ -723,6 +795,9 @@ impl Pinned<'_> {
     ) -> Result<BTreeMap<Option<MoveWord>, OpeningStats>> {
         let allowed = self.candidates(q, c)?;
         let ids = self.scan_ids(q, allowed.as_ref())?;
+        if !self.coverage.exact_positions {
+            return mutable::scan_aggregate(self, q, ids, c);
+        }
         mutable::aggregate(
             &Lmdb {
                 table: self.tables.index,
@@ -1031,7 +1106,7 @@ impl Pinned<'_> {
                 self.header(id)?
             };
             d.headers += 1;
-            if !plybyte_conformance::filter(&h, filter) {
+            if !plybyte_index_lab::header_matches(&h, filter) {
                 return Ok(());
             }
             // Authored records (no explicit native facts) are known Games.
@@ -1391,6 +1466,25 @@ impl Pinned<'_> {
         c.check()?;
         Ok(d)
     }
+    pub fn indexes(&self) -> IndexOptions {
+        self.coverage
+    }
+    pub fn count(&self) -> Result<u64> {
+        Ok(self.tables.header.stat(self.tx).map_err(io)?.entries as u64)
+    }
+    pub fn visit_records(
+        &self,
+        c: &Cancel,
+        mut visit: impl FnMut(PlayableRecord) -> Result<()>,
+    ) -> Result<()> {
+        for row in self.tables.header.iter(self.tx).map_err(io)? {
+            c.check()?;
+            let (k, _) = row.map_err(io)?;
+            let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
+            visit(self.playable_record(id, c)?)?;
+        }
+        c.check()
+    }
     pub fn high_water(&self) -> Result<u64> {
         Ok(self.tables.state(self.tx)?.1.saturating_sub(1))
     }
@@ -1462,6 +1556,18 @@ impl Pinned<'_> {
         use std::ops::Bound;
         let mut normalized = g.clone();
         normalized.header.id = GameId(0);
+        if !self.coverage.metadata {
+            let mut out = vec![];
+            for id in self.tables.ids(self.tx)? {
+                c.check()?;
+                let mut candidate = self.game(id, c)?;
+                candidate.header.id = GameId(0);
+                if candidate == normalized {
+                    out.push(id);
+                }
+            }
+            return Ok(out);
+        }
         let prefix =
             crate::metadata_index::duplicate_prefix(&encode(g).map_err(io)?).map_err(io)?;
         let mut hi = prefix.clone();
@@ -1496,6 +1602,13 @@ impl Pinned<'_> {
         Ok(out)
     }
     pub fn verify(&self, c: &Cancel) -> Result<usize> {
+        if !self.coverage.exact_positions
+            && self.tables.index.stat(self.tx).map_err(io)?.entries != 0
+            || !self.coverage.metadata
+                && self.tables.secondary.stat(self.tx).map_err(io)?.entries != 0
+        {
+            return Err(bad("disabled index contains records"));
+        }
         let mut n = 0;
         let mut digest = [0u8; 32];
         for id in self.tables.ids(self.tx)? {
@@ -1600,7 +1713,6 @@ pub struct UnifiedLab {
     gate: Gate,
     map_bytes: usize,
     read_only: bool,
-    summaries: SummaryMode,
 }
 impl UnifiedLab {
     /// Trusted lab fixtures only. Checksummed files are explicitly rejected
@@ -1709,6 +1821,28 @@ impl UnifiedLab {
         read_only: bool,
         summaries_on_create: SummaryMode,
     ) -> Result<Self> {
+        Self::open_configured_inner(
+            path,
+            create,
+            precreated,
+            map_bytes,
+            read_only,
+            summaries_on_create,
+            None,
+            Duration::from_secs(5),
+        )
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn open_configured_inner(
+        path: &Path,
+        create: Option<[u8; 16]>,
+        precreated: bool,
+        map_bytes: usize,
+        read_only: bool,
+        summaries_on_create: SummaryMode,
+        coverage_on_create: Option<IndexOptions>,
+        max_read_age: Duration,
+    ) -> Result<Self> {
         if read_only && create.is_some() {
             return Err(Error::ReadOnly);
         }
@@ -1730,7 +1864,7 @@ impl UnifiedLab {
         let gate = Gate::new(Limits {
             readers: 16,
             queued_writers: 8,
-            max_read_age: Duration::from_secs(5),
+            max_read_age,
             max_retained_growth: 64 * 1024 * 1024,
         })
         .map_err(|e| io(format!("{e:?}")))?;
@@ -1754,7 +1888,7 @@ impl UnifiedLab {
         if env.stat().page_size != 4096 {
             return Err(bad("not a qualified 4 KiB native file"));
         }
-        let (tables, summaries) = if let Some(source) = create {
+        let tables = if let Some(source) = create {
             if env.stat().entries != 0 {
                 return Err(bad("precreated database is not empty"));
             }
@@ -1772,8 +1906,14 @@ impl UnifiedLab {
                 .meta
                 .put(&mut t, b"summary-mode", &[summaries_on_create as u8])
                 .map_err(io)?;
+            if let Some(coverage) = coverage_on_create {
+                tables
+                    .meta
+                    .put(&mut t, b"index-coverage", &[coverage.flags()])
+                    .map_err(io)?;
+            }
             t.commit().map_err(io)?;
-            (tables, summaries_on_create)
+            tables
         } else {
             let t = env.read_txn().map_err(io)?;
             let meta = env
@@ -1786,22 +1926,9 @@ impl UnifiedLab {
                     .ok_or_else(|| bad("missing state"))?,
             )?;
             let tables = Tables::open(&env, &t)?;
-            let summaries = match tables.meta.get(&t, b"summary-mode").map_err(io)? {
-                Some([0]) => SummaryMode::Off,
-                Some([1]) => SummaryMode::Full,
-                Some([2]) => SummaryMode::Compact,
-                Some([3]) => SummaryMode::Sparse,
-                Some([4]) => SummaryMode::Ever,
-                Some([5]) => SummaryMode::Early,
-                Some([6]) => SummaryMode::SparseEarly16,
-                Some([7]) => SummaryMode::SparseEarly32,
-                Some([8]) => SummaryMode::SparseEarly64,
-                Some([9]) => SummaryMode::SparseEarlyFull,
-                Some([10]) => SummaryMode::SparseEarlyTerminal,
-                _ => return Err(bad("summary mode")),
-            };
+            tables.coverage(&t)?;
             t.commit().map_err(io)?;
-            (tables, summaries)
+            tables
         };
         Ok(Self {
             env,
@@ -1809,13 +1936,47 @@ impl UnifiedLab {
             gate,
             map_bytes,
             read_only,
-            summaries,
         })
+    }
+    pub fn open_configured(
+        path: &Path,
+        create: Option<([u8; 16], IndexOptions)>,
+        read_only: bool,
+        map_bytes: usize,
+        max_read_age: Duration,
+    ) -> Result<Self> {
+        let (source, coverage) = match create {
+            Some((id, c)) => (Some(id), Some(c)),
+            None => (None, None),
+        };
+        let summaries = if coverage.is_some_and(|c| !c.advanced_search) {
+            SummaryMode::Off
+        } else {
+            SummaryMode::SparseEarlyTerminal
+        };
+        Self::open_configured_inner(
+            path,
+            source,
+            false,
+            map_bytes,
+            read_only,
+            summaries,
+            coverage,
+            max_read_age,
+        )
     }
     fn allocated(&self) -> u64 {
         (self.env.info().last_page_number as u64 + 1) * u64::from(self.env.stat().page_size)
     }
     pub fn read<T>(&self, f: impl FnOnce(&Pinned<'_>, &Cancel) -> Result<T>) -> Result<T> {
+        self.read_with_cancel(&Cancel::default(), f)
+    }
+    pub fn read_with_cancel<T>(
+        &self,
+        caller: &Cancel,
+        f: impl FnOnce(&Pinned<'_>, &Cancel) -> Result<T>,
+    ) -> Result<T> {
+        caller.check()?;
         // Acquire lease before native transaction, drop native transaction first.
         let mut lease = self
             .gate
@@ -1831,17 +1992,20 @@ impl UnifiedLab {
         let t = self.env.read_txn().map_err(io)?;
         let (sid, _, _, _) = self.tables.state(&t)?;
         lease.snapshot = sid;
-        let cancel = lease.cancellation();
+        let (coverage, summaries) = self.tables.coverage(&t)?;
+        let cancel = lease.cancellation().linked(caller);
         let result = f(
             &Pinned {
                 tables: self.tables,
                 tx: &t,
                 sid,
-                summaries: self.summaries,
+                coverage,
+                summaries,
             },
             &cancel,
         );
         lease.check(Instant::now()).map_err(|_| Error::Cancelled)?;
+        caller.check()?;
         drop(t);
         drop(lease);
         result
@@ -1883,6 +2047,7 @@ impl UnifiedLab {
         if sid != expected {
             return Err(Error::Conflict);
         }
+        let (coverage, summaries) = self.tables.coverage(&t)?;
         let mut inserted = Vec::new();
         let mut stats = MutationStats::default();
         for change in changes {
@@ -1951,24 +2116,26 @@ impl UnifiedLab {
             }
             let old_encoded = old.as_ref().map(encode).transpose().map_err(io)?;
             let new_encoded = new.as_ref().map(encode).transpose().map_err(io)?;
-            let old_meta =
-                crate::metadata_index::metadata_keys(id, old_encoded.as_deref()).map_err(io)?;
-            let new_meta =
-                crate::metadata_index::metadata_keys(id, new_encoded.as_deref()).map_err(io)?;
-            for k in old_meta.difference(&new_meta) {
-                if !self.tables.secondary.delete(&mut t, k).map_err(io)? {
-                    return Err(bad("missing secondary deletion"));
+            if coverage.metadata {
+                let old_meta =
+                    crate::metadata_index::metadata_keys(id, old_encoded.as_deref()).map_err(io)?;
+                let new_meta =
+                    crate::metadata_index::metadata_keys(id, new_encoded.as_deref()).map_err(io)?;
+                for k in old_meta.difference(&new_meta) {
+                    if !self.tables.secondary.delete(&mut t, k).map_err(io)? {
+                        return Err(bad("missing secondary deletion"));
+                    }
+                    xor_record(&mut index_digest, 2, k, b"");
+                    stats.secondary_writes += 1;
                 }
-                xor_record(&mut index_digest, 2, k, b"");
-                stats.secondary_writes += 1;
-            }
-            for k in new_meta.difference(&old_meta) {
-                if self.tables.secondary.get(&t, k).map_err(io)?.is_some() {
-                    return Err(bad("duplicate secondary key"));
+                for k in new_meta.difference(&old_meta) {
+                    if self.tables.secondary.get(&t, k).map_err(io)?.is_some() {
+                        return Err(bad("duplicate secondary key"));
+                    }
+                    self.tables.secondary.put(&mut t, k, b"").map_err(io)?;
+                    xor_record(&mut index_digest, 2, k, b"");
+                    stats.secondary_writes += 1;
                 }
-                self.tables.secondary.put(&mut t, k, b"").map_err(io)?;
-                xor_record(&mut index_digest, 2, k, b"");
-                stats.secondary_writes += 1;
             }
             // Compact columns are versioned together. Logical content and
             // secondary/dedup digests still use the unchanged PBX2 transport.
@@ -2031,7 +2198,7 @@ impl UnifiedLab {
             }
             // Reuse exactly the tree comparison used by the existing posting
             // update. Summary records and their seal share the native write txn.
-            if self.summaries.enabled()
+            if summaries.enabled()
                 && !old.as_ref().zip(new.as_ref()).is_some_and(|(a, b)| {
                     a.start == b.start && mutable::same_line(&a.line, &b.line)
                 })
@@ -2047,7 +2214,7 @@ impl UnifiedLab {
                 }
                 let replacement = new
                     .as_ref()
-                    .map(|g| self.summaries.encode_game(g, cancel))
+                    .map(|g| summaries.encode_game(g, cancel))
                     .transpose()?;
                 stats.summary_builds += u64::from(replacement.is_some());
                 if previous.as_deref() != replacement.as_ref().map(|b| b.as_slice()) {
@@ -2063,16 +2230,18 @@ impl UnifiedLab {
                     stats.summary_writes += 1;
                 }
             }
-            stats.add(mutable::apply(
-                &mut Writer {
-                    tables: self.tables,
-                    t: &mut t,
-                    digest: &mut index_digest,
-                },
-                old.as_ref(),
-                new.as_ref(),
-                cancel,
-            )?);
+            if coverage.exact_positions {
+                stats.add(mutable::apply(
+                    &mut Writer {
+                        tables: self.tables,
+                        t: &mut t,
+                        digest: &mut index_digest,
+                    },
+                    old.as_ref(),
+                    new.as_ref(),
+                    cancel,
+                )?);
+            }
             stats.changed_games += 1;
         }
         sid.generation = sid
@@ -2091,6 +2260,154 @@ impl UnifiedLab {
         t.commit().map_err(io)?;
         drop(ticket);
         Ok((sid, inserted, stats))
+    }
+    /// Atomically construct or remove selected accelerators. This operation
+    /// can be large: run on a private maintenance generation with sufficient
+    /// map space. Cancellation/MapFull aborts the entire transaction.
+    pub fn set_indexes(
+        &self,
+        expected: SnapshotId,
+        target: IndexOptions,
+        c: &Cancel,
+    ) -> Result<SnapshotId> {
+        self.change_indexes(expected, target, false, c)
+    }
+    pub fn rebuild_indexes(&self, expected: SnapshotId, c: &Cancel) -> Result<SnapshotId> {
+        let current = self.read(|p, _| Ok(p.indexes()))?;
+        self.change_indexes(expected, current, true, c)
+    }
+    fn change_indexes(
+        &self,
+        expected: SnapshotId,
+        target: IndexOptions,
+        rebuild: bool,
+        c: &Cancel,
+    ) -> Result<SnapshotId> {
+        if self.read_only {
+            return Err(Error::ReadOnly);
+        }
+        c.check()?;
+        let _exclusive = self.gate.resize().map_err(|e| io(format!("{e:?}")))?;
+        let mut t = self.env.write_txn().map_err(io)?;
+        let (mut sid, next, digest, mut index_digest) = self.tables.state(&t)?;
+        if sid != expected {
+            return Err(Error::Conflict);
+        }
+        let (old, old_summary) = self.tables.coverage(&t)?;
+        let summary = if target.advanced_search {
+            SummaryMode::SparseEarlyTerminal
+        } else {
+            SummaryMode::Off
+        };
+        let change_exact =
+            old.exact_positions != target.exact_positions || rebuild && target.exact_positions;
+        let change_meta = old.metadata != target.metadata || rebuild && target.metadata;
+        let change_summary = old_summary != summary || rebuild && target.advanced_search;
+        if !change_exact && !change_meta && !change_summary {
+            return Ok(sid);
+        }
+        for (changed, domain, table) in [
+            (change_exact, 1, self.tables.index),
+            (change_meta, 2, self.tables.secondary),
+            (change_summary, 3, self.tables.summary),
+        ] {
+            if !changed {
+                continue;
+            }
+            for row in table.iter(&t).map_err(io)? {
+                c.check()?;
+                let (k, v) = row.map_err(io)?;
+                xor_record(&mut index_digest, domain, k, v);
+            }
+            table.clear(&mut t).map_err(io)?;
+        }
+        // Bounded batches of IDs avoid holding a cursor across native writes.
+        // Stable game IDs and logical records are never modified.
+        use std::ops::Bound;
+        let mut last: Option<[u8; 8]> = None;
+        if change_exact && target.exact_positions
+            || change_meta && target.metadata
+            || change_summary && target.advanced_search
+        {
+            loop {
+                c.check()?;
+                let batch = {
+                    let lo = last
+                        .as_ref()
+                        .map_or(Bound::Unbounded, |v| Bound::Excluded(v.as_slice()));
+                    let mut ids = Vec::with_capacity(256);
+                    for row in self
+                        .tables
+                        .header
+                        .range(&t, &(lo, Bound::Unbounded))
+                        .map_err(io)?
+                        .take(256)
+                    {
+                        let (k, _) = row.map_err(io)?;
+                        ids.push(<[u8; 8]>::try_from(k).map_err(bad)?);
+                    }
+                    ids
+                };
+                if batch.is_empty() {
+                    break;
+                }
+                for k in batch {
+                    c.check()?;
+                    last = Some(k);
+                    let id = GameId(u64::from_be_bytes(k));
+                    let g = self.tables.game(&t, id)?;
+                    if change_meta && target.metadata {
+                        let encoded = encode(&g).map_err(io)?;
+                        for k in
+                            crate::metadata_index::metadata_keys(id, Some(&encoded)).map_err(io)?
+                        {
+                            self.tables.secondary.put(&mut t, &k, b"").map_err(io)?;
+                            xor_record(&mut index_digest, 2, &k, b"");
+                        }
+                    }
+                    if change_summary && target.advanced_search {
+                        let v = summary.encode_game(&g, c)?;
+                        self.tables.summary.put(&mut t, &k, &v).map_err(io)?;
+                        xor_record(&mut index_digest, 3, &k, &v);
+                    }
+                    if change_exact && target.exact_positions {
+                        mutable::apply(
+                            &mut Writer {
+                                tables: self.tables,
+                                t: &mut t,
+                                digest: &mut index_digest,
+                            },
+                            None,
+                            Some(&g),
+                            c,
+                        )?;
+                    }
+                }
+            }
+        }
+        sid.generation = sid
+            .generation
+            .checked_add(1)
+            .ok_or_else(|| bad("generation exhaustion"))?;
+        self.tables
+            .meta
+            .put(&mut t, b"index-coverage", &[target.flags()])
+            .map_err(io)?;
+        self.tables
+            .meta
+            .put(&mut t, b"summary-mode", &[summary as u8])
+            .map_err(io)?;
+        self.tables
+            .meta
+            .put(
+                &mut t,
+                b"state",
+                &meta_bytes(sid, next, digest, index_digest),
+            )
+            .map_err(io)?;
+        c.check()?;
+        t.commit().map_err(io)?;
+        Ok(sid)
     }
     /// Explicit dictionary maintenance on a private writable generation.
     /// No per-record reference counts or ordinary-edit write amplification.

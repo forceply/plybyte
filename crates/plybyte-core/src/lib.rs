@@ -250,10 +250,22 @@ pub struct OpeningStats {
 }
 
 #[derive(Clone, Default)]
-pub struct Cancel(Arc<AtomicBool>, Option<std::time::Instant>);
+pub struct Cancel(
+    Arc<AtomicBool>,
+    Option<std::time::Instant>,
+    Option<Arc<[Cancel; 2]>>,
+);
 impl Cancel {
     pub fn with_deadline(deadline: std::time::Instant) -> Self {
-        Self(Arc::new(AtomicBool::new(false)), Some(deadline))
+        Self(Arc::new(AtomicBool::new(false)), Some(deadline), None)
+    }
+    /// A scoped operation observes both caller and resource-policy cancellation.
+    pub fn linked(&self, other: &Self) -> Self {
+        Self(
+            Arc::new(AtomicBool::new(false)),
+            None,
+            Some(Arc::new([self.clone(), other.clone()])),
+        )
     }
     pub fn cancel(&self) {
         self.0.store(true, Ordering::Release);
@@ -263,6 +275,10 @@ impl Cancel {
             || self
                 .1
                 .is_some_and(|deadline| std::time::Instant::now() >= deadline)
+            || self
+                .2
+                .as_ref()
+                .is_some_and(|parents| parents.iter().any(|c| c.check().is_err()))
         {
             Err(Error::Cancelled)
         } else {

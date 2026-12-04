@@ -752,6 +752,140 @@ pub fn page_bits(
         exact_total: p.exact_total.then_some(total as u64),
     })
 }
+/// Exact fallback for absent persistent accelerators. Same semantic key,
+/// traversal and filter as the indexed path, without constructing an index.
+fn scan_visit(
+    source: &impl Source,
+    q: &Query,
+    ids: impl IntoIterator<Item = GameId>,
+    c: &Cancel,
+    mut visit: impl FnMut(Row) -> Result<bool>,
+) -> Result<()> {
+    let exact = match q.position.as_ref().map(|p| &p.position) {
+        Some(Position::Exact(start)) => Some(Key::of(&start.board()?)),
+        Some(Position::Partial { masks, turn }) => {
+            if turn.is_some_and(|t| t > 1)
+                || masks
+                    .iter()
+                    .any(|m| m.color > 1 || m.role > 5 || m.required & m.forbidden != 0)
+            {
+                return Err(Error::Invalid("invalid mask".into()));
+            }
+            None
+        }
+        None => None,
+    };
+    for id in ids {
+        c.check()?;
+        let header = source.header(id)?;
+        if !filter(&header, &q.filter) {
+            continue;
+        }
+        let mut hits = vec![];
+        if let Some(p) = &q.position {
+            walk_until(&source.game(id, c)?, p.scope, c, |k, h| {
+                let matched = match &p.position {
+                    Position::Exact(_) => exact.as_ref() == Some(&k),
+                    Position::Partial { masks, turn } => k.matches(masks, *turn),
+                };
+                if matched {
+                    hits.push(h);
+                    return Ok(p.occurrences == Occurrences::All);
+                }
+                Ok(true)
+            })?;
+            if hits.is_empty() {
+                continue;
+            }
+        }
+        if !visit(Row { header, hits })? {
+            break;
+        }
+    }
+    c.check()
+}
+pub fn scan_query(
+    source: &impl Source,
+    q: &Query,
+    ids: impl IntoIterator<Item = GameId>,
+    c: &Cancel,
+) -> Result<Vec<Row>> {
+    let mut rows = vec![];
+    scan_visit(source, q, ids, c, |row| {
+        rows.push(row);
+        Ok(true)
+    })?;
+    sort_rows(&mut rows, q.sort);
+    Ok(rows)
+}
+pub fn scan_page(
+    source: &impl Source,
+    q: &Query,
+    p: &PageRequest,
+    ids: impl IntoIterator<Item = GameId>,
+    c: &Cancel,
+) -> Result<Page> {
+    if p.limit == 0 || p.limit > 10000 {
+        return Err(Error::Invalid("page limit".into()));
+    }
+    let digest = query_digest(q)?;
+    let offset = usize::try_from(after(source, &digest, p)?.unwrap_or(0))
+        .map_err(|_| Error::Invalid("cursor offset".into()))?;
+    let limit = p.limit as usize;
+    if q.sort == Sort::Id {
+        let mut rows = Vec::with_capacity(limit);
+        let mut total = 0usize;
+        let mut more = false;
+        scan_visit(source, q, ids, c, |row| {
+            if total >= offset {
+                if rows.len() < limit {
+                    rows.push(row);
+                } else {
+                    more = true;
+                }
+            }
+            total += 1;
+            Ok(p.exact_total || !more)
+        })?;
+        if offset > total {
+            return Err(Error::Invalid("cursor offset".into()));
+        }
+        return Ok(Page {
+            next: more.then(|| cursor(source, &digest, (offset + rows.len()) as u64)),
+            rows,
+            exact_total: p.exact_total.then_some(total as u64),
+        });
+    }
+    // Existing stable sorting semantics. Non-ID pages still materialize
+    // matching rows; explicitly bounded in the application layer later.
+    let rows = scan_query(source, q, ids, c)?;
+    let total = rows.len();
+    if offset > total {
+        return Err(Error::Invalid("cursor offset".into()));
+    }
+    let end = offset.saturating_add(limit).min(total);
+    Ok(Page {
+        rows: rows.into_iter().skip(offset).take(limit).collect(),
+        next: (end < total).then(|| cursor(source, &digest, end as u64)),
+        exact_total: p.exact_total.then_some(total as u64),
+    })
+}
+pub fn scan_aggregate(
+    source: &impl Source,
+    q: &Query,
+    ids: impl IntoIterator<Item = GameId>,
+    c: &Cancel,
+) -> Result<Stats> {
+    let mut stats = Stats::new();
+    scan_visit(source, q, ids, c, |row| {
+        for h in row.hits {
+            c.check()?;
+            accumulate(&mut stats, h.next, &row.header);
+        }
+        Ok(true)
+    })?;
+    Ok(stats)
+}
 pub fn query(
     r: &impl DiskRead,
     source: &impl Source,

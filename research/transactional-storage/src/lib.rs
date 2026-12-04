@@ -19,6 +19,7 @@ const INDEX_TABLE: &str = "meta_pos_idx_v1";
 const INDEX_TABLE: &str = "meta_idx";
 pub mod runtime_guard;
 #[cfg(all(feature = "lmdb", feature = "consolidation"))]
+#[path = "../../../crates/plybyte-native/src/unified_api.rs"]
 pub mod unified_api;
 use bincode::Options;
 use plybyte_core::{Annotation, Game, GameId, Header, Line, Node, Start};

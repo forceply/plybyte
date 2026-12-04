@@ -1,0 +1,11 @@
+   Compiling plybyte-index-lab v0.1.0 (<workspace>/crates/plybyte-index-lab)
+   Compiling plybyte-native v0.1.0 (<workspace>/crates/plybyte-native)
+   Compiling plybyte v0.1.0 (<workspace>/crates/plybyte)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.85s
+     Running tests/native_preview.rs (.p0-preview-local/debug/deps/native_preview-688856e13ee1a4ed)
+
+running 2 tests
+test partial_import_reports_durable_prefix ... ok
+test preview_workflow_all_index_combinations ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s

@@ -5,9 +5,9 @@ use gigachess::{Board, Color, Move, Role};
 use plybyte_core::*;
 use std::collections::{BTreeMap, BTreeSet};
 pub mod advanced;
-#[cfg(feature = "persistent")]
+#[cfg(feature = "native")]
 pub mod disk;
-#[cfg(feature = "persistent")]
+#[cfg(feature = "native")]
 pub mod disk_readers;
 mod generation;
 mod metadata;
@@ -100,7 +100,7 @@ impl Key {
             bb & m.required == m.required && bb & m.forbidden == 0
         })
     }
-    #[cfg(feature = "persistent")]
+    #[cfg(feature = "native")]
     fn fingerprint128(&self) -> (u64, u64) {
         use sha2::{Digest, Sha256};
         let bytes = Sha256::digest(self.0);
@@ -110,7 +110,7 @@ impl Key {
         )
     }
     fn fingerprint(&self, bits: u8) -> u64 {
-        #[cfg(feature = "persistent")]
+        #[cfg(feature = "native")]
         if bits == 128 {
             return self.fingerprint128().0;
         }

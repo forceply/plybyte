@@ -10,7 +10,8 @@ publish = false
 [features]
 default = []
 experiments = ["dep:roaring", "dep:miniz_oxide", "dep:unicode-normalization"]
-persistent = ["experiments", "dep:redb", "dep:heed", "dep:sha2"]
+native = ["experiments", "dep:heed", "dep:sha2"]
+persistent = ["native", "dep:redb"]
 
 [dependencies]
 gigachess.workspace = true

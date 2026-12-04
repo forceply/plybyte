@@ -5,7 +5,8 @@ Never change the ordinary workspace's engine dependencies.
 import pathlib,sys,subprocess,re,json
 src=pathlib.Path(sys.argv[1]).resolve()
 sysdir=pathlib.Path(sys.argv[2]).resolve()
-for rel in ("research/transactional-storage/Cargo.toml","crates/plybyte-index-lab/Cargo.toml"):
+for rel in ("research/transactional-storage/Cargo.toml","crates/plybyte-index-lab/Cargo.toml","crates/plybyte-native/Cargo.toml"):
+    if not (src/rel).exists():continue
     p=src/rel;s=p.read_text()
     s,n=re.subn(r'heed = \{ version = "[^"]+",', 'heed = { package = "heed3", version = "=0.22.1",',s)
     assert n==1,(rel,n)
