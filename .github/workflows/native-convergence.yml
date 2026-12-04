@@ -1,0 +1,152 @@
+name: Experimental native chessdb convergence
+on:
+  push:
+    branches: [experiment/shared-chessdb-convergence]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  CARGO_BUILD_JOBS: 2
+  CARGO_INCREMENTAL: 0
+  CB_BASE: 09326bbcd8232ac766ff0d5530d38267db956930
+  CB_EXPERIMENT: 97ef83047bb7cc6bd5b93c3fc0ffe13b61115f9b
+  PB_BASE: 8b8770be47d625bb71aba99cad1a67d674c82390
+jobs:
+  compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        track: [production, convergence]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Resolve evolving native source identities
+        run: |
+          set -euo pipefail
+          mkdir evidence "$RUNNER_TEMP/cb"
+          rustup toolchain install 1.97.1 --profile minimal
+          track="${{ matrix.track }}"
+          cbref=main; pbref=integration/p0-lmdb-qualification
+          if [ "$track" = convergence ]; then cbref=experiment/shared-chessdb-convergence; pbref=experiment/shared-chessdb-convergence; fi
+          git init "$RUNNER_TEMP/cb"
+          git -C "$RUNNER_TEMP/cb" fetch --depth=1 https://github.com/itshak/cbvault.git "$cbref"
+          git -C "$RUNNER_TEMP/cb" checkout --detach FETCH_HEAD
+          git fetch --depth=1 origin "$pbref"
+          mkdir "$RUNNER_TEMP/pb"; git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/pb"
+          { git -C "$RUNNER_TEMP/cb" rev-parse HEAD; git rev-parse FETCH_HEAD; } > evidence/source-pins.txt
+          cargo +1.97.1 test --locked --manifest-path "$RUNNER_TEMP/cb/Cargo.toml" -p cbvault --lib --test query_position --test query_game_data 2>&1 | tee evidence/cb-tests.txt
+          cargo +1.97.1 test --locked --manifest-path "$RUNNER_TEMP/pb/Cargo.toml" -p plybyte-index-lab --features experiments --lib advanced 2>&1 | tee evidence/pb-tests.txt
+          if [ "$track" = convergence ]; then
+            test "$(git -C "$RUNNER_TEMP/cb" rev-parse HEAD)" = "$CB_EXPERIMENT"
+            for features in "" active-lanes; do
+              cargo +1.97.1 test --locked --manifest-path "$RUNNER_TEMP/pb/research/shared-api-poc/Cargo.toml" --features "$features"
+            done
+            cargo +1.97.1 run --locked --manifest-path "$RUNNER_TEMP/pb/research/shared-api-consumer/Cargo.toml" --release 2>&1 | tee evidence/shared-consumer.txt
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: compatibility-${{ matrix.track }}
+          path: evidence/
+  cbvault-paired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build three actual native CBVault arms
+        run: |
+          set -euo pipefail
+          mkdir evidence "$RUNNER_TEMP/cb"
+          { uname -a; lscpu; free -m; git rev-parse HEAD; } > evidence/environment.txt
+          rustup toolchain install 1.97.1 --profile minimal
+          git init "$RUNNER_TEMP/cb"
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/cb-target"
+          for arm in before after active; do
+            ref="$CB_BASE"; features=""
+            if [ "$arm" != before ]; then ref="$CB_EXPERIMENT"; features=shared-poc; fi
+            if [ "$arm" = active ]; then features=shared-poc,shared-active; fi
+            git -C "$RUNNER_TEMP/cb" fetch --depth=1 https://github.com/itshak/cbvault.git "$ref"
+            git -C "$RUNNER_TEMP/cb" checkout --detach FETCH_HEAD
+            cp research/shared-api-poc/bench.rs "$RUNNER_TEMP/cb/crates/cbvault/examples/convergence_bench.rs"
+            if [ "$arm" = before ]; then
+              printf '\n[features]\nshared-poc = []\n' >> "$RUNNER_TEMP/cb/crates/cbvault/Cargo.toml"
+            fi
+            cargo +1.97.1 build --locked --release --manifest-path "$RUNNER_TEMP/cb/Cargo.toml" -p cbvault --example convergence_bench --features "$features"
+            cp "$CARGO_TARGET_DIR/release/examples/convergence_bench" "$RUNNER_TEMP/$arm"
+            cp "$RUNNER_TEMP/cb/Cargo.lock" "evidence/$arm-Cargo.lock"
+            # Restore only the temporary build manifest, never a contributor branch.
+            git -C "$RUNNER_TEMP/cb" restore crates/cbvault/Cargo.toml
+          done
+          cargo +1.97.1 build --locked --release --manifest-path "$RUNNER_TEMP/cb/Cargo.toml" -p cbvault --example shared_id_width
+          cp "$CARGO_TARGET_DIR/release/examples/shared_id_width" "$RUNNER_TEMP/id-width"
+      - name: Annotated corpus and native result construction
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-corpus.py smoke "$RUNNER_TEMP/native"
+          db="$RUNNER_TEMP/native/native/realistic-25000.2cbh"
+          python3 research/shared-api-poc/compare.py --before "$RUNNER_TEMP/before" --after "$RUNNER_TEMP/after" --active "$RUNNER_TEMP/active" --database "$db" --output evidence/native-comparison.json --rounds 3 --reps 7
+          for workers in 1 4; do
+            /usr/bin/time -v -o "evidence/id-width-$workers.resources.txt" "$RUNNER_TEMP/id-width" "$db" "$workers" > "evidence/id-width-$workers.txt"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: native-cbvault-convergence
+          path: evidence/
+  plybyte-paired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        workers: [1, 4]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build official native baseline and convergence candidate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          rustup toolchain install 1.97.1 --profile minimal
+          { uname -a; lscpu; free -m; git rev-parse HEAD; } > evidence/environment.txt
+          cargo +1.97.1 build --release --locked -p plybyte --features cbvault --example native_advanced_export
+          cp target/release/examples/native_advanced_export "$RUNNER_TEMP/importer"
+          rm -rf target
+          git fetch --depth=1 origin "$PB_BASE"
+          python3 benchmarks/lmdb-qualification/prepare_official_binding.py "$RUNNER_TEMP/official-sys"
+          for arm in before after; do
+            ref=HEAD; if [ "$arm" = before ]; then ref="$PB_BASE"; fi
+            tree="$RUNNER_TEMP/$arm-tree"; mkdir "$tree"
+            git archive "$ref" | tar -x -C "$tree"
+            python3 benchmarks/lmdb-qualification/prepare_integrated.py "$tree" "$RUNNER_TEMP/official-sys"
+            manifest="$tree/research/transactional-storage/Cargo.toml"
+            cargo +1.97.1 update --manifest-path "$manifest" --workspace
+            if [ "$arm" = after ]; then
+              cargo +1.97.1 test --locked --manifest-path "$manifest" --no-default-features --features lmdb,consolidation --lib unified_api 2>&1 | tee evidence/native-tests.txt
+            fi
+            cargo +1.97.1 build --release --locked --manifest-path "$manifest" --no-default-features --features lmdb,consolidation --bin advanced_native
+            cp "$tree/research/transactional-storage/target/release/advanced_native" "$RUNNER_TEMP/$arm"
+            cp "$tree/research/transactional-storage/Cargo.lock" "evidence/$arm-Cargo.lock"
+            test "$("$RUNNER_TEMP/$arm" native-version)" = 1.0.3
+            rm -rf "$tree"
+          done
+      - name: Same-file native A/B and independent occurrence identities
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-corpus.py smoke "$RUNNER_TEMP/native"
+          "$RUNNER_TEMP/importer" "$RUNNER_TEMP/native/native/realistic-25000.2cbh" "$RUNNER_TEMP/games.jsonl" "$RUNNER_TEMP/mapping.csv" > evidence/import.json
+          "$RUNNER_TEMP/before" create "$RUNNER_TEMP/db" "$RUNNER_TEMP/games.jsonl" sparse-early32-terminal > evidence/build.json
+          db=$(python3 -c 'import json; print(json.load(open("evidence/build.json"))["compact_path"])')
+          git show "$PB_BASE:benchmarks/cbvault-advanced/evidence/automatic-47317198597/${{ matrix.workers }}/report.json" > evidence/independent-oracle.json
+          /usr/bin/time -v -o evidence/native-pair.resources.txt python3 research/shared-api-poc/native_pair.py --before "$RUNNER_TEMP/before" --after "$RUNNER_TEMP/after" --database "$db" --canonical "$RUNNER_TEMP/games.jsonl" --mapping "$RUNNER_TEMP/mapping.csv" --oracle evidence/independent-oracle.json --out evidence/results --workers ${{ matrix.workers }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: native-plybyte-convergence-${{ matrix.workers }}
+          path: evidence/

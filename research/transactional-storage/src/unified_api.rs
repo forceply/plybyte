@@ -842,6 +842,27 @@ impl Pinned<'_> {
     /// Production policy selects execution on the pinned generation. The
     /// caller controls workers, result collection and cancellation.
     #[allow(clippy::too_many_arguments)]
+    pub fn search_shared_fragment(
+        &self,
+        query: &plybyte_index_lab::advanced::SharedPositionQuery,
+        filter: &Filter,
+        metadata: &CompiledMetadata,
+        occurrences: Occurrences,
+        c: &Cancel,
+        visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+    ) -> Result<FragmentDiagnostics> {
+        let compiled = CompiledFragment::new_shared(query)?;
+        self.fragment_visit_auto(
+            &compiled,
+            filter,
+            metadata,
+            occurrences,
+            None,
+            c,
+            false,
+            visit,
+        )
+    }
     pub fn fragment_visit_auto(
         &self,
         fragment: &CompiledFragment,
@@ -2423,6 +2444,59 @@ mod tests {
             assert!(crate::header_identity(&parts[0][..parts[0].len() - 1]).is_err());
         }
     }
+    #[test]
+    fn shared_native_query_accepts_borrowed_position() {
+        use gigachess::{Color, Role};
+        use plybyte_index_lab::advanced::{Man, SharedFragment, SharedPositionQuery};
+        let root =
+            plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "shared-native").unwrap();
+        struct Cleanup(PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(root.clone());
+        let db = UnifiedLab::open(&root.join("db"), &root, Some([91; 16])).unwrap();
+        let c = Cancel::default();
+        let g = plybyte_conformance::sample_game();
+        let (sid, _) = db
+            .apply(
+                db.read(|p, _| Ok(p.id())).unwrap(),
+                vec![Mutation::Insert(g)],
+                &c,
+            )
+            .unwrap();
+        let q = SharedPositionQuery {
+            look_for: SharedFragment {
+                men: vec![(28, Man::Piece(Color::White, Role::Pawn))],
+            },
+            include_variations: true,
+            ..Default::default()
+        };
+        db.read(|p, c| {
+            assert_eq!(p.id(), sid);
+            let m = CompiledMetadata::new(Default::default())?;
+            let mut hits = vec![];
+            p.search_shared_fragment(&q, &Filter::All, &m, Occurrences::All, c, |id, h| {
+                hits.push((id, h));
+                Ok(())
+            })?;
+            assert_eq!(hits.len(), 1);
+            assert!(!hits[0].1.is_empty());
+            let f = CompiledFragment::new_shared(&q)?;
+            let mut direct = vec![];
+            p.fragment_visit_scoped(&f, &Filter::All, &m, Occurrences::All, false, c, |id, h| {
+                direct.push((id, h));
+                Ok(())
+            })?;
+            assert_eq!(hits, direct);
+            Ok(())
+        })
+        .unwrap();
+        db.close();
+    }
+
     #[test]
     fn automatic_plans_preserve_occurrences() {
         use plybyte_index_lab::advanced::{

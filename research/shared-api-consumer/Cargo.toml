@@ -1,0 +1,12 @@
+[package]
+name = "shared-api-consumer"
+version = "0.0.0"
+edition = "2021"
+publish = false
+[workspace]
+[dependencies]
+cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "97ef83047bb7cc6bd5b93c3fc0ffe13b61115f9b" }
+plybyte = { path = "../../crates/plybyte" }
+plybyte-index-lab = { path = "../../crates/plybyte-index-lab", features = ["experiments"] }
+plybyte-core = { path = "../../crates/plybyte-core" }
+plybyte-conformance = { path = "../../crates/plybyte-conformance" }

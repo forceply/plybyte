@@ -4,6 +4,7 @@ import argparse,ast,hashlib,json,pathlib,statistics,struct,subprocess
 p=argparse.ArgumentParser()
 for k in ("before","after","database","output"):p.add_argument("--"+k,type=pathlib.Path,required=True)
 p.add_argument("--synthetic",action="store_true")
+p.add_argument("--active",type=pathlib.Path)
 p.add_argument("--reps",type=int,default=9)
 p.add_argument("--rounds",type=int,default=3)
 a=p.parse_args()
@@ -21,17 +22,22 @@ def run(exe,q,workers):
     return r
 for i,q in enumerate(cases):
     for workers in (1,4):
-        collected={"before":[],"after":[],"static":[]};rounds=[];expected=None;work=None
+        collected={"before":[],"after":[],"static":[]};
+        if a.active:collected["active"]=[];collected["active_static"]=[]
+        rounds=[];expected=None;work=None
         for rep in range(a.rounds):
             order=[("before",a.before),("after",a.after)]
-            if (i+workers+rep)%2:order.reverse()
+            if a.active:order.append(("active",a.active))
+            n=(i+workers+rep)%len(order);order=order[n:]+order[:n]
             x={k:run(exe,q,workers) for k,exe in order}
             assert x["before"]["ids"]==x["after"]["ids"] and x["before"]["work"]==x["after"]["work"]
+            if a.active:assert x["active"]["ids"]==x["before"]["ids"] and x["active"]["work"]==x["before"]["work"]
             ids=x["before"]["ids"]
             if expected is None:expected=ids;work=x["before"]["work"]
             assert ids==expected and x["before"]["work"]==work
             assert len(ids)==len(set(ids)) and ids==sorted(ids)
             samples={k:x[k]["direct"] for k in x}|{"static":x["after"]["static"]}
+            if a.active:samples["active_static"]=x["active"]["static"]
             assert all(len(v)==a.reps for v in samples.values())
             for k,v in samples.items():collected[k].extend(v)
             rounds.append({"order":[k for k,_ in order],"median_ns":{k:statistics.median(v) for k,v in samples.items()}})
