@@ -95,3 +95,18 @@ and multi-process fairness remain acceptance work.
 Shared API proposal establish-shared-chessdb-contract is additive and
 provisional. Do not extract/publish until maintainers agree. Existing
 exact/advanced semantic tests remain authoritative.
+
+## Completed production regression (2026-12-04)
+47317198480 passed all four jobs, including 1M on official LMDB 1.0.3.
+Verified canonical corpus and 30 samples/operation. At 1M median/p95 ms:
+annotation .375/.403, header .723/.830, mainline .841/1.068,
+variation 1.069/1.129, rating 1.562/2.131, insert 2.205/2.245,
+delete 2.022/2.105, restore 2.487/3.203. Allocated bytes including side
+files unchanged at 4,731,627,648 during trace. Distinguish this from
+compacted file size; 1M compact A/B still running.
+47317198597 actual automatic planner passed one/four worker gates.
+Four-worker auto vs CBVault ms: rare 4.270/42.851, compound mirror
+4.651/54.703, ending+position 5.244/41.069, initial 4.624/1.918,
+strict-last-2 8.776/5.153. Manual direct 6.685 for strict-last-2,
+indicating remaining planner opportunity. No universal superiority claim.
+Archived complete evidence; convergence code remains on separate draft branch.

@@ -1,0 +1,73 @@
+matches=25000 replayed=25000 records=25000 narrow_capacity_bytes=131072 wide_capacity_bytes=262144
+wide_ns=5372437
+narrow_ns=5212707
+compile_ns=1703
+narrow_ns=5221914
+wide_ns=5226032
+compile_ns=1062
+wide_ns=5203119
+narrow_ns=5178102
+compile_ns=842
+narrow_ns=5258132
+wide_ns=5186047
+compile_ns=1042
+wide_ns=5196096
+narrow_ns=5184605
+compile_ns=901
+narrow_ns=5189824
+wide_ns=5211806
+compile_ns=651
+wide_ns=5216253
+narrow_ns=5210813
+compile_ns=1062
+narrow_ns=5198451
+wide_ns=5212978
+compile_ns=741
+wide_ns=5208670
+narrow_ns=5198591
+compile_ns=892
+narrow_ns=5193241
+wide_ns=5200695
+compile_ns=842
+wide_ns=5215182
+narrow_ns=5190686
+compile_ns=922
+narrow_ns=5181799
+wide_ns=5207678
+compile_ns=581
+wide_ns=5199563
+narrow_ns=5213519
+compile_ns=2024
+narrow_ns=5177892
+wide_ns=5207046
+compile_ns=711
+wide_ns=5203179
+narrow_ns=5204492
+compile_ns=762
+narrow_ns=5182852
+wide_ns=5223187
+compile_ns=681
+wide_ns=5269113
+narrow_ns=5188572
+compile_ns=1292
+narrow_ns=5225942
+wide_ns=5216314
+compile_ns=1794
+wide_ns=5289511
+narrow_ns=5198230
+compile_ns=1253
+narrow_ns=5210783
+wide_ns=5253083
+compile_ns=1112
+wide_ns=5238185
+narrow_ns=5189353
+compile_ns=1112
+narrow_alloc_calls=63 bytes_requested=463696
+wide_alloc_calls=63 bytes_requested=725824
+compile_alloc_calls=1 bytes_requested=1376
+narrow_alloc_calls=63 bytes_requested=463696
+wide_alloc_calls=63 bytes_requested=725824
+compile_alloc_calls=1 bytes_requested=1376
+narrow_alloc_calls=63 bytes_requested=463696
+wide_alloc_calls=63 bytes_requested=725824
+compile_alloc_calls=1 bytes_requested=1376

@@ -138,3 +138,57 @@ implementation -> owner-approved public adoption. Passing the POC is
 stage 2 evidence only. Current production LMDB qualification continues
 unmodified; 25k/100k compact and mutation jobs passed; million-game jobs
 pending at review. Remaining qualification tracked independently.
+
+## Experimental implementation and results (2026-12-04)
+
+Drafts only: CBVault PR #14, PlyByte PR #5 (base P0 integration). Both
+native packages pin unpublished chessdb-core-poc Git source
+0a3a2dfdd2c34e6e38ed1ec321d0dec45. CBVault experimental code
+97ef83047bb7cc6bd5b93c3fc0ffe13b61115f9b; 5654396 is its docs-only naming
+fix. PlyByte experimental code 5a187789f00c2c148f0c611092b2db9f16cb3ebb;
+5b35090 updates consumer/independent locks. CBVault main remains
+09326bb. Neither draft merged. Shared matcher extraction preserves native
+CBVault traversal and early stop; optional active-lane alternative uses
+the same bitboard primitive as PlyByte. PlyByte retains native summary
+pruning and automatic planner and exposes a borrowed shared fragment
+entry on Pinned. Both shared kernels pass four local tests including
+4096 generated oracle cases and deliberate negative controls.
+No compulsory game conversion or query-vector cloning.
+
+Run 47333318625: five jobs passed (both evolving compatibility tracks,
+three-arm CBVault, native official LMDB PlyByte at one/four workers).
+All CBVault memberships/replay counters and PlyByte ordered membership,
+counted pages, full occurrence digests and replay counters agreed on
+verified 25k annotated input. PlyByte before/after same physical file,
+same plan, same official LMDB 1.0.3. Raw results in
+research/shared-api-poc/evidence/convergence-47333318625.
+CBVault active-lane four-worker original->candidate medians ms:
+initial 2.724->2.534, rare bishop 57.048->50.804, opening 18.015->16.302,
+strict 10.893->9.975, joker 26.994->25.194. Extracted original kernel
+single-worker joker 47.008->57.796; active candidate 44.208.
+PlyByte median ratios vary: four-worker strict-last-1 +9.2%,
+variation-length +8.7%, rare -2.2%, ending+position -8.3%; single-worker
+compound mirror +8.3%, metadata-result +7.9%, exclude-only -7.3%.
+No global zero-regression conclusion; investigate inlining/codegen and
+separate query compilation from replay before adoption. Benchmark
+absolute latencies vary by runner, compare only paired arms.
+
+Direct native visitor width probe (25k matches, retained native u32
+scan slots): one worker narrow/wide medians 5.198/5.213 ms, four
+2.590/2.609 ms. Both widths same allocation counts 63/68 per respective
+worker count; output capacity 131072 vs 262144 bytes, allocation request
+sum 463696 vs 725824 bytes at one worker. Compile median .922 us
+(one worker) / 1.523 us (four); one allocation 1376 bytes. Request
+sum is not live peak; process RSS evidence retained. Favor u64 public
+candidate, not yet final; 1M/large output, counted pages, cancellation,
+peak/RSS and complete native API migration remain gates.
+
+CBVault first draft CI all three OS check/test jobs passed; standalone
+branding check failed on new proposal wording, fixed in 5654396. The
+Tantivy independent lockfile needed the shared dependency pin, corrected
+in 5b35090; reruns 47333751109 and 47333678816 pending at checkpoint.
+No public contributor discussion posted. Native API migration inventory,
+readiness and release order above remain provisional. Full metadata
+nominal type, CBVault native occurrence visitor, borrowed common
+header/game traits, optional write traits and large-scale qualification
+not implemented completely. Coordinate next work via the draft PRs.

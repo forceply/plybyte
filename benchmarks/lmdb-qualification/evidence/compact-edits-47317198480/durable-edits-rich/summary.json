@@ -1,0 +1,104 @@
+{
+  "unified": {
+    "annotation": {
+      "median_ns": 378493.0,
+      "p95_ns": 549204
+    },
+    "delete": {
+      "median_ns": 853852.5,
+      "p95_ns": 1496307
+    },
+    "header": {
+      "median_ns": 525805.0,
+      "p95_ns": 838649
+    },
+    "insert": {
+      "median_ns": 951428.0,
+      "p95_ns": 13749282
+    },
+    "mainline": {
+      "median_ns": 721268.5,
+      "p95_ns": 1081456
+    },
+    "rating": {
+      "median_ns": 897741.0,
+      "p95_ns": 2463719
+    },
+    "restore": {
+      "median_ns": 1764312.5,
+      "p95_ns": 3391266
+    },
+    "variation": {
+      "median_ns": 704527.0,
+      "p95_ns": 1378476
+    }
+  },
+  "sqlite-native": {
+    "annotation": {
+      "median_ns": 286920.0,
+      "p95_ns": 434699
+    },
+    "delete": {
+      "median_ns": 217489.5,
+      "p95_ns": 494801
+    },
+    "header": {
+      "median_ns": 261011.5,
+      "p95_ns": 553172
+    },
+    "insert": {
+      "median_ns": 232834.0,
+      "p95_ns": 1198918
+    },
+    "mainline": {
+      "median_ns": 375211.5,
+      "p95_ns": 615550
+    },
+    "rating": {
+      "median_ns": 352789.0,
+      "p95_ns": 521211
+    },
+    "restore": {
+      "median_ns": 356777.0,
+      "p95_ns": 635376
+    },
+    "variation": {
+      "median_ns": 226667.0,
+      "p95_ns": 507035
+    }
+  },
+  "lmdb+idx": {
+    "annotation": {
+      "median_ns": 367171.5,
+      "p95_ns": 496625
+    },
+    "delete": {
+      "median_ns": 604388.5,
+      "p95_ns": 814705
+    },
+    "header": {
+      "median_ns": 446150.0,
+      "p95_ns": 551940
+    },
+    "insert": {
+      "median_ns": 614552.5,
+      "p95_ns": 22214166
+    },
+    "mainline": {
+      "median_ns": 533535.5,
+      "p95_ns": 655254
+    },
+    "rating": {
+      "median_ns": 427871.5,
+      "p95_ns": 20987966
+    },
+    "restore": {
+      "median_ns": 614843.0,
+      "p95_ns": 735245
+    },
+    "variation": {
+      "median_ns": 381108.0,
+      "p95_ns": 577838
+    }
+  }
+}

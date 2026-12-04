@@ -12,3 +12,9 @@
 - [ ] Converge full common query object, native borrowed read interfaces, optional readable/writable/transactional traits and conformance.
 - [ ] Complete optional-index fallback and developer-preview gates from existing qualification.
 - [ ] Obtain explicit owner approval before publication, stable physical format or BlindBase adoption.
+
+- [x] Create dedicated experimental source branches and draft PRs CBVault #14 / PlyByte #5; keep production independent.
+- [x] Extract existing CBVault matcher/tracker and P3 active-lane primitive; local independent oracle and deliberate controls pass both kernels.
+- [x] Complete first native A/B matrix at 25k, actual shared matcher and official LMDB same-file verification, ID-width probe (47333318625).
+- [ ] Investigate measured residual regressions; repeat broader scale, allocation/peak and generated-code comparisons.
+- [ ] Converge metadata/record/occurrence/pagination and capability contracts experimentally; complete realistic downstream workflow tests.
