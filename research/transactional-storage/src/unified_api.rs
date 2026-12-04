@@ -1164,6 +1164,7 @@ impl Pinned<'_> {
             None
         };
         let mut d = FragmentDiagnostics::default();
+        let has_facts = self.tables.facts.stat(self.tx).map_err(io)?.entries != 0;
         for row in self.tables.header.range(self.tx, &bounds).map_err(io)? {
             c.check()?;
             let (k, h) = row.map_err(io)?;
@@ -1193,39 +1194,61 @@ impl Pinned<'_> {
                 }
             }
             let t = profile.then(Instant::now);
-            let header = decode_header(h).map_err(bad)?;
-            if header.id != id {
-                return Err(bad("header ID"));
-            }
-            d.headers += 1;
-            if self
-                .tables
-                .attributes(self.tx, id)?
-                .is_some_and(|a| a.kind != RecordKind::Game)
+            if has_facts
+                && self
+                    .tables
+                    .attributes(self.tx, id)?
+                    .is_some_and(|a| a.kind != RecordKind::Game)
             {
                 continue;
             }
-            if let Some(t) = t {
-                d.header_ns += t.elapsed().as_nanos() as u64;
-            }
-            let t = profile.then(Instant::now);
-            let g = if scope == Scope::Mainline {
-                self.tables.mainline(self.tx, header)?
-            } else {
-                self.game(id, c)?
-            };
-            d.bodies += 1;
-            if let Some(t) = t {
-                d.body_ns += t.elapsed().as_nanos() as u64;
-            }
-            let t = profile.then(Instant::now);
             let mut hits = vec![];
-            q.visit_hits(&g, scope, occurrences, c, &mut d.work, |h| {
-                hits.push(h);
-                Ok(())
-            })?;
-            if let Some(t) = t {
-                d.replay_ns += t.elapsed().as_nanos() as u64;
+            if scope == Scope::Mainline {
+                let (header_id, plies) = crate::header_identity(h).map_err(bad)?;
+                if header_id != id {
+                    return Err(bad("header ID"));
+                }
+                d.header_projections += 1;
+                if let Some(t) = t {
+                    d.header_ns += t.elapsed().as_nanos() as u64;
+                }
+                let t = profile.then(Instant::now);
+                let (start, words) = self.tables.borrowed_moves(self.tx, id, plies)?;
+                d.bodies += 1;
+                if let Some(t) = t {
+                    d.body_ns += t.elapsed().as_nanos() as u64;
+                }
+                let t = profile.then(Instant::now);
+                q.visit_mainline_bytes((id, &start, words), occurrences, c, &mut d.work, |h| {
+                    hits.push(h);
+                    Ok(())
+                })?;
+                if let Some(t) = t {
+                    d.replay_ns += t.elapsed().as_nanos() as u64;
+                }
+            } else {
+                let header = decode_header(h).map_err(bad)?;
+                if header.id != id {
+                    return Err(bad("header ID"));
+                }
+                d.headers += 1;
+                if let Some(t) = t {
+                    d.header_ns += t.elapsed().as_nanos() as u64;
+                }
+                let t = profile.then(Instant::now);
+                let g = self.game(id, c)?;
+                d.bodies += 1;
+                if let Some(t) = t {
+                    d.body_ns += t.elapsed().as_nanos() as u64;
+                }
+                let t = profile.then(Instant::now);
+                q.visit_hits(&g, scope, occurrences, c, &mut d.work, |h| {
+                    hits.push(h);
+                    Ok(())
+                })?;
+                if let Some(t) = t {
+                    d.replay_ns += t.elapsed().as_nanos() as u64;
+                }
             }
             if !hits.is_empty() {
                 let t = profile.then(Instant::now);

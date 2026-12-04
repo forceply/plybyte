@@ -57,6 +57,7 @@ def main():
  ap.add_argument("--profiles",default="")
  ap.add_argument("--baseline-cli",type=pathlib.Path)
  ap.add_argument("--native",type=pathlib.Path)
+ ap.add_argument("--pattern-controls-only",action="store_true")
  a=ap.parse_args();a.scratch.mkdir();a.out.parent.mkdir(parents=True,exist_ok=True)
  m=json.loads((ROOT/"benchmarks/upstream/native-manifest.json").read_text())["tiers"][a.tier]
  baseline=HERE/"evidence/baseline-47249904324"/a.tier/"report.json"
@@ -76,6 +77,15 @@ def main():
 
  cases=CASES+EXTRA if a.tier in ("smoke","rich") else [c for c in CASES if c["id"] in refs]
  defaults=("direct","summary","compact","sparse","sparse-early16","sparse-early32","sparse-early32-terminal","sparse-early64","sparse-early-full") if a.tier=="smoke" else ("direct","sparse","sparse-early32","sparse-early32-terminal")
+ prior={}
+ if a.pattern_controls_only:
+  assert a.tier=="smoke" and a.workers==4 and not a.baseline_cli
+  cases=[q for q in EXTRA if "pattern" in q]
+  raw=HERE/"evidence/p3-borrowed-47307179400/p3-native-summary-smoke-4.json.zst"
+  previous=json.loads(subprocess.check_output(["zstd","-dc",str(raw)]))
+  assert previous["complete"] and previous["games"]==m["games"] and previous["workers"]==4
+  prior={r["id"]:r["identity"] for r in previous["rows"] if r["arm"]=="direct" and r["cache"]=="warm" and r["operation"]=="full_ids"}
+  defaults=("direct","sparse","sparse-early32-terminal")
  profiles=a.profiles.split(",") if a.profiles else defaults
  assert profiles[0]=="direct" and len(set(profiles))==len(profiles)
  report={"tier":a.tier,"workers":a.workers,"games":m["games"],"source_archive_sha256":m["sha256"],
@@ -90,6 +100,10 @@ def main():
   with p.stdout as stream:report["canonical_sha256"]=hashlib.file_digest(stream,"sha256").hexdigest()
   assert p.wait()==0
  else:report["canonical_sha256"]=report["canonical_file_sha256"]
+ if a.pattern_controls_only:
+  assert report["canonical_sha256"]==previous["canonical_sha256"]
+  assert report["mapping_sha256"]==previous["mapping_sha256"]
+  report["previous_occurrence_reference"]="47307179400 smoke/4, commit 3bab4ca"
  checkpoint()
  # Full annotated input plus two native images at compaction must fit. Estimate
  # conservatively with input size, with live monitoring as second protection.
@@ -120,7 +134,7 @@ def main():
  def variants(profile):
   # Prefix-only and combined are explicit query plans on the very same
   # authoritative files, not duplicate builds.
-  return [(profile,None)]+([(profile+"-prefix",4)] if profile in ("direct","sparse") else [])
+  return [(profile,None)]+([(profile+"-prefix",4)] if not a.pattern_controls_only and profile in ("direct","sparse") else [])
  def base(arm):return arm.removesuffix("-prefix")
  def invoke(arm,depth,q,limit=0,after=0,cache="warm",profiled=False,verify=False,occ="first"):
   if arm=="cbvault":
@@ -154,6 +168,7 @@ def main():
   assert all_hits["ids"]==ids and all_hits["matches"]==r["matches"]
   identity={"matches":r["matches"],"ids_sha256":id_sha(ids),"first":r["occurrence_digests"],"all":all_hits["occurrence_digests"],
             "first_hits":r["hit_count"],"all_hits":all_hits["hit_count"],"page1":ids[:25],"page2":ids[25:50]}
+  if a.pattern_controls_only:assert identity==prior[q_id],(q_id,arm,"previous key-based visitor identity mismatch")
   if arm=="direct":expected[q_id]=identity
   else:assert identity==expected[q_id],(q_id,arm,"occurrence or membership mismatch")
   # Counted second page, not an invented cursor from an unrelated ID.

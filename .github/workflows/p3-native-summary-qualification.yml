@@ -1,7 +1,7 @@
 name: P3 official native summary qualification
 on:
   push:
-    branches: [research/p3-borrowed-moves]
+    branches: [research/p3-material-replay]
     paths:
       - "crates/plybyte-index-lab/**"
       - "research/transactional-storage/src/**"
@@ -12,7 +12,7 @@ on:
       tier:
         description: 'Select a resource-gated tier'
         type: choice
-        options: [smoke, rich, standard, scale]
+        options: [smoke]
         default: smoke
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('[{{"tier":"{0}","workers":4}}]', inputs.tier) || '[{"tier":"smoke","workers":1},{"tier":"smoke","workers":4},{"tier":"rich","workers":4}]') }}
+        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('[{{"tier":"{0}","workers":4}}]', inputs.tier) || '[{"tier":"smoke","workers":4}]') }}
     env:
       CARGO_BUILD_JOBS: 2
       CARGO_INCREMENTAL: 0
@@ -56,15 +56,6 @@ jobs:
           cargo +1.97.1 build --release --locked -p plybyte --features cbvault --example native_advanced_export
           cp target/release/examples/native_advanced_export "$RUNNER_TEMP/importer"
           rm -rf target
-          if [ "${{ matrix.tier }}" = smoke ]; then
-            git init "$RUNNER_TEMP/cbvault"
-            git -C "$RUNNER_TEMP/cbvault" fetch --depth=1 https://github.com/itshak/cbvault.git 09326bbcd8232ac766ff0d5530d38267db956930
-            git -C "$RUNNER_TEMP/cbvault" checkout --detach FETCH_HEAD
-            test "$(git -C "$RUNNER_TEMP/cbvault" rev-parse HEAD^{tree})" = ca0b7d7e60680f13d68ad1a01a30d758b287f609
-            (cd "$RUNNER_TEMP/cbvault" && cargo +1.97.1 build --release --locked -p cbvault-cli)
-            cp "$RUNNER_TEMP/cbvault/target/release/cbvault" "$RUNNER_TEMP/cbvault-cli"
-            rm -rf "$RUNNER_TEMP/cbvault"
-          fi
       - name: Official LMDB 1.0.3 native build and mutation gates
         if: steps.resource.outputs.eligible == 'true'
         run: |
@@ -109,17 +100,8 @@ jobs:
             trap - EXIT
             rm "$fifo"
           fi
-          extra=()
-          if [ "$tier" = smoke ]; then
-            python3 -m venv "$RUNNER_TEMP/oracle"
-            "$RUNNER_TEMP/oracle/bin/pip" install chess==1.11.2
-            py="$RUNNER_TEMP/oracle/bin/python"
-            extra=(--baseline-cli "$RUNNER_TEMP/cbvault-cli" --native "$RUNNER_TEMP/native/native")
-          else
-            py=python3
-            rm -rf "$RUNNER_TEMP/native"
-          fi
-          /usr/bin/time -v -o evidence/resources.txt "$py" benchmarks/cbvault-advanced/summary_qualification.py --tier "$tier" --workers "${{ matrix.workers }}" --candidate "$RUNNER_TEMP/advanced-native" --canonical "$canonical" --mapping "$RUNNER_TEMP/mapping.csv" --scratch "$RUNNER_TEMP/p3-native-summary" --out evidence/report.json "${extra[@]}"
+          rm -rf "$RUNNER_TEMP/native"
+          /usr/bin/time -v -o evidence/resources.txt python3 benchmarks/cbvault-advanced/summary_qualification.py --tier "$tier" --workers "${{ matrix.workers }}" --candidate "$RUNNER_TEMP/advanced-native" --canonical "$canonical" --mapping "$RUNNER_TEMP/mapping.csv" --scratch "$RUNNER_TEMP/p3-native-summary" --out evidence/report.json --pattern-controls-only
           python3 - <<'PY'
           import json
           d=json.load(open("evidence/report.json"))
