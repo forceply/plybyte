@@ -32,7 +32,67 @@ type Table = Kv<Bytes, Bytes>;
 const MAP_BYTES: usize = 64 * 1024 * 1024;
 const MAX_BATCH: usize = 2048;
 const MAX_PAYLOAD: usize = 16 * 1024 * 1024;
-const SCHEMA: &[u8] = b"P0LAB05\x00checksum-off-4k-fp48-fragment1-compact1";
+pub(crate) fn create_native_file(path: &Path, map_bytes: usize) -> Result<()> {
+    // The native C page-size API is necessary on hosts with 16 KiB OS
+    // pages. Never let a host default produce an incompatible database.
+    if {
+        let v = heed::lmdb_version();
+        (v.major, v.minor, v.patch)
+    } != (1, 0, 3)
+    {
+        return Err(Error::Unsupported("official LMDB 1.0.3 required"));
+    }
+    let p = std::ffi::CString::new(
+        path.to_str()
+            .ok_or_else(|| Error::Invalid("UTF-8 database path required".into()))?,
+    )
+    .map_err(|_| Error::Invalid("NUL in database path".into()))?;
+    if map_bytes < 1024 * 1024 || map_bytes % 4096 != 0 {
+        return Err(Error::Invalid(
+            "map size must be a 4 KiB multiple, at least 1 MiB".into(),
+        ));
+    }
+    // Reserve the name before native initialization; never overwrite an
+    // existing database. On failure leave an explicit incomplete file
+    // rather than deleting a pathname another process could have replaced.
+    std::fs::OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(path)
+        .map_err(io)?;
+    use raw_lmdb_official as raw;
+    fn status(rc: i32) -> plybyte_core::Result<()> {
+        if rc == 0 {
+            Ok(())
+        } else {
+            Err(Error::Io(format!("LMDB bootstrap error {rc}")))
+        }
+    }
+    // SAFETY: env is owned exclusively here and is closed before heed
+    // opens the path. All raw argument types come from the pinned header.
+    unsafe {
+        let mut env = std::ptr::null_mut();
+        status(raw::mdb_env_create(&mut env))?;
+        let result = (|| {
+            status(raw::mdb_env_set_pagesize(env, 4096))?;
+            status(raw::mdb_env_set_mapsize(env, map_bytes))?;
+            status(raw::mdb_env_set_maxdbs(env, 10))?;
+            status(raw::mdb_env_set_maxreaders(env, 32))?;
+            status(raw::mdb_env_open(
+                env,
+                p.as_ptr(),
+                raw::MDB_NOSUBDIR,
+                0o600 as raw::mdb_mode_t,
+            ))?;
+            status(raw::mdb_env_sync(env, 1))
+        })();
+        raw::mdb_env_close(env);
+        result?;
+    }
+    Ok(())
+}
+const LEGACY_SCHEMA: &[u8] = b"P0LAB05\x00checksum-off-4k-fp48-fragment1-compact1";
+const SCHEMA: &[u8] = b"P0LAB06\x00checksum-off-4k-fp48-fragment1-compact1";
 #[path = "compact_record.rs"]
 mod compact_record;
 /// Optional acceleration coverage. Exact postings and their associated
@@ -226,7 +286,7 @@ fn meta_bytes(sid: SnapshotId, next: u64, digest: [u8; 32], index_digest: [u8; 3
     b
 }
 fn parse_meta(b: &[u8]) -> Result<(SnapshotId, u64, [u8; 32], [u8; 32])> {
-    if b.len() != SCHEMA.len() + 96 || !b.starts_with(SCHEMA) {
+    if b.len() != SCHEMA.len() + 96 || !(b.starts_with(SCHEMA) || b.starts_with(LEGACY_SCHEMA)) {
         return Err(bad("schema/integrity mode"));
     }
     let b = &b[SCHEMA.len()..];
@@ -316,8 +376,13 @@ impl Tables {
     }
     fn coverage(self, t: &RoTxn) -> Result<(IndexOptions, SummaryMode)> {
         // Older P0LAB05 files always have both exact and metadata tables.
+        let state = self
+            .meta
+            .get(t, b"state")
+            .map_err(io)?
+            .ok_or_else(|| bad("missing state"))?;
         let flags = match self.meta.get(t, b"index-coverage").map_err(io)? {
-            None => 3,
+            None if state.starts_with(LEGACY_SCHEMA) => 3,
             Some([v]) if *v <= 3 => *v,
             _ => return Err(bad("index coverage")),
         };
@@ -1847,11 +1912,7 @@ impl UnifiedLab {
             return Err(Error::ReadOnly);
         }
         if create.is_some() && !precreated {
-            std::fs::OpenOptions::new()
-                .create_new(true)
-                .write(true)
-                .open(path)
-                .map_err(io)?;
+            create_native_file(path, map_bytes)?;
         } else {
             let mut f = std::fs::File::open(path).map_err(io)?;
             f.seek(SeekFrom::Start(4094)).map_err(io)?;
@@ -1906,12 +1967,14 @@ impl UnifiedLab {
                 .meta
                 .put(&mut t, b"summary-mode", &[summaries_on_create as u8])
                 .map_err(io)?;
-            if let Some(coverage) = coverage_on_create {
-                tables
-                    .meta
-                    .put(&mut t, b"index-coverage", &[coverage.flags()])
-                    .map_err(io)?;
-            }
+            tables
+                .meta
+                .put(
+                    &mut t,
+                    b"index-coverage",
+                    &[coverage_on_create.map_or(3, |coverage| coverage.flags())],
+                )
+                .map_err(io)?;
             t.commit().map_err(io)?;
             tables
         } else {
@@ -1962,6 +2025,31 @@ impl UnifiedLab {
             read_only,
             summaries,
             coverage,
+            max_read_age,
+        )
+    }
+    /// Initialize a file exclusively created with the official native 4 KiB
+    /// page-size API. Only the public native bootstrap calls this entry.
+    pub fn initialize_configured(
+        path: &Path,
+        source: [u8; 16],
+        coverage: IndexOptions,
+        map_bytes: usize,
+        max_read_age: Duration,
+    ) -> Result<Self> {
+        let summary = if coverage.advanced_search {
+            SummaryMode::SparseEarlyTerminal
+        } else {
+            SummaryMode::Off
+        };
+        Self::open_configured_inner(
+            path,
+            Some(source),
+            true,
+            map_bytes,
+            false,
+            summary,
+            Some(coverage),
             max_read_age,
         )
     }
@@ -2244,6 +2332,10 @@ impl UnifiedLab {
             }
             stats.changed_games += 1;
         }
+        self.tables
+            .meta
+            .put(&mut t, b"index-coverage", &[coverage.flags()])
+            .map_err(io)?;
         sid.generation = sid
             .generation
             .checked_add(1)
@@ -2428,6 +2520,7 @@ impl UnifiedLab {
         let _exclusive = self.gate.resize().map_err(|e| io(format!("{e:?}")))?;
         let mut t = self.env.write_txn().map_err(io)?;
         let (mut sid, next, digest, mut index_digest) = self.tables.state(&t)?;
+        let (coverage, _) = self.tables.coverage(&t)?;
         if sid != expected {
             return Err(Error::Conflict);
         }
@@ -2543,6 +2636,10 @@ impl UnifiedLab {
                 return Err(bad("dictionary rebuild identity"));
             }
         }
+        self.tables
+            .meta
+            .put(&mut t, b"index-coverage", &[coverage.flags()])
+            .map_err(io)?;
         sid.generation = sid
             .generation
             .checked_add(1)

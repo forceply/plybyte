@@ -65,11 +65,12 @@ impl NativeDatabase {
     ) -> plybyte_core::Result<Self> {
         let mut source = [0; 16];
         getrandom::fill(&mut source).map_err(io)?;
+        crate::unified_api::create_native_file(path, options.map_bytes)?;
         Ok(Self {
-            inner: UnifiedLab::open_configured(
+            inner: UnifiedLab::initialize_configured(
                 path,
-                Some((source, indexes)),
-                false,
+                source,
+                indexes,
                 options.map_bytes,
                 options.max_read_age,
             )?,

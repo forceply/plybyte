@@ -5,7 +5,7 @@ on:
     paths:
       - ".github/workflows/lmdb-mutable.yml"
       - "crates/plybyte-index-lab/src/disk/mutable.rs"
-      - "research/transactional-storage/src/unified_api.rs"
+      - "crates/plybyte-native/src/unified_api.rs"
       - "research/transactional-storage/src/bin/mutable_bench.rs"
   workflow_dispatch:
 permissions:

@@ -20,7 +20,7 @@ sha2 = "=0.10.9"
 
 [features]
 default = ["native"]
-# Reserved integration boundaries, not implemented capabilities.
+# Compatibility feature aliases select the native engine.
 native = ["dep:plybyte-native"]
 transactional = ["native"]
 immutable = ["native"]

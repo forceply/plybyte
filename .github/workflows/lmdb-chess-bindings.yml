@@ -2,7 +2,7 @@ name: LMDB complete chess language binding qualification
 on:
   push:
     branches: [integration/p0-lmdb-qualification]
-    paths: [".github/workflows/lmdb-chess-bindings.yml", "research/lmdb-chess-binding-lab/**", "benchmarks/lmdb-qualification/chess_package_probe.py", "research/transactional-storage/src/unified_api.rs", "research/transactional-storage/src/bin/lmdb_fixture.rs", "benchmarks/lmdb-qualification/chess_cross_probe.py"]
+    paths: [".github/workflows/lmdb-chess-bindings.yml", "research/lmdb-chess-binding-lab/**", "benchmarks/lmdb-qualification/chess_package_probe.py", "crates/plybyte-native/src/unified_api.rs", "research/transactional-storage/src/bin/lmdb_fixture.rs", "benchmarks/lmdb-qualification/chess_cross_probe.py"]
 permissions:
   contents: read
 jobs:

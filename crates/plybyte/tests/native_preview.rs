@@ -116,6 +116,7 @@ fn observations(
 }
 #[test]
 fn preview_workflow_all_index_combinations() {
+    assert_eq!(NativeDatabase::runtime_version(), (1, 0, 3));
     let root = scratch();
     let path = root.0.join("db");
     let c = Cancel::default();

@@ -1,0 +1,9 @@
+   Compiling plybyte v0.1.0 (<checkout>/crates/plybyte)
+    Finished `test` profile [unoptimized] target(s) in 2.94s
+     Running tests/native_preview.rs (.p0-preview-official/debug/deps/native_preview-a2cff0540e91013c)
+
+running 2 tests
+test partial_import_reports_durable_prefix ... ok
+test preview_workflow_all_index_combinations ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s

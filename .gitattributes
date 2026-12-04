@@ -1,2 +1,3 @@
 benchmarks/lmdb-qualification/upstream/** -text
 benchmarks/lmdb-qualification/evidence/** -text
+vendor/lmdb-master3-sys/lmdb/** -text
