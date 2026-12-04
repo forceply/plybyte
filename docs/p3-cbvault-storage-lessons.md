@@ -24,3 +24,45 @@ At 25k, sparse base 3,616,944 payload bytes; early32 adds 349,459 bytes (13.98/g
 ## Gates and remaining work
 
 Local bundled-LMDB tests: 6/6 advanced-prefix/borrowed/lazy/terminal tests, 5/5 native unified tests (10 summary-enabled codecs in mutation/rollback/old-reader/compaction matrix), 594 native CLI full+counted-page checks, 9 database profiles and 11 query variants, 27 cases, first/all identities and two durable edit cycles per profile. Strict isolated index-library Clippy passed. Prior hosted correctness failure on inherited cbvault_bridge.rs needless closure borrows fixed; also addressed newer local modulo lint. Local tests do not establish official-engine speed. New smoke/rich workflow runs on separate branch; same canonical corpus, workers and P0 registered workload plus controls, terminal profile and physical table breakdown. Preserve prior evidence and compare new results against same-runner CBVault; do not compare independently hosted absolute timings as a causal speedup. Production remains provisional sparse + query-selective early32; terminal and borrowed replay require hosted correctness/performance acceptance. Full variations still materialize bodies, and an eventual compact independent variation stream requires separate semantic and mutation qualification.
+
+## Completed four-worker official qualification (47307179400, commit 3bab4ca)
+
+The smoke/4 job completed with complete=true and 1,862 measurement/profile records, all ordered membership, count, counted-page and first/all occurrence digest gates passed. Official LMDB 1.0.3, 25,000 verified native games, 20 registered cases and seven PlyByte controls. Raw report archived losslessly under benchmarks/cbvault-advanced/evidence/p3-borrowed-47307179400, with expanded SHA256, compact summary and environment/provenance. The smoke/1, rich and older million/scale jobs were not yet complete at this checkpoint.
+
+### Production decision evidence
+
+Sparse+early32+terminal uses 3,991,403 logical summary bytes (159.656 B/game), 4,829,184 live summary table bytes and 107,859,968 whole compacted database bytes. Sparse+early32 without terminal uses 107,827,200 whole bytes. The terminal byte costs only 32,768 additional physical bytes. A full 217-byte summary uses 109,465,600 whole bytes; the terminal-enabled profile saves 1,605,632 bytes while adding temporal and ending information.
+
+| Native table (terminal profile) | Live pages in bytes |
+|---|---:|
+| Exact position index | 76,468,224 |
+| Secondary metadata index | 12,652,544 |
+| Annotations | 5,054,464 |
+| Fragment summary | 4,829,184 |
+| Headers | 4,472,832 |
+| Moves | 4,366,336 |
+| Meta | 4,096 |
+| Record facts | 0 |
+
+Live B-tree pages exclude shared environment/freelist/meta overhead. Exact postings account for 70.9% of the full image. Headers and annotations jointly 8.8%; P0 owns storage consolidation. Do not infer that a header redesign alone can halve the database.
+
+Warm median full IDs, milliseconds (same runner, 4 workers):
+| Case | CBVault | Direct | Sparse | Early32-terminal |
+|---|---:|---:|---:|---:|
+| initial | 2.066 | 5.105 | 7.147 | 11.966 |
+| rare | 43.248 | 49.208 | 5.252 | 5.656 |
+| mirror-horizontal | 46.423 | 47.017 | 5.674 | 5.736 |
+| mirror-both-or-exclude-length | 56.831 | 52.638 | 5.637 | 6.208 |
+| variation | 35.416 | 88.307 | 28.740 | 30.031 |
+| ending-plus-position | 41.029 | 60.586 | 63.541 | 5.419 |
+| metadata-selective | 1.547 | 1.101 | 1.939 | 1.480 |
+| bounded-fen | 12.671 | 19.239 | 15.843 | 16.398 |
+| early-joker-or (extension) | n/a | 76.126 | 43.082 | 9.451 |
+| material-queenless (extension) | n/a | 225.534 | 99.895 | 103.111 |
+| pawn-structure-e4 (extension) | n/a | 137.529 | 93.026 | 92.803 |
+
+Terminal ending p95 nearest rank 6.297 ms vs CBVault 41.607 ms. This is a strong production candidate. Durable 30-cycle mainline edit median 279.62 us terminal vs 279.77 us early32 without terminal; p95 624.93 vs 531.76 us. Insert median 358.49 vs 363.30 us, annotation 120.33 vs 117.01 us (zero summary writes/builds). Construction 10.406 vs 10.194 s. These samples establish small absolute observed costs, not statistical equivalence.
+
+Recommend one sparse/early32/terminal profile, with conservative query gating and a direct path for broad or highly selective metadata queries. Keep the full/compact/sparse-only/raw early variants as controls. Native per-record prefix proof is slower than borrowed direct streaming on all broad smoke cases; do NOT enable it by default. The earlier amortized shared-prefix catalog is a distinct approach and would require separate integration cost evidence. Early32 is almost the same storage as early64 on ordinary games, but rich coverage is lower; retain bounded fallback rather than impose a second permanent index. Raw early is slightly faster for some early queries (e.g. early-joker-or 6.556 vs 9.451 ms) but costs far more space. Preserve exact postings and no independent index engine.
+
+Do not claim universal outperformance: broad initial, exclusion-only, OR-only, narrow temporal and metadata-result cases still lose to CBVault. P0 should use measured plan selection rather than pay summary/prefix overhead on every search. Further performance work should be limited to existing material/pawn and variation replay overhead; no reopening format/engine selection.
