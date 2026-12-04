@@ -4,7 +4,9 @@
 - [x] Implement small extracted-type POC in disposable native source copies; direct re-exports and static trait dispatch.
 - [x] Compile and run borrowed cross-library query consumer; verify variation occurrence equivalence.
 - [x] Run local synthetic native before/after benchmark with exact ordered membership and replay counters.
-- [ ] Complete hosted registered annotated 25k benchmark and native/borrowed matcher regression tests; investigate remaining timing variance.
+- [x] Complete hosted annotated 25k shared-type benchmark and selected native/borrowed matcher tests (47320796094); preserve tail/variance findings.
+- [ ] Qualify shared matcher candidates, u64 direct result emission, allocations, compilation, full native before/after CBVault and PlyByte workloads.
+- [ ] Maintain coordinated draft branches and compatibility matrix; record conflicts, sync cost and migration inventory; no premature adoption.
 - [ ] Review with P3 and CBVault maintainers; settle metadata, errors, generic ID and type compatibility.
 - [ ] Adopt neutral types and re-export in both actual native libraries after review; preserve public compatibility.
 - [ ] Converge full common query object, native borrowed read interfaces, optional readable/writable/transactional traits and conformance.

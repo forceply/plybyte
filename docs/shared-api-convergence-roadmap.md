@@ -1,0 +1,140 @@
+# Coordinated native API evolution (experimental, 2026-12-04)
+
+Owner-approved direction, not public adoption. PlyByte production work remains
+on integration/p0-lmdb-qualification; CBVault main remains independent.
+Approximate maturity target PlyByte 0.3.x; no automatic version/date merge.
+Shared crate name provisional; no crates.io publication.
+
+## Baselines and current evidence
+
+CBVault production main = released 0.4.0, 09326bbcd8232ac766ff0d5530d38267db956930.
+PlyByte production development at 6b225e0 (main 7c3d910 is not the mature P0
+integration). Hosted type-extraction gate 47320796094 passed: 25k annotated,
+five queries, 1/4 workers, 21 samples/arm; identical memberships and replay
+counters; CBVault position tests 20, P3 matcher tests 9, borrowed consumer.
+Four-worker median original -> extracted -> static ms: initial
+1.704/1.712/1.722; bishop 42.445/39.660/39.761; opening
+12.505/11.540/11.727; strict 7.365/6.980/6.976; joker
+19.326/18.132/18.128. Earlier synthetic regressions not reproduced on
+these queries, but initial-position tail increase and broader shared
+matcher/identifier/allocation gates remain. Raw evidence preserved.
+
+## API inventory and direction
+
+| Domain | CBVault 0.4 | PlyByte existing | Proposed direction / unresolved |
+|---|---|---|---|
+| Game identity | native u32 source slots | GameId(u64), source + generation | prefer one public u64 newtype if measured cost acceptable; checked narrowing on CBVault I/O; no identity equivalence across sources |
+| Entity identity | native signed offset/entity ids | EntityId(u64), optional name/id | one logical source-local identity if lossless; native sentinel/offset private, explicit absent and source provenance |
+| Headers | GameHeaderRef, HeaderRef, typed metadata | owned Header, RecordFacts | borrow native views and share scalar field/metadata semantics, explicit owned interchange |
+| Games | GameBuf/GameRef, decode sinks | Start/Line/Node/Annotation, native split moves/text | borrowed/streaming native access; no compulsory full Game materialization; preserve unsupported native annotations |
+| Metadata | GameDataQuery, Range, extra Filter, Unicode names, dates/ECO/elo/ending | Filter, Criteria, typed facts | CBVault vocabulary strongest starting point; share typed fields, date precision, normalized matching, absent facts, separate native-only extras |
+| Exact position | bridge::PositionQuery/native replay | Query + exact postings | same canonical state, scope and occurrence modes; no change to fast path |
+| Fragments | PositionQuery, Tracker | FragmentQuery + compiled active masks | actual extracted nominal query; shared validation and reusable primitive candidates; keep native compile/prune |
+| Results | Found Vec<u32>, QueryPagePlan counted IDs | Page with headers/hits and optional total | common membership, optional count/page/occurrence output; avoid fetching headers merely to return IDs |
+| Occurrences | native membership, limited native feed | Hit {game, variation path, ply, next} | one source-local path convention; CBVault native occurrence visitor to implement/test, not fake from membership |
+| Opening stats | native CTG stats and game scanning | cached aggregate + replay | common game-derived next-move counts/rating/result; CTG-specific extension stays |
+| Sort/page | native bounded offset pages, ordered IDs | generation cursor, sort + ID tie | common page request/results with native cursor/consistency guarantees; stale or different-query cursor rejected |
+| Cancellation | borrowed Fn + Sync, incomplete Found | Cancel + ResourcePolicy | lightweight borrowed poll/token, explicit complete/partial/error, worker/deadline limits |
+| Import/export | native PGN and conversion sinks | transactional import/export, canonical interchange | common stream semantics where equivalent, preserve native formats/extensions |
+| Errors | native format/query error | typed Error | shared classification, backend details remain; no boxing solely for trait |
+| Capabilities | read mode, read-only sources | readable/writable/sealable/index profiles | distinguish semantic support, acceleration, isolation, atomicity, durability and write availability |
+| Interfaces | native Database + SearchContext | boxed Backend/Database/Snapshot traits, native Pinned | inherent native methods first; small static operation traits, scoped borrowed readers, independent writable/transactional extensions |
+
+No commitment to generic ID forever; quantify native u32 result payload vs
+direct u64 emission, not a post-hoc conversion. At 1M IDs 4 vs 8 MB raw,
+at 10M 40 vs 80 MB; actual capacity, peak during aggregation, streaming pages
+and timings need measurements. Source identity never inferred from ordinal.
+Avoid altering CBVault ID width internally unless proven beneficial.
+Metadata field names/date semantics and native extra Filter need actual
+conformance, not blindly aliasing two nonidentical structs.
+
+## Shared implementation boundaries
+
+GigaChess owns Board96, moves, legal replay, bitboards, check/mate computation.
+Shared foundation owns query definitions, validation, mirror transforms,
+pure bitboard fragment matching and persistence/window transition semantics
+when measured; terminal classification policy, metadata normalization,
+material/pawn predicates candidates. CBVault owns mapped/positioned bytes,
+native decode/MoveSink, scan plan, CTG, source-slot eligibility and early
+stop. PlyByte owns LMDB, exact posting/aggregate and summary codecs,
+candidate filters, borrowed moves2, mutation and publication. Generic
+static borrowed primitives may operate on Board without materializing
+record or converting native move encoding. Never move native index logic
+into shared foundation. Preserve P3 active-lane matcher as benchmark
+control and native summary logic; test extracted CBVault pattern primitive
+as an alternative, not mandated production matcher. Compare both at full
+native search and isolated compile/evaluation stages.
+
+## Contributor review (observed 2026-12-04)
+
+No open PRs returned by GitHub. Last main merge #13 released 0.4.0; #12
+integrated #11 by tuliovianna-lab (position search, GameDataQuery.position,
+mirror/window/joker/persistence options and native sink). #9 (Game Data)
+closed after maintainer integration into 0.3; contributor's original
+functionality and authorship retained. #8 merged CTG reader, separate Book
+API and native parser, not a dependency of game-query convergence.
+Contributor suggested future annotations/material/manoeuvres/medals in
+#9; no open implementation PR or specific API stability demand observed.
+Historical remote experiment/integration branches predate 0.4.0; latest
+nonrelease branches are Nov 30 query-manifest/empty-set optimizations.
+Do not assume all stale refs are active work or delete them. The query
+fields, parser/CLI and native scan touched by #9/#11 are the main merge
+surface; CTG largely independent. Preserve source attribution and ADR-009.
+No new public contributor policy or public discussion post without owner
+approval. Draft PRs for review only.
+
+## Workstream and branch discipline
+
+A. Nonbreaking: independent native fixes/tests/benchmark or borrowed-data
+improvements from current CBVault main; separate PRs only if individually
+useful; no automatic merge. B. Shared foundation: single experimental
+PlyByte branch carries unpublished crate and native experiments; CBVault
+experimental branch depends on exact shared source revision. Separate
+incremental commits for matcher and common metadata; avoid giant
+unreviewable diff. C. Breaking convergence: later explicit experimental
+commits/draft PRs for ID/record/query changes, no production merge.
+Both experiments synchronize with current development by controlled
+merge (no force-push/rewrite of others), record production bases, shared
+revision, changed public contracts, conflicting paths, effort and CI.
+Pinned benchmark matrix for reproducibility; evolving compatibility
+matrix with current main + experimental branches; detect stale pin,
+run native tests and paired conformance separately. CI results not
+authorization. If sync effort grows disproportionate, reduce experiment
+surface or split independent refactors, not rush public adoption.
+
+## Readiness and migration
+
+All twelve owner criteria are release gates: practical PlyByte read/write/
+search/aggregation maturity; CBVault feature parity; real workflows;
+infrequent major redesign; common independent oracle; no material
+performance regressions; sustainable dependencies; user migration docs;
+contributor conflicts assessed; coordinated release plan; explicit owner
+approval (no automatic adoption based on version/date). Real application
+tests: open CBH/2CBH and native reference, filter/page, explore opening,
+inspect annotations/variations, edit only writable native collection,
+cancel long search during import. No production BlindBase migration.
+
+Before/after examples (experimental, not frozen): existing
+cbvault::query::search(&db,&GameDataQuery{position:Some(q),..Default::default()},4)
+continues. Both native APIs re-export identical PositionQuery and accept
+&PositionQuery directly in the future full query API. Generic application
+traits optional. Existing HeaderRef/GameBuf usage preserved; no owned
+conversion unless explicitly exporting. Potential u64 migration:
+u32 slot -> GameId(u64::from(slot)); checked narrowing for CBVault native
+operations; native result vectors emitted directly, never convert a
+materialized result list just to satisfy a trait. If public break accepted,
+one deliberate CBVault minor bump (ADR-008), patch reset, coordinated
+minimum shared dependency and GigaChess revision, full API diff,
+examples, changelog, explicit unsupported features, inexpensive
+temporary shims only where useful. No unnecessary removal or repeated
+breaking patch releases. Release order after approval: neutral crate,
+native backend releases, downstream adoption separately. No package
+publication before approval.
+
+## Stage labels
+
+Research -> experimental implementation -> reviewed production-ready
+implementation -> owner-approved public adoption. Passing the POC is
+stage 2 evidence only. Current production LMDB qualification continues
+unmodified; 25k/100k compact and mutation jobs passed; million-game jobs
+pending at review. Remaining qualification tracked independently.

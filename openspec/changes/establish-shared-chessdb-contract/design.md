@@ -195,3 +195,20 @@ Do not claim equivalence from counts alone.
    using generic operations where useful or a local application enum for
    runtime-selected backend. No forced shared application wrapper, no
    publication, permanent format freeze or BlindBase migration yet.
+
+## Coordinated pre-1.0 evolution (owner decision)
+
+Both libraries are maintained together; existing CBVault APIs are not
+immutable. Prefer a technically superior common API over unnecessary
+historical generics or translation layers. Evaluate unified u64 public
+GameId with compact native u32 slots; no source identity conflation.
+Separate independently useful nonbreaking changes, experimental shared
+types/primitives, and breaking convergence. Dedicated draft branches,
+regular controlled synchronization, reproducible revision-pinned
+benchmarks and an evolving compatibility matrix. No public adoption
+until practical PlyByte maturity (roughly 0.3.x, not automatic),
+complete independent conformance, no material regressions, migration
+guide and explicit owner approval. See docs/shared-api-convergence-roadmap.md
+for the API inventory, contributor evidence, readiness gates, branch
+maintenance and release strategy. No public contributor communications
+beyond requested draft review artifacts.
