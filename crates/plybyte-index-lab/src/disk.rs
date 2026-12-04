@@ -37,6 +37,43 @@ pub struct DiskBuildStats {
     pub streamed_hot_hits: u64,
     pub peak_hot_buffer_hits: usize,
     pub scratch: SpillStats,
+    /// Exact key counts by material phase and occurrence-frequency band.
+    pub frequency_positions: [[u64; 6]; 3],
+    pub frequency_occurrences: [[u64; 6]; 3],
+    pub record_key_bytes: [u64; 7],
+    pub record_value_bytes: [u64; 7],
+}
+impl DiskBuildStats {
+    fn observe_frequency(&mut self, key: &Key, occurrences: u64) {
+        // Conventional material phase weights: N/B=1, R=2, Q=4.
+        // This is a reproducible material proxy, not an opening classifier.
+        let weights = [0, 1, 1, 2, 4, 0];
+        let mut material = 0;
+        for byte in key.0[..32].iter() {
+            for code in [byte & 15, byte >> 4] {
+                if code > 0 {
+                    material += weights[(code as usize - 1) % 6];
+                }
+            }
+        }
+        let phase = if material >= 18 {
+            0
+        } else if material >= 7 {
+            1
+        } else {
+            2
+        };
+        let band = match occurrences {
+            1 => 0,
+            2..=4 => 1,
+            5..=16 => 2,
+            17..=127 => 3,
+            128..=1023 => 4,
+            _ => 5,
+        };
+        self.frequency_positions[phase][band] += 1;
+        self.frequency_occurrences[phase][band] += occurrences;
+    }
 }
 fn prefix(tag: u8, key: &[u8]) -> Vec<u8> {
     let mut v = vec![tag];
@@ -334,10 +371,14 @@ fn build_internal(
     let mut observations = 0u64;
     let mut bytes = 0u64;
     let mut stats = DiskBuildStats::default();
+    let mut key_bytes = [0u64; 7];
+    let mut value_bytes = [0u64; 7];
     {
         let mut write = |k: &[u8], v: &[u8]| -> Result<()> {
             cancel.check()?;
             put_record(k, v)?;
+            key_bytes[k[0] as usize] += k.len() as u64;
+            value_bytes[k[0] as usize] += v.len() as u64;
             seal.add(k, v)?;
             bytes = bytes
                 .checked_add((k.len() + v.len()) as u64)
@@ -405,6 +446,8 @@ fn build_internal(
     let mut write = |k: &[u8], v: &[u8]| -> Result<()> {
         cancel.check()?;
         put_record(k, v)?;
+        key_bytes[k[0] as usize] += k.len() as u64;
+        value_bytes[k[0] as usize] += v.len() as u64;
         seal.add(k, v)?;
         bytes = bytes
             .checked_add((k.len() + v.len()) as u64)
@@ -436,6 +479,7 @@ fn build_internal(
             cancel.check()?;
             hits.sort_by_key(|h| h.game);
             stats.positions += 1;
+            stats.observe_frequency(&key, hits.len() as u64);
             if hits.len() == 1 {
                 singletons.push((key.fingerprint(bits), hits.pop().unwrap()));
                 stats.singletons += 1;
@@ -510,7 +554,19 @@ fn build_internal(
     // The manifest binds the expected record count and digest; itself separately checksummed.
     seal.append_manifest(&mut manifest);
     put_record(MANIFEST, &manifest)?;
+    key_bytes[0] += MANIFEST.len() as u64;
+    value_bytes[0] += manifest.len() as u64;
+    stats.record_key_bytes = key_bytes;
+    stats.record_value_bytes = value_bytes;
     stats.kv_bytes = bytes + (MANIFEST.len() + manifest.len()) as u64;
+    debug_assert_eq!(
+        stats.frequency_positions.iter().flatten().sum::<u64>(),
+        stats.positions
+    );
+    debug_assert_eq!(
+        stats.record_key_bytes.iter().sum::<u64>() + stats.record_value_bytes.iter().sum::<u64>(),
+        stats.kv_bytes
+    );
     cancel.check()?;
     Ok(stats)
 }
@@ -777,7 +833,153 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
         cancel.check()?;
         Ok(rows)
     }
+    /// Numeric filters can aggregate directly from the encoded posting stream.
+    /// A conservative numeric superset is also useful for mixed filters; all
+    /// remaining text predicates still undergo exact header verification.
     pub fn aggregate(&self, source: &impl Source, q: &Query, cancel: &Cancel) -> Result<Stats> {
+        if q.filter == Filter::All || pattern::from_query(q).is_some() || self.metadata.is_none() {
+            return self.aggregate_baseline(source, q, cancel);
+        }
+        let meta = self.metadata.as_ref().unwrap();
+        let complete = meta.select(&q.filter, cancel)?;
+        let exact = complete.is_some();
+        let Some(selected) = (if exact {
+            complete
+        } else {
+            meta.candidate(&q.filter, cancel)?
+        }) else {
+            return self.aggregate_baseline(source, q, cancel);
+        };
+        let (key, pos) = self.key(source, q, cancel)?;
+        let e = self.entry(source, &key, cancel)?;
+        let mut stats = Stats::new();
+        if selected.is_empty() {
+            return Ok(stats);
+        }
+        if !exact {
+            // Never treat a candidate superset as a completed predicate.
+            self.visit(&key, &e, &pos, None, cancel, |id, hits| {
+                if selected.contains(id.0) {
+                    let h = source.header(id)?;
+                    if h.id != id {
+                        return Err(err("source header ID mismatch"));
+                    }
+                    if filter(&h, &q.filter) {
+                        for hit in hits {
+                            accumulate(&mut stats, hit.next, &h);
+                        }
+                    }
+                }
+                Ok(true)
+            })?;
+            return Ok(stats);
+        }
+        let mut decode = |bytes: &[u8]| -> Result<u64> {
+            let mut at = 0;
+            let mut id = 0u64;
+            let mut accepted = None;
+            let mut last_emitted = None;
+            let mut matches = false;
+            while at < bytes.len() {
+                cancel.check()?;
+                id = id
+                    .checked_add(get(bytes, &mut at)?)
+                    .ok_or_else(|| err("id overflow"))?;
+                let _ply = u32::try_from(get(bytes, &mut at)?).map_err(|_| err("ply overflow"))?;
+                let len = get(bytes, &mut at)?;
+                if len > 256 || len % 2 != 0 {
+                    return Err(err("path length"));
+                }
+                for _ in 0..len {
+                    u32::try_from(get(bytes, &mut at)?).map_err(|_| err("path overflow"))?;
+                }
+                let move_word = get(bytes, &mut at)?;
+                let next = if move_word == 0 {
+                    None
+                } else {
+                    Some(u16::try_from(move_word - 1).map_err(|_| err("move overflow"))?)
+                };
+                if accepted != Some(id) {
+                    accepted = Some(id);
+                    matches = selected.contains(id);
+                }
+                if !matches || (pos.scope == Scope::Mainline && len != 0) {
+                    continue;
+                }
+                if pos.occurrences == Occurrences::FirstPerGame && last_emitted == Some(id) {
+                    continue;
+                }
+                let m = meta.get(GameId(id))?;
+                accumulate_numeric(&mut stats, next, m.result, m.ratings);
+                last_emitted = Some(id);
+            }
+            if accepted.is_none() {
+                return Err(err("empty posting block"));
+            }
+            Ok(id)
+        };
+        match &e {
+            Entry::Missing => {}
+            Entry::Single(h) => {
+                if selected.contains(h.game.0)
+                    && (pos.scope == Scope::AllVariations || h.variation.is_empty())
+                {
+                    let m = meta.get(h.game)?;
+                    accumulate_numeric(&mut stats, h.next, m.result, m.ratings);
+                }
+            }
+            Entry::Inline(_, b) => {
+                decode(b)?;
+            }
+            Entry::Blocks(n) => {
+                // Sparse filters skip entire posting blocks by their upper ID.
+                // Dense filters stream once without building per-game Hit vectors.
+                let sparse = selected.len() < n[1] / 8;
+                let mut candidates = selected.iter().peekable();
+                let p = prefix(2, &key.0);
+                let mut previous = None;
+                self.read.scan(&p, &end(&p), &mut |k, v| {
+                    cancel.check()?;
+                    if k.len() != 49 || !k.starts_with(&p) || v.len() > MAX_BLOCK {
+                        return Err(err("bad block record"));
+                    }
+                    let upper = u64::from_be_bytes(k[41..].try_into().unwrap());
+                    if previous.is_some_and(|x| x >= upper) {
+                        return Err(err("block ordering"));
+                    }
+                    if sparse {
+                        while candidates
+                            .peek()
+                            .is_some_and(|x| previous.is_some_and(|p| *x <= p))
+                        {
+                            candidates.next();
+                        }
+                        if candidates.peek().is_none() {
+                            return Ok(false);
+                        }
+                        if candidates.peek().is_some_and(|x| *x > upper) {
+                            previous = Some(upper);
+                            return Ok(true);
+                        }
+                    }
+                    if decode(v)? != upper {
+                        return Err(err("block boundary mismatch"));
+                    }
+                    previous = Some(upper);
+                    Ok(true)
+                })?;
+            }
+        }
+        cancel.check()?;
+        Ok(stats)
+    }
+    /// Original filtered aggregate path retained for paired research control.
+    pub fn aggregate_baseline(
+        &self,
+        source: &impl Source,
+        q: &Query,
+        cancel: &Cancel,
+    ) -> Result<Stats> {
         if let Some(p) = pattern::from_query(q) {
             return self.partial_aggregate(source, q, &p, cancel);
         }

@@ -106,6 +106,38 @@ impl Metadata {
             }
         }))
     }
+    /// Conservative superset for conjunctions containing text predicates.
+    /// Incomplete OR/NOT must never exclude valid matches.
+    pub fn candidate(&self, f: &Filter, cancel: &Cancel) -> Result<Option<Bitmap>> {
+        if let Some(exact) = self.select(f, cancel)? {
+            return Ok(Some(exact));
+        }
+        match f {
+            Filter::And(fs) => {
+                let mut candidate: Option<Bitmap> = None;
+                for f in fs {
+                    if let Some(next) = self.candidate(f, cancel)? {
+                        candidate = Some(match candidate {
+                            Some(b) => b & next,
+                            None => next,
+                        });
+                    }
+                }
+                Ok(candidate)
+            }
+            Filter::Or(fs) => {
+                let mut candidate = Bitmap::new();
+                for f in fs {
+                    let Some(next) = self.candidate(f, cancel)? else {
+                        return Ok(None);
+                    };
+                    candidate |= next;
+                }
+                Ok(Some(candidate))
+            }
+            _ => Ok(None),
+        }
+    }
     pub fn bytes(&self) -> usize {
         self.rows.len() * 15
             + self.universe.serialized_size()

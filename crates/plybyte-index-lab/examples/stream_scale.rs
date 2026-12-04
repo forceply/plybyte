@@ -1,3 +1,4 @@
+#![recursion_limit = "256"]
 //! Streaming construction and bounded oracle verification on large, immutable inputs.
 use heed::{types::Bytes, Database, EnvFlags, EnvOpenOptions};
 use plybyte_core::*;
@@ -242,7 +243,28 @@ fn queries() -> Result<Vec<Query>> {
             Scope::Mainline,
             Occurrences::FirstPerGame,
         ),
-        q(e4, Filter::All, Scope::AllVariations, Occurrences::All),
+        q(
+            e4.clone(),
+            Filter::All,
+            Scope::AllVariations,
+            Occurrences::All,
+        ),
+        q(
+            e4,
+            Filter::And(vec![
+                Filter::Year {
+                    min: 2015,
+                    max: 2025,
+                },
+                Filter::EloBoth {
+                    min: 2200,
+                    max: 2800,
+                },
+                Filter::Result(GameResult::Draw),
+            ]),
+            Scope::Mainline,
+            Occurrences::FirstPerGame,
+        ),
     ])
 }
 fn build(
@@ -318,22 +340,35 @@ fn verify(
         assert_eq!(actual.finalize(), expected_occurrences);
         let mut page_ns = vec![];
         let mut aggregate_ns = vec![];
-        for _ in 0..30 {
+        let mut baseline_aggregate_ns = vec![];
+        for iteration in 0..30 {
             let t = Instant::now();
             let got = idx.page(src, &o.query, &request, c)?;
             page_ns.push(t.elapsed().as_nanos() as u64);
             assert_eq!(got, page);
-            let t = Instant::now();
-            let got = idx.aggregate(src, &o.query, c)?;
-            aggregate_ns.push(t.elapsed().as_nanos() as u64);
-            assert_eq!(got, o.stats);
+            // Alternating warm samples on the identical native index.
+            for optimized in [iteration % 2 == 0, iteration % 2 != 0] {
+                let t = Instant::now();
+                let got = if optimized {
+                    idx.aggregate(src, &o.query, c)?
+                } else {
+                    idx.aggregate_baseline(src, &o.query, c)?
+                };
+                let elapsed = t.elapsed().as_nanos() as u64;
+                assert_eq!(got, o.stats);
+                if optimized {
+                    aggregate_ns.push(elapsed);
+                } else {
+                    baseline_aggregate_ns.push(elapsed);
+                }
+            }
         }
         let digest = Sha256::digest(serde_json::to_vec(&(
             o.count,
             &o.first,
             o.stats.iter().collect::<Vec<_>>(),
         ))?);
-        workloads.push(serde_json::json!({"query":o.query,"count":o.count,"verified_sample_rows":o.first.len(),"oracle_digest":hex(&digest),"occurrence_digest":hex(&expected_occurrences),"streamed_occurrence_groups":streamed_count,"stream_verify_ns":stream_verify_ns,"page_ns":page_ns,"aggregate_ns":aggregate_ns}));
+        workloads.push(serde_json::json!({"query":o.query,"count":o.count,"verified_sample_rows":o.first.len(),"oracle_digest":hex(&digest),"occurrence_digest":hex(&expected_occurrences),"streamed_occurrence_groups":streamed_count,"stream_verify_ns":stream_verify_ns,"page_ns":page_ns,"aggregate_ns":aggregate_ns,"baseline_aggregate_ns":baseline_aggregate_ns}));
     }
     Ok(serde_json::json!(workloads))
 }
@@ -394,8 +429,14 @@ fn run(
         HotBuildOptions {
             disk: DiskBuildOptions {
                 partitions,
-                fingerprint_bits: 48,
-                singleton_page_entries: 768,
+                fingerprint_bits: std::env::var("PLYBYTE_FINGERPRINT_BITS")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(48),
+                singleton_page_entries: std::env::var("PLYBYTE_SINGLETON_PAGE")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(768),
             },
             starts: standard_opening_hot_starts()?,
         },
@@ -424,10 +465,20 @@ fn run(
     let idx = DiskIndex::open_verified(&adapter, id, &c)?;
     let open_verified_ns = t.elapsed().as_nanos() as u64;
     let workloads = verify(&idx, &src, &oracles, &c)?;
+    let page_stats = env.stat();
     drop(tx);
     env.prepare_for_closing().wait();
+    assert_eq!(
+        stats.frequency_positions.iter().flatten().sum::<u64>(),
+        stats.positions
+    );
+    assert!(stats.frequency_positions.iter().map(|p| p[0]).sum::<u64>() >= stats.singletons);
+    assert_eq!(
+        stats.record_key_bytes.iter().sum::<u64>() + stats.record_value_bytes.iter().sum::<u64>(),
+        stats.kv_bytes
+    );
     Ok(
-        serde_json::json!({"games":input.expected,"input_sha256":hex(&hash),"input_format":match input.format{Format::Jsonl=>"canonical-jsonl",Format::PgnZstdPrefix=>"annotated-pgn-zstd-prefix"},"mainline_plies":mainline,"oracle_ns":oracle_ns,"build_ns":build_ns,"open_verified_ns":open_verified_ns,"file_bytes":file_bytes,"positions":stats.positions,"singletons":stats.singletons,"logical_kv_bytes":stats.kv_bytes,"scratch_bytes":stats.scratch.scratch_bytes,"peak_scratch_bytes":stats.scratch.peak_scratch_bytes,"largest_partition":stats.scratch.max_partition_records,"merge_partitions":stats.scratch.merge_partitions,"merge_runs":stats.scratch.merge_runs,"peak_sort_records":stats.scratch.peak_sort_records,"streamed_hot_hits":stats.streamed_hot_hits,"peak_hot_buffer_hits":stats.peak_hot_buffer_hits,"retained_game_bodies":src.games.len(),"input_queue_capacity":16,"workloads":workloads,"qualification":"exact counts, aggregates and every matching occurrence group against independent oracle; first two pages verify complete headers; source retains only sampled game bodies, not a general game store; includes input parse and input rehash in build time"}),
+        serde_json::json!({"games":input.expected,"input_sha256":hex(&hash),"input_format":match input.format{Format::Jsonl=>"canonical-jsonl",Format::PgnZstdPrefix=>"annotated-pgn-zstd-prefix"},"mainline_plies":mainline,"oracle_ns":oracle_ns,"build_ns":build_ns,"open_verified_ns":open_verified_ns,"file_bytes":file_bytes,"positions":stats.positions,"singletons":stats.singletons,"frequency_bands":["1","2-4","5-16","17-127","128-1023","1024+"],"material_phase_bands":["18+","7-17","0-6"],"frequency_positions":stats.frequency_positions,"frequency_occurrences":stats.frequency_occurrences,"occurrences":stats.frequency_occurrences.iter().flatten().sum::<u64>(),"record_key_bytes":stats.record_key_bytes,"record_value_bytes":stats.record_value_bytes,"logical_page_slack_and_structural_bytes":file_bytes.saturating_sub(stats.kv_bytes),"fingerprint_bits":std::env::var("PLYBYTE_FINGERPRINT_BITS").unwrap_or("48".into()),"singleton_page_entries":std::env::var("PLYBYTE_SINGLETON_PAGE").unwrap_or("768".into()),"native_version":{let v=heed::lmdb_version();format!("{}.{}.{}",v.major,v.minor,v.patch)},"page_size":page_stats.page_size,"branch_pages":page_stats.branch_pages,"leaf_pages":page_stats.leaf_pages,"overflow_pages":page_stats.overflow_pages,"logical_kv_bytes":stats.kv_bytes,"scratch_bytes":stats.scratch.scratch_bytes,"peak_scratch_bytes":stats.scratch.peak_scratch_bytes,"largest_partition":stats.scratch.max_partition_records,"merge_partitions":stats.scratch.merge_partitions,"merge_runs":stats.scratch.merge_runs,"peak_sort_records":stats.scratch.peak_sort_records,"streamed_hot_hits":stats.streamed_hot_hits,"peak_hot_buffer_hits":stats.peak_hot_buffer_hits,"retained_game_bodies":src.games.len(),"input_queue_capacity":16,"workloads":workloads,"qualification":"exact counts, aggregates and every matching occurrence group against independent oracle; first two pages verify complete headers; source retains only sampled game bodies, not a general game store; includes input parse and input rehash in build time"}),
     )
 }
 fn main() -> Any<()> {
@@ -447,7 +498,7 @@ fn main() -> Any<()> {
     let map_mib: usize = a.next().ok_or("LMDB map MiB")?.parse()?;
     let partitions: usize = a.next().ok_or("partitions")?.parse()?;
     let chunk: usize = a.next().ok_or("sort chunk")?.parse()?;
-    if a.next().is_some() || input.expected == 0 || input.expected > 1_000_000 {
+    if a.next().is_some() || input.expected == 0 || input.expected > 3_410_497 {
         return Err("invalid arguments".into());
     }
     let result = run(

@@ -83,6 +83,7 @@ impl State {
             }
         }
         stats.positions += 1;
+        stats.observe_frequency(key, self.observations);
         if selected_hot {
             stats.streamed_hot_positions += 1;
             stats.streamed_hot_hits += self.observations;

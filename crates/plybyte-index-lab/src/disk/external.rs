@@ -61,6 +61,7 @@ impl<'a, W: FnMut(&[u8], &[u8]) -> Result<()>> Output<'a, W> {
                 }
                 self.page.push((fp, hit));
                 self.stats.positions += 1;
+                self.stats.observe_frequency(&key, 1);
                 self.stats.singletons += 1;
             } else {
                 state.finish(&key, self.write, self.stats, false)?;

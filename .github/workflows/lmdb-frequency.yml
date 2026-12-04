@@ -1,0 +1,87 @@
+name: LMDB position frequency and filtered aggregation
+on:
+  push:
+    branches: [integration/p0-lmdb-qualification]
+    paths: [".github/workflows/lmdb-frequency.yml", "crates/plybyte-index-lab/src/**", "crates/plybyte-index-lab/examples/stream_scale.rs"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {tier: smoke, games: 25000, scratch: 1024, map: 1024, bits: 48, page: 768}
+          - {tier: smoke, games: 25000, scratch: 1024, map: 1024, bits: 64, page: 768}
+          - {tier: smoke, games: 25000, scratch: 1024, map: 1024, bits: 32, page: 768}
+          - {tier: rich, games: 100000, scratch: 2048, map: 2048, bits: 48, page: 768}
+          - {tier: standard, games: 1000000, scratch: 4096, map: 4096, bits: 48, page: 768}
+          - {tier: scale, games: 3410497, scratch: 8192, map: 16384, bits: 48, page: 768}
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      PLYBYTE_FINGERPRINT_BITS: ${{ matrix.bits }}
+      PLYBYTE_SINGLETON_PAGE: ${{ matrix.page }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Build independent importer and official index probe
+        run: |
+          mkdir evidence
+          cargo +1.97.1 build --release --locked -p plybyte --features cbvault --example canonical_prepare
+          python3 benchmarks/lmdb-qualification/prepare_official_binding.py "$RUNNER_TEMP/official-sys"
+          mkdir "$RUNNER_TEMP/official-tree"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/official-tree"
+          python3 benchmarks/lmdb-qualification/prepare_integrated.py "$RUNNER_TEMP/official-tree" "$RUNNER_TEMP/official-sys"
+          python3 - <<'PY'
+          import os,pathlib,json
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'official-tree'
+          m=p/'Cargo.toml'
+          with m.open('a') as f:f.write('\n[patch.crates-io]\nlmdb-master3-sys = { path = '+json.dumps(os.environ['RUNNER_TEMP']+'/official-sys')+' }\n')
+          m=p/'crates/plybyte-index-lab/Cargo.toml'
+          s=m.read_text().replace('[dependencies]','[dependencies]\nraw-lmdb-official = { package = "lmdb-master3-sys", version = "=0.2.6", features = ["bindgen"] }',1)
+          m.write_text(s)
+          PY
+          cd "$RUNNER_TEMP/official-tree"
+          cargo +1.97.1 update --workspace
+          cargo +1.97.1 test --locked -p plybyte-index-lab --features persistent --lib
+          cargo +1.97.1 build --release --locked -p plybyte-index-lab --features persistent --example stream_scale
+          cp target/release/examples/stream_scale "$RUNNER_TEMP/stream-official"
+          cp Cargo.lock "$GITHUB_WORKSPACE/evidence/official.lock"
+          cd "$GITHUB_WORKSPACE"
+          rm -rf "$RUNNER_TEMP/official-tree/target"
+          { git rev-parse HEAD; rustc +1.97.1 -vV; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+      - name: Verify exact source corpus
+        run: |
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/native"
+          python3 scripts/prepare-canonical.py target/release/examples/canonical_prepare "${{ matrix.tier }}" "$RUNNER_TEMP/native/native" "$RUNNER_TEMP/canonical" > evidence/identity.json
+          rm -rf "$RUNNER_TEMP/native"
+      - name: Frequency, physical footprint and alternating filtered query timing
+        run: |
+          mkdir "$RUNNER_TEMP/index-scratch"
+          python3 - <<'PY'
+          import os,shutil
+          assert shutil.disk_usage(os.environ['RUNNER_TEMP']).free >= (${{ matrix.scratch }}+${{ matrix.map }}+1024)*1024**2
+          PY
+          /usr/bin/time -v -o evidence/resources.txt "$RUNNER_TEMP/stream-official" jsonl "$RUNNER_TEMP/canonical/games.jsonl" ${{ matrix.games }} "$RUNNER_TEMP/index-scratch" ${{ matrix.scratch }} ${{ matrix.map }} 1024 100000 > evidence/report.json
+          python3 - <<'PY'
+          import json
+          a=json.load(open('evidence/identity.json'));b=json.load(open('evidence/report.json'))
+          assert a['canonical_sha256']==b['input_sha256']
+          assert a['record_count']==b['games']==${{ matrix.games }}
+          assert b['occurrences']==a['record_count']+a['mainline_plies']
+          assert b['page_size']==4096 and b['native_version']=='1.0.3'
+          assert sum(sum(x) for x in b['frequency_positions'])==b['positions']
+          assert sum(sum(x) for x in b['frequency_occurrences'])==b['occurrences']
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: frequency-${{ matrix.tier }}-${{ matrix.bits }}
+          path: evidence/
+          retention-days: 14
