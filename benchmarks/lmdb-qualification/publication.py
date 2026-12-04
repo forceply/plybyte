@@ -3,7 +3,7 @@
 import hashlib,json,os,pathlib,queue,shutil,subprocess,sys,threading
 from run import call,exe,sha
 def sync_file(path):
-    with path.open("rb") as f:os.fsync(f.fileno())
+    with path.open("r+b") as f:os.fsync(f.fileno())
 def sync_dir(path):
     if os.name=="nt":return False
     fd=os.open(path,os.O_RDONLY)

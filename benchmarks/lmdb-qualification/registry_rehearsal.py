@@ -146,8 +146,8 @@ plybyte-lmdb-distribution-probe={version="=0.0.1",registry="qualification"}
     lock=tomllib.loads((consumer/"Cargo.lock").read_text())
     native_rows=[p for p in lock["package"] if p["name"]=="lmdb-master3-sys"]
     assert len(native_rows)==1 and native_rows[0]["version"]=="0.2.999" and native_rows[0]["checksum"]==hashfile(archives["lmdb-master3-sys","0.2.999"])
-    assert all(p.get("source","").startswith("registry+") for p in lock["package"] if p["name"]!="external-consumer")
     shutil.copyfile(consumer/"Cargo.lock",out/"consumer.lock")
+    assert all(p.get("source","").startswith(("registry+","sparse+")) for p in lock["package"] if p["name"]!="external-consumer")
     shutil.copyfile(consumer/"Cargo.toml",out/"consumer-manifest.toml")
     (out/"report.json").write_text(json.dumps({"native":"1.0.3","simulation":True,"consumer_verified":True,"archives":{p.name:hashfile(p) for p in archives.values()}},indent=2))
 finally:
