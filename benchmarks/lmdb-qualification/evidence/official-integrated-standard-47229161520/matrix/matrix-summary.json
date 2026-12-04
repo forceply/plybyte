@@ -1,0 +1,300 @@
+{
+  "corpus_sha256": "dfd9776b7bd00daa69af68601f31ca3259a058b30437411ed678eaca4a47031a",
+  "plan_sha256": "26a78f4f3558c65dcd4331239afa08255e5b5ad9dd22583a10ae89d99dba1315",
+  "coverage": {
+    "registered": 6,
+    "comparable": 6,
+    "unsupported": 0,
+    "required_incomplete": []
+  },
+  "pairs": [
+    {
+      "required": true,
+      "id": "unified-sqlite-common",
+      "mode": "combined",
+      "case": "position-start-mainline-all",
+      "metric": "first-page-total",
+      "baseline": "unified-sqlite",
+      "candidate": "official-lmdb",
+      "exit": 0,
+      "summary": {
+        "comparable": true,
+        "semantic_mismatch": false,
+        "pairs": 5,
+        "status_counts": {
+          "ok": 10,
+          "failed": 0,
+          "unsupported": 0
+        },
+        "ratios": {
+          "median_ns": {
+            "baseline_vs_candidate_speedup": [
+              2.84811532395993,
+              4.074195982723463,
+              4.254259820690326,
+              4.096025692492975,
+              4.011152767713683
+            ],
+            "median": 4.074195982723463,
+            "min": 2.84811532395993,
+            "max": 4.254259820690326,
+            "stdev": 0.5709058141133896
+          },
+          "p95_ns": {
+            "baseline_vs_candidate_speedup": [
+              2.45517484365366,
+              2.808997255479098,
+              3.793861852018293,
+              3.7392357727859267,
+              2.8159558751108045
+            ],
+            "median": 2.8159558751108045,
+            "min": 2.45517484365366,
+            "max": 3.793861852018293,
+            "stdev": 0.6059426086890116
+          }
+        }
+      }
+    },
+    {
+      "required": true,
+      "id": "split-packed-common",
+      "mode": "combined",
+      "case": "position-start-mainline-all",
+      "metric": "first-page-total",
+      "baseline": "split-packed",
+      "candidate": "official-lmdb",
+      "exit": 0,
+      "summary": {
+        "comparable": true,
+        "semantic_mismatch": false,
+        "pairs": 5,
+        "status_counts": {
+          "ok": 10,
+          "failed": 0,
+          "unsupported": 0
+        },
+        "ratios": {
+          "median_ns": {
+            "baseline_vs_candidate_speedup": [
+              2.451335962424672,
+              3.1924454419559716,
+              3.1275407219640425,
+              3.0497218092362397,
+              2.9925661165092285
+            ],
+            "median": 3.0497218092362397,
+            "min": 2.451335962424672,
+            "max": 3.1924454419559716,
+            "stdev": 0.29576738681703546
+          },
+          "p95_ns": {
+            "baseline_vs_candidate_speedup": [
+              2.3159302369382604,
+              2.3877939697417134,
+              3.1401181496914394,
+              2.4756966548247323,
+              2.5657950630103366
+            ],
+            "median": 2.4756966548247323,
+            "min": 2.3159302369382604,
+            "max": 3.1401181496914394,
+            "stdev": 0.328422856093577
+          }
+        }
+      }
+    },
+    {
+      "required": true,
+      "id": "unified-sqlite-filtered-opening",
+      "mode": "combined",
+      "case": "position-filtered",
+      "metric": "aggregate",
+      "baseline": "unified-sqlite",
+      "candidate": "official-lmdb",
+      "exit": 0,
+      "summary": {
+        "comparable": true,
+        "semantic_mismatch": false,
+        "pairs": 5,
+        "status_counts": {
+          "ok": 10,
+          "failed": 0,
+          "unsupported": 0
+        },
+        "ratios": {
+          "median_ns": {
+            "baseline_vs_candidate_speedup": [
+              1.1212168250380952,
+              1.045824626199083,
+              1.0499705262842656,
+              1.0521215684437715,
+              1.0490113312030758
+            ],
+            "median": 1.0499705262842656,
+            "min": 1.045824626199083,
+            "max": 1.1212168250380952,
+            "stdev": 0.032272296344462735
+          },
+          "p95_ns": {
+            "baseline_vs_candidate_speedup": [
+              0.897609439110409,
+              1.0414413863703778,
+              1.0375588791904418,
+              1.0729385662916855,
+              1.0883162827801234
+            ],
+            "median": 1.0414413863703778,
+            "min": 0.897609439110409,
+            "max": 1.0883162827801234,
+            "stdev": 0.07571386611885915
+          }
+        }
+      }
+    },
+    {
+      "required": true,
+      "id": "split-packed-filtered-opening",
+      "mode": "combined",
+      "case": "position-filtered",
+      "metric": "aggregate",
+      "baseline": "split-packed",
+      "candidate": "official-lmdb",
+      "exit": 0,
+      "summary": {
+        "comparable": true,
+        "semantic_mismatch": false,
+        "pairs": 5,
+        "status_counts": {
+          "ok": 10,
+          "failed": 0,
+          "unsupported": 0
+        },
+        "ratios": {
+          "median_ns": {
+            "baseline_vs_candidate_speedup": [
+              0.9507645935877562,
+              1.0164414807092925,
+              1.021981949716855,
+              1.0025995166534527,
+              1.0077522556696203
+            ],
+            "median": 1.0077522556696203,
+            "min": 0.9507645935877562,
+            "max": 1.021981949716855,
+            "stdev": 0.028480108159747393
+          },
+          "p95_ns": {
+            "baseline_vs_candidate_speedup": [
+              0.9454582341510537,
+              1.0147614213926834,
+              1.0206988324144257,
+              0.9916686992552985,
+              1.0088122451944237
+            ],
+            "median": 1.0088122451944237,
+            "min": 0.9454582341510537,
+            "max": 1.0206988324144257,
+            "stdev": 0.030409765953101645
+          }
+        }
+      }
+    },
+    {
+      "required": true,
+      "id": "bundled-lmdb-common",
+      "mode": "combined",
+      "case": "position-start-mainline-all",
+      "metric": "first-page-total",
+      "baseline": "unified-lmdb",
+      "candidate": "official-lmdb",
+      "exit": 0,
+      "summary": {
+        "comparable": true,
+        "semantic_mismatch": false,
+        "pairs": 5,
+        "status_counts": {
+          "ok": 10,
+          "failed": 0,
+          "unsupported": 0
+        },
+        "ratios": {
+          "median_ns": {
+            "baseline_vs_candidate_speedup": [
+              1.0036000310156519,
+              1.0034324942791761,
+              0.9949706491443875,
+              0.9845760646675978,
+              0.9817625893725774
+            ],
+            "median": 0.9949706491443875,
+            "min": 0.9817625893725774,
+            "max": 1.0036000310156519,
+            "stdev": 0.010248043386968672
+          },
+          "p95_ns": {
+            "baseline_vs_candidate_speedup": [
+              1.0225915105048662,
+              1.0058135072908672,
+              1.0683137911781129,
+              1.278376014990631,
+              0.9663030484160191
+            ],
+            "median": 1.0225915105048662,
+            "min": 0.9663030484160191,
+            "max": 1.278376014990631,
+            "stdev": 0.12301334896462503
+          }
+        }
+      }
+    },
+    {
+      "required": true,
+      "id": "bundled-lmdb-filtered-opening",
+      "mode": "combined",
+      "case": "position-filtered",
+      "metric": "aggregate",
+      "baseline": "unified-lmdb",
+      "candidate": "official-lmdb",
+      "exit": 0,
+      "summary": {
+        "comparable": true,
+        "semantic_mismatch": false,
+        "pairs": 5,
+        "status_counts": {
+          "ok": 10,
+          "failed": 0,
+          "unsupported": 0
+        },
+        "ratios": {
+          "median_ns": {
+            "baseline_vs_candidate_speedup": [
+              1.0532309623208924,
+              0.9981211075228832,
+              1.0471327240335053,
+              1.004238940051504,
+              1.0081957545019409
+            ],
+            "median": 1.0081957545019409,
+            "min": 0.9981211075228832,
+            "max": 1.0532309623208924,
+            "stdev": 0.025899187647670307
+          },
+          "p95_ns": {
+            "baseline_vs_candidate_speedup": [
+              0.9965192997742234,
+              1.012038283562388,
+              1.0039298483723622,
+              0.9832200469919525,
+              1.0163670951653987
+            ],
+            "median": 1.0039298483723622,
+            "min": 0.9832200469919525,
+            "max": 1.0163670951653987,
+            "stdev": 0.013160250887756398
+          }
+        }
+      }
+    }
+  ]
+}

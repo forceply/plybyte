@@ -67,3 +67,18 @@ Outstanding items are qualification gates, not deferred by owner choice. Pending
 ## Follow-up checkpoint
 
 The standalone native checksum repro verifies the isolated proposed marker correction, with original and corrected outputs archived; no upstream source modified. Header-only Python/npm package matrix passed all six platforms (47234225778). New 128-bit SHA-256-derived singleton candidate mode still requires exact replay. Frequency bands are counted by full exact key and material phase, and index key/value bytes are recorded by namespace. Existing 1M P3 index measured 54,296,771 singleton positions / 55,542,529 unique positions (97.76%). This is not a unified official-native measurement. A bounded split-record native API now passes its local bundled-LMDB conformance test, using a single native transaction for game changes and a full P3 index rebuild; not the final incremental mutable implementation. The full-chess package and multi-parameter filtered query workflows require hosted qualification.
+
+## Official million-game integrated result — accepted benchmark evidence
+
+CI 47229161520 passed rich and standard; standard artifact archived in `benchmarks/lmdb-qualification/evidence/official-integrated-standard-47229161520/`. Revision 10fb8396448ea0905a0e716e2d8752570beb1fda, official runtime 1.0.3, verified canonical SHA-256 dfd9776b7bd00daa69af68601f31ca3259a058b30437411ed678eaca4a47031a, 1,000,000 games and 66,636,922 mainline plies. All six comparisons, five paired repetitions each, match semantic and timed digests. Warm single-thread first page + exact total: unified SQLite median-of-medians 127.540 us vs official LMDB 31.141 us (median paired speedup 4.074x); split packed 99.939 us vs official 32.622 us (3.050x). Filtered opening: SQLite 60.672 ms vs official 57.667 ms (1.050x); split packed 61.956 ms vs official 61.722 ms (1.008x); bundled native 0.9.70 vs official 1.0.3 paired ratios 0.995x common and 1.008x filtered. No new optimization performance claim.
+
+| Implementation | Physical bytes | Game bytes before index (where available) |
+|---|---:|---:|
+| Split packed + P3 (total scratch) | 1781323664 | — |
+| Unified SQLite + P3 | 1904877568 | 725581824 |
+| Bundled LMDB 0.9.70 + P3 | 2202202112 | 948490240 |
+| Official LMDB 1.0.3 + P3 | 2272034816 | 954146816 |
+
+Official unified footprint is 19.3% above SQLite; 55,542,529 distinct positions, 54,296,771 singletons, 1,024,831,485 logical index KV bytes including 65,473,277 sidecar bytes. The physical before/after difference is 1,317,888,000 bytes, not a separately measured compacted index file. Maximum observed harness RSS 2,097,204 KiB, elapsed matrix 57m50.63s; these are whole-matrix measurements, not backend-specific cold I/O results. The 1M baseline gate now passes; final mutable index, 3.41M tier, cold I/O, competitor parity and optimized filtered timings remain open.
+
+The first frequency matrix 47236282860 failed; corrected codec/report revision b5cb6cb has a new run 47237078345. Do not report unmeasured frequency bands or fingerprint winners. Representative portability 47234376299 and correctness at earlier revisions remain failed; job log retrieval intermittently returns HTTP 502. Full-chess bindings and professional-filter workflow introduced in ee224db; pending evidence.

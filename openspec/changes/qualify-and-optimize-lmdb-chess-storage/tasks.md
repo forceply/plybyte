@@ -32,3 +32,5 @@
 - [ ] Complete paired official-native frequency and filtered workload benchmarks, including 3.41M.
 - [x] Bounded native split-record transaction API with content digest and scoped reader test on bundled LMDB.
 - [ ] Full chess package interoperability across platforms; symbol coexistence, final mutable index and multi-process resource qualification.
+
+- [x] Official 1.0.3 integrated 1M baseline, six comparisons with five paired repetitions each, no semantic mismatch (47229161520).
