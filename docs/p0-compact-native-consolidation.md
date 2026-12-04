@@ -116,7 +116,7 @@ Archived complete evidence; convergence code remains on separate draft branch.
 Run 47317198320 passed 25k, 100k rich and 1M standard compact A/B,
 including canonical hashes, exact page/aggregate identity and restored
 record hashes. The 1M compact file is 4,525,064,192 bytes versus
-4,811,190,272 bytes before (5.95% reduction). See the raw report for
+4,811,128,832 bytes before (5.95% reduction). See the raw report for
 exact component sizes. Authoritative game columns occupy roughly 280 MB;
 position postings/aggregates and secondary indexes dominate the file.
 Root-page median 26.5 -> 62.3 us; aggregate 3.726 -> 4.9075 us.
