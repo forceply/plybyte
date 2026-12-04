@@ -10,7 +10,7 @@ env:
   CARGO_INCREMENTAL: 0
   CB_BASE: 09326bbcd8232ac766ff0d5530d38267db956930
   CB_EXPERIMENT: 5f82829bff27e1f9eb2a9ea162160f7cf36ece22
-  CB_COMPAT: 44515db8f977369a5682f84e9b3641e96feb6424
+  CB_COMPAT: 945c239e8eb67e1a54b71ccf50079902b9d5600b
   PB_BASE: 8b8770be47d625bb71aba99cad1a67d674c82390
 jobs:
   compatibility:
@@ -130,6 +130,10 @@ jobs:
             cargo +1.97.1 update --manifest-path "$manifest" --workspace
             if [ "$arm" = after ]; then
               cargo +1.97.1 test --locked --manifest-path "$manifest" --no-default-features --features lmdb,consolidation --lib unified_api 2>&1 | tee evidence/native-tests.txt
+              if [ "${{ matrix.workers }}" = 1 ]; then
+                mkdir "$RUNNER_TEMP/shared-fixture"
+                cargo +1.97.1 run --locked --release --manifest-path "$manifest" --no-default-features --features lmdb,consolidation --example shared_metadata_native -- "$RUNNER_TEMP/shared-fixture" 2>&1 | tee evidence/shared-metadata-native.txt
+              fi
             fi
             cargo +1.97.1 build --release --locked --manifest-path "$manifest" --no-default-features --features lmdb,consolidation --bin advanced_native
             cp "$tree/research/transactional-storage/target/release/advanced_native" "$RUNNER_TEMP/$arm"

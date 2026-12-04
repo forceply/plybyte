@@ -16,8 +16,8 @@ a.out.mkdir(parents=True,exist_ok=True)
 req=a.out/"request.json"
 report={"complete":False,"workers":a.workers,"canonical_sha256":sha(a.canonical),"mapping_sha256":sha(a.mapping),"database_sha256":sha(a.database),"oracle_sha256":sha(a.oracle),"rows":[]}
 def save():(a.out/"native-pair.json").write_text(json.dumps(report,indent=2)+"\n")
-def run(arm,q,limit,all_hits=False):
-    req.write_text(json.dumps({"query":q,"limit":limit,"exact_total":True,"profile":"sparse-early32-terminal","plan":"auto","workers":a.workers,"shared_query":arm=="after","occurrences":"all" if all_hits else "first"}))
+def run(arm,q,limit,all_hits=False,profiled=False):
+    req.write_text(json.dumps({"query":q,"limit":limit,"exact_total":True,"profile":"sparse-early32-terminal","plan":"auto","workers":a.workers,"shared_query":arm=="after","profiled":profiled,"occurrences":"all" if all_hits else "first"}))
     r=json.loads(subprocess.check_output([str(a.before if arm=="before" else a.after),"query",str(a.database),str(req)],text=True))
     assert r["native_version"]=="1.0.3" and r["complete"] and r["failed"]==0 and r["workers"]==a.workers
     assert r["matches"]==rows[q["id"]]["matches"] and len(r["ids"])==(r["matches"] if not limit else min(limit,r["matches"]))
@@ -42,7 +42,11 @@ for q in cases:
                 x=run(arm,q,limit)
                 assert x["ids"]==b["ids"] and all(x[k]==b[k] for k in counters)
                 samples[arm].append(x["query_ns"])
-        report["rows"].append({"id":q["id"],"limit":limit,"matches":b["matches"],"counters":{k:b[k] for k in counters},"samples_ns":samples,"median_ns":{k:statistics.median(v) for k,v in samples.items()}})
+        profile={}
+        if not limit and q["id"] in ("strict-last-1","mirror-horizontal","variation-length","mirror-both-or-exclude-length","ending-plus-position"):
+            for arm in ("before","after"):
+                profile[arm]=[run(arm,q,limit,profiled=True)["stage_ns"] for _ in range(3)]
+        report["rows"].append({"profiled_stage_ns":profile,"id":q["id"],"limit":limit,"matches":b["matches"],"counters":{k:b[k] for k in counters},"samples_ns":samples,"median_ns":{k:statistics.median(v) for k,v in samples.items()}})
         save()
     print(q["id"],rows[q["id"]]["matches"],flush=True)
 assert sha(a.database)==report["database_sha256"],"read-only query modified data file"

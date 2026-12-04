@@ -29,7 +29,7 @@ checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
 [[package]]
 name = "cbvault"
 version = "0.4.0"
-source = "git+https://github.com/itshak/cbvault.git?rev=44515db8f977369a5682f84e9b3641e96feb6424#44515db8f977369a5682f84e9b3641e96feb6424"
+source = "git+https://github.com/itshak/cbvault.git?rev=945c239e8eb67e1a54b71ccf50079902b9d5600b#945c239e8eb67e1a54b71ccf50079902b9d5600b"
 dependencies = [
  "cbvault-chess",
  "cbvault-format",
@@ -42,7 +42,7 @@ dependencies = [
 [[package]]
 name = "cbvault-chess"
 version = "0.4.0"
-source = "git+https://github.com/itshak/cbvault.git?rev=44515db8f977369a5682f84e9b3641e96feb6424#44515db8f977369a5682f84e9b3641e96feb6424"
+source = "git+https://github.com/itshak/cbvault.git?rev=945c239e8eb67e1a54b71ccf50079902b9d5600b#945c239e8eb67e1a54b71ccf50079902b9d5600b"
 dependencies = [
  "cbvault-format",
  "gigachess",
@@ -51,7 +51,7 @@ dependencies = [
 [[package]]
 name = "cbvault-format"
 version = "0.4.0"
-source = "git+https://github.com/itshak/cbvault.git?rev=44515db8f977369a5682f84e9b3641e96feb6424#44515db8f977369a5682f84e9b3641e96feb6424"
+source = "git+https://github.com/itshak/cbvault.git?rev=945c239e8eb67e1a54b71ccf50079902b9d5600b#945c239e8eb67e1a54b71ccf50079902b9d5600b"
 dependencies = [
  "memmap2",
 ]

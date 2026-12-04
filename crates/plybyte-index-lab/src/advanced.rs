@@ -603,6 +603,16 @@ pub fn parse_fragment(text: &str) -> Result<Fragment> {
     Ok(Fragment(men))
 }
 
+/// Borrow the native occurrence's existing branch path; no second vector.
+pub fn occurrence_ref(hit: &Hit) -> chessdb_core_poc::OccurrenceRef<'_> {
+    chessdb_core_poc::OccurrenceRef {
+        game: chessdb_core_poc::GameId(hit.game.0),
+        variation: &hit.variation,
+        ply: hit.ply,
+        next: hit.next,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -875,15 +885,5 @@ mod tests {
         assert_eq!(encoded.len(), FragmentSummary::BYTES);
         assert!(FragmentSummary::decode(&encoded).unwrap().may_match(&q));
         assert!(FragmentSummary::decode(&encoded[..216]).is_err());
-    }
-}
-
-/// Borrow the native occurrence's existing branch path; no second vector.
-pub fn occurrence_ref(hit: &Hit) -> chessdb_core_poc::OccurrenceRef<'_> {
-    chessdb_core_poc::OccurrenceRef {
-        game: chessdb_core_poc::GameId(hit.game.0),
-        variation: &hit.variation,
-        ply: hit.ply,
-        next: hit.next,
     }
 }

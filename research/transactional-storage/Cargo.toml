@@ -63,3 +63,12 @@ required-features = ["lmdb","consolidation"]
 [[bin]]
 name = "storage_probe"
 required-features = ["lmdb", "consolidation"]
+
+[dev-dependencies]
+cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "945c239e8eb67e1a54b71ccf50079902b9d5600b" }
+cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "945c239e8eb67e1a54b71ccf50079902b9d5600b" }
+plybyte = { path = "../../crates/plybyte", features = ["cbvault"] }
+
+[[example]]
+name = "shared_metadata_native"
+required-features = ["lmdb", "consolidation"]
