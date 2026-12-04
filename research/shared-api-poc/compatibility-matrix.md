@@ -36,3 +36,5 @@ Current limitation: full metadata query nominal convergence, shared
 native occurrence output in CBVault, unified public ID decision and
 complete borrowed game/header interfaces remain subsequent incremental
 changes. No full API adoption claimed.
+
+CBVault 5654396 is the compatibility head: docs-only standalone naming fix; the native benchmark remains pinned to code-identical 97ef830.

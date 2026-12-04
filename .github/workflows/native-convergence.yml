@@ -10,6 +10,7 @@ env:
   CARGO_INCREMENTAL: 0
   CB_BASE: 09326bbcd8232ac766ff0d5530d38267db956930
   CB_EXPERIMENT: 97ef83047bb7cc6bd5b93c3fc0ffe13b61115f9b
+  CB_COMPAT: 565439658ddab0f85066a4953b4cbcf08e6a623d
   PB_BASE: 8b8770be47d625bb71aba99cad1a67d674c82390
 jobs:
   compatibility:
@@ -40,7 +41,7 @@ jobs:
           cargo +1.97.1 test --locked --manifest-path "$RUNNER_TEMP/cb/Cargo.toml" -p cbvault --lib --test query_position --test query_game_data 2>&1 | tee evidence/cb-tests.txt
           cargo +1.97.1 test --locked --manifest-path "$RUNNER_TEMP/pb/Cargo.toml" -p plybyte-index-lab --features experiments --lib advanced 2>&1 | tee evidence/pb-tests.txt
           if [ "$track" = convergence ]; then
-            test "$(git -C "$RUNNER_TEMP/cb" rev-parse HEAD)" = "$CB_EXPERIMENT"
+            test "$(git -C "$RUNNER_TEMP/cb" rev-parse HEAD)" = "$CB_COMPAT"
             for features in "" active-lanes; do
               cargo +1.97.1 test --locked --manifest-path "$RUNNER_TEMP/pb/research/shared-api-poc/Cargo.toml" --features "$features"
             done
