@@ -1,27 +1,24 @@
-# Establish a shared chess database contract
+# Establish a shared native chess database foundation
 
 ## Why
-CBVault 0.4.0 and PlyByte already have complementary mature read implementations.
-BlindBase should not maintain two incompatible query/result models. The
-current PlyByte logical core is a good starting point, but its Database trait
-combines read, write and seal and its Snapshot requires Send+Sync, unlike a
-thread-scoped native LMDB read transaction. Extract only shared logical
-contracts; retain independently optimized native storage.
+CBVault 0.4.0 and PlyByte should converge naturally on shared logical types
+in the same way both use GigaChess. A mandatory wrapper or translation layer
+would harm native performance and compatibility.
 
 ## What changes
-- Propose chessdb-core as the neutral home of existing logical record types,
-  position and metadata predicates, result/page semantics and cancellation.
-- Separate readable snapshots from optional writable transactions and
-  generation publication. Make read-consistency guarantees explicit.
-- Map CBVault 0.4.0's native header, annotated record, exact and advanced
-  query APIs through compatibility adapters; reuse P0's importer and P3's
-  matcher and semantics rather than introduce another chess engine.
-- Define optional index capabilities separately from semantic support.
-- Add shared conformance and paired benchmark contracts.
-- Preserve existing API and package identities until owner approval;
-  no publishing or BlindBase migration in this change.
+- Extract naturally common query definitions, result types and lightweight
+  Rust traits into a small independent crate (provisional chessdb-core).
+- Both native libraries use and re-export the same nominal Rust types
+  directly. Preserve CBVault existing field names, native functions,
+  borrowed views and errors wherever practical.
+- Keep physical records, indexing, native query plans and optimizations
+  independent. No automatic record conversion or mandatory boxed database.
+- Distinguish readable, writable and transactional capabilities; optional
+  indexes affect acceleration, not query support.
+- Prove the initial extraction in disposable copies and benchmark real
+  native before/after search and static dispatch.
+- Reuse common queries for conformance and comparative benchmarks.
 
 ## Impact
-PlyByte core/facade, CBVault future additive adapter, common conformance,
-developer-preview CLI and language bindings. No physical format freeze.
-The shared crate name is provisional pending registry/name and owner review.
+Additive convergence, not a third database library. No new storage-engine
+research, published packages, format freeze or BlindBase migration.

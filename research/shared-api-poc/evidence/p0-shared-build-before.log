@@ -1,0 +1,28 @@
+   Compiling cbvault v0.4.0 (<workspace>/.p0-shared-poc/cb/crates/cbvault)
+   Compiling criterion v0.5.1
+   Compiling cbvault-fixtures v0.4.0 (<workspace>/.p0-shared-poc/cb/crates/cbvault-fixtures)
+warning: unused import: `Found`
+ --> crates/cbvault/examples/bench.rs:2:87
+  |
+2 | use cbvault::{bridge::Database,query::{self,GameDataQuery,PositionQuery,SearchOptions,Found}};
+  |                                                                                       ^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: missing documentation for the crate
+  --> crates/cbvault/examples/fixture.rs:1:1
+   |
+ 1 | / use cbvault_fixtures::{twocbh,TempDb};
+ 2 | | use gigachess::Board;
+ 3 | | fn main(){
+ 4 | |     let temp=TempDb::create("shared-api-poc");
+...  |
+18 | |     b.write_to(&temp);let base=temp.base();let _dir=temp.keep();println!("{}",base.display());
+19 | | }
+   | |_^
+   |
+   = note: requested on the command line with `-W missing-docs`
+
+warning: `cbvault` (example "fixture") generated 1 warning
+warning: `cbvault` (example "bench") generated 1 warning (run `cargo fix --example "bench" -p cbvault` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 22.68s

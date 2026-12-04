@@ -1,0 +1,151 @@
+//! Unpublished shared-type proof of concept. Extracted from CBVault v0.4.0 (MIT).
+#![forbid(unsafe_code)]
+use gigachess::{Color,Role};
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum ValidationError { Invalid(&'static str), Unsupported(&'static str) }
+/// What may stand on a square of a fragment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Man {
+    /// A piece of a colour.
+    Piece(Color, Role),
+    /// Any man of a colour: the dialog's white or black joker.
+    Any(Color),
+}
+
+impl Man {
+    /// The man with its colour swapped.
+    pub fn swapped(self) -> Man {
+        match self {
+            Man::Piece(c, r) => Man::Piece(c.other(), r),
+            Man::Any(c) => Man::Any(c.other()),
+        }
+    }
+}
+
+/// One board of the page: men on squares (0 = a1 … 63 = h8).
+///
+/// On the "Or" and "Exclude" boards a square may hold several men.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Fragment {
+    /// The men and their squares.
+    pub men: Vec<(u8, Man)>,
+}
+
+impl Fragment {
+    /// Whether nothing is set on this board.
+    pub fn is_empty(&self) -> bool {
+        self.men.is_empty()
+    }
+}
+
+/// How move numbers are assigned to positions during a position search.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MoveNumbering {
+    /// Use each position's game/FEN fullmove number: starts at the initial
+    /// board's fullmove number and advances after each Black move.
+    #[default]
+    Fen,
+    /// Number moves relative to the start of the record: the initial board and
+    /// first move are labelled move 1 regardless of a custom FEN fullmove
+    /// number, advancing after each Black move (preserving turn semantics).
+    Relative,
+}
+
+/// The "Position" search predicate: a partial board that must stand on the
+/// board within the bounded move window `first..=last`.
+///
+/// Defaults: empty boards, no mirror, moves 1 to 40, `length` 1,
+/// [`MoveNumbering::Fen`], mainline only (`include_variations: false`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PositionQuery {
+    /// The "Look for" board.
+    pub look_for: Fragment,
+    /// The "Or" board.
+    pub or: Fragment,
+    /// The "Exclude" board.
+    pub exclude: Fragment,
+    /// "Mirror: Horizontal": also look for the fragment reflected across the
+    /// horizontal axis (ranks 1↔8), with the colours swapped.
+    pub mirror_horizontal: bool,
+    /// "Mirror: Vertical": also look for the fragment reflected across the
+    /// vertical axis (files a↔h).
+    pub mirror_vertical: bool,
+    /// First counted move number (inclusive, >= 1).
+    pub first: u16,
+    /// "Length": how many consecutive counted positions (plies) within
+    /// `first..=last` the fragment must stand in.
+    pub length: u16,
+    /// Last counted move number (inclusive, >= `first`).
+    pub last: u16,
+    /// Whether `first` and `last` refer to FEN fullmove numbers or
+    /// record-relative move numbers.
+    pub numbering: MoveNumbering,
+    /// Also search variation branches (branch-local state; persistence never
+    /// spans unrelated branches). Default `false` (main line only).
+    pub include_variations: bool,
+    /// "Sacrifice": unsupported without an independently specified algorithm.
+    pub sacrifice: bool,
+}
+
+impl Default for PositionQuery {
+    fn default() -> PositionQuery {
+        PositionQuery {
+            look_for: Fragment::default(),
+            or: Fragment::default(),
+            exclude: Fragment::default(),
+            mirror_horizontal: false,
+            mirror_vertical: false,
+            first: 1,
+            length: 1,
+            last: 40,
+            numbering: MoveNumbering::default(),
+            include_variations: false,
+            sacrifice: false,
+        }
+    }
+}
+
+impl PositionQuery {
+    /// Checks the page is answerable, before any database I/O.
+    pub fn validate(&self) -> Result<(), ValidationError> {
+        use ValidationError::{Invalid, Unsupported};
+        if self.sacrifice {
+            return Err(Unsupported("\"Sacrifice\": which sacrifices ChessBase finds is not established"));
+        }
+        if self.look_for.is_empty() && self.or.is_empty() && self.exclude.is_empty() {
+            return Err(Invalid("a position search needs at least one man on a board"));
+        }
+        let boards = [&self.look_for, &self.or, &self.exclude];
+        if boards.iter().any(|b| b.men.iter().any(|&(sq, _)| sq > 63)) {
+            return Err(Invalid("a square is outside the board"));
+        }
+        for (i, &(sq, _)) in self.look_for.men.iter().enumerate() {
+            if self.look_for.men[..i].iter().any(|&(s, _)| s == sq) {
+                return Err(Invalid("the \"Look for\" board has two men on one square"));
+            }
+        }
+        if self.first == 0 || self.length == 0 || self.first > self.last {
+            return Err(Invalid("First, Length and Last need 1 <= First <= Last and Length >= 1"));
+        }
+        Ok(())
+    }
+}
+
+
+/// Native cancellation and range options; callbacks are borrowed.
+#[derive(Clone,Copy,Default)]
+pub struct SearchOptions<'a> {
+    pub threads:usize,pub first:u32,pub last:u32,
+    pub cancelled:Option<&'a(dyn Fn()->bool+Sync)>,
+}
+/// Shared membership result; backend identity width stays native.
+#[derive(Clone,Debug,Default,PartialEq,Eq)]
+pub struct Membership<I>{
+    pub ids:Vec<I>,pub records:u64,pub replayed:u64,pub failed:u64,pub complete:bool,
+}
+/// Optional generic trait. Native inherent/free functions remain available.
+pub trait ReadSearch<Q>{
+    type Id;
+    type Error;
+    fn search(&self,q:&Q,opts:SearchOptions<'_>)->Result<Membership<Self::Id>,Self::Error>;
+}

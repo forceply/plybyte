@@ -1,10 +1,12 @@
 ## Tasks
-- [x] Review pinned CBVault 0.4.0 public API and current PlyByte logical contracts.
-- [x] Draft dependency direction, readable/writable scoped interface, compatibility and migration design.
-- [ ] Review with CBVault maintainers and P3; resolve semantic gaps and naming.
-- [ ] Extract/re-export existing logical types without circular dependencies.
-- [ ] Implement readable CBVault and readable/writable PlyByte adapters over existing implementations.
-- [ ] Add shared registry/conformance and independent occurrence/metadata/aggregate fixtures.
-- [ ] Qualify optional index coverage/fallback and authoritative/index footprint split.
-- [ ] Verify developer-preview external Cargo, CLI, installed Python and JS and resource policies.
-- [ ] Obtain explicit owner approval before publication, stable physical format, or BlindBase adoption.
+- [x] Review pinned CBVault 0.4.0 public API and current PlyByte contracts.
+- [x] Revise dependency and type-sharing design after owner clarification; no facade.
+- [x] Implement small extracted-type POC in disposable native source copies; direct re-exports and static trait dispatch.
+- [x] Compile and run borrowed cross-library query consumer; verify variation occurrence equivalence.
+- [x] Run local synthetic native before/after benchmark with exact ordered membership and replay counters.
+- [ ] Complete hosted registered annotated 25k benchmark and native/borrowed matcher regression tests; investigate remaining timing variance.
+- [ ] Review with P3 and CBVault maintainers; settle metadata, errors, generic ID and type compatibility.
+- [ ] Adopt neutral types and re-export in both actual native libraries after review; preserve public compatibility.
+- [ ] Converge full common query object, native borrowed read interfaces, optional readable/writable/transactional traits and conformance.
+- [ ] Complete optional-index fallback and developer-preview gates from existing qualification.
+- [ ] Obtain explicit owner approval before publication, stable physical format or BlindBase adoption.

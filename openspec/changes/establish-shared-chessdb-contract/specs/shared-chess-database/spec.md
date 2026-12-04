@@ -44,3 +44,21 @@ The common logical contract SHALL depend on GigaChess but not either database im
 - **WHEN** CBVault or PlyByte adopts the shared contract
 - **THEN** existing public entry points remain compatible through adapters or re-exports where practical
 - **AND** neither database depends on the other's native storage engine.
+
+
+### Requirement: Native type identity without facade
+Both libraries SHALL directly use and re-export common nominal query and
+result types; neither SHALL require an application-facing wrapper,
+implicit record conversion, duplicated query object, or dynamic dispatch.
+
+#### Scenario: Shared borrowed predicate
+- **WHEN** an application builds a supported common query
+- **THEN** the native search entry points accept that same nominal type
+- **AND** shared types add no query-vector cloning or game decoding solely for compatibility
+- **AND** existing native hot paths and storage strategies remain independent.
+
+#### Scenario: Native performance regression gate
+- **WHEN** a mature native API is changed to re-export the shared types
+- **THEN** original and changed native searches are compared on equivalent verified workloads
+- **AND** ordered result and replay identities agree
+- **AND** performance losses are investigated before release adoption.

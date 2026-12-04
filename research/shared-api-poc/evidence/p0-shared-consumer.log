@@ -1,0 +1,27 @@
+warning: method `candidate` is never used
+   --> <workspace>/.p0-shared-poc/pb/crates/plybyte-index-lab/src/metadata.rs:111:12
+    |
+ 38 | impl Metadata {
+    | ------------- method in this implementation
+...
+111 |     pub fn candidate(&self, f: &Filter, cancel: &Cancel) -> Result<Option<Bitmap>> {
+    |            ^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `plybyte-index-lab` (lib) generated 1 warning
+   Compiling cbvault v0.4.0 (<workspace>/.p0-shared-poc/cb/crates/cbvault)
+   Compiling plybyte-conformance v0.1.0 (<workspace>/.p0-shared-poc/pb/crates/plybyte-conformance)
+warning: missing documentation for a type alias
+  --> <workspace>/.p0-shared-poc/cb/crates/cbvault/src/query/scan.rs:67:1
+   |
+67 | pub type Found = chessdb_core_poc::Membership<u32>;
+   | ^^^^^^^^^^^^^^
+   |
+   = note: requested on the command line with `-W missing-docs`
+
+warning: `cbvault` (lib) generated 1 warning
+   Compiling shared-api-consumer v0.0.0 (<workspace>/.p0-shared-poc/pb/research/shared-api-consumer)
+    Finished `release` profile [optimized] target(s) in 20.92s
+     Running `.p0-shared-poc/target/release/shared-api-consumer`
+identical native query type, same borrowed object, 1 matching occurrence(s)

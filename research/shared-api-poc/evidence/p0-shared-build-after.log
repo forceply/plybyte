@@ -1,0 +1,11 @@
+   Compiling cbvault v0.4.0 (<workspace>/.p0-shared-poc/cb/crates/cbvault)
+warning: missing documentation for a type alias
+  --> crates/cbvault/src/query/scan.rs:67:1
+   |
+67 | pub type Found = chessdb_core_poc::Membership<u32>;
+   | ^^^^^^^^^^^^^^
+   |
+   = note: requested on the command line with `-W missing-docs`
+
+warning: `cbvault` (lib) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 15.95s

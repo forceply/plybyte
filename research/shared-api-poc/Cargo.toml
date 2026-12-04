@@ -1,0 +1,12 @@
+[package]
+name = "chessdb-core-poc"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.88"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[dependencies]
+gigachess = "=0.3.1"
