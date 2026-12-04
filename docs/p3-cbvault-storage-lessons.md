@@ -70,3 +70,20 @@ Do not claim universal outperformance: broad initial, exclusion-only, OR-only, n
 ### Targeted material/pawn replay follow-up
 
 The smoke/4 profile exposed a remaining avoidable expense: material/pawn queries were generating a full reversible exact-position key at every board, then decoding its bitboards. The separate research/p3-material-replay patch adds a borrowed mainline visitor on the existing Pattern type, using only the required GigaChess masks, popcounts and turn. Native material/pawn mainline queries now read the fixed header identity and borrowed moves2 frame, with record eligibility checked first; variation scope retains the original key-based walker. Original Pattern::visit_hits remains a semantic reference. No storage-format change and no new production table. Seven local targeted tests passed, including equality of first/all Hit vectors and work counters across 59 patterns and the rich fixture set; native advanced CLI type-check passed. Strict index Clippy and format gates run before commit. The focused official smoke/4 workflow uses the previous verified corpus and requires the original key-based ordered membership, exact totals, counted pages and first/all occurrence digests to agree before timing each of the four material/pawn workloads. It does not re-run the complete previous study or cancel ongoing jobs. New speed measurements remain pending; compare independently hosted absolute times with due caution. P0 may review this small patch separately after PR #4 consolidation.
+
+## Completed material/pawn and single-worker native gates
+
+The focused official LMDB 1.0.3 run 47309728252 (commit 2e88026, 25k, four workers) completed successfully: 72 timing/profile records, exact canonical/mapping hash checks, and all four controls' ordered membership, first/all occurrence digests, totals and counted pages equal to the pre-optimization key-based visitor's archived results. All eight correctness jobs (47309728290) passed, including Linux x64/ARM, Windows, macOS and feature boundaries. The single-worker smoke job in 47307179400 also completed with complete=true and 1,862 timing/profile records. Both reports are archived as verified compressed originals and summaries.
+
+| Material/pawn control | Direct median ms | Sparse median ms | Sparse p95 ms | Terminal profile median ms | Matches |
+|---|---:|---:|---:|---:|---:|
+| Queenless | 39.940 | 23.120 | 25.138 | 23.307 | 10794 |
+| No white rook, variations | 261.383 | 93.484 | 106.527 | 90.815 | 6771 |
+| Eight white pawns | 7.075 | 10.768 | 11.237 | 10.891 | 25000 |
+| e4 pawn structure | 29.730 | 24.754 | 27.215 | 24.891 | 14344 |
+
+The older key-based sparse measurements were 99.895, 95.782, 20.653 and 93.026 ms respectively (47307179400 smoke/4). Different hosted machines: these are screening improvements, not a paired causal speedup. The unchanged variation control is a useful sanity check. No persistent layout change: all three built file sizes exactly match the prior report. Material/pawn controls are PlyByte extensions, not CBVault comparisons.
+
+Single-worker same-runner CBVault vs sparse+early32+terminal warm full IDs: rare 84.920 vs 12.364 ms; mirror-horizontal 89.826 vs 14.195; mirrored/or/exclude/persistence 119.556 vs 13.076; ending-plus-position 87.737 vs 13.420; variation 72.421 vs 65.269; initial 4.300 vs 29.140 (direct 11.503). This reinforces query-selective summary use and the one-byte ending classification. Do not enable speculative per-record prefix or summary decoding on broad initial/material searches. The integrated automatic planner remains P0's responsibility.
+
+P0's local consolidation commit fd8cc5d includes reviewed PRs 3 and 4; the isolated material/pawn patch 2e88026 is qualified for selective adoption after resolving P0's concurrent compact-record changes. P3 does not modify P0's worktree. The outstanding original million/scale jobs and optimized rich job are still in progress at this checkpoint. Their incomplete state is not a failed or passed gate. No new large-scale experiment is required until those reports complete.
