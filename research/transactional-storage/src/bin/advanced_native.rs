@@ -15,7 +15,7 @@ use std::{
     time::Instant,
 };
 type R<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-const MAP: usize = 4 * 1024 * 1024 * 1024;
+const MAP: usize = 32 * 1024 * 1024 * 1024;
 fn ns(t: Instant) -> u64 {
     t.elapsed().as_nanos() as u64
 }
@@ -26,7 +26,30 @@ fn version() -> String {
 fn create(a: &[String]) -> R<()> {
     let path = Path::new(&a[2]);
     let summary = SummaryMode::profile(&a[4])?;
-    let input = BufReader::new(File::open(&a[3])?);
+    // A compressed canonical stream avoids a multi-GB expanded input
+    // copy on hosted scale runners. Every child exit is checked before
+    // compacting or reporting a successful construction.
+    struct Decoder(Option<std::process::Child>);
+    impl Drop for Decoder {
+        fn drop(&mut self) {
+            if let Some(mut p) = self.0.take() {
+                let _ = p.kill();
+                let _ = p.wait();
+            }
+        }
+    }
+    let mut decoder = Decoder(None);
+    let input: Box<dyn BufRead> = if a[3].ends_with(".zst") {
+        let mut p = std::process::Command::new("zstd")
+            .args(["-dc", "--", &a[3]])
+            .stdout(std::process::Stdio::piped())
+            .spawn()?;
+        let stdout = p.stdout.take().ok_or("decoder stdout")?;
+        decoder.0 = Some(p);
+        Box::new(BufReader::new(stdout))
+    } else {
+        Box::new(BufReader::new(File::open(&a[3])?))
+    };
     let timer = Instant::now();
     let db =
         UnifiedLab::create_summary_profile(path, path.parent().unwrap(), [40; 16], MAP, summary)?;
@@ -63,6 +86,11 @@ fn create(a: &[String]) -> R<()> {
             commit(&mut batch)?;
         }
     }
+    if let Some(mut p) = decoder.0.take() {
+        if !p.wait()?.success() {
+            return Err("zstd input failed".into());
+        }
+    }
     commit(&mut batch)?;
     assert_eq!(count, ordinal);
     let build_ns = ns(timer);
@@ -76,10 +104,12 @@ fn create(a: &[String]) -> R<()> {
     // model. Fresh lock files are created at each path.
     let sealed = UnifiedLab::open_readonly(&copy, path.parent().unwrap(), MAP)?;
     assert_eq!(sealed.read(|p, _| Ok(p.id()))?, sid);
+    let summary_physical_bytes = sealed.read(|p, _| p.summary_physical_bytes())?;
+    let (early_covered, early_bytes) = sealed.read(|p, _| p.early_extension_stats())?;
     sealed.close();
     println!(
         "{}",
-        json!({"snapshot":sid,"games":count,"profile":a[4],"native_version":version(),"build_ns":build_ns,"physical_bytes":physical,"compact_ns":compact_ns,"summary_bytes":summary_bytes,"summary_builds":builds,"summary_writes":writes,"compact_path":copy})
+        json!({"snapshot":sid,"games":count,"profile":a[4],"native_version":version(),"build_ns":build_ns,"physical_bytes":physical,"compact_ns":compact_ns,"summary_bytes":summary_bytes,"summary_physical_bytes":summary_physical_bytes,"early_covered":early_covered,"early_bytes":early_bytes,"summary_builds":builds,"summary_writes":writes,"compact_path":copy})
     );
     Ok(())
 }
@@ -89,6 +119,18 @@ fn query(a: &[String]) -> R<()> {
     let q = &req["query"];
     let prune =
         SummaryMode::profile(req["profile"].as_str().ok_or("profile")?)? != SummaryMode::Off;
+    let profiled = req["profiled"] == true;
+    let verify_hits = req["verify_hits"] == true;
+    let occurrences = if req["occurrences"] == "all" {
+        Occurrences::All
+    } else {
+        Occurrences::FirstPerGame
+    };
+    let after = req["after"].as_u64().unwrap_or(0);
+    let prefix_plies = req["prefix_plies"]
+        .as_u64()
+        .map(usize::try_from)
+        .transpose()?;
     let workers = usize::try_from(req["workers"].as_u64().ok_or("workers")?)?;
     if ![1, 4].contains(&workers) || req["exact_total"] != true {
         return Err("unsupported operation".into());
@@ -97,26 +139,81 @@ fn query(a: &[String]) -> R<()> {
     let num = |k: &str, d: u16| -> R<u16> {
         Ok(q[k].as_u64().map(u16::try_from).transpose()?.unwrap_or(d))
     };
-    let f = CompiledFragment::new(FragmentQuery {
-        look_for: parse_fragment(txt("look"))?,
-        either: parse_fragment(txt("or"))?,
-        exclude: parse_fragment(txt("exclude"))?,
-        horizontal: txt("mirror").contains('h'),
-        vertical: txt("mirror").contains('v'),
-        first: num("first", 1)?,
-        last: num("last", 40)?,
-        length: num("length", 1)?,
-        numbering: if txt("numbering") == "relative" {
-            MoveNumbering::Relative
-        } else {
-            MoveNumbering::Fen
-        },
-        scope: if q["variations"] == true {
-            Scope::AllVariations
-        } else {
-            Scope::Mainline
-        },
-    })?;
+    let pattern = match txt("pattern") {
+        "" => None,
+        "queenless" => Some(plybyte_index_lab::Pattern {
+            material: vec![
+                plybyte_index_lab::MaterialRange {
+                    color: 0,
+                    role: 4,
+                    min: 0,
+                    max: 0,
+                },
+                plybyte_index_lab::MaterialRange {
+                    color: 1,
+                    role: 4,
+                    min: 0,
+                    max: 0,
+                },
+            ],
+            ..Default::default()
+        }),
+        "no-white-rook" => Some(plybyte_index_lab::Pattern {
+            material: vec![plybyte_index_lab::MaterialRange {
+                color: 0,
+                role: 3,
+                min: 0,
+                max: 0,
+            }],
+            ..Default::default()
+        }),
+        "white-e4-pawns" => Some(plybyte_index_lab::Pattern {
+            pawns: [Some(0x000000001000ef00), None],
+            ..Default::default()
+        }),
+        "eight-white-pawns" => Some(plybyte_index_lab::Pattern {
+            material: vec![plybyte_index_lab::MaterialRange {
+                color: 0,
+                role: 0,
+                min: 8,
+                max: 8,
+            }],
+            ..Default::default()
+        }),
+        _ => return Err("unregistered material/pawn pattern".into()),
+    };
+    if pattern.is_some()
+        && q.as_object()
+            .ok_or("query object")?
+            .keys()
+            .any(|k| !matches!(k.as_str(), "id" | "pattern" | "variations"))
+    {
+        return Err("material/pawn control supports only scope and occurrence options".into());
+    }
+    let f = if pattern.is_none() {
+        Some(CompiledFragment::new(FragmentQuery {
+            look_for: parse_fragment(txt("look"))?,
+            either: parse_fragment(txt("or"))?,
+            exclude: parse_fragment(txt("exclude"))?,
+            horizontal: txt("mirror").contains('h'),
+            vertical: txt("mirror").contains('v'),
+            first: num("first", 1)?,
+            last: num("last", 40)?,
+            length: num("length", 1)?,
+            numbering: if txt("numbering") == "relative" {
+                MoveNumbering::Relative
+            } else {
+                MoveNumbering::Fen
+            },
+            scope: if q["variations"] == true {
+                Scope::AllVariations
+            } else {
+                Scope::Mainline
+            },
+        })?)
+    } else {
+        None
+    };
     let mut filters = vec![];
     if let Some(n) = q["elo_min"].as_u64() {
         filters.push(Filter::EloBoth {
@@ -162,60 +259,108 @@ fn query(a: &[String]) -> R<()> {
     let (sid, high) = db.read(|p, _| Ok((p.id(), p.high_water()?)))?;
     let limit = usize::try_from(req["limit"].as_u64().unwrap_or(0))?;
     let per = (high / (workers as u64) + u64::from(high % (workers as u64) != 0)).max(1);
-    let all = std::thread::scope(|threads| -> R<Vec<(Vec<u64>, FragmentDiagnostics)>> {
-        let mut handles = vec![];
-        for worker in 0..workers {
-            let lo = (worker as u64) * per + 1;
-            let hi = high.min((worker as u64 + 1) * per);
-            if lo > hi {
-                continue;
-            }
-            let db = &db;
-            let f = &f;
-            let filter = &filter;
-            let metadata = &metadata;
-            handles.push(threads.spawn(move || {
-                db.read(|p, c| {
-                    if p.id() != sid {
-                        return Err(Error::Conflict);
-                    }
+    // Fixed ID ranges, same sealed immutable snapshot; chunks keep the
+    // normal native read-lease limits in force even on million-game runs.
+    use sha2::{Digest, Sha256};
+    let all = std::thread::scope(
+        |threads| -> R<Vec<(Vec<u64>, FragmentDiagnostics, String, u64)>> {
+            let mut handles = vec![];
+            for worker in 0..workers {
+                let lo = (worker as u64) * per + 1;
+                let hi = high.min((worker as u64 + 1) * per);
+                if lo > hi {
+                    continue;
+                }
+                let db = &db;
+                let f = &f;
+                let pattern = &pattern;
+                let filter = &filter;
+                let metadata = &metadata;
+                handles.push(threads.spawn(move || -> Result<_> {
                     let mut ids = vec![];
-                    let d = p.fragment_visit_range(
-                        f,
-                        filter,
-                        metadata,
-                        Occurrences::FirstPerGame,
-                        prune,
-                        Some((GameId(lo), GameId(hi))),
-                        c,
-                        |id, _| {
-                            if limit == 0 || ids.len() < limit {
-                                ids.push(id.0);
+                    let mut total = FragmentDiagnostics::default();
+                    let mut digest = Sha256::new();
+                    let mut hit_count = 0u64;
+                    let mut begin = lo;
+                    while begin <= hi {
+                        let end = hi.min(begin + 24999);
+                        let d = db.read(|p, c| {
+                            if p.id() != sid {
+                                return Err(Error::Conflict);
                             }
-                            Ok(())
-                        },
-                    )?;
-                    Ok((ids, d))
-                })
-            }));
-        }
-        let mut out = vec![];
-        for h in handles {
-            out.push(h.join().map_err(|_| "query worker panicked")??);
-        }
-        Ok(out)
-    })?;
+                            let visitor = |id: GameId, hits: Vec<Hit>| {
+                                if id.0 > after && (limit == 0 || ids.len() < limit) {
+                                    ids.push(id.0);
+                                }
+                                if verify_hits {
+                                    digest.update(id.0.to_le_bytes());
+                                    digest.update((hits.len() as u64).to_le_bytes());
+                                    for h in hits {
+                                        hit_count += 1;
+                                        digest.update(h.ply.to_le_bytes());
+                                        digest.update((h.variation.len() as u64).to_le_bytes());
+                                        for p in h.variation {
+                                            digest.update(p.to_le_bytes());
+                                        }
+                                        digest.update(
+                                            h.next.map_or(0u32, |n| u32::from(n) + 1).to_le_bytes(),
+                                        );
+                                    }
+                                }
+                                Ok(())
+                            };
+                            if let Some(pattern) = pattern {
+                                p.pattern_visit_range(
+                                    pattern,
+                                    if q["variations"] == true {
+                                        Scope::AllVariations
+                                    } else {
+                                        Scope::Mainline
+                                    },
+                                    occurrences,
+                                    prune,
+                                    (GameId(begin), GameId(end)),
+                                    profiled,
+                                    c,
+                                    visitor,
+                                )
+                            } else {
+                                p.fragment_visit_range_profiled(
+                                    f.as_ref().unwrap(),
+                                    filter,
+                                    metadata,
+                                    occurrences,
+                                    prune,
+                                    Some((GameId(begin), GameId(end))),
+                                    c,
+                                    profiled,
+                                    prefix_plies,
+                                    visitor,
+                                )
+                            }
+                        })?;
+                        total.merge(d);
+                        begin = end + 1;
+                    }
+                    Ok((ids, total, format!("{:x}", digest.finalize()), hit_count))
+                }));
+            }
+            let mut out = vec![];
+            for h in handles {
+                out.push(h.join().map_err(|_| "query worker panicked")??);
+            }
+            Ok(out)
+        },
+    )?;
     let mut ids = vec![];
     let mut d = FragmentDiagnostics::default();
-    for (v, x) in all {
+    let mut digests = vec![];
+    let mut hit_count = 0;
+    for (v, x, h, n) in all {
         ids.extend(v);
-        d.candidates += x.candidates;
-        d.headers += x.headers;
-        d.summaries += x.summaries;
-        d.bodies += x.bodies;
-        d.matches += x.matches;
-        d.work.positions_tested += x.work.positions_tested;
-        d.work.moves_replayed += x.work.moves_replayed;
+        d.merge(x);
+        digests.push(h);
+        hit_count += n;
     }
     if limit != 0 {
         ids.truncate(limit);
@@ -225,7 +370,76 @@ fn query(a: &[String]) -> R<()> {
     db.close();
     println!(
         "{}",
-        json!({"query_id":q["id"],"complete":true,"failed":0,"matches":total,"ids":ids,"query_ns":query_ns,"workers":workers,"native_version":version(),"snapshot":sid,"candidates":d.candidates,"replayed":d.bodies,"summary_reads":d.summaries,"positions":d.work.positions_tested,"moves":d.work.moves_replayed})
+        json!({"query_id":q["id"],"complete":true,"failed":0,"matches":total,"ids":ids,"query_ns":query_ns,"workers":workers,"native_version":version(),"snapshot":sid,"candidates":d.candidates,"replayed":d.bodies,"summary_reads":d.summaries,"positions":d.work.positions_tested,"moves":d.work.moves_replayed,"profiled":profiled,"prefix_plies":prefix_plies,"after":after,"verify_hits":verify_hits,"occurrence_digests":if verify_hits{Some(digests)}else{None},"hit_count":hit_count,"prefix_matches":d.prefix_matches,"prefix_rejections":d.prefix_rejections,"stage_ns":{"header":d.header_ns,"summary_get":d.summary_get_ns,"summary_filter":d.summary_filter_ns,"body":d.body_ns,"replay":d.replay_ns,"result":d.result_ns,"prefix":d.prefix_ns}})
+    );
+    Ok(())
+}
+/// Durable incremental edit screen on an actual built native database. The
+/// extra record is removed at the end of each repetition; IDs are never reused.
+fn mutation_screen(a: &[String]) -> R<()> {
+    let path = Path::new(&a[2]);
+    let repetitions: usize = a[3].parse()?;
+    if repetitions == 0 || repetitions > 100 {
+        return Err("repetitions".into());
+    }
+    let db = UnifiedLab::open_with_map(path, path.parent().unwrap(), None, MAP)?;
+    let c = Cancel::default();
+    let mut sid = db.read(|p, _| Ok(p.id()))?;
+    let before = db.physical_bytes();
+    let fixtures = plybyte_conformance::fixtures::semantic_games()?;
+    let mut rows = vec![];
+    let mut apply = |case: &str, changes: Vec<Mutation>| -> R<Vec<GameId>> {
+        let t = Instant::now();
+        let (next, ids, stats) = db.apply_measured(sid, changes, &c)?;
+        let elapsed = ns(t);
+        sid = next;
+        if matches!(case, "annotation" | "metadata") {
+            assert_eq!(
+                (
+                    stats.summary_builds,
+                    stats.summary_writes,
+                    stats.move_writes
+                ),
+                (0, 0, 0)
+            );
+        }
+        rows.push(json!({"case":case,"ns":elapsed,"summary_builds":stats.summary_builds,"summary_writes":stats.summary_writes,"move_writes":stats.move_writes,"posting_writes":stats.index.posting_writes}));
+        Ok(ids)
+    };
+    for i in 0..repetitions {
+        let mut g = fixtures[0].clone();
+        let ids = apply("insert", vec![Mutation::Insert(g.clone())])?;
+        g.header.id = ids[0];
+        g.line.initial_comments.push(format!("edit {i}"));
+        apply("annotation", vec![Mutation::Replace(g.clone())])?;
+        g.header.event.name = Some(format!("event {i}"));
+        apply("metadata", vec![Mutation::Replace(g.clone())])?;
+        g.line.moves[0].alternatives.clear();
+        apply("variation", vec![Mutation::Replace(g.clone())])?;
+        g.line.moves.truncate(1);
+        g.header.mainline_plies = 1;
+        apply("mainline", vec![Mutation::Replace(g.clone())])?;
+        let mut p = fixtures[4].clone();
+        p.header.id = g.header.id;
+        apply("promotion-start", vec![Mutation::Replace(p.clone())])?;
+        p.line.moves[0].word = p.line.moves[0].alternatives.last().unwrap().moves[0].word;
+        p.line.moves[0].alternatives.clear();
+        apply("promotion", vec![Mutation::Replace(p.clone())])?;
+        db.read(|pin, c| {
+            assert_eq!(pin.game(g.header.id, c)?, p);
+            Ok(())
+        })?;
+        apply("delete", vec![Mutation::Delete(g.header.id)])?;
+        db.read(|pin, c| {
+            assert!(matches!(pin.game(g.header.id, c), Err(Error::NotFound)));
+            Ok(())
+        })?;
+    }
+    let after = db.physical_bytes();
+    db.close();
+    println!(
+        "{}",
+        json!({"native_version":version(),"repetitions":repetitions,"before_allocated_bytes":before,"after_allocated_bytes":after,"samples":rows})
     );
     Ok(())
 }
@@ -324,12 +538,24 @@ fn typed_scope(a: &[String]) -> R<()> {
     );
     Ok(())
 }
+fn fixture_jsonl(a: &[String]) -> R<()> {
+    use std::io::Write;
+    let mut file = std::io::BufWriter::new(File::create(&a[2])?);
+    for g in plybyte_conformance::fixtures::semantic_games()? {
+        serde_json::to_writer(&mut file, &g)?;
+        writeln!(file)?;
+    }
+    file.flush()?;
+    Ok(())
+}
 fn main() -> R<()> {
     let a: Vec<_> = std::env::args().collect();
     match a.get(1).map(String::as_str) {
         Some("create") if a.len() == 5 => create(&a),
         Some("typed-scope") if a.len() == 4 => typed_scope(&a),
         Some("query") if a.len() == 4 => query(&a),
+        Some("mutations") if a.len() == 4 => mutation_screen(&a),
+        Some("fixture-jsonl") if a.len() == 3 => fixture_jsonl(&a),
         Some("native-version") => {
             println!("{}", version());
             Ok(())

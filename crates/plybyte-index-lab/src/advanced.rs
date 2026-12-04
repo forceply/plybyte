@@ -2,6 +2,10 @@
 //! Deliberately separate from exact occurrence enumeration and physical record representation.
 use super::*;
 mod compact;
+mod prefix;
+pub use prefix::{
+    MainlinePrefix, PrefixCatalog, PrefixFirst, PrefixResolution, PrefixVerdict, MAX_PREFIX_PLIES,
+};
 pub mod records;
 pub use compact::{EarlySummary, EARLY_LABELS};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -361,6 +361,27 @@ impl CompiledMetadata {
                     .map_or(r.time_control == Some(t), |flags| t.matches_flags(flags))
             })
     }
+    /// Scope and ending are checked separately; no header facts need to be
+    /// cloned for this common record-only query.
+    pub fn needs_header_facts(&self) -> bool {
+        let q = &self.criteria;
+        !q.white.blank()
+            || !q.black.blank()
+            || q.wins_only
+            || q.tournament.is_some()
+            || q.annotator.is_some()
+            || q.source.is_some()
+            || q.any_text.is_some()
+            || q.date.is_some()
+            || q.eco.is_some()
+            || q.elo.is_some()
+            || q.difference.is_some()
+            || q.moves.is_some()
+            || q.round.is_some()
+            || q.subround.is_some()
+            || !q.results.is_empty()
+            || q.time_control.is_some()
+    }
     pub fn needs_ending(&self) -> bool {
         !self.criteria.endings.is_empty()
     }
