@@ -1,0 +1,1 @@
+mode=wide matches=1000000 ns=88875215 capacity_bytes=8388608 sort_ns=694503 replayed=1000000

@@ -110,3 +110,21 @@ Four-worker auto vs CBVault ms: rare 4.270/42.851, compound mirror
 strict-last-2 8.776/5.153. Manual direct 6.685 for strict-last-2,
 indicating remaining planner opportunity. No universal superiority claim.
 Archived complete evidence; convergence code remains on separate draft branch.
+
+## Million-game compact comparison completed
+
+Run 47317198320 passed 25k, 100k rich and 1M standard compact A/B,
+including canonical hashes, exact page/aggregate identity and restored
+record hashes. The 1M compact file is 4,525,064,192 bytes versus
+4,811,190,272 bytes before (5.95% reduction). See the raw report for
+exact component sizes. Authoritative game columns occupy roughly 280 MB;
+position postings/aggregates and secondary indexes dominate the file.
+Root-page median 26.5 -> 62.3 us; aggregate 3.726 -> 4.9075 us.
+These regressions are not dismissed. Commit 1acdb93 eliminates two
+temporary header/dictionary key allocations and prefers direct replay
+for mainline last<=2. Its correctness run 47338861499 passed; fresh
+native paired/compact/mutation qualification remains in progress.
+The independent prepare-native-developer-preview change defines
+promotion of the qualified implementation into native package/API,
+optional index coverage, production bindings, operational qualification
+and owner acceptance. It does not depend on convergence or format freeze.

@@ -192,3 +192,58 @@ readiness and release order above remain provisional. Full metadata
 nominal type, CBVault native occurrence visitor, borrowed common
 header/game traits, optional write traits and large-scale qualification
 not implemented completely. Coordinate next work via the draft PRs.
+
+## Metadata and native record contracts
+
+Shared experimental pin 5b80e3ef89a59d7a1b8f15993cd9f2d40bafc2c2.
+13 local shared tests passed. CBVault 5f82829 re-exports the actual
+MetadataQuery as GameDataQuery, keeps native resolver and scan, shares
+validation/text folding/rating/colour/endings, and moves native filter
+extension to search_with_filter. CBVault CI 47336682561 passed.
+PlyByte e15cdf3 uses that same nominal type with native compilation,
+indexed candidates and borrowed replay. Shared BorrowedRecords GAT
+exposes backend-native header/record views; CBVault uses caller GameBuf,
+PlyByte transaction-bound moves and dictionary name slices. Owned
+interchange remains separate. Material/pawn board predicates now shared
+on PlyByte path; no public CBVault material/pawn query claimed.
+
+Native run 47337569138 passed all five jobs. 25k same-file PlyByte
+membership, counted pages, occurrence identity and replay counters
+equal. Median full-query ratio candidate/base 1.0004 (one worker),
+0.9942 (four). Four-worker strict-last-1 +9.05%, horizontal mirror
++8.07%; no global no-regression claim. Native per-stage profiling added
+for residual queries, still requires measurement. Arbitrary Boolean
+composition, separate event/site predicates, explicit missing operators,
+common sort/pagination and complete borrowed variation iteration remain
+open. Guiding-text import unsupported in PlyByte. Backend-specific
+metadata ranges/fields must fail explicitly if not representable.
+
+CBVault 44515db adds native per-record branch-path occurrence visitor
+without owned annotated game materialization; canonical endpoint sort
+and bounded result allocation, explicit cancellation/resource policy.
+Nested classic/2CBH identity fixtures passed in compatibility run
+47338724322 (all five jobs). Documentation lint corrected in 945c239.
+Broad corpus and native resource/cancellation conformance remain open.
+
+## Independent optimization and million-result identifiers
+
+Draft CBVault PR #15, 5579978, private active-lane matcher only, no new
+dependency or public API change. CI 47337763785 all six jobs passed.
+Independent paired native run 47338724437 both jobs passed: four-worker
+medians ms initial 2.723->2.553, rare 56.939->50.991, opening
+18.890->16.608, strict 11.057->9.911, joker 27.745->25.152. One-worker
+initial unchanged, remaining four improved. Owner review required.
+
+Same run, actual standard 1M source, three repetitions per mode:
+one-worker direct narrow/wide 206.216/211.135 ms, four-worker
+85.923/89.268 ms. Median process peak RSS KiB one worker 466632/470412,
+four 466736/470580; includes mapped pages, not live heap. Output vector
+capacity 4/8 MiB. Four-worker streaming 86.879 ms, counted page
+preparation 82.474 ms; page native capacity 100 bytes, all IDs checked
+individually; no second full-width vector. Sort check used reversed
+ordered IDs, not arbitrary metadata sorts. u64 remains provisional,
+native u32 slots preserved, source-local mapping required.
+
+Evidence: metadata-47337569138 and native-scale-47338724437 under
+research/shared-api-poc/evidence. Neither convergence PR nor independent
+optimization merged. Production preview remains independent.

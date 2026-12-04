@@ -1,0 +1,1 @@
+mode=stream matches=1000000 ns=206868088 capacity_bytes=0 replayed=1000000
