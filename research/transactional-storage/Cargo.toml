@@ -21,6 +21,7 @@ consolidation = ["dep:plybyte-index-lab"]
 integration-lab = ["dep:plybyte-sealed-experiment", "dep:plybyte-index-lab"]
 
 [dependencies]
+chessdb-core-poc = { git = "https://github.com/itshak/plybyte.git", rev = "5b80e3ef89a59d7a1b8f15993cd9f2d40bafc2c2" }
 plybyte-core = { path = "../../crates/plybyte-core" }
 plybyte-conformance = { path = "../../crates/plybyte-conformance" }
 gigachess = "=0.3.1"
@@ -61,4 +62,13 @@ required-features = ["lmdb","consolidation"]
 
 [[bin]]
 name = "storage_probe"
+required-features = ["lmdb", "consolidation"]
+
+[dev-dependencies]
+cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "945c239e8eb67e1a54b71ccf50079902b9d5600b" }
+cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "945c239e8eb67e1a54b71ccf50079902b9d5600b" }
+plybyte = { path = "../../crates/plybyte", features = ["cbvault"] }
+
+[[example]]
+name = "shared_metadata_native"
 required-features = ["lmdb", "consolidation"]

@@ -1,8 +1,11 @@
 //! Unpublished shared-type proof of concept. Extracted from CBVault v0.4.0 (MIT).
 #![forbid(unsafe_code)]
-use gigachess::{Color,Role};
-#[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub enum ValidationError { Invalid(&'static str), Unsupported(&'static str) }
+use gigachess::{Color, Role};
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ValidationError {
+    Invalid(&'static str),
+    Unsupported(&'static str),
+}
 /// What may stand on a square of a fragment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Man {
@@ -110,10 +113,14 @@ impl PositionQuery {
     pub fn validate(&self) -> Result<(), ValidationError> {
         use ValidationError::{Invalid, Unsupported};
         if self.sacrifice {
-            return Err(Unsupported("\"Sacrifice\": which sacrifices ChessBase finds is not established"));
+            return Err(Unsupported(
+                "\"Sacrifice\": which sacrifices ChessBase finds is not established",
+            ));
         }
         if self.look_for.is_empty() && self.or.is_empty() && self.exclude.is_empty() {
-            return Err(Invalid("a position search needs at least one man on a board"));
+            return Err(Invalid(
+                "a position search needs at least one man on a board",
+            ));
         }
         let boards = [&self.look_for, &self.or, &self.exclude];
         if boards.iter().any(|b| b.men.iter().any(|&(sq, _)| sq > 63)) {
@@ -125,27 +132,100 @@ impl PositionQuery {
             }
         }
         if self.first == 0 || self.length == 0 || self.first > self.last {
-            return Err(Invalid("First, Length and Last need 1 <= First <= Last and Length >= 1"));
+            return Err(Invalid(
+                "First, Length and Last need 1 <= First <= Last and Length >= 1",
+            ));
         }
         Ok(())
     }
 }
 
-
 /// Native cancellation and range options; callbacks are borrowed.
-#[derive(Clone,Copy,Default)]
+#[derive(Clone, Copy, Default)]
 pub struct SearchOptions<'a> {
-    pub threads:usize,pub first:u32,pub last:u32,
-    pub cancelled:Option<&'a(dyn Fn()->bool+Sync)>,
+    pub threads: usize,
+    pub first: u32,
+    pub last: u32,
+    pub cancelled: Option<&'a (dyn Fn() -> bool + Sync)>,
 }
 /// Shared membership result; backend identity width stays native.
-#[derive(Clone,Debug,Default,PartialEq,Eq)]
-pub struct Membership<I>{
-    pub ids:Vec<I>,pub records:u64,pub replayed:u64,pub failed:u64,pub complete:bool,
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Membership<I> {
+    pub ids: Vec<I>,
+    pub records: u64,
+    pub replayed: u64,
+    pub failed: u64,
+    pub complete: bool,
 }
 /// Optional generic trait. Native inherent/free functions remain available.
-pub trait ReadSearch<Q>{
+pub trait ReadSearch<Q> {
     type Id;
     type Error;
-    fn search(&self,q:&Q,opts:SearchOptions<'_>)->Result<Membership<Self::Id>,Self::Error>;
+    fn search(&self, q: &Q, opts: SearchOptions<'_>) -> Result<Membership<Self::Id>, Self::Error>;
 }
+
+/// Reusable query primitives, not a storage/query planner.
+pub mod matcher;
+
+/// Experimental candidate for a unified public source-local identity.
+/// Internal format slots remain private.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct GameId(pub u64);
+impl From<u32> for GameId {
+    fn from(v: u32) -> Self {
+        Self(u64::from(v))
+    }
+}
+impl TryFrom<GameId> for u32 {
+    type Error = std::num::TryFromIntError;
+    fn try_from(v: GameId) -> Result<Self, Self::Error> {
+        u32::try_from(v.0)
+    }
+}
+
+#[cfg(test)]
+mod matcher_tests;
+
+pub mod metadata;
+pub mod text;
+
+/// A branch-path pair is (zero-based replacement ply in its parent line,
+/// zero-based sibling ordinal). Ply is absolute from the record start.
+/// A next move is the canonical moves2 word; None denotes a terminal board.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OccurrenceRef<'a> {
+    pub game: GameId,
+    pub variation: &'a [u32],
+    pub ply: u32,
+    pub next: Option<u16>,
+}
+impl OccurrenceRef<'_> {
+    pub fn well_formed(&self) -> bool {
+        self.variation.len().is_multiple_of(2)
+            && self
+                .variation
+                .chunks_exact(2)
+                .map(|p| u64::from(p[0]))
+                .sum::<u64>()
+                <= u64::from(self.ply)
+    }
+}
+/// Borrowed game access may require reusable format-native scratch.
+pub trait BorrowedRecords {
+    type Error;
+    type Scratch: Default;
+    type Header<'a>
+    where
+        Self: 'a;
+    type Record<'a>
+    where
+        Self: 'a;
+    fn header(&self, id: GameId) -> Result<Self::Header<'_>, Self::Error>;
+    fn record<'a>(
+        &'a self,
+        id: GameId,
+        scratch: &'a mut Self::Scratch,
+    ) -> Result<Self::Record<'a>, Self::Error>;
+}
+
+pub mod parse;

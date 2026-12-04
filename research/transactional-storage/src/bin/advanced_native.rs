@@ -199,26 +199,53 @@ fn query(a: &[String]) -> R<()> {
         return Err("material/pawn control supports only scope and occurrence options".into());
     }
     let f = if pattern.is_none() {
-        Some(CompiledFragment::new(FragmentQuery {
-            look_for: parse_fragment(txt("look"))?,
-            either: parse_fragment(txt("or"))?,
-            exclude: parse_fragment(txt("exclude"))?,
-            horizontal: txt("mirror").contains('h'),
-            vertical: txt("mirror").contains('v'),
-            first: num("first", 1)?,
-            last: num("last", 40)?,
-            length: num("length", 1)?,
-            numbering: if txt("numbering") == "relative" {
-                MoveNumbering::Relative
-            } else {
-                MoveNumbering::Fen
-            },
-            scope: if q["variations"] == true {
-                Scope::AllVariations
-            } else {
-                Scope::Mainline
-            },
-        })?)
+        if req["shared_query"] == true {
+            let shared_fragment = |text: &str| -> R<plybyte_index_lab::advanced::SharedFragment> {
+                Ok(plybyte_index_lab::advanced::SharedFragment {
+                    men: parse_fragment(text)?.0,
+                })
+            };
+            Some(CompiledFragment::new_shared(
+                &plybyte_index_lab::advanced::SharedPositionQuery {
+                    look_for: shared_fragment(txt("look"))?,
+                    or: shared_fragment(txt("or"))?,
+                    exclude: shared_fragment(txt("exclude"))?,
+                    mirror_horizontal: txt("mirror").contains('h'),
+                    mirror_vertical: txt("mirror").contains('v'),
+                    first: num("first", 1)?,
+                    last: num("last", 40)?,
+                    length: num("length", 1)?,
+                    numbering: if txt("numbering") == "relative" {
+                        MoveNumbering::Relative
+                    } else {
+                        MoveNumbering::Fen
+                    },
+                    include_variations: q["variations"] == true,
+                    sacrifice: false,
+                },
+            )?)
+        } else {
+            Some(CompiledFragment::new(FragmentQuery {
+                look_for: parse_fragment(txt("look"))?,
+                either: parse_fragment(txt("or"))?,
+                exclude: parse_fragment(txt("exclude"))?,
+                horizontal: txt("mirror").contains('h'),
+                vertical: txt("mirror").contains('v'),
+                first: num("first", 1)?,
+                last: num("last", 40)?,
+                length: num("length", 1)?,
+                numbering: if txt("numbering") == "relative" {
+                    MoveNumbering::Relative
+                } else {
+                    MoveNumbering::Fen
+                },
+                scope: if q["variations"] == true {
+                    Scope::AllVariations
+                } else {
+                    Scope::Mainline
+                },
+            })?)
+        }
     } else {
         None
     };
