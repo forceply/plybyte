@@ -1,92 +1,8 @@
 //! Proposed storage-independent metadata facts and typed predicates.
 //! Physical readers must supply facts or explicitly report unsupported capability.
 use super::*;
+pub use plybyte_core::records::*;
 use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RecordKind {
-    Game,
-    Analysis,
-    GuidingText,
-    NonPlayable,
-    Inactive,
-}
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum RecordScope {
-    #[default]
-    Games,
-    Analysis,
-    GamesAndAnalysis,
-    GuidingTexts,
-}
-impl RecordScope {
-    pub fn accepts(self, kind: RecordKind) -> bool {
-        matches!(
-            (self, kind),
-            (Self::Games | Self::GamesAndAnalysis, RecordKind::Game)
-                | (
-                    Self::Analysis | Self::GamesAndAnalysis,
-                    RecordKind::Analysis
-                )
-                | (Self::GuidingTexts, RecordKind::GuidingText)
-        )
-    }
-}
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Score {
-    WhiteWin,
-    BlackWin,
-    Draw,
-    BothLost,
-    Unfinished,
-    Unknown,
-}
-impl From<GameResult> for Score {
-    fn from(v: GameResult) -> Self {
-        match v {
-            GameResult::WhiteWin => Self::WhiteWin,
-            GameResult::BlackWin => Self::BlackWin,
-            GameResult::Draw => Self::Draw,
-            GameResult::Unfinished => Self::Unfinished,
-            GameResult::Unknown => Self::Unknown,
-        }
-    }
-}
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TimeControl {
-    Classical,
-    Rapid,
-    Blitz,
-    Correspondence,
-}
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Ending {
-    Mate,
-    Stalemate,
-    Check,
-    Other,
-}
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct NameParts {
-    pub last: Option<String>,
-    pub first: Option<String>,
-}
-/// Do not infer these facts from a proprietary record-kind byte or a flattened name.
-/// Score is normalized (forfeits retain the winner); loss/loss is distinct.
-#[derive(Clone, Debug)]
-pub struct RecordFacts {
-    pub kind: RecordKind,
-    pub header: Header,
-    pub names: [NameParts; 2],
-    pub annotator: Option<String>,
-    pub source: Option<String>,
-    pub score: Score,
-    pub eco: Option<(u16, u8)>,
-    pub chess960: bool,
-    pub moves: Option<u32>,
-    pub round: Option<u32>,
-    pub subround: Option<u32>,
-    pub time_control: Option<TimeControl>,
-}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bounds<T> {
     pub min: Option<T>,
@@ -440,7 +356,10 @@ impl CompiledMetadata {
             return false;
         }
         (q.results.is_empty() || q.results.contains(&r.score))
-            && q.time_control.is_none_or(|t| r.time_control == Some(t))
+            && q.time_control.is_none_or(|t| {
+                r.time_control_flags
+                    .map_or(r.time_control == Some(t), |flags| t.matches_flags(flags))
+            })
     }
     pub fn needs_ending(&self) -> bool {
         !self.criteria.endings.is_empty()
@@ -515,6 +434,7 @@ mod tests {
             round: None,
             subround: None,
             time_control: None,
+            time_control_flags: None,
         }
     }
     #[test]

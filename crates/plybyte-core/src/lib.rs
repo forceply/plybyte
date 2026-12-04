@@ -12,6 +12,8 @@ use std::{
     },
 };
 
+pub mod records;
+
 pub const CONTRACT_VERSION: u32 = 1;
 pub type MoveWord = u16;
 pub type Result<T> = std::result::Result<T, Error>;

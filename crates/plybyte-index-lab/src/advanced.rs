@@ -1,7 +1,9 @@
 //! Experimental canonical fragment membership contract, reconciled with CBVault ADR-009.
 //! Deliberately separate from exact occurrence enumeration and physical record representation.
 use super::*;
+mod compact;
 pub mod records;
+pub use compact::{EarlySummary, EARLY_LABELS};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Man {
     Piece(Color, Role),

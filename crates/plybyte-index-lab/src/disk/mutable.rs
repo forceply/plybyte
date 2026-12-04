@@ -315,6 +315,42 @@ pub fn same_line(a: &Line, b: &Line) -> bool {
         })
 }
 
+/// An unchanged tree cannot change any occurrence, count or route. Only
+/// existing full-key cached statistics require a delta. Singleton/rare
+/// aggregates read current headers at query time, so do not replay their
+/// fingerprint references or decode their posting lists on rating edits.
+fn update_numeric_only(
+    w: &mut impl Write,
+    old: &Game,
+    new: &Game,
+    c: &Cancel,
+) -> Result<EditStats> {
+    let mut stats = EditStats::default();
+    for (key, hits) in groups(Some(old), c)? {
+        c.check()?;
+        let Some(bytes) = w.get(&akey(&key), MAX_BLOCK)? else {
+            continue;
+        };
+        let h = w
+            .get(&hkey(&key), 8)?
+            .ok_or_else(|| err("cached aggregate without frequent header"))?;
+        if h.len() != 8 || u64_at(&h, 0)? <= RARE {
+            return Err(err("aggregate frequency mismatch"));
+        }
+        let mut cache: [Stats; 4] = Default::default();
+        for (i, v) in cache.iter_mut().enumerate() {
+            *v = sidecar::read_stats(&bytes, i, c)?;
+        }
+        contribution(&mut cache, &hits, &old.header, false)?;
+        contribution(&mut cache, &hits, &new.header, true)?;
+        if encode_cache(&cache) != bytes {
+            cache_write(w, &key, &cache, &mut stats)?;
+            stats.positions_changed += 1;
+        }
+    }
+    Ok(stats)
+}
+
 pub fn apply_bits(
     w: &mut impl Write,
     old: Option<&Game>,
@@ -328,11 +364,11 @@ pub fn apply_bits(
     }
     // Annotation and text-only edits cannot affect position groups or stats.
     if let (Some(a), Some(b)) = (old, new) {
-        if a.start == b.start
-            && numeric(&a.header) == numeric(&b.header)
-            && same_line(&a.line, &b.line)
-        {
-            return Ok(EditStats::default());
+        if a.start == b.start && same_line(&a.line, &b.line) {
+            if numeric(&a.header) == numeric(&b.header) {
+                return Ok(EditStats::default());
+            }
+            return update_numeric_only(w, a, b, c);
         }
     }
     let a = groups(old, c)?;

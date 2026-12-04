@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Three-arm actual native benchmark, fixed one worker, verified corpus.
+"""Three-arm actual native benchmark, matched worker counts, verified corpus.
 Cold is file-local best-effort eviction (not a machine-wide cache flush).
 """
 import argparse,json,os,pathlib,resource,statistics,subprocess,time
@@ -15,6 +15,7 @@ def main():
     p=argparse.ArgumentParser()
     for k in ("baseline-cli","baseline-report","candidate","native","canonical","mapping","scratch","out"):
         p.add_argument("--"+k,type=pathlib.Path,required=True)
+    p.add_argument("--workers",type=int,choices=(1,4),default=1)
     a=p.parse_args();a.out.mkdir(parents=True,exist_ok=True);a.scratch.mkdir()
     ref=json.loads(a.baseline_report.read_text());m=json.loads((ROOT/"benchmarks/upstream/native-manifest.json").read_text())["tiers"]["smoke"]
     assert ref["passed"] and ref["baseline"]==PIN and ref["oracle"].startswith("complete independent") and ref["games"]==m["games"]
@@ -25,18 +26,19 @@ def main():
     with a.mapping.open() as f:
         verify_mapping(f,m["games"])
     builds={}
-    for arm in ("direct","summary"):
+    for arm in ("direct","summary","compact","sparse","ever","early"):
         dest=a.scratch/(arm+".db")
         b=json.loads(subprocess.check_output([str(a.candidate),"create",str(dest),str(a.canonical),arm],text=True))
         assert b["games"]==m["games"] and b["native_version"]=="1.0.3"
-        assert b["summary_bytes"]==(217*m["games"] if arm=="summary" else 0)
+        assert b["summary_bytes"]=={"direct":0,"summary":217*m["games"],"ever":96*m["games"]}.get(arm,b["summary_bytes"])
+        assert arm in ("direct","summary","ever") or b["summary_bytes"]>0
         builds[arm]=b
         # Compacted copy is the actual benchmark database. No mapped live file removal.
         dest.unlink()
         lock=pathlib.Path(str(dest)+"-lock")
         if lock.exists():lock.unlink()
     assert builds["direct"]["snapshot"]==builds["summary"]["snapshot"]
-    report={"baseline":ref["baseline"],"baseline_binary_sha256":sha_file(a.baseline_cli),"candidate_binary_sha256":sha_file(a.candidate),"source_archive_sha256":m["sha256"],"canonical_sha256":sha_file(a.canonical),"mapping_sha256":sha_file(a.mapping),"builds":builds,"summary_marginal_bytes_per_game":(builds["summary"]["physical_bytes"]-builds["direct"]["physical_bytes"])/m["games"],"oracle_report_sha256":sha_file(a.baseline_report),"workers":1,"cold_policy":"file-local POSIX_FADV_DONTNEED; advisory; record observed process block-input counts, do not assume zero cache residency","scope":"game-only verified fixture; mainline moves table without annotations, variation tree full decode; no general analysis-record ingestion; no parallel candidate yet","rows":[]}
+    report={"baseline":ref["baseline"],"baseline_binary_sha256":sha_file(a.baseline_cli),"candidate_binary_sha256":sha_file(a.candidate),"source_archive_sha256":m["sha256"],"canonical_sha256":sha_file(a.canonical),"mapping_sha256":sha_file(a.mapping),"builds":builds,"summary_marginal_bytes_per_game":(builds["summary"]["physical_bytes"]-builds["direct"]["physical_bytes"])/m["games"],"oracle_report_sha256":sha_file(a.baseline_report),"workers":a.workers,"cold_policy":"file-local POSIX_FADV_DONTNEED; advisory; record observed process block-input counts, do not assume zero cache residency","scope":"game-only verified fixture; mainline moves table without annotations, variation tree full decode; game-only corpus; separate positive typed-scope gate; matched workers and ordered ID ranges","rows":[]}
     def checkpoint():
         (a.out/"report.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     checkpoint()
@@ -48,7 +50,7 @@ def main():
     request_file=a.scratch/"request.json"
     for item in ref["cases"]:
         q=cases[item["id"]]
-        expected,stats=native(a.baseline_cli,db,q,1,"mapped")
+        expected,stats=native(a.baseline_cli,db,q,a.workers,"mapped")
         assert len(expected)==item["matches"] and id_sha(expected)==item["ids_sha256_u64le"]
         for limit in (0,25):
             want=expected if limit==0 else expected[:limit]
@@ -56,27 +58,27 @@ def main():
                 before=resource.getrusage(resource.RUSAGE_CHILDREN).ru_inblock
                 if arm=="cbvault":
                     if mode=="cold":evict([a.native/n for n in m["members"] if n.startswith(m["stem"]+".2")])
-                    ids,r=native(a.baseline_cli,db,q,1,"mapped",limit)
+                    ids,r=native(a.baseline_cli,db,q,a.workers,"mapped",limit)
                     assert ids==want and r["matches"]==len(expected)
                     v={"wall_ns":r["wall_ns"],"query_ns":round(r["seconds"]*1e9),"replayed":r["replayed"]}
                 else:
                     b=builds[arm];file=pathlib.Path(b["compact_path"])
-                    request_file.write_text(json.dumps({"query":q,"limit":limit,"exact_total":True,"profile":arm,"workers":1}),encoding="utf-8")
+                    request_file.write_text(json.dumps({"query":q,"limit":limit,"exact_total":True,"profile":arm,"workers":a.workers}),encoding="utf-8")
                     if mode=="cold":evict([file])
                     start=time.perf_counter_ns()
                     r=json.loads(subprocess.check_output([str(a.candidate),"query",str(file),str(request_file)],text=True))
                     wall=time.perf_counter_ns()-start
-                    assert r["ids"]==want and r["matches"]==len(expected) and r["complete"] and r["failed"]==0 and r["snapshot"]==b["snapshot"] and r["native_version"]=="1.0.3" and r["workers"]==1 and r["query_id"]==q["id"],(q["id"],arm,limit,r["matches"],len(expected))
+                    assert r["ids"]==want and r["matches"]==len(expected) and r["complete"] and r["failed"]==0 and r["snapshot"]==b["snapshot"] and r["native_version"]=="1.0.3" and r["workers"]==a.workers and r["query_id"]==q["id"],(q["id"],arm,limit,r["matches"],len(expected))
                     v={k:r[k] for k in ("query_ns","candidates","replayed","summary_reads","positions","moves")}
                     v["wall_ns"]=wall
                 v["block_input_operations"]=resource.getrusage(resource.RUSAGE_CHILDREN).ru_inblock-before
                 return v
             for mode,reps in (("warm",5),("cold",3)):
-                samples=[];arms=["cbvault","direct","summary"]
+                samples=[];arms=["cbvault",*builds]
                 if mode=="warm":
                     for arm in arms:run(arm,mode)
                 for i in range(reps):
-                    order=arms[i%3:]+arms[:i%3]
+                    order=arms[i%len(arms):]+arms[:i%len(arms)]
                     samples.append({arm:run(arm,mode) for arm in order})
                 report["rows"].append({"id":q["id"],"operation":"full_ids" if limit==0 else "counted_first_page","cache":mode,"matches":len(expected),"ids_sha256":item["ids_sha256_u64le"],"samples":samples})
                 checkpoint()

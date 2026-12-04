@@ -1,0 +1,41 @@
+    Checking arrayvec v0.7.9
+    Checking serde v1.0.229
+    Checking byteorder v1.5.1
+    Checking crossbeam-queue v0.3.14
+    Checking heed-traits v0.20.0
+    Checking lmdb-master-sys v0.2.6
+    Checking page_size v0.6.0
+    Checking bitflags v2.13.2
+    Checking once_cell v1.21.4
+    Checking adler2 v2.0.1
+    Checking bytemuck v1.25.2
+    Checking miniz_oxide v0.8.9
+    Checking synchronoise v1.0.1
+    Checking redb v2.6.4
+    Checking gigachess v0.3.1
+    Checking heed-types v0.21.0
+    Checking roaring v0.10.12
+    Checking heed v0.22.1
+    Checking bincode v1.3.3
+    Checking plybyte-core v0.1.0 (/home/debian/worktrees/plybyte-p0-integration/crates/plybyte-core)
+    Checking plybyte-conformance v0.1.0 (/home/debian/worktrees/plybyte-p0-integration/crates/plybyte-conformance)
+    Checking plybyte-index-lab v0.1.0 (/home/debian/worktrees/plybyte-p0-integration/crates/plybyte-index-lab)
+    Checking plybyte-transactional-experiments v0.1.0 (/home/debian/worktrees/plybyte-p0-integration/research/transactional-storage)
+warning: unused macro definition: `idx_sql`
+ --> src/lib.rs:4:14
+  |
+4 | macro_rules! idx_sql {
+  |              ^^^^^^^
+  |
+  = note: `#[warn(unused_macros)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `keys` is never used
+   --> src/metadata_index.rs:123:15
+    |
+123 | pub(crate) fn keys(id: GameId, bytes: Option<&[u8]>) -> Result<BTreeSet<Vec<u8>>> {
+    |               ^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `plybyte-transactional-experiments` (lib) generated 2 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.51s

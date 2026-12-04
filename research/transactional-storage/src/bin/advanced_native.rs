@@ -4,7 +4,9 @@ use plybyte_index_lab::advanced::{
     parse_fragment, records::Ending, CompiledFragment, FragmentQuery, MoveNumbering,
 };
 use plybyte_index_lab::Source;
-use plybyte_transactional_experiments::unified_api::{Mutation, UnifiedLab};
+use plybyte_transactional_experiments::unified_api::{
+    FragmentDiagnostics, Mutation, SummaryMode, UnifiedLab,
+};
 use serde_json::{json, Value};
 use std::{
     fs::File,
@@ -23,14 +25,11 @@ fn version() -> String {
 }
 fn create(a: &[String]) -> R<()> {
     let path = Path::new(&a[2]);
-    let summary = match a[4].as_str() {
-        "direct" => false,
-        "summary" => true,
-        _ => return Err("profile".into()),
-    };
+    let summary = SummaryMode::profile(&a[4])?;
     let input = BufReader::new(File::open(&a[3])?);
     let timer = Instant::now();
-    let db = UnifiedLab::create_profile(path, path.parent().unwrap(), [40; 16], MAP, summary)?;
+    let db =
+        UnifiedLab::create_summary_profile(path, path.parent().unwrap(), [40; 16], MAP, summary)?;
     let c = Cancel::default();
     let mut sid = db.read(|p, _| Ok(p.id()))?;
     let mut batch = vec![];
@@ -88,12 +87,10 @@ fn query(a: &[String]) -> R<()> {
     let db_path = Path::new(&a[2]);
     let req: Value = serde_json::from_reader(File::open(&a[3])?)?;
     let q = &req["query"];
-    let prune = match req["profile"].as_str() {
-        Some("direct") => false,
-        Some("summary") => true,
-        _ => return Err("profile".into()),
-    };
-    if req["workers"] != 1 || req["exact_total"] != true {
+    let prune =
+        SummaryMode::profile(req["profile"].as_str().ok_or("profile")?)? != SummaryMode::Off;
+    let workers = usize::try_from(req["workers"].as_u64().ok_or("workers")?)?;
+    if ![1, 4].contains(&workers) || req["exact_total"] != true {
         return Err("unsupported operation".into());
     }
     let txt = |k: &str| q[k].as_str().unwrap_or("");
@@ -149,42 +146,181 @@ fn query(a: &[String]) -> R<()> {
     if !["", "games", "all", "analysis"].contains(&scope) {
         return Err("scope".into());
     }
-    // This benchmark imports a verified live-game-only corpus with dense
-    // native IDs. This is not a general analysis-record importer.
+    use plybyte_index_lab::advanced::records::{CompiledMetadata, Criteria, RecordScope};
+    let scope = match scope {
+        "analysis" => RecordScope::Analysis,
+        "all" => RecordScope::GamesAndAnalysis,
+        _ => RecordScope::Games,
+    };
+    let metadata = CompiledMetadata::new(Criteria {
+        scope,
+        endings,
+        ..Default::default()
+    })?;
     let db = UnifiedLab::open_readonly(db_path, db_path.parent().unwrap(), MAP)?;
     let timer = Instant::now();
-    let (sid, ids, d) = db.read(|p, c| {
-        let mut ids = vec![];
-        let d = if scope == "analysis" {
-            Default::default()
-        } else {
-            p.fragment_visit(
-                &f,
-                &filter,
-                &endings,
-                Occurrences::FirstPerGame,
-                prune,
-                c,
-                |id, _| {
-                    ids.push(id.0);
-                    Ok(())
-                },
-            )?
-        };
-        Ok((p.id(), ids, d))
+    let (sid, high) = db.read(|p, _| Ok((p.id(), p.high_water()?)))?;
+    let limit = usize::try_from(req["limit"].as_u64().unwrap_or(0))?;
+    let per = (high / (workers as u64) + u64::from(high % (workers as u64) != 0)).max(1);
+    let all = std::thread::scope(|threads| -> R<Vec<(Vec<u64>, FragmentDiagnostics)>> {
+        let mut handles = vec![];
+        for worker in 0..workers {
+            let lo = (worker as u64) * per + 1;
+            let hi = high.min((worker as u64 + 1) * per);
+            if lo > hi {
+                continue;
+            }
+            let db = &db;
+            let f = &f;
+            let filter = &filter;
+            let metadata = &metadata;
+            handles.push(threads.spawn(move || {
+                db.read(|p, c| {
+                    if p.id() != sid {
+                        return Err(Error::Conflict);
+                    }
+                    let mut ids = vec![];
+                    let d = p.fragment_visit_range(
+                        f,
+                        filter,
+                        metadata,
+                        Occurrences::FirstPerGame,
+                        prune,
+                        Some((GameId(lo), GameId(hi))),
+                        c,
+                        |id, _| {
+                            if limit == 0 || ids.len() < limit {
+                                ids.push(id.0);
+                            }
+                            Ok(())
+                        },
+                    )?;
+                    Ok((ids, d))
+                })
+            }));
+        }
+        let mut out = vec![];
+        for h in handles {
+            out.push(h.join().map_err(|_| "query worker panicked")??);
+        }
+        Ok(out)
     })?;
+    let mut ids = vec![];
+    let mut d = FragmentDiagnostics::default();
+    for (v, x) in all {
+        ids.extend(v);
+        d.candidates += x.candidates;
+        d.headers += x.headers;
+        d.summaries += x.summaries;
+        d.bodies += x.bodies;
+        d.matches += x.matches;
+        d.work.positions_tested += x.work.positions_tested;
+        d.work.moves_replayed += x.work.moves_replayed;
+    }
+    if limit != 0 {
+        ids.truncate(limit);
+    }
+    let total = d.matches;
     let query_ns = ns(timer);
-    let total = ids.len();
-    let limit = req["limit"].as_u64().unwrap_or(0) as usize;
-    let ids = if limit == 0 {
-        ids
-    } else {
-        ids.into_iter().take(limit).collect()
-    };
     db.close();
     println!(
         "{}",
-        json!({"query_id":q["id"],"complete":true,"failed":0,"matches":total,"ids":ids,"query_ns":query_ns,"workers":1,"native_version":version(),"snapshot":sid,"candidates":d.candidates,"replayed":d.bodies,"summary_reads":d.summaries,"positions":d.work.positions_tested,"moves":d.work.moves_replayed})
+        json!({"query_id":q["id"],"complete":true,"failed":0,"matches":total,"ids":ids,"query_ns":query_ns,"workers":workers,"native_version":version(),"snapshot":sid,"candidates":d.candidates,"replayed":d.bodies,"summary_reads":d.summaries,"positions":d.work.positions_tested,"moves":d.work.moves_replayed})
+    );
+    Ok(())
+}
+fn typed_scope(a: &[String]) -> R<()> {
+    use plybyte_core::records::{PlayableRecord, RecordScope};
+    use plybyte_index_lab::advanced::records::{
+        Bounds, CompiledMetadata, Criteria, EloMode, EloRange,
+    };
+    let path = Path::new(&a[2]);
+    let records: Vec<PlayableRecord> = serde_json::from_reader(File::open(&a[3])?)?;
+    let db = UnifiedLab::create_profile(
+        path,
+        path.parent().unwrap(),
+        [32; 16],
+        64 * 1024 * 1024,
+        true,
+    )?;
+    let sid = db.read(|p, _| Ok(p.id()))?;
+    let (sid, ids, _) = db.apply_measured(
+        sid,
+        records
+            .iter()
+            .cloned()
+            .map(Mutation::InsertRecord)
+            .collect(),
+        &Cancel::default(),
+    )?;
+    let f = CompiledFragment::new(FragmentQuery {
+        look_for: parse_fragment("Pe4")?,
+        ..Default::default()
+    })?;
+    let mut results = vec![];
+    db.read(|p, c| {
+        assert_eq!(p.verify(c)?, 2);
+        for (record, id) in records.iter().zip(&ids) {
+            let mut record = record.clone();
+            record.game.header.id = *id;
+            assert_eq!(p.playable_record(*id, c)?, record);
+        }
+        for prune in [false, true] {
+            for (scope, want) in [
+                (RecordScope::Games, vec![1]),
+                (RecordScope::Analysis, vec![2]),
+                (RecordScope::GamesAndAnalysis, vec![1, 2]),
+            ] {
+                for elo in [false, true] {
+                    let m = CompiledMetadata::new(Criteria {
+                        scope,
+                        elo: elo.then_some(EloRange {
+                            range: Bounds {
+                                min: Some(2000),
+                                max: None,
+                            },
+                            mode: EloMode::One,
+                        }),
+                        ..Default::default()
+                    })?;
+                    let mut found = vec![];
+                    p.fragment_visit_scoped(
+                        &f,
+                        &Filter::All,
+                        &m,
+                        Occurrences::All,
+                        prune,
+                        c,
+                        |id, _| {
+                            found.push(
+                                p.playable_record(id, c)?
+                                    .attributes
+                                    .source_record
+                                    .unwrap()
+                                    .0,
+                            );
+                            Ok(())
+                        },
+                    )?;
+                    let expected = if elo {
+                        want.iter().copied().filter(|&i| i == 1).collect()
+                    } else {
+                        want.clone()
+                    };
+                    assert_eq!(found, expected);
+                    results.push(
+                        json!({"scope":format!("{scope:?}"),"elo":elo,"prune":prune,"ids":found}),
+                    );
+                }
+            }
+        }
+        assert_eq!(p.id(), sid);
+        Ok(())
+    })?;
+    db.close();
+    println!(
+        "{}",
+        json!({"native_version":version(),"passed":true,"cases":results})
     );
     Ok(())
 }
@@ -192,6 +328,7 @@ fn main() -> R<()> {
     let a: Vec<_> = std::env::args().collect();
     match a.get(1).map(String::as_str) {
         Some("create") if a.len() == 5 => create(&a),
+        Some("typed-scope") if a.len() == 4 => typed_scope(&a),
         Some("query") if a.len() == 4 => query(&a),
         Some("native-version") => {
             println!("{}", version());

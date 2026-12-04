@@ -351,3 +351,155 @@ pub fn stream_annotated_pgn_projection(
         skipped_non_games: stats.skipped,
     })
 }
+
+/// Map native kinds explicitly. Deleted records have precedence over payload
+/// type, and unknown kinds are never converted into live games.
+pub fn record_kind(h: &cbvault::bridge::GameHeaderRef<'_>) -> records::RecordKind {
+    use cbvault_format::game::RecordKind as Native;
+    if h.is_deleted() {
+        return records::RecordKind::Inactive;
+    }
+    match h.kind() {
+        Native::Game => records::RecordKind::Game,
+        Native::Analysis => records::RecordKind::Analysis,
+        Native::Text => records::RecordKind::GuidingText,
+        Native::Unknown(_) => records::RecordKind::NonPlayable,
+    }
+}
+
+/// A typed, annotated compatibility reader for one native game or analysis.
+/// Preserves exact physical slot identity and native metadata semantics while
+/// validating annotated PGN against direct moves2. Non-PGN native annotation
+/// payloads are not claimed losslessly represented by this logical projection.
+pub fn read_playable_record(
+    db: &Database,
+    id: u32,
+    cancel: &Cancel,
+) -> Result<records::PlayableRecord> {
+    use cbvault::bridge::GameBuf;
+    use cbvault::pgn::PgnOptions;
+    use cbvault_format::game::{Eco, Player};
+    use records::*;
+    cancel.check()?;
+    let h = db
+        .header_ref(id)
+        .map_err(|e| Error::Corrupt(e.to_string()))?;
+    let kind = record_kind(&h);
+    if !matches!(kind, RecordKind::Game | RecordKind::Analysis) {
+        return Err(Error::Invalid("native record is not playable".into()));
+    }
+    let meta = db.metadata(id).map_err(|e| Error::Corrupt(e.to_string()))?;
+    let mut buf = GameBuf::new();
+    let g = db
+        .game_with(id, &mut buf, false)
+        .map_err(|e| Error::Corrupt(e.to_string()))?;
+    let source = (!g.source.is_empty()).then(|| g.source.to_owned());
+    let annotator = (!g.annotator.is_empty()).then(|| g.annotator.to_owned());
+    let direct = project_game(&g, GameId(u64::from(id)))?;
+    let text = db
+        .game_pgn_with_options(id, &mut buf, true, PgnOptions { gui_tags: false })
+        .map_err(|e| Error::Corrupt(e.to_string()))?;
+    let mut parsed = None;
+    let count = pgn::read_pgn(text.as_bytes(), cancel, |game| {
+        if parsed.replace(game).is_some() {
+            return Err(Error::Corrupt("multiple PGN records".into()));
+        }
+        Ok(())
+    })?;
+    let mut game = parsed.ok_or_else(|| Error::Corrupt("missing playable PGN".into()))?;
+    if count != 1
+        || !game
+            .line
+            .moves
+            .iter()
+            .map(|n| n.word)
+            .eq(direct.line.moves.iter().map(|n| n.word))
+    {
+        return Err(Error::Corrupt("typed record mainline mismatch".into()));
+    }
+    let board = game.start.board()?;
+    if board
+        .to_board96()
+        .map_err(|e| Error::Corrupt(e.to_string()))?
+        != direct
+            .start
+            .board()?
+            .to_board96()
+            .map_err(|e| Error::Corrupt(e.to_string()))?
+    {
+        return Err(Error::Corrupt("typed record start mismatch".into()));
+    }
+    let tags = std::mem::take(&mut game.header.tags);
+    game.header = direct.header;
+    game.header.tags = tags;
+    game.start = direct.start;
+    let parts = |p: &Player| NameParts {
+        last: (!p.last.is_empty()).then(|| p.last.clone()),
+        first: (!p.first.is_empty()).then(|| p.first.clone()),
+    };
+    let names = [
+        meta.white.as_ref().map(&parts).unwrap_or_default(),
+        meta.black.as_ref().map(&parts).unwrap_or_default(),
+    ];
+    let score = if meta.result.field() == 7 {
+        Score::BothLost
+    } else {
+        game.header.result.into()
+    };
+    let positive = |x: i32| u32::try_from(x).ok().filter(|&n| n > 0);
+    let attributes = RecordAttributes {
+        kind,
+        source_record: Some(GameId(u64::from(id))),
+        source_game_id: meta.game_id,
+        names,
+        author: meta.author.as_ref().map(parts),
+        annotator,
+        source,
+        score,
+        native_result_code: Some(meta.result.field()),
+        eco: match meta.eco {
+            Eco::Code { code, sub } => Some((code, sub)),
+            _ => None,
+        },
+        native_eco_code: Some(meta.eco.field()),
+        chess960: board.is_chess960(),
+        moves: u32::try_from(h.move_count()).ok(),
+        round: positive(meta.round.0),
+        subround: positive(meta.round.1),
+        time_control_flags: if h.as_twocbh().is_some() {
+            meta.tournament.as_ref().map(|t| t.event_type)
+        } else {
+            None
+        },
+    };
+    attributes.validate_playable(&game)?;
+    projection::validate_game(&game, cancel)?;
+    Ok(PlayableRecord { game, attributes })
+}
+
+/// Visit eligible native slots without assigning dense IDs to holes, deleted
+/// records or guiding texts. A caller that needs the full record catalogue
+/// can separately use header_ref/record_kind for non-playable identities.
+pub fn stream_playable_records(
+    path: &Path,
+    scope: records::RecordScope,
+    cancel: &Cancel,
+    mut visit: impl FnMut(records::PlayableRecord) -> Result<()>,
+) -> Result<u64> {
+    if scope == records::RecordScope::GuidingTexts {
+        return Err(Error::Unsupported("guiding text has no playable body"));
+    }
+    let db = Database::open(path).map_err(|e| Error::Io(e.to_string()))?;
+    let mut count = 0;
+    for id in 1..=db.records() {
+        cancel.check()?;
+        let h = db
+            .header_ref(id)
+            .map_err(|e| Error::Corrupt(e.to_string()))?;
+        if scope.accepts(record_kind(&h)) {
+            visit(read_playable_record(&db, id, cancel)?)?;
+            count += 1;
+        }
+    }
+    Ok(count)
+}

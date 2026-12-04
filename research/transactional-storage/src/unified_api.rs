@@ -8,9 +8,12 @@ use crate::{
 use heed::{
     types::Bytes, CompactionOption, Database as Kv, Env, EnvFlags, EnvOpenOptions, RoTxn, RwTxn,
 };
+use plybyte_core::records::{
+    PlayableRecord, RecordAttributes, RecordFacts, RecordKind, RecordScope,
+};
 use plybyte_core::*;
 use plybyte_index_lab::{
-    advanced::{records::CompiledMetadata, CompiledFragment, FragmentSummary, Work},
+    advanced::{records::CompiledMetadata, CompiledFragment, EarlySummary, FragmentSummary, Work},
     disk::{mutable, DiskRead, RecordVisitor},
     disk_readers::Lmdb,
     Source,
@@ -26,7 +29,68 @@ type Table = Kv<Bytes, Bytes>;
 const MAP_BYTES: usize = 64 * 1024 * 1024;
 const MAX_BATCH: usize = 2048;
 const MAX_PAYLOAD: usize = 16 * 1024 * 1024;
-const SCHEMA: &[u8] = b"P0LAB03\x00checksum-off-4k-fp48-fragment1";
+const SCHEMA: &[u8] = b"P0LAB04\x00checksum-off-4k-fp48-fragment1-records1";
+/// Explicit experimental summary codecs in one authoritative database.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum SummaryMode {
+    Off = 0,
+    Full = 1,
+    Compact = 2,
+    Sparse = 3,
+    Ever = 4,
+    Early = 5,
+}
+impl SummaryMode {
+    pub fn profile(s: &str) -> Result<Self> {
+        match s {
+            "direct" => Ok(Self::Off),
+            "summary" => Ok(Self::Full),
+            "compact" => Ok(Self::Compact),
+            "sparse" => Ok(Self::Sparse),
+            "ever" => Ok(Self::Ever),
+            "early" => Ok(Self::Early),
+            _ => Err(Error::Unsupported("summary profile")),
+        }
+    }
+    fn enabled(self) -> bool {
+        self != Self::Off
+    }
+    fn encode_game(self, g: &Game, c: &Cancel) -> Result<Vec<u8>> {
+        if self == Self::Early {
+            let (f, e) = EarlySummary::build(g, c)?;
+            let mut b = f.encode_compact();
+            b.extend_from_slice(&e.encode());
+            return Ok(b);
+        }
+        let f = FragmentSummary::build(g, c)?;
+        Ok(match self {
+            Self::Full => f.encode().to_vec(),
+            Self::Compact => f.encode_compact(),
+            Self::Sparse => f.encode_sparse(),
+            Self::Ever => f.encode()[..96].to_vec(),
+            _ => return Err(bad("summary mode disabled")),
+        })
+    }
+    fn may_match(self, b: &[u8], q: &CompiledFragment) -> Result<bool> {
+        Ok(match self {
+            Self::Full => FragmentSummary::decode(b)?.may_match(q),
+            Self::Compact => FragmentSummary::decode_compact(b)?.may_match(q),
+            Self::Sparse => FragmentSummary::decode_sparse(b)?.may_match(q),
+            Self::Ever => FragmentSummary::may_match_ever(b, q)?,
+            Self::Early => {
+                let n = b
+                    .len()
+                    .checked_sub(EarlySummary::BYTES)
+                    .ok_or_else(|| bad("early summary length"))?;
+                let f = FragmentSummary::decode_compact(&b[..n])?;
+                let e = EarlySummary::decode(&b[n..])?;
+                f.may_match(q) && e.may_match(q).unwrap_or(true)
+            }
+            Self::Off => return Err(bad("summary mode disabled")),
+        })
+    }
+}
 fn io(e: impl std::fmt::Display) -> Error {
     Error::Io(e.to_string())
 }
@@ -87,6 +151,7 @@ struct Tables {
     index: Table,
     secondary: Table,
     summary: Table,
+    facts: Table,
 }
 impl Tables {
     fn create(env: &Env, t: &mut RwTxn) -> Result<Self> {
@@ -99,6 +164,7 @@ impl Tables {
             index: table("position-index")?,
             secondary: table("secondary")?,
             summary: table("fragment-summary")?,
+            facts: table("record-facts")?,
         })
     }
     fn open(env: &Env, t: &RoTxn) -> Result<Self> {
@@ -115,6 +181,7 @@ impl Tables {
             index: table("position-index")?,
             secondary: table("secondary")?,
             summary: table("fragment-summary")?,
+            facts: table("record-facts")?,
         })
     }
     fn state(self, t: &RoTxn) -> Result<(SnapshotId, u64, [u8; 32], [u8; 32])> {
@@ -124,6 +191,24 @@ impl Tables {
                 .map_err(io)?
                 .ok_or_else(|| bad("missing state"))?,
         )
+    }
+    fn attributes(self, t: &RoTxn, id: GameId) -> Result<Option<RecordAttributes>> {
+        use bincode::Options;
+        self.facts
+            .get(t, &key(id))
+            .map_err(io)?
+            .map(|bytes| {
+                if bytes.len() > MAX_PAYLOAD {
+                    return Err(bad("record facts limit"));
+                }
+                bincode::DefaultOptions::new()
+                    .with_fixint_encoding()
+                    .with_limit(MAX_PAYLOAD as u64)
+                    .reject_trailing_bytes()
+                    .deserialize(bytes)
+                    .map_err(bad)
+            })
+            .transpose()
     }
     fn game(self, t: &RoTxn, id: GameId) -> Result<Game> {
         let k = key(id);
@@ -292,6 +377,7 @@ pub struct MutationStats {
     pub secondary_writes: u64,
     pub summary_builds: u64,
     pub summary_writes: u64,
+    pub fact_writes: u64,
     pub index: mutable::EditStats,
 }
 impl MutationStats {
@@ -316,7 +402,7 @@ pub struct Pinned<'a> {
     tables: Tables,
     tx: &'a RoTxn<'a>,
     sid: SnapshotId,
-    summaries: bool,
+    summaries: SummaryMode,
 }
 impl Source for Pinned<'_> {
     fn id(&self) -> SnapshotId {
@@ -328,6 +414,27 @@ impl Source for Pinned<'_> {
     }
     fn header(&self, id: GameId) -> Result<Header> {
         self.tables.header(self.tx, id)
+    }
+}
+impl plybyte_index_lab::advanced::records::RecordSource for Pinned<'_> {
+    fn validate_metadata(
+        &self,
+        criteria: &plybyte_index_lab::advanced::records::Criteria,
+    ) -> Result<()> {
+        if criteria.scope == RecordScope::GuidingTexts {
+            return Err(Error::Unsupported("guiding text import not implemented"));
+        }
+        // Native 2CBH flags can be present; classic and authored records
+        // expose missing time control rather than fabricated categories.
+        Ok(())
+    }
+    fn facts(&self, id: GameId) -> Result<RecordFacts> {
+        let header = self.header(id)?;
+        let attributes = match self.tables.attributes(self.tx, id)? {
+            Some(a) => a,
+            None => RecordAttributes::authored(&self.tables.mainline(self.tx, header.clone())?)?,
+        };
+        Ok(attributes.facts(header))
     }
 }
 impl Pinned<'_> {
@@ -432,6 +539,8 @@ impl Pinned<'_> {
     /// Experimental native fragment path. Existing exact paths are untouched.
     /// This fixture source explicitly contains live games only. Other record
     /// kinds and native-only metadata require the typed record-aware importer.
+    /// Convenience route for ordinary game records, same matcher and native snapshot.
+    #[allow(clippy::too_many_arguments)]
     pub fn fragment_visit(
         &self,
         fragment: &CompiledFragment,
@@ -440,15 +549,70 @@ impl Pinned<'_> {
         occurrences: Occurrences,
         prune: bool,
         c: &Cancel,
-        mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+        visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
     ) -> Result<FragmentDiagnostics> {
-        if prune && !self.summaries {
-            return Err(Error::Unsupported("fragment summaries not built"));
-        }
-        let ending = CompiledMetadata::new(plybyte_index_lab::advanced::records::Criteria {
+        let metadata = CompiledMetadata::new(plybyte_index_lab::advanced::records::Criteria {
             endings: endings.to_vec(),
             ..Default::default()
         })?;
+        self.fragment_visit_scoped(fragment, filter, &metadata, occurrences, prune, c, visit)
+    }
+    pub fn playable_record(&self, id: GameId, c: &Cancel) -> Result<PlayableRecord> {
+        let game = self.game(id, c)?;
+        let attributes = match self.tables.attributes(self.tx, id)? {
+            Some(a) => a,
+            None => RecordAttributes::authored(&game)?,
+        };
+        Ok(PlayableRecord { game, attributes })
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn fragment_visit_scoped(
+        &self,
+        fragment: &CompiledFragment,
+        filter: &Filter,
+        metadata: &CompiledMetadata,
+        occurrences: Occurrences,
+        prune: bool,
+        c: &Cancel,
+        visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+    ) -> Result<FragmentDiagnostics> {
+        self.fragment_visit_range(
+            fragment,
+            filter,
+            metadata,
+            occurrences,
+            prune,
+            None,
+            c,
+            visit,
+        )
+    }
+    /// ID range is inclusive; used to partition one sealed generation.
+    #[allow(clippy::too_many_arguments)]
+    pub fn fragment_visit_range(
+        &self,
+        fragment: &CompiledFragment,
+        filter: &Filter,
+        metadata: &CompiledMetadata,
+        occurrences: Occurrences,
+        prune: bool,
+        range: Option<(GameId, GameId)>,
+        c: &Cancel,
+        mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+    ) -> Result<FragmentDiagnostics> {
+        if range.is_some_and(|(a, b)| a > b) {
+            return Err(Error::Invalid("invalid id range".into()));
+        }
+        if prune && !self.summaries.enabled() {
+            return Err(Error::Unsupported("fragment summaries not built"));
+        }
+        use plybyte_index_lab::advanced::records::RecordSource;
+        self.validate_metadata(metadata.criteria())?;
+        let has_facts = self.tables.facts.stat(self.tx).map_err(io)?.entries != 0;
+        // The legacy game-only benchmark has no explicit fact rows. Avoid
+        // a per-game lookup in that case. For the scoped path, facts must
+        // be checked against the exact typed predicate, not guessed.
+        let scope = metadata.scope();
         let q = Query {
             filter: filter.clone(),
             position: None,
@@ -464,6 +628,41 @@ impl Pinned<'_> {
             if !plybyte_conformance::filter(&h, filter) {
                 return Ok(());
             }
+            // Authored records (no explicit native facts) are known Games.
+            let explicit = if has_facts {
+                self.tables.attributes(self.tx, id)?
+            } else {
+                None
+            };
+            if !scope.accepts(explicit.as_ref().map_or(RecordKind::Game, |a| a.kind)) {
+                return Ok(());
+            }
+            if let Some(a) = explicit {
+                if !metadata.header_matches(&a.facts(h.clone())) {
+                    return Ok(());
+                }
+            } else {
+                // Authored native metadata fields not supplied are unknown.
+                // Header facts remain available, without loading the body.
+                let facts = RecordFacts {
+                    kind: RecordKind::Game,
+                    header: h.clone(),
+                    names: Default::default(),
+                    annotator: None,
+                    source: None,
+                    score: h.result.into(),
+                    eco: None,
+                    chess960: false,
+                    moves: None,
+                    round: None,
+                    subround: None,
+                    time_control: None,
+                    time_control_flags: None,
+                };
+                if !metadata.header_matches(&facts) {
+                    return Ok(());
+                }
+            }
             if prune {
                 let bytes = self
                     .tables
@@ -472,7 +671,7 @@ impl Pinned<'_> {
                     .map_err(io)?
                     .ok_or_else(|| bad("missing fragment summary"))?;
                 d.summaries += 1;
-                if !FragmentSummary::decode(bytes)?.may_match(fragment) {
+                if !self.summaries.may_match(bytes, fragment)? {
                     return Ok(());
                 }
             }
@@ -487,15 +686,40 @@ impl Pinned<'_> {
                 hits.push(h);
                 Ok(())
             })?;
-            if !hits.is_empty() && ending.ending_matches(&g, c)? {
+            if !hits.is_empty() && metadata.ending_matches(&g, c)? {
                 d.matches += 1;
                 visit(id, hits)?;
             }
             Ok(())
         };
         if let Some(ids) = allowed {
-            for id in ids {
-                run(id)?;
+            if let Some((lo, hi)) = range {
+                for &id in ids.range(lo..=hi) {
+                    run(id)?;
+                }
+            } else {
+                for id in ids {
+                    run(id)?;
+                }
+            }
+        } else if let Some((lo, hi)) = range {
+            use std::ops::Bound;
+            let lo = key(lo);
+            let hi = key(hi);
+            for row in self
+                .tables
+                .header
+                .range(
+                    self.tx,
+                    &(
+                        Bound::Included(lo.as_slice()),
+                        Bound::Included(hi.as_slice()),
+                    ),
+                )
+                .map_err(io)?
+            {
+                let (k, _) = row.map_err(io)?;
+                run(GameId(u64::from_be_bytes(k.try_into().map_err(bad)?)))?;
             }
         } else {
             for row in self.tables.header.iter(self.tx).map_err(io)? {
@@ -506,11 +730,16 @@ impl Pinned<'_> {
         c.check()?;
         Ok(d)
     }
+    pub fn high_water(&self) -> Result<u64> {
+        Ok(self.tables.state(self.tx)?.1.saturating_sub(1))
+    }
     pub fn summary_bytes(&self) -> Result<u64> {
-        Ok(
-            self.tables.summary.stat(self.tx).map_err(io)?.entries as u64
-                * FragmentSummary::BYTES as u64,
-        )
+        let mut n = 0u64;
+        for row in self.tables.summary.iter(self.tx).map_err(io)? {
+            let (_, v) = row.map_err(io)?;
+            n += v.len() as u64;
+        }
+        Ok(n)
     }
     pub fn duplicates(&self, g: &Game, c: &Cancel) -> Result<Vec<GameId>> {
         use std::ops::Bound;
@@ -556,8 +785,11 @@ impl Pinned<'_> {
             c.check()?;
             let g = self.game(id, c)?;
             projection::validate_game(&g, c)?;
-            if self.summaries {
-                let expected = FragmentSummary::build(&g, c)?.encode();
+            if let Some(a) = self.tables.attributes(self.tx, id)? {
+                a.validate_playable(&g)?;
+            }
+            if self.summaries.enabled() {
+                let expected = self.summaries.encode_game(&g, c)?;
                 if self.tables.summary.get(self.tx, &key(id)).map_err(io)?
                     != Some(expected.as_slice())
                 {
@@ -577,10 +809,14 @@ impl Pinned<'_> {
             (1, self.tables.index),
             (2, self.tables.secondary),
             (3, self.tables.summary),
+            (4, self.tables.facts),
         ] {
             for row in table.iter(self.tx).map_err(io)? {
                 c.check()?;
                 let (k, v) = row.map_err(io)?;
+                if domain == 4 && self.tables.header.get(self.tx, k).map_err(io)?.is_none() {
+                    return Err(bad("orphan record facts"));
+                }
                 xor_record(&mut index_digest, domain, k, v);
             }
         }
@@ -593,7 +829,7 @@ impl Pinned<'_> {
             }
         }
         if self.tables.summary.stat(self.tx).map_err(io)?.entries
-            != if self.summaries { n } else { 0 }
+            != if self.summaries.enabled() { n } else { 0 }
         {
             return Err(bad("fragment summary count"));
         }
@@ -603,6 +839,8 @@ impl Pinned<'_> {
 pub enum Mutation {
     Insert(Game),
     Replace(Game),
+    InsertRecord(PlayableRecord),
+    ReplaceRecord(PlayableRecord),
     Delete(GameId),
 }
 pub struct UnifiedLab {
@@ -611,13 +849,21 @@ pub struct UnifiedLab {
     gate: Gate,
     map_bytes: usize,
     read_only: bool,
-    summaries: bool,
+    summaries: SummaryMode,
 }
 impl UnifiedLab {
     /// Trusted lab fixtures only. Checksummed files are explicitly rejected
     /// before native open. No arbitrary/untrusted database file parsing claim.
     pub fn open(path: &Path, scratch: &Path, create: Option<[u8; 16]>) -> Result<Self> {
-        Self::open_inner(path, scratch, create, false, MAP_BYTES, false, true)
+        Self::open_inner(
+            path,
+            scratch,
+            create,
+            false,
+            MAP_BYTES,
+            false,
+            SummaryMode::Full,
+        )
     }
     /// The caller exclusively created an empty, correctly configured native
     /// environment, e.g. using official mdb_env_set_pagesize before open.
@@ -626,7 +872,15 @@ impl UnifiedLab {
         scratch: &Path,
         source: [u8; 16],
     ) -> Result<Self> {
-        Self::open_inner(path, scratch, Some(source), true, MAP_BYTES, false, true)
+        Self::open_inner(
+            path,
+            scratch,
+            Some(source),
+            true,
+            MAP_BYTES,
+            false,
+            SummaryMode::Full,
+        )
     }
     pub fn open_with_map(
         path: &Path,
@@ -634,12 +888,28 @@ impl UnifiedLab {
         create: Option<[u8; 16]>,
         map_bytes: usize,
     ) -> Result<Self> {
-        Self::open_inner(path, scratch, create, false, map_bytes, false, true)
+        Self::open_inner(
+            path,
+            scratch,
+            create,
+            false,
+            map_bytes,
+            false,
+            SummaryMode::Full,
+        )
     }
     /// Native read-only access to an existing, trusted qualification image.
     /// A writable lock-file directory is still required.
     pub fn open_readonly(path: &Path, scratch: &Path, map_bytes: usize) -> Result<Self> {
-        Self::open_inner(path, scratch, None, false, map_bytes, true, true)
+        Self::open_inner(
+            path,
+            scratch,
+            None,
+            false,
+            map_bytes,
+            true,
+            SummaryMode::Full,
+        )
     }
     /// Explicit A/B physical baseline: create with or without summary records.
     pub fn create_profile(
@@ -648,6 +918,25 @@ impl UnifiedLab {
         source: [u8; 16],
         map_bytes: usize,
         summaries: bool,
+    ) -> Result<Self> {
+        Self::create_summary_profile(
+            path,
+            scratch,
+            source,
+            map_bytes,
+            if summaries {
+                SummaryMode::Full
+            } else {
+                SummaryMode::Off
+            },
+        )
+    }
+    pub fn create_summary_profile(
+        path: &Path,
+        scratch: &Path,
+        source: [u8; 16],
+        map_bytes: usize,
+        summaries: SummaryMode,
     ) -> Result<Self> {
         Self::open_inner(
             path,
@@ -667,7 +956,7 @@ impl UnifiedLab {
         precreated: bool,
         map_bytes: usize,
         read_only: bool,
-        summaries_on_create: bool,
+        summaries_on_create: SummaryMode,
     ) -> Result<Self> {
         if read_only && create.is_some() {
             return Err(Error::ReadOnly);
@@ -698,7 +987,7 @@ impl UnifiedLab {
         let env = unsafe {
             EnvOpenOptions::new()
                 .map_size(map_bytes)
-                .max_dbs(8)
+                .max_dbs(10)
                 .max_readers(32)
                 .flags(
                     EnvFlags::NO_SUB_DIR
@@ -730,7 +1019,7 @@ impl UnifiedLab {
                 .map_err(io)?;
             tables
                 .meta
-                .put(&mut t, b"summary-mode", &[u8::from(summaries_on_create)])
+                .put(&mut t, b"summary-mode", &[summaries_on_create as u8])
                 .map_err(io)?;
             t.commit().map_err(io)?;
             (tables, summaries_on_create)
@@ -739,8 +1028,12 @@ impl UnifiedLab {
             let tables = Tables::open(&env, &t)?;
             tables.state(&t)?;
             let summaries = match tables.meta.get(&t, b"summary-mode").map_err(io)? {
-                Some([0]) => false,
-                Some([1]) => true,
+                Some([0]) => SummaryMode::Off,
+                Some([1]) => SummaryMode::Full,
+                Some([2]) => SummaryMode::Compact,
+                Some([3]) => SummaryMode::Sparse,
+                Some([4]) => SummaryMode::Ever,
+                Some([5]) => SummaryMode::Early,
                 _ => return Err(bad("summary mode")),
             };
             t.commit().map_err(io)?;
@@ -830,25 +1123,67 @@ impl UnifiedLab {
         let mut stats = MutationStats::default();
         for change in changes {
             cancel.check()?;
-            let (old, new) = match change {
+            let (old, new, new_attrs, explicit) = match change {
                 Mutation::Insert(mut g) => {
                     g.header.id = GameId(next);
                     next = next
                         .checked_add(1)
                         .ok_or_else(|| Error::Invalid("ID exhaustion".into()))?;
                     inserted.push(g.header.id);
-                    (None, Some(g))
+                    (None, Some(g), None, false)
                 }
-                Mutation::Replace(g) => (Some(self.tables.game(&t, g.header.id)?), Some(g)),
-                Mutation::Delete(id) => (Some(self.tables.game(&t, id)?), None),
+                Mutation::InsertRecord(mut r) => {
+                    r.game.header.id = GameId(next);
+                    next = next
+                        .checked_add(1)
+                        .ok_or_else(|| Error::Invalid("ID exhaustion".into()))?;
+                    inserted.push(r.game.header.id);
+                    (None, Some(r.game), Some(r.attributes), true)
+                }
+                Mutation::Replace(g) => (
+                    Some(self.tables.game(&t, g.header.id)?),
+                    Some(g),
+                    None,
+                    false,
+                ),
+                Mutation::ReplaceRecord(r) => (
+                    Some(self.tables.game(&t, r.game.header.id)?),
+                    Some(r.game),
+                    Some(r.attributes),
+                    true,
+                ),
+                Mutation::Delete(id) => (Some(self.tables.game(&t, id)?), None, None, true),
             };
-            if old == new {
-                continue;
-            }
             let id = old.as_ref().or(new.as_ref()).unwrap().header.id;
             let k = key(id);
+            let old_attrs = self.tables.attributes(&t, id)?;
+            if old_attrs.is_some() && !explicit {
+                return Err(Error::Invalid("typed record replacement required".into()));
+            }
+            if old == new && old_attrs == new_attrs {
+                continue;
+            }
             if let Some(g) = &new {
                 projection::validate_game(g, cancel)?;
+                if let Some(a) = &new_attrs {
+                    a.validate_playable(g)?;
+                }
+            }
+            if old_attrs != new_attrs {
+                if let Some(v) = self.tables.facts.get(&t, &k).map_err(io)? {
+                    xor_record(&mut index_digest, 4, &k, v);
+                }
+                if let Some(a) = &new_attrs {
+                    let bytes = bincode::serialize(a).map_err(io)?;
+                    if bytes.len() > MAX_PAYLOAD {
+                        return Err(Error::Invalid("record facts limit".into()));
+                    }
+                    self.tables.facts.put(&mut t, &k, &bytes).map_err(io)?;
+                    xor_record(&mut index_digest, 4, &k, &bytes);
+                } else if !self.tables.facts.delete(&mut t, &k).map_err(io)? {
+                    return Err(bad("missing record facts"));
+                }
+                stats.fact_writes += 1;
             }
             let old_encoded = old.as_ref().map(encode).transpose().map_err(io)?;
             let new_encoded = new.as_ref().map(encode).transpose().map_err(io)?;
@@ -905,7 +1240,7 @@ impl UnifiedLab {
             }
             // Reuse exactly the tree comparison used by the existing posting
             // update. Summary records and their seal share the native write txn.
-            if self.summaries
+            if self.summaries.enabled()
                 && !old.as_ref().zip(new.as_ref()).is_some_and(|(a, b)| {
                     a.start == b.start && mutable::same_line(&a.line, &b.line)
                 })
@@ -921,7 +1256,7 @@ impl UnifiedLab {
                 }
                 let replacement = new
                     .as_ref()
-                    .map(|g| FragmentSummary::build(g, cancel).map(|x| x.encode()))
+                    .map(|g| self.summaries.encode_game(g, cancel))
                     .transpose()?;
                 stats.summary_builds += u64::from(replacement.is_some());
                 if previous.as_deref() != replacement.as_ref().map(|b| b.as_slice()) {
@@ -1237,7 +1572,7 @@ mod tests {
             tables: db.tables,
             tx: &old,
             sid,
-            summaries: true,
+            summaries: SummaryMode::Full,
         };
         assert_eq!(read(&pin, &c, true).unwrap(), expected);
         drop(old);
@@ -1265,6 +1600,173 @@ mod tests {
         db.read(|p, c| {
             assert_eq!(p.verify(c)?, 0);
             assert_eq!(p.summary_bytes()?, 0);
+            Ok(())
+        })
+        .unwrap();
+        db.close();
+    }
+
+    #[test]
+    fn typed_analysis_scope_and_atomic_record_facts() {
+        use plybyte_index_lab::advanced::{
+            parse_fragment,
+            records::{Bounds, Criteria, EloMode, EloRange},
+            FragmentQuery,
+        };
+        let root = plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "native-analysis")
+            .unwrap();
+        struct Cleanup(PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(root.clone());
+        let db = UnifiedLab::open(&root.join("db"), &root, Some([31; 16])).unwrap();
+        let c = Cancel::default();
+        let mut game = plybyte_conformance::sample_game();
+        game.header.white_elo = Some(2600);
+        game.header.black_elo = Some(2500);
+        let mut analysis = game.clone();
+        analysis.header.white_elo = None;
+        analysis.header.black_elo = None;
+        analysis.header.result = GameResult::Unfinished;
+        let mut a = RecordAttributes::authored(&analysis).unwrap();
+        a.kind = RecordKind::Analysis;
+        a.source_record = Some(GameId(17));
+        let mut record = PlayableRecord {
+            game: analysis,
+            attributes: a,
+        };
+        let initial = db.read(|p, _| Ok(p.id())).unwrap();
+        let (sid, ids, stats) = db
+            .apply_measured(
+                initial,
+                vec![
+                    Mutation::Insert(game),
+                    Mutation::InsertRecord(record.clone()),
+                ],
+                &c,
+            )
+            .unwrap();
+        assert_eq!(stats.fact_writes, 1);
+        record.game.header.id = ids[1];
+        let f = CompiledFragment::new(FragmentQuery {
+            look_for: parse_fragment("Pe2").unwrap(),
+            last: 1,
+            ..Default::default()
+        })
+        .unwrap();
+        let read = |p: &Pinned<'_>,
+                    c: &Cancel,
+                    scope: RecordScope,
+                    elo: bool,
+                    prune: bool|
+         -> Result<Vec<GameId>> {
+            let criteria = Criteria {
+                scope,
+                elo: elo.then_some(EloRange {
+                    range: Bounds {
+                        min: Some(2000),
+                        max: None,
+                    },
+                    mode: EloMode::One,
+                }),
+                ..Default::default()
+            };
+            let mut out = vec![];
+            p.fragment_visit_scoped(
+                &f,
+                &Filter::All,
+                &CompiledMetadata::new(criteria)?,
+                Occurrences::All,
+                prune,
+                c,
+                |id, hits| {
+                    assert!(!hits.is_empty());
+                    out.push(id);
+                    Ok(())
+                },
+            )?;
+            Ok(out)
+        };
+        db.read(|p, c| {
+            assert_eq!(p.playable_record(ids[1], c)?, record);
+            for prune in [false, true] {
+                assert_eq!(read(p, c, RecordScope::Games, false, prune)?, vec![ids[0]]);
+                assert_eq!(
+                    read(p, c, RecordScope::Analysis, false, prune)?,
+                    vec![ids[1]]
+                );
+                assert_eq!(
+                    read(p, c, RecordScope::GamesAndAnalysis, false, prune)?,
+                    ids
+                );
+                assert_eq!(
+                    read(p, c, RecordScope::GamesAndAnalysis, true, prune)?,
+                    vec![ids[0]]
+                );
+                assert!(read(p, c, RecordScope::GuidingTexts, false, prune).is_err());
+            }
+            assert_eq!(p.verify(c)?, 2);
+            Ok(())
+        })
+        .unwrap();
+        assert!(db
+            .apply(sid, vec![Mutation::Replace(record.game.clone())], &c)
+            .is_err());
+        let mut replacement = record.clone();
+        replacement.attributes.annotator = Some("Annotated analysis".into());
+        assert!(db
+            .apply(
+                sid,
+                vec![
+                    Mutation::ReplaceRecord(replacement.clone()),
+                    Mutation::Delete(GameId(u64::MAX))
+                ],
+                &c
+            )
+            .is_err());
+        db.read(|p, c| {
+            assert_eq!(p.id(), sid);
+            assert_eq!(p.playable_record(ids[1], c)?, record);
+            Ok(())
+        })
+        .unwrap();
+        let (next, _, stats) = db
+            .apply_measured(sid, vec![Mutation::ReplaceRecord(replacement.clone())], &c)
+            .unwrap();
+        assert_eq!(
+            (
+                stats.fact_writes,
+                stats.summary_writes,
+                stats.index.posting_writes
+            ),
+            (1, 0, 0)
+        );
+        let compact = root.join("compact");
+        db.compact_copy(&compact).unwrap();
+        let sealed = UnifiedLab::open_readonly(&compact, &root, MAP_BYTES).unwrap();
+        sealed
+            .read(|p, c| {
+                assert_eq!(p.id(), next);
+                assert_eq!(p.playable_record(ids[1], c)?, replacement);
+                assert_eq!(
+                    read(p, c, RecordScope::Analysis, false, true)?,
+                    vec![ids[1]]
+                );
+                assert_eq!(p.verify(c)?, 2);
+                Ok(())
+            })
+            .unwrap();
+        sealed.close();
+        let (_, _, stats) = db
+            .apply_measured(next, vec![Mutation::Delete(ids[1])], &c)
+            .unwrap();
+        assert_eq!(stats.fact_writes, 1);
+        db.read(|p, c| {
+            assert_eq!(read(p, c, RecordScope::Analysis, false, true)?, vec![]);
+            assert_eq!(p.verify(c)?, 1);
             Ok(())
         })
         .unwrap();
