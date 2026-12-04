@@ -290,6 +290,60 @@ impl EarlySummary {
         }
         Ok(out)
     }
+    /// Parse the self-delimiting sparse base without expanding its extension.
+    fn sparse_early_parts(bytes: &[u8], cap: usize) -> Result<(&[u8], &[u8])> {
+        if ![16, 32, 64, 98].contains(&cap) || bytes.len() < 123 {
+            return Err(Error::Corrupt("sparse early length".into()));
+        }
+        let flags = u16::from_le_bytes(bytes[96..98].try_into().unwrap());
+        let n = 123 + 8 * flags.count_ones() as usize;
+        if flags >> 12 != 0 || n > bytes.len() {
+            return Err(Error::Corrupt("sparse early flags".into()));
+        }
+        let (base, tail) = bytes.split_at(n);
+        if tail.len() > cap || cap == 98 && tail.len() != 98 || !tail.is_empty() && tail.len() < 2 {
+            return Err(Error::Corrupt("early extension shape".into()));
+        }
+        Ok((base, tail))
+    }
+    /// Only expand the early projection for eligible windows and candidates.
+    /// Full semantic validation is performed by the owning store's seal.
+    pub fn sparse_early_may_match(bytes: &[u8], cap: usize, q: &CompiledFragment) -> Result<bool> {
+        let (base, tail) = Self::sparse_early_parts(bytes, cap)?;
+        let full = FragmentSummary::decode_sparse(base)?;
+        if !full.may_match(q) {
+            return Ok(false);
+        }
+        if tail.is_empty() {
+            return Ok(true);
+        }
+        let label = u16::from_le_bytes([tail[0], tail[1]]);
+        if label == 0 {
+            return Err(Error::Corrupt("zero FEN label".into()));
+        }
+        let start = if q.query.numbering == MoveNumbering::Relative {
+            1
+        } else {
+            u32::from(label)
+        };
+        let last = u32::from(q.query.last);
+        if last < start {
+            return Ok(false);
+        }
+        if last >= start + EARLY_LABELS {
+            return Ok(true);
+        }
+        let e = if cap == 98 {
+            Self::decode(tail)?
+        } else {
+            Self::decode_subset(tail, &full, cap)?
+                .ok_or_else(|| Error::Corrupt("missing early extension".into()))?
+        };
+        Ok(e.may_match(q).unwrap_or(true))
+    }
+    pub fn sparse_early_base(bytes: &[u8], cap: usize) -> Result<FragmentSummary> {
+        FragmentSummary::decode_sparse(Self::sparse_early_parts(bytes, cap)?.0)
+    }
     pub fn decode_sparse_early(
         bytes: &[u8],
         cap: usize,

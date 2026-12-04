@@ -229,3 +229,86 @@ fn bounded_early_subsets_and_first_hit_agree_with_canonical_tree() {
         }
     }
 }
+
+#[test]
+fn borrowed_moves_match_canonical_occurrences_and_lazy_early_masks() {
+    let c = Cancel::default();
+    for g in games() {
+        let bytes: Vec<_> = g
+            .line
+            .moves
+            .iter()
+            .flat_map(|n| n.word.to_le_bytes())
+            .collect();
+        let (full, early) = EarlySummary::build(&g, &c).unwrap();
+        for q in queries() {
+            let f = CompiledFragment::new(q.clone()).unwrap();
+            for cap in [16, 32, 64, 98] {
+                let packed = early.encode_sparse_early(&full, cap).unwrap();
+                let (full, e) = EarlySummary::decode_sparse_early(&packed, cap).unwrap();
+                assert_eq!(
+                    EarlySummary::sparse_early_may_match(&packed, cap, &f).unwrap(),
+                    full.may_match(&f) && e.as_ref().and_then(|v| v.may_match(&f)).unwrap_or(true)
+                );
+            }
+            if q.scope != Scope::Mainline {
+                continue;
+            }
+            for occ in [Occurrences::FirstPerGame, Occurrences::All] {
+                let mut old = vec![];
+                let mut new = vec![];
+                let mut a = Work::default();
+                let mut b = Work::default();
+                f.visit_hits(&g, occ, &c, &mut a, |h| {
+                    old.push(h);
+                    Ok(())
+                })
+                .unwrap();
+                f.visit_mainline_bytes((g.header.id, &g.start, &bytes), occ, &c, &mut b, |h| {
+                    new.push(h);
+                    Ok(())
+                })
+                .unwrap();
+                assert_eq!(new, old, "{:?} {:?}", g.header.id, q);
+                assert_eq!(a, b);
+            }
+        }
+    }
+}
+
+#[test]
+fn terminal_codes_follow_actual_board_not_result_tags() {
+    use plybyte_index_lab::advanced::records::{classify_ending, Ending};
+    let c = Cancel::default();
+    let mut cases = vec![];
+    let pgn=b"[Result \"0-1\"]\n\n1. f3 e5 2. g4 Qh4# 0-1\n\n[SetUp \"1\"]\n[FEN \"7k/5Q2/6K1/8/8/8/8/8 b - - 0 1\"]\n\n*\n\n[SetUp \"1\"]\n[FEN \"4k3/4R3/8/8/8/8/8/4K3 b - - 0 1\"]\n\n*\n\n1. e4 *\n";
+    pgn::read_pgn(&pgn[..], &c, |g| {
+        cases.push(g);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(cases.len(), 4);
+    for (mut g, expected) in cases.into_iter().zip([
+        Ending::Mate,
+        Ending::Stalemate,
+        Ending::Check,
+        Ending::Other,
+    ]) {
+        g.header.result = GameResult::Draw;
+        assert_eq!(classify_ending(&g, &c).unwrap(), expected);
+    }
+    let f = CompiledFragment::new(FragmentQuery {
+        look_for: parse_fragment("Pe4").unwrap(),
+        ..Default::default()
+    })
+    .unwrap();
+    assert!(f
+        .visit_mainline_bytes(
+            (GameId(1), &Start::Standard, &[0]),
+            Occurrences::All,
+            &c,
+            &mut Work::default(),
+            |_| Ok(())
+        )
+        .is_err());
+}

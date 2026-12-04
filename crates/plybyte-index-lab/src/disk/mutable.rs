@@ -156,7 +156,11 @@ fn replace_group(hits: &mut Vec<Hit>, id: GameId, old: &[Hit], new: &[Hit]) -> R
 fn scope_hits(hits: &[Hit], which: usize) -> impl Iterator<Item = &Hit> {
     hits.iter()
         .filter(move |h| which >= 2 || h.variation.is_empty())
-        .take(if which % 2 == 0 { 1 } else { usize::MAX })
+        .take(if which.is_multiple_of(2) {
+            1
+        } else {
+            usize::MAX
+        })
 }
 fn values(s: &OpeningStats) -> [u64; 8] {
     [

@@ -156,6 +156,18 @@ fn split(bytes: &[u8]) -> Result<(&[u8], &[u8])> {
     }
     Ok(bytes[8..].split_at(len))
 }
+/// Fixed-field projection of our own trusted, validated PBX2 header table.
+/// Does not replace full header decoding or validation of imported records.
+pub(crate) fn header_identity(bytes: &[u8]) -> Result<(GameId, u32)> {
+    let (h, rest) = split(bytes)?;
+    if h.len() < 12 || !rest.is_empty() {
+        return Err("bad split header projection".into());
+    }
+    Ok((
+        GameId(u64::from_le_bytes(h[..8].try_into()?)),
+        u32::from_le_bytes(h[h.len() - 4..].try_into()?),
+    ))
+}
 pub fn decode_header(bytes: &[u8]) -> Result<Header> {
     let (h, _) = split(bytes)?;
     codec_guard::header(h)?;
