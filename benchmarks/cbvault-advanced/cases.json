@@ -1,0 +1,118 @@
+[
+  {
+    "id": "initial",
+    "look": "Pe2",
+    "last": 1
+  },
+  {
+    "id": "strict-last-1",
+    "look": "Pe4 pe5 Nf3",
+    "last": 1
+  },
+  {
+    "id": "strict-last-2",
+    "look": "Pe4 pe5 Nf3",
+    "last": 2
+  },
+  {
+    "id": "bounded-fen",
+    "look": "Kg1",
+    "first": 10,
+    "last": 10
+  },
+  {
+    "id": "bounded-relative",
+    "look": "Kg1",
+    "first": 10,
+    "last": 10,
+    "numbering": "relative"
+  },
+  {
+    "id": "rare",
+    "look": "Bh7"
+  },
+  {
+    "id": "mirror-horizontal",
+    "look": "Bh7",
+    "mirror": "h"
+  },
+  {
+    "id": "mirror-vertical",
+    "look": "Bh7",
+    "mirror": "v"
+  },
+  {
+    "id": "mirror-both-or-exclude-length",
+    "look": "Bh7",
+    "or": "Nf5 Ng5",
+    "exclude": "pg6",
+    "mirror": "hv",
+    "length": 2
+  },
+  {
+    "id": "joker-exclude",
+    "look": "Xf3",
+    "exclude": "Nf3",
+    "mirror": "v",
+    "last": 15
+  },
+  {
+    "id": "exclude-only",
+    "exclude": "Xd5 xd5",
+    "length": 2,
+    "last": 5
+  },
+  {
+    "id": "or-only",
+    "or": "Nf3 nb8",
+    "last": 3
+  },
+  {
+    "id": "variation",
+    "look": "Bc4",
+    "last": 15,
+    "variations": true
+  },
+  {
+    "id": "mainline-control",
+    "look": "Bc4",
+    "last": 15
+  },
+  {
+    "id": "variation-length",
+    "look": "Bc4",
+    "last": 15,
+    "length": 3,
+    "variations": true
+  },
+  {
+    "id": "metadata-selective",
+    "look": "Nf3",
+    "elo_min": 2200,
+    "last": 15
+  },
+  {
+    "id": "metadata-result",
+    "look": "Pe4",
+    "result": "1/2",
+    "last": 5
+  },
+  {
+    "id": "ending-plus-position",
+    "look": "Pe2",
+    "last": 1,
+    "ending": "mate"
+  },
+  {
+    "id": "analysis-only",
+    "look": "Pe2",
+    "last": 1,
+    "records": "analysis"
+  },
+  {
+    "id": "all-records",
+    "look": "Pe2",
+    "last": 1,
+    "records": "all"
+  }
+]

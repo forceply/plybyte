@@ -1,0 +1,8 @@
+{
+  "repo": "https://github.com/itshak/cbvault",
+  "revision": "3ce3c52b0f64ff228735ff9099fc84627b1d034d",
+  "version": "0.4.0",
+  "gigachess": "0.3.1",
+  "gigachess_registry_sha256": "8a9609d092d582896b417ddedf0b520b5753a5bcf42a46e4d6d608769b2d04cf",
+  "status": "release-preparation commit; tag and registry publication not independently verified at pin time"
+}

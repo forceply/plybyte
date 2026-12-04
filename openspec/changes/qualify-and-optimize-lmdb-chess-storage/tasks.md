@@ -41,3 +41,5 @@
 - [ ] Complete checksum-free representative C probe and actual incremental Rust schema installed-package producer/consumer/return matrix.
 - [x] Archive professional 100k filtered paired comparisons (47238960046); numeric 369x case is empty, mixed query 64 matches.
 - [x] Archive official 3,410,497-game sealed frequency run with verified identities and resource metrics.
+
+- [ ] Mandatory CBVault 0.4.0 advanced-position parity: dependent change integrate-cbvault-040-position-parity; do not close production acceptance on exact-position measurements alone.

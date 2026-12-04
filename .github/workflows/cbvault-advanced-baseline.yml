@@ -1,0 +1,65 @@
+name: CBVault 0.4 advanced position baseline
+on:
+  push:
+    branches: [integration/p0-lmdb-qualification]
+    paths:
+      - "benchmarks/cbvault-advanced/**"
+      - ".github/workflows/cbvault-advanced-baseline.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich, standard, scale]
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build exactly pinned CBVault revision
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          pin=$(python3 -c 'import json;print(json.load(open("benchmarks/cbvault-advanced/baseline.json"))["revision"])')
+          git init "$RUNNER_TEMP/cbvault"
+          git -C "$RUNNER_TEMP/cbvault" fetch --depth=1 https://github.com/itshak/cbvault.git "$pin"
+          git -C "$RUNNER_TEMP/cbvault" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/cbvault" rev-parse HEAD)" = "$pin"
+          cd "$RUNNER_TEMP/cbvault"
+          rustup toolchain install 1.97.1 --profile minimal
+          cargo +1.97.1 build --release --locked -p cbvault-cli 2>&1 | tee "$GITHUB_WORKSPACE/evidence/build.txt"
+          cp Cargo.lock "$GITHUB_WORKSPACE/evidence/Cargo.lock"
+          cp target/release/cbvault "$RUNNER_TEMP/cbvault-baseline"
+          rm -rf target
+          { git rev-parse HEAD; rustc +1.97.1 -vV; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; sha256sum "$RUNNER_TEMP/cbvault-baseline"; } > "$GITHUB_WORKSPACE/evidence/environment.txt"
+      - name: Independent oracle self-tests and source fixture
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/oracle"
+          "$RUNNER_TEMP/oracle/bin/pip" install chess==1.11.2
+          (cd benchmarks/cbvault-advanced && "$RUNNER_TEMP/oracle/bin/python" -m unittest -v test_oracle) 2>&1 | tee evidence/oracle-tests.txt
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/native"
+      - name: Pinned release source measured full-membership baseline
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "${{ matrix.tier }}" == smoke ]]; then
+            args+=(--oracle)
+          else
+            # Focused scale screen; full independent oracle still required before acceptance.
+            args+=(--format 2cbh --case initial --case bounded-fen --case rare --case mirror-both-or-exclude-length --case variation-length --case metadata-selective --case ending-plus-position)
+          fi
+          /usr/bin/time -v -o evidence/resources.txt "$RUNNER_TEMP/oracle/bin/python" benchmarks/cbvault-advanced/compare.py --cli "$RUNNER_TEMP/cbvault-baseline" --native "$RUNNER_TEMP/native/native" --tier "${{ matrix.tier }}" --out evidence/results --reps 3 "${args[@]}" 2>&1 | tee evidence/benchmark.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: cbvault-040-${{ matrix.tier }}
+          path: evidence/
+          retention-days: 14
