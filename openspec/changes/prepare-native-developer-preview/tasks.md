@@ -1,9 +1,11 @@
 ## Tasks
 - [x] Select independent production track and defined milestones; no storage reselection.
-- [ ] Complete remaining compact-schema scale/footprint and paired planner/page regression checks.
-- [ ] Extract selected native modules into preview package with dependency-graph gate.
-- [ ] Implement public create/open/read/transaction/edit/import/export using qualified native code.
-- [ ] Complete exact/advanced/metadata/aggregate public entry points and optional acceleration fallback.
-- [ ] Complete native CLI and installed Rust/Python/JS application workflow, six-platform verification.
-- [ ] Complete sustained mixed workload, dictionary and resource lifecycle, dependency distribution and notices.
+- [ ] Verify new optional-index presets at 25k/100k/1M with complete file sizes, import and query measurements; prior full-reference compact-schema gate passed.
+- [x] Extract selected native modules into preview package; default dependency graph excludes alternate storage engines.
+- [x] Implement public create/open/read/transaction/edit/import/export using qualified native code.
+- [x] Implement exact/advanced/metadata/aggregate public entry points and optional acceleration fallback; official local eight-combination test passed.
+- [x] Implement CLI and preview application commands in installed-language test adapters.
+- [ ] Complete external Rust, CLI, installed Python/JS and six-platform verification.
+- [x] Pin official LMDB 1.0.3 with direct native dependency and source/license provenance; locally exercised on Linux x64.
+- [ ] Complete dependency distribution on all supported targets, symbol coexistence, sustained mixed workload, dictionary and resource lifecycle.
 - [ ] Owner review before publication or stable format identifiers.

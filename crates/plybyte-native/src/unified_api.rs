@@ -954,6 +954,7 @@ impl Pinned<'_> {
     }
     /// Diagnostic stage timers deliberately opt-in; do not compare profiled
     /// wall time to uninstrumented production latency.
+    #[allow(clippy::too_many_arguments)]
     pub fn fragment_visit_range_profiled(
         &self,
         fragment: &CompiledFragment,
@@ -1007,6 +1008,7 @@ impl Pinned<'_> {
             visit,
         )
     }
+    #[allow(clippy::too_many_arguments)]
     fn fragment_execute(
         &self,
         fragment: &CompiledFragment,
@@ -1394,6 +1396,7 @@ impl Pinned<'_> {
     }
     /// Native material/pawn extension benchmark. Uses the same authoritative
     /// tables and shared exact Pattern matcher; no alternate game store.
+    #[allow(clippy::too_many_arguments)]
     pub fn pattern_visit_range(
         &self,
         q: &Pattern,
@@ -2305,7 +2308,7 @@ impl UnifiedLab {
                     .map(|g| summaries.encode_game(g, cancel))
                     .transpose()?;
                 stats.summary_builds += u64::from(replacement.is_some());
-                if previous.as_deref() != replacement.as_ref().map(|b| b.as_slice()) {
+                if previous.as_deref() != replacement.as_deref() {
                     if let Some(v) = previous {
                         xor_record(&mut index_digest, 3, &k, &v);
                     }
@@ -3283,6 +3286,7 @@ mod tests {
             tables: db.tables,
             tx: &old,
             sid,
+            coverage: db.tables.coverage(&old).unwrap().0,
             summaries: mode,
         };
         assert_eq!(read(&pin, &c, true).unwrap(), expected);

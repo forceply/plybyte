@@ -1,0 +1,43 @@
+name: Native preview physical presets
+on:
+  push:
+    branches: [integration/p0-lmdb-qualification]
+    paths:
+      - ".github/workflows/native-preview-footprint.yml"
+      - "benchmarks/lmdb-qualification/preview_footprint.py"
+      - "crates/plybyte/examples/preview_footprint.rs"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich, standard]
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Build preview and verify licensed corpus
+        run: |
+          cargo build --locked --release -p plybyte --features cbvault --example preview_footprint --example native_annotated_check
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/corpus"
+      - name: Physical files, durable import and native queries
+        run: |
+          mkdir evidence
+          { git rev-parse HEAD; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          python3 benchmarks/lmdb-qualification/preview_footprint.py --tier "${{ matrix.tier }}" --corpus "$RUNNER_TEMP/corpus" --exe target/release/examples/preview_footprint --annotated-check target/release/examples/native_annotated_check --scratch "$RUNNER_TEMP/presets" --out evidence/results
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: preview-footprint-${{ matrix.tier }}
+          path: evidence/
+          retention-days: 14

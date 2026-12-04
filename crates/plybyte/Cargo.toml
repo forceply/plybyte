@@ -50,3 +50,7 @@ required-features = ["cbvault"]
 [[example]]
 name = "native_record_scope"
 required-features = ["cbvault"]
+
+[[example]]
+name = "preview_footprint"
+required-features = ["native", "cbvault"]

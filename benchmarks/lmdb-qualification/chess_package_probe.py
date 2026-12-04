@@ -20,17 +20,16 @@ def run(*args,cwd=None):
     proc.check_returncode()
     return proc.stdout
 def hash(p):return hashlib.sha256(p.read_bytes()).hexdigest()
-run(sys.executable,root/"prepare_official_binding.py",work/"sys")
 tree=work/"tree";tree.mkdir()
 # Extract only the committed public source. Never copy private corpora.
 archive=subprocess.check_output(["git","archive","HEAD"],cwd=repo)
 import tarfile,io
 with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
     tar.extractall(tree,filter="data")
-run(sys.executable,root/"prepare_integrated.py",tree,work/"sys")
 src=tree/"research/lmdb-chess-binding-lab";manifest=src/"Cargo.toml"
-with manifest.open("a") as f:f.write("\n[patch.crates-io]\nlmdb-master3-sys={path="+json.dumps(str(work/"sys"))+"}\n")
 shutil.copyfile(repo/"LICENSE",src/"LICENSE")
+shutil.copyfile(repo/"vendor/heed3/LICENSE",src/"LICENSE-HEED")
+shutil.copyfile(repo/"vendor/lmdb-master3-sys/LICENSE-APACHE",src/"LICENSE-SYS")
 shutil.copyfile(root/"upstream/1.0.3/LICENSE",src/"LICENSE-LMDB")
 notices=[]
 for n in ("mdb.c","midl.c","module.c","lmdb.h","midl.h"):
@@ -48,14 +47,14 @@ run("cargo","build","--release","--locked","--manifest-path",manifest,"--feature
 target=src/"target/release";binary=target/("plybyte_chess_probe.dll" if os.name=="nt" else "libplybyte_chess_probe.dylib" if sys.platform=="darwin" else "libplybyte_chess_probe.so")
 npm=work/"npm";npm.mkdir();shutil.copyfile(binary,npm/"index.node")
 (npm/"package.json").write_text(json.dumps({"name":"plybyte-chess-probe","version":"0.1.0","main":"index.node","private":True,"license":"MIT"}))
-for n in ("LICENSE","LICENSE-LMDB","NOTICE-LMDB"):shutil.copyfile(src/n,npm/n)
+for n in ("LICENSE","LICENSE-LMDB","NOTICE-LMDB","LICENSE-HEED","LICENSE-SYS"):shutil.copyfile(src/n,npm/n)
 run("npm","pack","--ignore-scripts",cwd=npm);tgz,=npm.glob("*.tgz")
 consumer=work/"node";consumer.mkdir();(consumer/"package.json").write_text('{"name":"consumer","version":"0.0.0","private":true}')
 run("npm","install","--ignore-scripts","--no-audit","--no-fund",tgz,cwd=consumer)
 scenario=json.loads((fixture/"binding-scenario.json").read_text(encoding="utf-8"))
 # Send JSON using stdin/file, not command-line size-limited payloads.
-py_runner=work/"run.py";py_runner.write_text('import json,sys,plybyte_chess_probe as p\nassert p.native_version()=="1.0.3"\nprint(p.execute(sys.argv[1],open(sys.argv[2],encoding="utf-8").read()))\n')
-node_runner=consumer/"run.cjs";node_runner.write_text('const p=require("plybyte-chess-probe");if(p.nativeVersion()!=="1.0.3")throw Error("version");console.log(p.execute(process.argv[2],require("fs").readFileSync(process.argv[3],"utf8")))\n')
+py_runner=work/"run.py";py_runner.write_text('import json,sys,plybyte_chess_probe as p\nassert p.native_version()=="1.0.3"\nr=open(sys.argv[2],encoding="utf-8").read()\nprint((p.preview_execute if json.loads(r).get("preview") else p.execute)(sys.argv[1],r))\n')
+node_runner=consumer/"run.cjs";node_runner.write_text('const p=require("plybyte-chess-probe");if(p.nativeVersion()!=="1.0.3")throw Error("version");const r=require("fs").readFileSync(process.argv[3],"utf8");console.log((JSON.parse(r).preview?p.previewExecute:p.execute)(process.argv[2],r))\n')
 req=work/"request.json";counts={}
 def execute(lang,db,request,fail=False):
     print("EXEC",lang,db.name,request["op"],"expected_failure",fail,flush=True)
@@ -111,10 +110,34 @@ for writer,reader in [("python","node"),("node","python")]:
     execute(writer,sealed,{"op":"apply","expected":sid2,"changes":[{"replace":scenario["replace"]}],"read_only":True},True)
     assert hash(sealed)==before_hash
     shutil.copyfile(sealed,out/(writer+"-sealed.pbtest"))
+# Public API application workflow in installed language consumers.
+preview=work/"public-preview.pbtest"
+def pv(lang,op,**kw):
+    return execute(lang,preview,{"op":op,"preview":True,**kw})
+sid=pv("python","create",preset="compact")["snapshot"]
+sid=pv("node","import_pgn",pgn='[White "Alpha"]\n[Black "Beta"]\n[Result "*"]\n\n1. e4 {comment} e5 *\n')["snapshot"]
+q={"filter":"All","position":{"position":{"Exact":"Standard"},"scope":"Mainline","occurrences":"FirstPerGame"},"sort":"Id"}
+page={"limit":25,"after":None,"exact_total":True}
+before=pv("python","page",query=q,page=page)
+assert before["exact_total"]==1
+record=pv("node","record",id=1)
+assert "comment" in json.dumps(record)
+opening=pv("python","opening",query=q)
+frag=pv("node","fragment",look="Pe4")
+for preset in ("personal","reference","compact"):
+    sid=pv("python","indexes",preset=preset)["snapshot"]
+    assert pv("node","page",query=q,page=page)["rows"]==before["rows"]
+    assert pv("node","opening",query=q)==opening
+    assert pv("python","fragment",look="Pe4")["rows"]==frag["rows"]
+record["game"]["header"]["white"]["name"]="Edited"
+sid=pv("node","replace",record=record,expected=sid)["snapshot"]
+assert pv("python","record",id=1)==record
+assert pv("node","verify")["count"]==1
+assert "Edited" in pv("python","export")["jsonl"]
 # Optionally verify images produced by other architectures using installed packages.
 # A second matrix can reuse the exact wheel and tarball rather than rebuild.
 shutil.copyfile(wheel,out/wheel.name)
 shutil.copyfile(tgz,out/tgz.name)
-report={"native_version":"1.0.3","scenario_sha256":hash(fixture/"binding-scenario.json"),"games":len(scenario["games"]),"queries":len(scenario["queries"]),"advanced_queries":len(scenario["advanced"]),"operation_counts":counts,"rollback_verified":True,"read_only_compact_verified":True,"pagination_verified":True,"pre_cancel_verified":True,"stale_generation_rejected":True,"wheel_sha256":hash(wheel),"npm_sha256":hash(tgz),"sealed_sha256":{lang:hash(out/(lang+"-sealed.pbtest")) for lang in ("python","node")},"qualification":"incremental native split records and P3 posting deltas; packages not published"}
+report={"native_version":"1.0.3","scenario_sha256":hash(fixture/"binding-scenario.json"),"games":len(scenario["games"]),"queries":len(scenario["queries"]),"advanced_queries":len(scenario["advanced"]),"operation_counts":counts,"public_preview_verified":True,"rollback_verified":True,"read_only_compact_verified":True,"pagination_verified":True,"pre_cancel_verified":True,"stale_generation_rejected":True,"wheel_sha256":hash(wheel),"npm_sha256":hash(tgz),"sealed_sha256":{lang:hash(out/(lang+"-sealed.pbtest")) for lang in ("python","node")},"qualification":"incremental native split records and P3 posting deltas; packages not published"}
 (out/"report.json").write_text(json.dumps(report,indent=2))
 shutil.rmtree(work)

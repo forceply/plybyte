@@ -1,0 +1,72 @@
+name: Native developer preview consumers
+on:
+  push:
+    branches: [integration/p0-lmdb-qualification]
+    paths:
+      - ".github/workflows/native-preview.yml"
+      - "scripts/native-preview-cli.py"
+      - "crates/plybyte*/**"
+      - "vendor/**"
+      - "Cargo.lock"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  installed:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: mac-arm64}
+          - {os: macos-15-intel, id: mac-x64}
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Native public API and dependency graph
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          cargo tree --locked -p plybyte -e normal > evidence/dependencies.txt
+          ! grep -E '(^|[[:space:]])(rusqlite|redb|duckdb|tantivy|plybyte-conformance) v' evidence/dependencies.txt
+          cargo test --locked -p plybyte --test native_preview 2>&1 | tee evidence/public-api.txt
+          cargo test --locked -p plybyte-native --lib 2>&1 | tee evidence/engine.txt
+      - name: External Git dependency and installed CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/external-preview"
+          mkdir -p "$root/tests" "$root/src"
+          printf '[package]\nname="preview-consumer"\nversion="0.0.0"\nedition="2021"\n[dependencies]\nplybyte={git="https://github.com/itshak/plybyte.git",rev="%s",features=["cbvault"]}\n[dev-dependencies]\nserde_json="1"\n' "$GITHUB_SHA" > "$root/Cargo.toml"
+          printf 'fn main() {}\n' > "$root/src/main.rs"
+          sed '/^#!\[cfg(feature = "native")\]/d' crates/plybyte/tests/native_preview.rs > "$root/tests/workflow.rs"
+          cargo test --manifest-path "$root/Cargo.toml" 2>&1 | tee evidence/external.txt
+          cp "$root/Cargo.lock" evidence/external-Cargo.lock
+          cargo install --locked --path crates/plybyte-cli --root "$RUNNER_TEMP/installed" 2>&1 | tee evidence/install.txt
+          exe="$RUNNER_TEMP/installed/bin/plybyte"
+          if [ -f "$exe.exe" ]; then exe="$exe.exe"; fi
+          python scripts/native-preview-cli.py "$exe" | tee evidence/cli.json
+          mkdir -p evidence/bin
+          cp "$exe" evidence/bin/
+          cp vendor/PROVENANCE.md evidence/
+          cp vendor/heed3/LICENSE evidence/HEED-LICENSE
+          cp vendor/lmdb-master3-sys/LICENSE-APACHE evidence/SYS-LICENSE
+          cp vendor/lmdb-master3-sys/lmdb/libraries/liblmdb/LICENSE evidence/LMDB-LICENSE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: native-preview-${{ matrix.id }}
+          path: evidence/
+          retention-days: 14

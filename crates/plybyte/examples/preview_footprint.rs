@@ -1,0 +1,141 @@
+//! Physical developer-preview comparison using the public API, not a laboratory engine.
+use plybyte::*;
+use sha2::{Digest, Sha256};
+use std::{
+    io::Write,
+    path::Path,
+    time::{Duration, Instant},
+};
+
+struct HashWriter(Sha256);
+impl Write for HashWriter {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.update(bytes);
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+fn report(db: &NativeDatabase, compact: &Path, c: &Cancel) -> Result<serde_json::Value> {
+    let t = Instant::now();
+    let mut hash = HashWriter(Sha256::new());
+    let (records, tables) = db.read(c, |s| {
+        s.export_records(&mut hash)?;
+        Ok((s.count()?, s.table_bytes()?))
+    })?;
+    let export_ms = t.elapsed().as_millis();
+    let logical = format!("{:x}", hash.0.finalize());
+    let t = Instant::now();
+    let compacted = db.compact_copy(compact)?;
+    let compact_ms = t.elapsed().as_millis();
+    let q = Query {
+        filter: Filter::All,
+        position: Some(PositionQuery {
+            position: Position::Exact(Start::Standard),
+            scope: Scope::Mainline,
+            occurrences: Occurrences::FirstPerGame,
+        }),
+        sort: Sort::Id,
+    };
+    let metadata = Query {
+        filter: Filter::Text {
+            field: Field::EitherPlayer,
+            mode: TextMatch::Prefix,
+            value: "A".into(),
+        },
+        position: None,
+        sort: Sort::Id,
+    };
+    let f = advanced::FragmentQuery {
+        look_for: advanced::parse_fragment("Pd4")?,
+        ..Default::default()
+    };
+    let p = PageRequest {
+        limit: 25,
+        after: None,
+        exact_total: true,
+    };
+    let mut results = serde_json::Map::new();
+    for repeat in 0..3 {
+        let t = Instant::now();
+        let a = db.read(c, |s| s.page(&q, &p))?;
+        let exact_ms = t.elapsed().as_secs_f64() * 1000.;
+        let t = Instant::now();
+        let b = db.read(c, |s| s.aggregate(&q))?;
+        let aggregate_ms = t.elapsed().as_secs_f64() * 1000.;
+        let t = Instant::now();
+        let m = db.read(c, |s| s.page(&metadata, &p))?;
+        let metadata_ms = t.elapsed().as_secs_f64() * 1000.;
+        let t = Instant::now();
+        let g = db.read(c, |s| {
+            s.fragment_page(
+                &f,
+                &Filter::All,
+                &advanced::Criteria::default(),
+                Occurrences::FirstPerGame,
+                &p,
+            )
+        })?;
+        let fragment_ms = t.elapsed().as_secs_f64() * 1000.;
+        // Exclude source-local generation cursors from cross-preset comparison.
+        let semantic = serde_json::json!({"exact":[a.rows,a.exact_total],"opening":b.into_iter().collect::<Vec<_>>(),"metadata":[m.rows,m.exact_total],"fragment":[g.rows,g.exact_total]});
+        let digest = format!(
+            "{:x}",
+            Sha256::digest(serde_json::to_vec(&semantic).map_err(|e| Error::Io(e.to_string()))?)
+        );
+        results.insert(repeat.to_string(),serde_json::json!({"exact_ms":exact_ms,"aggregate_ms":aggregate_ms,"metadata_ms":metadata_ms,"fragment_ms":fragment_ms,"query_sha256":digest}));
+    }
+    Ok(
+        serde_json::json!({"records":records,"logical_sha256":logical,"table_bytes":tables,"allocated_bytes":db.allocated_bytes(),"compacted_bytes":compacted,"export_ms":export_ms,"compact_ms":compact_ms,"queries":results}),
+    )
+}
+fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let a: Vec<_> = std::env::args_os().skip(1).collect();
+    if a.len() != 5 {
+        return Err("source.2cbh database compact-copy preset fresh|transition".into());
+    }
+    assert_eq!(NativeDatabase::runtime_version(), (1, 0, 3));
+    let source = Path::new(&a[0]);
+    let path = Path::new(&a[1]);
+    let compact = Path::new(&a[2]);
+    let indexes = match a[3].to_str() {
+        Some("compact") => IndexOptions::COMPACT,
+        Some("personal") => IndexOptions::PERSONAL,
+        Some("reference") => IndexOptions::REFERENCE,
+        _ => return Err("preset".into()),
+    };
+    let opts = NativeOptions {
+        map_bytes: 32usize * 1024 * 1024 * 1024,
+        max_read_age: Duration::from_secs(1800),
+    };
+    let c = Cancel::default();
+    let t = Instant::now();
+    let db = if a[4] == "fresh" {
+        let db = NativeDatabase::create(path, indexes, opts)?;
+        let r = plybyte::native_import::import_chessbase(
+            &db,
+            source,
+            records::RecordScope::GamesAndAnalysis,
+            128,
+            &c,
+        )?;
+        eprintln!("durably imported {} records", r.committed);
+        db
+    } else if a[4] == "transition" {
+        let db = NativeDatabase::open(path, opts)?;
+        db.set_indexes(db.snapshot_id()?, indexes, &c)?;
+        db
+    } else {
+        return Err("mode".into());
+    };
+    let build_ms = t.elapsed().as_millis();
+    let result = report(&db, compact, &c)?;
+    let writable_file_bytes = std::fs::metadata(path)?.len();
+    db.close();
+    println!(
+        "{}",
+        serde_json::json!({"preset":a[3].to_string_lossy(),"mode":a[4].to_string_lossy(),"build_ms":build_ms,"writable_file_bytes":writable_file_bytes,"measurement":result})
+    );
+    Ok(())
+}

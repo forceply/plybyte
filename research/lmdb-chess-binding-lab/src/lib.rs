@@ -1,7 +1,8 @@
 //! Thin test bindings over the same native Rust qualification API.
 use plybyte_core::*;
 use plybyte_index_lab::Source;
-use plybyte_transactional_experiments::unified_api::{Mutation, UnifiedLab};
+use plybyte_native::unified_api::{Mutation, UnifiedLab};
+mod preview;
 use serde_json::{json, Value};
 use std::{ffi::CString, path::Path, ptr};
 type R<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -247,10 +248,15 @@ mod python {
     fn execute(path: &str, request: &str) -> PyResult<String> {
         super::execute(path, request).map_err(|e| PyValueError::new_err(e.to_string()))
     }
+    #[pyfunction]
+    fn preview_execute(path: &str, request: &str) -> PyResult<String> {
+        super::preview::execute(path, request).map_err(|e| PyValueError::new_err(e.to_string()))
+    }
     #[pymodule]
     fn plybyte_chess_probe(m: &Bound<'_, PyModule>) -> PyResult<()> {
         m.add_function(wrap_pyfunction!(native_version, m)?)?;
         m.add_function(wrap_pyfunction!(execute, m)?)?;
+        m.add_function(wrap_pyfunction!(preview_execute, m)?)?;
         Ok(())
     }
 }
@@ -260,6 +266,10 @@ mod node {
     #[napi(js_name = "nativeVersion")]
     pub fn native_version() -> String {
         super::version()
+    }
+    #[napi(js_name = "previewExecute")]
+    pub fn preview_execute(path: String, request: String) -> napi::Result<String> {
+        super::preview::execute(&path, &request).map_err(|e| napi::Error::from_reason(e.to_string()))
     }
     #[napi(js_name = "execute")]
     pub fn execute(path: String, request: String) -> napi::Result<String> {

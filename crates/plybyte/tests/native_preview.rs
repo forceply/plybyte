@@ -56,6 +56,7 @@ fn req() -> PageRequest {
         exact_total: true,
     }
 }
+#[allow(clippy::type_complexity)]
 fn observations(
     db: &NativeDatabase,
 ) -> (
