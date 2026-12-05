@@ -1,0 +1,23 @@
+	Command being timed: "target/release/examples/preview_footprint /home/runner/work/_temp/corpus/native/realistic-1000000.2cbh /home/runner/work/_temp/presets/reference.db /home/runner/work/_temp/presets/reference.compact reference fresh"
+	User time (seconds): 742.50
+	System time (seconds): 587.30
+	Percent of CPU this job got: 43%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 50:23.60
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 5639172
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1
+	Minor (reclaiming a frame) page faults: 137718
+	Voluntary context switches: 1358199
+	Involuntary context switches: 7233
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 12590368040
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

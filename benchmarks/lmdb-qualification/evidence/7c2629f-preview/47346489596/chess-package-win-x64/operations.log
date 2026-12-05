@@ -1,0 +1,895 @@
+python python-chess.pbtest create rc=0 expected_failure=False
+
+node python-chess.pbtest read rc=0 expected_failure=False
+
+node python-chess.pbtest query rc=0 expected_failure=False
+
+node python-chess.pbtest query rc=0 expected_failure=False
+
+node python-chess.pbtest query rc=0 expected_failure=False
+
+node python-chess.pbtest query rc=0 expected_failure=False
+
+node python-chess.pbtest query rc=0 expected_failure=False
+
+node python-chess.pbtest query rc=0 expected_failure=False
+
+node python-chess.pbtest query rc=0 expected_failure=False
+
+node python-chess.pbtest query rc=0 expected_failure=False
+
+node python-chess.pbtest query rc=0 expected_failure=False
+
+node python-chess.pbtest query rc=0 expected_failure=False
+
+node python-chess.pbtest query rc=0 expected_failure=False
+
+node python-chess.pbtest query rc=0 expected_failure=False
+
+node python-chess.pbtest query rc=0 expected_failure=False
+
+node python-chess.pbtest query rc=0 expected_failure=False
+
+node python-chess.pbtest query rc=0 expected_failure=False
+
+node python-chess.pbtest query rc=0 expected_failure=False
+
+node python-chess.pbtest query rc=0 expected_failure=False
+
+node python-chess.pbtest fragment rc=0 expected_failure=False
+
+node python-chess.pbtest fragment rc=0 expected_failure=False
+
+node python-chess.pbtest fragment rc=0 expected_failure=False
+
+node python-chess.pbtest fragment rc=0 expected_failure=False
+
+node python-chess.pbtest fragment rc=0 expected_failure=False
+
+node python-chess.pbtest fragment rc=0 expected_failure=False
+
+node python-chess.pbtest fragment rc=0 expected_failure=False
+
+node python-chess.pbtest fragment rc=0 expected_failure=False
+
+node python-chess.pbtest fragment rc=0 expected_failure=False
+
+node python-chess.pbtest fragment rc=0 expected_failure=False
+
+node python-chess.pbtest fragment rc=0 expected_failure=False
+
+node python-chess.pbtest fragment rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest page rc=0 expected_failure=False
+
+node python-chess.pbtest apply rc=1 expected_failure=True
+D:\a\plybyte\plybyte\evidence\scratch\node\run.cjs:1
+const p=require("plybyte-chess-probe");if(p.nativeVersion()!=="1.0.3")throw Error("version");const r=require("fs").readFileSync(process.argv[3],"utf8");console.log((JSON.parse(r).preview?p.previewExecute:p.execute)(process.argv[2],r))
+                                                                                                                                                                                                                      ^
+
+Error: Cancelled
+    at Object.<anonymous> (D:\a\plybyte\plybyte\evidence\scratch\node\run.cjs:1:215)
+    at Module._compile (node:internal/modules/cjs/loader:1781:14)
+    at Object..js (node:internal/modules/cjs/loader:1913:10)
+    at Module.load (node:internal/modules/cjs/loader:1505:32)
+    at Function._load (node:internal/modules/cjs/loader:1309:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)
+    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+    at node:internal/main/run_main_module:36:49 {
+  code: 'GenericFailure'
+}
+
+Node.js v22.23.5
+
+python python-chess.pbtest read rc=0 expected_failure=False
+
+node python-chess.pbtest apply rc=1 expected_failure=True
+D:\a\plybyte\plybyte\evidence\scratch\node\run.cjs:1
+const p=require("plybyte-chess-probe");if(p.nativeVersion()!=="1.0.3")throw Error("version");const r=require("fs").readFileSync(process.argv[3],"utf8");console.log((JSON.parse(r).preview?p.previewExecute:p.execute)(process.argv[2],r))
+                                                                                                                                                                                                                      ^
+
+Error: NotFound
+    at Object.<anonymous> (D:\a\plybyte\plybyte\evidence\scratch\node\run.cjs:1:215)
+    at Module._compile (node:internal/modules/cjs/loader:1781:14)
+    at Object..js (node:internal/modules/cjs/loader:1913:10)
+    at Module.load (node:internal/modules/cjs/loader:1505:32)
+    at Function._load (node:internal/modules/cjs/loader:1309:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)
+    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+    at node:internal/main/run_main_module:36:49 {
+  code: 'GenericFailure'
+}
+
+Node.js v22.23.5
+
+python python-chess.pbtest read rc=0 expected_failure=False
+
+node python-chess.pbtest apply rc=0 expected_failure=False
+
+node python-chess.pbtest apply rc=1 expected_failure=True
+D:\a\plybyte\plybyte\evidence\scratch\node\run.cjs:1
+const p=require("plybyte-chess-probe");if(p.nativeVersion()!=="1.0.3")throw Error("version");const r=require("fs").readFileSync(process.argv[3],"utf8");console.log((JSON.parse(r).preview?p.previewExecute:p.execute)(process.argv[2],r))
+                                                                                                                                                                                                                      ^
+
+Error: Conflict
+    at Object.<anonymous> (D:\a\plybyte\plybyte\evidence\scratch\node\run.cjs:1:215)
+    at Module._compile (node:internal/modules/cjs/loader:1781:14)
+    at Object..js (node:internal/modules/cjs/loader:1913:10)
+    at Module.load (node:internal/modules/cjs/loader:1505:32)
+    at Function._load (node:internal/modules/cjs/loader:1309:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)
+    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+    at node:internal/main/run_main_module:36:49 {
+  code: 'GenericFailure'
+}
+
+Node.js v22.23.5
+
+python python-chess.pbtest read rc=0 expected_failure=False
+
+python python-chess.pbtest query rc=0 expected_failure=False
+
+python python-chess.pbtest query rc=0 expected_failure=False
+
+python python-chess.pbtest query rc=0 expected_failure=False
+
+python python-chess.pbtest query rc=0 expected_failure=False
+
+python python-chess.pbtest query rc=0 expected_failure=False
+
+python python-chess.pbtest query rc=0 expected_failure=False
+
+python python-chess.pbtest query rc=0 expected_failure=False
+
+python python-chess.pbtest query rc=0 expected_failure=False
+
+python python-chess.pbtest query rc=0 expected_failure=False
+
+python python-chess.pbtest query rc=0 expected_failure=False
+
+python python-chess.pbtest query rc=0 expected_failure=False
+
+python python-chess.pbtest query rc=0 expected_failure=False
+
+python python-chess.pbtest query rc=0 expected_failure=False
+
+python python-chess.pbtest query rc=0 expected_failure=False
+
+python python-chess.pbtest query rc=0 expected_failure=False
+
+python python-chess.pbtest query rc=0 expected_failure=False
+
+python python-chess.pbtest query rc=0 expected_failure=False
+
+python python-chess.pbtest fragment rc=0 expected_failure=False
+
+python python-chess.pbtest fragment rc=0 expected_failure=False
+
+python python-chess.pbtest fragment rc=0 expected_failure=False
+
+python python-chess.pbtest fragment rc=0 expected_failure=False
+
+node python-chess.pbtest verify rc=0 expected_failure=False
+
+python python-chess.pbtest verify rc=0 expected_failure=False
+
+node python-chess.pbtest compact rc=0 expected_failure=False
+
+python python-sealed.pbtest read rc=0 expected_failure=False
+
+python python-sealed.pbtest apply rc=1 expected_failure=True
+Traceback (most recent call last):
+  File "D:\a\plybyte\plybyte\evidence\scratch\run.py", line 4, in <module>
+    print((p.preview_execute if json.loads(r).get("preview") else p.execute)(sys.argv[1],r))
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: ReadOnly
+
+node node-chess.pbtest create rc=0 expected_failure=False
+
+python node-chess.pbtest read rc=0 expected_failure=False
+
+python node-chess.pbtest query rc=0 expected_failure=False
+
+python node-chess.pbtest query rc=0 expected_failure=False
+
+python node-chess.pbtest query rc=0 expected_failure=False
+
+python node-chess.pbtest query rc=0 expected_failure=False
+
+python node-chess.pbtest query rc=0 expected_failure=False
+
+python node-chess.pbtest query rc=0 expected_failure=False
+
+python node-chess.pbtest query rc=0 expected_failure=False
+
+python node-chess.pbtest query rc=0 expected_failure=False
+
+python node-chess.pbtest query rc=0 expected_failure=False
+
+python node-chess.pbtest query rc=0 expected_failure=False
+
+python node-chess.pbtest query rc=0 expected_failure=False
+
+python node-chess.pbtest query rc=0 expected_failure=False
+
+python node-chess.pbtest query rc=0 expected_failure=False
+
+python node-chess.pbtest query rc=0 expected_failure=False
+
+python node-chess.pbtest query rc=0 expected_failure=False
+
+python node-chess.pbtest query rc=0 expected_failure=False
+
+python node-chess.pbtest query rc=0 expected_failure=False
+
+python node-chess.pbtest fragment rc=0 expected_failure=False
+
+python node-chess.pbtest fragment rc=0 expected_failure=False
+
+python node-chess.pbtest fragment rc=0 expected_failure=False
+
+python node-chess.pbtest fragment rc=0 expected_failure=False
+
+python node-chess.pbtest fragment rc=0 expected_failure=False
+
+python node-chess.pbtest fragment rc=0 expected_failure=False
+
+python node-chess.pbtest fragment rc=0 expected_failure=False
+
+python node-chess.pbtest fragment rc=0 expected_failure=False
+
+python node-chess.pbtest fragment rc=0 expected_failure=False
+
+python node-chess.pbtest fragment rc=0 expected_failure=False
+
+python node-chess.pbtest fragment rc=0 expected_failure=False
+
+python node-chess.pbtest fragment rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest page rc=0 expected_failure=False
+
+python node-chess.pbtest apply rc=1 expected_failure=True
+Traceback (most recent call last):
+  File "D:\a\plybyte\plybyte\evidence\scratch\run.py", line 4, in <module>
+    print((p.preview_execute if json.loads(r).get("preview") else p.execute)(sys.argv[1],r))
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: Cancelled
+
+node node-chess.pbtest read rc=0 expected_failure=False
+
+python node-chess.pbtest apply rc=1 expected_failure=True
+Traceback (most recent call last):
+  File "D:\a\plybyte\plybyte\evidence\scratch\run.py", line 4, in <module>
+    print((p.preview_execute if json.loads(r).get("preview") else p.execute)(sys.argv[1],r))
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: NotFound
+
+node node-chess.pbtest read rc=0 expected_failure=False
+
+python node-chess.pbtest apply rc=0 expected_failure=False
+
+python node-chess.pbtest apply rc=1 expected_failure=True
+Traceback (most recent call last):
+  File "D:\a\plybyte\plybyte\evidence\scratch\run.py", line 4, in <module>
+    print((p.preview_execute if json.loads(r).get("preview") else p.execute)(sys.argv[1],r))
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: Conflict
+
+node node-chess.pbtest read rc=0 expected_failure=False
+
+node node-chess.pbtest query rc=0 expected_failure=False
+
+node node-chess.pbtest query rc=0 expected_failure=False
+
+node node-chess.pbtest query rc=0 expected_failure=False
+
+node node-chess.pbtest query rc=0 expected_failure=False
+
+node node-chess.pbtest query rc=0 expected_failure=False
+
+node node-chess.pbtest query rc=0 expected_failure=False
+
+node node-chess.pbtest query rc=0 expected_failure=False
+
+node node-chess.pbtest query rc=0 expected_failure=False
+
+node node-chess.pbtest query rc=0 expected_failure=False
+
+node node-chess.pbtest query rc=0 expected_failure=False
+
+node node-chess.pbtest query rc=0 expected_failure=False
+
+node node-chess.pbtest query rc=0 expected_failure=False
+
+node node-chess.pbtest query rc=0 expected_failure=False
+
+node node-chess.pbtest query rc=0 expected_failure=False
+
+node node-chess.pbtest query rc=0 expected_failure=False
+
+node node-chess.pbtest query rc=0 expected_failure=False
+
+node node-chess.pbtest query rc=0 expected_failure=False
+
+node node-chess.pbtest fragment rc=0 expected_failure=False
+
+node node-chess.pbtest fragment rc=0 expected_failure=False
+
+node node-chess.pbtest fragment rc=0 expected_failure=False
+
+node node-chess.pbtest fragment rc=0 expected_failure=False
+
+python node-chess.pbtest verify rc=0 expected_failure=False
+
+node node-chess.pbtest verify rc=0 expected_failure=False
+
+python node-chess.pbtest compact rc=0 expected_failure=False
+
+node node-sealed.pbtest read rc=0 expected_failure=False
+
+node node-sealed.pbtest apply rc=1 expected_failure=True
+D:\a\plybyte\plybyte\evidence\scratch\node\run.cjs:1
+const p=require("plybyte-chess-probe");if(p.nativeVersion()!=="1.0.3")throw Error("version");const r=require("fs").readFileSync(process.argv[3],"utf8");console.log((JSON.parse(r).preview?p.previewExecute:p.execute)(process.argv[2],r))
+                                                                                                                                                                                                                      ^
+
+Error: ReadOnly
+    at Object.<anonymous> (D:\a\plybyte\plybyte\evidence\scratch\node\run.cjs:1:215)
+    at Module._compile (node:internal/modules/cjs/loader:1781:14)
+    at Object..js (node:internal/modules/cjs/loader:1913:10)
+    at Module.load (node:internal/modules/cjs/loader:1505:32)
+    at Function._load (node:internal/modules/cjs/loader:1309:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)
+    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+    at node:internal/main/run_main_module:36:49 {
+  code: 'GenericFailure'
+}
+
+Node.js v22.23.5
+
+python public-preview.pbtest create rc=0 expected_failure=False
+
+node public-preview.pbtest import_pgn rc=0 expected_failure=False
+
+python public-preview.pbtest page rc=0 expected_failure=False
+
+node public-preview.pbtest record rc=0 expected_failure=False
+
+python public-preview.pbtest opening rc=0 expected_failure=False
+
+node public-preview.pbtest fragment rc=0 expected_failure=False
+
+python public-preview.pbtest indexes rc=0 expected_failure=False
+
+node public-preview.pbtest page rc=0 expected_failure=False
+
+node public-preview.pbtest opening rc=0 expected_failure=False
+
+python public-preview.pbtest fragment rc=0 expected_failure=False
+
+python public-preview.pbtest indexes rc=0 expected_failure=False
+
+node public-preview.pbtest page rc=0 expected_failure=False
+
+node public-preview.pbtest opening rc=0 expected_failure=False
+
+python public-preview.pbtest fragment rc=0 expected_failure=False
+
+python public-preview.pbtest indexes rc=0 expected_failure=False
+
+node public-preview.pbtest page rc=0 expected_failure=False
+
+node public-preview.pbtest opening rc=0 expected_failure=False
+
+python public-preview.pbtest fragment rc=0 expected_failure=False
+
+node public-preview.pbtest replace rc=0 expected_failure=False
+
+python public-preview.pbtest record rc=0 expected_failure=False
+
+node public-preview.pbtest verify rc=0 expected_failure=False
+
+python public-preview.pbtest export rc=0 expected_failure=False

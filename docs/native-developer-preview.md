@@ -108,3 +108,54 @@ The experimental CBVault convergence PR #14 and PlyByte PR #5 remain
 independent. CBVault PR #15 (5579978) has passed all eight reported checks,
 including CI and native corpus benchmark jobs; it remains draft for owner
 review. No public adoption, publication or downstream database migration.
+
+## Completed physical and consumer qualification (2026-12-05)
+
+Verified complete compacted bytes (MB, decimal), not authoritative-column
+estimates. Native sources share the manifest's normalized tree hash, and
+native presets share complete logical-record and query hashes.
+
+| Games | CBH | 2CBH | Compact | Personal | Reference |
+|---:|---:|---:|---:|---:|---:|
+| 25,000 | 9.479 | 45.735 | 10.457 | 27.939 | 104.407 |
+| 100,000 annotated | 90.725 | 180.638 | 149.991 | 220.680 | 1083.130 |
+| 1,000,000 | 343.830 | 976.653 | 388.518 | 1119.773 | 4633.911 |
+
+CBH and 2CBH companion files are grouped by the registered manifest naming
+convention; compare explicit listed files rather than assuming identical
+native index coverage. The rich corpus is intentionally annotation-heavy.
+Million-game durable fresh import seconds 93.258 / 228.223 / 2984.574
+for Compact / Personal / Reference; allocated writable file bytes
+388714496 / 1129431040 / 4774572032. Peak RSS includes mapped pages.
+No cold-cache claim: the timing loop follows export and compaction.
+The 25k staged transition Reference index construction took 7.903 s;
+the large-scale staged build still needs measurement.
+
+Actual installed Rust/CLI six-platform workflow 47352222800 passed all
+six targets with staged-copy, cancellation and mixed reader/writer tests.
+Correctness 47352222892 passed all eight jobs. Installed Python/npm physical
+roundtrip 47346489596 passed for 7c2629f; the newer repeat 47352222966
+was interrupted in the macOS ARM64 package job. The official native
+repeat 47352222953 similarly lost a macOS ARM64 consumer. Do not count
+interrupted jobs as successful; no failed assertion observed in these jobs.
+Evidence archived under benchmarks/lmdb-qualification/evidence.
+
+## Opening acceleration experiment
+
+On the 25k public corpus, fullmove cutoffs 10/20/30/40 yield 303491 /
+750339 / 1091620 / 1293102 distinct early keys, but the same 2806 keys
+occur in at least nine games. A deliberately simple four-scope aggregate
+cache occupies 7553024 compacted bytes (~302 bytes/game on this corpus).
+Selection and complete replay took 1.228 and 0.809 seconds respectively;
+store 11–16 ms. Initial-position value read/decode/compare takes ~5 us
+with a reused read transaction. The comparable public scan is 107 ms for
+first mainline occurrence; do not equate microbenchmarks to end-to-end
+application timings. All 12 tested unfiltered exact aggregates and three
+filtered checks matched the existing full scan. No selected-key hits
+after ply 80 were observed in the ordinary corpus, so a separate
+deliberate late-repetition control is required. Cache selection does not
+restrict the replay window. Missing keys and arbitrary filters require
+fallback. No exact posting coverage or production schema is changed.
+This screen uses bincode maps as a conservative feasibility measurement;
+compact encoding, realistic filtered aggregates, atomic maintenance,
+larger corpus and resource gates remain. Evidence run 47541795331.

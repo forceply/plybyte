@@ -1,0 +1,23 @@
+	Command being timed: "/home/runner/work/_temp/oracle/bin/python benchmarks/cbvault-advanced/three_arm.py --baseline-cli /home/runner/work/_temp/cbvault-cli --baseline-report benchmarks/cbvault-advanced/evidence/baseline-47249904324/smoke/report.json --candidate /home/runner/work/_temp/advanced-native --native /home/runner/work/_temp/native/native --canonical /home/runner/work/_temp/games.jsonl --mapping /home/runner/work/_temp/mapping.csv --scratch /home/runner/work/_temp/three-arm --out evidence/results --production --workers 4"
+	User time (seconds): 223.61
+	System time (seconds): 4.85
+	Percent of CPU this job got: 117%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:14.84
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 302844
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 5
+	Minor (reclaiming a frame) page faults: 390732
+	Voluntary context switches: 38531
+	Involuntary context switches: 42758
+	Swaps: 0
+	File system inputs: 152
+	File system outputs: 15687432
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

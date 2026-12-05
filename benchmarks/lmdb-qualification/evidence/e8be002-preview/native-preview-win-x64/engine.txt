@@ -1,0 +1,19 @@
+   Compiling plybyte-conformance v0.1.0 (D:\a\plybyte\plybyte\crates\plybyte-conformance)
+   Compiling plybyte-native v0.1.0 (D:\a\plybyte\plybyte\crates\plybyte-native)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.39s
+     Running unittests src\lib.rs (target\debug\deps\plybyte_native-d02a2f57c79d4575.exe)
+
+running 11 tests
+test runtime_guard::tests::dropping_pending_writer_does_not_block_queue ... ok
+test runtime_guard::tests::large_writer_cannot_acquire_new_pin ... ok
+test runtime_guard::tests::admission_pressure_and_renewal ... ok
+test unified_api::tests::automatic_plans_preserve_occurrences ... ok
+test unified_api::tests::compact_columns_dictionary_and_sparse_text ... ok
+test unified_api::tests::native_atomic_split_records_and_pinned_scope ... ok
+test unified_api::tests::native_header_identity_projection ... ok
+test unified_api::tests::typed_analysis_scope_and_atomic_record_facts ... ok
+test unified_api::tests::dictionary_reclaim_preserves_associations_and_snapshot ... ok
+test unified_api::tests::native_fragment_summary_transaction_and_direct_scan ... ok
+test unified_api::tests::incremental_mutations_and_common_position_transitions ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.18s

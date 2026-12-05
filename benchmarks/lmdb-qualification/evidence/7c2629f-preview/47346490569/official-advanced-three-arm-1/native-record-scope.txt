@@ -1,0 +1,1 @@
+native record-kind and typed metadata fixture passed

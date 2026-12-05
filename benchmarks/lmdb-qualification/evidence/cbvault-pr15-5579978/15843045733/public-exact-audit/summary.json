@@ -1,0 +1,205 @@
+{
+  "source_games": 25000,
+  "formats": {
+    "cbh": {
+      "start-1-False": {
+        "key": "463b96181691fc9c",
+        "records": 25000,
+        "unique_ids": 25000,
+        "hits": 25000,
+        "failures": 0,
+        "complete": true
+      },
+      "start-4-False": {
+        "key": "463b96181691fc9c",
+        "records": 25000,
+        "unique_ids": 25000,
+        "hits": 25000,
+        "failures": 0,
+        "complete": true
+      },
+      "start-1-True": {
+        "key": "463b96181691fc9c",
+        "records": 25000,
+        "unique_ids": 25000,
+        "hits": 25000,
+        "failures": 0,
+        "complete": true
+      },
+      "start-4-True": {
+        "key": "463b96181691fc9c",
+        "records": 25000,
+        "unique_ids": 25000,
+        "hits": 25000,
+        "failures": 0,
+        "complete": true
+      },
+      "e4-1-False": {
+        "key": "823c9b50fd114196",
+        "records": 25000,
+        "unique_ids": 14219,
+        "hits": 14219,
+        "failures": 0,
+        "complete": true
+      },
+      "e4-4-False": {
+        "key": "823c9b50fd114196",
+        "records": 25000,
+        "unique_ids": 14219,
+        "hits": 14219,
+        "failures": 0,
+        "complete": true
+      },
+      "e4-1-True": {
+        "key": "823c9b50fd114196",
+        "records": 25000,
+        "unique_ids": 14219,
+        "hits": 14219,
+        "failures": 0,
+        "complete": true
+      },
+      "e4-4-True": {
+        "key": "823c9b50fd114196",
+        "records": 25000,
+        "unique_ids": 14219,
+        "hits": 14219,
+        "failures": 0,
+        "complete": true
+      },
+      "sicilian-1-False": {
+        "key": "bf29a6086ab02bd6",
+        "records": 25000,
+        "unique_ids": 1618,
+        "hits": 1618,
+        "failures": 0,
+        "complete": true
+      },
+      "sicilian-4-False": {
+        "key": "bf29a6086ab02bd6",
+        "records": 25000,
+        "unique_ids": 1618,
+        "hits": 1618,
+        "failures": 0,
+        "complete": true
+      },
+      "sicilian-1-True": {
+        "key": "bf29a6086ab02bd6",
+        "records": 25000,
+        "unique_ids": 1618,
+        "hits": 1618,
+        "failures": 0,
+        "complete": true
+      },
+      "sicilian-4-True": {
+        "key": "bf29a6086ab02bd6",
+        "records": 25000,
+        "unique_ids": 1618,
+        "hits": 1618,
+        "failures": 0,
+        "complete": true
+      },
+      "collector_and_inspector": "passed",
+      "synthetic_external_id_and_export_negative_controls": "passed"
+    },
+    "2cbh": {
+      "start-1-False": {
+        "key": "463b96181691fc9c",
+        "records": 25000,
+        "unique_ids": 25000,
+        "hits": 25000,
+        "failures": 0,
+        "complete": true
+      },
+      "start-4-False": {
+        "key": "463b96181691fc9c",
+        "records": 25000,
+        "unique_ids": 25000,
+        "hits": 25000,
+        "failures": 0,
+        "complete": true
+      },
+      "start-1-True": {
+        "key": "463b96181691fc9c",
+        "records": 25000,
+        "unique_ids": 25000,
+        "hits": 25000,
+        "failures": 0,
+        "complete": true
+      },
+      "start-4-True": {
+        "key": "463b96181691fc9c",
+        "records": 25000,
+        "unique_ids": 25000,
+        "hits": 25000,
+        "failures": 0,
+        "complete": true
+      },
+      "e4-1-False": {
+        "key": "823c9b50fd114196",
+        "records": 25000,
+        "unique_ids": 14219,
+        "hits": 14219,
+        "failures": 0,
+        "complete": true
+      },
+      "e4-4-False": {
+        "key": "823c9b50fd114196",
+        "records": 25000,
+        "unique_ids": 14219,
+        "hits": 14219,
+        "failures": 0,
+        "complete": true
+      },
+      "e4-1-True": {
+        "key": "823c9b50fd114196",
+        "records": 25000,
+        "unique_ids": 14219,
+        "hits": 14219,
+        "failures": 0,
+        "complete": true
+      },
+      "e4-4-True": {
+        "key": "823c9b50fd114196",
+        "records": 25000,
+        "unique_ids": 14219,
+        "hits": 14219,
+        "failures": 0,
+        "complete": true
+      },
+      "sicilian-1-False": {
+        "key": "bf29a6086ab02bd6",
+        "records": 25000,
+        "unique_ids": 1618,
+        "hits": 1618,
+        "failures": 0,
+        "complete": true
+      },
+      "sicilian-4-False": {
+        "key": "bf29a6086ab02bd6",
+        "records": 25000,
+        "unique_ids": 1618,
+        "hits": 1618,
+        "failures": 0,
+        "complete": true
+      },
+      "sicilian-1-True": {
+        "key": "bf29a6086ab02bd6",
+        "records": 25000,
+        "unique_ids": 1618,
+        "hits": 1618,
+        "failures": 0,
+        "complete": true
+      },
+      "sicilian-4-True": {
+        "key": "bf29a6086ab02bd6",
+        "records": 25000,
+        "unique_ids": 1618,
+        "hits": 1618,
+        "failures": 0,
+        "complete": true
+      },
+      "collector_and_inspector": "passed",
+      "synthetic_external_id_and_export_negative_controls": "passed"
+    }
+  }
+}

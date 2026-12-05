@@ -33,6 +33,26 @@ jobs:
           target/release/plybyte create "$RUNNER_TEMP/personal.pb" personal
           target/release/plybyte import "$RUNNER_TEMP/personal.pb" "$RUNNER_TEMP/corpus/native/realistic-25000.2cbh" > evidence/import.json
           /usr/bin/time -v -o evidence/resources.txt target/release/examples/opening_screen "$RUNNER_TEMP/personal.pb" "$RUNNER_TEMP/opening" > evidence/report.json
+      - name: Deliberate repetitions beyond opening coverage
+        run: |
+          python3 - "$RUNNER_TEMP/repetitions.pgn" <<'PY'
+          import pathlib, sys
+          # 44 full moves, original exact position recurs every four plies.
+          # 9 games meet the hot-key threshold. End before the 50-move limit.
+          pgn='[Event "Repetition control"]\n[White "Alpha"]\n[Black "Beta"]\n[Result "*"]\n\n'
+          moves=' '.join(f'{i}. '+('Nf3 Nf6' if i%2 else 'Ng1 Ng8') for i in range(1,45))
+          pathlib.Path(sys.argv[1]).write_text((''+pgn+moves+' *\n\n')*9, encoding='utf-8')
+          PY
+          target/release/plybyte create "$RUNNER_TEMP/repeat.pb" compact
+          target/release/plybyte import "$RUNNER_TEMP/repeat.pb" "$RUNNER_TEMP/repetitions.pgn" > evidence/control-import.json
+          target/release/examples/opening_screen "$RUNNER_TEMP/repeat.pb" "$RUNNER_TEMP/repeat-cache" > evidence/control.json
+          python3 - <<'PY'
+          import json
+          j=json.load(open('evidence/control.json'))
+          assert j['games']==9 and j['late_occurrences_over_80_plies']>0
+          counts={x['scope_mode']:x['count'] for x in j['validated'] if x['start']=='Standard'}
+          assert counts=={0:9,1:207,2:9,3:207},counts
+          PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

@@ -1,0 +1,209 @@
+{
+  "tier": "standard",
+  "games": 1000000,
+  "source_formats": {
+    "cbh": {
+      "file_bytes": 343830184,
+      "files": {
+        "realistic-1000000.cba": 66670333,
+        "realistic-1000000.cbc": 94,
+        "realistic-1000000.cbe": 32,
+        "realistic-1000000.cbg": 75387664,
+        "realistic-1000000.cbh": 46000046,
+        "realistic-1000000.cbj": 120000032,
+        "realistic-1000000.cbl": 1649,
+        "realistic-1000000.cbm": 32,
+        "realistic-1000000.cbp": 2874868,
+        "realistic-1000000.cbs": 100,
+        "realistic-1000000.cbt": 100121,
+        "realistic-1000000.cbtt": 437,
+        "realistic-1000000.cib": 26155276,
+        "realistic-1000000.cib2": 4923148,
+        "realistic-1000000.cit": 1716332,
+        "realistic-1000000.cit2": 20
+      },
+      "decoded": {
+        "all_plies": 69329076,
+        "comments": 285956,
+        "games": 1000000,
+        "mainline_plies": 66636922,
+        "nags": 439376,
+        "normalized_tree_sha256": "6bf5a0e858e0e7e1a4dbf74b2f33d08ba997f5397a8a17acf3641aaed39232d8",
+        "skipped_non_games": 0
+      },
+      "canonical_pgn_sha256": "b0142bc62c541615fbbc4bfca539155d083f73c7cea1966368da7f65eeca947a"
+    },
+    "2cbh": {
+      "file_bytes": 976652800,
+      "files": {
+        "realistic-1000000.2cba": 304281264,
+        "realistic-1000000.2cbg": 279121392,
+        "realistic-1000000.2cbh": 192000192,
+        "realistic-1000000.2lcd": 1810432,
+        "realistic-1000000.2lgd": 61707788,
+        "realistic-1000000.2lid": 137731732
+      },
+      "decoded": {
+        "all_plies": 69329076,
+        "comments": 285956,
+        "games": 1000000,
+        "mainline_plies": 66636922,
+        "nags": 439376,
+        "normalized_tree_sha256": "6bf5a0e858e0e7e1a4dbf74b2f33d08ba997f5397a8a17acf3641aaed39232d8",
+        "skipped_non_games": 0
+      },
+      "canonical_pgn_sha256": "b0142bc62c541615fbbc4bfca539155d083f73c7cea1966368da7f65eeca947a"
+    }
+  },
+  "profiles": {
+    "compact": {
+      "build_ms": 93258,
+      "measurement": {
+        "allocated_bytes": 388714496,
+        "compact_ms": 210,
+        "compacted_bytes": 388517888,
+        "export_ms": 11653,
+        "logical_sha256": "53a220facf36e3f82bc1e01033f1399c05819e83c7880d13dbdcf5d72e92db12",
+        "queries": {
+          "0": {
+            "aggregate_ms": 3405.119632,
+            "exact_ms": 3372.671319,
+            "fragment_ms": 2898.499426,
+            "metadata_ms": 1196.652836,
+            "query_sha256": "1c3e8a9c00595ce6ef4df6d2b5ead7ab3b82197e0031f50387c655746186eb40"
+          },
+          "1": {
+            "aggregate_ms": 3400.938918,
+            "exact_ms": 3377.0569200000004,
+            "fragment_ms": 2899.852699,
+            "metadata_ms": 1196.890014,
+            "query_sha256": "1c3e8a9c00595ce6ef4df6d2b5ead7ab3b82197e0031f50387c655746186eb40"
+          },
+          "2": {
+            "aggregate_ms": 3405.528839,
+            "exact_ms": 3372.3275089999997,
+            "fragment_ms": 2903.301832,
+            "metadata_ms": 1196.9229779999998,
+            "query_sha256": "1c3e8a9c00595ce6ef4df6d2b5ead7ab3b82197e0031f50387c655746186eb40"
+          }
+        },
+        "records": 1000000,
+        "table_bytes": {
+          "annotations": 20688896,
+          "entity-names": 5648384,
+          "fragment-summary": 0,
+          "headers": 76455936,
+          "meta": 4096,
+          "moves": 162336768,
+          "position-index": 0,
+          "record-facts": 108847104,
+          "secondary": 0,
+          "variation-moves": 14524416
+        }
+      },
+      "mode": "fresh",
+      "preset": "compact",
+      "writable_file_bytes": 388714496
+    },
+    "personal": {
+      "build_ms": 228223,
+      "measurement": {
+        "allocated_bytes": 1129431040,
+        "compact_ms": 3398,
+        "compacted_bytes": 1119772672,
+        "export_ms": 11723,
+        "logical_sha256": "53a220facf36e3f82bc1e01033f1399c05819e83c7880d13dbdcf5d72e92db12",
+        "queries": {
+          "0": {
+            "aggregate_ms": 3458.075956,
+            "exact_ms": 3388.741098,
+            "fragment_ms": 2134.4147310000003,
+            "metadata_ms": 222.08741700000002,
+            "query_sha256": "1c3e8a9c00595ce6ef4df6d2b5ead7ab3b82197e0031f50387c655746186eb40"
+          },
+          "1": {
+            "aggregate_ms": 3446.499969,
+            "exact_ms": 3376.2255379999997,
+            "fragment_ms": 2151.511687,
+            "metadata_ms": 222.813754,
+            "query_sha256": "1c3e8a9c00595ce6ef4df6d2b5ead7ab3b82197e0031f50387c655746186eb40"
+          },
+          "2": {
+            "aggregate_ms": 3443.488534,
+            "exact_ms": 3374.327878,
+            "fragment_ms": 2134.23249,
+            "metadata_ms": 224.850175,
+            "query_sha256": "1c3e8a9c00595ce6ef4df6d2b5ead7ab3b82197e0031f50387c655746186eb40"
+          }
+        },
+        "records": 1000000,
+        "table_bytes": {
+          "annotations": 20688896,
+          "entity-names": 5648384,
+          "fragment-summary": 192278528,
+          "headers": 76455936,
+          "meta": 4096,
+          "moves": 162336768,
+          "position-index": 0,
+          "record-facts": 108847104,
+          "secondary": 538976256,
+          "variation-moves": 14524416
+        }
+      },
+      "mode": "fresh",
+      "preset": "personal",
+      "writable_file_bytes": 1129431040
+    },
+    "reference": {
+      "build_ms": 2984574,
+      "measurement": {
+        "allocated_bytes": 4774572032,
+        "compact_ms": 19782,
+        "compacted_bytes": 4633911296,
+        "export_ms": 11907,
+        "logical_sha256": "53a220facf36e3f82bc1e01033f1399c05819e83c7880d13dbdcf5d72e92db12",
+        "queries": {
+          "0": {
+            "aggregate_ms": 0.0067220000000000005,
+            "exact_ms": 0.143265,
+            "fragment_ms": 2142.470789,
+            "metadata_ms": 272.284177,
+            "query_sha256": "1c3e8a9c00595ce6ef4df6d2b5ead7ab3b82197e0031f50387c655746186eb40"
+          },
+          "1": {
+            "aggregate_ms": 0.00664,
+            "exact_ms": 0.247472,
+            "fragment_ms": 2187.524993,
+            "metadata_ms": 286.36767499999996,
+            "query_sha256": "1c3e8a9c00595ce6ef4df6d2b5ead7ab3b82197e0031f50387c655746186eb40"
+          },
+          "2": {
+            "aggregate_ms": 0.00628,
+            "exact_ms": 0.266962,
+            "fragment_ms": 2136.101232,
+            "metadata_ms": 274.811656,
+            "query_sha256": "1c3e8a9c00595ce6ef4df6d2b5ead7ab3b82197e0031f50387c655746186eb40"
+          }
+        },
+        "records": 1000000,
+        "table_bytes": {
+          "annotations": 20688896,
+          "entity-names": 5648384,
+          "fragment-summary": 192278528,
+          "headers": 76455936,
+          "meta": 4096,
+          "moves": 162336768,
+          "position-index": 3514138624,
+          "record-facts": 108847104,
+          "secondary": 538976256,
+          "variation-moves": 14524416
+        }
+      },
+      "mode": "fresh",
+      "preset": "reference",
+      "writable_file_bytes": 4774572032
+    }
+  },
+  "transitions": {},
+  "complete": true
+}

@@ -1,11 +1,15 @@
 ## Tasks
 - [x] Select independent production track and defined milestones; no storage reselection.
-- [ ] Verify new optional-index presets at 25k/100k/1M with complete file sizes, import and query measurements; prior full-reference compact-schema gate passed.
+- [x] Verify new optional-index presets at 25k/100k/1M with complete file sizes, import and query measurements (47346489870; all three jobs passed).
 - [x] Extract selected native modules into preview package; default dependency graph excludes alternate storage engines.
 - [x] Implement public create/open/read/transaction/edit/import/export using qualified native code.
 - [x] Implement exact/advanced/metadata/aggregate public entry points and optional acceleration fallback; official local eight-combination test passed.
 - [x] Implement CLI and preview application commands in installed-language test adapters.
-- [ ] Complete external Rust, CLI, installed Python/JS and six-platform verification.
+- [x] Complete initial external Rust, CLI, installed Python/JS and six-platform verification (47346489918, 47346489596).
+- [x] Complete staged-copy, concurrent reader/writer and cancellation regression tests on six installed Rust targets (47352222800).
+- [ ] Repeat the latest installed Python/JS physical interoperability matrix; e8be002 run 47352222966 interrupted on macOS ARM64.
 - [x] Pin official LMDB 1.0.3 with direct native dependency and source/license provenance; locally exercised on Linux x64.
 - [ ] Complete dependency distribution on all supported targets, symbol coexistence, sustained mixed workload, dictionary and resource lifecycle.
+- [x] Bounded opening aggregate feasibility screen on verified 25k corpus, four cutoffs; 47541795331.
+- [ ] Qualify deliberate late repetitions, compact aggregate encoding, filtered searches, transactional maintenance and selective coverage before production adoption.
 - [ ] Owner review before publication or stable format identifiers.
