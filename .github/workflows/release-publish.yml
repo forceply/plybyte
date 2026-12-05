@@ -1,0 +1,135 @@
+name: Explicitly approved publication
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Registry or GitHub release to publish
+        type: choice
+        options: [cargo, pypi, npm, github]
+        required: true
+      run_id:
+        description: Successful manual release-prepare workflow run on this tag
+        type: string
+        required: true
+      confirmation:
+        description: Type publish followed by the selected tag (e.g. publish v0.2.0)
+        type: string
+        required: true
+      cargo_auth:
+        description: Bootstrap new crates with temporary environment secret; otherwise OIDC
+        type: choice
+        options: [trusted, bootstrap]
+        default: trusted
+      npm_auth:
+        description: Bootstrap only if package does not exist; otherwise OIDC
+        type: choice
+        options: [trusted, bootstrap]
+        default: trusted
+permissions:
+  contents: read
+concurrency:
+  group: plybyte-publication
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.repository == 'itshak/plybyte' && github.ref_type == 'tag' && vars.PLYBYTE_PUBLICATION_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify selected tag, manual successful run, and bundle hashes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: python scripts/verify-release-bundle.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: approved-input
+          path: bundle/
+          retention-days: 1
+  cargo:
+    needs: validate
+    if: inputs.target == 'cargo'
+    runs-on: ubuntu-24.04
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: approved-input
+          path: bundle
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Trusted Publishing
+        if: inputs.cargo_auth == 'trusted'
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9
+        id: auth
+      - name: Publish in dependency order (no implicit skips)
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ inputs.cargo_auth == 'bootstrap' && secrets.CARGO_REGISTRY_TOKEN || steps.auth.outputs.token }}
+        run: python scripts/publish-release-cargo.py bundle
+  pypi:
+    needs: validate
+    if: inputs.target == 'pypi'
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: approved-input
+          path: bundle
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
+        with:
+          packages-dir: bundle/pypi
+  npm:
+    needs: validate
+    if: inputs.target == 'npm'
+    runs-on: ubuntu-24.04
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: approved-input
+          path: bundle
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.11.1'
+          registry-url: https://registry.npmjs.org
+      - run: npm install --global npm@11.6.2
+      - name: Publish preview package with OIDC (or first-release token)
+        env:
+          NODE_AUTH_TOKEN: ${{ inputs.npm_auth == 'bootstrap' && secrets.NPM_TOKEN || '' }}
+        run: npm publish bundle/npm/*.tgz --access public --tag preview --ignore-scripts
+  github:
+    needs: validate
+    if: inputs.target == 'github'
+    runs-on: ubuntu-24.04
+    environment: github-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: approved-input
+          path: bundle
+      - name: Draft prerelease (owner reviews before making public)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" bundle/github/*.zip bundle/manifest.json --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease --title "PlyByte $GITHUB_REF_NAME" --notes "Experimental API and database format. Preserve canonical JSONL backups."

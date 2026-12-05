@@ -1,0 +1,105 @@
+name: Publication package rehearsal
+on:
+  workflow_dispatch:
+  push:
+    branches: [integration/p0-lmdb-qualification]
+    paths:
+      - "release/**"
+      - "scripts/*release*.py"
+      - ".github/workflows/release-prepare.yml"
+      - ".github/workflows/release-publish.yml"
+permissions:
+  contents: read
+env:
+  RUSTUP_TOOLCHAIN: 1.97.1
+  CARGO_BUILD_JOBS: 2
+  CARGO_INCREMENTAL: 0
+  PYTHONUTF8: 1
+jobs:
+  platform:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: mac-arm64}
+          - {os: macos-15-intel, id: mac-x64}
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: python -m pip install maturin==1.9.4
+      - name: Registry-shaped Cargo packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/cargo
+          python scripts/stage-release-rust.py "$RUNNER_TEMP/staged"
+          cargo package --workspace --locked --no-verify --allow-dirty --manifest-path "$RUNNER_TEMP/staged/Cargo.toml"
+          python scripts/check-release-rust.py "$RUNNER_TEMP/staged" "$RUNNER_TEMP/external"
+          cp "$RUNNER_TEMP/external/report.json" evidence/rust-report.json
+          cp "$RUNNER_TEMP/staged/target/package/"*.crate evidence/cargo/
+          python -c 'import shutil,sys,pathlib; p=pathlib.Path(sys.argv[1]); shutil.rmtree(p/"target"); shutil.make_archive("evidence/cargo/staged-source","gztar",root_dir=p)' "$RUNNER_TEMP/staged"
+      - name: Native CLI with notices
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p cli/bin
+          cp "$RUNNER_TEMP/external/installed/bin/"plybyte* cli/bin/
+          python scripts/dependency-notices.py crates/plybyte-cli/Cargo.toml cli
+          cp release/README.md LICENSE vendor/PROVENANCE.md cli/
+          cp vendor/heed3/LICENSE cli/LICENSE-HEED
+          cp vendor/lmdb-master3-sys/LICENSE-APACHE cli/LICENSE-SYS
+          cp vendor/lmdb-master3-sys/lmdb/libraries/liblmdb/LICENSE cli/LICENSE-LMDB
+          python -c 'import pathlib; d=pathlib.Path("vendor/lmdb-master3-sys/lmdb/libraries/liblmdb"); pathlib.Path("cli/NOTICE-LMDB").write_text("\\n\\n".join(n+"\\n"+(d/n).read_text().split("*/",1)[0]+"*/" for n in ("mdb.c","midl.c","module.c","lmdb.h","midl.h")),encoding="utf-8")'
+          python -c 'import pathlib,shutil,tomllib; v=tomllib.loads(pathlib.Path("Cargo.toml").read_text())["workspace"]["package"]["version"]; shutil.make_archive("evidence/plybyte-cli-"+v+"-${{ matrix.id }}","zip",root_dir="cli")'
+      - name: Real language distributions and installation
+        run: python scripts/build-release-language.py evidence/language ${{ matrix.id }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-platform-${{ matrix.id }}
+          path: evidence/
+          retention-days: 30
+  bundle:
+    needs: platform
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: release-platform-*
+          path: platforms
+      - run: python scripts/assemble-release.py platforms bundle "$GITHUB_RUN_ID"
+      - run: |
+          python -m pip install twine==6.2.0
+          python -m twine check --strict bundle/pypi/*.whl
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-bundle
+          path: bundle/
+          retention-days: 90
+  npm-install:
+    needs: bundle
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-bundle
+          path: bundle
+      - shell: bash
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --no-audit --no-fund bundle/npm/*.tgz
+          node -e 'const p=require("plybyte"); if(p.nativeVersion()!=="1.0.3") throw Error("runtime"); const fs=require("fs"),os=require("os"),path=require("path");const d=fs.mkdtempSync(path.join(os.tmpdir(),"plybyte-"));const db=path.join(d,"test.pb");const q=r=>JSON.parse(p.previewExecute(db,JSON.stringify(r)));q({op:"create",preset:"compact"});if(q({op:"verify"}).count!==0)throw Error("verify");fs.rmSync(d,{recursive:true,force:true})'

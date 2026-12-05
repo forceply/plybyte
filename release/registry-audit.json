@@ -1,0 +1,128 @@
+{
+  "checked_at": "2026-12-05T23:43:53.493579+00:00",
+  "note": "Public registry API observations, not reservation or owner authorization. Recheck before publication.",
+  "results": [
+    {
+      "registry": "crates.io",
+      "name": "plybyte",
+      "status": 404
+    },
+    {
+      "registry": "crates.io",
+      "name": "plybyte-core",
+      "status": 404
+    },
+    {
+      "registry": "crates.io",
+      "name": "plybyte-native",
+      "status": 404
+    },
+    {
+      "registry": "crates.io",
+      "name": "plybyte-index-lab",
+      "status": 404
+    },
+    {
+      "registry": "crates.io",
+      "name": "plybyte-index",
+      "status": 404
+    },
+    {
+      "registry": "crates.io",
+      "name": "plybyte-cli",
+      "status": 404
+    },
+    {
+      "registry": "crates.io",
+      "name": "plybyte-conformance",
+      "status": 404
+    },
+    {
+      "registry": "crates.io",
+      "name": "plybyte-sealed-experiment",
+      "status": 404
+    },
+    {
+      "registry": "crates.io",
+      "name": "plybyte-heed3",
+      "status": 404
+    },
+    {
+      "registry": "crates.io",
+      "name": "plybyte-lmdb-sys",
+      "status": 404
+    },
+    {
+      "registry": "crates.io",
+      "name": "plybyte-chess-probe",
+      "status": 404
+    },
+    {
+      "registry": "crates.io",
+      "name": "chessdb-core",
+      "status": 404
+    },
+    {
+      "registry": "crates.io",
+      "name": "heed3",
+      "status": 200,
+      "version": "0.23.1"
+    },
+    {
+      "registry": "crates.io",
+      "name": "lmdb-master3-sys",
+      "status": 200,
+      "version": "0.2.6"
+    },
+    {
+      "registry": "PyPI",
+      "name": "plybyte",
+      "status": 404
+    },
+    {
+      "registry": "PyPI",
+      "name": "plybyte-chess-probe",
+      "status": 404
+    },
+    {
+      "registry": "npm",
+      "name": "plybyte",
+      "status": 404
+    },
+    {
+      "registry": "npm",
+      "name": "plybyte-chess-probe",
+      "status": 404
+    },
+    {
+      "registry": "npm",
+      "name": "plybyte-linux-x64",
+      "status": 404
+    },
+    {
+      "registry": "npm",
+      "name": "plybyte-linux-arm64",
+      "status": 404
+    },
+    {
+      "registry": "npm",
+      "name": "plybyte-darwin-x64",
+      "status": 404
+    },
+    {
+      "registry": "npm",
+      "name": "plybyte-darwin-arm64",
+      "status": 404
+    },
+    {
+      "registry": "npm",
+      "name": "plybyte-win32-x64",
+      "status": 404
+    },
+    {
+      "registry": "npm",
+      "name": "plybyte-win32-arm64",
+      "status": 404
+    }
+  ]
+}
