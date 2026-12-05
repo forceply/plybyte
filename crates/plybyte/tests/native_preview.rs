@@ -873,3 +873,41 @@ fn scope_only_projection_keeps_imported_and_authored_record_eligibility() {
     .unwrap();
     db.close();
 }
+
+#[test]
+fn projected_variation_search_keeps_branch_identity_and_scope() {
+    let root = scratch();
+    let c = Cancel::default();
+    let db =
+        NativeDatabase::create(&root.0.join("variations"), IndexOptions::PERSONAL, opts()).unwrap();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    let q = advanced::FragmentQuery {
+        look_for: advanced::parse_fragment("Pe2").unwrap(),
+        scope: Scope::AllVariations,
+        ..Default::default()
+    };
+    db.read(&c, |s| {
+        let m = advanced::Criteria::default();
+        let (page, d) = s.fragment_page_explained(
+            &q,
+            &Filter::All,
+            &m,
+            Occurrences::All,
+            &PageRequest {
+                limit: 5,
+                after: None,
+                exact_total: true,
+            },
+        )?;
+        assert_eq!(page.exact_total, Some(2));
+        assert_eq!(d.headers, 0);
+        assert_eq!(d.header_projections, 2);
+        assert_eq!(d.branchless_replays, 1);
+        assert_eq!(d.branched_replays, 1);
+        assert!(page.rows[0].hits.iter().any(|h| !h.variation.is_empty()));
+        assert!(page.rows[1].hits.iter().all(|h| h.variation.is_empty()));
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}

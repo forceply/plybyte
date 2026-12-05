@@ -342,14 +342,27 @@ impl CompiledFragment {
         occurrences: Occurrences,
         c: &Cancel,
         work: &mut Work,
+        emit: impl FnMut(Hit) -> Result<()>,
+    ) -> Result<u64> {
+        if self.query.scope != Scope::Mainline {
+            return Err(invalid("mainline bytes/scope"));
+        }
+        self.visit_validated_branchless_bytes(source, occurrences, c, work, emit)
+    }
+
+    /// For an all-variation query the caller must establish absence of
+    /// alternate branches in the pinned, validated record.
+    pub fn visit_validated_branchless_bytes(
+        &self,
+        source: (GameId, &Start, &[u8]),
+        occurrences: Occurrences,
+        c: &Cancel,
+        work: &mut Work,
         mut emit: impl FnMut(Hit) -> Result<()>,
     ) -> Result<u64> {
         let (id, start, words) = source;
-        if self.query.scope != Scope::Mainline
-            || !words.len().is_multiple_of(2)
-            || words.len() / 2 > u32::MAX as usize
-        {
-            return Err(invalid("mainline bytes/scope"));
+        if !words.len().is_multiple_of(2) || words.len() / 2 > u32::MAX as usize {
+            return Err(invalid("mainline bytes"));
         }
         c.check()?;
         let mut board = start.board()?;
@@ -477,13 +490,46 @@ impl CompiledFragment {
         occurrences: Occurrences,
         c: &Cancel,
         work: &mut Work,
-        mut visitor: impl FnMut(Hit) -> Result<()>,
+        visitor: impl FnMut(Hit) -> Result<()>,
     ) -> Result<u64> {
         c.check()?;
         if g.line.moves.len() != g.header.mainline_plies as usize {
             return Err(Error::Corrupt("ply count".into()));
         }
-        let b = g.start.board()?;
+        self.line_hits(
+            (g.header.id, &g.start, &g.line),
+            occurrences,
+            c,
+            work,
+            false,
+            visitor,
+        )
+    }
+    /// A validated native move tree, without unrelated game header or
+    /// annotation fields. The pure placement matcher never reads cached
+    /// hashes/checkers; full checked replay remains the independent control.
+    pub fn visit_validated_line_hits(
+        &self,
+        source: (GameId, &Start, &Line),
+        occurrences: Occurrences,
+        c: &Cancel,
+        work: &mut Work,
+        visitor: impl FnMut(Hit) -> Result<()>,
+    ) -> Result<u64> {
+        self.line_hits(source, occurrences, c, work, true, visitor)
+    }
+    fn line_hits(
+        &self,
+        source: (GameId, &Start, &Line),
+        occurrences: Occurrences,
+        c: &Cancel,
+        work: &mut Work,
+        validated: bool,
+        mut visitor: impl FnMut(Hit) -> Result<()>,
+    ) -> Result<u64> {
+        c.check()?;
+        let (id, start, line) = source;
+        let b = start.board()?;
         let number = match self.query.numbering {
             MoveNumbering::Fen => u32::from(b.fullmove_number()),
             MoveNumbering::Relative => 1,
@@ -492,7 +538,8 @@ impl CompiledFragment {
         let mut count = 0u64;
         let mut walker = FragmentWalker {
             pattern: self,
-            id: g.header.id,
+            id,
+            validated,
             c,
             work,
             emit: |hit| {
@@ -505,7 +552,7 @@ impl CompiledFragment {
         };
         walker.line(
             b,
-            &g.line,
+            line,
             BranchState {
                 next: number,
                 run,
@@ -529,6 +576,7 @@ struct BranchState {
 struct FragmentWalker<'a, F> {
     pattern: &'a CompiledFragment,
     id: GameId,
+    validated: bool,
     c: &'a Cancel,
     work: &'a mut Work,
     emit: F,
@@ -584,7 +632,12 @@ impl<F: FnMut(Hit) -> Result<bool>> FragmentWalker<'_, F> {
                 return self.branches(branches, path);
             }
             let black = b.turn() == Color::Black;
-            play(&mut b, node.word)?;
+            if self.validated {
+                b.play_fast(Move::from_word(node.word))
+                    .map_err(|_| Error::Corrupt("illegal variation moves2".into()))?;
+            } else {
+                play(&mut b, node.word)?;
+            }
             self.work.moves_replayed += 1;
             run = self.pattern.evaluate(&b, next, run, self.work);
             if black {

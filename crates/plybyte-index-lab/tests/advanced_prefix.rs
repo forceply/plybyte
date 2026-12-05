@@ -495,3 +495,72 @@ fn validated_mainline_reuses_predicates_and_prunes_false_suffixes() {
     }
     assert!(avoided > 0 && checks_saved > 0);
 }
+
+#[test]
+fn validated_variations_and_branchless_replay_match_checked_tree() {
+    let c = Cancel::default();
+    let mut gs = games();
+    let pgn = b"1. e4 (1. d4 d5 (1... Nf6 2. c4) 2. c4) e5 2. Nf3 (2. Bc4 Nf6 3. d3) Nc6 3. Bb5 *";
+    pgn::read_pgn(&pgn[..], &c, |g| {
+        gs.push(g);
+        Ok(())
+    })
+    .unwrap();
+    let mut checks = 0;
+    for g in gs {
+        let branchless = g.line.moves.iter().all(|n| n.alternatives.is_empty());
+        let words: Vec<_> = g
+            .line
+            .moves
+            .iter()
+            .flat_map(|n| n.word.to_le_bytes())
+            .collect();
+        for mut q in queries() {
+            q.scope = Scope::AllVariations;
+            for (horizontal, vertical) in [(false, false), (true, true)] {
+                q.horizontal = horizontal;
+                q.vertical = vertical;
+                let f = CompiledFragment::new(q.clone()).unwrap();
+                for occ in [Occurrences::FirstPerGame, Occurrences::All] {
+                    let (mut a, mut b) = (vec![], vec![]);
+                    let (mut wa, mut wb) = (Work::default(), Work::default());
+                    f.visit_hits(&g, occ, &c, &mut wa, |h| {
+                        a.push(h);
+                        Ok(())
+                    })
+                    .unwrap();
+                    f.visit_validated_line_hits(
+                        (g.header.id, &g.start, &g.line),
+                        occ,
+                        &c,
+                        &mut wb,
+                        |h| {
+                            b.push(h);
+                            Ok(())
+                        },
+                    )
+                    .unwrap();
+                    assert_eq!(a, b, "tree {:?} {q:?}", g.header.id);
+                    assert_eq!(wa, wb);
+                    if branchless {
+                        let mut direct = vec![];
+                        f.visit_validated_branchless_bytes(
+                            (g.header.id, &g.start, &words),
+                            occ,
+                            &c,
+                            &mut Work::default(),
+                            |h| {
+                                direct.push(h);
+                                Ok(())
+                            },
+                        )
+                        .unwrap();
+                        assert_eq!(a, direct, "branchless {:?} {q:?}", g.header.id);
+                    }
+                    checks += 1;
+                }
+            }
+        }
+    }
+    assert!(checks > 1000);
+}

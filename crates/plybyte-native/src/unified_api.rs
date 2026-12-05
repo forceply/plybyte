@@ -680,6 +680,8 @@ pub struct FragmentDiagnostics {
     pub candidates: u64,
     pub headers: u64,
     pub header_projections: u64,
+    pub branchless_replays: u64,
+    pub branched_replays: u64,
     pub summaries: u64,
     pub header_ns: u64,
     pub summary_get_ns: u64,
@@ -708,6 +710,8 @@ impl FragmentDiagnostics {
         self.candidates += x.candidates;
         self.headers += x.headers;
         self.header_projections += x.header_projections;
+        self.branchless_replays += x.branchless_replays;
+        self.branched_replays += x.branched_replays;
         self.summaries += x.summaries;
         self.bodies += x.bodies;
         self.matches += x.matches;
@@ -1299,22 +1303,49 @@ impl Pinned<'_> {
          -> Result<()> {
             let t = profile.then(Instant::now);
             let (start, words) = self.tables.borrowed_moves(self.tx, id, plies)?;
+            let variation = if fragment.scope() == Scope::AllVariations {
+                self.tables.variations.get(self.tx, &key(id)).map_err(io)?
+            } else {
+                None
+            };
+            let line = if let Some(v) = variation {
+                let mut line = compact_record::line(words);
+                compact_record::apply_variations(&mut line, v)?;
+                d.branched_replays += 1;
+                Some(line)
+            } else {
+                if fragment.scope() == Scope::AllVariations {
+                    d.branchless_replays += 1;
+                }
+                None
+            };
             d.bodies += 1;
             if let Some(t) = t {
                 d.body_ns += t.elapsed().as_nanos() as u64;
             }
             let t = profile.then(Instant::now);
             let mut hits = vec![];
-            fragment.visit_validated_mainline_bytes(
-                (id, &start, words),
-                occurrences,
-                c,
-                &mut d.work,
-                |h| {
-                    hits.push(h);
-                    Ok(())
-                },
-            )?;
+            let mut emit = |h| {
+                hits.push(h);
+                Ok(())
+            };
+            if let Some(line) = line.as_ref() {
+                fragment.visit_validated_line_hits(
+                    (id, &start, line),
+                    occurrences,
+                    c,
+                    &mut d.work,
+                    &mut emit,
+                )?;
+            } else {
+                fragment.visit_validated_branchless_bytes(
+                    (id, &start, words),
+                    occurrences,
+                    c,
+                    &mut d.work,
+                    &mut emit,
+                )?;
+            }
             if let Some(t) = t {
                 d.replay_ns += t.elapsed().as_nanos() as u64;
             }
@@ -1368,7 +1399,6 @@ impl Pinned<'_> {
                 && !metadata.needs_header_facts()
                 && (!prune || summary.is_some())
                 && prefix_plies.is_none()
-                && fragment.scope() == Scope::Mainline
                 && (!metadata.needs_ending() || ending_proved)
             {
                 if let Some(bytes) = header {
@@ -1509,7 +1539,7 @@ impl Pinned<'_> {
             // The canonical moves2 stream can be replayed directly.
             // Endings require current checker state; keep their original
             // checked route until the separate terminal projection is selected.
-            if fragment.scope() == Scope::Mainline && (!metadata.needs_ending() || ending_proved) {
+            if !metadata.needs_ending() || ending_proved {
                 return borrowed(id, h.mainline_plies, &mut d, &mut visit);
             }
             let t = profile.then(Instant::now);
