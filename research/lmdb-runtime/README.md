@@ -272,10 +272,27 @@ retained. The 3,410,497-game physical table benchmark completed
 (47560946207) with full table hashes and public results unchanged.
 Raw scan speedups 1.100/1.083/1.055x, lookup 0.992/0.992/0.997x.
 The seven-patch Linux sanitizer matrix passes. Windows 1 KiB remap
-qualification is not yet complete. See [DEFECTS.md](DEFECTS.md) for
+qualification passed on both architectures; 4,880 native and 3,456
+physical interchange operations passed (47563265369, 47563265331). See [DEFECTS.md](DEFECTS.md) for
 individual correction/repro/severity and exact source status, including
 newly discovered official 1.0.4 (December 4 release). No automatic
 version upgrade; qualify separately with P0.
+
+## Application-level comparison and driver review
+
+The three-arm workflow harness copies sources into disposable CI storage,
+retains the official 1.0.3 native engine and uses identical semantic
+implementation and release settings. Baseline Heed3, inlining-only Heed,
+and direct byte-table get/put specialization (retaining Heed owner and
+index/range/cursor machinery) run through import, staged index build,
+complete record scanning, random retrieval, exact/fragment/opening,
+durable header updates, four old-reader snapshots across a writer and
+compaction. Native fragment diagnostics are separately profiled; all
+semantic hashes must agree. Local two-game baseline/direct smoke passed.
+Full real corpus results are pending. The driver now also checks ordinary
+DBI flags, poisons failed batches and supports exclusive map growth;
+1,024 seeded model transactions and all eight release/lifetime tests pass.
+See [ADOPTION.md](ADOPTION.md) for the A–E decision and handoff.
 
 ## Handoff to P0
 

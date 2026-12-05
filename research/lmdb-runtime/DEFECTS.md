@@ -141,7 +141,11 @@ set; generic copy durability claims need separate review.
 - Regression: qualify.py now requires patched read, ordinary/compact
   backup, durable edit, repeated compact and exact verify from all
   producers while preserving specific negative control error.
-  Linux patched-arm ASan matrix passes; Windows results pending.
+  Linux patched-arm ASan matrix and both Windows architectures passed.
+  Native run 47563265369: 4,880 checks, including six positive
+  small-page patched reads and twelve expected original-control
+  alignment failures; full patched copy/edit/recompact regressions pass.
+  Physical run 47563265331: 3,456 checks on 4/16 KiB files.
 - Severity: moderate for small-page remapped interoperability;
   low for default 4 KiB checksum-free production. Do not change default.
 

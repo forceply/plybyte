@@ -1,0 +1,39 @@
+name: P6 paired native chess workflows
+on:
+  push:
+    branches: ['research/lmdb-runtime-and-specialized-driver']
+    paths:
+      - 'research/lmdb-runtime/workflow_probe.rs'
+      - 'research/lmdb-runtime/workflow_compare.py'
+      - '.github/workflows/lmdb-runtime-p6-workflows.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  workflows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich, standard]
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: |
+          mkdir evidence
+          { git rev-parse HEAD; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; rustc -Vv; } > evidence/environment.txt
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/p6-corpus"
+          python3 research/lmdb-runtime/workflow_compare.py --tier "${{ matrix.tier }}" --corpus "$RUNNER_TEMP/p6-corpus" --scratch "$RUNNER_TEMP/p6-workflows" --output evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: p6-workflow-${{ matrix.tier }}
+          path: evidence/
+          retention-days: 14

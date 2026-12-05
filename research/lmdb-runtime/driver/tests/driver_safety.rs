@@ -124,3 +124,109 @@ fn forgotten_transaction_is_quarantined() {
     assert!(r.get(1).unwrap().is_none());
     assert_eq!(r.get(2).unwrap(), Some(b"committed".as_slice()));
 }
+
+#[test]
+fn map_full_poison_resize_and_durable_retry() {
+    let dir = Scratch::new();
+    let path = dir.0.join("map-db");
+    let mut env = unsafe { Env::open_with_map(&path, 1024 * 1024) }.unwrap();
+    let mut w = env.write().unwrap();
+    w.put(1, b"original", false).unwrap();
+    w.commit().unwrap();
+    let mut w = env.write().unwrap();
+    w.put(1, b"replacement", false).unwrap();
+    let payload = vec![0x71; 128 * 1024];
+    let mut failure = None;
+    for i in 2..128 {
+        if let Err(e) = w.put_reserved(i, &payload, false) {
+            failure = Some(e);
+            break;
+        }
+    }
+    assert_eq!(failure, Some(raw::MDB_MAP_FULL));
+    assert_eq!(w.put(1, b"ignored", false).err(), failure);
+    assert_eq!(w.commit().err(), failure);
+    {
+        let r = env.read().unwrap();
+        assert_eq!(r.get(1).unwrap(), Some(b"original".as_slice()));
+        assert!(r.get(2).unwrap().is_none());
+    }
+    assert_eq!(env.grow_map(512 * 1024).err(), Some(22));
+    env.grow_map(16 * 1024 * 1024).unwrap();
+    let mut w = env.write().unwrap();
+    w.put_reserved(2, &payload, false).unwrap();
+    w.commit().unwrap();
+    drop(env);
+    let mut env = unsafe { Env::open_with_map(&path, 16 * 1024 * 1024) }.unwrap();
+    let r = env.read().unwrap();
+    assert_eq!(r.get(2).unwrap().unwrap(), payload);
+}
+
+#[test]
+fn seeded_transaction_model_fuzz() {
+    use std::collections::BTreeMap;
+    let dir = Scratch::new();
+    let path = dir.0.join("fuzz-db");
+    let mut env = unsafe { Env::open(&path) }.unwrap();
+    let mut model = BTreeMap::<u64, Vec<u8>>::new();
+    env.write().unwrap().commit().unwrap();
+    let mut state = 0x735ebae198dc67f1_u64;
+    fn random(s: &mut u64) -> u64 {
+        *s ^= *s << 13;
+        *s ^= *s >> 7;
+        *s ^= *s << 17;
+        *s
+    }
+    let lengths = [0, 1, 2, 31, 96, 4097, 22001];
+    for round in 0..1024 {
+        let mut expected = model.clone();
+        let mut w = env.write().unwrap();
+        for _ in 0..(1 + random(&mut state) % 12) {
+            let key = random(&mut state) % 128;
+            let op = random(&mut state) % 4;
+            if op == 0 {
+                assert_eq!(w.delete(key).unwrap(), expected.remove(&key).is_some());
+            } else {
+                let len = lengths[(random(&mut state) % lengths.len() as u64) as usize];
+                let data = (0..len)
+                    .map(|_| random(&mut state) as u8)
+                    .collect::<Vec<_>>();
+                if op == 1 {
+                    w.put(key, &data, false).unwrap();
+                } else {
+                    w.put_reserved(key, &data, false).unwrap();
+                }
+                expected.insert(key, data);
+            }
+        }
+        if random(&mut state) % 3 == 0 {
+            drop(w);
+        } else {
+            w.commit().unwrap();
+            model = expected;
+        }
+        {
+            let r = env.read().unwrap();
+            let mut cursor = r.cursor().unwrap();
+            for (key, value) in &model {
+                let (k, v) = cursor.next().unwrap().unwrap();
+                assert_eq!(k, key.to_be_bytes());
+                assert_eq!(v, value);
+                assert_eq!(r.get(*key).unwrap(), Some(value.as_slice()));
+            }
+            assert!(cursor.next().unwrap().is_none());
+        }
+        if round % 64 == 63 {
+            drop(env);
+            env = unsafe { Env::open(&path) }.unwrap();
+        }
+    }
+    let mut w = env.write().unwrap();
+    // The append fast path rejects an out-of-order key. The entire batch
+    // must roll back even when the caller tries to commit after an error.
+    w.put(999, b"first", true).unwrap();
+    let error = w.put_reserved(998, b"bad append", true).unwrap_err();
+    assert_eq!(error, raw::MDB_KEYEXIST);
+    assert_eq!(w.commit().unwrap_err(), error);
+    assert!(env.read().unwrap().get(999).unwrap().is_none());
+}

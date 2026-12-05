@@ -25,8 +25,9 @@
 - [x] Extend ASan/LSan to full patched-arm Linux matrix; reproduce and correct failed-reader remap-cache leak; 837 checks pass.
 - [x] Collect six-patch native (4,778) and physical interchange (3,456) CI evidence, 47561801530/47561801547.
 - [x] Implement aligned OS remap views, retain 16-page logical chunks; Linux sanitizer matrix passes.
-- [ ] Collect seventh-patch Windows small-page regression and six-platform native/interchange results.
-- [ ] Run fuzzing and independent Rust safety audit; qualify bounded concurrent readers and writable driver semantics.
+- [x] Collect seventh-patch Windows small-page regression and six-platform native/interchange results (4,880 / 3,456; 47563265369 / 47563265331).
+- [x] Add ordinary DBI flag guard, poisoned mutation batches, exclusive map growth, rollback/resize/retry and 1,024 seeded model-based randomized transactions; local release tests pass.
+- [ ] Independent safety review and coverage-guided fuzzing beyond the bounded model tests.
 - [x] Demonstrate isolated Linux external static/dynamic Cargo linkage for official and patched engines; compare C/Rust ABI and exported symbol set.
 - [x] Demonstrate isolated Linux 0.9.37/1.0.3 loader coexistence on separate files in both load orders.
 - [x] Collect public Linux linkage, coexistence and injected-fault CI results (47560946159); general correctness passed (47560946146).
@@ -36,7 +37,9 @@
 - [x] Collect real physical chess-table comparison (25k/100k/1M) and preserve paired raw measurements.
 - [x] Repeat real physical chess-table comparison after driver safety changes and retain evidence (47556549039).
 - [x] Collect 3.41M-game physical driver qualification, 47560946207.
-- [ ] Measure full actual PlyByte registered workloads and native C/Rust profile breakdown with identical engine/layout/durability.
+- [x] Implement application-level three-arm comparison using disposable checkout, same production semantic paths, complete record hashes, staged indexes, random/scan/exact/fragment/opening, durable writes, readers and compaction. Two-game baseline/direct local smoke passes.
+- [ ] Collect actual 25k/100k/1M three-arm workflow evidence and profile breakdown.
 - [x] Implement reserved value writes, deletion, and panic rollback checks in isolated driver.
 - [ ] Evaluate reserve, append, DUPFIXED/MULTIPLE, batched retrieval, cursor reuse and profitable engine-level optimizations only where profiling supports them.
-- [ ] Document performance and maintenance tradeoffs; obtain owner approval before any production adoption.
+- [x] Document A–E adoption decision, exact limitations, patch maintenance and P0 integration proposal in ADOPTION.md.
+- [ ] Obtain owner approval before any production adoption; research candidate not integrated.

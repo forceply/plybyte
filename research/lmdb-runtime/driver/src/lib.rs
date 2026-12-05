@@ -58,6 +58,37 @@ impl Env {
         unsafe { Self::open_inner(path, false, MAP, false) }
     }
     /// # Safety
+    /// Same obligations as open; the caller owns the disposable database
+    /// and all processes must obey the native mapping contract.
+    pub unsafe fn open_with_map(path: &Path, map_bytes: usize) -> Result<Self> {
+        if map_bytes < 1024 * 1024 || map_bytes % 4096 != 0 {
+            return Err(22);
+        }
+        unsafe { Self::open_inner(path, false, map_bytes, false) }
+    }
+    /// Grow a uniquely owned writable environment with no active native
+    /// transaction. Never shrink and never resize a shared read-only owner.
+    pub fn grow_map(&mut self, map_bytes: usize) -> Result<()> {
+        if self.active.get() {
+            return Err(ffi::MDB_BAD_TXN);
+        }
+        if map_bytes % 4096 != 0 {
+            return Err(22);
+        }
+        let mut info = std::mem::MaybeUninit::<ffi::MDB_envinfo>::uninit();
+        check(unsafe { ffi::mdb_env_info(self.p.as_ptr(), info.as_mut_ptr()) })?;
+        let info = unsafe { info.assume_init() };
+        if map_bytes < info.me_mapsize as usize {
+            return Err(22);
+        }
+        let mut flags = 0;
+        check(unsafe { ffi::mdb_env_get_flags(self.p.as_ptr(), &mut flags) })?;
+        if flags & ffi::MDB_RDONLY != 0 {
+            return Err(ffi::MDB_IS_READONLY);
+        }
+        check(unsafe { ffi::mdb_env_set_mapsize(self.p.as_ptr(), map_bytes) })
+    }
+    /// # Safety
     /// Same exclusivity and checksum-free requirements as open. The native
     /// file must be a qualified normal-mapped official 1.0.3 environment.
     pub unsafe fn open_readonly(path: &Path, map_bytes: usize) -> Result<Self> {
@@ -129,7 +160,7 @@ impl Env {
     pub fn write(&mut self) -> Result<Write<'_>> {
         let t = self.txn(false)?;
         let d = t.db(CStr::from_bytes_with_nul(DB).unwrap(), true)?;
-        Ok(Write { t, d })
+        Ok(Write { t, d, failed: None })
     }
 }
 impl Drop for Env {
@@ -167,6 +198,13 @@ impl Txn<'_> {
                 &mut d,
             )
         })?;
+        // This research driver assumes conventional byte-key/value tables.
+        // INTEGERKEY, INTEGERDUP and DUPSORT have different native contracts.
+        let mut flags = 0;
+        check(unsafe { ffi::mdb_dbi_flags(self.p(), d, &mut flags) })?;
+        if flags != 0 {
+            return Err(ffi::MDB_INCOMPATIBLE);
+        }
         Ok(d)
     }
     fn commit(mut self) -> Result<()> {
@@ -268,13 +306,25 @@ impl Drop for Cursor<'_> {
 pub struct Write<'e> {
     t: Txn<'e>,
     d: ffi::MDB_dbi,
+    failed: Option<i32>,
 }
 impl Write<'_> {
+    fn ready(&self) -> Result<()> {
+        self.failed.map_or(Ok(()), Err)
+    }
+    fn outcome<T>(&mut self, result: Result<T>) -> Result<T> {
+        if let Err(rc) = result {
+            self.failed = Some(rc);
+            return Err(rc);
+        }
+        result
+    }
     pub fn put(&mut self, key: u64, value: &[u8], append: bool) -> Result<()> {
+        self.ready()?;
         let key = key.to_be_bytes();
         let mut k = val(&key);
         let mut v = val(value);
-        check(unsafe {
+        let result = check(unsafe {
             ffi::mdb_put(
                 self.t.p(),
                 self.d,
@@ -282,16 +332,18 @@ impl Write<'_> {
                 &mut v,
                 if append { ffi::MDB_APPEND } else { 0 },
             )
-        })
+        });
+        self.outcome(result)
     }
     pub fn put_reserved(&mut self, key: u64, value: &[u8], append: bool) -> Result<()> {
+        self.ready()?;
         let key = key.to_be_bytes();
         let mut k = val(&key);
         let mut v = ffi::MDB_val {
             mv_size: value.len(),
             mv_data: ptr::null_mut(),
         };
-        check(unsafe {
+        let result = check(unsafe {
             ffi::mdb_put(
                 self.t.p(),
                 self.d,
@@ -299,7 +351,8 @@ impl Write<'_> {
                 &mut v,
                 ffi::MDB_RESERVE | if append { ffi::MDB_APPEND } else { 0 },
             )
-        })?;
+        });
+        self.outcome(result)?;
         // Do not expose uninitialized native memory or a fallible callback.
         // The entire reserved value is initialized before returning.
         if !value.is_empty() {
@@ -308,15 +361,20 @@ impl Write<'_> {
         Ok(())
     }
     pub fn delete(&mut self, key: u64) -> Result<bool> {
+        self.ready()?;
         let key = key.to_be_bytes();
         let mut k = val(&key);
-        match unsafe { ffi::mdb_del(self.t.p(), self.d, &mut k, ptr::null_mut()) } {
+        let result = match unsafe { ffi::mdb_del(self.t.p(), self.d, &mut k, ptr::null_mut()) } {
             0 => Ok(true),
             ffi::MDB_NOTFOUND => Ok(false),
             rc => Err(rc),
-        }
+        };
+        self.outcome(result)
     }
     pub fn commit(self) -> Result<()> {
+        // A native mutation failure poisons the entire batch. Returning
+        // here drops Txn and aborts without publishing a partial write.
+        self.ready()?;
         self.t.commit()
     }
 }

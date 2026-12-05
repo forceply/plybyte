@@ -1,0 +1,90 @@
+{
+  "run": 47563265331,
+  "total": 3456,
+  "reports": [
+    {
+      "artifact": "exchange-report-linux-arm64.json.gz",
+      "checks": 576,
+      "raw_sha256": "cf0d16ad152a25189a65f91dde0cf4a4f58ff2358bcea5bfff11169babaaa170",
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7",
+        "0005-sync-path-backup-output.patch": "095d8262ebb9df1a1ee418bf0d56bde7008037a1cbd84a192d265aa79d0f3fe8",
+        "0006-release-failed-reader-cache.patch": "d3b55d5ade0a5e0a1223371a6215b40fff343224bea5e921509463d40386a783",
+        "0007-align-remap-view-offsets.patch": "c6455e1a9dda233407a7c6a5b80ec5f260cd540a8e791ef460e9af8a39feebec"
+      }
+    },
+    {
+      "artifact": "exchange-report-linux-x64.json.gz",
+      "checks": 576,
+      "raw_sha256": "e098295b155f3e8c534d26ba424b7d509ca716645d10a2a7aac86285fb98c12e",
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7",
+        "0005-sync-path-backup-output.patch": "095d8262ebb9df1a1ee418bf0d56bde7008037a1cbd84a192d265aa79d0f3fe8",
+        "0006-release-failed-reader-cache.patch": "d3b55d5ade0a5e0a1223371a6215b40fff343224bea5e921509463d40386a783",
+        "0007-align-remap-view-offsets.patch": "c6455e1a9dda233407a7c6a5b80ec5f260cd540a8e791ef460e9af8a39feebec"
+      }
+    },
+    {
+      "artifact": "exchange-report-mac-arm64.json.gz",
+      "checks": 576,
+      "raw_sha256": "3e72202c32f00e0a2dd79d7c37c5ac58deafc5e8dd9df45019a4ad536d49ad4e",
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7",
+        "0005-sync-path-backup-output.patch": "095d8262ebb9df1a1ee418bf0d56bde7008037a1cbd84a192d265aa79d0f3fe8",
+        "0006-release-failed-reader-cache.patch": "d3b55d5ade0a5e0a1223371a6215b40fff343224bea5e921509463d40386a783",
+        "0007-align-remap-view-offsets.patch": "c6455e1a9dda233407a7c6a5b80ec5f260cd540a8e791ef460e9af8a39feebec"
+      }
+    },
+    {
+      "artifact": "exchange-report-mac-x64.json.gz",
+      "checks": 576,
+      "raw_sha256": "d7c61ec62ce659af77e0da56cea378d68967e501d0877107e120cbb1cda8b5dd",
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7",
+        "0005-sync-path-backup-output.patch": "095d8262ebb9df1a1ee418bf0d56bde7008037a1cbd84a192d265aa79d0f3fe8",
+        "0006-release-failed-reader-cache.patch": "d3b55d5ade0a5e0a1223371a6215b40fff343224bea5e921509463d40386a783",
+        "0007-align-remap-view-offsets.patch": "c6455e1a9dda233407a7c6a5b80ec5f260cd540a8e791ef460e9af8a39feebec"
+      }
+    },
+    {
+      "artifact": "exchange-report-win-arm64.json.gz",
+      "checks": 576,
+      "raw_sha256": "ec50003cd828e9510009d88eec34d5429f4d1df25a183a21ef9831f80fa7ff5a",
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7",
+        "0005-sync-path-backup-output.patch": "095d8262ebb9df1a1ee418bf0d56bde7008037a1cbd84a192d265aa79d0f3fe8",
+        "0006-release-failed-reader-cache.patch": "d3b55d5ade0a5e0a1223371a6215b40fff343224bea5e921509463d40386a783",
+        "0007-align-remap-view-offsets.patch": "c6455e1a9dda233407a7c6a5b80ec5f260cd540a8e791ef460e9af8a39feebec"
+      }
+    },
+    {
+      "artifact": "exchange-report-win-x64.json.gz",
+      "checks": 576,
+      "raw_sha256": "5a146d02b984bf324c77c9d9be67888f8ce3f3d76984b001cd62a52b225a368a",
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7",
+        "0005-sync-path-backup-output.patch": "095d8262ebb9df1a1ee418bf0d56bde7008037a1cbd84a192d265aa79d0f3fe8",
+        "0006-release-failed-reader-cache.patch": "d3b55d5ade0a5e0a1223371a6215b40fff343224bea5e921509463d40386a783",
+        "0007-align-remap-view-offsets.patch": "c6455e1a9dda233407a7c6a5b80ec5f260cd540a8e791ef460e9af8a39feebec"
+      }
+    }
+  ]
+}
