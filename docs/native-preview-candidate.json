@@ -1,0 +1,72 @@
+{
+  "version": "0.1.0",
+  "status": "native developer-preview test candidate; not a release or production approval",
+  "source_revision": "dda7cce82f2e2b00add341d34721625ca06bdc1d",
+  "native_runtime": "official LMDB 1.0.3",
+  "correctness_run": 47556366372,
+  "native_consumer_run": 47556366274,
+  "artifacts": [
+    {
+      "platform": "linux-arm64",
+      "artifact_id": 15947917779,
+      "url": "https://github.com/itshak/plybyte/actions/runs/47556366274/artifacts/15947917779",
+      "expires_at": "2026-12-19T18:56:02Z",
+      "binary": "bin/plybyte",
+      "binary_bytes": 4661768,
+      "binary_sha256": "ff087c41eabb6d190bda452e51af4ec9b588450df9fd961317aee31983ac9258"
+    },
+    {
+      "platform": "linux-x64",
+      "artifact_id": 15947689408,
+      "url": "https://github.com/itshak/plybyte/actions/runs/47556366274/artifacts/15947689408",
+      "expires_at": "2026-12-19T18:55:33Z",
+      "binary": "bin/plybyte",
+      "binary_bytes": 4872752,
+      "binary_sha256": "c992ff2498f4bbc386f25be9e76bd911c85c87413407f332cdaaf906a80a2c03"
+    },
+    {
+      "platform": "mac-arm64",
+      "artifact_id": 15947812715,
+      "url": "https://github.com/itshak/plybyte/actions/runs/47556366274/artifacts/15947812715",
+      "expires_at": "2026-12-19T18:57:18Z",
+      "binary": "bin/plybyte",
+      "binary_bytes": 4322960,
+      "binary_sha256": "c7007cd497b22bb6d8ed87b20ad3b1e2b9faa38eab5a7b0b9e0cb72cdd8c525e"
+    },
+    {
+      "platform": "mac-x64",
+      "artifact_id": 15948610839,
+      "url": "https://github.com/itshak/plybyte/actions/runs/47556366274/artifacts/15948610839",
+      "expires_at": "2026-12-19T19:01:36Z",
+      "binary": "bin/plybyte",
+      "binary_bytes": 4504536,
+      "binary_sha256": "d47bfd2ed10877f48ccd4ac059c4c25036c45c1588f1709771aea8e1b18a905d"
+    },
+    {
+      "platform": "win-arm64",
+      "artifact_id": 15947542999,
+      "url": "https://github.com/itshak/plybyte/actions/runs/47556366274/artifacts/15947542999",
+      "expires_at": "2026-12-19T18:57:56Z",
+      "binary": "bin/plybyte.exe",
+      "binary_bytes": 3710464,
+      "binary_sha256": "7db8d681b617a3300e3487beef8485240628a8a5a97ad05aabf5d342a7e601bf"
+    },
+    {
+      "platform": "win-x64",
+      "artifact_id": 15948436363,
+      "url": "https://github.com/itshak/plybyte/actions/runs/47556366274/artifacts/15948436363",
+      "expires_at": "2026-12-19T18:59:33Z",
+      "binary": "bin/plybyte.exe",
+      "binary_bytes": 4096512,
+      "binary_sha256": "182906b336f007cdcece6ce1ee57df93490de4e669efd53c7fe0930efebbc7e0"
+    }
+  ],
+  "pending": [
+    "newer opening-cache commands in installed Python/JavaScript packages and cross-platform symbol/notice audit",
+    "rerun 25k multiprocess harness after diagnostic correction; 100k workload passed",
+    "million-game staged-index construction",
+    "owner review; no publication or stable physical format authorization"
+  ],
+  "language_interoperability_run": 47556366393,
+  "linux_symbol_coexistence_evidence": "benchmarks/lmdb-qualification/evidence/preview-linux-symbol-coexistence-47556366393.json"
+}

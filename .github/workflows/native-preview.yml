@@ -60,6 +60,9 @@ jobs:
           python scripts/native-preview-cli.py "$exe" | tee evidence/cli.json
           mkdir -p evidence/bin
           cp "$exe" evidence/bin/
+          python scripts/dependency-notices.py crates/plybyte-cli/Cargo.toml evidence
+          cp LICENSE evidence/LICENSE
+          cp docs/native-developer-preview.md evidence/README.md
           cp vendor/PROVENANCE.md evidence/
           cp vendor/heed3/LICENSE evidence/HEED-LICENSE
           cp vendor/lmdb-master3-sys/LICENSE-APACHE evidence/SYS-LICENSE

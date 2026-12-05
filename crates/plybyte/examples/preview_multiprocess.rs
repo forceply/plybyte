@@ -84,6 +84,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
             serde_json::json!({"read_us":timings,"generations":observed})
         }
         "writer"=>{
+            eprintln!("writer opened");
             let before=db.allocated_bytes();
             let mut sid=db.snapshot_id()?;
             let template=db.read(&c,|s|s.record(GameId(1)))?;
@@ -92,10 +93,11 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
             for i in 0..96 {
                 let mut r=template.clone();
                 r.game.header.white_elo=Some(1800+i as u16);
-                r.game.line.moves[0].annotation.after.push(format!("multiprocess {i}"));
+                r.game.line.initial_comments.push(format!("multiprocess {i}"));
                 let changes=if i<32{(0..4).map(|_|Mutation::InsertRecord(r.clone())).collect()}
                     else if i<64{vec![Mutation::ReplaceRecord(r)]}
                     else{vec![Mutation::Delete(inserted[(i-64) as usize])]};
+                eprintln!("write batch {i} begin");
                 let t=Instant::now();let (next,ids)=db.commit(sid,changes,&c)?;
                 sid=next;inserted.extend(ids);
                 timings.push(t.elapsed().as_micros());

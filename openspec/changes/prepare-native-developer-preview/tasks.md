@@ -7,11 +7,13 @@
 - [x] Implement CLI and preview application commands in installed-language test adapters.
 - [x] Complete initial external Rust, CLI, installed Python/JS and six-platform verification (47346489918, 47346489596).
 - [x] Complete staged-copy, concurrent reader/writer and cancellation regression tests on six installed Rust targets (47352222800).
-- [ ] Repeat the latest installed Python/JS physical interoperability matrix; e8be002 run 47352222966 interrupted on macOS ARM64.
+- [x] Repeat installed Python/JS physical interoperability matrix after interrupted e8be002 run: dda7cce run 47556366393, all 19 jobs passed.
 - [x] Pin official LMDB 1.0.3 with direct native dependency and source/license provenance; locally exercised on Linux x64.
 - [ ] Complete dependency distribution on all supported targets, symbol coexistence, sustained mixed workload, dictionary and resource lifecycle.
 - [x] Bounded opening aggregate feasibility screen on verified 25k corpus, four cutoffs; 47541795331.
 - [x] Qualify deliberate late repetitions against complete replay (47542204430).
 - [x] Implement optional native opening aggregates, variable-length codec, transactional maintenance, generation seal and fallback (dda7cce).
-- [ ] Complete opening-cache installed consumers, larger-corpus multiprocess and staged construction tests.
+- [x] Opening-cache native public tests on all six platforms (47556366274, 47557131663); general correctness passed (47556366372).
+- [x] 100k staged Reference construction and multiprocess snapshot/workload (47557131717 rich, 47557131713 rich).
+- [ ] Finish 25k multiprocess rerun with corrected diagnostics, million-game staged construction, latest opening-cache binding commands and cross-platform distribution audit.
 - [ ] Owner review before publication or stable format identifiers.

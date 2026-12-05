@@ -61,6 +61,8 @@ jobs:
           path: |
             evidence/report.json
             evidence/Cargo.lock
+            evidence/dependency-licenses.json
+            evidence/distribution-audit.json
             evidence/build.log
             evidence/operations.log
             evidence/failure.txt
