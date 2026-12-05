@@ -1,0 +1,22 @@
+{
+  "rich/environment.txt": "82c02dad14c7e0e116660a2deac31a8101bf2a98024e13a25139d9fdb3d3ff62",
+  "rich/results/build.json": "28e9a591697bcc41ac395c74a8bd2552d5ce24812feb0b27896d0af688035bed",
+  "rich/results/build.resources.txt": "19814c50c44d014433fff347eee312c78f3b3c163bfcb3c87ed9ac1caa8ab4fb",
+  "rich/results/candidate.json": "5bc769dddd202bf6561a6ba6e3e6f881f3c33c8dc94cd97e6d182dceb2a20a8b",
+  "rich/results/candidate.resources.txt": "954d8c0cc59660c89fbd32552dc597c6a90903ea51bf0fb4f83a922750152adc",
+  "rich/results/prior.json": "8824bbabb21278782f8be6204fbd95f9b50b7671283797059916f7ed1eeaab41",
+  "rich/results/prior.resources.txt": "2b02bd209730ccf7b8257ce40eef1527d2bea149a5e9cb7ee0833204de3a871e",
+  "rich/results/production.json": "f6e83c1902e6c8a6478eb6c7b87a4c9a9af983ba30bd707f3d9afb07f33d577c",
+  "rich/results/production.resources.txt": "c51fe13f19a2eb8137d297b468561402feaa09ed94da9329d8d97914de99ccd6",
+  "rich/results/report.json": "208a68538a25b747f18aecb270f2e99b2d1520f5fdaa16d4322300ec3dc0dcdd",
+  "smoke/environment.txt": "39f786f6dd00bf243af78dbda5931d5bb66bbd1c9775a70f97580880cddc5f48",
+  "smoke/results/build.json": "dd1255e58f60aff8b199a0b7333f8c050964fe66a1fe404eefc52a49253c2880",
+  "smoke/results/build.resources.txt": "3aa507cc76eaec467da10e83819ab08bb57619a8150b658f4a7b524d5a486f33",
+  "smoke/results/candidate.json": "0a3769c9233366142d94913d57ee15c524e07b30e32b025a5883ef0f7cb78a20",
+  "smoke/results/candidate.resources.txt": "9d006bd0a8531895b08dca6e479dd090454cae33a9554c6e8d376ea9bc09cb05",
+  "smoke/results/prior.json": "549b058fac3a0e72cb2c188f151133300a993646d243e1286122f7f59810c079",
+  "smoke/results/prior.resources.txt": "7a7f38ae525e2d063befaeddf6db4d47e695d3ee363af35bce873cd9be76befd",
+  "smoke/results/production.json": "b159a948eeb867acd090fbae5233a0762538596081ec46e6ad32096865003a84",
+  "smoke/results/production.resources.txt": "2884e5d4116a2e0f408f20d63e766b4dfdc136d8f0a8b243c5113b891e36a673",
+  "smoke/results/report.json": "a2d0b24429d31884524d621618935253a64e03eb8ea558c7e83a2515400fa940"
+}
