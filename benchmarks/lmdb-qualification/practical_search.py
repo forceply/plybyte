@@ -8,6 +8,9 @@ for k in ("corpus","base","candidate","scratch","out"):
     p.add_argument("--"+k,type=pathlib.Path,required=True)
 p.add_argument("--tier",choices=("smoke","rich","standard"),required=True)
 p.add_argument("--cbvault",type=pathlib.Path)
+p.add_argument("--profiles",default="compact,personal,opening-cache-only,reference")
+p.add_argument("--base-revision",default="29d715a89b8fd23433320451df008453eb77f5f0")
+p.add_argument("--opening-reference",type=pathlib.Path)
 a=p.parse_args()
 a.scratch.mkdir();a.out.mkdir(parents=True,exist_ok=True)
 manifest=json.loads((ROOT/"benchmarks/upstream/native-manifest.json").read_text())["tiers"][a.tier]
@@ -20,7 +23,7 @@ assert oracle["source_archive_sha256"]==manifest["sha256"]
 assert manifest["slots"]["2cbh"]-1==manifest["games"]
 assert oracle["case_registry_sha256"]==hashlib.sha256(registry.read_bytes()).hexdigest()
 refs={r["id"]:r for r in oracle["cases"]}
-report={"complete":False,"tier":a.tier,"games":manifest["games"],"base_revision":"29d715a89b8fd23433320451df008453eb77f5f0","archive_sha256":manifest["sha256"],"oracle":oracle["oracle"],"profiles":{},"skipped":{},"method":"same official 1.0.3 compacted file, pinned baseline and candidate, sequential warm repeated public API calls, one worker; independent membership reference where available; no cold-cache claim"}
+report={"complete":False,"tier":a.tier,"games":manifest["games"],"base_revision":a.base_revision,"archive_sha256":manifest["sha256"],"oracle":oracle["oracle"],"profiles":{},"skipped":{},"method":"same official 1.0.3 compacted file, pinned baseline and candidate, sequential warm repeated public API calls, one worker; independent membership reference where available; no cold-cache claim"}
 def save():
     (a.out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
 def run(label,command):
@@ -75,9 +78,17 @@ if a.cbvault:
         report["cbvault"]=rows;save()
     report["cbvault"]=rows;save()
 expected=None
+profiles=a.profiles.split(",")
+assert len(profiles)==len(set(profiles)) and profiles
+opening_expected=None
+if a.opening_reference:
+    reference=json.loads(a.opening_reference.read_text())
+    assert reference["games"]==manifest["games"] and reference["source_archive_sha256"]==manifest["sha256"]
+    opening_expected={(r["filter"],r["position"],r["occurrences"]):r["stats"] for r in reference["openings"]}
+    report["independent_opening_comparisons"]=[]
 est={"smoke":{"compact":12e6,"personal":32e6,"reference":120e6},"rich":{"compact":170e6,"personal":260e6,"reference":1.2e9},"standard":{"compact":450e6,"personal":1.3e9,"reference":5.0e9}}[a.tier]
-for i,preset in enumerate(("compact","personal","opening-cache-only","reference")):
-    cap=est["compact" if preset=="opening-cache-only" else preset]
+for i,preset in enumerate(profiles):
+    cap=est["compact" if preset=="opening-cache-only" else "personal" if preset in ("summary-only","metadata-only") else preset]
     # Two physical files + working overhead; explicit skip is not qualification.
     need=int(2.5*cap+1024**3)
     free=shutil.disk_usage(a.scratch).free
@@ -99,6 +110,10 @@ for i,preset in enumerate(("compact","personal","opening-cache-only","reference"
         assert d["games"]==manifest["games"]
         for r in d["fragments"]:
             if r["id"] in refs:assert (r["matches"],r["ids_sha256_u64le"])==(refs[r["id"]]["matches"],refs[r["id"]]["ids_sha256_u64le"]),(preset,name,r["id"])
+        if opening_expected is not None:
+            actual={(r["filter"],r["position"],r["occurrences"]):r["stats"] for r in d["openings"]}
+            assert actual==opening_expected,(preset,name,"independent opening mismatch")
+            report["independent_opening_comparisons"].append({"preset":preset,"arm":name,"matched":len(actual)})
         same=identity(d)
         if expected is None:expected=same
         else:assert same==expected,(preset,name,"identity mismatch")
@@ -109,5 +124,5 @@ for i,preset in enumerate(("compact","personal","opening-cache-only","reference"
     lock=pathlib.Path(str(copy)+"-lock")
     if lock.exists():lock.unlink()
     print("qualified",preset,flush=True)
-report["complete"]=not report["skipped"] and len(report["profiles"])==4
+report["complete"]=not report["skipped"] and len(report["profiles"])==len(profiles)
 save()

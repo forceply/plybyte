@@ -30,6 +30,18 @@ use std::{
 };
 #[path = "opening_cache.rs"]
 mod opening_cache;
+fn projected_record_kind(bytes: &[u8]) -> Result<RecordKind> {
+    use bincode::Options;
+    if bytes.len() < 4 || bytes.len() > MAX_PAYLOAD {
+        return Err(bad("record facts projection size"));
+    }
+    bincode::DefaultOptions::new()
+        .with_fixint_encoding()
+        .with_limit(4)
+        .reject_trailing_bytes()
+        .deserialize(&bytes[..4])
+        .map_err(bad)
+}
 type Table = Kv<Bytes, Bytes>;
 const MAP_BYTES: usize = 64 * 1024 * 1024;
 const MAX_BATCH: usize = 2048;
@@ -420,6 +432,15 @@ impl Tables {
             },
             mode,
         ))
+    }
+    /// RecordAttributes begins with a fixed-int serialized RecordKind.
+    /// Read only that discriminant for scope-only queries. Full attributes
+    /// are validated on write and during semantic verification.
+    fn record_kind(self, t: &RoTxn, id: GameId) -> Result<RecordKind> {
+        let Some(bytes) = self.facts.get(t, &key(id)).map_err(io)? else {
+            return Ok(RecordKind::Game);
+        };
+        projected_record_kind(bytes)
     }
     fn attributes(self, t: &RoTxn, id: GameId) -> Result<Option<RecordAttributes>> {
         use bincode::Options;
@@ -1340,8 +1361,7 @@ impl Pinned<'_> {
             // proves record identity. Read the fixed ID and ply count only;
             // no entity strings or metadata are constructed. Other filters
             // retain the complete typed header decoder.
-            if !has_facts
-                && matches!(filter, Filter::All)
+            if matches!(filter, Filter::All)
                 && !metadata.needs_header_facts()
                 && (!prune || summary.is_some())
                 && prefix_plies.is_none()
@@ -1350,6 +1370,9 @@ impl Pinned<'_> {
             {
                 if let Some(bytes) = header {
                     let t = profile.then(Instant::now);
+                    if has_facts && !scope.accepts(self.tables.record_kind(self.tx, id)?) {
+                        return Ok(());
+                    }
                     let (header_id, plies) = compact_record::header_identity(bytes)?;
                     if header_id != id {
                         return Err(bad("header identity"));
@@ -1690,12 +1713,7 @@ impl Pinned<'_> {
                 }
             }
             let t = profile.then(Instant::now);
-            if has_facts
-                && self
-                    .tables
-                    .attributes(self.tx, id)?
-                    .is_some_and(|a| a.kind != RecordKind::Game)
-            {
+            if has_facts && self.tables.record_kind(self.tx, id)? != RecordKind::Game {
                 continue;
             }
             let mut hits = vec![];
@@ -2981,6 +2999,27 @@ impl UnifiedLab {
 mod tests {
     use super::*;
     use std::path::PathBuf;
+    #[test]
+    fn record_kind_projection_matches_full_attributes() {
+        let g = plybyte_conformance::fixtures::semantic_games()
+            .unwrap()
+            .remove(0);
+        for kind in [
+            RecordKind::Game,
+            RecordKind::Analysis,
+            RecordKind::GuidingText,
+            RecordKind::NonPlayable,
+            RecordKind::Inactive,
+        ] {
+            let mut attrs = RecordAttributes::authored(&g).unwrap();
+            attrs.kind = kind;
+            attrs.annotator = Some("A long unrelated name".repeat(20));
+            let bytes = bincode::serialize(&attrs).unwrap();
+            assert_eq!(projected_record_kind(&bytes).unwrap(), kind);
+        }
+        assert!(projected_record_kind(&[0, 0, 0]).is_err());
+        assert!(projected_record_kind(&[255, 0, 0, 0]).is_err());
+    }
     #[test]
     fn native_atomic_split_records_and_pinned_scope() {
         let root =

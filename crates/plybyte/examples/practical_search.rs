@@ -90,6 +90,16 @@ fn build(a: &[String]) -> Any<()> {
     let indexes = match preset {
         "compact" | "opening-cache-only" => IndexOptions::COMPACT,
         "personal" => IndexOptions::PERSONAL,
+        "summary-only" => IndexOptions {
+            metadata: false,
+            exact_positions: false,
+            advanced_search: true,
+        },
+        "metadata-only" => IndexOptions {
+            metadata: true,
+            exact_positions: false,
+            advanced_search: false,
+        },
         "reference" => IndexOptions::REFERENCE,
         _ => return Err("preset".into()),
     };

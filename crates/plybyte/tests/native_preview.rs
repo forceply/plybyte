@@ -810,3 +810,66 @@ fn reference_opening_planner_preserves_rare_postings_and_common_root_replay() {
     .unwrap();
     db.close();
 }
+
+#[test]
+fn scope_only_projection_keeps_imported_and_authored_record_eligibility() {
+    use plybyte::records::{RecordKind, RecordScope};
+    let root = scratch();
+    let c = Cancel::default();
+    let db = NativeDatabase::create(
+        &root.0.join("scope-projection"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    let mut record = db.read(&c, |s| s.record(GameId(1))).unwrap();
+    record.attributes.kind = RecordKind::Analysis;
+    record.attributes.annotator = Some("Independent analysis".into());
+    db.commit(
+        db.snapshot_id().unwrap(),
+        vec![Mutation::ReplaceRecord(record)],
+        &c,
+    )
+    .unwrap();
+    let q = advanced::FragmentQuery {
+        look_for: advanced::parse_fragment("Pe2").unwrap(),
+        ..Default::default()
+    };
+    db.read(&c, |s| {
+        for (scope, expected) in [
+            (RecordScope::Games, vec![GameId(2)]),
+            (RecordScope::Analysis, vec![GameId(1)]),
+            (RecordScope::GamesAndAnalysis, vec![GameId(1), GameId(2)]),
+        ] {
+            let m = advanced::Criteria {
+                scope,
+                ..Default::default()
+            };
+            let (p, d) = s.fragment_page_explained(
+                &q,
+                &Filter::All,
+                &m,
+                Occurrences::FirstPerGame,
+                &PageRequest { limit: 3, ..req() },
+            )?;
+            assert_eq!(
+                p.rows.iter().map(|r| r.header.id).collect::<Vec<_>>(),
+                expected
+            );
+            assert_eq!(p.exact_total, Some(expected.len() as u64));
+            assert_eq!(d.headers, 0);
+            assert_eq!(d.header_projections, expected.len() as u64);
+            let mut ids = vec![];
+            s.fragment(&q, &Filter::All, &m, Occurrences::FirstPerGame, |id, _| {
+                ids.push(id);
+                Ok(())
+            })?;
+            assert_eq!(ids, expected);
+        }
+        assert_eq!(s.verify()?, 2);
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}
