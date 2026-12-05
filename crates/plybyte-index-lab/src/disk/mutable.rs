@@ -214,6 +214,17 @@ fn contribution(cache: &mut [Stats; 4], hits: &[Hit], header: &Header, add: bool
     }
     Ok(())
 }
+/// Apply a game-local complete occurrence contribution to a selected
+/// independent opening aggregate. Same scope and rating semantics as
+/// the exact-postings aggregate cache.
+pub fn opening_contribution(
+    cache: &mut [Stats; 4],
+    hits: &[Hit],
+    header: &Header,
+    add: bool,
+) -> Result<()> {
+    contribution(cache, hits, header, add)
+}
 fn encode_cache(cache: &[Stats; 4]) -> Vec<u8> {
     let mut out = Vec::new();
     for s in cache {

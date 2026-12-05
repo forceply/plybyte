@@ -135,6 +135,16 @@ impl NativeDatabase {
     ) -> plybyte_core::Result<SnapshotId> {
         self.inner.set_indexes(expected, indexes, c)
     }
+    /// Optional exact opening aggregate cache, independent of postings.
+    /// Empty selection removes it; ordinary aggregate calls use it automatically.
+    pub fn configure_opening_cache(
+        &self,
+        expected: SnapshotId,
+        starts: &[Start],
+        c: &Cancel,
+    ) -> plybyte_core::Result<SnapshotId> {
+        self.inner.configure_opening_cache(expected, starts, c)
+    }
     pub fn rebuild_indexes(
         &self,
         expected: SnapshotId,
@@ -326,6 +336,9 @@ impl ReadSnapshot<'_> {
     }
     pub fn count(&self) -> plybyte_core::Result<u64> {
         self.inner.count()
+    }
+    pub fn opening_cache_count(&self) -> plybyte_core::Result<usize> {
+        self.inner.opening_cache_count()
     }
     pub fn indexes(&self) -> IndexOptions {
         self.inner.indexes()

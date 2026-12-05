@@ -17,6 +17,7 @@ fn help() {
     replace DB RECORD.json      complete typed record\n\
     delete DB ID\n\
     indexes DB [compact|personal|reference|metadata,exact,advanced|none]\n\
+    opening-cache DB [STARTS.json|clear]\n\
     rebuild-indexes DB\n\
     prepare-indexed-copy DB DESTINATION PRESET\n\
     reclaim-names DB\n\
@@ -231,6 +232,17 @@ fn run() -> R<()> {
             options,
             &c,
         )?)?,
+        "opening-cache" => {
+            if a.len() > 2 {
+                let starts: Vec<Start> = if arg(2)? == "clear" {
+                    vec![]
+                } else {
+                    serde_json::from_reader(file(&path(2)?)?)?
+                };
+                db.configure_opening_cache(db.snapshot_id()?, &starts, &c)?;
+            }
+            print(&serde_json::json!({"positions":db.read(&c,|s|s.opening_cache_count())?}))?;
+        }
         "rebuild-indexes" => print(&db.rebuild_indexes(db.snapshot_id()?, &c)?)?,
         "reclaim-names" => {
             let (sid, r) = db.reclaim_dictionary(db.snapshot_id()?, &c)?;
@@ -239,7 +251,7 @@ fn run() -> R<()> {
         "verify" => print(&serde_json::json!({"verified":db.read(&c,|s|s.verify())?}))?,
         "compact" => print(&serde_json::json!({"bytes":db.compact_copy(&path(2)?)?}))?,
         "stats" => {
-            let result=db.read(&c,|s|Ok(serde_json::json!({"snapshot":s.id(),"records":s.count()?,"indexes":index_json(s.indexes()),"tables":s.table_bytes()?,"allocated_bytes":db.allocated_bytes()})))?;
+            let result=db.read(&c,|s|Ok(serde_json::json!({"snapshot":s.id(),"records":s.count()?,"indexes":index_json(s.indexes()),"tables":s.table_bytes()?,"opening_cache_positions":s.opening_cache_count()?,"allocated_bytes":db.allocated_bytes()})))?;
             print(&result)?;
         }
         "export" => {

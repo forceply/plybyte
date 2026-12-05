@@ -28,6 +28,8 @@ use std::{
     path::Path,
     time::{Duration, Instant},
 };
+#[path = "opening_cache.rs"]
+mod opening_cache;
 type Table = Kv<Bytes, Bytes>;
 const MAP_BYTES: usize = 64 * 1024 * 1024;
 const MAX_BATCH: usize = 2048;
@@ -809,6 +811,7 @@ impl Pinned<'_> {
                 q.position.as_ref().map(|p| &p.position),
                 Some(Position::Exact(_))
             );
+        let opening_cached = opening_cache::cached(self.tables, self.tx, self.sid, q, c)?.is_some();
         let cached = self.coverage.exact_positions
             && mutable::has_cached_aggregate(
                 &Lmdb {
@@ -821,7 +824,8 @@ impl Pinned<'_> {
             "strategy":if exact{"exact-postings"}else{"metadata-or-replay"},
             "exact_postings":exact,
             "metadata_candidates":allowed.as_ref().map(|v|v.len()),
-            "cached_aggregate":cached,
+            "cached_aggregate":cached||opening_cached,
+            "independent_opening_cache":opening_cached,
             "planning_ns":timer.elapsed().as_nanos() as u64
         }))
     }
@@ -868,6 +872,9 @@ impl Pinned<'_> {
         q: &Query,
         c: &Cancel,
     ) -> Result<BTreeMap<Option<MoveWord>, OpeningStats>> {
+        if let Some(v) = opening_cache::cached(self.tables, self.tx, self.sid, q, c)? {
+            return Ok(v);
+        }
         let allowed = self.candidates(q, c)?;
         let ids = self.scan_ids(q, allowed.as_ref())?;
         if !self.coverage.exact_positions {
@@ -1547,6 +1554,9 @@ impl Pinned<'_> {
     pub fn indexes(&self) -> IndexOptions {
         self.coverage
     }
+    pub fn opening_cache_count(&self) -> Result<usize> {
+        opening_cache::count(self.tables, self.tx, self.sid)
+    }
     pub fn count(&self) -> Result<u64> {
         Ok(self.tables.header.stat(self.tx).map_err(io)?.entries as u64)
     }
@@ -1775,6 +1785,7 @@ impl Pinned<'_> {
         {
             return Err(bad("fragment summary count"));
         }
+        opening_cache::verify(self.tables, self.tx, self.sid, c)?;
         Ok(n)
     }
 }
@@ -2150,6 +2161,7 @@ impl UnifiedLab {
             return Err(Error::Conflict);
         }
         let (coverage, summaries) = self.tables.coverage(&t)?;
+        let mut opening = opening_cache::seal(self.tables, &t, sid)?;
         let mut inserted = Vec::new();
         let mut stats = MutationStats::default();
         for change in changes {
@@ -2199,6 +2211,16 @@ impl UnifiedLab {
                 if let Some(a) = &new_attrs {
                     a.validate_playable(g)?;
                 }
+            }
+            if let Some(opening) = &mut opening {
+                opening_cache::update(
+                    self.tables,
+                    &mut t,
+                    opening,
+                    old.as_ref(),
+                    new.as_ref(),
+                    cancel,
+                )?;
             }
             if old_attrs != new_attrs {
                 if let Some(v) = self.tables.facts.get(&t, &k).map_err(io)? {
@@ -2362,6 +2384,7 @@ impl UnifiedLab {
                 &meta_bytes(sid, next, digest, index_digest),
             )
             .map_err(io)?;
+        opening_cache::finish(self.tables, &mut t, opening, sid)?;
         cancel.check()?;
         t.commit().map_err(io)?;
         drop(ticket);
@@ -2502,6 +2525,47 @@ impl UnifiedLab {
         self.tables
             .meta
             .put(&mut t, b"summary-mode", &[summary as u8])
+            .map_err(io)?;
+        self.tables
+            .meta
+            .put(
+                &mut t,
+                b"state",
+                &meta_bytes(sid, next, digest, index_digest),
+            )
+            .map_err(io)?;
+        opening_cache::advance(self.tables, &mut t, expected, sid)?;
+        c.check()?;
+        t.commit().map_err(io)?;
+        Ok(sid)
+    }
+    /// Build exact aggregates for explicitly selected positions. Empty
+    /// selection removes the accelerator. No game or exact posting changes.
+    pub fn configure_opening_cache(
+        &self,
+        expected: SnapshotId,
+        starts: &[Start],
+        c: &Cancel,
+    ) -> Result<SnapshotId> {
+        if self.read_only {
+            return Err(Error::ReadOnly);
+        }
+        c.check()?;
+        let _exclusive = self.gate.resize().map_err(admission)?;
+        let mut t = self.env.write_txn().map_err(io)?;
+        let (mut sid, next, digest, index_digest) = self.tables.state(&t)?;
+        if sid != expected {
+            return Err(Error::Conflict);
+        }
+        let (coverage, _) = self.tables.coverage(&t)?;
+        sid.generation = sid
+            .generation
+            .checked_add(1)
+            .ok_or_else(|| bad("generation exhaustion"))?;
+        opening_cache::configure(self.tables, &mut t, starts, sid, c)?;
+        self.tables
+            .meta
+            .put(&mut t, b"index-coverage", &[coverage.flags()])
             .map_err(io)?;
         self.tables
             .meta
@@ -2666,6 +2730,7 @@ impl UnifiedLab {
                 &meta_bytes(sid, next, digest, index_digest),
             )
             .map_err(io)?;
+        opening_cache::advance(self.tables, &mut t, expected, sid)?;
         c.check()?;
         t.commit().map_err(io)?;
         Ok((sid, report))

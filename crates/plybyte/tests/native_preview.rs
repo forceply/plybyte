@@ -409,3 +409,110 @@ fn mixed_reads_imports_edits_and_cancellation() {
     assert_eq!(db.read(&c, |s| s.verify()).unwrap(), 98);
     db.close();
 }
+
+#[test]
+fn independent_opening_cache_is_transactional_and_optional() {
+    let root = scratch();
+    let db =
+        NativeDatabase::create(&root.0.join("openings"), IndexOptions::COMPACT, opts()).unwrap();
+    let c = Cancel::default();
+    db.import_pgn(Input::new(PGN), 1, &c).unwrap();
+    let mut queries = vec![];
+    for scope in [Scope::Mainline, Scope::AllVariations] {
+        for occurrences in [Occurrences::FirstPerGame, Occurrences::All] {
+            let mut q = query();
+            q.position.as_mut().unwrap().scope = scope;
+            q.position.as_mut().unwrap().occurrences = occurrences;
+            queries.push(q);
+        }
+    }
+    let results = |db: &NativeDatabase| {
+        db.read(&c, |s| {
+            queries
+                .iter()
+                .map(|q| s.aggregate(q))
+                .collect::<Result<Vec<_>>>()
+        })
+        .unwrap()
+    };
+    let baseline = results(&db);
+    let sid = db
+        .configure_opening_cache(
+            db.snapshot_id().unwrap(),
+            &[Start::Standard, Start::Standard],
+            &c,
+        )
+        .unwrap();
+    assert_eq!(db.read(&c, |s| s.opening_cache_count()).unwrap(), 1);
+    assert_eq!(results(&db), baseline);
+    assert!(
+        db.read(&c, |s| s.explain(&queries[0])).unwrap()["independent_opening_cache"]
+            .as_bool()
+            .unwrap()
+    );
+    let mut filtered = queries[0].clone();
+    filtered.filter = Filter::Text {
+        field: Field::White,
+        mode: TextMatch::Exact,
+        value: "Alpha".into(),
+    };
+    assert!(
+        !db.read(&c, |s| s.explain(&filtered)).unwrap()["independent_opening_cache"]
+            .as_bool()
+            .unwrap()
+    );
+    let r = db.read(&c, |s| s.record(GameId(1))).unwrap();
+    let mut edited = r.clone();
+    edited.game.header.white_elo = Some(2400);
+    // Failed multi-operation writes do not change the cache or generation.
+    assert!(db
+        .commit(
+            sid,
+            vec![
+                Mutation::ReplaceRecord(edited.clone()),
+                Mutation::Delete(GameId(9999))
+            ],
+            &c
+        )
+        .is_err());
+    assert_eq!(results(&db), baseline);
+    // Import, replace, delete and old-reader MVCC.
+    let (next, _) = db
+        .read(&c, |s| {
+            let result = db.commit(
+                sid,
+                vec![
+                    Mutation::ReplaceRecord(edited.clone()),
+                    Mutation::InsertRecord(r.clone()),
+                ],
+                &c,
+            )?;
+            assert_eq!(s.aggregate(&queries[0])?, baseline[0]);
+            assert_eq!(s.id(), sid);
+            Ok(result)
+        })
+        .unwrap();
+    let (next, _) = db
+        .commit(next, vec![Mutation::Delete(GameId(2))], &c)
+        .unwrap();
+    let cached = results(&db);
+    assert_ne!(cached, baseline);
+    assert_eq!(db.read(&c, |s| s.verify()).unwrap(), 2);
+    let next = db.set_indexes(next, IndexOptions::PERSONAL, &c).unwrap();
+    assert_eq!(db.read(&c, |s| s.opening_cache_count()).unwrap(), 1);
+    assert_eq!(results(&db), cached);
+    let compact = root.0.join("copy");
+    db.compact_copy(&compact).unwrap();
+    let copy = NativeDatabase::open_read_only(&compact, opts()).unwrap();
+    assert_eq!(results(&copy), cached);
+    assert_eq!(copy.read(&c, |s| s.opening_cache_count()).unwrap(), 1);
+    copy.close();
+    let cancelled = Cancel::default();
+    cancelled.cancel();
+    assert!(db.configure_opening_cache(next, &[], &cancelled).is_err());
+    assert_eq!(db.read(&c, |s| s.opening_cache_count()).unwrap(), 1);
+    db.configure_opening_cache(next, &[], &c).unwrap();
+    assert_eq!(db.read(&c, |s| s.opening_cache_count()).unwrap(), 0);
+    assert_eq!(results(&db), cached);
+    db.close();
+}
