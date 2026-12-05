@@ -1,0 +1,83 @@
+{
+  "runtime": "Semantic contract v1; native LMDB 1.0.3; experimental format",
+  "tier": "smoke",
+  "games": 25000,
+  "source_archive_sha256": "e876bcdf98527f254ca4c4f6e0562a1ac0a0c9b7fc892f7c4783ff35ff0c7e04",
+  "database_sha256": "a53d222b914ba5c8cb2a80f2639ca3a465752c5e9a006c18e98532b66e2040ea",
+  "database_bytes": 15732736,
+  "import_ns": 3321377057,
+  "public_api_baseline": {
+    "fragment_ns": 165595466,
+    "get_ns": 1719423
+  },
+  "tables": {
+    "headers": {
+      "verification": {
+        "kind": "verification",
+        "table": "headers",
+        "games": 25000,
+        "rows": 25000,
+        "bytes": 1400875,
+        "sha256": "f2bd9764b2188392b0e0e57d38797f962eab6311e72164076ee8fdae95d5682e"
+      },
+      "arms": {
+        "heed-bytes": {
+          "scan_ns_per_row_median": 25.33976,
+          "lookup_ns_per_attempt_median": 224.66652,
+          "hits": 100000
+        },
+        "specialized": {
+          "scan_ns_per_row_median": 21.1334,
+          "lookup_ns_per_attempt_median": 225.55087,
+          "hits": 100000
+        }
+      }
+    },
+    "moves": {
+      "verification": {
+        "kind": "verification",
+        "table": "moves",
+        "games": 25000,
+        "rows": 25000,
+        "bytes": 3297444,
+        "sha256": "1676a6f8b2fba924204f5ea84b4345007027a4268da6af1783917d48ce38e658"
+      },
+      "arms": {
+        "heed-bytes": {
+          "scan_ns_per_row_median": 29.08928,
+          "lookup_ns_per_attempt_median": 253.12792,
+          "hits": 100000
+        },
+        "specialized": {
+          "scan_ns_per_row_median": 24.45572,
+          "lookup_ns_per_attempt_median": 253.74686,
+          "hits": 100000
+        }
+      }
+    },
+    "fragment-summary": {
+      "verification": {
+        "kind": "verification",
+        "table": "fragment-summary",
+        "games": 25000,
+        "rows": 25000,
+        "bytes": 3991403,
+        "sha256": "d691931bd904f0fa954c84ef407cb8af78793658b4f02c2092f4d802cdbba144"
+      },
+      "arms": {
+        "heed-bytes": {
+          "scan_ns_per_row_median": 29.514,
+          "lookup_ns_per_attempt_median": 267.47995,
+          "hits": 100000
+        },
+        "specialized": {
+          "scan_ns_per_row_median": 25.68372,
+          "lookup_ns_per_attempt_median": 269.35563,
+          "hits": 100000
+        }
+      }
+    }
+  },
+  "read_only_source_unchanged": true,
+  "public_api_results_unchanged": true
+}

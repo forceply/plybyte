@@ -1,0 +1,449 @@
+{
+  "tier": "standard",
+  "games": 1000000,
+  "source_archive_sha256": "ed120c9ce9504ef254e9e445513ac399de9d6e8aed92c5c6bcadf957d5be60fd",
+  "git": "c81c4dedd1945e85d659e8c34d4a099ef73eea25",
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)\nbinary: rustc\ncommit-hash: 8bab26f4f68e0e26f0bb7960be334d5b520ea452\ncommit-date: 2026-07-14\nhost: x86_64-unknown-linux-gnu\nrelease: 1.97.1\nLLVM version: 22.1.6\n",
+  "arms": {
+    "optimized": {
+      "sources": {
+        "heed_database_sha256": "be1ad76c9ce23c590dafca2422e7b5049288665407a8a82b542240e2f505a789",
+        "native_api_sha256": "d999ed6d3e0fa08c8ab81a2b0d50e72ebc360c2d5945a0c27586889da0db2bc0"
+      },
+      "stages": {
+        "create": {
+          "ns": 198932928,
+          "result": {
+            "source": [
+              246,
+              174,
+              166,
+              228,
+              95,
+              55,
+              154,
+              84,
+              238,
+              20,
+              233,
+              3,
+              120,
+              213,
+              121,
+              207
+            ],
+            "generation": 0
+          }
+        },
+        "bulk-import": {
+          "ns": 139762801538,
+          "result": {
+            "committed": 1000000,
+            "snapshot": {
+              "generation": 7813,
+              "source": [
+                246,
+                174,
+                166,
+                228,
+                95,
+                55,
+                154,
+                84,
+                238,
+                20,
+                233,
+                3,
+                120,
+                213,
+                121,
+                207
+              ]
+            }
+          }
+        },
+        "advanced-build": {
+          "ns": 44773336960,
+          "result": {
+            "advanced_search": true,
+            "exact_positions": false,
+            "metadata": false
+          }
+        },
+        "metadata-build": {
+          "ns": 20471212076,
+          "result": {
+            "advanced_search": true,
+            "exact_positions": false,
+            "metadata": true
+          }
+        },
+        "exact-build": {
+          "ns": 821025080610,
+          "result": {
+            "advanced_search": true,
+            "exact_positions": true,
+            "metadata": true
+          }
+        }
+      },
+      "database_bytes": 4633939968,
+      "verification": {
+        "after": "7727592b3b9bbe523ca1ef142ca1f951c71bb88b7dc61bf9560352684ee6b79b",
+        "before": "53a220facf36e3f82bc1e01033f1399c05819e83c7880d13dbdcf5d72e92db12",
+        "compacted_bytes": 4633911296,
+        "final_record": "4787af6f89482e76160d1b9ec9f7099199a8804b05ff5f9c63b5514f385f5053",
+        "kind": "verification",
+        "reader_snapshot_preserved": true,
+        "signature": {
+          "exact": "d38779cf8cf2cad4258366483b5e2256d56b8eb4adc86b54ff9e3e0df250426e",
+          "exact_total": 559527,
+          "fragment": "1a96f7df13145e3dc5041f1ee7d3ee7b34a80439cdead6c620f4f701d38790b0",
+          "fragment_total": 197183,
+          "opening": "67edf4e26fd141d010bb36d0a8273922ebc0721d456ac85ff1c6adf8355083ff",
+          "random": "ddfe767a837f20fc3cfe4eccb53f4c49c9aea714a5d7d966de715f0382a05d24",
+          "scanned": 1000000
+        },
+        "verified": 1000000
+      },
+      "profile": {
+        "bodies": 204313,
+        "body_ns": 83961823,
+        "candidates": 1000000,
+        "header_ns": 338380941,
+        "header_projections": 0,
+        "headers": 204313,
+        "kind": "profile",
+        "matches": 197183,
+        "moves_replayed": 12659649,
+        "operation": "advanced-fragment",
+        "planning_ns": 1322,
+        "positions_tested": 12863962,
+        "prefix_ns": 0,
+        "replay_ns": 833904430,
+        "result_ns": 7993302,
+        "summaries": 1000000,
+        "summary_filter_ns": 182185394,
+        "summary_get_ns": 159674976
+      },
+      "median_ns": {
+        "random-game-1024": 8049927,
+        "sequential-record-scan": 2974208266,
+        "exact-position": 177467,
+        "opening-aggregate": 8283,
+        "advanced-fragment": 1661300715,
+        "complete-record-digest": 12551805493,
+        "durable-header-mutation": 313767.5,
+        "four-readers-one-writer": 4817952,
+        "verify": 71987878084,
+        "compact": 22289046240
+      },
+      "samples": {
+        "random-game-1024": 6,
+        "sequential-record-scan": 6,
+        "exact-position": 6,
+        "opening-aggregate": 6,
+        "advanced-fragment": 6,
+        "complete-record-digest": 1,
+        "durable-header-mutation": 32,
+        "four-readers-one-writer": 1,
+        "verify": 1,
+        "compact": 1
+      }
+    },
+    "direct": {
+      "sources": {
+        "heed_database_sha256": "a735d749de6baa168752f84953f1ba7b1f3e2bb9c5c502f6426a1c8faadb220b",
+        "native_api_sha256": "0450dd22dd20803a8ad1eec47d947d4797325d6d870672bdc1f49260cdfb3fa5"
+      },
+      "stages": {
+        "create": {
+          "ns": 2718061,
+          "result": {
+            "source": [
+              102,
+              26,
+              160,
+              23,
+              252,
+              204,
+              160,
+              34,
+              71,
+              88,
+              47,
+              119,
+              28,
+              22,
+              7,
+              43
+            ],
+            "generation": 0
+          }
+        },
+        "bulk-import": {
+          "ns": 140743535326,
+          "result": {
+            "committed": 1000000,
+            "snapshot": {
+              "generation": 7813,
+              "source": [
+                102,
+                26,
+                160,
+                23,
+                252,
+                204,
+                160,
+                34,
+                71,
+                88,
+                47,
+                119,
+                28,
+                22,
+                7,
+                43
+              ]
+            }
+          }
+        },
+        "advanced-build": {
+          "ns": 43376133676,
+          "result": {
+            "advanced_search": true,
+            "exact_positions": false,
+            "metadata": false
+          }
+        },
+        "metadata-build": {
+          "ns": 20153450742,
+          "result": {
+            "advanced_search": true,
+            "exact_positions": false,
+            "metadata": true
+          }
+        },
+        "exact-build": {
+          "ns": 831070402356,
+          "result": {
+            "advanced_search": true,
+            "exact_positions": true,
+            "metadata": true
+          }
+        }
+      },
+      "database_bytes": 4633939968,
+      "verification": {
+        "after": "7727592b3b9bbe523ca1ef142ca1f951c71bb88b7dc61bf9560352684ee6b79b",
+        "before": "53a220facf36e3f82bc1e01033f1399c05819e83c7880d13dbdcf5d72e92db12",
+        "compacted_bytes": 4633911296,
+        "final_record": "4787af6f89482e76160d1b9ec9f7099199a8804b05ff5f9c63b5514f385f5053",
+        "kind": "verification",
+        "reader_snapshot_preserved": true,
+        "signature": {
+          "exact": "d38779cf8cf2cad4258366483b5e2256d56b8eb4adc86b54ff9e3e0df250426e",
+          "exact_total": 559527,
+          "fragment": "1a96f7df13145e3dc5041f1ee7d3ee7b34a80439cdead6c620f4f701d38790b0",
+          "fragment_total": 197183,
+          "opening": "67edf4e26fd141d010bb36d0a8273922ebc0721d456ac85ff1c6adf8355083ff",
+          "random": "ddfe767a837f20fc3cfe4eccb53f4c49c9aea714a5d7d966de715f0382a05d24",
+          "scanned": 1000000
+        },
+        "verified": 1000000
+      },
+      "profile": {
+        "bodies": 204313,
+        "body_ns": 84477389,
+        "candidates": 1000000,
+        "header_ns": 350941159,
+        "header_projections": 0,
+        "headers": 204313,
+        "kind": "profile",
+        "matches": 197183,
+        "moves_replayed": 12659649,
+        "operation": "advanced-fragment",
+        "planning_ns": 981,
+        "positions_tested": 12863962,
+        "prefix_ns": 0,
+        "replay_ns": 850230233,
+        "result_ns": 7954526,
+        "summaries": 1000000,
+        "summary_filter_ns": 181869633,
+        "summary_get_ns": 164593798
+      },
+      "median_ns": {
+        "random-game-1024": 8521577,
+        "sequential-record-scan": 2996973391,
+        "exact-position": 174793,
+        "opening-aggregate": 8293,
+        "advanced-fragment": 1673191432,
+        "complete-record-digest": 12901217201,
+        "durable-header-mutation": 348985.5,
+        "four-readers-one-writer": 3623223,
+        "verify": 73095890063,
+        "compact": 16981095697
+      },
+      "samples": {
+        "random-game-1024": 6,
+        "sequential-record-scan": 6,
+        "exact-position": 6,
+        "opening-aggregate": 6,
+        "advanced-fragment": 6,
+        "complete-record-digest": 1,
+        "durable-header-mutation": 32,
+        "four-readers-one-writer": 1,
+        "verify": 1,
+        "compact": 1
+      }
+    },
+    "baseline": {
+      "sources": {
+        "heed_database_sha256": "2c6c80b9cfc98b770b5014adc74b62252aa7ca436995a2085f0ac09e4622dc5d",
+        "native_api_sha256": "d999ed6d3e0fa08c8ab81a2b0d50e72ebc360c2d5945a0c27586889da0db2bc0"
+      },
+      "stages": {
+        "create": {
+          "ns": 3374989,
+          "result": {
+            "source": [
+              216,
+              166,
+              159,
+              209,
+              202,
+              108,
+              194,
+              18,
+              183,
+              185,
+              249,
+              62,
+              241,
+              213,
+              143,
+              38
+            ],
+            "generation": 0
+          }
+        },
+        "bulk-import": {
+          "ns": 118040734337,
+          "result": {
+            "committed": 1000000,
+            "snapshot": {
+              "generation": 7813,
+              "source": [
+                216,
+                166,
+                159,
+                209,
+                202,
+                108,
+                194,
+                18,
+                183,
+                185,
+                249,
+                62,
+                241,
+                213,
+                143,
+                38
+              ]
+            }
+          }
+        },
+        "advanced-build": {
+          "ns": 42775998745,
+          "result": {
+            "advanced_search": true,
+            "exact_positions": false,
+            "metadata": false
+          }
+        },
+        "metadata-build": {
+          "ns": 17161800184,
+          "result": {
+            "advanced_search": true,
+            "exact_positions": false,
+            "metadata": true
+          }
+        },
+        "exact-build": {
+          "ns": 820482849324,
+          "result": {
+            "advanced_search": true,
+            "exact_positions": true,
+            "metadata": true
+          }
+        }
+      },
+      "database_bytes": 4633939968,
+      "verification": {
+        "after": "7727592b3b9bbe523ca1ef142ca1f951c71bb88b7dc61bf9560352684ee6b79b",
+        "before": "53a220facf36e3f82bc1e01033f1399c05819e83c7880d13dbdcf5d72e92db12",
+        "compacted_bytes": 4633911296,
+        "final_record": "4787af6f89482e76160d1b9ec9f7099199a8804b05ff5f9c63b5514f385f5053",
+        "kind": "verification",
+        "reader_snapshot_preserved": true,
+        "signature": {
+          "exact": "d38779cf8cf2cad4258366483b5e2256d56b8eb4adc86b54ff9e3e0df250426e",
+          "exact_total": 559527,
+          "fragment": "1a96f7df13145e3dc5041f1ee7d3ee7b34a80439cdead6c620f4f701d38790b0",
+          "fragment_total": 197183,
+          "opening": "67edf4e26fd141d010bb36d0a8273922ebc0721d456ac85ff1c6adf8355083ff",
+          "random": "ddfe767a837f20fc3cfe4eccb53f4c49c9aea714a5d7d966de715f0382a05d24",
+          "scanned": 1000000
+        },
+        "verified": 1000000
+      },
+      "profile": {
+        "bodies": 204313,
+        "body_ns": 84741874,
+        "candidates": 1000000,
+        "header_ns": 355311937,
+        "header_projections": 0,
+        "headers": 204313,
+        "kind": "profile",
+        "matches": 197183,
+        "moves_replayed": 12659649,
+        "operation": "advanced-fragment",
+        "planning_ns": 1062,
+        "positions_tested": 12863962,
+        "prefix_ns": 0,
+        "replay_ns": 838351263,
+        "result_ns": 7814441,
+        "summaries": 1000000,
+        "summary_filter_ns": 176209337,
+        "summary_get_ns": 159266751
+      },
+      "median_ns": {
+        "random-game-1024": 8054286,
+        "sequential-record-scan": 3018070673,
+        "exact-position": 182194,
+        "opening-aggregate": 8673,
+        "advanced-fragment": 1663216537,
+        "complete-record-digest": 12673119276,
+        "durable-header-mutation": 414839.5,
+        "four-readers-one-writer": 4635678,
+        "verify": 71536868748,
+        "compact": 22411405270
+      },
+      "samples": {
+        "random-game-1024": 6,
+        "sequential-record-scan": 6,
+        "exact-position": 6,
+        "opening-aggregate": 6,
+        "advanced-fragment": 6,
+        "complete-record-digest": 1,
+        "durable-header-mutation": 32,
+        "four-readers-one-writer": 1,
+        "verify": 1,
+        "compact": 1
+      }
+    }
+  },
+  "semantic_equality": true
+}

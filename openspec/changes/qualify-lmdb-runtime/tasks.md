@@ -27,7 +27,10 @@
 - [x] Implement aligned OS remap views, retain 16-page logical chunks; Linux sanitizer matrix passes.
 - [x] Collect seventh-patch Windows small-page regression and six-platform native/interchange results (4,880 / 3,456; 47563265369 / 47563265331).
 - [x] Add ordinary DBI flag guard, poisoned mutation batches, exclusive map growth, rollback/resize/retry and 1,024 seeded model-based randomized transactions; local release tests pass.
-- [ ] Independent safety review and coverage-guided fuzzing beyond the bounded model tests.
+- [x] Add resize-failure quarantine, real Linux mmap ENOMEM/reopen regression; five integration and four compile-fail tests passed.
+- [x] Reproduce 257-byte checksum verification stack overflow on 1.0.3/1.0.4/master3, add independent correction, 30 targeted and 837 full local sanitizer checks pass.
+- [ ] Collect eight-patch six-platform CI and interchange evidence.
+- [ ] Independent safety review and coverage-guided fuzzing beyond the bounded model tests (gate for any specialized-driver adoption).
 - [x] Demonstrate isolated Linux external static/dynamic Cargo linkage for official and patched engines; compare C/Rust ABI and exported symbol set.
 - [x] Demonstrate isolated Linux 0.9.37/1.0.3 loader coexistence on separate files in both load orders.
 - [x] Collect public Linux linkage, coexistence and injected-fault CI results (47560946159); general correctness passed (47560946146).
@@ -39,9 +42,11 @@
 - [x] Collect 3.41M-game physical driver qualification, 47560946207.
 - [x] Implement application-level three-arm comparison using disposable checkout, same production semantic paths, complete record hashes, staged indexes, random/scan/exact/fragment/opening, durable writes, readers and compaction. Two-game baseline/direct local smoke passes.
 - [x] Collect actual 25k three-arm workflow evidence and semantic-stage profile (47564410054 smoke).
-- [ ] Collect 100k/1M three-arm workflow evidence; complete native CPU/alloc/sync attribution if justified.
+- [x] Collect 100k/1M three-arm workflow evidence and semantic-stage wall time attribution (47564410054).
+- [ ] Exclusive native CPU/allocator attribution for any proposed future engine optimization; deferred because measured end-to-end benefits do not justify a replacement.
 - [x] Implement reserved value writes, deletion, and panic rollback checks in isolated driver.
 - [x] Implement batch-order/cursor and append/reserve screening with exact value verification, matched synchronous writes and measured sort/scatter cost; local synthetic screen passed.
-- [ ] Collect real chess-table batch/append/reserve evidence; investigate DUPFIXED/MULTIPLE, LTO/PGO or native changes only if supported by profiling.
-- [x] Document A–E adoption decision, exact limitations, patch maintenance and P0 integration proposal in ADOPTION.md.
-- [ ] Obtain owner approval before any production adoption; research candidate not integrated.
+- [x] Collect real chess-table batch/append/reserve evidence through 3.41M (47564883774); recommend large ordered Heed batches and conditional monotonic append.
+- [x] Bound optimization research: defer DUPFIXED/MULTIPLE, LTO/PGO and native performance changes until a specific measured bottleneck justifies them.
+- [x] Document final A–E adoption decision, all measured corpus tiers, exact limitations, patch maintenance and P0 integration proposal in ADOPTION.md.
+- [ ] Obtain owner approval before any experimental production adoption; research candidate not integrated. No need to adopt rejected configurations to finish the current production decision.

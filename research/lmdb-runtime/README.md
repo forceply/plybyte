@@ -321,3 +321,17 @@ permanent fork, publication or upstream communication has been made.
 See the OpenSpec tasks for remaining actual power-loss and publication tests,
 external linkage across platforms, fuzzing, full chess workflows, optimization
 screens and independent safety review.
+
+
+### Final paired evidence and eighth candidate
+
+All 25k/100k/1M application workflow arms passed (47564410054), and
+the physical batch screen passed through 3.41M games (47564883774).
+See ADOPTION.md for tables, stage attribution, ordered batching results
+and definitive A–E recommendation. Eighth independent checksum verifier
+correction passes 30 focused ASan cases and 837 full patched-arm Linux
+checks; exact 1.0.4/master3 negative controls reproduced. See DEFECTS.md.
+Driver resize-failure quarantine passed the Linux real mmap ENOMEM child
+test; Windows failure behavior is conservatively quarantined and not
+runtime-qualified. Full eight-patch CI is required before calling that
+series cross-platform qualified.

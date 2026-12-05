@@ -149,6 +149,36 @@ set; generic copy durability claims need separate review.
 - Severity: moderate for small-page remapped interoperability;
   low for default 4 KiB checksum-free production. Do not change default.
 
+## 0008 — Checksum verification scratch-buffer overflow
+
+- Confirmed versions: 1.0.3, 1.0.4 and pinned mdb.master3 (fresh
+  authoritative source hashes and ASan evidence in
+  evidence/upstream-checksum-size-20261205.json). Older affected
+  releases have not been individually verified.
+- Root: mdb_page_chk_checksum declares char sumbuf[256] but passes
+  the configured checksum size to the caller callback and memcmp.
+  A valid 257-byte checksum on a 4 KiB page writes beyond the stack
+  allocation. The native setter accepts it; create/commit succeeds.
+- Minimal reproducer: checksum_size.c, create and read a 4 KiB
+  checksummed 3,000-byte value at checksum size 257 under ASan.
+  The original 256-byte boundary passes; 257-byte read reports
+  stack-buffer-overflow in mdb_page_chk_checksum.
+- Correction: 0008 keeps the common-size stack storage, uses exactly
+  sized malloc scratch for larger configured checksums, returns ENOMEM
+  on allocation failure and frees temporary storage on either match or
+  mismatch. Does not change native metadata, callback ABI, layout or
+  lockfile. Existing valid larger-checksum files become readable by
+  the corrected verifier; original readers remain unsafe for them.
+- Regression: checksum_size.py covers 4/256/257/512/1024 bytes and
+  official/patched producers, 30 tests including original negative
+  controls; Linux full patched-arm ASan matrix 837 checks passes.
+  Eight-patch six-platform ABI/interchange qualification is pending.
+- Severity: high memory-safety issue for explicitly configured large
+  checksums, unreachable by current checksum-free production. This
+  patch does not validate arbitrary invalid checksum geometry, integer
+  narrowing at setter, or encryption; do not expose these as supported.
+  No upstream submission has been made.
+
 ## Contribution boundaries
 
 OpenLDAP: https://openldap.org/devel/contributing.html explicitly

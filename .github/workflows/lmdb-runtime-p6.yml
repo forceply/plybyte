@@ -70,6 +70,7 @@ jobs:
           persist-credentials: false
       - run: python research/lmdb-runtime/sanitize.py --output p6-sanitizer.json
       - run: python research/lmdb-runtime/reader_leak.py --output p6-reader-leak.json
+      - run: python research/lmdb-runtime/checksum_size.py --output p6-checksum-size.json
       - run: python research/lmdb-runtime/qualify.py --asan-patched --output p6-sanitized-matrix.json
       - run: python research/lmdb-runtime/backup_sync.py --output p6-backup-sync.json
       - run: python research/lmdb-runtime/transaction_fault.py --output p6-transaction-fault.json
@@ -81,6 +82,7 @@ jobs:
             p6-sanitizer.json
             p6-sanitized-matrix.json
             p6-reader-leak.json
+            p6-checksum-size.json
             p6-backup-sync.json
             p6-transaction-fault.json
           retention-days: 14

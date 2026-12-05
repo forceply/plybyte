@@ -9,8 +9,8 @@ Do not change P0's production dependency graph from this research branch.
 | Candidate | Evidence / risk | Decision |
 | --- | --- | --- |
 | A. Unmodified official LMDB + current Heed3 | Six-platform C/Rust ABI, prior installed-consumer and P0 native API qualification, normal mapping; upstream 1.0.4 exists but has different commit API | Adopt/retain current production baseline. Qualify 1.0.4 in a separate change before upgrading. |
-| B. Official LMDB + minimum reliability patches | Seven isolated corrections, 4,880 native checks and 3,456 physical exchanges, Windows 1 KiB checked mapping repaired; changes primarily affect non-production remap/checksum paths | Maintain as reviewable research patch queue. Do not enable remap/checksums or switch production library by default. If a concrete feature requires them, qualify exact patch subset, deployment/publication and checksum policy. |
-| C. Official LMDB + targeted Heed3 improvements | Byte-oriented Heed is already close to raw FFI; no new format/engine required. New application-level inlining arm registered | Preferred direction for proven application bottlenecks. Do not adopt speculative changes until paired end-to-end results warrant them. |
+| B. Official LMDB + minimum reliability patches | Seven-patch series: 4,880 native checks and 3,456 physical exchanges; Windows 1 KiB checked mapping repaired. Eighth candidate: checksum verifier overflow, reproduced on 1.0.3/1.0.4/current master3; local sanitizer qualification, CI pending | Maintain as reviewable research patch queue. Do not enable remap/checksums or switch production library by default. If a concrete feature requires them, qualify exact patch subset, deployment/publication and checksum policy. |
+| C. Official LMDB + targeted Heed3 improvements | Byte-oriented Heed is already close to raw FFI; no new format/engine required. Three-arm application-level results now complete through 1M games | Preferred direction for proven application bottlenecks. Do not adopt speculative changes until paired end-to-end results warrant them. |
 | D. Official LMDB + specialized Rust driver | 25k/100k/1M/3.41M actual table scans, no consistent random access advantage, small scan benefit; bounded safety wrapper only | Reject wholesale production replacement. Keep experiment and selective direct byte/cursor fast paths if proven and independently reviewed. |
 | E. Patched LMDB + strongest driver | Native patch queue and raw-driver experiments have separate evidence; combining them expands maintenance and safety surface | Do not adopt a custom combined distribution now. |
 
@@ -24,7 +24,7 @@ baseline, a conservative inlining arm and a direct byte-table FFI arm
 retaining the same Heed owner and index/range/cursor machinery. It is not
 a full replacement driver. Equal compiler configuration, source corpus,
 native layout, batch size, durability and exact semantic hashes are
-required. The first actual end-to-end tier is reported below.
+required. All three actual end-to-end tiers are reported below.
 
 ## Completed 25k end-to-end qualification
 
@@ -49,8 +49,61 @@ results are preserved, not treated as stable speedups. Baseline fragment
 stage timings: replay 23.606 ms, header 7.311 ms, summary filter 3.564
 ms, summary get 2.214 ms, body 1.883 ms, result 0.241 ms. These are
 semantic-stage wall times rather than exclusive native CPU attribution.
-The small gains do not justify a driver replacement. Rich and standard
-end-to-end CI results are pending at time of this report.
+The small gains do not justify a driver replacement. Rich and standard end-to-end CI results have now passed in the same run.
+
+
+### 100,000 games (same CI run)
+
+Database bytes 1,083,158,528; complete record and semantic result signatures identical. Baseline / optimized / direct median milliseconds (staged operations and concurrency/compaction are single samples).
+
+| Operation | Baseline | Inlining | Direct-byte |
+| --- | ---: | ---: | ---: |
+| random-game-1024 | 11.378943 | 10.812350 | 11.307794 |
+| sequential-record-scan | 836.288915 | 834.789379 | 833.038177 |
+| exact-position | 0.177137 | 0.171248 | 0.170807 |
+| opening-aggregate | 0.008512 | 0.008543 | 0.008163 |
+| advanced-fragment | 268.630769 | 261.925371 | 267.500587 |
+| durable-header-mutation | 0.465456 | 1.069099 | 0.469597 |
+| four-readers-one-writer | 5.238924 | 6.130816 | 5.927610 |
+| compact | 5486.072498 | 5112.186631 | 5343.904148 |
+| bulk-import | 35887.937 | 40412.777 | 29765.566 |
+| advanced-build | 10915.528 | 10891.065 | 10769.770 |
+| metadata-build | 3504.617 | 3655.977 | 3552.399 |
+| exact-build | 105977.580 | 105396.714 | 101759.880 |
+
+Baseline semantic-stage milliseconds: body 14.336, header 58.059, planning 0.001, prefix 0.000, replay 156.997, result 0.869, summary_filter 19.756, summary_get 17.925.
+
+### 1,000,000 games (same CI run)
+
+Database bytes 4,633,939,968; complete record and semantic result signatures identical. Baseline / optimized / direct median milliseconds (staged operations and concurrency/compaction are single samples).
+
+| Operation | Baseline | Inlining | Direct-byte |
+| --- | ---: | ---: | ---: |
+| random-game-1024 | 8.054286 | 8.049927 | 8.521577 |
+| sequential-record-scan | 3018.070673 | 2974.208266 | 2996.973391 |
+| exact-position | 0.182194 | 0.177467 | 0.174793 |
+| opening-aggregate | 0.008673 | 0.008283 | 0.008293 |
+| advanced-fragment | 1663.216537 | 1661.300715 | 1673.191432 |
+| durable-header-mutation | 0.414840 | 0.313767 | 0.348986 |
+| four-readers-one-writer | 4.635678 | 4.817952 | 3.623223 |
+| compact | 22411.405270 | 22289.046240 | 16981.095697 |
+| bulk-import | 118040.734 | 139762.802 | 140743.535 |
+| advanced-build | 42775.999 | 44773.337 | 43376.134 |
+| metadata-build | 17161.800 | 20471.212 | 20153.451 |
+| exact-build | 820482.849 | 821025.081 | 831070.402 |
+
+Baseline semantic-stage milliseconds: body 84.742, header 355.312, planning 0.001, prefix 0.000, replay 838.351, result 7.814, summary_filter 176.209, summary_get 159.267.
+
+The million-game direct arm is 0.945x baseline random retrieval and
+0.994x advanced fragment performance, 1.007x record scan, 1.042x exact
+lookup, and 1.046x opening aggregate. Inlining alone is approximately
+1.0005x random retrieval, 1.015x record scan, 1.001x advanced search.
+The single 32-write mutation sample set, compaction and index/import
+stages are affected by I/O/run order and must not establish general
+speedup claims. In particular direct and optimized 1M imports were
+slower than baseline. No compelling end-to-end replacement-driver
+case. Replay and header processing dominate measured fragment stages;
+these stage wall times are not exclusive C/Rust/allocator CPU counters.
 
 ## Access-pattern screening
 
@@ -65,13 +118,43 @@ for writes: Heed put 348.61, Heed append 230.47, raw put 348.86, raw append
 results, not production import or device-sync timing. They justify testing
 ordered batches and cursor locality, not changing the native engine or
 replacing the transaction owner. Append requires proven monotonic unique
-keys; no ordering or durability relaxation is allowed. The real-corpus
-screen runs against the physical tables, preserving source hashes and
-verifying values. DUPFIXED/MULTIPLE, compiler LTO and PGO have not been
+keys; no ordering or durability relaxation is allowed. Real-corpus screen 47564883774 passed on 25k/100k/1M/3.41M;
+raw samples, report hashes and runner environment are retained. At 1M
+and batch size 10,000, Heed random/sorted/raw cursor ns per lookup were
+986.5/822.6/843.3 (headers), 1100.0/880.1/904.2 (moves),
+1081.2/867.4/893.2 (summary). At 3.41M the corresponding values were
+1642.8/1342.6/1404.2, 1601.7/1320.1/1359.5,
+1618.1/1330.2/1369.3. Sorted Heed provides ~17–25% throughput gain
+on these large batches, including sorting/scatter costs, and beats raw
+sorted cursor at both largest corpus sizes. At 128 keys sorting often
+costs time. Recommend a bounded, order-preserving Heed batch API
+experiment in P0/P3, with batch-size threshold and snapshot semantics,
+not raw cursor replacement. Three paired repetitions of 25k actual
+table-row writes per arm at 128 records per synchronous transaction
+show median commit share ~89–95% and no consistent raw-reserve win.
+Heed APPEND can save work and footprint when strict unique increasing
+keys are proven, but the 1M-derived write sample varies by table:
+header 1.05x, moves 1.005x, summaries 0.985x versus Heed put. Do not
+alter arbitrary mutation ordering or weaken sync. Consider it only
+for monotonic fresh-table construction. All values verified. DUPFIXED/MULTIPLE, compiler LTO and PGO have not been
 qualified as beneficial; do not change layout or build policy without
 profile evidence.
 
 ## Safety / qualification boundary
+
+Eighth defect (0008) is a fixed-size 256-byte checksum verifier stack
+buffer overrun on valid larger checksum output. Independent ASan
+repro confirmed in official 1.0.3, 1.0.4 and pinned mdb.master3.
+Keep common-size stack buffer, allocate exact temporary size for
+larger configured checksums, report ENOMEM, free after verification.
+Thirty targeted checks (including expected official failures) and
+837 full Linux operations with instrumented patched consumer passed.
+Eight-patch six-platform ABI/interchange CI must be accepted before
+any expanded adoption. The seven-patch evidence retains its exact
+historical scope. Size narrowing and invalid page geometry are
+separate unqualified input constraints; do not advertise arbitrary
+checksum sizes or encryption support.
+
 
 Independent C and Rust ABI values: 35 per platform, six platforms. Native
 seven-patch CI 47563265369 (4,880 operations) and physical exchange
@@ -103,7 +186,16 @@ transaction sequences against BTreeMap, exact ordered and point values,
 rollbacks, append error, map-full/resize/reopen, four simultaneous readers
 and four compile-fail cases pass locally. This is author self-review and
 model-based randomized testing, not independent external safety certification
-or coverage-guided fuzzing. Do not use the research API in untrusted file
+or coverage-guided fuzzing. Further review identified a native resize
+failure hazard: old view can be unmapped before new map fails. Wrapper
+now quarantines the owner on native resize failure. A Linux child with
+256 MiB virtual address ceiling forced real ENOMEM, rejected subsequent
+read/write/resize, closed and reopened exact committed bytes. Windows
+may retain a stale mapping address; research wrapper conservatively
+leaks the native owner on failed resize there, requiring process restart
+rather than risking an invalid unmap. Windows failure path is not
+runtime-qualified. Five integration tests and four compile-fail tests
+passed locally. Do not use the research API in untrusted file
 parsing, production shared writable concurrency, or remapped borrowing.
 
 ## Patch and dependency maintenance
@@ -135,10 +227,30 @@ parsing, production shared writable concurrency, or remapped borrowing.
 - Keep current native preview implementation and 4 KiB page default.
 - Track official 1.0.4 separately (new mdb_txn_commit2 flags/semantics).
 - Do not enable checksums or the experimental remap mode merely because
-  corrected builds pass. Keep seven patches available for a future
+  corrected builds pass. Keep eight patches available for a future
   checksum/backup feature proposal with explicit adoption review.
 - Continue to synchronize file-based compact copies at application level.
 - Prefer established Heed3 with targeted optimizations and full workload
   regression gates; do not fork LMDB for a single-digit scan improvement.
 - Review [DEFECTS.md](DEFECTS.md), exact raw reports in evidence/, and
   the OpenSpec remaining gates before any adoption or release.
+
+
+## Decision closure and remaining optional qualification
+
+For the currently intended checksum-free 4 KiB preview, the adoption
+decision is complete: retain A and pursue targeted C only after a
+specific workload improvement is established. B, D and E are not
+recommended for production adoption. Do not maintain an independent
+native performance distribution. An internal, versioned reliability
+queue is justified for a future remap/checksum feature; it is not a
+release candidate yet. No full hardware power-loss test, external
+independent unsafe audit, coverage-guided fuzz campaign, cross-platform
+external-library distribution, arbitrary checksum-size validation or
+exclusive native CPU/allocator attribution has been completed. These
+remain explicit gates for adoption of the rejected/deferred optional
+configurations, not claimed as passed. DUPFIXED/MULTIPLE and LTO/PGO
+are deferred rather than modifying native internals without a measured
+bottleneck. Existing source packaging and native ABI qualification
+remain applicable to production. P0 should use this proposal, not
+merge this research branch wholesale.

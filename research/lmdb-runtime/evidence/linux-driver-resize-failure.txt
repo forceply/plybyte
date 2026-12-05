@@ -1,0 +1,37 @@
+rustc 1.97.1 (8bab26f4f 2026-07-14)
+binary: rustc
+commit-hash: 8bab26f4f68e0e26f0bb7960be334d5b520ea452
+commit-date: 2026-07-14
+host: x86_64-unknown-linux-gnu
+release: 1.97.1
+LLVM version: 22.1.6
+running 5 tests
+
+running 1 test
+test failed_native_resize_quarantines_environment ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+running 1 test
+test forgotten_transaction_is_quarantined ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+test map_full_poison_resize_and_durable_retry ... ok
+test failed_native_resize_quarantines_environment ... ok
+test bounded_concurrent_readers_and_reuse ... ok
+test forgotten_transaction_is_quarantined ... ok
+test seeded_transaction_model_fuzz ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+   Doc-tests plybyte_lmdb_driver_experiment
+
+running 4 tests
+test src/lib.rs - Read (line 248) - compile fail ... ok
+test src/lib.rs - Read (line 240) - compile fail ... ok
+test src/lib.rs - Cursor (line 287) - compile fail ... ok
+test src/lib.rs - SharedReadEnv (line 416) - compile fail ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s

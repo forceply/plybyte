@@ -230,3 +230,43 @@ fn seeded_transaction_model_fuzz() {
     assert_eq!(w.commit().unwrap_err(), error);
     assert!(env.read().unwrap().get(999).unwrap().is_none());
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn failed_native_resize_quarantines_environment() {
+    // A private child with a 256 MiB address-space ceiling forces a real
+    // mmap failure without allocating or filling the host filesystem.
+    const CHILD: &str = "PLYBYTE_P6_RESIZE_FAILURE";
+    if let Some(path) = std::env::var_os(CHILD) {
+        let path = std::path::Path::new(&path);
+        let mut env = unsafe { Env::open_with_map(path, 1024 * 1024) }.unwrap();
+        let mut w = env.write().unwrap();
+        w.put(1, b"committed", false).unwrap();
+        w.commit().unwrap();
+        let rc = env.grow_map(512 * 1024 * 1024).unwrap_err();
+        assert_eq!(rc, 12); // Linux ENOMEM from mmap
+        assert_eq!(env.read().err(), Some(rc));
+        assert_eq!(env.write().err(), Some(rc));
+        assert_eq!(env.grow_map(4 * 1024 * 1024).err(), Some(rc));
+        drop(env);
+        let mut env = unsafe { Env::open_with_map(path, 4 * 1024 * 1024) }.unwrap();
+        assert_eq!(
+            env.read().unwrap().get(1).unwrap(),
+            Some(b"committed".as_slice())
+        );
+        return;
+    }
+    let dir = Scratch::new();
+    let path = dir.0.join("resize-failure-db");
+    let status = std::process::Command::new("sh")
+        .arg("-c")
+        .arg("ulimit -v 262144; exec \"$@\"")
+        .arg("p6")
+        .arg(std::env::current_exe().unwrap())
+        .arg("--exact")
+        .arg("failed_native_resize_quarantines_environment")
+        .env(CHILD, &path)
+        .status()
+        .unwrap();
+    assert!(status.success());
+}

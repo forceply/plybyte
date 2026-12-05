@@ -47,6 +47,7 @@ pub struct Env {
     p: NonNull<ffi::MDB_env>,
     _thread: PhantomData<Rc<()>>,
     active: Cell<bool>,
+    failed_resize: Option<i32>,
 }
 impl Env {
     /// # Safety
@@ -69,6 +70,9 @@ impl Env {
     /// Grow a uniquely owned writable environment with no active native
     /// transaction. Never shrink and never resize a shared read-only owner.
     pub fn grow_map(&mut self, map_bytes: usize) -> Result<()> {
+        if let Some(rc) = self.failed_resize {
+            return Err(rc);
+        }
         if self.active.get() {
             return Err(ffi::MDB_BAD_TXN);
         }
@@ -86,7 +90,13 @@ impl Env {
         if flags & ffi::MDB_RDONLY != 0 {
             return Err(ffi::MDB_IS_READONLY);
         }
-        check(unsafe { ffi::mdb_env_set_mapsize(self.p.as_ptr(), map_bytes) })
+        let result = check(unsafe { ffi::mdb_env_set_mapsize(self.p.as_ptr(), map_bytes) });
+        // Native 1.0.3 may unmap the old view before a replacement fails.
+        // Never perform another transaction or inspect its stale metadata.
+        if let Err(rc) = result {
+            self.failed_resize = Some(rc);
+        }
+        result
     }
     /// # Safety
     /// Same exclusivity and checksum-free requirements as open. The native
@@ -107,6 +117,7 @@ impl Env {
             p: NonNull::new(p).ok_or(22)?,
             _thread: PhantomData,
             active: Cell::new(false),
+            failed_resize: None,
         };
         check(unsafe { ffi::mdb_env_set_mapsize(p, map_bytes) })?;
         check(unsafe { ffi::mdb_env_set_maxdbs(p, 16) })?;
@@ -124,6 +135,9 @@ impl Env {
         Ok(e)
     }
     fn txn(&mut self, read: bool) -> Result<Txn<'_>> {
+        if let Some(rc) = self.failed_resize {
+            return Err(rc);
+        }
         // A safe caller can mem::forget a transaction. Do not reopen or
         // close its environment until the native transaction has been ended.
         if self.active.replace(true) {
@@ -165,10 +179,13 @@ impl Env {
 }
 impl Drop for Env {
     fn drop(&mut self) {
-        if !self.active.get() {
+        // For normal POSIX mappings mdb_env_map clears me_map on mmap failure.
+        // Windows 1.0.3 can retain the stale view address after failed map;
+        // conservatively quarantine/leak it instead of unmapping that address.
+        if !self.active.get() && (self.failed_resize.is_none() || cfg!(unix)) {
             unsafe { ffi::mdb_env_close(self.p.as_ptr()) }
         }
-        // Forgotten transaction: intentionally leak native environment.
+        // Forgotten transaction or uncertain Windows remap failure: intentionally leak native environment.
         // Reopening its path in this process remains prohibited by the
         // unsafe constructor's unique-environment obligation.
     }

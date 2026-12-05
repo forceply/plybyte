@@ -1,0 +1,35 @@
+--- a/libraries/liblmdb/mdb.c
++++ b/libraries/liblmdb/mdb.c
+@@ -7366,19 +7366,29 @@
+ static int mdb_page_chk_checksum(MDB_env *env, MDB_page *mp, size_t size)
+ {
+ 	MDB_val src, dst, chk, *key;
+-	char sumbuf[256];
++	char sumbuf[256], *sum = sumbuf;
++	int rc;
++	/* The API permits checksums larger than the common stack buffer. */
++	if (env->me_sumsize > sizeof(sumbuf)) {
++		sum = malloc(env->me_sumsize);
++		if (!sum)
++			return ENOMEM;
++	}
+ 	src.mv_size = size - env->me_sumsize - env->me_esumsize;
+ 	src.mv_data = mp;
+ 	chk.mv_size = env->me_sumsize;
+ 	chk.mv_data = (char *)src.mv_data + src.mv_size;
+ 	dst.mv_size = env->me_sumsize;
+-	dst.mv_data = sumbuf;
++	dst.mv_data = sum;
+ 	if (env->me_encfunc)
+ 		key = &env->me_enckey;
+ 	else
+ 		key = NULL;
+ 	env->me_sumfunc(&src, &dst, key);
+-	return memcmp(chk.mv_data, dst.mv_data, env->me_sumsize) ? MDB_BAD_CHECKSUM : 0;
++	rc = memcmp(chk.mv_data, dst.mv_data, env->me_sumsize) ? MDB_BAD_CHECKSUM : 0;
++	if (sum != sumbuf)
++		free(sum);
++	return rc;
+ }
+ #endif
+ 
