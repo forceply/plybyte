@@ -243,7 +243,7 @@ recommended for production adoption. Do not maintain an independent
 native performance distribution. An internal, versioned reliability
 queue is justified for a future remap/checksum feature; it is not a
 release candidate yet. No full hardware power-loss test, external
-independent unsafe audit, completed ASan coverage-guided fuzz campaign, completed six-platform
+independent unsafe audit, completed six-platform
 external-library distribution, arbitrary checksum-size validation or
 exclusive native CPU/allocator attribution has been completed. These
 remain explicit gates for adoption of the rejected/deferred optional
@@ -267,7 +267,7 @@ The new isolated linkage_cross.py proves actual loaded-module identity
 rather than only version numbers: four Linux arms pass official/patched,
 static/shared ABI comparison and 57-row physical self-tests each. The
 CMake external build and native image checks are registered for Linux,
-macOS and Windows x86-64/ARM64. Non-Linux arms remain pending. No arbitrary
+macOS and Windows x86-64/ARM64. The final external-linkage workflow passed on both Linux and both macOS architectures; both Windows harness jobs failed. Complete external-library packaging remains deferred. No arbitrary
 system-library fallback is supported or proposed.
 
 A local libFuzzer run on the bounded Rust transaction model completed
@@ -275,7 +275,7 @@ A local libFuzzer run on the bounded Rust transaction model completed
 with LLVM coverage. The locked research-only fuzz crate has an
 independent BTreeMap oracle, exact cursor/point verification, append
 rejection, reserve writes, rollback and reopen. A pinned nightly CI
-campaign adds native C and Rust ASan; its result is not yet accepted.
+campaign adds native C and Rust ASan; the completed bounded campaign passed. Detailed additional evidence is retained internally.
 This does not qualify arbitrary corrupted native files.
 
 The Linux publication fixture passed 30 cases across official/patched
@@ -287,3 +287,25 @@ The original source remains byte-identical. This validates process
 visibility and no-overwrite behavior, not simulated or real power loss.
 The POSIX same-filesystem hard-link example is a research protocol,
 not an automatic production API change or Windows durability guarantee.
+
+
+## Owner-accepted closeout (2026-12-06)
+
+The owner accepts official LMDB, Heed3, 4 KiB portable database pages
+and the native physical format. Retain the current checksum-free
+normal mapping. No specialized replacement driver, permanent native
+performance fork or custom physical database format will be adopted.
+Maintain the reliability queue separately, internally pending owner
+review and an appropriate upstream coordination process.
+
+See openspec/changes/qualify-lmdb-runtime/HANDOFF.md for source-level
+P0/P3 integration recommendations and version-maintenance gates.
+The completed native and physical-interchange evidence supports the
+exact tested candidate, not general experimental distribution approval.
+The final extended workflow is not wholly green: Windows optional
+external-linkage qualification remains incomplete. The bounded
+sanitizer/model and publication jobs passed. Independent review,
+hardware power-loss and optional deployment gates are deferred.
+New detailed closeout evidence remains private on the development
+host. This is the end of the research workstream, not authorization
+to start another investigation or integrate the patch queue.

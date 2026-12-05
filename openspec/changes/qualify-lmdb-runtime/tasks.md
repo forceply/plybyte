@@ -1,5 +1,9 @@
 # Tasks
 
+**Closeout:** owner accepted the production decision on 2026-12-06.
+Completed research is preserved; unchecked experimental gates are explicitly
+deferred, not passed. See HANDOFF.md. No further research cycle is authorized.
+
 - [x] Recover P0 evidence and pin authoritative upstream release and heads.
 - [x] Independently reproduce checksum compact-copy failure on Linux, including current mdb.master3.
 - [x] Qualify separate checksum-marker correction with original and patched C consumers.
@@ -21,7 +25,8 @@
 - [x] Implement bounded private ext4 capacity exhaustion test and cross-platform C/Rust ABI comparison; local smoke/guard checks passed.
 - [x] Collect actual ext4 capacity exhaustion (4 cases) and six-platform ABI (35 values per platform) CI evidence, 47561801530.
 - [x] Qualify Linux process-crash atomic no-replace publication, file/directory sync boundaries and collision preservation (30 local cases).
-- [ ] Collect publication CI and distinguish real power-loss qualification (hardware power-loss gate remains open).
+- [x] Collect publication CI: 30 cases passed; process termination is not power-loss qualification.
+- [ ] Deferred: actual hardware power-loss qualification (not required for the rejected experimental distribution).
 - [x] Implement bounded shared read-only driver, forgotten transaction quarantine, and compile-fail borrow/thread tests; local release tests pass.
 - [x] Extend ASan/LSan to full patched-arm Linux matrix; reproduce and correct failed-reader remap-cache leak; 837 checks pass.
 - [x] Collect six-patch native (4,778) and physical interchange (3,456) CI evidence, 47561801530/47561801547.
@@ -32,14 +37,15 @@
 - [x] Reproduce 257-byte checksum verification stack overflow on 1.0.3/1.0.4/master3, add independent correction, 30 targeted and 837 full local sanitizer checks pass.
 - [x] Collect eight-patch six-platform CI and interchange evidence (4,856 / 3,456 checks; 47574092315 / 47574092286); correctness and repeated physical chess CI passed.
 - [x] Implement coverage-guided libFuzzer transaction model; 5,000 local Rust-instrumented executions pass.
-- [ ] Collect bounded C/Rust ASan libFuzzer CI campaign.
-- [ ] Independent external safety review (gate for any specialized-driver adoption).
+- [x] Collect bounded C/Rust ASan libFuzzer CI campaign; completed job passed.
+- [ ] Deferred: independent external safety review (gate for any specialized-driver adoption).
 - [x] Demonstrate isolated Linux external static/dynamic Cargo linkage for official and patched engines; compare C/Rust ABI and exported symbol set.
 - [x] Demonstrate isolated Linux 0.9.37/1.0.3 loader coexistence on separate files in both load orders.
 - [x] Collect public Linux linkage, coexistence and injected-fault CI results (47560946159); general correctness passed (47560946146).
 - [x] Refresh authoritative LMDB 1.0.4 and mdb.master3, compare patch preimages and reproduce compact marker defect; inventory defects and contribution policies.
 - [x] Implement external static/shared native image identity verification across six hosts; four Linux arms pass locally.
-- [ ] Collect six-platform external-linkage CI results.
+- [x] Collect six-platform external-linkage CI results: four hosts passed, both Windows harness jobs failed.
+- [ ] Deferred: correct/requalify optional Windows external linkage and complete external distribution acceptance; not adopted.
 - [x] Implement physical chess-table driver harness with SHA-256 verification, local synthetic self-test, and registered public corpus CI.
 - [x] Collect real physical chess-table comparison (25k/100k/1M) and preserve paired raw measurements.
 - [x] Repeat real physical chess-table comparison after driver safety changes and retain evidence (47556549039).
@@ -53,4 +59,5 @@
 - [x] Collect real chess-table batch/append/reserve evidence through 3.41M (47564883774); recommend large ordered Heed batches and conditional monotonic append.
 - [x] Bound optimization research: defer DUPFIXED/MULTIPLE, LTO/PGO and native performance changes until a specific measured bottleneck justifies them.
 - [x] Document final A–E adoption decision, all measured corpus tiers, exact limitations, patch maintenance and P0 integration proposal in ADOPTION.md.
-- [ ] Obtain owner approval before any experimental production adoption; research candidate not integrated. No need to adopt rejected configurations to finish the current production decision.
+- [x] Record owner-accepted production decision and actionable P0/P3 handoff; retain official native implementation.
+- [ ] Deferred: obtain owner approval before any future experimental adoption; no approval granted. Preserve active OpenSpec record with deferred gates, not a fully accepted experimental distribution.
