@@ -701,6 +701,8 @@ pub struct FragmentDiagnostics {
     pub planning_ns: u64,
     pub planner_sampled: u64,
     pub planner_possible: u64,
+    pub survivor_batches: u64,
+    pub max_survivor_batch: u64,
     pub work: Work,
 }
 impl FragmentDiagnostics {
@@ -720,6 +722,8 @@ impl FragmentDiagnostics {
         self.planning_ns += x.planning_ns;
         self.planner_sampled += x.planner_sampled;
         self.planner_possible += x.planner_possible;
+        self.survivor_batches += x.survivor_batches;
+        self.max_survivor_batch = self.max_survivor_batch.max(x.max_survivor_batch);
         self.header_ns += x.header_ns;
         self.summary_get_ns += x.summary_get_ns;
         self.summary_filter_ns += x.summary_filter_ns;
@@ -1124,6 +1128,7 @@ impl Pinned<'_> {
             profile,
             prefix_plies,
             false,
+            0,
             |id, hits| {
                 visit(id, hits)?;
                 Ok(true)
@@ -1155,6 +1160,7 @@ impl Pinned<'_> {
             profile,
             None,
             true,
+            0,
             |id, hits| {
                 visit(id, hits)?;
                 Ok(true)
@@ -1185,7 +1191,46 @@ impl Pinned<'_> {
             profile,
             None,
             sample_plan,
+            0,
             visit,
+        )
+    }
+    /// Internal qualification only: same automatic planner, with bounded
+    /// ordered survivor retrieval for eligible complete mainline scans.
+    /// No application-facing batch/profile choice. Unsupported shapes use
+    /// the ordinary scalar path. No early-exit page uses this experiment.
+    #[doc(hidden)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn fragment_visit_auto_batched(
+        &self,
+        fragment: &CompiledFragment,
+        filter: &Filter,
+        metadata: &CompiledMetadata,
+        occurrences: Occurrences,
+        c: &Cancel,
+        profile: bool,
+        batch_size: usize,
+        mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+    ) -> Result<FragmentDiagnostics> {
+        if ![0, 128, 512, 1024].contains(&batch_size) {
+            return Err(Error::Invalid("experimental fragment batch size".into()));
+        }
+        self.fragment_execute(
+            fragment,
+            filter,
+            metadata,
+            occurrences,
+            None,
+            None,
+            c,
+            profile,
+            None,
+            true,
+            batch_size,
+            |id, hits| {
+                visit(id, hits)?;
+                Ok(true)
+            },
         )
     }
     #[allow(clippy::too_many_arguments)]
@@ -1201,6 +1246,7 @@ impl Pinned<'_> {
         profile: bool,
         prefix_plies: Option<usize>,
         sample_plan: bool,
+        batch_size: usize,
         mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<bool>,
     ) -> Result<FragmentDiagnostics> {
         if range.is_some_and(|(a, b)| a > b) {
@@ -1285,6 +1331,26 @@ impl Pinned<'_> {
             planning_ns: planning.map_or(0, |t| t.elapsed().as_nanos() as u64),
             ..Default::default()
         };
+        // Full scans already have increasing IDs, from the merged
+        // header/summary cursor. Do not sort or materialize whole headers.
+        // Restrict staging to the exact branch that cannot emit other
+        // results between queued survivors.
+        let batch_size = if automatic
+            && range.is_none()
+            && allowed.is_none()
+            && matches!(filter, Filter::All)
+            && !metadata.needs_header_facts()
+            && !metadata.needs_ending()
+            && prefix_plies.is_none()
+            && fragment.scope() == Scope::Mainline
+            && live >= 4096
+        {
+            batch_size
+        } else {
+            0
+        };
+        let mut pending = Vec::<(GameId, u32)>::with_capacity(batch_size);
+        let mut frames = Vec::with_capacity(batch_size);
         let stop = std::cell::Cell::new(false);
         let mut visit = |id, hits| {
             if !visit(id, hits)? {
@@ -1292,21 +1358,16 @@ impl Pinned<'_> {
             }
             Ok(())
         };
-        let borrowed = |id,
-                        plies,
-                        d: &mut FragmentDiagnostics,
-                        visit: &mut dyn FnMut(GameId, Vec<Hit>) -> Result<()>|
+        let replay = |id,
+                      start: &Start,
+                      words: &[u8],
+                      d: &mut FragmentDiagnostics,
+                      visit: &mut dyn FnMut(GameId, Vec<Hit>) -> Result<()>|
          -> Result<()> {
-            let t = profile.then(Instant::now);
-            let (start, words) = self.tables.borrowed_moves(self.tx, id, plies)?;
-            d.bodies += 1;
-            if let Some(t) = t {
-                d.body_ns += t.elapsed().as_nanos() as u64;
-            }
             let t = profile.then(Instant::now);
             let mut hits = vec![];
             fragment.visit_validated_mainline_bytes(
-                (id, &start, words),
+                (id, start, words),
                 occurrences,
                 c,
                 &mut d.work,
@@ -1325,6 +1386,46 @@ impl Pinned<'_> {
                 if let Some(t) = t {
                     d.result_ns += t.elapsed().as_nanos() as u64;
                 }
+            }
+            Ok(())
+        };
+        let borrowed =
+            |id,
+             plies,
+             d: &mut FragmentDiagnostics,
+             visit: &mut dyn FnMut(GameId, Vec<Hit>) -> Result<()>| {
+                let t = profile.then(Instant::now);
+                let (start, words) = self.tables.borrowed_moves(self.tx, id, plies)?;
+                d.bodies += 1;
+                if let Some(t) = t {
+                    d.body_ns += t.elapsed().as_nanos() as u64;
+                }
+                replay(id, &start, words, d, visit)
+            };
+        let mut flush = |pending: &mut Vec<(GameId, u32)>,
+                         d: &mut FragmentDiagnostics,
+                         visit: &mut dyn FnMut(GameId, Vec<Hit>) -> Result<()>|
+         -> Result<()> {
+            if pending.is_empty() {
+                return Ok(());
+            }
+            let t = profile.then(Instant::now);
+            d.survivor_batches += 1;
+            d.max_survivor_batch = d.max_survivor_batch.max(pending.len() as u64);
+            // These are borrowed immutable mmap slices from the same
+            // pinned Heed read transaction, not detached pointers.
+            for (id, plies) in pending.drain(..) {
+                c.check()?;
+                let (start, words) = self.tables.borrowed_moves(self.tx, id, plies)?;
+                frames.push((id, start, words));
+                d.bodies += 1;
+            }
+            if let Some(t) = t {
+                d.body_ns += t.elapsed().as_nanos() as u64;
+            }
+            for (id, start, words) in frames.drain(..) {
+                c.check()?;
+                replay(id, &start, words, d, visit)?;
             }
             Ok(())
         };
@@ -1383,6 +1484,13 @@ impl Pinned<'_> {
                     d.header_projections += 1;
                     if let Some(t) = t {
                         d.header_ns += t.elapsed().as_nanos() as u64;
+                    }
+                    if batch_size != 0 {
+                        pending.push((id, plies));
+                        if pending.len() == batch_size {
+                            flush(&mut pending, &mut d, &mut visit)?;
+                        }
+                        return Ok(());
                     }
                     return borrowed(id, plies, &mut d, &mut visit);
                 }
@@ -1627,6 +1735,11 @@ impl Pinned<'_> {
                     self.tables.summary.iter(self.tx).map_err(io)?
                 );
             }
+        }
+        // End the cursor closure's mutable borrows before draining its
+        // final partial batch. All cursors remain snapshot-local.
+        if batch_size != 0 {
+            flush(&mut pending, &mut d, &mut visit)?;
         }
         c.check()?;
         Ok(d)

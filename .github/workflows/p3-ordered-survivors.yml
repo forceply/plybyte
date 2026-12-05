@@ -1,0 +1,83 @@
+name: P3 ordered survivor retrieval
+on:
+  push:
+    branches: [research/p3-ordered-survivors]
+    paths:
+      - "crates/plybyte*/**"
+      - ".github/workflows/p3-ordered-survivors.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ordered-survivors-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, standard]
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and check actual native search experiment
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          { git rev-parse HEAD; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          rustup toolchain install 1.97.1 --profile minimal
+          cargo test --locked -p plybyte-native --example ordered_survivors
+          cargo build --release --locked -p plybyte --features cbvault --example practical_search
+          cargo build --release --locked -p plybyte-native --example ordered_survivors
+          cp target/release/examples/practical_search "$RUNNER_TEMP/builder"
+          cp target/release/examples/ordered_survivors "$RUNNER_TEMP/query"
+          rm -rf target
+      - name: Same-file rotated scalar and ordered-batch comparisons
+        run: |
+          set -euo pipefail
+          tier="${{ matrix.tier }}"
+          python3 scripts/verify-corpus.py "$tier" "$RUNNER_TEMP/corpus"
+          python3 - "$RUNNER_TEMP" "$tier" <<'PY'
+          import json, pathlib, shutil, subprocess, sys, time, os, signal
+          root=pathlib.Path(sys.argv[1]);tier=sys.argv[2]
+          manifest=json.loads(pathlib.Path("benchmarks/upstream/native-manifest.json").read_text())["tiers"][tier]
+          source=root/"corpus"/"native"/(manifest["stem"]+".2cbh")
+          original=root/"survivors.db";copy=root/"survivors.compacted"
+          assert shutil.disk_usage(root).free>4*1024**3
+          def run(name,cmd):
+              with open("evidence/"+name+".json","w") as out:
+                  proc=subprocess.Popen(["/usr/bin/time","-v","-o","evidence/"+name+".resources.txt",*map(str,cmd)],stdout=out,start_new_session=True)
+                  while proc.poll() is None:
+                      if shutil.disk_usage(root).free<512*1024**2:
+                          os.killpg(proc.pid,signal.SIGTERM);proc.wait()
+                          raise RuntimeError("disk floor")
+                      time.sleep(.25)
+                  if proc.returncode:raise subprocess.CalledProcessError(proc.returncode,cmd)
+              return json.loads(pathlib.Path("evidence/"+name+".json").read_text())
+          b=run("build",[root/"builder","build",source,original,copy,"personal"])
+          assert b["games"]==manifest["games"] and b["physical_bytes"]==copy.stat().st_size
+          original.unlink()
+          lock=pathlib.Path(str(original)+"-lock")
+          if lock.exists():lock.unlink()
+          r=run("query",[root/"query",copy,tier])
+          assert r["complete"] and r["games"]==manifest["games"]
+          assert len(r["rows"])==14
+          report={"complete":True,"tier":tier,"archive_sha256":manifest["sha256"],"build":b,"query":r}
+          pathlib.Path("evidence/report.json").write_text(json.dumps(report,indent=2)+"\n")
+          copy.unlink()
+          lock=pathlib.Path(str(copy)+"-lock")
+          if lock.exists():lock.unlink()
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ordered-survivors-${{ matrix.tier }}
+          path: evidence/
+          retention-days: 14
