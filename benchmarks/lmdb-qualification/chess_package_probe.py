@@ -129,10 +129,15 @@ for preset in ("personal","reference","compact"):
     assert pv("node","page",query=q,page=page)["rows"]==before["rows"]
     assert pv("node","opening",query=q)==opening
     assert pv("python","fragment",look="Pe4")["rows"]==frag["rows"]
+sid=pv("python","opening_cache",starts=["Standard"])["snapshot"]
+assert pv("node","opening",query=q)==opening
 record["game"]["header"]["white"]["name"]="Edited"
 sid=pv("node","replace",record=record,expected=sid)["snapshot"]
 assert pv("python","record",id=1)==record
 assert pv("node","verify")["count"]==1
+cached=pv("node","opening",query=q)
+assert pv("node","opening_cache",starts=[])["positions"]==0
+assert pv("python","opening",query=q)==cached
 assert "Edited" in pv("python","export")["jsonl"]
 # Optionally verify images produced by other architectures using installed packages.
 # A second matrix can reuse the exact wheel and tarball rather than rebuild.

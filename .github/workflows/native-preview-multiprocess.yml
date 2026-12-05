@@ -1,0 +1,42 @@
+name: Native preview sustained public workflow
+on:
+  push:
+    branches: [integration/p0-lmdb-qualification]
+    paths:
+      - ".github/workflows/native-preview-multiprocess.yml"
+      - "crates/plybyte/examples/preview_multiprocess.rs"
+      - "scripts/native-preview-multiprocess.py"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  workflow:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich]
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: |
+          cargo build --locked --release -p plybyte-cli
+          cargo build --locked --release -p plybyte --example preview_multiprocess
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/corpus"
+      - name: Independent native processes, pinned reader and durable writer
+        run: |
+          stem=$(python3 -c 'import json,sys; print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["stem"])' "${{ matrix.tier }}")
+          mkdir evidence
+          TMPDIR="$RUNNER_TEMP" python3 scripts/native-preview-multiprocess.py target/release/examples/preview_multiprocess target/release/plybyte "$RUNNER_TEMP/corpus/native/$stem.2cbh" evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: preview-multiprocess-${{ matrix.tier }}
+          path: evidence/

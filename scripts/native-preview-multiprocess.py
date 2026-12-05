@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Bounded multiprocess acceptance on a private public-corpus database."""
+import json,pathlib,subprocess,sys,tempfile,time,statistics
+exe,cli,source,out=map(pathlib.Path,sys.argv[1:])
+exe=exe.resolve();cli=cli.resolve();out.mkdir(parents=True,exist_ok=True)
+def run(*args):
+    return json.loads(subprocess.check_output([str(x) for x in args],text=True))
+def percentile(xs,p):
+    xs=sorted(xs);return xs[min(len(xs)-1,int(p*len(xs)))]
+with tempfile.TemporaryDirectory(prefix="plybyte-mp-") as d:
+    root=pathlib.Path(d);db=root/"test.pb"
+    run(cli,"create",db,"personal");run(cli,"import",db,source)
+    starts=root/"starts.json";starts.write_text('["Standard"]')
+    run(cli,"opening-cache",db,starts)
+    before=run(cli,"stats",db)
+    procs=[]
+    def spawn(mode):
+        p=subprocess.Popen([str(exe),mode,str(db),str(root)],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        procs.append(p);return p
+    def wait_file(name,deadline=45):
+        t=time.monotonic()+deadline
+        while not (root/name).exists():
+            assert time.monotonic()<t,name
+            time.sleep(.025)
+    def collect(p):
+        stdout,stderr=p.communicate(timeout=120)
+        assert p.returncode==0,(p.args,p.returncode,stderr,stdout)
+        return json.loads(stdout)
+    try:
+        held=spawn("hold");wait_file("held.json")
+        readers=[spawn("reader") for _ in range(4)]
+        for reader in readers:wait_file(f"reader-{reader.pid}.ready")
+        writer=spawn("writer");wait_file("first-commit")
+        stale=run(exe,"stale",db,root)
+        cancelled=run(exe,"cancel",db,root)
+        w=collect(writer)
+        (root/"release").touch();(root/"stop").touch()
+        old=collect(held);reads=[collect(p) for p in readers]
+        assert all(r["read_us"] for r in reads)
+        assert old["old_reader_unchanged"] and stale["stale_writer_rejected"] and cancelled["cancelled"]
+        after=run(cli,"stats",db)
+        assert after["records"]==before["records"]+96
+        assert run(cli,"verify",db)["verified"]==after["records"]
+        assert after["opening_cache_positions"]==1
+        # Compare cached results after the whole trace to a forced fallback.
+        opening=run(cli,"opening",db);run(cli,"opening-cache",db,"clear")
+        assert run(cli,"opening",db)==opening
+        compact=root/"compact.pb";run(cli,"compact",db,compact)
+        assert run(cli,"verify",compact)["verified"]==after["records"]
+        rr=[n for r in reads for n in r["read_us"]]
+        report={"complete":True,"before":before,"after":after,"held":old,"writer":w,"readers":reads,"stale":stale,"cancel":cancelled,"read_median_us":statistics.median(rr),"read_p95_us":percentile(rr,.95),"write_median_us":statistics.median(w["write_us"]),"write_p95_us":percentile(w["write_us"],.95),"compacted_bytes":compact.stat().st_size}
+        (out/"report.json").write_text(json.dumps(report,indent=2)+"\n")
+    finally:
+        (root/"release").touch();(root/"stop").touch()
+        for p in procs:
+            if p.poll() is None:p.kill()
+            p.wait()

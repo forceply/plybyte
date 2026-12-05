@@ -11,5 +11,7 @@
 - [x] Pin official LMDB 1.0.3 with direct native dependency and source/license provenance; locally exercised on Linux x64.
 - [ ] Complete dependency distribution on all supported targets, symbol coexistence, sustained mixed workload, dictionary and resource lifecycle.
 - [x] Bounded opening aggregate feasibility screen on verified 25k corpus, four cutoffs; 47541795331.
-- [ ] Qualify deliberate late repetitions, compact aggregate encoding, filtered searches, transactional maintenance and selective coverage before production adoption.
+- [x] Qualify deliberate late repetitions against complete replay (47542204430).
+- [x] Implement optional native opening aggregates, variable-length codec, transactional maintenance, generation seal and fallback (dda7cce).
+- [ ] Complete opening-cache installed consumers, larger-corpus multiprocess and staged construction tests.
 - [ ] Owner review before publication or stable format identifiers.

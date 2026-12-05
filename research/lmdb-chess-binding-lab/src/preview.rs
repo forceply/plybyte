@@ -94,6 +94,11 @@ pub fn execute(
             "indexes" => Ok(
                 json!({"snapshot":db.set_indexes(db.snapshot_id()?,coverage(&v["preset"])?,&c)?}),
             ),
+            "opening_cache" => {
+                let starts: Vec<Start> = serde_json::from_value(v["starts"].clone())?;
+                let sid = db.configure_opening_cache(db.snapshot_id()?, &starts, &c)?;
+                Ok(json!({"snapshot":sid,"positions":db.read(&c,|s|s.opening_cache_count())?}))
+            }
             "compact" => Ok(
                 json!({"bytes":db.compact_copy(Path::new(v["destination"].as_str().ok_or("destination required")?))?}),
             ),

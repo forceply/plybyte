@@ -54,3 +54,7 @@ required-features = ["cbvault"]
 [[example]]
 name = "preview_footprint"
 required-features = ["native", "cbvault"]
+
+[[example]]
+name = "preview_multiprocess"
+required-features = ["native"]

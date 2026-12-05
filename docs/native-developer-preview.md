@@ -159,3 +159,30 @@ fallback. No exact posting coverage or production schema is changed.
 This screen uses bincode maps as a conservative feasibility measurement;
 compact encoding, realistic filtered aggregates, atomic maintenance,
 larger corpus and resource gates remain. Evidence run 47541795331.
+
+### Optional opening cache (native implementation)
+
+The independent accelerator accepts an array of exact starting positions
+(including FEN/Chess960 or Board96) and computes all four scope/occurrence
+aggregates over complete game trees, not only opening prefixes.
+
+    printf '["Standard"]\n' > starts.json
+    plybyte opening-cache games.pb starts.json
+    plybyte opening games.pb
+    plybyte opening-cache games.pb clear
+
+No preset automatically enables this accelerator. It is maintained in the
+authoritative transaction, with an independent generation seal and digest.
+If an older writer advances the authoritative generation without updating
+the seal, the next reader falls back to replay/postings. Metadata-filtered
+queries also use the existing fallback. Cache bytes belong to the meta
+table. At most 4096 explicit positions and a bounded aggregate build are
+accepted. This is not a permanent format or API freeze.
+
+The independent late-repetition control passed: 9 games, 207 all-mode
+initial-position occurrences, 72 selected-key observations beyond ply 80.
+Run 47542204430. CBVault PR #15 independently passed all ordered membership
+and work-counter checks on both formats; all ten four-worker cases
+improved, but single-worker 2CBH opening 30.858 -> 35.317 ms (+14.5%)
+and initial 4.737 -> 4.842 ms (+2.2%) regressed. Keep the draft unmerged.
+Run 47542204550, archived in the qualification directory.

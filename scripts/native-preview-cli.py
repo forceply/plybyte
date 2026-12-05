@@ -23,12 +23,18 @@ with tempfile.TemporaryDirectory(prefix="plybyte-preview-") as d:
         assert js("fragment",db,"Pd4",1,40,10)["rows"]==fragment["rows"]
         assert js("opening",db)==opening
         assert js("get",db,1)==record
+    starts=root/"starts.json"; starts.write_text('["Standard"]')
+    assert js("opening-cache",db,starts)["positions"]==1
+    assert js("opening",db)==opening
     js("indexes",db,"reference"); js("rebuild-indexes",db)
     record["game"]["header"]["white"]["name"]="Edited"
     edit=root/"edit.json"; edit.write_text(json.dumps(record),encoding="utf-8")
     js("replace",db,edit); assert js("get",db,1)["game"]["header"]["white"]["name"]=="Edited"
     js("delete",db,2); assert js("stats",db)["records"]==1
     run("reclaim-names",db); js("verify",db)
+    cached=js("opening",db)
+    assert js("opening-cache",db,"clear")["positions"]==0
+    assert js("opening",db)==cached
     run("export",db,exported); js("compact",db,copy)
     assert js("get",copy,1)==js("get",db,1)
     js("create",restored,"personal"); js("import",restored,exported)
