@@ -5,3 +5,5 @@ benchmarks/lmdb-qualification/evidence/preview-consumers-47558289350/*/THIRD-PAR
 benchmarks/lmdb-qualification/evidence/preview-consumers-47558289350/*/engine.txt -whitespace
 benchmarks/lmdb-qualification/evidence/preview-consumers-47558289350/*/external.txt -whitespace
 benchmarks/lmdb-qualification/evidence/preview-consumers-47558289350/*/public-api.txt -whitespace
+vendor/dependency-notices/** -text
+research/lmdb-chess-binding-lab/Cargo.lock -text

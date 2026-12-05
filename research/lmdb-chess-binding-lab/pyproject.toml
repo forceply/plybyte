@@ -2,6 +2,7 @@
 requires=["maturin==1.9.4"]
 build-backend="maturin"
 [project]
+readme = "README.md"
 name="plybyte-chess-probe"
 version="0.1.0"
 requires-python=">=3.9"

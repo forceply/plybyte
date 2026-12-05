@@ -1,0 +1,38 @@
+{
+  "native_imports": {
+    "cbh": {
+      "committed": 25000,
+      "initial_total": 25000,
+      "writer": "python",
+      "reader": "node"
+    },
+    "2cbh": {
+      "committed": 25000,
+      "initial_total": 25000,
+      "writer": "node",
+      "reader": "python"
+    }
+  },
+  "native_version": "1.0.3",
+  "scenario_sha256": "1366dad7da3f3127cd6127db0862f8853bd860b51df255a8d26cca18801460ac",
+  "games": 267,
+  "queries": 17,
+  "advanced_queries": 4,
+  "operation_counts": {
+    "python": 211,
+    "node": 213
+  },
+  "public_preview_verified": true,
+  "rollback_verified": true,
+  "read_only_compact_verified": true,
+  "pagination_verified": true,
+  "pre_cancel_verified": true,
+  "stale_generation_rejected": true,
+  "wheel_sha256": "7b313f4d463c67b8be362a120ee5fcaa4e492ecd9e6ac82f06ee46dcb6319983",
+  "npm_sha256": "d965c4c8ae0701be2d971e2adadd0e4b141ea2d18b33a410b90f0ca99a22ab55",
+  "sealed_sha256": {
+    "python": "6a24f223b96637c402958aed15b3ed3782bdf47598bf39f13d8436e4e9811139",
+    "node": "6a24f223b96637c402958aed15b3ed3782bdf47598bf39f13d8436e4e9811139"
+  },
+  "qualification": "incremental native split records and P3 posting deltas; packages not published"
+}

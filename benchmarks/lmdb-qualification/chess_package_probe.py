@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Full chess-record interoperability, no published packages."""
-import json,os,pathlib,shutil,subprocess,sys,hashlib,traceback
+import json,os,pathlib,shutil,subprocess,sys,hashlib,traceback,time
 root=pathlib.Path(__file__).resolve().parent
 repo=root.parents[1];out=pathlib.Path(sys.argv[1]).resolve();out.mkdir()
 fixture=pathlib.Path(sys.argv[2]).resolve();work=out/"scratch";work.mkdir()
@@ -28,6 +28,7 @@ with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
     tar.extractall(tree,filter="data")
 src=tree/"research/lmdb-chess-binding-lab";manifest=src/"Cargo.toml"
 shutil.copyfile(repo/"LICENSE",src/"LICENSE")
+shutil.copyfile(repo/"docs/native-developer-preview.md",src/"README.md")
 shutil.copyfile(repo/"vendor/heed3/LICENSE",src/"LICENSE-HEED")
 shutil.copyfile(repo/"vendor/lmdb-master3-sys/LICENSE-APACHE",src/"LICENSE-SYS")
 shutil.copyfile(root/"upstream/1.0.3/LICENSE",src/"LICENSE-LMDB")
@@ -35,7 +36,7 @@ notices=[]
 for n in ("mdb.c","midl.c","module.c","lmdb.h","midl.h"):
     s=(root/"upstream/1.0.3"/n).read_text(errors="replace");a=s.index("/*");b=s.index("*/",a)+2;notices.append(n+"\n"+s[a:b])
 (src/"NOTICE-LMDB").write_text("\n\n".join(notices))
-run("cargo","generate-lockfile","--manifest-path",manifest)
+assert (src/"Cargo.lock").is_file(), "pinned binding lockfile required"
 shutil.copyfile(src/"Cargo.lock",out/"Cargo.lock")
 run(sys.executable,repo/"scripts/dependency-notices.py",manifest,src,"--features","python,node")
 shutil.copyfile(src/"dependency-licenses.json",out/"dependency-licenses.json")
@@ -49,7 +50,9 @@ run(py,"-m","pip","install","--no-deps",wheel)
 run("cargo","build","--release","--locked","--manifest-path",manifest,"--features","node")
 target=src/"target/release";binary=target/("plybyte_chess_probe.dll" if os.name=="nt" else "libplybyte_chess_probe.dylib" if sys.platform=="darwin" else "libplybyte_chess_probe.so")
 npm=work/"npm";npm.mkdir();shutil.copyfile(binary,npm/"index.node")
-(npm/"package.json").write_text(json.dumps({"name":"plybyte-chess-probe","version":"0.1.0","main":"index.node","private":True,"license":"MIT"}))
+target_info=json.loads(run("node","-p","JSON.stringify({os:process.platform,cpu:process.arch})").strip())
+(npm/"package.json").write_text(json.dumps({"name":"plybyte-chess-probe","version":"0.1.0","main":"index.node","private":True,"license":"MIT","os":[target_info["os"]],"cpu":[target_info["cpu"]]}))
+shutil.copyfile(repo/"docs/native-developer-preview.md",npm/"README.md")
 for n in ("LICENSE","LICENSE-LMDB","NOTICE-LMDB","LICENSE-HEED","LICENSE-SYS","THIRD-PARTY-LICENSES.txt"):shutil.copyfile(src/n,npm/n)
 run("npm","pack","--ignore-scripts",cwd=npm);tgz,=npm.glob("*.tgz")
 run(sys.executable,repo/"scripts/preview-distribution-audit.py","--wheel",wheel,"--npm",tgz,"--old-source",root/"upstream/0.9.37","--output",out/"distribution-audit.json")
@@ -169,6 +172,28 @@ assert ov("python","import_file",source=str(dst),batch=1)["committed"]==1
 assert ov("node","record",id=1)==pv("python","record",id=1)
 assert ov("python","verify")["count"]==1
 assert pv("node","rebuild_indexes",expected=sid)["snapshot"]["source"]==sid["source"]
+# Map bounds and cancellation at the installed transport boundary.
+bad=work/"invalid-map.pbtest"
+execute("python",bad,{"preview":True,"op":"create","preset":"compact","map_bytes":1048577},True)
+assert not bad.exists()
+bounded=work/"bounded.pbtest"
+def bv(lang,op,**kw):return execute(lang,bounded,{"op":op,"preview":True,"map_bytes":64*1024*1024,**kw})
+bv("node","create",preset="compact")
+pgn_file=work/"streamed.pgn"
+pgn_file.write_text('[White "Streamed"]\n[Black "Beta"]\n[Result "*"]\n\n1. e4 e5 *\n',encoding="utf-8")
+assert bv("python","import_file",source=str(pgn_file),batch=1)["committed"]==1
+assert bv("node","stats")["records"]==1
+execute("node",bounded,{"preview":True,"op":"fragment","look":"Pe4","deadline_ms":0},True)
+execute("python",bounded,{"preview":True,"op":"import_file","source":str(pgn_file),"batch":2049},True)
+execute("node",bounded,{"preview":True,"op":"delete","id":1,"read_only":True},True)
+assert bv("python","verify")["count"]==1
+# Export the streamed PGN and validate a second streamed import using the
+# ordinary API. Strict PGN export can reject metadata not representable
+# in PGN; this minimal record is deliberately representable.
+pgn_dest=work/"streamed-export.pgn"
+assert bv("node","export_file",destination=str(pgn_dest))["bytes"]==pgn_dest.stat().st_size
+execute("python",bounded,{"preview":True,"op":"export_file","destination":str(pgn_dest)},True)
+assert bv("python","verify")["count"]==1
 # Reuse the hash-verified public native corpus produced by the fixture job.
 # Both installed languages execute the same native Rust importer.
 native=pathlib.Path(sys.argv[3]).resolve() if len(sys.argv)>3 else None
@@ -181,12 +206,14 @@ if native is not None:
     for fmt,lang in (("cbh","python"),("2cbh","node")):
         dest=work/(fmt+"-public-import.pbtest")
         execute(lang,dest,{"preview":True,"op":"create","preset":"compact"})
+        t=time.monotonic()
         result=execute(lang,dest,{"preview":True,"op":"import_file","source":str(native/(registered["stem"]+"."+fmt)),"batch":128})
+        import_seconds=time.monotonic()-t
         assert result["committed"]==registered["games"]
         otherlang="node" if lang=="python" else "python"
         assert execute(otherlang,dest,{"preview":True,"op":"verify"})["count"]==registered["games"]
         first=execute(otherlang,dest,{"preview":True,"op":"page","query":q,"page":page})
-        native_imports[fmt]={"committed":result["committed"],"initial_total":first["exact_total"],"writer":lang,"reader":otherlang}
+        native_imports[fmt]={"committed":result["committed"],"initial_total":first["exact_total"],"writer":lang,"reader":otherlang,"import_seconds":import_seconds}
     assert native_imports["cbh"]["initial_total"]==native_imports["2cbh"]["initial_total"]
 # Optionally verify images produced by other architectures using installed packages.
 # A second matrix can reuse the exact wheel and tarball rather than rebuild.

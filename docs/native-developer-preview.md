@@ -283,3 +283,42 @@ a GUI should dispatch them on a worker rather than block the UI thread.
 No stable language API, crates.io publishing, or production migration
 is authorized. The latest expanded transport tests must pass before
 replacing the previous verified binary candidate.
+
+## Installation and recovery checklist
+
+Use the per-platform artifacts and checksums in native-preview-candidate.json.
+A versioned CI artifact is not a public release; a GitHub login may be
+required and artifacts expire. Unpack the CLI and put its bin directory
+on PATH (on Unix ensure the file is executable). For external Rust
+use the exact Git revision and commit the consumer lockfile; see
+blindbase-preview-handoff.md. To build from the pinned checkout:
+
+    cargo +1.97.1 install --locked --path crates/plybyte-cli
+
+For the matching language artifacts:
+
+    python -m venv .venv
+    # Activate the environment for your platform.
+    python -m pip install --no-deps /path/to/the-platform-wheel.whl
+    npm install --ignore-scripts /path/to/the-platform-tarball.tgz
+
+Python wheels use ABI3 Python 3.9+; Node native packages are platform
+specific. Use the synchronous transport examples above. Do not copy
+the native binary across architectures.
+
+Backups: use a new path with plybyte compact source.pb backup.pb and
+plybyte verify backup.pb; record generation, file SHA256, library
+revision and format identifier. Keep an independent canonical JSONL
+export for upgrades. Keep the database and lock sidecar accessible to
+LMDB while open; do not copy a live mapped data file with a generic
+file copier. Restore only to a fresh path, verify read-only, compare
+logical export, and switch the application pointer only with writers
+coordinated and handles closed. Never overwrite a mapped database
+or blindly reuse its lock sidecar. For map-full or disk-full errors
+stop new writes, preserve the file, verify the last committed generation,
+then reopen with appropriate map headroom or recover to a verified copy.
+No online resize, arbitrary power-loss, or damaged-file recovery promise.
+Use trusted disposable copies. P0LAB06 remains experimental; preserve
+logical export instead of assuming physical backward compatibility.
+
+Performance evidence: native-preview-performance.md and its JSON.

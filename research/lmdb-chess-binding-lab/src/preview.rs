@@ -130,6 +130,11 @@ pub fn execute(path: &str, request: &str) -> R<String> {
         map_bytes: value(&v, "map_bytes", NativeOptions::default().map_bytes)?,
         ..Default::default()
     };
+    if options.map_bytes < 1024 * 1024 || options.map_bytes % 4096 != 0 {
+        return Err(
+            Error::Invalid("map size must be a 4 KiB multiple, at least 1 MiB".into()).into(),
+        );
+    }
     let db = if op == "create" {
         NativeDatabase::create(path, coverage(&v["preset"])?, options)?
     } else if v["read_only"] == true {

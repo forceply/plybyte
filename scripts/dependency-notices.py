@@ -60,7 +60,7 @@ for id in sorted(seen,key=lambda x:(packages[x]["name"],packages[x]["version"],x
     rows.append(row)
 a.output.mkdir(parents=True,exist_ok=True)
 (a.output/"dependency-licenses.json").write_text(json.dumps({"scope":"normal/build reachable dependencies; target-inclusive conservative inventory","packages":rows,"without_local_text":[x["name"]+" "+x["version"] for x in rows if not x["texts"]]},indent=2)+"\n",encoding="utf-8")
-with (a.output/"THIRD-PARTY-LICENSES.txt").open("w",encoding="utf-8") as f:
+with (a.output/"THIRD-PARTY-LICENSES.txt").open("w",encoding="utf-8",newline="\n") as f:
     f.write("PlyByte developer preview — dependency notices\nExact native source notices and licenses are included separately.\n")
     for x in rows:
         f.write(f"\n{x['name']} {x['version']}: {x['license'] or 'see license file'}\n")
@@ -68,3 +68,4 @@ with (a.output/"THIRD-PARTY-LICENSES.txt").open("w",encoding="utf-8") as f:
         if not x["texts"]:f.write("  No local license text found; review upstream source before publication.\n")
     for h,text in sorted(texts.items()):f.write(f"\n--- license text SHA256 {h} ---\n{text}\n")
 print("dependency notices",len(rows),"unique texts",len(texts),"missing local text",sum(not x["texts"] for x in rows))
+assert all(x["texts"] for x in rows), "unresolved dependency notice; review and pin its upstream text"

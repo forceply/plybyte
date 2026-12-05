@@ -58,3 +58,7 @@ required-features = ["native", "cbvault"]
 [[example]]
 name = "preview_multiprocess"
 required-features = ["native"]
+
+[[example]]
+name = "preview_opening_profiles"
+required-features = ["native", "cbvault"]

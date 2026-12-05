@@ -1,0 +1,323 @@
+{
+  "source_run": 47346489870,
+  "notes": [
+    "Native source formats preserve the same normalized logical tree and canonical PGN export. Native profiles share typed playable records and query hashes.",
+    "Source decode peak RSS is not a fresh-import benchmark. Native RSS includes file-backed mapped pages.",
+    "Combined exact postings and attached aggregate values share physical position-index pages.",
+    "Opening-cache-only production measurements are pending; registered 101-key profile."
+  ],
+  "corpora": [
+    {
+      "tier": "smoke",
+      "games": 25000,
+      "source_formats": {
+        "cbh": {
+          "file_bytes": 9479356,
+          "normalized_tree_sha256": "53031d2ee00c69289d7f86a64469499342247f7cbc59087c68509f0919a7e7e9",
+          "export_sha256": "6e6eb235825d0d44891765b173333afeb48048a65b83cc3097ef66a168f13995",
+          "decode_peak_rss_kib": 9832
+        },
+        "2cbh": {
+          "file_bytes": 45734633,
+          "normalized_tree_sha256": "53031d2ee00c69289d7f86a64469499342247f7cbc59087c68509f0919a7e7e9",
+          "export_sha256": "6e6eb235825d0d44891765b173333afeb48048a65b83cc3097ef66a168f13995",
+          "decode_peak_rss_kib": 45884
+        }
+      },
+      "profiles": {
+        "compact": {
+          "compacted_bytes": 10457088,
+          "writable_bytes": 10887168,
+          "build_ms": 2990,
+          "games_per_second": 8361.204013377926,
+          "peak_rss_kib": 59288,
+          "compact_ms": 52,
+          "table_bytes": {
+            "annotations": 520192,
+            "entity-names": 897024,
+            "fragment-summary": 0,
+            "headers": 1921024,
+            "meta": 4096,
+            "moves": 4030464,
+            "position-index": 0,
+            "record-facts": 2736128,
+            "secondary": 0,
+            "variation-moves": 335872
+          },
+          "logical_sha256": "2e5e5f8c527a4e32430082ce849a7c8bcb6564c87950468a290336c7ddcc4b7c",
+          "query_sha256": "b5d02408b4fe3ba683ef310ea9074718bd5e0d23b1fc84b42ddfc153b015be31",
+          "warm_median_ms": {
+            "exact_ms": 87.322603,
+            "aggregate_ms": 88.78977400000001,
+            "metadata_ms": 28.850367,
+            "fragment_ms": 73.493754
+          }
+        },
+        "personal": {
+          "compacted_bytes": 27938816,
+          "writable_bytes": 33267712,
+          "build_ms": 9266,
+          "games_per_second": 2698.035829915821,
+          "peak_rss_kib": 83824,
+          "compact_ms": 111,
+          "table_bytes": {
+            "annotations": 520192,
+            "entity-names": 897024,
+            "fragment-summary": 4829184,
+            "headers": 1921024,
+            "meta": 4096,
+            "moves": 4030464,
+            "position-index": 0,
+            "record-facts": 2736128,
+            "secondary": 12652544,
+            "variation-moves": 335872
+          },
+          "logical_sha256": "2e5e5f8c527a4e32430082ce849a7c8bcb6564c87950468a290336c7ddcc4b7c",
+          "query_sha256": "b5d02408b4fe3ba683ef310ea9074718bd5e0d23b1fc84b42ddfc153b015be31",
+          "warm_median_ms": {
+            "exact_ms": 86.611068,
+            "aggregate_ms": 89.777012,
+            "metadata_ms": 5.310992,
+            "fragment_ms": 59.497789000000004
+          }
+        },
+        "reference": {
+          "compacted_bytes": 104407040,
+          "writable_bytes": 169168896,
+          "build_ms": 74458,
+          "games_per_second": 335.7597571785436,
+          "peak_rss_kib": 248696,
+          "compact_ms": 521,
+          "table_bytes": {
+            "annotations": 520192,
+            "entity-names": 897024,
+            "fragment-summary": 4829184,
+            "headers": 1921024,
+            "meta": 4096,
+            "moves": 4030464,
+            "position-index": 76468224,
+            "record-facts": 2736128,
+            "secondary": 12652544,
+            "variation-moves": 335872
+          },
+          "logical_sha256": "2e5e5f8c527a4e32430082ce849a7c8bcb6564c87950468a290336c7ddcc4b7c",
+          "query_sha256": "b5d02408b4fe3ba683ef310ea9074718bd5e0d23b1fc84b42ddfc153b015be31",
+          "warm_median_ms": {
+            "exact_ms": 0.08559900000000001,
+            "aggregate_ms": 0.00644,
+            "metadata_ms": 5.865362,
+            "fragment_ms": 59.547937000000005
+          }
+        }
+      }
+    },
+    {
+      "tier": "rich",
+      "games": 100000,
+      "source_formats": {
+        "cbh": {
+          "file_bytes": 90725119,
+          "normalized_tree_sha256": "ec53864f1c8fc6421a6a02cd4c8593fad8eed048a2a1a2243eac9fb0d1e9b4db",
+          "export_sha256": "60fb20a5261abd6f0700f4c575d261ceddcc11db4f3cb4a87405a39b2a884a0c",
+          "decode_peak_rss_kib": 78760
+        },
+        "2cbh": {
+          "file_bytes": 180637855,
+          "normalized_tree_sha256": "ec53864f1c8fc6421a6a02cd4c8593fad8eed048a2a1a2243eac9fb0d1e9b4db",
+          "export_sha256": "60fb20a5261abd6f0700f4c575d261ceddcc11db4f3cb4a87405a39b2a884a0c",
+          "decode_peak_rss_kib": 175680
+        }
+      },
+      "profiles": {
+        "compact": {
+          "compacted_bytes": 149991424,
+          "writable_bytes": 150204416,
+          "build_ms": 24246,
+          "games_per_second": 4124.391652231296,
+          "peak_rss_kib": 314732,
+          "compact_ms": 102,
+          "table_bytes": {
+            "annotations": 57716736,
+            "entity-names": 557056,
+            "fragment-summary": 0,
+            "headers": 7626752,
+            "meta": 4096,
+            "moves": 16371712,
+            "position-index": 0,
+            "record-facts": 10735616,
+            "secondary": 0,
+            "variation-moves": 56967168
+          },
+          "logical_sha256": "96c47f7ac8e1ff91fa7ed0c3bd8d97b65209582b967a0228c346e74179cea72b",
+          "query_sha256": "7e61c723c56e78a921206d2390fa568abb15730914a2e99d1f0d5b508943bbe2",
+          "warm_median_ms": {
+            "exact_ms": 857.648799,
+            "aggregate_ms": 858.547752,
+            "metadata_ms": 102.435508,
+            "fragment_ms": 283.54046700000004
+          }
+        },
+        "personal": {
+          "compacted_bytes": 220680192,
+          "writable_bytes": 226447360,
+          "build_ms": 37897,
+          "games_per_second": 2638.7312979919257,
+          "peak_rss_kib": 404336,
+          "compact_ms": 115,
+          "table_bytes": {
+            "annotations": 57716736,
+            "entity-names": 557056,
+            "fragment-summary": 18407424,
+            "headers": 7626752,
+            "meta": 4096,
+            "moves": 16371712,
+            "position-index": 0,
+            "record-facts": 10735616,
+            "secondary": 52281344,
+            "variation-moves": 56967168
+          },
+          "logical_sha256": "96c47f7ac8e1ff91fa7ed0c3bd8d97b65209582b967a0228c346e74179cea72b",
+          "query_sha256": "7e61c723c56e78a921206d2390fa568abb15730914a2e99d1f0d5b508943bbe2",
+          "warm_median_ms": {
+            "exact_ms": 862.513887,
+            "aggregate_ms": 870.343251,
+            "metadata_ms": 18.92199,
+            "fragment_ms": 245.65628
+          }
+        },
+        "reference": {
+          "compacted_bytes": 1083129856,
+          "writable_bytes": 1282363392,
+          "build_ms": 390937,
+          "games_per_second": 255.79569086579167,
+          "peak_rss_kib": 1548316,
+          "compact_ms": 3490,
+          "table_bytes": {
+            "annotations": 57716736,
+            "entity-names": 557056,
+            "fragment-summary": 18407424,
+            "headers": 7626752,
+            "meta": 4096,
+            "moves": 16371712,
+            "position-index": 862449664,
+            "record-facts": 10735616,
+            "secondary": 52281344,
+            "variation-moves": 56967168
+          },
+          "logical_sha256": "96c47f7ac8e1ff91fa7ed0c3bd8d97b65209582b967a0228c346e74179cea72b",
+          "query_sha256": "7e61c723c56e78a921206d2390fa568abb15730914a2e99d1f0d5b508943bbe2",
+          "warm_median_ms": {
+            "exact_ms": 0.156673,
+            "aggregate_ms": 0.0070940000000000005,
+            "metadata_ms": 23.396097,
+            "fragment_ms": 250.62317299999998
+          }
+        }
+      }
+    },
+    {
+      "tier": "standard",
+      "games": 1000000,
+      "source_formats": {
+        "cbh": {
+          "file_bytes": 343830184,
+          "normalized_tree_sha256": "6bf5a0e858e0e7e1a4dbf74b2f33d08ba997f5397a8a17acf3641aaed39232d8",
+          "export_sha256": "b0142bc62c541615fbbc4bfca539155d083f73c7cea1966368da7f65eeca947a",
+          "decode_peak_rss_kib": 191336
+        },
+        "2cbh": {
+          "file_bytes": 976652800,
+          "normalized_tree_sha256": "6bf5a0e858e0e7e1a4dbf74b2f33d08ba997f5397a8a17acf3641aaed39232d8",
+          "export_sha256": "b0142bc62c541615fbbc4bfca539155d083f73c7cea1966368da7f65eeca947a",
+          "decode_peak_rss_kib": 896916
+        }
+      },
+      "profiles": {
+        "compact": {
+          "compacted_bytes": 388517888,
+          "writable_bytes": 388714496,
+          "build_ms": 93258,
+          "games_per_second": 10722.940659246391,
+          "peak_rss_kib": 1277256,
+          "compact_ms": 210,
+          "table_bytes": {
+            "annotations": 20688896,
+            "entity-names": 5648384,
+            "fragment-summary": 0,
+            "headers": 76455936,
+            "meta": 4096,
+            "moves": 162336768,
+            "position-index": 0,
+            "record-facts": 108847104,
+            "secondary": 0,
+            "variation-moves": 14524416
+          },
+          "logical_sha256": "53a220facf36e3f82bc1e01033f1399c05819e83c7880d13dbdcf5d72e92db12",
+          "query_sha256": "1c3e8a9c00595ce6ef4df6d2b5ead7ab3b82197e0031f50387c655746186eb40",
+          "warm_median_ms": {
+            "exact_ms": 3372.671319,
+            "aggregate_ms": 3405.119632,
+            "metadata_ms": 1196.890014,
+            "fragment_ms": 2899.852699
+          }
+        },
+        "personal": {
+          "compacted_bytes": 1119772672,
+          "writable_bytes": 1129431040,
+          "build_ms": 228223,
+          "games_per_second": 4381.67932241711,
+          "peak_rss_kib": 2007856,
+          "compact_ms": 3398,
+          "table_bytes": {
+            "annotations": 20688896,
+            "entity-names": 5648384,
+            "fragment-summary": 192278528,
+            "headers": 76455936,
+            "meta": 4096,
+            "moves": 162336768,
+            "position-index": 0,
+            "record-facts": 108847104,
+            "secondary": 538976256,
+            "variation-moves": 14524416
+          },
+          "logical_sha256": "53a220facf36e3f82bc1e01033f1399c05819e83c7880d13dbdcf5d72e92db12",
+          "query_sha256": "1c3e8a9c00595ce6ef4df6d2b5ead7ab3b82197e0031f50387c655746186eb40",
+          "warm_median_ms": {
+            "exact_ms": 3376.2255379999997,
+            "aggregate_ms": 3446.499969,
+            "metadata_ms": 222.813754,
+            "fragment_ms": 2134.4147310000003
+          }
+        },
+        "reference": {
+          "compacted_bytes": 4633911296,
+          "writable_bytes": 4774572032,
+          "build_ms": 2984574,
+          "games_per_second": 335.05619227400626,
+          "peak_rss_kib": 5639172,
+          "compact_ms": 19782,
+          "table_bytes": {
+            "annotations": 20688896,
+            "entity-names": 5648384,
+            "fragment-summary": 192278528,
+            "headers": 76455936,
+            "meta": 4096,
+            "moves": 162336768,
+            "position-index": 3514138624,
+            "record-facts": 108847104,
+            "secondary": 538976256,
+            "variation-moves": 14524416
+          },
+          "logical_sha256": "53a220facf36e3f82bc1e01033f1399c05819e83c7880d13dbdcf5d72e92db12",
+          "query_sha256": "1c3e8a9c00595ce6ef4df6d2b5ead7ab3b82197e0031f50387c655746186eb40",
+          "warm_median_ms": {
+            "exact_ms": 0.247472,
+            "aggregate_ms": 0.00664,
+            "metadata_ms": 274.811656,
+            "fragment_ms": 2142.470789
+          }
+        }
+      }
+    }
+  ]
+}

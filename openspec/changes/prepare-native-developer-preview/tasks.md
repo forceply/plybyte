@@ -17,5 +17,8 @@
 - [x] 100k staged Reference construction and multiprocess snapshot/workload (47557131717 rich, 47557131713 rich).
 - [x] Finish corrected 25k/100k multiprocess workloads, million-game staged construction, opening-cache binding commands and cross-platform distribution audit (47558289284, 47557131717, 47558289311).
 - [x] Resolve missing dependency notice texts against retained upstream revisions; verify prior inventories and local CLI inventory.
-- [ ] Qualify expanded application-facing Python/npm transport and rebuilt notice-complete artifacts across six platforms.
+- [x] Implement expanded application-facing transport and verify its file imports, advanced search and mutation operations on Linux x64/ARM64 and both macOS targets (bba3cb4, 47562494691; Windows checkout notice-byte failure).
+- [ ] Complete final six-platform rebuilt packages, resource limits, and application transport qualification.
+- [ ] Complete production opening-only footprint comparison, isolated construction stages and paired smoke measurements.
+- [x] Prepare pinned Rust integration handoff, installation examples and recovery guidance.
 - [ ] Owner review before publication or stable format identifiers.
