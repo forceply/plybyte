@@ -69,6 +69,10 @@ impl Pattern {
     /// Evaluate only the board information requested by this pattern.
     /// Castling/EP identity and hashes belong to exact position searches,
     /// not material, placement or pawn predicates.
+    pub fn matches_standard_start(&self) -> Result<bool> {
+        self.validate()?;
+        Ok(self.holds_board(&Board::startpos()))
+    }
     fn holds_board(&self, b: &Board) -> bool {
         if self
             .turn

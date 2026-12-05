@@ -19,7 +19,7 @@ use plybyte_index_lab::{
     },
     disk::{mutable, DiskRead, RecordVisitor},
     disk_readers::Lmdb,
-    Pattern, Source,
+    MainlineExact, Pattern, Source,
 };
 use sha2::{Digest, Sha256};
 use std::{
@@ -678,6 +678,8 @@ pub struct FragmentDiagnostics {
     pub temporal_ranges: u64,
     pub pattern_ranges: u64,
     pub planning_ns: u64,
+    pub planner_sampled: u64,
+    pub planner_possible: u64,
     pub work: Work,
 }
 impl FragmentDiagnostics {
@@ -695,6 +697,8 @@ impl FragmentDiagnostics {
         self.temporal_ranges += x.temporal_ranges;
         self.pattern_ranges += x.pattern_ranges;
         self.planning_ns += x.planning_ns;
+        self.planner_sampled += x.planner_sampled;
+        self.planner_possible += x.planner_possible;
         self.header_ns += x.header_ns;
         self.summary_get_ns += x.summary_get_ns;
         self.summary_filter_ns += x.summary_filter_ns;
@@ -801,6 +805,75 @@ impl Pinned<'_> {
             None => self.tables.ids(self.tx),
         }
     }
+    // Exact postings retain priority for broad reference queries; small
+    // metadata intersections can avoid decoding an enormous posting list.
+    fn use_borrowed_opening(
+        &self,
+        q: &Query,
+        allowed: Option<&std::collections::BTreeSet<GameId>>,
+    ) -> Result<bool> {
+        let mainline_exact = matches!(
+            q.position.as_ref(),
+            Some(PositionQuery {
+                position: Position::Exact(_),
+                scope: Scope::Mainline,
+                ..
+            })
+        );
+        if !mainline_exact {
+            return Ok(false);
+        }
+        if !self.coverage.exact_positions {
+            return Ok(true);
+        }
+        let live = self.tables.header.stat(self.tx).map_err(io)?.entries;
+        Ok(allowed.is_some_and(|ids| ids.len() <= 128 || ids.len().saturating_mul(128) <= live))
+    }
+    fn borrowed_opening(
+        &self,
+        q: &Query,
+        allowed: Option<&std::collections::BTreeSet<GameId>>,
+        c: &Cancel,
+    ) -> Result<BTreeMap<Option<MoveWord>, OpeningStats>> {
+        let Some(PositionQuery {
+            position: Position::Exact(start),
+            occurrences,
+            ..
+        }) = &q.position
+        else {
+            return Err(Error::Invalid("exact opening query".into()));
+        };
+        let exact = MainlineExact::new(start)?;
+        let mut stats = BTreeMap::new();
+        let mut visit = |header: Header| -> Result<()> {
+            c.check()?;
+            if !plybyte_index_lab::header_matches(&header, &q.filter) {
+                return Ok(());
+            }
+            let (start, words) =
+                self.tables
+                    .borrowed_moves(self.tx, header.id, header.mainline_plies)?;
+            exact.accumulate_next(&start, words, *occurrences, &header, &mut stats, c)
+        };
+        if let Some(ids) = allowed {
+            for &id in ids {
+                c.check()?;
+                visit(self.header(id)?)?;
+            }
+        } else {
+            for row in self.tables.header.iter(self.tx).map_err(io)? {
+                c.check()?;
+                let (k, b) = row.map_err(io)?;
+                let h = self.tables.decode_header(self.tx, b)?;
+                if key(h.id).as_slice() != k {
+                    return Err(bad("header ID"));
+                }
+                visit(h)?;
+            }
+        }
+        c.check()?;
+        Ok(stats)
+    }
     /// Explain the existing exact path without changing its execution.
     pub fn explain_query(&self, q: &Query, c: &Cancel) -> Result<serde_json::Value> {
         c.check()?;
@@ -825,6 +898,7 @@ impl Pinned<'_> {
             "exact_postings":exact,
             "metadata_candidates":allowed.as_ref().map(|v|v.len()),
             "cached_aggregate":cached||opening_cached,
+            "aggregate_strategy":if opening_cached{"opening-cache"}else if cached{"cached-exact"}else if self.use_borrowed_opening(q,allowed.as_ref())?{"borrowed-mainline-aggregate"}else if exact{"exact-postings"}else{"metadata-or-replay"},
             "independent_opening_cache":opening_cached,
             "planning_ns":timer.elapsed().as_nanos() as u64
         }))
@@ -876,6 +950,9 @@ impl Pinned<'_> {
             return Ok(v);
         }
         let allowed = self.candidates(q, c)?;
+        if self.use_borrowed_opening(q, allowed.as_ref())? {
+            return self.borrowed_opening(q, allowed.as_ref(), c);
+        }
         let ids = self.scan_ids(q, allowed.as_ref())?;
         if !self.coverage.exact_positions {
             return mutable::scan_aggregate(self, q, ids, c);
@@ -983,7 +1060,7 @@ impl Pinned<'_> {
         c: &Cancel,
         profile: bool,
         prefix_plies: Option<usize>,
-        visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+        mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
     ) -> Result<FragmentDiagnostics> {
         self.fragment_execute(
             fragment,
@@ -995,7 +1072,11 @@ impl Pinned<'_> {
             c,
             profile,
             prefix_plies,
-            visit,
+            false,
+            |id, hits| {
+                visit(id, hits)?;
+                Ok(true)
+            },
         )
     }
     /// Production policy selects execution on the pinned generation. The
@@ -1010,7 +1091,7 @@ impl Pinned<'_> {
         range: Option<(GameId, GameId)>,
         c: &Cancel,
         profile: bool,
-        visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+        mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
     ) -> Result<FragmentDiagnostics> {
         self.fragment_execute(
             fragment,
@@ -1022,6 +1103,37 @@ impl Pinned<'_> {
             c,
             profile,
             None,
+            true,
+            |id, hits| {
+                visit(id, hits)?;
+                Ok(true)
+            },
+        )
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn fragment_visit_auto_until(
+        &self,
+        fragment: &CompiledFragment,
+        filter: &Filter,
+        metadata: &CompiledMetadata,
+        occurrences: Occurrences,
+        range: Option<(GameId, GameId)>,
+        c: &Cancel,
+        profile: bool,
+        sample_plan: bool,
+        visit: impl FnMut(GameId, Vec<Hit>) -> Result<bool>,
+    ) -> Result<FragmentDiagnostics> {
+        self.fragment_execute(
+            fragment,
+            filter,
+            metadata,
+            occurrences,
+            None,
+            range,
+            c,
+            profile,
+            None,
+            sample_plan,
             visit,
         )
     }
@@ -1037,7 +1149,8 @@ impl Pinned<'_> {
         c: &Cancel,
         profile: bool,
         prefix_plies: Option<usize>,
-        mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+        sample_plan: bool,
+        mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<bool>,
     ) -> Result<FragmentDiagnostics> {
         if range.is_some_and(|(a, b)| a > b) {
             return Err(Error::Invalid("invalid id range".into()));
@@ -1069,11 +1182,46 @@ impl Pinned<'_> {
             .is_some_and(|ids| ids.len() <= 1024 || ids.len().saturating_mul(16) <= live);
         // Terminal classification is cheap and decisive even for short windows.
         // Metadata-first selective scans avoid per-candidate summary seeks.
-        let prune = prune.unwrap_or_else(|| {
+        let automatic = prune.is_none();
+        let mut prune = prune.unwrap_or_else(|| {
             self.summaries.enabled()
-                && (metadata.needs_ending() || (!selective && !fragment.prefers_direct_replay()))
+                && (metadata.needs_ending()
+                    || (!selective
+                        && !fragment.prefers_direct_replay()
+                        && !fragment.prefers_initial_first(occurrences)))
         });
+        // The sample only chooses an exact execution path; it never
+        // rejects records. Count-free pages skip the sample so a cheap
+        // page does not pay more planning than it needs. Avoid sampling
+        // unrelated records for metadata-restricted or partitioned scans.
+        let mut planner_sampled = 0u64;
+        let mut planner_possible = 0u64;
+        if automatic
+            && sample_plan
+            && prune
+            && range.is_none()
+            && allowed.is_none()
+            && matches!(filter, Filter::All)
+            && !metadata.needs_header_facts()
+            && !metadata.needs_ending()
+            && live >= 4096
+            && fragment.short_first_window(occurrences)
+        {
+            for row in self.tables.summary.iter(self.tx).map_err(io)?.take(64) {
+                c.check()?;
+                let (_, bytes) = row.map_err(io)?;
+                planner_sampled += 1;
+                if self.summaries.may_match(bytes, fragment)? {
+                    planner_possible += 1;
+                }
+            }
+            if planner_sampled == 64 && planner_possible >= 56 {
+                prune = false;
+            }
+        }
         let mut d = FragmentDiagnostics {
+            planner_sampled,
+            planner_possible,
             direct_ranges: u64::from(!prune),
             summary_ranges: u64::from(prune),
             metadata_ranges: u64::from(allowed.is_some()),
@@ -1085,6 +1233,13 @@ impl Pinned<'_> {
             temporal_ranges: u64::from(fragment.is_temporal()),
             planning_ns: planning.map_or(0, |t| t.elapsed().as_nanos() as u64),
             ..Default::default()
+        };
+        let stop = std::cell::Cell::new(false);
+        let mut visit = |id, hits| {
+            if !visit(id, hits)? {
+                stop.set(true);
+            }
+            Ok(())
         };
         let borrowed = |id,
                         plies,
@@ -1338,10 +1493,16 @@ impl Pinned<'_> {
             if let Some((lo, hi)) = range {
                 for &id in ids.range(lo..=hi) {
                     run(id, None, None, 0)?;
+                    if stop.get() {
+                        break;
+                    }
                 }
             } else {
                 for id in ids {
                     run(id, None, None, 0)?;
+                    if stop.get() {
+                        break;
+                    }
                 }
             }
         } else {
@@ -1372,8 +1533,11 @@ impl Pinned<'_> {
                                 Some(v),
                                 elapsed,
                             )?;
+                            if stop.get() {
+                                break;
+                            }
                         }
-                        if summaries.next().transpose().map_err(io)?.is_some() {
+                        if !stop.get() && summaries.next().transpose().map_err(io)?.is_some() {
                             return Err(bad("orphan summary cursor row"));
                         }
                     } else {
@@ -1385,6 +1549,9 @@ impl Pinned<'_> {
                                 None,
                                 0,
                             )?;
+                            if stop.get() {
+                                break;
+                            }
                         }
                     }
                 }};
@@ -1410,6 +1577,24 @@ impl Pinned<'_> {
         }
         c.check()?;
         Ok(d)
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn pattern_visit_auto(
+        &self,
+        q: &Pattern,
+        scope: Scope,
+        occurrences: Occurrences,
+        range: (GameId, GameId),
+        profile: bool,
+        c: &Cancel,
+        visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+    ) -> Result<FragmentDiagnostics> {
+        q.validate()?;
+        let prune = self.summaries.enabled()
+            && !(scope == Scope::Mainline
+                && occurrences == Occurrences::FirstPerGame
+                && q.matches_standard_start()?);
+        self.pattern_visit_range(q, scope, occurrences, prune, range, profile, c, visit)
     }
     /// Native material/pawn extension benchmark. Uses the same authoritative
     /// tables and shared exact Pattern matcher; no alternate game store.

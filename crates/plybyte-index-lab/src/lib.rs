@@ -128,6 +128,86 @@ impl Key {
     }
 }
 
+/// Prepared exact mainline predicate for streaming next-move aggregation.
+/// Occupancy and piece masks reject most boards before the existing canonical
+/// exact identity is computed. Legal en-passant, variant and rook squares
+/// remain part of exact equality; clocks are not.
+pub struct MainlineExact {
+    target: Key,
+    occupied: [u64; 2],
+    pieces: [u64; 12],
+}
+impl MainlineExact {
+    pub fn new(start: &Start) -> Result<Self> {
+        let b = start.board()?;
+        let target = Key::of(&b);
+        Ok(Self {
+            pieces: target.pieces(),
+            target,
+            occupied: COLORS.map(|c| b.occ_color(c)),
+        })
+    }
+    fn matches(&self, b: &Board) -> bool {
+        self.target.0[32] == u8::from(b.turn() == Color::Black)
+            && self.target.0[33] == u8::from(b.is_chess960())
+            && self.target.0[34] == b.castling_rights()
+            && COLORS
+                .iter()
+                .enumerate()
+                .all(|(i, &c)| b.occ_color(c) == self.occupied[i])
+            && self
+                .pieces
+                .iter()
+                .enumerate()
+                .all(|(i, &bb)| b.piece_bb(COLORS[i / 6], ROLES[i % 6]) == bb)
+            && Key::of(b) == self.target
+    }
+    pub fn visit_next(
+        &self,
+        start: &Start,
+        words: &[u8],
+        occurrences: Occurrences,
+        c: &Cancel,
+        mut visit: impl FnMut(Option<MoveWord>) -> Result<()>,
+    ) -> Result<()> {
+        c.check()?;
+        if !words.len().is_multiple_of(2) || words.len() / 2 > u32::MAX as usize {
+            return Err(Error::Invalid("exact mainline frame".into()));
+        }
+        let mut b = start.board()?;
+        for word in words.chunks_exact(2) {
+            c.check()?;
+            let word = u16::from_le_bytes([word[0], word[1]]);
+            if self.matches(&b) {
+                visit(Some(word))?;
+                if occurrences == Occurrences::FirstPerGame {
+                    return c.check();
+                }
+            }
+            // Exact EP identity may call legal_moves, so keep checker state.
+            b.play_checkered(Move::from_word(word))
+                .map_err(|_| Error::Corrupt("illegal exact mainline move".into()))?;
+        }
+        if self.matches(&b) {
+            visit(None)?;
+        }
+        c.check()
+    }
+    pub fn accumulate_next(
+        &self,
+        start: &Start,
+        words: &[u8],
+        occurrences: Occurrences,
+        header: &Header,
+        stats: &mut BTreeMap<Option<MoveWord>, OpeningStats>,
+        c: &Cancel,
+    ) -> Result<()> {
+        self.visit_next(start, words, occurrences, c, |next| {
+            accumulate(stats, next, header);
+            Ok(())
+        })
+    }
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
     GameIds,

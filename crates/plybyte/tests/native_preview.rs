@@ -516,3 +516,242 @@ fn independent_opening_cache_is_transactional_and_optional() {
     assert_eq!(results(&db), cached);
     db.close();
 }
+
+#[test]
+fn advanced_count_free_pages_seek_and_preserve_counted_results() {
+    let root = scratch();
+    let c = Cancel::default();
+    let db = NativeDatabase::create(&root.0.join("seek"), IndexOptions::PERSONAL, opts()).unwrap();
+    db.import_pgn(Input::new(PGN.repeat(40)), 16, &c).unwrap();
+    let sid = db.snapshot_id().unwrap();
+    db.commit(
+        sid,
+        vec![
+            Mutation::Delete(GameId(2)),
+            Mutation::Delete(GameId(7)),
+            Mutation::Delete(GameId(39)),
+        ],
+        &c,
+    )
+    .unwrap();
+    let q = advanced::FragmentQuery {
+        look_for: advanced::parse_fragment("Pe2").unwrap(),
+        ..Default::default()
+    };
+    let m = advanced::Criteria::default();
+    let mut old_cursor = None;
+    for indexes in [
+        IndexOptions::COMPACT,
+        IndexOptions::PERSONAL,
+        IndexOptions::REFERENCE,
+    ] {
+        db.set_indexes(db.snapshot_id().unwrap(), indexes, &c)
+            .unwrap();
+        db.read(&c, |s| {
+            let mut expected = vec![];
+            s.fragment(&q, &Filter::All, &m, Occurrences::FirstPerGame, |id, h| {
+                expected.push((id, h));
+                Ok(())
+            })?;
+            assert_eq!(expected.len(), 77);
+            let mut req = PageRequest {
+                limit: 5,
+                after: None,
+                exact_total: false,
+            };
+            let mut actual = vec![];
+            loop {
+                let (page, d) = s.fragment_page_explained(
+                    &q,
+                    &Filter::All,
+                    &m,
+                    Occurrences::FirstPerGame,
+                    &req,
+                )?;
+                assert_eq!(page.exact_total, None);
+                assert!(
+                    d.candidates <= 6,
+                    "count-free broad page scanned {}",
+                    d.candidates
+                );
+                assert_eq!(d.summary_ranges, 0);
+                assert!(page.rows.len() <= 5);
+                let counted = s.fragment_page(
+                    &q,
+                    &Filter::All,
+                    &m,
+                    Occurrences::FirstPerGame,
+                    &PageRequest {
+                        exact_total: true,
+                        ..req.clone()
+                    },
+                )?;
+                assert_eq!(counted.rows, page.rows);
+                assert_eq!(counted.exact_total, Some(77));
+                assert_eq!(counted.next, page.next);
+                actual.extend(page.rows.into_iter().map(|r| (r.header.id, r.hits)));
+                req.after = page.next;
+                if req.after.is_none() {
+                    break;
+                }
+                if old_cursor.is_none() {
+                    old_cursor = req.after.clone();
+                }
+            }
+            assert_eq!(actual, expected);
+            // Summary pruning and metadata-first selection also stop safely.
+            let q2 = advanced::FragmentQuery {
+                look_for: advanced::parse_fragment("Pd4")?,
+                scope: Scope::AllVariations,
+                ..Default::default()
+            };
+            let filter = Filter::Text {
+                field: Field::White,
+                mode: TextMatch::Exact,
+                value: "Alpha".into(),
+            };
+            let p = PageRequest {
+                limit: 3,
+                after: None,
+                exact_total: false,
+            };
+            let a = s.fragment_page(&q2, &filter, &m, Occurrences::All, &p)?;
+            let b = s.fragment_page(
+                &q2,
+                &filter,
+                &m,
+                Occurrences::All,
+                &PageRequest {
+                    exact_total: true,
+                    ..p
+                },
+            )?;
+            assert_eq!(a.rows, b.rows);
+            assert_eq!(a.next, b.next);
+            Ok(())
+        })
+        .unwrap();
+    }
+    let old = old_cursor.unwrap();
+    assert!(matches!(
+        db.read(&c, |s| s.fragment_page(
+            &q,
+            &Filter::All,
+            &m,
+            Occurrences::FirstPerGame,
+            &PageRequest {
+                limit: 5,
+                after: Some(old),
+                exact_total: false
+            }
+        )),
+        Err(Error::StaleCursor)
+    ));
+    let cancelled = Cancel::default();
+    cancelled.cancel();
+    assert!(matches!(
+        db.read(&cancelled, |s| s.fragment_page(
+            &q,
+            &Filter::All,
+            &m,
+            Occurrences::FirstPerGame,
+            &req()
+        )),
+        Err(Error::Cancelled)
+    ));
+    db.close();
+}
+
+#[test]
+fn borrowed_opening_aggregation_matches_complete_occurrences() {
+    let root = scratch();
+    let c = Cancel::default();
+    let db = NativeDatabase::create(
+        &root.0.join("opening-borrow"),
+        IndexOptions::COMPACT,
+        opts(),
+    )
+    .unwrap();
+    let mut corpus = PGN.to_owned();
+    corpus.push_str("\n[Event \"Repeat\"]\n[White \"Alpha\"]\n[Black \"Beta\"]\n[WhiteElo \"2400\"]\n[BlackElo \"2300\"]\n[Result \"1/2-1/2\"]\n\n1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 1/2-1/2\n");
+    db.import_pgn(Input::new(corpus), 2, &c).unwrap();
+    for indexes in [
+        IndexOptions::COMPACT,
+        IndexOptions::PERSONAL,
+        IndexOptions::REFERENCE,
+    ] {
+        db.set_indexes(db.snapshot_id().unwrap(), indexes, &c)
+            .unwrap();
+        db.read(&c, |s| {
+            for start in [
+                Start::Standard,
+                Start::Fen {
+                    fen: "rnbqkb1r/pppppppp/5n2/8/8/5N2/PPPPPPPP/RNBQKB1R w KQkq - 2 2".into(),
+                    chess960: false,
+                },
+            ] {
+                for occurrences in [Occurrences::FirstPerGame, Occurrences::All] {
+                    for filter in [
+                        Filter::All,
+                        Filter::And(vec![
+                            Filter::Text {
+                                field: Field::White,
+                                mode: TextMatch::Exact,
+                                value: "Alpha".into(),
+                            },
+                            Filter::EloBoth {
+                                min: 2200,
+                                max: 2600,
+                            },
+                        ]),
+                    ] {
+                        let q = Query {
+                            filter,
+                            position: Some(PositionQuery {
+                                position: Position::Exact(start.clone()),
+                                scope: Scope::Mainline,
+                                occurrences,
+                            }),
+                            sort: Sort::Id,
+                        };
+                        let page = s.page(
+                            &q,
+                            &PageRequest {
+                                limit: 100,
+                                after: None,
+                                exact_total: true,
+                            },
+                        )?;
+                        assert!(page.next.is_none());
+                        let mut expected =
+                            std::collections::BTreeMap::<Option<MoveWord>, OpeningStats>::new();
+                        for row in page.rows {
+                            for h in row.hits {
+                                let v = expected.entry(h.next).or_default();
+                                v.count += 1;
+                                match row.header.result {
+                                    GameResult::WhiteWin => v.white_wins += 1,
+                                    GameResult::BlackWin => v.black_wins += 1,
+                                    GameResult::Draw => v.draws += 1,
+                                    GameResult::Unfinished => v.unfinished += 1,
+                                    GameResult::Unknown => v.unknown += 1,
+                                }
+                                for rating in [row.header.white_elo, row.header.black_elo]
+                                    .into_iter()
+                                    .flatten()
+                                {
+                                    v.rating_sum += u64::from(rating);
+                                    v.rating_count += 1;
+                                }
+                            }
+                        }
+                        assert_eq!(s.aggregate(&q)?, expected);
+                    }
+                }
+            }
+            Ok(())
+        })
+        .unwrap();
+    }
+    db.close();
+}
