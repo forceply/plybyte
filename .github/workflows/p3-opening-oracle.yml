@@ -1,0 +1,71 @@
+name: Independent practical opening statistics oracle
+on:
+  push:
+    branches: [research/p3-opening-oracle]
+    paths:
+      - "benchmarks/lmdb-qualification/opening_oracle.py"
+      - ".github/workflows/p3-opening-oracle.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  oracle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verified independent replay toolchain
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          rustup toolchain install 1.97.1 --profile minimal
+          python3 -m venv "$RUNNER_TEMP/oracle"
+          "$RUNNER_TEMP/oracle/bin/pip" install chess==1.11.2
+          git init "$RUNNER_TEMP/cbvault"
+          git -C "$RUNNER_TEMP/cbvault" fetch --depth=1 https://github.com/itshak/cbvault.git 09326bbcd8232ac766ff0d5530d38267db956930
+          git -C "$RUNNER_TEMP/cbvault" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/cbvault" rev-parse HEAD^{tree})" = ca0b7d7e60680f13d68ad1a01a30d758b287f609
+          (cd "$RUNNER_TEMP/cbvault" && cargo build --release --locked -p cbvault-cli)
+          cp "$RUNNER_TEMP/cbvault/target/release/cbvault" "$RUNNER_TEMP/cbvault-cli"
+          rm -rf "$RUNNER_TEMP/cbvault"
+      - name: Independent next-move and result-bucket fixture
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/oracle/bin/python" - <<'PY'
+          import sys,pathlib,tempfile
+          sys.path.insert(0,"benchmarks/lmdb-qualification")
+          from opening_oracle import compute, compare, moves2
+          import chess
+          pgn='[White "Alpha"]\n[Black "Beta"]\n[WhiteElo "2400"]\n[BlackElo "2300"]\n[Result "1/2-1/2"]\n\n1. Nf3 Nf6 2. Ng1 Ng8 1/2-1/2\n'
+          with tempfile.TemporaryDirectory() as d:
+              p=pathlib.Path(d)/"repeat.pgn";p.write_text(pgn)
+              r=compute(p,1)
+              root=next(x for x in r["openings"] if x["filter"]=="all" and x["position"]==0 and x["occurrences"]=="All")
+              stats=dict(root["stats"])
+              assert stats[None]["count"]==1 and stats[None]["rating_sum"]==4700
+              assert sum(v["count"] for v in stats.values())==2
+              assert compare(r,r)["matched"]==40
+              assert moves2(chess.Board(),chess.Move.null())==0xffff
+              b=chess.Board("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1")
+              assert moves2(b,chess.Move.from_uci("e1g1"))==4+(7<<6)
+          PY
+      - name: Full independent opening statistics on verified 25k corpus
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-corpus.py smoke "$RUNNER_TEMP/corpus"
+          "$RUNNER_TEMP/cbvault-cli" pgn "$RUNNER_TEMP/corpus/native/realistic-25000.2cbh" "$RUNNER_TEMP/oracle.pgn" --threads 4
+          /usr/bin/time -v -o evidence/resources.txt "$RUNNER_TEMP/oracle/bin/python" benchmarks/lmdb-qualification/opening_oracle.py --pgn "$RUNNER_TEMP/oracle.pgn" --out evidence/opening-reference.json
+          rm "$RUNNER_TEMP/oracle.pgn"
+          { git rev-parse HEAD; sha256sum "$RUNNER_TEMP/cbvault-cli"; uname -a; } > evidence/environment.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: independent-opening-oracle
+          path: evidence/
+          retention-days: 14
