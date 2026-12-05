@@ -9,3 +9,4 @@ publish = false
 [dependencies]
 raw = { package = "lmdb-master3-sys", path = "../../../vendor/lmdb-master3-sys", features = ["bindgen"] }
 heed = { package = "heed3", path = "../../../vendor/heed3", default-features = false }
+sha2 = "=0.10.9"

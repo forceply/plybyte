@@ -108,6 +108,26 @@ EPIPE. This is not a machine power-loss simulation or a full filesystem
 ENOSPC during a transaction. See evidence/linux-lifecycle-ownership.json
 and evidence/linux-asan-ownership.json. No local system packages installed.
 
+## Actual chess-table driver qualification
+
+P6 now exposes a small isolated Rust driver library plus separate synthetic
+and physical chess-table benchmark binaries. The normal-mapping restriction
+remains; environment opening is unsafe and requires exclusive ownership and
+verified format. Reserved writes initialize every value without exposing
+native memory; deletion, dropped writes and panic-unwound writes are tested.
+The chess_scan harness compares the actual production Heed Bytes path with
+the direct cursor/get path on the same read-only 4 KiB native database.
+Every table key/value is SHA-256 checked outside timing; nine alternating
+paired runs perform identical complete physical scans and 100k deterministic
+random retrieval attempts, retaining counts, byte totals, hit counts and
+timings. The benchmark reads headers, canonical moves and fragment-summary
+tables. The registered 25k, 100k and 1M public chess corpora are built via the
+existing native CLI and verified manifest; the database hash and public API
+results must be unchanged by the read-only comparison. Local self-test passed
+on a synthetic three-table fixture. Actual corpus measurements are CI work,
+not claimed here. Full exact/advanced query, mutation and opening performance
+with an alternate driver remain open.
+
 ## Handoff to P0
 
 Continue native developer preview with the existing official 1.0.3
