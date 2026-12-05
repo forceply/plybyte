@@ -113,11 +113,18 @@ fn lanes(pieces: [u64; 12]) -> [u64; 14] {
 pub struct CompiledFragment {
     query: FragmentQuery,
     orientations: Vec<Orientation>,
+    touches: [u64; 64],
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Work {
     pub positions_tested: u64,
     pub moves_replayed: u64,
+    /// Actual full predicate evaluations, as opposed to logical tested boards.
+    pub predicate_checks: u64,
+    /// Moves avoided by an exact window bound or conservative false suffix.
+    /// Counts only the new validated-mainline visitor's early decisions.
+    pub moves_avoided: u64,
+    pub touch_words_examined: u64,
 }
 impl CompiledFragment {
     pub fn new(q: FragmentQuery) -> Result<Self> {
@@ -163,9 +170,38 @@ impl CompiledFragment {
                 orientations.push(o);
             }
         }
+        let relevant = orientations.iter().fold(0u64, |bits, o| {
+            o.active.iter().fold(bits, |b, &i| {
+                b | o.required[i] | o.alternatives[i] | o.forbidden[i]
+            })
+        });
+        // For any packed from/to word, overestimate all squares that could
+        // change. Ordinary moves/promotions affect from/to. A king-to-rook
+        // castle can affect any square on its home rank (including 960);
+        // an en-passant capture can additionally remove a pawn behind to.
+        // No move geometry or legality is inferred from this table.
+        let touches = std::array::from_fn(|from| {
+            if relevant & (1u64 << from) != 0 {
+                return u64::MAX;
+            }
+            let rank = from / 8;
+            let row = 0xffu64 << (rank * 8);
+            let mut to = relevant;
+            if (rank == 0 || rank == 7) && relevant & row != 0 {
+                to |= row;
+            }
+            if rank == 3 {
+                to |= (relevant & row) >> 8;
+            }
+            if rank == 4 {
+                to |= (relevant & row) << 8;
+            }
+            to
+        });
         Ok(Self {
             query: q,
             orientations,
+            touches,
         })
     }
     pub fn scope(&self) -> Scope {
@@ -290,6 +326,128 @@ impl CompiledFragment {
         c.check()?;
         Ok(count)
     }
+    #[inline]
+    fn touches_query(&self, word: u16) -> bool {
+        word != Move::NULL.word()
+            && self.touches[usize::from(word & 63)] & (1u64 << ((word >> 6) & 63)) != 0
+    }
+
+    /// Native validated-record search path. The ordinary checked visitor is
+    /// retained as an oracle. This path may skip an irrelevant suffix or
+    /// infeasible window, so it is not a replacement for full stream validation.
+    /// Every actually replayed move is still checked by GigaChess.
+    pub fn visit_validated_mainline_bytes(
+        &self,
+        source: (GameId, &Start, &[u8]),
+        occurrences: Occurrences,
+        c: &Cancel,
+        work: &mut Work,
+        mut emit: impl FnMut(Hit) -> Result<()>,
+    ) -> Result<u64> {
+        let (id, start, words) = source;
+        if self.query.scope != Scope::Mainline
+            || !words.len().is_multiple_of(2)
+            || words.len() / 2 > u32::MAX as usize
+        {
+            return Err(invalid("mainline bytes/scope"));
+        }
+        c.check()?;
+        let mut board = start.board()?;
+        let initial = match self.query.numbering {
+            MoveNumbering::Fen => i64::from(board.fullmove_number()),
+            MoveNumbering::Relative => 1,
+        };
+        let black = i64::from(board.turn() == Color::Black);
+        // Initial board has the FEN/relative initial label. A move
+        // endpoint inherits the label of the move just played. For p>0
+        // label=initial+floor((p-1+black)/2), including null moves.
+        let len = words.len() / 2;
+        let lo = if i64::from(self.query.first) <= initial {
+            0
+        } else {
+            (2 * (i64::from(self.query.first) - initial) + 1 - black) as usize
+        };
+        let hi = if i64::from(self.query.last) < initial {
+            -1
+        } else {
+            2 * (i64::from(self.query.last) - initial) + 2 - black
+        };
+        if hi < 0
+            || lo > len
+            || lo > hi as usize
+            || (len.min(hi as usize) - lo + 1) < usize::from(self.query.length)
+        {
+            work.moves_avoided += len as u64;
+            return Ok(0);
+        }
+        let hi = len.min(hi as usize);
+        let mut last_touch = hi;
+        // All-occurrence long windows cannot stop at the first match.
+        // Scan backwards only until the last potentially relevant move.
+        // This permits exact early rejection of a remaining false suffix.
+        if occurrences == Occurrences::All && hi >= 16 {
+            last_touch = 0;
+            for (i, w) in words[..hi * 2].chunks_exact(2).enumerate().rev() {
+                if i % 256 == 0 {
+                    c.check()?;
+                }
+                work.touch_words_examined += 1;
+                if self.touches_query(u16::from_le_bytes([w[0], w[1]])) {
+                    last_touch = i + 1;
+                    break;
+                }
+            }
+        }
+        let mut dirty = true;
+        let mut holds = false;
+        let mut run = 0u16;
+        let mut count = 0;
+        for ply in 0..=hi {
+            c.check()?;
+            if ply >= lo {
+                work.positions_tested += 1;
+                if dirty {
+                    holds = self.holds(&board);
+                    dirty = false;
+                    work.predicate_checks += 1;
+                }
+                run = if holds { run.saturating_add(1) } else { 0 };
+                if run >= self.query.length {
+                    let next = words
+                        .get(ply * 2..ply * 2 + 2)
+                        .map(|w| u16::from_le_bytes([w[0], w[1]]));
+                    emit(Hit {
+                        game: id,
+                        variation: vec![],
+                        ply: ply as u32,
+                        next,
+                    })?;
+                    count += 1;
+                    if occurrences == Occurrences::FirstPerGame {
+                        return Ok(count);
+                    }
+                }
+                if (!holds && ply >= last_touch)
+                    || usize::from(run) + hi - ply < usize::from(self.query.length)
+                {
+                    work.moves_avoided += (hi - ply) as u64;
+                    return Ok(count);
+                }
+            }
+            if ply == hi {
+                break;
+            }
+            let w = &words[ply * 2..ply * 2 + 2];
+            let word = u16::from_le_bytes([w[0], w[1]]);
+            board
+                .play_fast(Move::from_word(word))
+                .map_err(|_| Error::Corrupt("illegal moves2".into()))?;
+            work.moves_replayed += 1;
+            dirty |= self.touches_query(word);
+        }
+        c.check()?;
+        Ok(count)
+    }
     pub(super) fn possible(&self, ever: [u64; 12], always: [u64; 12]) -> bool {
         let upper = lanes(ever);
         let lower = lanes(always);
@@ -300,6 +458,7 @@ impl CompiledFragment {
             return 0;
         }
         work.positions_tested += 1;
+        work.predicate_checks += 1;
         if self.holds(b) {
             run.saturating_add(1)
         } else {

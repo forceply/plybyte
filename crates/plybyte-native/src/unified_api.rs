@@ -731,6 +731,9 @@ impl FragmentDiagnostics {
         self.prefix_rejections += x.prefix_rejections;
         self.work.positions_tested += x.work.positions_tested;
         self.work.moves_replayed += x.work.moves_replayed;
+        self.work.predicate_checks += x.work.predicate_checks;
+        self.work.moves_avoided += x.work.moves_avoided;
+        self.work.touch_words_examined += x.work.touch_words_examined;
     }
 }
 pub struct Pinned<'a> {
@@ -1302,7 +1305,7 @@ impl Pinned<'_> {
             }
             let t = profile.then(Instant::now);
             let mut hits = vec![];
-            fragment.visit_mainline_bytes(
+            fragment.visit_validated_mainline_bytes(
                 (id, &start, words),
                 occurrences,
                 c,

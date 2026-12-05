@@ -270,6 +270,22 @@ fn borrowed_moves_match_canonical_occurrences_and_lazy_early_masks() {
                 })
                 .unwrap();
                 assert_eq!(new, old, "{:?} {:?}", g.header.id, q);
+                let mut optimized = vec![];
+                let mut opt = Work::default();
+                f.visit_validated_mainline_bytes(
+                    (g.header.id, &g.start, &bytes),
+                    occ,
+                    &c,
+                    &mut opt,
+                    |h| {
+                        optimized.push(h);
+                        Ok(())
+                    },
+                )
+                .unwrap();
+                assert_eq!(optimized, old, "validated {:?} {:?}", g.header.id, q);
+                assert!(opt.predicate_checks <= opt.positions_tested);
+                assert!(opt.moves_replayed <= a.moves_replayed);
                 assert_eq!(a, b);
             }
         }
@@ -390,4 +406,92 @@ fn borrowed_material_and_pawn_patterns_preserve_exact_hits() {
             |_| Ok(())
         )
         .is_err());
+}
+
+#[test]
+fn validated_mainline_reuses_predicates_and_prunes_false_suffixes() {
+    let c = Cancel::default();
+    let mut gs = games();
+    let pgn=b"1. e4 e5 2. Bb5 Nf6 3. Ba4 Ng8 4. Nf3 Nf6 5. Ng1 Ng8 6. Nf3 Nf6 7. Ng1 Ng8 8. Nf3 Nf6 9. Ng1 Ng8 10. Nf3 Nf6 *";
+    pgn::read_pgn(&pgn[..], &c, |g| {
+        gs.push(g);
+        Ok(())
+    })
+    .unwrap();
+    let mut avoided = 0;
+    let mut checks_saved = 0;
+    for g in gs {
+        let bytes: Vec<u8> = g
+            .line
+            .moves
+            .iter()
+            .flat_map(|n| n.word.to_le_bytes())
+            .collect();
+        for (look, or, exclude) in [
+            ("Bb5", "", ""),
+            ("Kg1", "", ""),
+            ("Pd6", "", ""),
+            ("", "Xe4 xe5", "Kd1"),
+            ("", "", "Xd5 xd5"),
+            ("Ke1", "Qa8", "pe4"),
+        ] {
+            for (h, v) in [(false, false), (true, false), (false, true), (true, true)] {
+                for (first, last, length) in
+                    [(1, 40, 1), (1, 40, 3), (2, 10, 2), (10, 10, 3), (20, 20, 1)]
+                {
+                    for numbering in [MoveNumbering::Fen, MoveNumbering::Relative] {
+                        let q = CompiledFragment::new(FragmentQuery {
+                            look_for: parse_fragment(look).unwrap(),
+                            either: parse_fragment(or).unwrap(),
+                            exclude: parse_fragment(exclude).unwrap(),
+                            horizontal: h,
+                            vertical: v,
+                            first,
+                            last,
+                            length,
+                            numbering,
+                            ..Default::default()
+                        })
+                        .unwrap();
+                        for occ in [Occurrences::FirstPerGame, Occurrences::All] {
+                            let (mut a, mut b) = (vec![], vec![]);
+                            let (mut wa, mut wb) = (Work::default(), Work::default());
+                            q.visit_mainline_bytes(
+                                (g.header.id, &g.start, &bytes),
+                                occ,
+                                &c,
+                                &mut wa,
+                                |h| {
+                                    a.push(h);
+                                    Ok(())
+                                },
+                            )
+                            .unwrap();
+                            q.visit_validated_mainline_bytes(
+                                (g.header.id, &g.start, &bytes),
+                                occ,
+                                &c,
+                                &mut wb,
+                                |h| {
+                                    b.push(h);
+                                    Ok(())
+                                },
+                            )
+                            .unwrap();
+                            assert_eq!(
+                                a, b,
+                                "{:?} {look} {or} {exclude} {h} {v} {first} {last} {length}",
+                                g.header.id
+                            );
+                            assert!(wb.moves_replayed <= wa.moves_replayed);
+                            assert!(wb.predicate_checks <= wa.predicate_checks);
+                            avoided += wb.moves_avoided;
+                            checks_saved += wa.predicate_checks - wb.predicate_checks;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(avoided > 0 && checks_saved > 0);
 }
