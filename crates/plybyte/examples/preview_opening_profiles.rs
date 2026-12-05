@@ -96,24 +96,32 @@ fn opening_starts() -> std::result::Result<Vec<Start>, Box<dyn std::error::Error
     let mut starts = vec![Start::Standard];
     for mv in initial.legal_moves() {
         let mut b = initial;
-        b.play_fast(mv).map_err(|_| "legal first move")?;
+        b.play(mv).map_err(|_| "legal first move")?;
         starts.push(Start::Board96(
-            b.to_board96().map_err(|_| "Board96")?.to_vec(),
+            b.to_board96()
+                .map_err(|e| format!("opening fixture Board96: {e:?}"))?
+                .to_vec(),
         ));
     }
     for san in ["e4", "d4", "c4", "Nf3"] {
         let mut b = initial;
         let mv = san_to_move(&b, san).ok_or("registered opening move")?;
-        b.play_fast(mv).map_err(|_| "legal opening move")?;
+        b.play(mv).map_err(|_| "legal opening move")?;
         for mv in b.legal_moves() {
             let mut reply = b;
-            reply.play_fast(mv).map_err(|_| "legal reply")?;
+            reply.play(mv).map_err(|_| "legal reply")?;
             starts.push(Start::Board96(
-                reply.to_board96().map_err(|_| "Board96")?.to_vec(),
+                reply
+                    .to_board96()
+                    .map_err(|e| format!("opening fixture Board96: {e:?}"))?
+                    .to_vec(),
             ));
         }
     }
     assert_eq!(starts.len(), 101);
+    for start in &starts {
+        start.board()?;
+    }
     Ok(starts)
 }
 
