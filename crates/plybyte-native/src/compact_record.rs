@@ -55,6 +55,44 @@ pub fn header(h: &Header, mut intern: impl FnMut(&str) -> Result<u32>) -> Result
     }
     Ok(b)
 }
+/// Query-local header projection. This is not an owned Header or a
+/// substitute for full record validation. The encoded suffix remains
+/// untouched; write and seal verification still validate the full record.
+pub(crate) struct OpeningProjection<'a> {
+    pub id: GameId,
+    pub plies: u32,
+    pub names: [u32; 4],
+    pub date: PartialDate,
+    pub ratings: [Option<u16>; 2],
+    pub result: GameResult,
+    pub eco: Option<&'a str>,
+}
+pub(crate) fn opening_projection(b: &[u8]) -> Result<OpeningProjection<'_>> {
+    let (id, plies) = header_identity(b)?;
+    type Prefix<'a> = (
+        [Option<EntityId>; 4],
+        PartialDate,
+        Option<u16>,
+        Option<u16>,
+        GameResult,
+        Option<&'a str>,
+    );
+    let (_, date, white, black, result, eco): Prefix<'_> = opts()
+        .allow_trailing_bytes()
+        .deserialize(&b[28..])
+        .map_err(bad)?;
+    let names =
+        std::array::from_fn(|i| u32::from_le_bytes(b[12 + 4 * i..16 + 4 * i].try_into().unwrap()));
+    Ok(OpeningProjection {
+        id,
+        plies,
+        names,
+        date,
+        ratings: [white, black],
+        result,
+        eco,
+    })
+}
 pub fn decode_header(b: &[u8], mut name: impl FnMut(u32) -> Result<String>) -> Result<Header> {
     let (id, mainline_plies) = header_identity(b)?;
     let (ids, date, white_elo, black_elo, result, eco, round, tags): Tail =

@@ -42,6 +42,90 @@ fn projected_record_kind(bytes: &[u8]) -> Result<RecordKind> {
         .deserialize(&bytes[..4])
         .map_err(bad)
 }
+/// Compile text needles once, preserving the canonical Unicode lowercase
+/// and boolean semantics. Only referenced dictionary fields are fetched.
+enum OpeningFilter {
+    All,
+    Text(Field, TextMatch, String),
+    Year(u16, u16),
+    Elo(u16, u16),
+    Result(GameResult),
+    And(Vec<Self>),
+    Or(Vec<Self>),
+    Not(Box<Self>),
+}
+impl OpeningFilter {
+    fn compile(f: &Filter) -> Self {
+        match f {
+            Filter::All => Self::All,
+            Filter::Text { field, mode, value } => Self::Text(*field, *mode, value.to_lowercase()),
+            Filter::Year { min, max } => Self::Year(*min, *max),
+            Filter::EloBoth { min, max } => Self::Elo(*min, *max),
+            Filter::Result(r) => Self::Result(*r),
+            Filter::And(fs) => Self::And(fs.iter().map(Self::compile).collect()),
+            Filter::Or(fs) => Self::Or(fs.iter().map(Self::compile).collect()),
+            Filter::Not(f) => Self::Not(Box::new(Self::compile(f))),
+        }
+    }
+    fn matches<'a>(
+        &self,
+        p: &compact_record::OpeningProjection<'_>,
+        name: &mut impl FnMut(u32) -> Result<&'a str>,
+    ) -> Result<bool> {
+        Ok(match self {
+            Self::All => true,
+            Self::Text(field, mode, needle) => {
+                let test = |s: &str| {
+                    let s = s.to_lowercase();
+                    match mode {
+                        TextMatch::Exact => s == *needle,
+                        TextMatch::Prefix => s.starts_with(needle),
+                        TextMatch::Contains => s.contains(needle),
+                    }
+                };
+                let mut entity = |i: usize| -> Result<bool> {
+                    let n = p.names[i];
+                    if n == 0 {
+                        Ok(false)
+                    } else {
+                        Ok(test(name(n)?))
+                    }
+                };
+                match field {
+                    Field::White => entity(0)?,
+                    Field::Black => entity(1)?,
+                    Field::EitherPlayer => entity(0)? || entity(1)?,
+                    Field::Event => entity(2)?,
+                    Field::Site => entity(3)?,
+                    Field::Eco => p.eco.is_some_and(test),
+                }
+            }
+            Self::Year(lo, hi) => p.date.year.is_some_and(|y| y >= *lo && y <= *hi),
+            Self::Elo(lo, hi) => p
+                .ratings
+                .into_iter()
+                .all(|r| r.is_some_and(|v| v >= *lo && v <= *hi)),
+            Self::Result(r) => p.result == *r,
+            Self::And(fs) => {
+                for f in fs {
+                    if !f.matches(p, name)? {
+                        return Ok(false);
+                    }
+                }
+                true
+            }
+            Self::Or(fs) => {
+                for f in fs {
+                    if f.matches(p, name)? {
+                        return Ok(true);
+                    }
+                }
+                false
+            }
+            Self::Not(f) => !f.matches(p, name)?,
+        })
+    }
+}
 type Table = Kv<Bytes, Bytes>;
 const MAP_BYTES: usize = 64 * 1024 * 1024;
 const MAX_BATCH: usize = 2048;
@@ -490,7 +574,7 @@ impl Tables {
         xor_record(digest, 5, &key, name.as_bytes());
         Ok(id)
     }
-    fn name(self, t: &RoTxn, id: u32) -> Result<String> {
+    fn borrowed_name<'a>(self, t: &'a RoTxn, id: u32) -> Result<&'a str> {
         if id == 0 {
             return Err(bad("zero dictionary ID"));
         }
@@ -505,7 +589,10 @@ impl Tables {
         if v.len() > MAX_PAYLOAD {
             return Err(bad("entity name limit"));
         }
-        std::str::from_utf8(v).map(str::to_owned).map_err(bad)
+        std::str::from_utf8(v).map_err(bad)
+    }
+    fn name(self, t: &RoTxn, id: u32) -> Result<String> {
+        self.borrowed_name(t, id).map(str::to_owned)
     }
     fn decode_header(self, t: &RoTxn, bytes: &[u8]) -> Result<Header> {
         compact_record::decode_header(bytes, |id| self.name(t, id))
@@ -912,31 +999,40 @@ impl Pinned<'_> {
             return Err(Error::Invalid("exact opening query".into()));
         };
         let exact = MainlineExact::new(start)?;
+        let filter = OpeningFilter::compile(&q.filter);
         let mut stats = BTreeMap::new();
-        let mut visit = |header: Header| -> Result<()> {
+        let mut visit = |id: GameId, bytes: &[u8]| -> Result<()> {
             c.check()?;
-            if !plybyte_index_lab::header_matches(&header, &q.filter) {
+            let p = compact_record::opening_projection(bytes)?;
+            if p.id != id {
+                return Err(bad("header ID"));
+            }
+            if !filter.matches(&p, &mut |n| self.tables.borrowed_name(self.tx, n))? {
                 return Ok(());
             }
-            let (start, words) =
-                self.tables
-                    .borrowed_moves(self.tx, header.id, header.mainline_plies)?;
-            exact.accumulate_next(&start, words, *occurrences, &header, &mut stats, c)
+            let (start, words) = self.tables.borrowed_moves(self.tx, id, p.plies)?;
+            exact.visit_next(&start, words, *occurrences, c, |next| {
+                plybyte_index_lab::accumulate_numeric(&mut stats, next, p.result, p.ratings);
+                Ok(())
+            })
         };
         if let Some(ids) = allowed {
             for &id in ids {
                 c.check()?;
-                visit(self.header(id)?)?;
+                let bytes = self
+                    .tables
+                    .header
+                    .get(self.tx, &key(id))
+                    .map_err(io)?
+                    .ok_or(Error::NotFound)?;
+                visit(id, bytes)?;
             }
         } else {
             for row in self.tables.header.iter(self.tx).map_err(io)? {
                 c.check()?;
                 let (k, b) = row.map_err(io)?;
-                let h = self.tables.decode_header(self.tx, b)?;
-                if key(h.id).as_slice() != k {
-                    return Err(bad("header ID"));
-                }
-                visit(h)?;
+                let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
+                visit(id, b)?;
             }
         }
         c.check()?;
@@ -3045,6 +3141,93 @@ impl UnifiedLab {
 mod tests {
     use super::*;
     use std::path::PathBuf;
+    #[test]
+    fn opening_projection_preserves_every_filter_field_and_boolean_semantics() {
+        let mut h = plybyte_conformance::fixtures::semantic_games()
+            .unwrap()
+            .remove(0)
+            .header;
+        h.white.name = Some("Ångström".into());
+        h.black.name = Some("Иванов".into());
+        h.event.name = Some("Tournament".into());
+        h.site.name = None;
+        h.eco = Some("B20".into());
+        h.round = Some("17".into());
+        h.tags.insert("Long".into(), "unrelated".repeat(100));
+        h.date.year = Some(2025);
+        h.white_elo = Some(2400);
+        h.black_elo = None;
+        let mut names = vec![];
+        let bytes = compact_record::header(&h, |s| {
+            names.push(s.to_owned());
+            Ok(names.len() as u32)
+        })
+        .unwrap();
+        let p = compact_record::opening_projection(&bytes).unwrap();
+        assert_eq!(
+            (p.id, p.plies, p.date.clone(), p.ratings, p.result, p.eco),
+            (
+                h.id,
+                h.mainline_plies,
+                h.date.clone(),
+                [h.white_elo, h.black_elo],
+                h.result,
+                h.eco.as_deref()
+            )
+        );
+        let mut fs = vec![
+            Filter::All,
+            Filter::Year {
+                min: 2020,
+                max: 2026,
+            },
+            Filter::EloBoth { min: 1, max: 3000 },
+            Filter::Result(h.result),
+            Filter::Result(GameResult::Unknown),
+        ];
+        for field in [
+            Field::White,
+            Field::Black,
+            Field::EitherPlayer,
+            Field::Event,
+            Field::Site,
+            Field::Eco,
+        ] {
+            for mode in [TextMatch::Exact, TextMatch::Prefix, TextMatch::Contains] {
+                for value in ["ÅNGSTRÖM", "иван", "b20", "TOURNAMENT", "", "unknown"] {
+                    fs.push(Filter::Text {
+                        field,
+                        mode,
+                        value: value.into(),
+                    });
+                }
+            }
+        }
+        let mut combined = fs.clone();
+        for f in fs {
+            combined.push(Filter::Not(Box::new(f.clone())));
+            combined.push(Filter::And(vec![
+                f.clone(),
+                Filter::Year {
+                    min: 2020,
+                    max: 2030,
+                },
+            ]));
+            combined.push(Filter::Or(vec![f, Filter::EloBoth { min: 1, max: 3000 }]));
+        }
+        for f in combined {
+            let got = OpeningFilter::compile(&f)
+                .matches(&p, &mut |n| Ok(names[(n - 1) as usize].as_str()))
+                .unwrap();
+            assert_eq!(got, plybyte_index_lab::header_matches(&h, &f), "{f:?}");
+        }
+        assert!(OpeningFilter::All
+            .matches(&p, &mut |_| panic!(
+                "unfiltered projection must not load names"
+            ))
+            .unwrap());
+        assert!(compact_record::opening_projection(&bytes[..28]).is_err());
+    }
     #[test]
     fn record_kind_projection_matches_full_attributes() {
         let g = plybyte_conformance::fixtures::semantic_games()
