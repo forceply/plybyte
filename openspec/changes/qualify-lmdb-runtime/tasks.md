@@ -14,8 +14,11 @@
 - [x] Qualify truly empty environments, controlled process kill before/after commit, map resize/recovery, reader exhaustion/recovery, ENOSPC and interrupted-pipe compact-copy failure on Linux.
 - [x] Complete six-platform native CI with expanded lifecycle qualification and explicit 1 KiB Windows remap limitation (47541179381).
 - [x] Implement 6-producer/6-consumer physical interchange workflow and verify its mechanics locally (576 operations).
-- [ ] Collect completed six-platform physical interchange evidence.
-- [ ] Qualify physical disk exhaustion during transactions (not just injected ENOSPC during copy), crash/power-loss durability of buffered backup, ABI, and physical interchange across all six platforms with all four patches.
+- [x] Collect six-platform physical interchange evidence for four patches (3,456 successful operations, run 47556084217).
+- [x] Implement path-backup sync/error propagation candidate and qualify 32 Linux injected cases; preserve fd/pipe semantics.
+- [ ] Requalify five-patch series on all six platforms.
+- [ ] Qualify physical disk exhaustion during transactions (not just injected ENOSPC during copy), crash/power-loss durability of buffered backup, ABI, and physical interchange across all six platforms with the complete patch series.
+- [x] Implement bounded shared read-only driver, forgotten transaction quarantine, and compile-fail borrow/thread tests; local release tests pass.
 - [ ] Extend sanitizers to the full native matrix, run fuzzing and independent Rust safety audit; qualify bounded concurrent readers and writable driver semantics.
 - [ ] Investigate exact official-source packaging options, optional external linkage, symbol coexistence and upstream updates.
 - [x] Implement physical chess-table driver harness with SHA-256 verification, local synthetic self-test, and registered public corpus CI.

@@ -1,0 +1,15 @@
+--- a/libraries/liblmdb/mdb.c
++++ b/libraries/liblmdb/mdb.c
+@@ -11809,6 +11809,12 @@
+ 		return rc;
+ 	rc = mdb_env_copyfd2(env, newfd, flags);
+ 
++	/* A path-based backup owns a regular file, including buffered
++	 * remapped copies. Report deferred write errors before success.
++	 * The caller-owned copyfd API must continue supporting pipes. */
++	if (rc == MDB_SUCCESS && MDB_FDATASYNC(newfd))
++		rc = ErrCode();
++
+ 	if (newfd != INVALID_HANDLE_VALUE)
+ 		if (close(newfd) < 0 && rc == MDB_SUCCESS)
+ 			rc = ErrCode();

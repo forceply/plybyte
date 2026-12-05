@@ -154,8 +154,39 @@ licenses accompany every producer. The local harness self-test completed
 validates the harness, not six-platform interoperability. Initial run 47542000477 had six successful producers and two successful
 ARM64 consumers (1,152 operations). Four other consumers stopped before
 testing due to a CI artifact glob that included earlier consumer reports.
-The artifact producer prefix is now distinct from consumer report names;
-the full matrix must be rerun before claiming six-platform exchange.
+The corrected artifact prefix rerun [47556084217](https://github.com/itshak/plybyte/actions/runs/47556084217)
+passed all six producers and all six consumers. The 3,456 exact operation
+records are retained compressed, with SHA-256 and counts, under
+evidence/interchange-47556084217. This qualifies the four-patch series,
+not subsequent changes.
+
+## Backup synchronization and Rust safety continuation
+
+Patch 0005 adds the existing platform-specific data synchronization
+primitive to path-owned backup output, after successful copying and
+before close. This addresses the deferred-I/O risk of patch 0003's
+buffered copy. Linux link-wrapped fsync/fdatasync tests verify successful
+sync and propagation of injected EIO with checksums on/off and compact/
+ordinary modes, without imposing a sync on the caller-owned descriptor
+API (which supports pipes). All 32 tests pass, as does the local 837
+operation matrix with all five patches. This is NOT power-loss survival,
+atomic publication, parent-directory durability, or actual transaction
+filesystem exhaustion evidence.
+
+The driver adds a separate shared read-only environment with a DBI
+committed before sharing, NOTLS native transactions, 1–16 application
+reader admission limit, reader slot reuse, and thread-bound snapshots.
+The exclusive environment rejects subsequent transactions after a
+deliberately forgotten transaction; both wrappers leak the native owner
+rather than closing it under a forgotten transaction. The unsafe
+constructor still requires unique environment ownership (including
+aliases), compatible external processes, no external resize or file
+replacement, checksum-free normal mapping and official format. Tests
+cover four simultaneous readers, admission failure, slot reuse, panic
+unwinding, child-process forgotten-write recovery, and four compile-fail
+lifetime/thread constraints. Local release tests passed; independent
+safety review and public CI are still required. This is a research wrapper,
+not a recommended production dependency.
 
 ## Handoff to P0
 

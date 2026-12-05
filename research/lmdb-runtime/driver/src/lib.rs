@@ -1,13 +1,18 @@
 //! Bounded research driver, intentionally not part of the production workspace.
-//! Scope: one environment, one owner thread, checksum-free normal mappings.
+//! Scope: checksum-free normal mappings. Exclusive writer environment and
+//! separately bounded shared read-only environment. Transactions never migrate.
+
 use raw as ffi;
 use std::{
+    cell::Cell,
     ffi::{CStr, CString},
     marker::PhantomData,
+    mem::ManuallyDrop,
     path::Path,
     ptr::{self, NonNull},
     rc::Rc,
     slice,
+    sync::atomic::{AtomicUsize, Ordering},
 };
 pub type Result<T> = std::result::Result<T, i32>;
 const MAP: usize = 1024 * 1024 * 1024;
@@ -41,41 +46,59 @@ unsafe fn bytes<'a>(v: ffi::MDB_val) -> &'a [u8] {
 pub struct Env {
     p: NonNull<ffi::MDB_env>,
     _thread: PhantomData<Rc<()>>,
+    active: Cell<bool>,
 }
 impl Env {
     /// # Safety
     /// Caller owns this disposable file; no duplicate environment in this
-    /// process, no incompatible concurrent external modifications, no checksums.
+    /// process (including aliases/hardlinks), no truncation or replacement,
+    /// external resize, or incompatible concurrent external modifications.
+    /// Only checksum-free normal-mapped official 1.0.3 files.
     pub unsafe fn open(path: &Path) -> Result<Self> {
-        unsafe { Self::open_inner(path, false, MAP) }
+        unsafe { Self::open_inner(path, false, MAP, false) }
     }
     /// # Safety
     /// Same exclusivity and checksum-free requirements as open. The native
     /// file must be a qualified normal-mapped official 1.0.3 environment.
     pub unsafe fn open_readonly(path: &Path, map_bytes: usize) -> Result<Self> {
-        unsafe { Self::open_inner(path, true, map_bytes) }
+        unsafe { Self::open_inner(path, true, map_bytes, false) }
     }
-    unsafe fn open_inner(path: &Path, readonly: bool, map_bytes: usize) -> Result<Self> {
+    unsafe fn open_inner(
+        path: &Path,
+        readonly: bool,
+        map_bytes: usize,
+        notls: bool,
+    ) -> Result<Self> {
         let name = CString::new(path.to_str().ok_or(22)?).map_err(|_| 22)?;
         let mut p = ptr::null_mut();
         check(unsafe { ffi::mdb_env_create(&mut p) })?;
         let e = Self {
             p: NonNull::new(p).ok_or(22)?,
             _thread: PhantomData,
+            active: Cell::new(false),
         };
         check(unsafe { ffi::mdb_env_set_mapsize(p, map_bytes) })?;
         check(unsafe { ffi::mdb_env_set_maxdbs(p, 16) })?;
+        check(unsafe { ffi::mdb_env_set_maxreaders(p, 32) })?;
         check(unsafe {
             ffi::mdb_env_open(
                 p,
                 name.as_ptr(),
-                ffi::MDB_NOSUBDIR | if readonly { ffi::MDB_RDONLY } else { 0 },
+                ffi::MDB_NOSUBDIR
+                    | if readonly { ffi::MDB_RDONLY } else { 0 }
+                    | if notls { ffi::MDB_NOTLS } else { 0 },
                 0o600,
             )
         })?;
         Ok(e)
     }
     fn txn(&mut self, read: bool) -> Result<Txn<'_>> {
+        // A safe caller can mem::forget a transaction. Do not reopen or
+        // close its environment until the native transaction has been ended.
+        if self.active.replace(true) {
+            return Err(ffi::MDB_BAD_TXN);
+        }
+        let permit = ExclusivePermit(&self.active);
         let mut p = ptr::null_mut();
         check(unsafe {
             ffi::mdb_txn_begin(
@@ -88,6 +111,7 @@ impl Env {
         Ok(Txn {
             p: Some(NonNull::new(p).ok_or(22)?),
             _env: PhantomData,
+            _exclusive: Some(permit),
         })
     }
     pub fn read(&mut self) -> Result<Read<'_>> {
@@ -96,7 +120,11 @@ impl Env {
     pub fn read_named(&mut self, name: &CStr) -> Result<Read<'_>> {
         let t = self.txn(true)?;
         let d = t.db(name, false)?;
-        Ok(Read { t, d })
+        Ok(Read {
+            t,
+            d,
+            _permit: None,
+        })
     }
     pub fn write(&mut self) -> Result<Write<'_>> {
         let t = self.txn(false)?;
@@ -106,12 +134,24 @@ impl Env {
 }
 impl Drop for Env {
     fn drop(&mut self) {
-        unsafe { ffi::mdb_env_close(self.p.as_ptr()) }
+        if !self.active.get() {
+            unsafe { ffi::mdb_env_close(self.p.as_ptr()) }
+        }
+        // Forgotten transaction: intentionally leak native environment.
+        // Reopening its path in this process remains prohibited by the
+        // unsafe constructor's unique-environment obligation.
+    }
+}
+struct ExclusivePermit<'e>(&'e Cell<bool>);
+impl Drop for ExclusivePermit<'_> {
+    fn drop(&mut self) {
+        self.0.set(false);
     }
 }
 struct Txn<'e> {
     p: Option<NonNull<ffi::MDB_txn>>,
     _env: PhantomData<&'e mut Env>,
+    _exclusive: Option<ExclusivePermit<'e>>,
 }
 impl Txn<'_> {
     fn p(&self) -> *mut ffi::MDB_txn {
@@ -140,9 +180,29 @@ impl Drop for Txn<'_> {
         }
     }
 }
+/// A transaction-bound read snapshot. The borrowed value cannot outlive it.
+///
+/// ```compile_fail
+/// use plybyte_lmdb_driver_experiment::Env;
+/// fn escape(env: &mut Env) -> &[u8] {
+///     let r = env.read().unwrap();
+///     r.get(1).unwrap().unwrap()
+/// }
+/// ```
+///
+/// ```compile_fail
+/// use plybyte_lmdb_driver_experiment::Env;
+/// fn simultaneous(env: &mut Env) {
+///     let r = env.read().unwrap();
+///     let _writer = env.write().unwrap();
+///     let _ = r.get(1);
+/// }
+/// ```
 pub struct Read<'e> {
     t: Txn<'e>,
     d: ffi::MDB_dbi,
+    // Dropped after the native transaction, so admission is not released early.
+    _permit: Option<Permit<'e>>,
 }
 impl Read<'_> {
     pub fn get(&self, key: u64) -> Result<Option<&[u8]>> {
@@ -167,6 +227,18 @@ impl Read<'_> {
         })
     }
 }
+/// Cursor slices cannot be retained across a mutable cursor advance.
+///
+/// ```compile_fail
+/// use plybyte_lmdb_driver_experiment::Env;
+/// fn invalid(env: &mut Env) {
+///     let r = env.read().unwrap();
+///     let mut c = r.cursor().unwrap();
+///     let (_, v) = c.next().unwrap().unwrap();
+///     let _ = c.next();
+///     println!("{:?}", v);
+/// }
+/// ```
 pub struct Cursor<'r> {
     p: NonNull<ffi::MDB_cursor>,
     started: bool,
@@ -246,5 +318,98 @@ impl Write<'_> {
     }
     pub fn commit(self) -> Result<()> {
         self.t.commit()
+    }
+}
+
+/// Read-only sharing is deliberately separate from the exclusive writable
+/// wrapper. One DBI is initialized before the environment is shared, avoiding
+/// concurrent mdb_dbi_open calls. Read transactions remain !Send and !Sync.
+///
+/// ```compile_fail
+/// use plybyte_lmdb_driver_experiment::SharedReadEnv;
+/// fn send_snapshot(env: &SharedReadEnv) {
+///     let r = env.read().unwrap();
+///     std::thread::scope(|s| { s.spawn(move || { let _ = r.get(1); }); });
+/// }
+/// ```
+pub struct SharedReadEnv {
+    p: NonNull<ffi::MDB_env>,
+    d: ffi::MDB_dbi,
+    limit: usize,
+    active: AtomicUsize,
+}
+// SAFETY: LMDB permits environment sharing across threads. The only exposed
+// operations start independent read-only NOTLS transactions. DBI is fixed
+// before sharing; there is no resize, write, DBI close or mutation of config.
+// Every transaction borrows this owner, so close cannot race with a read.
+// External file/lock invariants remain the unsafe constructor's obligation.
+unsafe impl Send for SharedReadEnv {}
+unsafe impl Sync for SharedReadEnv {}
+struct Permit<'e>(&'e AtomicUsize);
+impl Drop for Permit<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+impl SharedReadEnv {
+    /// # Safety
+    /// Same file/mapping and process-wide unique environment invariants as
+    /// Env::open_readonly. No truncation, replacement, incompatible process,
+    /// or external resize while the environment exists. Only a normal-mapped
+    /// checksum-free official 1.0.3 file with a conventional byte-key table.
+    pub unsafe fn open(path: &Path, name: &CStr, map_bytes: usize, limit: usize) -> Result<Self> {
+        if !(1..=16).contains(&limit) {
+            return Err(22);
+        }
+        let mut env = unsafe { Env::open_inner(path, true, map_bytes, true) }?;
+        let txn = env.txn(true)?;
+        let d = txn.db(name, false)?;
+        // A read transaction that opens a DBI must commit to publish the handle.
+        txn.commit()?;
+        let env = ManuallyDrop::new(env);
+        Ok(Self {
+            p: env.p,
+            d,
+            limit,
+            active: AtomicUsize::new(0),
+        })
+    }
+    pub fn read(&self) -> Result<Read<'_>> {
+        self.active
+            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+                if n < self.limit {
+                    Some(n + 1)
+                } else {
+                    None
+                }
+            })
+            .map_err(|_| ffi::MDB_READERS_FULL)?;
+        let permit = Permit(&self.active);
+        let mut p = ptr::null_mut();
+        check(unsafe {
+            ffi::mdb_txn_begin(self.p.as_ptr(), ptr::null_mut(), ffi::MDB_RDONLY, &mut p)
+        })?;
+        let t = Txn {
+            p: Some(NonNull::new(p).ok_or(22)?),
+            _env: PhantomData,
+            _exclusive: None,
+        };
+        Ok(Read {
+            t,
+            d: self.d,
+            _permit: Some(permit),
+        })
+    }
+    pub fn active_readers(&self) -> usize {
+        self.active.load(Ordering::Acquire)
+    }
+}
+impl Drop for SharedReadEnv {
+    fn drop(&mut self) {
+        if self.active_readers() == 0 {
+            unsafe { ffi::mdb_env_close(self.p.as_ptr()) }
+        }
+        // A forgotten read snapshot can retain its native reader slot;
+        // leaking the environment is safer than closing a live transaction.
     }
 }

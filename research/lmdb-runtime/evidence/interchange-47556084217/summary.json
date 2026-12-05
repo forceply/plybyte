@@ -1,0 +1,97 @@
+{
+  "run": 47556084217,
+  "total": 3456,
+  "failures": 0,
+  "reports": [
+    {
+      "consumer": "linux-arm64",
+      "platform": "Linux-7.0.0-1020-azure-aarch64-with-glibc2.39",
+      "machine": "aarch64",
+      "checks": 576,
+      "upstream": "d4dc8e21ddbcb0c3d6a53b3c19c87559fad2b402",
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7"
+      },
+      "raw_sha256": "0a5d366c437590fd4b28f6b3d91237bfa97c2236cc3de54fdabfa98748e34df3",
+      "artifact": "linux-arm64.json.gz"
+    },
+    {
+      "consumer": "linux-x64",
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "machine": "x86_64",
+      "checks": 576,
+      "upstream": "d4dc8e21ddbcb0c3d6a53b3c19c87559fad2b402",
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7"
+      },
+      "raw_sha256": "f16732a248bd2c9ae0c5685de435e430389dcb6de8834cf654e717e3d811075a",
+      "artifact": "linux-x64.json.gz"
+    },
+    {
+      "consumer": "mac-arm64",
+      "platform": "macOS-15.8.2-arm64-arm-64bit-Mach-O",
+      "machine": "arm64",
+      "checks": 576,
+      "upstream": "d4dc8e21ddbcb0c3d6a53b3c19c87559fad2b402",
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7"
+      },
+      "raw_sha256": "755a48de666b652a41c9f12ee5009102f029fd66720e4a7963f18ea450366064",
+      "artifact": "mac-arm64.json.gz"
+    },
+    {
+      "consumer": "mac-x64",
+      "platform": "macOS-15.7.9-x86_64-i386-64bit-Mach-O",
+      "machine": "x86_64",
+      "checks": 576,
+      "upstream": "d4dc8e21ddbcb0c3d6a53b3c19c87559fad2b402",
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7"
+      },
+      "raw_sha256": "a76e516f7a96a413ae91a2a8a391a001c4318dff28032a3ba8bdc734a8267857",
+      "artifact": "mac-x64.json.gz"
+    },
+    {
+      "consumer": "win-arm64",
+      "platform": "Windows-11-10.0.26200-SP0",
+      "machine": "ARM64",
+      "checks": 576,
+      "upstream": "d4dc8e21ddbcb0c3d6a53b3c19c87559fad2b402",
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7"
+      },
+      "raw_sha256": "b32f807264c9bfa502560a44620bd21e70e80aeb08482f0e78db75e2db590eda",
+      "artifact": "win-arm64.json.gz"
+    },
+    {
+      "consumer": "win-x64",
+      "platform": "Windows-2025Server-10.0.26100-SP0",
+      "machine": "AMD64",
+      "checks": 576,
+      "upstream": "d4dc8e21ddbcb0c3d6a53b3c19c87559fad2b402",
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7"
+      },
+      "raw_sha256": "7fba9711072236761d18569e789b8f5b0151a671c91af010cbb2a02ac6777389",
+      "artifact": "win-x64.json.gz"
+    }
+  ]
+}

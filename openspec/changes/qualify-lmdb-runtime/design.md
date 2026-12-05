@@ -15,7 +15,9 @@ only the requested logical bytes, unmaps the actual base, and propagates map
 failure. Windows and macOS require separate qualification; buffered/direct
 copy constraints may produce additional failures. Buffered remapped
 copy output avoids direct-I/O alignment constraints on malloc-backed overflow
-buffers; power-loss durability requires separate sync/publication testing.
+buffers; path-based copy now has a separate sync/error propagation candidate
+(0005). File descriptor copies remain caller-owned and pipe-compatible.
+Actual power-loss and atomic publication still require separate tests.
 The fourth patch makes overflow ownership explicit so the writer frees
 allocated buffers, but never borrowed mmap tails. Windows remap chunks
 are incompatible with 1 KiB pages; preserve that unsupported configuration
@@ -28,11 +30,15 @@ without separate compatibility review.
 
 The Rust prototype is isolated with its own Cargo lock, using the same
 official sys package as the vendor Heed3 wrapper. It accepts only private
-checksum-free fixtures and intentionally serializes transactions on one owner
-thread. Read values borrow the transaction, cursor results borrow the cursor,
-and uncommitted transactions abort on drop. No claimed Send/Sync, concurrent
-Rust access, encrypted/remapped borrowed access, or general production safety
-until further audit. Compare typed Heed3, byte-oriented Heed3 and direct
+checksum-free fixtures and intentionally serializes writable transactions
+on one owner thread. The separate bounded shared read-only owner opens
+and commits a DBI before sharing and creates independent thread-bound
+NOTLS transactions. Both wrappers quarantine forgotten native transactions
+rather than closing a live environment. Read values borrow the transaction, cursor results borrow the cursor,
+and uncommitted transactions abort on drop. Only the bounded shared read-only owner has a narrowly scoped unsafe
+Send/Sync implementation; transactions are !Send and !Sync. Independent
+audit, encrypted/remapped access, and general production safety remain
+unqualified. Compare typed Heed3, byte-oriented Heed3 and direct
 access in rotating paired order with identical keys and validated records.
 
 Use synthetic public fixtures in CI, then existing registered chess corpora

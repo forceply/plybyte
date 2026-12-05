@@ -37,6 +37,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: cargo +1.97.1 test --release --locked --manifest-path research/lmdb-runtime/driver/Cargo.toml
       - run: cargo +1.97.1 build --release --locked --manifest-path research/lmdb-runtime/driver/Cargo.toml
       - run: |
           set -eu
@@ -62,9 +63,12 @@ jobs:
         with:
           persist-credentials: false
       - run: python research/lmdb-runtime/sanitize.py --output p6-sanitizer.json
+      - run: python research/lmdb-runtime/backup_sync.py --output p6-backup-sync.json
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: p6-sanitizer
-          path: p6-sanitizer.json
+          path: |
+            p6-sanitizer.json
+            p6-backup-sync.json
           retention-days: 14
