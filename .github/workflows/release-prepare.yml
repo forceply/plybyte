@@ -62,6 +62,7 @@ jobs:
       - name: Real language distributions and installation
         run: python scripts/build-release-language.py evidence/language ${{ matrix.id }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
         with:
           name: release-platform-${{ matrix.id }}
           path: evidence/

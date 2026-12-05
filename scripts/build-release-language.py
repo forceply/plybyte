@@ -38,6 +38,10 @@ with tempfile.TemporaryDirectory(prefix="release-language-") as tmp:
     p.write_text(s,encoding="utf-8")
     pkg=src/"python/plybyte";pkg.mkdir(parents=True)
     (pkg/"__init__.py").write_text('"""Experimental PlyByte native API."""\nfrom .plybyte_chess_probe import native_version, preview_execute\n__all__ = ["native_version", "preview_execute"]\n',encoding="utf-8")
+    # Maturin mixed-layout builds do not necessarily include arbitrary
+    # project-root files. Put the exact notices inside the installed package.
+    for n in ("LICENSE","LICENSE-LMDB","NOTICE-LMDB","LICENSE-HEED","LICENSE-SYS","THIRD-PARTY-LICENSES.txt"):
+        shutil.copyfile(src/n,pkg/n)
     wheels=OUT/"wheels";wheels.mkdir()
     run(sys.executable,"-m","maturin","build","--locked","--release","--manifest-path",manifest,"--out",wheels)
     wheel,=wheels.glob("*.whl")
@@ -76,6 +80,6 @@ if(op({op:"verify"}).count!==1)throw Error("verification");
     # old module coexistence is covered by the existing matrix.
     # The new package smoke verifies the native runtime and installed import.
     with zipfile.ZipFile(wheel) as z:
-        names=set(pathlib.PurePosixPath(n).name for n in z.namelist())
-        assert {"LICENSE","LICENSE-LMDB","LICENSE-HEED","LICENSE-SYS","NOTICE-LMDB","THIRD-PARTY-LICENSES.txt"}<=names,names
+        for n in ("LICENSE","LICENSE-LMDB","LICENSE-HEED","LICENSE-SYS","NOTICE-LMDB","THIRD-PARTY-LICENSES.txt"):
+            assert z.read("plybyte/"+n)==(src/n).read_bytes(),n
     (OUT/"report.json").write_text(json.dumps({"version":VERSION,"platform":PLATFORM,"wheel":wheel.name,"wheel_sha256":hashlib.sha256(wheel.read_bytes()).hexdigest(),"node_sha256":hashlib.sha256((node/"index.node").read_bytes()).hexdigest(),"installed_python_and_node_verified":True},indent=2)+"\n")
