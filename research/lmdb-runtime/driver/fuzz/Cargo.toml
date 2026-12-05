@@ -1,0 +1,21 @@
+[package]
+name = "plybyte-lmdb-driver-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "=0.4.10"
+plybyte-lmdb-driver-experiment = { path = ".." }
+
+[workspace]
+
+[[bin]]
+name = "transaction_model"
+path = "fuzz_targets/transaction_model.rs"
+test = false
+doc = false
+bench = false

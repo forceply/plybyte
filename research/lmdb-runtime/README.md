@@ -335,3 +335,16 @@ Driver resize-failure quarantine passed the Linux real mmap ENOMEM child
 test; Windows failure behavior is conservatively quarantined and not
 runtime-qualified. Full eight-patch CI is required before calling that
 series cross-platform qualified.
+
+
+### Eight-patch acceptance and extended safety gates
+
+Native CI 47574092315 (4,856 checks), physical exchange 47574092286
+(3,456), repeated real chess 47574092284 and correctness 47574092280
+passed; all qualification reports are retained. New research-only
+coverage-guided transaction fuzzer passed 5,000 local inputs. A
+30-case Linux publication process-crash test and four native-module
+verified external linkage arms passed locally. Extended CI registers
+C/Rust ASan fuzzing and six-platform external static/shared linkage.
+See ADOPTION.md for exact boundaries; hardware power loss and independent
+external review remain unqualified. No production dependency changes.

@@ -1,0 +1,58 @@
+[
+  {
+    "arm": "before-ownership",
+    "op": "create",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "before-ownership",
+    "op": "copy",
+    "rc": 1,
+    "expected_leak": true,
+    "passed": true,
+    "stderr": "\n=================================================================\n==2194==ERROR: LeakSanitizer: detected memory leaks\n\nDirect leak of 1449984 byte(s) in 81 object(s) allocated from:\n    #0 0x7f57a50fd9c7 in malloc ../../../../src/libsanitizer/asan/asan_malloc_linux.cpp:69\n    #1 0x421b7f in mdb_env_cwalk <scratch>/before-ownership/libraries/liblmdb/mdb.c:11437\n    #2 0x422420 in mdb_env_cwalk <scratch>/before-ownership/libraries/liblmdb/mdb.c:11482\n    #3 0x43e9c3 in mdb_env_copyfd1 <scratch>/before-ownership/libraries/liblmdb/mdb.c:11638\n    #4 0x4400df in mdb_env_copyfd2 <scratch>/before-ownership/libraries/liblmdb/mdb.c:11809\n    #5 0x4408ba in mdb_env_copy2 <scratch>/before-ownership/libraries/liblmdb/mdb.c:11843\n    #6 0x407f59 in main /home/runner/work/plybyte/plybyte/research/lmdb-runtime/checksum_matrix.c:141\n    #7 0x7f57a4c2a1c9  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)\n    #8 0x7f57a4c2a28a in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)\n    #9 0x403e14 in _start (<scratch>/before-ownership/probe+0x403e14) (BuildId: 3bd3a5e76e1bbc3090074d3efa4d82bc5946dd59)\n\nSUMMARY: AddressSanitizer: 1449984 byte(s) leaked in 81 allocation(s).\n"
+  },
+  {
+    "arm": "before-ownership",
+    "op": "verify",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "op": "create",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "op": "copy",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "op": "verify",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "op": "copy-fault",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  }
+]

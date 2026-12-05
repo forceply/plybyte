@@ -1,0 +1,83 @@
+{
+  "runtime": "Semantic contract v1; native LMDB 1.0.3; experimental format",
+  "tier": "standard",
+  "games": 1000000,
+  "source_archive_sha256": "ed120c9ce9504ef254e9e445513ac399de9d6e8aed92c5c6bcadf957d5be60fd",
+  "database_sha256": "0b65aab078944790eb339402946996f2067b73e09369a52fb7c0ab7ee6b38893",
+  "database_bytes": 581005312,
+  "import_ns": 161408933478,
+  "public_api_baseline": {
+    "fragment_ns": 5475988148,
+    "get_ns": 1607423
+  },
+  "tables": {
+    "headers": {
+      "verification": {
+        "kind": "verification",
+        "table": "headers",
+        "games": 1000000,
+        "rows": 1000000,
+        "bytes": 56026865,
+        "sha256": "3817a83c50731454c81ea4d1824a2b27fc22ef520570d650ac2ce6695d4db777"
+      },
+      "arms": {
+        "heed-bytes": {
+          "scan_ns_per_row_median": 26.480783,
+          "lookup_ns_per_attempt_median": 445.43537,
+          "hits": 100000
+        },
+        "specialized": {
+          "scan_ns_per_row_median": 22.709776,
+          "lookup_ns_per_attempt_median": 449.10571,
+          "hits": 100000
+        }
+      }
+    },
+    "moves": {
+      "verification": {
+        "kind": "verification",
+        "table": "moves",
+        "games": 1000000,
+        "rows": 1000000,
+        "bytes": 133273844,
+        "sha256": "196b70190f2d99d2df85ffa7d6b19baa5d3bd9c05c0092251928741b02497d5b"
+      },
+      "arms": {
+        "heed-bytes": {
+          "scan_ns_per_row_median": 32.721488,
+          "lookup_ns_per_attempt_median": 464.89096,
+          "hits": 100000
+        },
+        "specialized": {
+          "scan_ns_per_row_median": 29.0839,
+          "lookup_ns_per_attempt_median": 469.76929,
+          "hits": 100000
+        }
+      }
+    },
+    "fragment-summary": {
+      "verification": {
+        "kind": "verification",
+        "table": "fragment-summary",
+        "games": 1000000,
+        "rows": 1000000,
+        "bytes": 159388114,
+        "sha256": "056aa9387acc036ad03ff55d8e37a22d768008b42e066eda5508c0031e34c6f3"
+      },
+      "arms": {
+        "heed-bytes": {
+          "scan_ns_per_row_median": 36.120666,
+          "lookup_ns_per_attempt_median": 493.97514,
+          "hits": 100000
+        },
+        "specialized": {
+          "scan_ns_per_row_median": 33.270023,
+          "lookup_ns_per_attempt_median": 478.16059,
+          "hits": 100000
+        }
+      }
+    }
+  },
+  "read_only_source_unchanged": true,
+  "public_api_results_unchanged": true
+}

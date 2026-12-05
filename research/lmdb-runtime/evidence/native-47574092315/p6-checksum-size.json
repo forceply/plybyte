@@ -1,0 +1,302 @@
+[
+  {
+    "size": 4,
+    "producer": "official",
+    "arm": "official",
+    "op": "create",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 4,
+    "producer": "official",
+    "arm": "patched",
+    "op": "read",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 4,
+    "producer": "official",
+    "arm": "official",
+    "op": "read",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 4,
+    "producer": "patched",
+    "arm": "patched",
+    "op": "create",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 4,
+    "producer": "patched",
+    "arm": "patched",
+    "op": "read",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 4,
+    "producer": "patched",
+    "arm": "official",
+    "op": "read",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 256,
+    "producer": "official",
+    "arm": "official",
+    "op": "create",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 256,
+    "producer": "official",
+    "arm": "patched",
+    "op": "read",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 256,
+    "producer": "official",
+    "arm": "official",
+    "op": "read",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 256,
+    "producer": "patched",
+    "arm": "patched",
+    "op": "create",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 256,
+    "producer": "patched",
+    "arm": "patched",
+    "op": "read",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 256,
+    "producer": "patched",
+    "arm": "official",
+    "op": "read",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 257,
+    "producer": "official",
+    "arm": "official",
+    "op": "create",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 257,
+    "producer": "official",
+    "arm": "patched",
+    "op": "read",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 257,
+    "producer": "official",
+    "arm": "official",
+    "op": "read",
+    "expected_overflow": true,
+    "rc": 1,
+    "passed": true,
+    "stderr": "=================================================================\n==2348==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x7f76ae000160 at pc 0x7f76b02fa97d bp 0x7fff16512450 sp 0x7fff16511bf8\nWRITE of size 257 at 0x7f76ae000160 thread T0\n    #0 0x7f76b02fa97c in memset ../../../../src/libsanitizer/sanitizer_common/sanitizer_common_interceptors_memintrinsics.inc:87\n    #1 0x402eb4 in memset /usr/include/x86_64-linux-gnu/bits/string_fortified.h:59\n    #2 0x402eb4 in sum /home/runner/work/plybyte/plybyte/research/lmdb-runtime/checksum_size.c:10\n    #3 0x4070e1 in mdb_page_chk_checksum <scratch>/official/libraries/liblmdb/mdb.c:7380\n    #4 0x4078ea in mdb_rpage_encsum <scratch>/official/libraries/liblmdb/mdb.c:6897\n    #5 0x409677 in mdb_rpage_get <scratch>/official/libraries/liblmdb/mdb.c:7230\n    #6 0x40a25e in mdb_page_get <scratch>/official/libraries/liblmdb/mdb.c:7446\n    #7 0x41edb7 in mdb_page_search <scratch>/official/libraries/liblmdb/mdb.c:7639\n    #8 0x4223d7 in mdb_cursor_set <scratch>/official/libraries/liblmdb/mdb.c:8167\n    #9 0x422ea3 in mdb_get <scratch>/official/libraries/liblmdb/mdb.c:7809\n    #10 0x40335c in main /home/runner/work/plybyte/plybyte/research/lmdb-runtime/checksum_size.c:20\n    #11 0x7f76afe2a1c9  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)\n    #12 0x7f76afe2a28a in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)\n    #13 0x402d34 in _start (<scratch>/official/probe+0x402d34) (BuildId: d61c0ee3ed3c6fcaf58d33368e3dd2456900b70d)\n\nAddress 0x7f76ae000160 is located in stack of thread T0 at offset 352 in frame\n    #0 0x406ece in mdb_page_chk_checksum <scratch>/official/libraries/liblmdb/mdb.c:7367\n\n  This frame has 3 object(s):\n    [32, 48) 'src' (line 7368)\n    [64, 80) 'dst' (line 7368)\n    [96, 352) 'sumbuf' (line 7369) <== Memory access at offset 352 overflows this variable\nHINT: this may be a false positive if your program uses some custom stack unwind mechanism, swapcontext or vfork\n      (longjmp and C++ exceptions *are* supported)\nSUMMARY: AddressSanitizer: stack-buffer-overflow ../../../../src/libsanitizer/sanitizer_common/sanitizer_common_interceptors_memintrinsics.inc:87 in memset\nShadow bytes around the buggy address:\n  0x7f76adfffe80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f76adffff00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f76adffff80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f76ae000000: f1 f1 f1 f1 00 00 f2 f2 00 00 f2 f2 00 00 00 00\n  0x7f76ae000080: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n=>0x7f76ae000100: 00 00 00 00 00 00 00 00 00 00 00 00[f3]f3 f3 f3\n  0x7f76ae000180: f3 f3 f3 f3 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f76ae000200: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f76ae000280: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f76ae000300: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f76ae000380: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\nShadow byte legend (one shadow byte represents 8 application bytes):\n  Addressable:           00\n  Partially addressable: 01 02 03 04 05 06 07 \n  Heap left redzone:       fa\n  Freed heap region:       fd\n  Stack left redzone:      f1\n  Stack mid redzone:       f2\n  Stack right redzone:     f3\n  Stack after return:      f5\n  Stack use after scope:   f8\n  Global redzone:          f9\n  Global init order:       f6\n  Poisoned by user:        f7\n  Container overflow:      fc\n  Array cookie:            ac\n  Intra object redzone:    bb\n  ASan internal:           fe\n  Left alloca redzone:     ca\n  Right alloca redzone:    cb\n==2348==ABORTING\n"
+  },
+  {
+    "size": 257,
+    "producer": "patched",
+    "arm": "patched",
+    "op": "create",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 257,
+    "producer": "patched",
+    "arm": "patched",
+    "op": "read",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 257,
+    "producer": "patched",
+    "arm": "official",
+    "op": "read",
+    "expected_overflow": true,
+    "rc": 1,
+    "passed": true,
+    "stderr": "=================================================================\n==2353==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x7f8773c00160 at pc 0x7f8775efa97d bp 0x7fff4c2469a0 sp 0x7fff4c246148\nWRITE of size 257 at 0x7f8773c00160 thread T0\n    #0 0x7f8775efa97c in memset ../../../../src/libsanitizer/sanitizer_common/sanitizer_common_interceptors_memintrinsics.inc:87\n    #1 0x402eb4 in memset /usr/include/x86_64-linux-gnu/bits/string_fortified.h:59\n    #2 0x402eb4 in sum /home/runner/work/plybyte/plybyte/research/lmdb-runtime/checksum_size.c:10\n    #3 0x4070e1 in mdb_page_chk_checksum <scratch>/official/libraries/liblmdb/mdb.c:7380\n    #4 0x4078ea in mdb_rpage_encsum <scratch>/official/libraries/liblmdb/mdb.c:6897\n    #5 0x409677 in mdb_rpage_get <scratch>/official/libraries/liblmdb/mdb.c:7230\n    #6 0x40a25e in mdb_page_get <scratch>/official/libraries/liblmdb/mdb.c:7446\n    #7 0x41edb7 in mdb_page_search <scratch>/official/libraries/liblmdb/mdb.c:7639\n    #8 0x4223d7 in mdb_cursor_set <scratch>/official/libraries/liblmdb/mdb.c:8167\n    #9 0x422ea3 in mdb_get <scratch>/official/libraries/liblmdb/mdb.c:7809\n    #10 0x40335c in main /home/runner/work/plybyte/plybyte/research/lmdb-runtime/checksum_size.c:20\n    #11 0x7f8775a2a1c9  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)\n    #12 0x7f8775a2a28a in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)\n    #13 0x402d34 in _start (<scratch>/official/probe+0x402d34) (BuildId: d61c0ee3ed3c6fcaf58d33368e3dd2456900b70d)\n\nAddress 0x7f8773c00160 is located in stack of thread T0 at offset 352 in frame\n    #0 0x406ece in mdb_page_chk_checksum <scratch>/official/libraries/liblmdb/mdb.c:7367\n\n  This frame has 3 object(s):\n    [32, 48) 'src' (line 7368)\n    [64, 80) 'dst' (line 7368)\n    [96, 352) 'sumbuf' (line 7369) <== Memory access at offset 352 overflows this variable\nHINT: this may be a false positive if your program uses some custom stack unwind mechanism, swapcontext or vfork\n      (longjmp and C++ exceptions *are* supported)\nSUMMARY: AddressSanitizer: stack-buffer-overflow ../../../../src/libsanitizer/sanitizer_common/sanitizer_common_interceptors_memintrinsics.inc:87 in memset\nShadow bytes around the buggy address:\n  0x7f8773bffe80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f8773bfff00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f8773bfff80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f8773c00000: f1 f1 f1 f1 00 00 f2 f2 00 00 f2 f2 00 00 00 00\n  0x7f8773c00080: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n=>0x7f8773c00100: 00 00 00 00 00 00 00 00 00 00 00 00[f3]f3 f3 f3\n  0x7f8773c00180: f3 f3 f3 f3 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f8773c00200: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f8773c00280: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f8773c00300: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f8773c00380: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\nShadow byte legend (one shadow byte represents 8 application bytes):\n  Addressable:           00\n  Partially addressable: 01 02 03 04 05 06 07 \n  Heap left redzone:       fa\n  Freed heap region:       fd\n  Stack left redzone:      f1\n  Stack mid redzone:       f2\n  Stack right redzone:     f3\n  Stack after return:      f5\n  Stack use after scope:   f8\n  Global redzone:          f9\n  Global init order:       f6\n  Poisoned by user:        f7\n  Container overflow:      fc\n  Array cookie:            ac\n  Intra object redzone:    bb\n  ASan internal:           fe\n  Left alloca redzone:     ca\n  Right alloca redzone:    cb\n==2353==ABORTING\n"
+  },
+  {
+    "size": 512,
+    "producer": "official",
+    "arm": "official",
+    "op": "create",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 512,
+    "producer": "official",
+    "arm": "patched",
+    "op": "read",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 512,
+    "producer": "official",
+    "arm": "official",
+    "op": "read",
+    "expected_overflow": true,
+    "rc": 1,
+    "passed": true,
+    "stderr": "=================================================================\n==2358==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x7f10bc800160 at pc 0x7f10beafa97d bp 0x7fff1b26cac0 sp 0x7fff1b26c268\nWRITE of size 512 at 0x7f10bc800160 thread T0\n    #0 0x7f10beafa97c in memset ../../../../src/libsanitizer/sanitizer_common/sanitizer_common_interceptors_memintrinsics.inc:87\n    #1 0x402eb4 in memset /usr/include/x86_64-linux-gnu/bits/string_fortified.h:59\n    #2 0x402eb4 in sum /home/runner/work/plybyte/plybyte/research/lmdb-runtime/checksum_size.c:10\n    #3 0x4070e1 in mdb_page_chk_checksum <scratch>/official/libraries/liblmdb/mdb.c:7380\n    #4 0x4078ea in mdb_rpage_encsum <scratch>/official/libraries/liblmdb/mdb.c:6897\n    #5 0x409677 in mdb_rpage_get <scratch>/official/libraries/liblmdb/mdb.c:7230\n    #6 0x40a25e in mdb_page_get <scratch>/official/libraries/liblmdb/mdb.c:7446\n    #7 0x41edb7 in mdb_page_search <scratch>/official/libraries/liblmdb/mdb.c:7639\n    #8 0x4223d7 in mdb_cursor_set <scratch>/official/libraries/liblmdb/mdb.c:8167\n    #9 0x422ea3 in mdb_get <scratch>/official/libraries/liblmdb/mdb.c:7809\n    #10 0x40335c in main /home/runner/work/plybyte/plybyte/research/lmdb-runtime/checksum_size.c:20\n    #11 0x7f10be62a1c9  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)\n    #12 0x7f10be62a28a in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)\n    #13 0x402d34 in _start (<scratch>/official/probe+0x402d34) (BuildId: d61c0ee3ed3c6fcaf58d33368e3dd2456900b70d)\n\nAddress 0x7f10bc800160 is located in stack of thread T0 at offset 352 in frame\n    #0 0x406ece in mdb_page_chk_checksum <scratch>/official/libraries/liblmdb/mdb.c:7367\n\n  This frame has 3 object(s):\n    [32, 48) 'src' (line 7368)\n    [64, 80) 'dst' (line 7368)\n    [96, 352) 'sumbuf' (line 7369) <== Memory access at offset 352 overflows this variable\nHINT: this may be a false positive if your program uses some custom stack unwind mechanism, swapcontext or vfork\n      (longjmp and C++ exceptions *are* supported)\nSUMMARY: AddressSanitizer: stack-buffer-overflow ../../../../src/libsanitizer/sanitizer_common/sanitizer_common_interceptors_memintrinsics.inc:87 in memset\nShadow bytes around the buggy address:\n  0x7f10bc7ffe80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f10bc7fff00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f10bc7fff80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f10bc800000: f1 f1 f1 f1 00 00 f2 f2 00 00 f2 f2 00 00 00 00\n  0x7f10bc800080: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n=>0x7f10bc800100: 00 00 00 00 00 00 00 00 00 00 00 00[f3]f3 f3 f3\n  0x7f10bc800180: f3 f3 f3 f3 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f10bc800200: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f10bc800280: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f10bc800300: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f10bc800380: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\nShadow byte legend (one shadow byte represents 8 application bytes):\n  Addressable:           00\n  Partially addressable: 01 02 03 04 05 06 07 \n  Heap left redzone:       fa\n  Freed heap region:       fd\n  Stack left redzone:      f1\n  Stack mid redzone:       f2\n  Stack right redzone:     f3\n  Stack after return:      f5\n  Stack use after scope:   f8\n  Global redzone:          f9\n  Global init order:       f6\n  Poisoned by user:        f7\n  Container overflow:      fc\n  Array cookie:            ac\n  Intra object redzone:    bb\n  ASan internal:           fe\n  Left alloca redzone:     ca\n  Right alloca redzone:    cb\n==2358==ABORTING\n"
+  },
+  {
+    "size": 512,
+    "producer": "patched",
+    "arm": "patched",
+    "op": "create",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 512,
+    "producer": "patched",
+    "arm": "patched",
+    "op": "read",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 512,
+    "producer": "patched",
+    "arm": "official",
+    "op": "read",
+    "expected_overflow": true,
+    "rc": 1,
+    "passed": true,
+    "stderr": "=================================================================\n==2363==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x7f278da00160 at pc 0x7f278fcfa97d bp 0x7ffd5982a7b0 sp 0x7ffd59829f58\nWRITE of size 512 at 0x7f278da00160 thread T0\n    #0 0x7f278fcfa97c in memset ../../../../src/libsanitizer/sanitizer_common/sanitizer_common_interceptors_memintrinsics.inc:87\n    #1 0x402eb4 in memset /usr/include/x86_64-linux-gnu/bits/string_fortified.h:59\n    #2 0x402eb4 in sum /home/runner/work/plybyte/plybyte/research/lmdb-runtime/checksum_size.c:10\n    #3 0x4070e1 in mdb_page_chk_checksum <scratch>/official/libraries/liblmdb/mdb.c:7380\n    #4 0x4078ea in mdb_rpage_encsum <scratch>/official/libraries/liblmdb/mdb.c:6897\n    #5 0x409677 in mdb_rpage_get <scratch>/official/libraries/liblmdb/mdb.c:7230\n    #6 0x40a25e in mdb_page_get <scratch>/official/libraries/liblmdb/mdb.c:7446\n    #7 0x41edb7 in mdb_page_search <scratch>/official/libraries/liblmdb/mdb.c:7639\n    #8 0x4223d7 in mdb_cursor_set <scratch>/official/libraries/liblmdb/mdb.c:8167\n    #9 0x422ea3 in mdb_get <scratch>/official/libraries/liblmdb/mdb.c:7809\n    #10 0x40335c in main /home/runner/work/plybyte/plybyte/research/lmdb-runtime/checksum_size.c:20\n    #11 0x7f278f82a1c9  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)\n    #12 0x7f278f82a28a in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)\n    #13 0x402d34 in _start (<scratch>/official/probe+0x402d34) (BuildId: d61c0ee3ed3c6fcaf58d33368e3dd2456900b70d)\n\nAddress 0x7f278da00160 is located in stack of thread T0 at offset 352 in frame\n    #0 0x406ece in mdb_page_chk_checksum <scratch>/official/libraries/liblmdb/mdb.c:7367\n\n  This frame has 3 object(s):\n    [32, 48) 'src' (line 7368)\n    [64, 80) 'dst' (line 7368)\n    [96, 352) 'sumbuf' (line 7369) <== Memory access at offset 352 overflows this variable\nHINT: this may be a false positive if your program uses some custom stack unwind mechanism, swapcontext or vfork\n      (longjmp and C++ exceptions *are* supported)\nSUMMARY: AddressSanitizer: stack-buffer-overflow ../../../../src/libsanitizer/sanitizer_common/sanitizer_common_interceptors_memintrinsics.inc:87 in memset\nShadow bytes around the buggy address:\n  0x7f278d9ffe80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f278d9fff00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f278d9fff80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f278da00000: f1 f1 f1 f1 00 00 f2 f2 00 00 f2 f2 00 00 00 00\n  0x7f278da00080: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n=>0x7f278da00100: 00 00 00 00 00 00 00 00 00 00 00 00[f3]f3 f3 f3\n  0x7f278da00180: f3 f3 f3 f3 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f278da00200: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f278da00280: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f278da00300: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f278da00380: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\nShadow byte legend (one shadow byte represents 8 application bytes):\n  Addressable:           00\n  Partially addressable: 01 02 03 04 05 06 07 \n  Heap left redzone:       fa\n  Freed heap region:       fd\n  Stack left redzone:      f1\n  Stack mid redzone:       f2\n  Stack right redzone:     f3\n  Stack after return:      f5\n  Stack use after scope:   f8\n  Global redzone:          f9\n  Global init order:       f6\n  Poisoned by user:        f7\n  Container overflow:      fc\n  Array cookie:            ac\n  Intra object redzone:    bb\n  ASan internal:           fe\n  Left alloca redzone:     ca\n  Right alloca redzone:    cb\n==2363==ABORTING\n"
+  },
+  {
+    "size": 1024,
+    "producer": "official",
+    "arm": "official",
+    "op": "create",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 1024,
+    "producer": "official",
+    "arm": "patched",
+    "op": "read",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 1024,
+    "producer": "official",
+    "arm": "official",
+    "op": "read",
+    "expected_overflow": true,
+    "rc": 1,
+    "passed": true,
+    "stderr": "=================================================================\n==2368==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x7f7f1ea00160 at pc 0x7f7f20cfa97d bp 0x7ffd9eceb6a0 sp 0x7ffd9eceae48\nWRITE of size 1024 at 0x7f7f1ea00160 thread T0\n    #0 0x7f7f20cfa97c in memset ../../../../src/libsanitizer/sanitizer_common/sanitizer_common_interceptors_memintrinsics.inc:87\n    #1 0x402eb4 in memset /usr/include/x86_64-linux-gnu/bits/string_fortified.h:59\n    #2 0x402eb4 in sum /home/runner/work/plybyte/plybyte/research/lmdb-runtime/checksum_size.c:10\n    #3 0x4070e1 in mdb_page_chk_checksum <scratch>/official/libraries/liblmdb/mdb.c:7380\n    #4 0x4078ea in mdb_rpage_encsum <scratch>/official/libraries/liblmdb/mdb.c:6897\n    #5 0x409677 in mdb_rpage_get <scratch>/official/libraries/liblmdb/mdb.c:7230\n    #6 0x40a25e in mdb_page_get <scratch>/official/libraries/liblmdb/mdb.c:7446\n    #7 0x41edb7 in mdb_page_search <scratch>/official/libraries/liblmdb/mdb.c:7639\n    #8 0x4223d7 in mdb_cursor_set <scratch>/official/libraries/liblmdb/mdb.c:8167\n    #9 0x422ea3 in mdb_get <scratch>/official/libraries/liblmdb/mdb.c:7809\n    #10 0x40335c in main /home/runner/work/plybyte/plybyte/research/lmdb-runtime/checksum_size.c:20\n    #11 0x7f7f2082a1c9  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)\n    #12 0x7f7f2082a28a in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)\n    #13 0x402d34 in _start (<scratch>/official/probe+0x402d34) (BuildId: d61c0ee3ed3c6fcaf58d33368e3dd2456900b70d)\n\nAddress 0x7f7f1ea00160 is located in stack of thread T0 at offset 352 in frame\n    #0 0x406ece in mdb_page_chk_checksum <scratch>/official/libraries/liblmdb/mdb.c:7367\n\n  This frame has 3 object(s):\n    [32, 48) 'src' (line 7368)\n    [64, 80) 'dst' (line 7368)\n    [96, 352) 'sumbuf' (line 7369) <== Memory access at offset 352 overflows this variable\nHINT: this may be a false positive if your program uses some custom stack unwind mechanism, swapcontext or vfork\n      (longjmp and C++ exceptions *are* supported)\nSUMMARY: AddressSanitizer: stack-buffer-overflow ../../../../src/libsanitizer/sanitizer_common/sanitizer_common_interceptors_memintrinsics.inc:87 in memset\nShadow bytes around the buggy address:\n  0x7f7f1e9ffe80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f7f1e9fff00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f7f1e9fff80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f7f1ea00000: f1 f1 f1 f1 00 00 f2 f2 00 00 f2 f2 00 00 00 00\n  0x7f7f1ea00080: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n=>0x7f7f1ea00100: 00 00 00 00 00 00 00 00 00 00 00 00[f3]f3 f3 f3\n  0x7f7f1ea00180: f3 f3 f3 f3 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f7f1ea00200: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f7f1ea00280: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f7f1ea00300: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f7f1ea00380: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\nShadow byte legend (one shadow byte represents 8 application bytes):\n  Addressable:           00\n  Partially addressable: 01 02 03 04 05 06 07 \n  Heap left redzone:       fa\n  Freed heap region:       fd\n  Stack left redzone:      f1\n  Stack mid redzone:       f2\n  Stack right redzone:     f3\n  Stack after return:      f5\n  Stack use after scope:   f8\n  Global redzone:          f9\n  Global init order:       f6\n  Poisoned by user:        f7\n  Container overflow:      fc\n  Array cookie:            ac\n  Intra object redzone:    bb\n  ASan internal:           fe\n  Left alloca redzone:     ca\n  Right alloca redzone:    cb\n==2368==ABORTING\n"
+  },
+  {
+    "size": 1024,
+    "producer": "patched",
+    "arm": "patched",
+    "op": "create",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 1024,
+    "producer": "patched",
+    "arm": "patched",
+    "op": "read",
+    "expected_overflow": false,
+    "rc": 0,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "size": 1024,
+    "producer": "patched",
+    "arm": "official",
+    "op": "read",
+    "expected_overflow": true,
+    "rc": 1,
+    "passed": true,
+    "stderr": "=================================================================\n==2373==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x7f9759200160 at pc 0x7f975b4fa97d bp 0x7ffc216e68c0 sp 0x7ffc216e6068\nWRITE of size 1024 at 0x7f9759200160 thread T0\n    #0 0x7f975b4fa97c in memset ../../../../src/libsanitizer/sanitizer_common/sanitizer_common_interceptors_memintrinsics.inc:87\n    #1 0x402eb4 in memset /usr/include/x86_64-linux-gnu/bits/string_fortified.h:59\n    #2 0x402eb4 in sum /home/runner/work/plybyte/plybyte/research/lmdb-runtime/checksum_size.c:10\n    #3 0x4070e1 in mdb_page_chk_checksum <scratch>/official/libraries/liblmdb/mdb.c:7380\n    #4 0x4078ea in mdb_rpage_encsum <scratch>/official/libraries/liblmdb/mdb.c:6897\n    #5 0x409677 in mdb_rpage_get <scratch>/official/libraries/liblmdb/mdb.c:7230\n    #6 0x40a25e in mdb_page_get <scratch>/official/libraries/liblmdb/mdb.c:7446\n    #7 0x41edb7 in mdb_page_search <scratch>/official/libraries/liblmdb/mdb.c:7639\n    #8 0x4223d7 in mdb_cursor_set <scratch>/official/libraries/liblmdb/mdb.c:8167\n    #9 0x422ea3 in mdb_get <scratch>/official/libraries/liblmdb/mdb.c:7809\n    #10 0x40335c in main /home/runner/work/plybyte/plybyte/research/lmdb-runtime/checksum_size.c:20\n    #11 0x7f975b02a1c9  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)\n    #12 0x7f975b02a28a in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)\n    #13 0x402d34 in _start (<scratch>/official/probe+0x402d34) (BuildId: d61c0ee3ed3c6fcaf58d33368e3dd2456900b70d)\n\nAddress 0x7f9759200160 is located in stack of thread T0 at offset 352 in frame\n    #0 0x406ece in mdb_page_chk_checksum <scratch>/official/libraries/liblmdb/mdb.c:7367\n\n  This frame has 3 object(s):\n    [32, 48) 'src' (line 7368)\n    [64, 80) 'dst' (line 7368)\n    [96, 352) 'sumbuf' (line 7369) <== Memory access at offset 352 overflows this variable\nHINT: this may be a false positive if your program uses some custom stack unwind mechanism, swapcontext or vfork\n      (longjmp and C++ exceptions *are* supported)\nSUMMARY: AddressSanitizer: stack-buffer-overflow ../../../../src/libsanitizer/sanitizer_common/sanitizer_common_interceptors_memintrinsics.inc:87 in memset\nShadow bytes around the buggy address:\n  0x7f97591ffe80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f97591fff00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f97591fff80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f9759200000: f1 f1 f1 f1 00 00 f2 f2 00 00 f2 f2 00 00 00 00\n  0x7f9759200080: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n=>0x7f9759200100: 00 00 00 00 00 00 00 00 00 00 00 00[f3]f3 f3 f3\n  0x7f9759200180: f3 f3 f3 f3 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f9759200200: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f9759200280: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f9759200300: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\n  0x7f9759200380: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00\nShadow byte legend (one shadow byte represents 8 application bytes):\n  Addressable:           00\n  Partially addressable: 01 02 03 04 05 06 07 \n  Heap left redzone:       fa\n  Freed heap region:       fd\n  Stack left redzone:      f1\n  Stack mid redzone:       f2\n  Stack right redzone:     f3\n  Stack after return:      f5\n  Stack use after scope:   f8\n  Global redzone:          f9\n  Global init order:       f6\n  Poisoned by user:        f7\n  Container overflow:      fc\n  Array cookie:            ac\n  Intra object redzone:    bb\n  ASan internal:           fe\n  Left alloca redzone:     ca\n  Right alloca redzone:    cb\n==2373==ABORTING\n"
+  }
+]

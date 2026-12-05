@@ -1,0 +1,242 @@
+[
+  {
+    "producer": "official",
+    "consumer": "patched",
+    "checksum": 0,
+    "phase": "before-copy",
+    "published": false,
+    "passed": true
+  },
+  {
+    "producer": "official",
+    "consumer": "patched",
+    "checksum": 0,
+    "phase": "copied",
+    "published": false,
+    "passed": true
+  },
+  {
+    "producer": "official",
+    "consumer": "patched",
+    "checksum": 0,
+    "phase": "verified",
+    "published": false,
+    "passed": true
+  },
+  {
+    "producer": "official",
+    "consumer": "patched",
+    "checksum": 0,
+    "phase": "file-synced",
+    "published": false,
+    "passed": true
+  },
+  {
+    "producer": "official",
+    "consumer": "patched",
+    "checksum": 0,
+    "phase": "published",
+    "published": true,
+    "passed": true
+  },
+  {
+    "producer": "official",
+    "consumer": "patched",
+    "checksum": 0,
+    "phase": "directory-synced",
+    "published": true,
+    "passed": true
+  },
+  {
+    "producer": "official",
+    "consumer": "patched",
+    "checksum": 0,
+    "phase": "staging-removed",
+    "published": true,
+    "passed": true
+  },
+  {
+    "producer": "official",
+    "consumer": "patched",
+    "checksum": 0,
+    "phase": "complete",
+    "published": true,
+    "passed": true
+  },
+  {
+    "producer": "official",
+    "consumer": "patched",
+    "checksum": 0,
+    "phase": "collision",
+    "published": true,
+    "passed": true
+  },
+  {
+    "producer": "official",
+    "consumer": "patched",
+    "checksum": 0,
+    "phase": "normal",
+    "published": true,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 0,
+    "phase": "before-copy",
+    "published": false,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 0,
+    "phase": "copied",
+    "published": false,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 0,
+    "phase": "verified",
+    "published": false,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 0,
+    "phase": "file-synced",
+    "published": false,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 0,
+    "phase": "published",
+    "published": true,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 0,
+    "phase": "directory-synced",
+    "published": true,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 0,
+    "phase": "staging-removed",
+    "published": true,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 0,
+    "phase": "complete",
+    "published": true,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 0,
+    "phase": "collision",
+    "published": true,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 0,
+    "phase": "normal",
+    "published": true,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 1,
+    "phase": "before-copy",
+    "published": false,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 1,
+    "phase": "copied",
+    "published": false,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 1,
+    "phase": "verified",
+    "published": false,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 1,
+    "phase": "file-synced",
+    "published": false,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 1,
+    "phase": "published",
+    "published": true,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 1,
+    "phase": "directory-synced",
+    "published": true,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 1,
+    "phase": "staging-removed",
+    "published": true,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 1,
+    "phase": "complete",
+    "published": true,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 1,
+    "phase": "collision",
+    "published": true,
+    "passed": true
+  },
+  {
+    "producer": "patched",
+    "consumer": "official",
+    "checksum": 1,
+    "phase": "normal",
+    "published": true,
+    "passed": true
+  }
+]

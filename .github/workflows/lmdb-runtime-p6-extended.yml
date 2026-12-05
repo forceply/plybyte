@@ -1,0 +1,84 @@
+name: P6 external linkage, fuzz and publication
+on:
+  push:
+    branches: ['research/lmdb-runtime-and-specialized-driver']
+    paths:
+      - 'research/lmdb-runtime/linkage_cross.py'
+      - 'research/lmdb-runtime/driver/**'
+      - 'research/lmdb-runtime/publication.py'
+      - 'research/lmdb-runtime/CMakeLists.txt'
+      - 'research/lmdb-runtime/patches/**'
+      - '.github/workflows/lmdb-runtime-p6-extended.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linkage:
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: python research/lmdb-runtime/linkage_cross.py --scratch "${{ runner.temp }}/p6-linkage-cross" --output p6-linkage-cross.json
+        env:
+          RUSTUP_TOOLCHAIN: 1.97.1
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: p6-linkage-cross-${{ matrix.os }}
+          path: p6-linkage-cross.json
+          retention-days: 14
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install nightly-2026-12-05 --profile minimal
+      - name: Coverage-guided Rust/C ASan run with exact model
+        env:
+          RUSTUP_TOOLCHAIN: nightly-2026-12-05
+          CARGO_INCREMENTAL: 0
+          CC: clang
+          CFLAGS: "-fsanitize=address -fno-omit-frame-pointer"
+          RUSTFLAGS: "-Zsanitizer=address -Cpasses=sancov-module -Cllvm-args=-sanitizer-coverage-level=4 -Cllvm-args=-sanitizer-coverage-inline-8bit-counters -Cllvm-args=-sanitizer-coverage-pc-table -Cllvm-args=-sanitizer-coverage-trace-compares --cfg fuzzing -Cdebug-assertions"
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence "$RUNNER_TEMP/p6-fuzz-db"
+          { rustc -Vv; clang --version; uname -smr; } > evidence/environment.txt
+          manifest=research/lmdb-runtime/driver/fuzz/Cargo.toml
+          cargo build --release --locked --jobs 2 --target x86_64-unknown-linux-gnu --manifest-path "$manifest"
+          bin=research/lmdb-runtime/driver/fuzz/target/x86_64-unknown-linux-gnu/release/transaction_model
+          nm "$bin" > evidence/symbols.txt
+          grep -q '__asan_init' evidence/symbols.txt
+          rm evidence/symbols.txt
+          python research/lmdb-runtime/driver/fuzz/seed.py "$RUNNER_TEMP/p6-corpus"
+          TMPDIR="$RUNNER_TEMP/p6-fuzz-db" ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 "$bin" "$RUNNER_TEMP/p6-corpus" -seed=735 -runs=100000 -max_len=384 -timeout=10 -rss_limit_mb=2048 -max_total_time=120 -artifact_prefix=evidence/ -print_final_stats=1 2>&1 | tee evidence/fuzz.log
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: p6-coverage-fuzz
+          path: evidence/
+          retention-days: 14
+  publication:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python research/lmdb-runtime/publication.py --output p6-publication.json
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: p6-publication
+          path: p6-publication.json
+          retention-days: 14

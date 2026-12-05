@@ -20,7 +20,8 @@
 - [x] Qualify injected dirty-page write ENOSPC during commit, old-snapshot reopening, and durable retry (12 Linux cases).
 - [x] Implement bounded private ext4 capacity exhaustion test and cross-platform C/Rust ABI comparison; local smoke/guard checks passed.
 - [x] Collect actual ext4 capacity exhaustion (4 cases) and six-platform ABI (35 values per platform) CI evidence, 47561801530.
-- [ ] Qualify power-loss/atomic publication durability.
+- [x] Qualify Linux process-crash atomic no-replace publication, file/directory sync boundaries and collision preservation (30 local cases).
+- [ ] Collect publication CI and distinguish real power-loss qualification (hardware power-loss gate remains open).
 - [x] Implement bounded shared read-only driver, forgotten transaction quarantine, and compile-fail borrow/thread tests; local release tests pass.
 - [x] Extend ASan/LSan to full patched-arm Linux matrix; reproduce and correct failed-reader remap-cache leak; 837 checks pass.
 - [x] Collect six-patch native (4,778) and physical interchange (3,456) CI evidence, 47561801530/47561801547.
@@ -29,13 +30,16 @@
 - [x] Add ordinary DBI flag guard, poisoned mutation batches, exclusive map growth, rollback/resize/retry and 1,024 seeded model-based randomized transactions; local release tests pass.
 - [x] Add resize-failure quarantine, real Linux mmap ENOMEM/reopen regression; five integration and four compile-fail tests passed.
 - [x] Reproduce 257-byte checksum verification stack overflow on 1.0.3/1.0.4/master3, add independent correction, 30 targeted and 837 full local sanitizer checks pass.
-- [ ] Collect eight-patch six-platform CI and interchange evidence.
-- [ ] Independent safety review and coverage-guided fuzzing beyond the bounded model tests (gate for any specialized-driver adoption).
+- [x] Collect eight-patch six-platform CI and interchange evidence (4,856 / 3,456 checks; 47574092315 / 47574092286); correctness and repeated physical chess CI passed.
+- [x] Implement coverage-guided libFuzzer transaction model; 5,000 local Rust-instrumented executions pass.
+- [ ] Collect bounded C/Rust ASan libFuzzer CI campaign.
+- [ ] Independent external safety review (gate for any specialized-driver adoption).
 - [x] Demonstrate isolated Linux external static/dynamic Cargo linkage for official and patched engines; compare C/Rust ABI and exported symbol set.
 - [x] Demonstrate isolated Linux 0.9.37/1.0.3 loader coexistence on separate files in both load orders.
 - [x] Collect public Linux linkage, coexistence and injected-fault CI results (47560946159); general correctness passed (47560946146).
 - [x] Refresh authoritative LMDB 1.0.4 and mdb.master3, compare patch preimages and reproduce compact marker defect; inventory defects and contribution policies.
-- [ ] Complete independent cross-platform external-linkage qualification.
+- [x] Implement external static/shared native image identity verification across six hosts; four Linux arms pass locally.
+- [ ] Collect six-platform external-linkage CI results.
 - [x] Implement physical chess-table driver harness with SHA-256 verification, local synthetic self-test, and registered public corpus CI.
 - [x] Collect real physical chess-table comparison (25k/100k/1M) and preserve paired raw measurements.
 - [x] Repeat real physical chess-table comparison after driver safety changes and retain evidence (47556549039).

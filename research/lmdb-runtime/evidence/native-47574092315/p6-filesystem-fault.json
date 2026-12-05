@@ -1,0 +1,162 @@
+[
+  {
+    "arm": "official",
+    "checksum": 0,
+    "capacity": 27234304,
+    "filesystem": "ext4",
+    "operations": [
+      {
+        "op": "create",
+        "rc": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      {
+        "op": "fail",
+        "rc": 0,
+        "stdout": "{\"transaction_rc\":-30772}",
+        "stderr": ""
+      },
+      {
+        "op": "verify",
+        "rc": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      {
+        "op": "retry",
+        "rc": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      {
+        "op": "verify-retry",
+        "rc": 0,
+        "stdout": "",
+        "stderr": ""
+      }
+    ],
+    "available_before_failure": 131072,
+    "passed": true
+  },
+  {
+    "arm": "official",
+    "checksum": 1,
+    "capacity": 27234304,
+    "filesystem": "ext4",
+    "operations": [
+      {
+        "op": "create",
+        "rc": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      {
+        "op": "fail",
+        "rc": 0,
+        "stdout": "{\"transaction_rc\":-30772}",
+        "stderr": ""
+      },
+      {
+        "op": "verify",
+        "rc": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      {
+        "op": "retry",
+        "rc": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      {
+        "op": "verify-retry",
+        "rc": 0,
+        "stdout": "",
+        "stderr": ""
+      }
+    ],
+    "available_before_failure": 131072,
+    "passed": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 0,
+    "capacity": 27234304,
+    "filesystem": "ext4",
+    "operations": [
+      {
+        "op": "create",
+        "rc": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      {
+        "op": "fail",
+        "rc": 0,
+        "stdout": "{\"transaction_rc\":-30772}",
+        "stderr": ""
+      },
+      {
+        "op": "verify",
+        "rc": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      {
+        "op": "retry",
+        "rc": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      {
+        "op": "verify-retry",
+        "rc": 0,
+        "stdout": "",
+        "stderr": ""
+      }
+    ],
+    "available_before_failure": 131072,
+    "passed": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 1,
+    "capacity": 27234304,
+    "filesystem": "ext4",
+    "operations": [
+      {
+        "op": "create",
+        "rc": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      {
+        "op": "fail",
+        "rc": 0,
+        "stdout": "{\"transaction_rc\":-30772}",
+        "stderr": ""
+      },
+      {
+        "op": "verify",
+        "rc": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      {
+        "op": "retry",
+        "rc": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      {
+        "op": "verify-retry",
+        "rc": 0,
+        "stdout": "",
+        "stderr": ""
+      }
+    ],
+    "available_before_failure": 131072,
+    "passed": true
+  }
+]

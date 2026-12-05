@@ -9,7 +9,7 @@ Do not change P0's production dependency graph from this research branch.
 | Candidate | Evidence / risk | Decision |
 | --- | --- | --- |
 | A. Unmodified official LMDB + current Heed3 | Six-platform C/Rust ABI, prior installed-consumer and P0 native API qualification, normal mapping; upstream 1.0.4 exists but has different commit API | Adopt/retain current production baseline. Qualify 1.0.4 in a separate change before upgrading. |
-| B. Official LMDB + minimum reliability patches | Seven-patch series: 4,880 native checks and 3,456 physical exchanges; Windows 1 KiB checked mapping repaired. Eighth candidate: checksum verifier overflow, reproduced on 1.0.3/1.0.4/current master3; local sanitizer qualification, CI pending | Maintain as reviewable research patch queue. Do not enable remap/checksums or switch production library by default. If a concrete feature requires them, qualify exact patch subset, deployment/publication and checksum policy. |
+| B. Official LMDB + minimum reliability patches | Seven-patch series: 4,880 native checks and 3,456 physical exchanges; Windows 1 KiB checked mapping repaired. Eighth correction: checksum verifier overflow, reproduced on 1.0.3/1.0.4/current master3; eight-patch CI 4,856 native and 3,456 interchange checks passed | Maintain as reviewable research patch queue. Do not enable remap/checksums or switch production library by default. If a concrete feature requires them, qualify exact patch subset, deployment/publication and checksum policy. |
 | C. Official LMDB + targeted Heed3 improvements | Byte-oriented Heed is already close to raw FFI; no new format/engine required. Three-arm application-level results now complete through 1M games | Preferred direction for proven application bottlenecks. Do not adopt speculative changes until paired end-to-end results warrant them. |
 | D. Official LMDB + specialized Rust driver | 25k/100k/1M/3.41M actual table scans, no consistent random access advantage, small scan benefit; bounded safety wrapper only | Reject wholesale production replacement. Keep experiment and selective direct byte/cursor fast paths if proven and independently reviewed. |
 | E. Patched LMDB + strongest driver | Native patch queue and raw-driver experiments have separate evidence; combining them expands maintenance and safety surface | Do not adopt a custom combined distribution now. |
@@ -149,8 +149,7 @@ Keep common-size stack buffer, allocate exact temporary size for
 larger configured checksums, report ENOMEM, free after verification.
 Thirty targeted checks (including expected official failures) and
 837 full Linux operations with instrumented patched consumer passed.
-Eight-patch six-platform ABI/interchange CI must be accepted before
-any expanded adoption. The seven-patch evidence retains its exact
+Eight-patch six-platform ABI/interchange CI 47574092315/47574092286 passed (4,856 native and 3,456 interchange checks, 35 ABI values per host). The seven-patch evidence retains its exact
 historical scope. Size narrowing and invalid page geometry are
 separate unqualified input constraints; do not advertise arbitrary
 checksum sizes or encryption support.
@@ -185,8 +184,7 @@ handle; unsafe constructor uniqueness remains in force. 1,024 seeded
 transaction sequences against BTreeMap, exact ordered and point values,
 rollbacks, append error, map-full/resize/reopen, four simultaneous readers
 and four compile-fail cases pass locally. This is author self-review and
-model-based randomized testing, not independent external safety certification
-or coverage-guided fuzzing. Further review identified a native resize
+model-based randomized testing, not independent external safety certification. The subsequent local coverage-guided libFuzzer run passed 5,000 inputs (233 covered counters, 568 features); this local Rust-instrumented run did not use ASan. Further review identified a native resize
 failure hazard: old view can be unmapped before new map fails. Wrapper
 now quarantines the owner on native resize failure. A Linux child with
 256 MiB virtual address ceiling forced real ENOMEM, rejected subsequent
@@ -245,7 +243,7 @@ recommended for production adoption. Do not maintain an independent
 native performance distribution. An internal, versioned reliability
 queue is justified for a future remap/checksum feature; it is not a
 release candidate yet. No full hardware power-loss test, external
-independent unsafe audit, coverage-guided fuzz campaign, cross-platform
+independent unsafe audit, completed ASan coverage-guided fuzz campaign, completed six-platform
 external-library distribution, arbitrary checksum-size validation or
 exclusive native CPU/allocator attribution has been completed. These
 remain explicit gates for adoption of the rejected/deferred optional
@@ -254,3 +252,38 @@ are deferred rather than modifying native internals without a measured
 bottleneck. Existing source packaging and native ABI qualification
 remain applicable to production. P0 should use this proposal, not
 merge this research branch wholesale.
+
+## Extended qualification after eight-patch acceptance
+
+Eight-patch CI 47574092315/47574092286 and correctness 47574092280
+passed. Retained raw evidence includes 4,856 native operations, 3,456
+interchange operations, 210 cross-platform ABI values, 813 Linux CI
+sanitized matrix operations, and the focused fault reports. Repeat
+physical chess CI 47574092284 passed all four registered corpus sizes.
+The earlier 4,880 count is specific to the seven-patch run, not a fixed
+test count across different runner host page configurations.
+
+The new isolated linkage_cross.py proves actual loaded-module identity
+rather than only version numbers: four Linux arms pass official/patched,
+static/shared ABI comparison and 57-row physical self-tests each. The
+CMake external build and native image checks are registered for Linux,
+macOS and Windows x86-64/ARM64. Non-Linux arms remain pending. No arbitrary
+system-library fallback is supported or proposed.
+
+A local libFuzzer run on the bounded Rust transaction model completed
+5,000 executions without crash or mismatch, instrumenting Rust code
+with LLVM coverage. The locked research-only fuzz crate has an
+independent BTreeMap oracle, exact cursor/point verification, append
+rejection, reserve writes, rollback and reopen. A pinned nightly CI
+campaign adds native C and Rust ASan; its result is not yet accepted.
+This does not qualify arbitrary corrupted native files.
+
+The Linux publication fixture passed 30 cases across official/patched
+checksum-free copies and patched checksummed copies read by official
+LMDB. Exclusive private staging, verification, file fsync, no-replace
+hard-link publication, directory fsync and staging removal are tested
+with eight process-kill boundaries, collision and normal completion.
+The original source remains byte-identical. This validates process
+visibility and no-overwrite behavior, not simulated or real power loss.
+The POSIX same-filesystem hard-link example is a research protocol,
+not an automatic production API change or Windows durability guarantee.

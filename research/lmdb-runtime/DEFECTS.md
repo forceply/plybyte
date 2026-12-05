@@ -172,7 +172,7 @@ set; generic copy durability claims need separate review.
 - Regression: checksum_size.py covers 4/256/257/512/1024 bytes and
   official/patched producers, 30 tests including original negative
   controls; Linux full patched-arm ASan matrix 837 checks passes.
-  Eight-patch six-platform ABI/interchange qualification is pending.
+  Eight-patch six-platform ABI/interchange qualification passed: 47574092315/47574092286, 4,856/3,456 checks. The large checksum targeted regression is Linux ASan; the ordinary cross-platform matrix uses 4-byte checksums.
 - Severity: high memory-safety issue for explicitly configured large
   checksums, unreachable by current checksum-free production. This
   patch does not validate arbitrary invalid checksum geometry, integer
