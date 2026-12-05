@@ -24,7 +24,33 @@ baseline, a conservative inlining arm and a direct byte-table FFI arm
 retaining the same Heed owner and index/range/cursor machinery. It is not
 a full replacement driver. Equal compiler configuration, source corpus,
 native layout, batch size, durability and exact semantic hashes are
-required. No end-to-end speedup claimed until CI results arrive.
+required. The first actual end-to-end tier is reported below.
+
+## Completed 25k end-to-end qualification
+
+CI run 47564410054 smoke tier (commit c81c4dedd1945e85d659e8c34d4a099ef73eea25)
+passed all three arms, with exact record/result signatures, 25,000
+verified records, identical database and compacted sizes, and preserved
+reader snapshots. Evidence: `evidence/workflows-47564410054-smoke/`.
+Baseline / inlining-only / direct-byte median milliseconds:
+
+| Operation | Baseline | Inlining | Direct-byte |
+| --- | ---: | ---: | ---: |
+| Random 1024 games | 4.675 | 4.547 | 4.560 |
+| Sequential record scan | 59.717 | 57.613 | 57.389 |
+| Exact position | 0.165349 | 0.160686 | 0.157239 |
+| Opening aggregate | 0.009060 | 0.009082 | 0.008367 |
+| Advanced fragment | 39.702 | 39.111 | 38.991 |
+| Durable header mutation | 0.144725 | 0.147017 | 0.149191 |
+
+Single-stage import 2327.5/2308.7/2311.3 ms; exact index build
+6770.9/6758.8/6625.7 ms. Single-sample compaction and concurrency
+results are preserved, not treated as stable speedups. Baseline fragment
+stage timings: replay 23.606 ms, header 7.311 ms, summary filter 3.564
+ms, summary get 2.214 ms, body 1.883 ms, result 0.241 ms. These are
+semantic-stage wall times rather than exclusive native CPU attribution.
+The small gains do not justify a driver replacement. Rich and standard
+end-to-end CI results are pending at time of this report.
 
 ## Access-pattern screening
 

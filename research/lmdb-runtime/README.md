@@ -289,7 +289,9 @@ complete record scanning, random retrieval, exact/fragment/opening,
 durable header updates, four old-reader snapshots across a writer and
 compaction. Native fragment diagnostics are separately profiled; all
 semantic hashes must agree. Local two-game baseline/direct smoke passed.
-Full real corpus results are pending. The driver now also checks ordinary
+The 25k three-arm smoke tier passed (47564410054), with identical
+semantic signatures and modest timing differences; rich and standard
+tiers are pending. The driver now also checks ordinary
 DBI flags, poisons failed batches and supports exclusive map growth;
 1,024 seeded model transactions and all eight release/lifetime tests pass.
 See [ADOPTION.md](ADOPTION.md) for the A–E decision and handoff.

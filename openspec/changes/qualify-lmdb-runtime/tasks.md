@@ -38,7 +38,8 @@
 - [x] Repeat real physical chess-table comparison after driver safety changes and retain evidence (47556549039).
 - [x] Collect 3.41M-game physical driver qualification, 47560946207.
 - [x] Implement application-level three-arm comparison using disposable checkout, same production semantic paths, complete record hashes, staged indexes, random/scan/exact/fragment/opening, durable writes, readers and compaction. Two-game baseline/direct local smoke passes.
-- [ ] Collect actual 25k/100k/1M three-arm workflow evidence and profile breakdown.
+- [x] Collect actual 25k three-arm workflow evidence and semantic-stage profile (47564410054 smoke).
+- [ ] Collect 100k/1M three-arm workflow evidence; complete native CPU/alloc/sync attribution if justified.
 - [x] Implement reserved value writes, deletion, and panic rollback checks in isolated driver.
 - [x] Implement batch-order/cursor and append/reserve screening with exact value verification, matched synchronous writes and measured sort/scatter cost; local synthetic screen passed.
 - [ ] Collect real chess-table batch/append/reserve evidence; investigate DUPFIXED/MULTIPLE, LTO/PGO or native changes only if supported by profiling.
