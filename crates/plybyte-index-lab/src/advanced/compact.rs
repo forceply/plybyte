@@ -310,8 +310,21 @@ impl EarlySummary {
     /// Full semantic validation is performed by the owning store's seal.
     pub fn sparse_early_may_match(bytes: &[u8], cap: usize, q: &CompiledFragment) -> Result<bool> {
         let (base, tail) = Self::sparse_early_parts(bytes, cap)?;
-        let full = FragmentSummary::decode_sparse(base)?;
-        if !full.may_match(q) {
+        // Directly evaluate the same validated sparse planes. Avoid expanding
+        // to the 217-byte representation and decoding it a second time.
+        let (ever, lower) = FragmentSummary::sparse_planes(base)?;
+        let bounds = &base[base.len() - 25..];
+        if bounds[24] == 0
+            || bounds[24] > 3
+            || (0..12).any(|i| {
+                bounds[i] > bounds[12 + i]
+                    || u32::from(bounds[i]) < lower[i].count_ones()
+                    || u32::from(bounds[12 + i]) > ever[i].count_ones()
+            })
+        {
+            return Err(Error::Corrupt("reach record bounds".into()));
+        }
+        if !q.possible(ever, lower) {
             return Ok(false);
         }
         if tail.is_empty() {
@@ -336,8 +349,10 @@ impl EarlySummary {
         let e = if cap == 98 {
             Self::decode(tail)?
         } else {
-            Self::decode_subset(tail, &full, cap)?
-                .ok_or_else(|| Error::Corrupt("missing early extension".into()))?
+            Self {
+                start: label,
+                ever: unpack_lower(ever, &tail[2..])?,
+            }
         };
         Ok(e.may_match(q).unwrap_or(true))
     }

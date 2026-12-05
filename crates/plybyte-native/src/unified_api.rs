@@ -19,7 +19,7 @@ use plybyte_index_lab::{
     },
     disk::{mutable, DiskRead, RecordVisitor},
     disk_readers::Lmdb,
-    Pattern, Source,
+    MainlineExact, Pattern, Source,
 };
 use sha2::{Digest, Sha256};
 use std::{
@@ -30,6 +30,18 @@ use std::{
 };
 #[path = "opening_cache.rs"]
 mod opening_cache;
+fn projected_record_kind(bytes: &[u8]) -> Result<RecordKind> {
+    use bincode::Options;
+    if bytes.len() < 4 || bytes.len() > MAX_PAYLOAD {
+        return Err(bad("record facts projection size"));
+    }
+    bincode::DefaultOptions::new()
+        .with_fixint_encoding()
+        .with_limit(4)
+        .reject_trailing_bytes()
+        .deserialize(&bytes[..4])
+        .map_err(bad)
+}
 type Table = Kv<Bytes, Bytes>;
 const MAP_BYTES: usize = 64 * 1024 * 1024;
 const MAX_BATCH: usize = 2048;
@@ -421,6 +433,15 @@ impl Tables {
             mode,
         ))
     }
+    /// RecordAttributes begins with a fixed-int serialized RecordKind.
+    /// Read only that discriminant for scope-only queries. Full attributes
+    /// are validated on write and during semantic verification.
+    fn record_kind(self, t: &RoTxn, id: GameId) -> Result<RecordKind> {
+        let Some(bytes) = self.facts.get(t, &key(id)).map_err(io)? else {
+            return Ok(RecordKind::Game);
+        };
+        projected_record_kind(bytes)
+    }
     fn attributes(self, t: &RoTxn, id: GameId) -> Result<Option<RecordAttributes>> {
         use bincode::Options;
         self.facts
@@ -659,6 +680,8 @@ pub struct FragmentDiagnostics {
     pub candidates: u64,
     pub headers: u64,
     pub header_projections: u64,
+    pub branchless_replays: u64,
+    pub branched_replays: u64,
     pub summaries: u64,
     pub header_ns: u64,
     pub summary_get_ns: u64,
@@ -678,6 +701,8 @@ pub struct FragmentDiagnostics {
     pub temporal_ranges: u64,
     pub pattern_ranges: u64,
     pub planning_ns: u64,
+    pub planner_sampled: u64,
+    pub planner_possible: u64,
     pub work: Work,
 }
 impl FragmentDiagnostics {
@@ -685,6 +710,8 @@ impl FragmentDiagnostics {
         self.candidates += x.candidates;
         self.headers += x.headers;
         self.header_projections += x.header_projections;
+        self.branchless_replays += x.branchless_replays;
+        self.branched_replays += x.branched_replays;
         self.summaries += x.summaries;
         self.bodies += x.bodies;
         self.matches += x.matches;
@@ -695,6 +722,8 @@ impl FragmentDiagnostics {
         self.temporal_ranges += x.temporal_ranges;
         self.pattern_ranges += x.pattern_ranges;
         self.planning_ns += x.planning_ns;
+        self.planner_sampled += x.planner_sampled;
+        self.planner_possible += x.planner_possible;
         self.header_ns += x.header_ns;
         self.summary_get_ns += x.summary_get_ns;
         self.summary_filter_ns += x.summary_filter_ns;
@@ -706,6 +735,9 @@ impl FragmentDiagnostics {
         self.prefix_rejections += x.prefix_rejections;
         self.work.positions_tested += x.work.positions_tested;
         self.work.moves_replayed += x.work.moves_replayed;
+        self.work.predicate_checks += x.work.predicate_checks;
+        self.work.moves_avoided += x.work.moves_avoided;
+        self.work.touch_words_examined += x.work.touch_words_examined;
     }
 }
 pub struct Pinned<'a> {
@@ -814,6 +846,102 @@ impl Pinned<'_> {
             None => self.tables.ids(self.tx),
         }
     }
+    // Exact postings retain priority for broad reference queries; small
+    // metadata intersections can avoid decoding an enormous posting list.
+    fn use_borrowed_opening(
+        &self,
+        q: &Query,
+        allowed: Option<&std::collections::BTreeSet<GameId>>,
+    ) -> Result<bool> {
+        let mainline_exact = matches!(
+            q.position.as_ref(),
+            Some(PositionQuery {
+                position: Position::Exact(_),
+                scope: Scope::Mainline,
+                ..
+            })
+        );
+        if !mainline_exact {
+            return Ok(false);
+        }
+        if !self.coverage.exact_positions {
+            return Ok(true);
+        }
+        let Some(ids) = allowed else {
+            return Ok(false);
+        };
+        if ids.is_empty() {
+            return Ok(true);
+        }
+        let Some(PositionQuery {
+            position: Position::Exact(start),
+            occurrences: Occurrences::FirstPerGame,
+            ..
+        }) = &q.position
+        else {
+            return Ok(false);
+        };
+        // The measured replay win is strongest at the standard initial
+        // board. Deeper and repeated-position queries can require a full
+        // game replay per metadata candidate even when postings are tiny.
+        // Preserve the indexed strategy there, pending a richer cost model.
+        if !MainlineExact::new(start)?.is_standard_start() {
+            return Ok(false);
+        }
+        let count = mutable::position_game_count_hint(
+            &Lmdb {
+                table: self.tables.index,
+                tx: self.tx,
+            },
+            start,
+        )?;
+        Ok(count.is_some_and(|n| (ids.len() as u64).saturating_mul(64) <= n))
+    }
+    fn borrowed_opening(
+        &self,
+        q: &Query,
+        allowed: Option<&std::collections::BTreeSet<GameId>>,
+        c: &Cancel,
+    ) -> Result<BTreeMap<Option<MoveWord>, OpeningStats>> {
+        let Some(PositionQuery {
+            position: Position::Exact(start),
+            occurrences,
+            ..
+        }) = &q.position
+        else {
+            return Err(Error::Invalid("exact opening query".into()));
+        };
+        let exact = MainlineExact::new(start)?;
+        let mut stats = BTreeMap::new();
+        let mut visit = |header: Header| -> Result<()> {
+            c.check()?;
+            if !plybyte_index_lab::header_matches(&header, &q.filter) {
+                return Ok(());
+            }
+            let (start, words) =
+                self.tables
+                    .borrowed_moves(self.tx, header.id, header.mainline_plies)?;
+            exact.accumulate_next(&start, words, *occurrences, &header, &mut stats, c)
+        };
+        if let Some(ids) = allowed {
+            for &id in ids {
+                c.check()?;
+                visit(self.header(id)?)?;
+            }
+        } else {
+            for row in self.tables.header.iter(self.tx).map_err(io)? {
+                c.check()?;
+                let (k, b) = row.map_err(io)?;
+                let h = self.tables.decode_header(self.tx, b)?;
+                if key(h.id).as_slice() != k {
+                    return Err(bad("header ID"));
+                }
+                visit(h)?;
+            }
+        }
+        c.check()?;
+        Ok(stats)
+    }
     /// Explain the existing exact path without changing its execution.
     pub fn explain_query(&self, q: &Query, c: &Cancel) -> Result<serde_json::Value> {
         c.check()?;
@@ -838,6 +966,7 @@ impl Pinned<'_> {
             "exact_postings":exact,
             "metadata_candidates":allowed.as_ref().map(|v|v.len()),
             "cached_aggregate":cached||opening_cached,
+            "aggregate_strategy":if opening_cached{"opening-cache"}else if cached{"cached-exact"}else if self.use_borrowed_opening(q,allowed.as_ref())?{"borrowed-mainline-aggregate"}else if exact{"exact-postings"}else{"metadata-or-replay"},
             "independent_opening_cache":opening_cached,
             "planning_ns":timer.elapsed().as_nanos() as u64
         }))
@@ -889,6 +1018,9 @@ impl Pinned<'_> {
             return Ok(v);
         }
         let allowed = self.candidates(q, c)?;
+        if self.use_borrowed_opening(q, allowed.as_ref())? {
+            return self.borrowed_opening(q, allowed.as_ref(), c);
+        }
         let ids = self.scan_ids(q, allowed.as_ref())?;
         if !self.coverage.exact_positions {
             return mutable::scan_aggregate(self, q, ids, c);
@@ -996,7 +1128,7 @@ impl Pinned<'_> {
         c: &Cancel,
         profile: bool,
         prefix_plies: Option<usize>,
-        visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+        mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
     ) -> Result<FragmentDiagnostics> {
         self.fragment_execute(
             fragment,
@@ -1008,7 +1140,11 @@ impl Pinned<'_> {
             c,
             profile,
             prefix_plies,
-            visit,
+            false,
+            |id, hits| {
+                visit(id, hits)?;
+                Ok(true)
+            },
         )
     }
     /// Production policy selects execution on the pinned generation. The
@@ -1023,7 +1159,7 @@ impl Pinned<'_> {
         range: Option<(GameId, GameId)>,
         c: &Cancel,
         profile: bool,
-        visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+        mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
     ) -> Result<FragmentDiagnostics> {
         self.fragment_execute(
             fragment,
@@ -1035,6 +1171,37 @@ impl Pinned<'_> {
             c,
             profile,
             None,
+            true,
+            |id, hits| {
+                visit(id, hits)?;
+                Ok(true)
+            },
+        )
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn fragment_visit_auto_until(
+        &self,
+        fragment: &CompiledFragment,
+        filter: &Filter,
+        metadata: &CompiledMetadata,
+        occurrences: Occurrences,
+        range: Option<(GameId, GameId)>,
+        c: &Cancel,
+        profile: bool,
+        sample_plan: bool,
+        visit: impl FnMut(GameId, Vec<Hit>) -> Result<bool>,
+    ) -> Result<FragmentDiagnostics> {
+        self.fragment_execute(
+            fragment,
+            filter,
+            metadata,
+            occurrences,
+            None,
+            range,
+            c,
+            profile,
+            None,
+            sample_plan,
             visit,
         )
     }
@@ -1050,7 +1217,8 @@ impl Pinned<'_> {
         c: &Cancel,
         profile: bool,
         prefix_plies: Option<usize>,
-        mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+        sample_plan: bool,
+        mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<bool>,
     ) -> Result<FragmentDiagnostics> {
         if range.is_some_and(|(a, b)| a > b) {
             return Err(Error::Invalid("invalid id range".into()));
@@ -1082,11 +1250,46 @@ impl Pinned<'_> {
             .is_some_and(|ids| ids.len() <= 1024 || ids.len().saturating_mul(16) <= live);
         // Terminal classification is cheap and decisive even for short windows.
         // Metadata-first selective scans avoid per-candidate summary seeks.
-        let prune = prune.unwrap_or_else(|| {
+        let automatic = prune.is_none();
+        let mut prune = prune.unwrap_or_else(|| {
             self.summaries.enabled()
-                && (metadata.needs_ending() || (!selective && !fragment.prefers_direct_replay()))
+                && (metadata.needs_ending()
+                    || (!selective
+                        && !fragment.prefers_direct_replay()
+                        && !fragment.prefers_initial_first(occurrences)))
         });
+        // The sample only chooses an exact execution path; it never
+        // rejects records. Count-free pages skip the sample so a cheap
+        // page does not pay more planning than it needs. Avoid sampling
+        // unrelated records for metadata-restricted or partitioned scans.
+        let mut planner_sampled = 0u64;
+        let mut planner_possible = 0u64;
+        if automatic
+            && sample_plan
+            && prune
+            && range.is_none()
+            && allowed.is_none()
+            && matches!(filter, Filter::All)
+            && !metadata.needs_header_facts()
+            && !metadata.needs_ending()
+            && live >= 4096
+            && fragment.short_first_window(occurrences)
+        {
+            for row in self.tables.summary.iter(self.tx).map_err(io)?.take(64) {
+                c.check()?;
+                let (_, bytes) = row.map_err(io)?;
+                planner_sampled += 1;
+                if self.summaries.may_match(bytes, fragment)? {
+                    planner_possible += 1;
+                }
+            }
+            if planner_sampled == 64 && planner_possible >= 56 {
+                prune = false;
+            }
+        }
         let mut d = FragmentDiagnostics {
+            planner_sampled,
+            planner_possible,
             direct_ranges: u64::from(!prune),
             summary_ranges: u64::from(prune),
             metadata_ranges: u64::from(allowed.is_some()),
@@ -1099,6 +1302,13 @@ impl Pinned<'_> {
             planning_ns: planning.map_or(0, |t| t.elapsed().as_nanos() as u64),
             ..Default::default()
         };
+        let stop = std::cell::Cell::new(false);
+        let mut visit = |id, hits| {
+            if !visit(id, hits)? {
+                stop.set(true);
+            }
+            Ok(())
+        };
         let borrowed = |id,
                         plies,
                         d: &mut FragmentDiagnostics,
@@ -1106,22 +1316,49 @@ impl Pinned<'_> {
          -> Result<()> {
             let t = profile.then(Instant::now);
             let (start, words) = self.tables.borrowed_moves(self.tx, id, plies)?;
+            let variation = if fragment.scope() == Scope::AllVariations {
+                self.tables.variations.get(self.tx, &key(id)).map_err(io)?
+            } else {
+                None
+            };
+            let line = if let Some(v) = variation {
+                let mut line = compact_record::line(words);
+                compact_record::apply_variations(&mut line, v)?;
+                d.branched_replays += 1;
+                Some(line)
+            } else {
+                if fragment.scope() == Scope::AllVariations {
+                    d.branchless_replays += 1;
+                }
+                None
+            };
             d.bodies += 1;
             if let Some(t) = t {
                 d.body_ns += t.elapsed().as_nanos() as u64;
             }
             let t = profile.then(Instant::now);
             let mut hits = vec![];
-            fragment.visit_mainline_bytes(
-                (id, &start, words),
-                occurrences,
-                c,
-                &mut d.work,
-                |h| {
-                    hits.push(h);
-                    Ok(())
-                },
-            )?;
+            let mut emit = |h| {
+                hits.push(h);
+                Ok(())
+            };
+            if let Some(line) = line.as_ref() {
+                fragment.visit_validated_line_hits(
+                    (id, &start, line),
+                    occurrences,
+                    c,
+                    &mut d.work,
+                    &mut emit,
+                )?;
+            } else {
+                fragment.visit_validated_branchless_bytes(
+                    (id, &start, words),
+                    occurrences,
+                    c,
+                    &mut d.work,
+                    &mut emit,
+                )?;
+            }
             if let Some(t) = t {
                 d.replay_ns += t.elapsed().as_nanos() as u64;
             }
@@ -1171,16 +1408,17 @@ impl Pinned<'_> {
             // proves record identity. Read the fixed ID and ply count only;
             // no entity strings or metadata are constructed. Other filters
             // retain the complete typed header decoder.
-            if !has_facts
-                && matches!(filter, Filter::All)
+            if matches!(filter, Filter::All)
                 && !metadata.needs_header_facts()
                 && (!prune || summary.is_some())
                 && prefix_plies.is_none()
-                && fragment.scope() == Scope::Mainline
                 && (!metadata.needs_ending() || ending_proved)
             {
                 if let Some(bytes) = header {
                     let t = profile.then(Instant::now);
+                    if has_facts && !scope.accepts(self.tables.record_kind(self.tx, id)?) {
+                        return Ok(());
+                    }
                     let (header_id, plies) = compact_record::header_identity(bytes)?;
                     if header_id != id {
                         return Err(bad("header identity"));
@@ -1314,7 +1552,7 @@ impl Pinned<'_> {
             // The canonical moves2 stream can be replayed directly.
             // Endings require current checker state; keep their original
             // checked route until the separate terminal projection is selected.
-            if fragment.scope() == Scope::Mainline && (!metadata.needs_ending() || ending_proved) {
+            if !metadata.needs_ending() || ending_proved {
                 return borrowed(id, h.mainline_plies, &mut d, &mut visit);
             }
             let t = profile.then(Instant::now);
@@ -1351,10 +1589,16 @@ impl Pinned<'_> {
             if let Some((lo, hi)) = range {
                 for &id in ids.range(lo..=hi) {
                     run(id, None, None, 0)?;
+                    if stop.get() {
+                        break;
+                    }
                 }
             } else {
                 for id in ids {
                     run(id, None, None, 0)?;
+                    if stop.get() {
+                        break;
+                    }
                 }
             }
         } else {
@@ -1385,8 +1629,11 @@ impl Pinned<'_> {
                                 Some(v),
                                 elapsed,
                             )?;
+                            if stop.get() {
+                                break;
+                            }
                         }
-                        if summaries.next().transpose().map_err(io)?.is_some() {
+                        if !stop.get() && summaries.next().transpose().map_err(io)?.is_some() {
                             return Err(bad("orphan summary cursor row"));
                         }
                     } else {
@@ -1398,6 +1645,9 @@ impl Pinned<'_> {
                                 None,
                                 0,
                             )?;
+                            if stop.get() {
+                                break;
+                            }
                         }
                     }
                 }};
@@ -1423,6 +1673,24 @@ impl Pinned<'_> {
         }
         c.check()?;
         Ok(d)
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn pattern_visit_auto(
+        &self,
+        q: &Pattern,
+        scope: Scope,
+        occurrences: Occurrences,
+        range: (GameId, GameId),
+        profile: bool,
+        c: &Cancel,
+        visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+    ) -> Result<FragmentDiagnostics> {
+        q.validate()?;
+        let prune = self.summaries.enabled()
+            && !(scope == Scope::Mainline
+                && occurrences == Occurrences::FirstPerGame
+                && q.matches_standard_start()?);
+        self.pattern_visit_range(q, scope, occurrences, prune, range, profile, c, visit)
     }
     /// Native material/pawn extension benchmark. Uses the same authoritative
     /// tables and shared exact Pattern matcher; no alternate game store.
@@ -1491,12 +1759,7 @@ impl Pinned<'_> {
                 }
             }
             let t = profile.then(Instant::now);
-            if has_facts
-                && self
-                    .tables
-                    .attributes(self.tx, id)?
-                    .is_some_and(|a| a.kind != RecordKind::Game)
-            {
+            if has_facts && self.tables.record_kind(self.tx, id)? != RecordKind::Game {
                 continue;
             }
             let mut hits = vec![];
@@ -2782,6 +3045,27 @@ impl UnifiedLab {
 mod tests {
     use super::*;
     use std::path::PathBuf;
+    #[test]
+    fn record_kind_projection_matches_full_attributes() {
+        let g = plybyte_conformance::fixtures::semantic_games()
+            .unwrap()
+            .remove(0);
+        for kind in [
+            RecordKind::Game,
+            RecordKind::Analysis,
+            RecordKind::GuidingText,
+            RecordKind::NonPlayable,
+            RecordKind::Inactive,
+        ] {
+            let mut attrs = RecordAttributes::authored(&g).unwrap();
+            attrs.kind = kind;
+            attrs.annotator = Some("A long unrelated name".repeat(20));
+            let bytes = bincode::serialize(&attrs).unwrap();
+            assert_eq!(projected_record_kind(&bytes).unwrap(), kind);
+        }
+        assert!(projected_record_kind(&[0, 0, 0]).is_err());
+        assert!(projected_record_kind(&[255, 0, 0, 0]).is_err());
+    }
     #[test]
     fn native_atomic_split_records_and_pinned_scope() {
         let root =

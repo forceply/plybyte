@@ -987,6 +987,20 @@ pub fn query_bits(
 }
 /// Diagnostic only: true when the requested exact aggregate can use the
 /// complete cached statistics rather than replay or filtered postings.
+/// Cheap position-frequency hint from the exact postings directory.
+/// Missing full-key headers mean a singleton or absent position, not a
+/// proven empty result. Never use this hint to reject candidate membership.
+pub fn position_game_count_hint(r: &impl DiskRead, start: &Start) -> Result<Option<u64>> {
+    let k = Key::of(&start.board()?);
+    let Some(v) = r.get(&hkey(&k), MAX_BLOCK + 8)? else {
+        return Ok(None);
+    };
+    let n = u64_at(&v, 0)?;
+    if n == 0 || n > RARE && v.len() != 8 {
+        return Err(err("mutable frequency header"));
+    }
+    Ok(Some(n))
+}
 pub fn has_cached_aggregate(r: &impl DiskRead, q: &Query) -> Result<bool> {
     if q.filter != Filter::All {
         return Ok(false);
