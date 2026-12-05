@@ -188,13 +188,50 @@ lifetime/thread constraints. Local release tests passed; independent
 safety review and public CI are still required. This is a research wrapper,
 not a recommended production dependency.
 
+## Five-patch qualification and external linkage
+
+The full five-patch series passed native run 47556549080 (4,778 checks)
+and physical interchange run 47556549283 (3,456 checks). The driver,
+backup synchronization and correctness jobs passed. Complete raw native
+and interchange evidence is retained as compressed JSON with SHA-256
+manifests. Repeated actual corpus run 47556549039 also passed; 1M table
+scan speedups were 1.086/1.048/1.085x, with random lookup ratios
+1.001/0.997/1.004x. The 3.41M public scale tier is now registered in CI.
+
+The Linux transaction fault experiment injects ENOSPC into the first,
+second or third dirty-page write during commit, with checksums on/off,
+for official and patched engines. All 12 cases return ENOSPC, reopen
+with the old exact committed payload and entry count, then successfully
+commit and reopen a durable retry. This is controlled I/O injection,
+not real filesystem exhaustion or machine power loss.
+
+The isolated external-link experiment compiles pinned official and
+patched libraries as static archives and shared ELF libraries, and
+compares 35 C/Rust ABI layout/constant/version values and 88 exported
+mdb_* symbols. All four Cargo link arms passed the ABI comparison and
+three-table physical self-test; ldd confirms actual dynamic versus
+static selection. The build script modification is applied exclusively
+to a disposable copy of the existing vendor tree. It is not a proposed
+production configuration interface: an externally supplied binary must
+have verified source, exact header/ABI, compile options, linkage and
+runtime identity. No arbitrary system liblmdb fallback is acceptable.
+
+Linux coexistence experiment: separate official 0.9.37 and 1.0.3 shared
+libraries, explicit RTLD_LOCAL handles, -Bsymbolic internal binding,
+separate disposable database files, both load orders, 128 durable
+writes and 128 verified reads. This does not qualify arbitrary
+global symbol mixing, simultaneous access to one file by different
+generations, other platforms, or cross-library handle transfer.
+Existing P0 installed-consumer and local registry rehearsals remain
+the packaging baseline. No publishing or upstream submission.
+
 ## Handoff to P0
 
 Continue native developer preview with the existing official 1.0.3
 checksum-free production configuration. Do not adopt the patches or the
 driver yet. If checksummed operation is exposed later, require the explicit
-checksum callback and verified backups. The four experimental reliability fixes merit
-separate cross-platform qualification and an internal patch series. No
+checksum callback and verified backups. The five experimental reliability fixes passed their current
+compatibility matrices but remain internal research candidates. No
 permanent fork, publication or upstream communication has been made.
-See the OpenSpec tasks for pending crash/map/disk/reader exhaustion, true empty
-environment, cross-platform portability, ABI, fuzzing, and chess workloads.
+See the OpenSpec tasks for remaining physical filesystem/power-loss tests,
+expanded ABI, fuzzing, full chess workloads and independent safety review.

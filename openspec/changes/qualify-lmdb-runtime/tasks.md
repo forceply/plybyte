@@ -16,13 +16,18 @@
 - [x] Implement 6-producer/6-consumer physical interchange workflow and verify its mechanics locally (576 operations).
 - [x] Collect six-platform physical interchange evidence for four patches (3,456 successful operations, run 47556084217).
 - [x] Implement path-backup sync/error propagation candidate and qualify 32 Linux injected cases; preserve fd/pipe semantics.
-- [ ] Requalify five-patch series on all six platforms.
-- [ ] Qualify physical disk exhaustion during transactions (not just injected ENOSPC during copy), crash/power-loss durability of buffered backup, ABI, and physical interchange across all six platforms with the complete patch series.
+- [x] Requalify five-patch series on all six platforms (4,778 native and 3,456 interchange checks; 47556549080/47556549283).
+- [x] Qualify injected dirty-page write ENOSPC during commit, old-snapshot reopening, and durable retry (12 Linux cases).
+- [ ] Qualify actual bounded filesystem exhaustion during transactions, power-loss/atomic publication durability, and expanded cross-platform ABI.
 - [x] Implement bounded shared read-only driver, forgotten transaction quarantine, and compile-fail borrow/thread tests; local release tests pass.
 - [ ] Extend sanitizers to the full native matrix, run fuzzing and independent Rust safety audit; qualify bounded concurrent readers and writable driver semantics.
-- [ ] Investigate exact official-source packaging options, optional external linkage, symbol coexistence and upstream updates.
+- [x] Demonstrate isolated Linux external static/dynamic Cargo linkage for official and patched engines; compare C/Rust ABI and exported symbol set.
+- [x] Demonstrate isolated Linux 0.9.37/1.0.3 loader coexistence on separate files in both load orders.
+- [ ] Complete independent cross-platform external-linkage qualification and upstream maintenance/policy review.
 - [x] Implement physical chess-table driver harness with SHA-256 verification, local synthetic self-test, and registered public corpus CI.
 - [x] Collect real physical chess-table comparison (25k/100k/1M) and preserve paired raw measurements.
+- [x] Repeat real physical chess-table comparison after driver safety changes and retain evidence (47556549039).
+- [ ] Collect 3.41M-game physical driver qualification (CI registered).
 - [ ] Measure full actual PlyByte registered workloads and native C/Rust profile breakdown with identical engine/layout/durability.
 - [x] Implement reserved value writes, deletion, and panic rollback checks in isolated driver.
 - [ ] Evaluate reserve, append, DUPFIXED/MULTIPLE, batched retrieval, cursor reuse and profitable engine-level optimizations only where profiling supports them.

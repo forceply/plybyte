@@ -1,0 +1,129 @@
+{
+  "run": 47556549080,
+  "total": 4778,
+  "failures": 0,
+  "reports": [
+    {
+      "artifact": "p6-native-macos-15.json.gz",
+      "checks": 809,
+      "raw_sha256": "78a05cd1c8352a968018660e1348ea7a14d3c0a8a5a139e84e3359e4fc455461",
+      "unsupported": [],
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7",
+        "0005-sync-path-backup-output.patch": "095d8262ebb9df1a1ee418bf0d56bde7008037a1cbd84a192d265aa79d0f3fe8"
+      }
+    },
+    {
+      "artifact": "p6-native-macos-15-intel.json.gz",
+      "checks": 829,
+      "raw_sha256": "3792594b6a37e4c0a1d67a97dd3f4399a123f7eab6504993af78855a96c14ff0",
+      "unsupported": [],
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7",
+        "0005-sync-path-backup-output.patch": "095d8262ebb9df1a1ee418bf0d56bde7008037a1cbd84a192d265aa79d0f3fe8"
+      }
+    },
+    {
+      "artifact": "p6-native-ubuntu-24.04.json.gz",
+      "checks": 837,
+      "raw_sha256": "f9d1498b797092b0f1b74de125180b41ade6f29f645041c1fe82c048eda57771",
+      "unsupported": [],
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7",
+        "0005-sync-path-backup-output.patch": "095d8262ebb9df1a1ee418bf0d56bde7008037a1cbd84a192d265aa79d0f3fe8"
+      }
+    },
+    {
+      "artifact": "p6-native-ubuntu-24.04-arm.json.gz",
+      "checks": 813,
+      "raw_sha256": "c3a703c63b64e51013e0b29f98019702481cd3be27214b0d40d3edfeda4f0694",
+      "unsupported": [],
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7",
+        "0005-sync-path-backup-output.patch": "095d8262ebb9df1a1ee418bf0d56bde7008037a1cbd84a192d265aa79d0f3fe8"
+      }
+    },
+    {
+      "artifact": "p6-native-windows-11-arm.json.gz",
+      "checks": 745,
+      "raw_sha256": "60e53ca0acf11dd91bd14b7275e9eea3e35b199eb36b8560571209c4fea5cc3e",
+      "unsupported": [
+        {
+          "page": 1024,
+          "count": 256,
+          "checksum": 1,
+          "producer": "official",
+          "failed_consumers": 3
+        },
+        {
+          "page": 1024,
+          "count": 256,
+          "checksum": 1,
+          "producer": "marker",
+          "failed_consumers": 3
+        },
+        {
+          "page": 1024,
+          "count": 256,
+          "checksum": 1,
+          "producer": "patched",
+          "failed_consumers": 3
+        }
+      ],
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7",
+        "0005-sync-path-backup-output.patch": "095d8262ebb9df1a1ee418bf0d56bde7008037a1cbd84a192d265aa79d0f3fe8"
+      }
+    },
+    {
+      "artifact": "p6-native-windows-2025.json.gz",
+      "checks": 745,
+      "raw_sha256": "82ebfa033f2597dc561345a82124755aae42acbd5949149363cc38786387110c",
+      "unsupported": [
+        {
+          "page": 1024,
+          "count": 256,
+          "checksum": 1,
+          "producer": "official",
+          "failed_consumers": 3
+        },
+        {
+          "page": 1024,
+          "count": 256,
+          "checksum": 1,
+          "producer": "marker",
+          "failed_consumers": 3
+        },
+        {
+          "page": 1024,
+          "count": 256,
+          "checksum": 1,
+          "producer": "patched",
+          "failed_consumers": 3
+        }
+      ],
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7",
+        "0005-sync-path-backup-output.patch": "095d8262ebb9df1a1ee418bf0d56bde7008037a1cbd84a192d265aa79d0f3fe8"
+      }
+    }
+  ]
+}

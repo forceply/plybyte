@@ -64,6 +64,7 @@ jobs:
           persist-credentials: false
       - run: python research/lmdb-runtime/sanitize.py --output p6-sanitizer.json
       - run: python research/lmdb-runtime/backup_sync.py --output p6-backup-sync.json
+      - run: python research/lmdb-runtime/transaction_fault.py --output p6-transaction-fault.json
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -71,4 +72,25 @@ jobs:
           path: |
             p6-sanitizer.json
             p6-backup-sync.json
+            p6-transaction-fault.json
+          retention-days: 14
+  linkage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: python research/lmdb-runtime/linkage.py --scratch "$RUNNER_TEMP/p6-linkage" --output p6-linkage.json
+        env:
+          RUSTUP_TOOLCHAIN: 1.97.1
+      - run: python research/lmdb-runtime/coexistence.py --output p6-coexistence.json
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: p6-linkage
+          path: |
+            p6-linkage.json
+            p6-coexistence.json
           retention-days: 14

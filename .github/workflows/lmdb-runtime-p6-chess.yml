@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tier: [smoke, rich, standard]
+        tier: [smoke, rich, standard, scale]
     env:
       CARGO_BUILD_JOBS: 2
       CARGO_INCREMENTAL: 0
