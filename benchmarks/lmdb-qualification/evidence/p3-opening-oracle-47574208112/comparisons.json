@@ -1,0 +1,63 @@
+{
+  "passed": true,
+  "reference_run": 47574208112,
+  "native_run": 47573639965,
+  "checks": [
+    {
+      "preset": "compact",
+      "arm": "base",
+      "compared": 40,
+      "matched": 40,
+      "mismatches": []
+    },
+    {
+      "preset": "compact",
+      "arm": "candidate",
+      "compared": 40,
+      "matched": 40,
+      "mismatches": []
+    },
+    {
+      "preset": "personal",
+      "arm": "base",
+      "compared": 40,
+      "matched": 40,
+      "mismatches": []
+    },
+    {
+      "preset": "personal",
+      "arm": "candidate",
+      "compared": 40,
+      "matched": 40,
+      "mismatches": []
+    },
+    {
+      "preset": "opening-cache-only",
+      "arm": "base",
+      "compared": 40,
+      "matched": 40,
+      "mismatches": []
+    },
+    {
+      "preset": "opening-cache-only",
+      "arm": "candidate",
+      "compared": 40,
+      "matched": 40,
+      "mismatches": []
+    },
+    {
+      "preset": "reference",
+      "arm": "base",
+      "compared": 40,
+      "matched": 40,
+      "mismatches": []
+    },
+    {
+      "preset": "reference",
+      "arm": "candidate",
+      "compared": 40,
+      "matched": 40,
+      "mismatches": []
+    }
+  ]
+}

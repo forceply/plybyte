@@ -29,3 +29,37 @@ Open items: measured planner threshold, actual summary/no-summary marginal cost 
 ## Qualification recovery
 
 Original correctness run 47563950306 passed all eight jobs; specifically the two native application regressions and storage-independent borrowed exact visitor comparison ran successfully. The practical benchmark run 47563950385 failed at the first test build, before any measurements, because the standalone index crate requires its experiments feature. Add the feature to that command and guard the test file consistently with the crate. Merged P0 f3b6072 on the isolated branch, preserving both example registrations and all inherited evidence verbatim. Separately, P0 opening-profile run 47563513415 failed with Board96 conversion. GigaChess play_fast maintains neither hash nor checker cache; play_checkered maintains checkers but not hash. Board96 serialization validates both. For the finite 101-key cache seed generator use full checked play (only 101 boards, not hot replay), and test serialization/roundtrip before corpus processing. Existing MainlineExact uses play_checkered only on nonserialized boards and exact identity does not use the cached hash. Notify P0 to apply the same seed-generator correction. The previous production performance baseline is unchanged; no measured improvement yet.
+
+## Completed practical public API qualification — 25k and 100k
+
+Run 47573639965 at ec939f6 passed smoke/rich, all four profiles, complete membership/occurrence/count/first-and-second-page/opening-statistic identity checks on identical compacted files. Independent opening oracle 47574208112 at 7a1726a passed, with 25,000 games and 1,648,722 mainline plies; all 320 comparisons (40 combinations x 4 profiles x baseline/candidate) agree exactly with the independent PGN reference, including counts, result buckets, terminal buckets, and ratings. Both reports and complete original artifacts are retained in benchmarks/lmdb-qualification/evidence/p3-practical-47573639965 and p3-opening-oracle-47574208112. The .zst artifacts preserve exact expanded SHA256 recorded in sha256.json. Million-game job remains running.
+
+### Application results (same runner, one worker, warm public API medians)
+
+| Personal workload | 25k baseline ms | 25k candidate ms | 100k baseline ms | 100k candidate ms |
+|---|---:|---:|---:|---:|
+| Count-free initial page | 51.326 | 0.090 | 198.519 | 0.087 |
+| Count-free strict move-10 | 60.235 | 0.159 | 249.114 | 0.214 |
+| Count-free rare bishop | 10.050 | 0.494 | 71.965 | 0.882 |
+| Count-free joker/exclude | 104.868 | 0.181 | 407.044 | 0.200 |
+| Count-free variation | 70.711 | 0.267 | 866.191 | 0.458 |
+| Opening root, first | 111.565 | 38.859 | 1101.576 | 150.799 |
+| Opening after e4 c5, first | 637.448 | 146.829 | 3296.276 | 598.724 |
+| Five-position opening session | 2359.149 | 579.121 | 12946.818 | 2297.314 |
+| Player-filtered root | 0.491 | 0.209 | 1.699 | 0.285 |
+| Filtered draws after e4 c5 | 5.340 | 1.803 | 27.390 | 7.868 |
+
+The 100k initial page visits 26 candidates instead of 100k, and second page median 0.088716 ms. The rare first page visits 1263 records, second page 0.79129 ms. Exact-count pages still scan full candidates: initial ~201 ms, variation ~866 ms. The application must request count-free pages to obtain the improvement; no count was silently omitted from counted requests. At 25k the same-runner CBVault CLI full-ID initial 5.035 ms vs Personal public API 51.061 ms, rare 123.016 vs 10.436 ms, move-10 32.796 vs 59.917 ms, joker 48.044 vs 95.749 ms. Do not compare CBVault full memberships to count-free pages as a speedup. No universal full-search superiority.
+
+| Profile | 25k complete bytes | 100k complete bytes | 25k import s | 100k import s |
+|---|---:|---:|---:|---:|
+| Compact | 10457088 | 149991424 | 3.154 | 31.455 |
+| Personal | 27938816 | 220680192 | 5.493 | 48.806 |
+| Opening-only (101 keys) | 10555392 | 150237184 | 3.122 | 31.402 |
+| Reference | 104407040 | 1083129856 | 43.854 | 821.787 |
+
+Cache build additionally 0.733 / 8.063 s. Cache physical increment 98,304 / 245,760 B; five covered unfiltered opening positions ~0.054 / 0.060 ms per session, unchanged by P3. Personal summary live pages 4,829,184 / 18,407,424 B, secondary 12,652,544 / 52,281,344 B. Personal vs Reference summary/secondary identical; Personal is the same advanced filter performance without full exact postings. A true isolated summary-only ablation is not yet measured on this current preview; Compact-vs-Personal includes secondary indexes, so do not attribute all footprint or acceleration to summary alone. Ten durable edit cycles per profile and per-child RSS recorded in raw evidence. No format change from this patch.
+
+### Planner correction prompted by measured regression
+
+Prior metadata-count-only heuristic improved Reference root queries but sometimes made deeper queries slower than indexed execution. For the 25k player/rare transposition, previous exact postings 0.042 ms became 0.665 ms borrowed; rich 0.089 -> 0.985 ms. For rich filtered draw at e4 c5 4.616 -> 7.879 ms. The corrective patch restricts indexed-database borrowed execution to first-per-game standard-initial-board queries where the existing full-key posting header indicates at least 64 position candidates per metadata candidate (empty metadata sets may return via empty replay). Other exact indexed requests retain postings, including all-occurrence searches and nonroot positions. Compact/Personal borrowed streaming unchanged. No posting-count hint used as a correctness filter; a missing full header is not proof of absence. New native regression exercises common-root metadata replay, rare singleton posting and repeated-root all-occurrence policy. This is conservative, not an optimized global cost model; it also sacrifices measured improvements at some later high-frequency positions to avoid demonstrated regressions. Actual new threshold performance not yet measured. This follow-up is on research/p3-opening-oracle to avoid cancelling the still-running million job on research/p3-practical-search. P0 may adopt it after hosted correctness, alongside PR #6; do not merge experimental CI files unnecessarily.
