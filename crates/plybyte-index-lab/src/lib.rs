@@ -147,6 +147,9 @@ impl MainlineExact {
             occupied: COLORS.map(|c| b.occ_color(c)),
         })
     }
+    pub fn is_standard_start(&self) -> bool {
+        self.matches(&Board::startpos())
+    }
     fn matches(&self, b: &Board) -> bool {
         self.target.0[32] == u8::from(b.turn() == Color::Black)
             && self.target.0[33] == u8::from(b.is_chess960())

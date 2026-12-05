@@ -826,8 +826,35 @@ impl Pinned<'_> {
         if !self.coverage.exact_positions {
             return Ok(true);
         }
-        let live = self.tables.header.stat(self.tx).map_err(io)?.entries;
-        Ok(allowed.is_some_and(|ids| ids.len() <= 128 || ids.len().saturating_mul(128) <= live))
+        let Some(ids) = allowed else {
+            return Ok(false);
+        };
+        if ids.is_empty() {
+            return Ok(true);
+        }
+        let Some(PositionQuery {
+            position: Position::Exact(start),
+            occurrences: Occurrences::FirstPerGame,
+            ..
+        }) = &q.position
+        else {
+            return Ok(false);
+        };
+        // The measured replay win is strongest at the standard initial
+        // board. Deeper and repeated-position queries can require a full
+        // game replay per metadata candidate even when postings are tiny.
+        // Preserve the indexed strategy there, pending a richer cost model.
+        if !MainlineExact::new(start)?.is_standard_start() {
+            return Ok(false);
+        }
+        let count = mutable::position_game_count_hint(
+            &Lmdb {
+                table: self.tables.index,
+                tx: self.tx,
+            },
+            start,
+        )?;
+        Ok(count.is_some_and(|n| (ids.len() as u64).saturating_mul(64) <= n))
     }
     fn borrowed_opening(
         &self,

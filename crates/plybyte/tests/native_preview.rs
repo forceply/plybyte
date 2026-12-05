@@ -755,3 +755,58 @@ fn borrowed_opening_aggregation_matches_complete_occurrences() {
     }
     db.close();
 }
+
+#[test]
+fn reference_opening_planner_preserves_rare_postings_and_common_root_replay() {
+    let root = scratch();
+    let c = Cancel::default();
+    let db = NativeDatabase::create(
+        &root.0.join("opening-cost"),
+        IndexOptions::REFERENCE,
+        opts(),
+    )
+    .unwrap();
+    let common = "[White \"Other\"]\n[Black \"Opponent\"]\n[Result \"*\"]\n\n1. e4 *\n\n";
+    let rare = "[White \"Target\"]\n[Black \"Opponent\"]\n[Result \"*\"]\n\n1. Nf3 *\n\n";
+    let corpus = common.repeat(80) + rare;
+    db.import_pgn(Input::new(corpus), 16, &c).unwrap();
+    db.read(&c, |s| {
+        let filter = Filter::Text {
+            field: Field::White,
+            mode: TextMatch::Exact,
+            value: "Target".into(),
+        };
+        let q = Query {
+            filter,
+            position: Some(PositionQuery {
+                position: Position::Exact(Start::Standard),
+                scope: Scope::Mainline,
+                occurrences: Occurrences::FirstPerGame,
+            }),
+            sort: Sort::Id,
+        };
+        assert_eq!(
+            s.explain(&q)?["aggregate_strategy"],
+            "borrowed-mainline-aggregate"
+        );
+        let stats = s.aggregate(&q)?;
+        assert_eq!(stats.values().map(|v| v.count).sum::<u64>(), 1);
+        let mut deep = q.clone();
+        deep.position.as_mut().unwrap().position = Position::Exact(Start::Fen {
+            fen: "rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 1 1".into(),
+            chess960: false,
+        });
+        assert_eq!(s.explain(&deep)?["aggregate_strategy"], "exact-postings");
+        assert_eq!(s.aggregate(&deep)?[&None].count, 1);
+        let mut repeated = q;
+        repeated.position.as_mut().unwrap().occurrences = Occurrences::All;
+        assert_eq!(
+            s.explain(&repeated)?["aggregate_strategy"],
+            "exact-postings"
+        );
+        assert_eq!(s.aggregate(&repeated)?, stats);
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}
