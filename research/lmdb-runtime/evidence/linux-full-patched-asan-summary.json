@@ -1,0 +1,15 @@
+{
+  "total": 837,
+  "failures": 0,
+  "patched_consumer_checks": 339,
+  "raw_sha256": "064059dbbce2918e60412d3a5760000870ffe7fe19a3d8b37707c67084d54e24",
+  "patches": {
+    "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+    "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+    "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+    "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7",
+    "0005-sync-path-backup-output.patch": "095d8262ebb9df1a1ee418bf0d56bde7008037a1cbd84a192d265aa79d0f3fe8",
+    "0006-release-failed-reader-cache.patch": "d3b55d5ade0a5e0a1223371a6215b40fff343224bea5e921509463d40386a783"
+  },
+  "platform": "Linux-6.12.117+deb13-amd64-x86_64-with-glibc2.41"
+}

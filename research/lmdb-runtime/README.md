@@ -225,13 +225,51 @@ generations, other platforms, or cross-library handle transfer.
 Existing P0 installed-consumer and local registry rehearsals remain
 the packaging baseline. No publishing or upstream submission.
 
+## Full patched-arm sanitizer matrix and reader admission ownership
+
+The extended CI run 47560946159 passed the six native hosts, driver,
+focused sanitizers, backup sync, injected transaction I/O faults,
+external static/shared linkage and isolated coexistence. General
+correctness run 47560946146 also passed. CI reports are retained in
+evidence/extended-47560946159.
+
+A new full-matrix Linux ASan/LSan mode uncovered a 131,072-byte allocation
+leak in the top-level read transaction begin failure path when the
+reader table is full and remap/checksum support is active. The sixth
+candidate patch releases the top-level read transaction's own remap
+cache on failed begin, without releasing a nested transaction's
+borrowed parent cache or the preallocated write transaction.
+The independent official-versus-patched reader-limit control passes
+12 checks, including the expected original leak. The full 837-operation
+matrix with the six-patch consumer instrumented passes all checks
+(339 patched-consumer operations). Original/marker controls remain
+uninstrumented in that matrix; the targeted sanitizer regressions
+retain their original negative controls. No blanket sanitizer
+cleanliness claim for uninstrumented controls.
+
+A new cross-platform ABI job compares the 35 C/patched-C/generated-Rust
+layout, alignment, constant, and version values independently on each
+native platform. A separate Ubuntu CI job uses a dedicated 32 MiB
+loop-mounted ext4 image to test actual filesystem capacity exhaustion
+during an uncommitted transaction, reopening the old exact snapshot and
+recovering after freeing the filler file. The harness rejects ordinary
+directories and unbounded or non-ext4 filesystems. Local native
+create/verify/retry smoke and mount-guard checks passed; actual
+capacity exhaustion must be verified by the CI job. It is intentionally
+not run against the development host filesystem.
+
+The six-patch native and interchange matrices must be rerun. The
+already-qualified five-patch evidence remains valid for that exact
+series. No patch adoption or public package release is authorized.
+
 ## Handoff to P0
 
 Continue native developer preview with the existing official 1.0.3
 checksum-free production configuration. Do not adopt the patches or the
 driver yet. If checksummed operation is exposed later, require the explicit
-checksum callback and verified backups. The five experimental reliability fixes passed their current
-compatibility matrices but remain internal research candidates. No
+checksum callback and verified backups. The five earlier experimental reliability fixes passed their current
+compatibility matrices; the sixth passed the focused and full patched-arm
+Linux sanitizer checks. All remain research candidates. No
 permanent fork, publication or upstream communication has been made.
 See the OpenSpec tasks for remaining physical filesystem/power-loss tests,
 expanded ABI, fuzzing, full chess workloads and independent safety review.

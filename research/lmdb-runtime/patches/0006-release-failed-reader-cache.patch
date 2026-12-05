@@ -1,0 +1,16 @@
+--- a/libraries/liblmdb/mdb.c
++++ b/libraries/liblmdb/mdb.c
+@@ -3628,7 +3628,12 @@
+ 	}
+ 	if (rc) {
+ 		if (txn != env->me_txn0) {
+-			/* mt_rpages belongs to parent */
++#if MDB_RPAGE_CACHE
++			/* Failed top-level read begins own their remap cache.
++			 * Nested transactions borrow their parent's cache. */
++			if (!parent)
++				free(txn->mt_rpages);
++#endif
+ 			if (!F_ISSET(flags, MDB_RDONLY)) {
+ 				free(txn->mt_u.dirty_list);
+ 			}

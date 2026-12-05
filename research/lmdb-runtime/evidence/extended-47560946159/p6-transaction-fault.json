@@ -1,0 +1,134 @@
+[
+  {
+    "arm": "official",
+    "checksum": 0,
+    "fail_at": 1,
+    "rc": 0,
+    "stderr": "",
+    "commit_rc": 28,
+    "write_calls": 1,
+    "rollback_verified": true,
+    "retry_verified": true
+  },
+  {
+    "arm": "official",
+    "checksum": 0,
+    "fail_at": 2,
+    "rc": 0,
+    "stderr": "",
+    "commit_rc": 28,
+    "write_calls": 2,
+    "rollback_verified": true,
+    "retry_verified": true
+  },
+  {
+    "arm": "official",
+    "checksum": 0,
+    "fail_at": 3,
+    "rc": 0,
+    "stderr": "",
+    "commit_rc": 28,
+    "write_calls": 4,
+    "rollback_verified": true,
+    "retry_verified": true
+  },
+  {
+    "arm": "official",
+    "checksum": 1,
+    "fail_at": 1,
+    "rc": 0,
+    "stderr": "",
+    "commit_rc": 28,
+    "write_calls": 1,
+    "rollback_verified": true,
+    "retry_verified": true
+  },
+  {
+    "arm": "official",
+    "checksum": 1,
+    "fail_at": 2,
+    "rc": 0,
+    "stderr": "",
+    "commit_rc": 28,
+    "write_calls": 2,
+    "rollback_verified": true,
+    "retry_verified": true
+  },
+  {
+    "arm": "official",
+    "checksum": 1,
+    "fail_at": 3,
+    "rc": 0,
+    "stderr": "",
+    "commit_rc": 28,
+    "write_calls": 4,
+    "rollback_verified": true,
+    "retry_verified": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 0,
+    "fail_at": 1,
+    "rc": 0,
+    "stderr": "",
+    "commit_rc": 28,
+    "write_calls": 1,
+    "rollback_verified": true,
+    "retry_verified": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 0,
+    "fail_at": 2,
+    "rc": 0,
+    "stderr": "",
+    "commit_rc": 28,
+    "write_calls": 2,
+    "rollback_verified": true,
+    "retry_verified": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 0,
+    "fail_at": 3,
+    "rc": 0,
+    "stderr": "",
+    "commit_rc": 28,
+    "write_calls": 4,
+    "rollback_verified": true,
+    "retry_verified": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 1,
+    "fail_at": 1,
+    "rc": 0,
+    "stderr": "",
+    "commit_rc": 28,
+    "write_calls": 1,
+    "rollback_verified": true,
+    "retry_verified": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 1,
+    "fail_at": 2,
+    "rc": 0,
+    "stderr": "",
+    "commit_rc": 28,
+    "write_calls": 2,
+    "rollback_verified": true,
+    "retry_verified": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 1,
+    "fail_at": 3,
+    "rc": 0,
+    "stderr": "",
+    "commit_rc": 28,
+    "write_calls": 4,
+    "rollback_verified": true,
+    "retry_verified": true
+  }
+]

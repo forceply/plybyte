@@ -1,0 +1,110 @@
+[
+  {
+    "arm": "official",
+    "checksum": 0,
+    "operation": "create",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "official",
+    "checksum": 0,
+    "operation": "reader-limit",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "official",
+    "checksum": 0,
+    "operation": "verify",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "official",
+    "checksum": 1,
+    "operation": "create",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "official",
+    "checksum": 1,
+    "operation": "reader-limit",
+    "rc": 1,
+    "expected_leak": true,
+    "passed": true,
+    "stderr": "\n=================================================================\n==1138033==ERROR: LeakSanitizer: detected memory leaks\n\nDirect leak of 131072 byte(s) in 1 object(s) allocated from:\n    #0 0x7f483baf4c57 in malloc ../../../../src/libsanitizer/asan/asan_malloc_linux.cpp:69\n    #1 0x418620 in mdb_txn_begin <scratch>/official/libraries/liblmdb/mdb.c:3543\n    #2 0x406832 in reader_limit /home/debian/worktrees/plybyte-lmdb-runtime/research/lmdb-runtime/checksum_matrix.c:95\n    #3 0x406832 in main /home/debian/worktrees/plybyte-lmdb-runtime/research/lmdb-runtime/checksum_matrix.c:135\n    #4 0x7f483b835ca7  (/lib/x86_64-linux-gnu/libc.so.6+0x29ca7) (BuildId: 5e5b51f4c39af9ac589408c1dc432ba390a273cc)\n\nSUMMARY: AddressSanitizer: 131072 byte(s) leaked in 1 allocation(s).\n"
+  },
+  {
+    "arm": "official",
+    "checksum": 1,
+    "operation": "verify",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "checksum": 0,
+    "operation": "create",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "checksum": 0,
+    "operation": "reader-limit",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "checksum": 0,
+    "operation": "verify",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "checksum": 1,
+    "operation": "create",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "checksum": 1,
+    "operation": "reader-limit",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "checksum": 1,
+    "operation": "verify",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  }
+]

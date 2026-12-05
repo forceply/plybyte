@@ -14,14 +14,20 @@ def main():
     p.add_argument("--output",type=pathlib.Path,required=True)
     p.add_argument("--check-only",action="store_true",help="Check exact source provenance and patch applicability without building")
     p.add_argument("--exchange-out",type=pathlib.Path,help="Build and export independently verified official/patched exchange fixtures instead of local matrix")
+    p.add_argument("--asan-patched",action="store_true",help="Run the full matrix with ASan/LSan on the patched arm; Linux only")
     a=p.parse_args()
+    if a.asan_patched:
+        if platform.system()!="Linux" or a.exchange_out or a.check_only:
+            p.error("--asan-patched requires the Linux local qualification matrix")
+        os.environ["ASAN_OPTIONS"]="detect_leaks=1:halt_on_error=1"
+
     manifest=json.loads((QUAL/"upstream.json").read_text())["1.0.3"]
     source=QUAL/"upstream/1.0.3"
     sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
     for name,digest in manifest["files"].items():
         if sha(source/name)!=digest:raise RuntimeError("source hash mismatch: "+name)
     rows=[]
-    report={"upstream":manifest["revision"],"platform":platform.platform(),"machine":platform.machine(),"patches":{p.name:sha(p) for p in PATCHES},"rows":rows}
+    report={"upstream":manifest["revision"],"platform":platform.platform(),"machine":platform.machine(),"patches":{p.name:sha(p) for p in PATCHES},"sanitized_patched_arm":a.asan_patched,"rows":rows}
     def save():
         a.output.parent.mkdir(parents=True,exist_ok=True)
         a.output.write_text(json.dumps(report,indent=2)+"\n")
@@ -40,11 +46,14 @@ def main():
             if not shutil.which("cmake") and os.name!="nt":
                 exe=root/kind/"probe"
                 cmd=[os.environ.get("CC","cc"),"-O2","-I"+str(tree),HERE/"checksum_matrix.c",tree/"mdb.c",tree/"midl.c",tree/"module.c","-lpthread","-ldl","-o",exe]
+                if a.asan_patched and kind=="patched":cmd[1:1]=["-g","-fsanitize=address","-fno-omit-frame-pointer","-no-pie"]
                 subprocess.run([str(x) for x in cmd],check=True)
                 bins[kind]=exe
                 continue
             build=root/kind/"build"
             cmd=["cmake","-S",str(HERE),"-B",str(build),"-DCMAKE_BUILD_TYPE=Release",f"-DLMDB_SRC={tree}"]
+            if a.asan_patched and kind=="patched":
+                cmd+=["-DCMAKE_C_FLAGS=-g -fsanitize=address -fno-omit-frame-pointer","-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address -no-pie"]
             if os.name=="nt":cmd+=["-A","ARM64" if platform.machine().lower() in ("arm64","aarch64") else "x64"]
             subprocess.run(cmd,check=True)
             subprocess.run(["cmake","--build",str(build),"--config","Release","--parallel","2"],check=True)
@@ -63,7 +72,7 @@ def main():
              with tempfile.TemporaryDirectory(dir=root) as case:
                 path=pathlib.Path(case)
                 def record(kind,op,file,rc,stderr,expected,**extra):
-                    passed=(rc==0 if expected=="ok" else rc!=0 and expected.lower() in stderr.lower())
+                    passed=(rc==0 if expected=="ok" else rc!=0 and expected.lower() in stderr.lower()) and not any(x in stderr for x in ("AddressSanitizer","LeakSanitizer"))
                     rows.append(dict(page=page,count=n,checksum=checksum,producer=producer,consumer=kind,operation=op,file=file.name,rc=rc,stderr=stderr.strip(),expected=expected,passed=passed,**extra))
                     save();return passed
                 def call(kind,op,file,gen=0,extra=(),expected="ok",sum_override=None):
@@ -158,7 +167,7 @@ def main():
                     finally:
                         if proc.poll() is None:proc.kill();proc.wait()
         def lifecycle_record(producer,consumer,operation,file,rc,stderr,expected,**extra):
-            passed=(rc==0 if expected=="ok" else rc!=0 and expected.lower() in stderr.lower())
+            passed=(rc==0 if expected=="ok" else rc!=0 and expected.lower() in stderr.lower()) and not any(x in stderr for x in ("AddressSanitizer","LeakSanitizer"))
             rows.append(dict(producer=producer,consumer=consumer,operation=operation,file=file.name,rc=rc,stderr=stderr.strip(),expected=expected,passed=passed,**extra))
             save();return passed
         exercise(bins,root,lifecycle_record,run)

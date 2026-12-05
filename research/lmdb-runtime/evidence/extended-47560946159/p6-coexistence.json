@@ -1,0 +1,48 @@
+{
+  "libraries": {
+    "0.9.37": {
+      "revision": "ff3f48f7ba57ed482567ed23b0019c5eabada293",
+      "sha256": "86350f84704c2a2306f76ac7a140601176533ab188645287e2c5778292507995"
+    },
+    "1.0.3": {
+      "revision": "d4dc8e21ddbcb0c3d6a53b3c19c87559fad2b402",
+      "sha256": "3bda25058b77da0e80431cc4a6c77a03358459adf2f4268a9b5ee514209f7318"
+    }
+  },
+  "results": [
+    {
+      "load_order": [
+        [
+          0,
+          9,
+          37
+        ],
+        [
+          1,
+          0,
+          3
+        ]
+      ],
+      "durable_writes": 64,
+      "verified_reads": 64,
+      "distinct_handles": true
+    },
+    {
+      "load_order": [
+        [
+          1,
+          0,
+          3
+        ],
+        [
+          0,
+          9,
+          37
+        ]
+      ],
+      "durable_writes": 64,
+      "verified_reads": 64,
+      "distinct_handles": true
+    }
+  ]
+}

@@ -1,0 +1,322 @@
+[
+  {
+    "arm": "before-sync",
+    "checksum": 0,
+    "compact": 0,
+    "inject": 0,
+    "fdapi": 0,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "before-sync",
+    "checksum": 0,
+    "compact": 0,
+    "inject": 0,
+    "fdapi": 1,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "before-sync",
+    "checksum": 0,
+    "compact": 0,
+    "inject": 1,
+    "fdapi": 0,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "before-sync",
+    "checksum": 0,
+    "compact": 0,
+    "inject": 1,
+    "fdapi": 1,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "before-sync",
+    "checksum": 0,
+    "compact": 1,
+    "inject": 0,
+    "fdapi": 0,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "before-sync",
+    "checksum": 0,
+    "compact": 1,
+    "inject": 0,
+    "fdapi": 1,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "before-sync",
+    "checksum": 0,
+    "compact": 1,
+    "inject": 1,
+    "fdapi": 0,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "before-sync",
+    "checksum": 0,
+    "compact": 1,
+    "inject": 1,
+    "fdapi": 1,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "before-sync",
+    "checksum": 1,
+    "compact": 0,
+    "inject": 0,
+    "fdapi": 0,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "before-sync",
+    "checksum": 1,
+    "compact": 0,
+    "inject": 0,
+    "fdapi": 1,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "before-sync",
+    "checksum": 1,
+    "compact": 0,
+    "inject": 1,
+    "fdapi": 0,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "before-sync",
+    "checksum": 1,
+    "compact": 0,
+    "inject": 1,
+    "fdapi": 1,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "before-sync",
+    "checksum": 1,
+    "compact": 1,
+    "inject": 0,
+    "fdapi": 0,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "before-sync",
+    "checksum": 1,
+    "compact": 1,
+    "inject": 0,
+    "fdapi": 1,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "before-sync",
+    "checksum": 1,
+    "compact": 1,
+    "inject": 1,
+    "fdapi": 0,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "before-sync",
+    "checksum": 1,
+    "compact": 1,
+    "inject": 1,
+    "fdapi": 1,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 0,
+    "compact": 0,
+    "inject": 0,
+    "fdapi": 0,
+    "rc": 0,
+    "sync_calls": 1,
+    "passed": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 0,
+    "compact": 0,
+    "inject": 0,
+    "fdapi": 1,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 0,
+    "compact": 0,
+    "inject": 1,
+    "fdapi": 0,
+    "rc": 5,
+    "sync_calls": 1,
+    "passed": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 0,
+    "compact": 0,
+    "inject": 1,
+    "fdapi": 1,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 0,
+    "compact": 1,
+    "inject": 0,
+    "fdapi": 0,
+    "rc": 0,
+    "sync_calls": 1,
+    "passed": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 0,
+    "compact": 1,
+    "inject": 0,
+    "fdapi": 1,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 0,
+    "compact": 1,
+    "inject": 1,
+    "fdapi": 0,
+    "rc": 5,
+    "sync_calls": 1,
+    "passed": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 0,
+    "compact": 1,
+    "inject": 1,
+    "fdapi": 1,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 1,
+    "compact": 0,
+    "inject": 0,
+    "fdapi": 0,
+    "rc": 0,
+    "sync_calls": 1,
+    "passed": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 1,
+    "compact": 0,
+    "inject": 0,
+    "fdapi": 1,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 1,
+    "compact": 0,
+    "inject": 1,
+    "fdapi": 0,
+    "rc": 5,
+    "sync_calls": 1,
+    "passed": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 1,
+    "compact": 0,
+    "inject": 1,
+    "fdapi": 1,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 1,
+    "compact": 1,
+    "inject": 0,
+    "fdapi": 0,
+    "rc": 0,
+    "sync_calls": 1,
+    "passed": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 1,
+    "compact": 1,
+    "inject": 0,
+    "fdapi": 1,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 1,
+    "compact": 1,
+    "inject": 1,
+    "fdapi": 0,
+    "rc": 5,
+    "sync_calls": 1,
+    "passed": true
+  },
+  {
+    "arm": "patched",
+    "checksum": 1,
+    "compact": 1,
+    "inject": 1,
+    "fdapi": 1,
+    "rc": 0,
+    "sync_calls": 0,
+    "passed": true
+  }
+]

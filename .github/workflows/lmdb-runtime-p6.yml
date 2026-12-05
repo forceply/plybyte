@@ -12,7 +12,7 @@ permissions:
   contents: read
 jobs:
   native:
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -23,11 +23,17 @@ jobs:
         with:
           persist-credentials: false
       - run: python research/lmdb-runtime/qualify.py --output p6-native.json
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: python research/lmdb-runtime/abi_cross.py --output p6-abi.json
+        env:
+          RUSTUP_TOOLCHAIN: 1.97.1
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: p6-native-${{ matrix.os }}
-          path: p6-native.json
+          path: |
+            p6-native.json
+            p6-abi.json
           retention-days: 14
   driver:
     runs-on: ubuntu-24.04
@@ -63,6 +69,8 @@ jobs:
         with:
           persist-credentials: false
       - run: python research/lmdb-runtime/sanitize.py --output p6-sanitizer.json
+      - run: python research/lmdb-runtime/reader_leak.py --output p6-reader-leak.json
+      - run: python research/lmdb-runtime/qualify.py --asan-patched --output p6-sanitized-matrix.json
       - run: python research/lmdb-runtime/backup_sync.py --output p6-backup-sync.json
       - run: python research/lmdb-runtime/transaction_fault.py --output p6-transaction-fault.json
       - if: always()
@@ -71,6 +79,8 @@ jobs:
           name: p6-sanitizer
           path: |
             p6-sanitizer.json
+            p6-sanitized-matrix.json
+            p6-reader-leak.json
             p6-backup-sync.json
             p6-transaction-fault.json
           retention-days: 14
@@ -93,4 +103,31 @@ jobs:
           path: |
             p6-linkage.json
             p6-coexistence.json
+          retention-days: 14
+  filesystem-fault:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Exhaust a private 32 MiB ext4 image and verify recovery
+        shell: bash
+        run: |
+          set -eu
+          root=$(mktemp -d "$RUNNER_TEMP/p6-fs.XXXXXX")
+          image="$root/private.img"
+          mountpoint="$root/p6-private-fs-image"
+          mkdir "$mountpoint"
+          trap 'if mountpoint -q "$mountpoint"; then sudo umount "$mountpoint"; fi; rm -f "$image"; rmdir "$mountpoint" "$root"' EXIT
+          truncate -s 32M "$image"
+          mkfs.ext4 -F -m 0 "$image"
+          sudo mount -o loop,nosuid,nodev,noexec "$image" "$mountpoint"
+          sudo chown "$(id -u):$(id -g)" "$mountpoint"
+          python research/lmdb-runtime/filesystem_fault.py --mount "$mountpoint" --output p6-filesystem-fault.json
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: p6-filesystem-fault
+          path: p6-filesystem-fault.json
           retention-days: 14

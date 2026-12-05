@@ -18,11 +18,16 @@
 - [x] Implement path-backup sync/error propagation candidate and qualify 32 Linux injected cases; preserve fd/pipe semantics.
 - [x] Requalify five-patch series on all six platforms (4,778 native and 3,456 interchange checks; 47556549080/47556549283).
 - [x] Qualify injected dirty-page write ENOSPC during commit, old-snapshot reopening, and durable retry (12 Linux cases).
-- [ ] Qualify actual bounded filesystem exhaustion during transactions, power-loss/atomic publication durability, and expanded cross-platform ABI.
+- [x] Implement bounded private ext4 capacity exhaustion test and cross-platform C/Rust ABI comparison; local smoke/guard checks passed.
+- [ ] Collect actual ext4 capacity exhaustion and six-platform ABI CI evidence.
+- [ ] Qualify power-loss/atomic publication durability.
 - [x] Implement bounded shared read-only driver, forgotten transaction quarantine, and compile-fail borrow/thread tests; local release tests pass.
-- [ ] Extend sanitizers to the full native matrix, run fuzzing and independent Rust safety audit; qualify bounded concurrent readers and writable driver semantics.
+- [x] Extend ASan/LSan to full patched-arm Linux matrix; reproduce and correct failed-reader remap-cache leak; 837 checks pass.
+- [ ] Collect six-patch native and physical interchange CI evidence.
+- [ ] Run fuzzing and independent Rust safety audit; qualify bounded concurrent readers and writable driver semantics.
 - [x] Demonstrate isolated Linux external static/dynamic Cargo linkage for official and patched engines; compare C/Rust ABI and exported symbol set.
 - [x] Demonstrate isolated Linux 0.9.37/1.0.3 loader coexistence on separate files in both load orders.
+- [x] Collect public Linux linkage, coexistence and injected-fault CI results (47560946159); general correctness passed (47560946146).
 - [ ] Complete independent cross-platform external-linkage qualification and upstream maintenance/policy review.
 - [x] Implement physical chess-table driver harness with SHA-256 verification, local synthetic self-test, and registered public corpus CI.
 - [x] Collect real physical chess-table comparison (25k/100k/1M) and preserve paired raw measurements.

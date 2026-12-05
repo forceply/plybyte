@@ -18,6 +18,8 @@ copy output avoids direct-I/O alignment constraints on malloc-backed overflow
 buffers; path-based copy now has a separate sync/error propagation candidate
 (0005). File descriptor copies remain caller-owned and pipe-compatible.
 Actual power-loss and atomic publication still require separate tests.
+The sixth patch releases the top-level remapped read transaction cache
+when admission fails; nested transactions borrow their parent cache.
 The fourth patch makes overflow ownership explicit so the writer frees
 allocated buffers, but never borrowed mmap tails. Windows remap chunks
 are incompatible with 1 KiB pages; preserve that unsupported configuration
