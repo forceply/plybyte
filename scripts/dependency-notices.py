@@ -23,6 +23,12 @@ while pending:
     seen.add(id)
     pending.extend(d["pkg"] for d in nodes[id]["deps"] if any(k["kind"]!="dev" for k in d["dep_kinds"]))
 root=pathlib.Path(__file__).resolve().parents[1]
+supplemental=root/"vendor/dependency-notices"
+extra={}
+for entry in json.loads((supplemental/"manifest.json").read_text())["entries"]:
+    for package in entry["packages"]:
+        assert package not in extra,package
+        extra[package]=entry
 rows=[];texts={}
 for id in sorted(seen,key=lambda x:(packages[x]["name"],packages[x]["version"],x)):
     x=packages[id];path=pathlib.Path(x["manifest_path"]).parent
@@ -39,6 +45,17 @@ for id in sorted(seen,key=lambda x:(packages[x]["name"],packages[x]["version"],x
         h=hashlib.sha256(b).hexdigest()
         texts.setdefault(h,b.decode("utf-8",errors="replace"))
         row["texts"].append({"name":f.name,"sha256":h})
+    if not row["texts"]:
+        entry=extra.get(x["name"]+" "+x["version"])
+        if entry:
+            for t in entry["files"]:
+                b=(supplemental/t["file"]).read_bytes()
+                h=hashlib.sha256(b).hexdigest()
+                assert h==t["sha256"],t
+                texts.setdefault(h,b.decode("utf-8",errors="replace"))
+                row["texts"].append({"name":t["upstream_path"],"sha256":h,
+                    "upstream":entry["repository"],"revision":entry["revision"],
+                    "provenance":entry["provenance"]})
     assert row["license"] or row["texts"],row
     rows.append(row)
 a.output.mkdir(parents=True,exist_ok=True)

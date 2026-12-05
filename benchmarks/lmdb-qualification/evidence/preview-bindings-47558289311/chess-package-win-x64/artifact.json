@@ -1,0 +1,18 @@
+{
+  "id": 15949027386,
+  "name": "chess-package-win-x64",
+  "size_in_bytes": 3046136,
+  "expires_at": "2027-03-05T19:12:59Z",
+  "binaries": [
+    {
+      "path": "plybyte-chess-probe-0.1.0.tgz",
+      "bytes": 1198456,
+      "sha256": "fc78f3e4f735670273810c1a8915b401c7151239df2acf351c10c5c2058de465"
+    },
+    {
+      "path": "plybyte_chess_probe-0.1.0-cp39-abi3-win_amd64.whl",
+      "bytes": 1144192,
+      "sha256": "faff4eed5ae0a2c4e3a0ff6ddb2b4fc3411bdef74404e09574bf9ce7c0712997"
+    }
+  ]
+}

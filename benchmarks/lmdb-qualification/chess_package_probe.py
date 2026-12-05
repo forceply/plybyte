@@ -143,10 +143,55 @@ cached=pv("node","opening",query=q)
 assert pv("node","opening_cache",starts=[])["positions"]==0
 assert pv("python","opening",query=q)==cached
 assert "Edited" in pv("python","export")["jsonl"]
+# Ordinary application workflow with explicit advanced options, atomic
+# typed insertion/deletion, cancellation, streamed file exchange, and
+# independent index flags. No diagnostic API is used here.
+assert pv("node","stats")["records"]==1
+strict=pv("python","fragment",look="Pe4",exclude="Pd4",first=1,last=2,numbering="relative",variations=True,filter={"Text":{"field":"White","mode":"Exact","value":"Edited"}},page=page)
+assert strict["exact_total"]==1
+sid=pv("python","snapshot")["snapshot"]
+ins=pv("node","insert",expected=sid,record=record)
+assert len(ins["inserted"])==1
+id2=ins["inserted"][0]
+assert pv("python","stats")["records"]==2
+execute("python",preview,{"preview":True,"op":"commit","expected":ins["snapshot"],"changes":[{"delete":id2},{"delete":999999}]},True)
+assert pv("node","stats")["records"]==2
+sid=pv("node","commit",expected=ins["snapshot"],changes=[{"delete":id2}])["snapshot"]
+execute("python",preview,{"preview":True,"op":"delete","expected":ins["snapshot"],"id":1},True)
+assert pv("node","stats")["records"]==1
+execute("node",preview,{"preview":True,"op":"fragment","look":"Pe4","cancelled":True},True)
+dst=work/"public-export.jsonl"
+assert pv("python","export_file",destination=str(dst))["bytes"]==dst.stat().st_size
+other=work/"public-import.pbtest"
+def ov(lang,op,**kw):return execute(lang,other,{"op":op,"preview":True,**kw})
+ov("node","create",preset={"metadata":True,"exact_positions":False,"advanced_search":True})
+assert ov("python","import_file",source=str(dst),batch=1)["committed"]==1
+assert ov("node","record",id=1)==pv("python","record",id=1)
+assert ov("python","verify")["count"]==1
+assert pv("node","rebuild_indexes",expected=sid)["snapshot"]["source"]==sid["source"]
+# Reuse the hash-verified public native corpus produced by the fixture job.
+# Both installed languages execute the same native Rust importer.
+native=pathlib.Path(sys.argv[3]).resolve() if len(sys.argv)>3 else None
+native_imports={}
+if native is not None:
+    registered=json.loads((repo/"benchmarks/upstream/native-manifest.json").read_text())["tiers"]["smoke"]
+    for name,member in registered["members"].items():
+        assert (native/name).stat().st_size==member["bytes"]
+        assert hash(native/name)==member["sha256"]
+    for fmt,lang in (("cbh","python"),("2cbh","node")):
+        dest=work/(fmt+"-public-import.pbtest")
+        execute(lang,dest,{"preview":True,"op":"create","preset":"compact"})
+        result=execute(lang,dest,{"preview":True,"op":"import_file","source":str(native/(registered["stem"]+"."+fmt)),"batch":128})
+        assert result["committed"]==registered["games"]
+        otherlang="node" if lang=="python" else "python"
+        assert execute(otherlang,dest,{"preview":True,"op":"verify"})["count"]==registered["games"]
+        first=execute(otherlang,dest,{"preview":True,"op":"page","query":q,"page":page})
+        native_imports[fmt]={"committed":result["committed"],"initial_total":first["exact_total"],"writer":lang,"reader":otherlang}
+    assert native_imports["cbh"]["initial_total"]==native_imports["2cbh"]["initial_total"]
 # Optionally verify images produced by other architectures using installed packages.
 # A second matrix can reuse the exact wheel and tarball rather than rebuild.
 shutil.copyfile(wheel,out/wheel.name)
 shutil.copyfile(tgz,out/tgz.name)
-report={"native_version":"1.0.3","scenario_sha256":hash(fixture/"binding-scenario.json"),"games":len(scenario["games"]),"queries":len(scenario["queries"]),"advanced_queries":len(scenario["advanced"]),"operation_counts":counts,"public_preview_verified":True,"rollback_verified":True,"read_only_compact_verified":True,"pagination_verified":True,"pre_cancel_verified":True,"stale_generation_rejected":True,"wheel_sha256":hash(wheel),"npm_sha256":hash(tgz),"sealed_sha256":{lang:hash(out/(lang+"-sealed.pbtest")) for lang in ("python","node")},"qualification":"incremental native split records and P3 posting deltas; packages not published"}
+report={"native_imports":native_imports,"native_version":"1.0.3","scenario_sha256":hash(fixture/"binding-scenario.json"),"games":len(scenario["games"]),"queries":len(scenario["queries"]),"advanced_queries":len(scenario["advanced"]),"operation_counts":counts,"public_preview_verified":True,"rollback_verified":True,"read_only_compact_verified":True,"pagination_verified":True,"pre_cancel_verified":True,"stale_generation_rejected":True,"wheel_sha256":hash(wheel),"npm_sha256":hash(tgz),"sealed_sha256":{lang:hash(out/(lang+"-sealed.pbtest")) for lang in ("python","node")},"qualification":"incremental native split records and P3 posting deltas; packages not published"}
 (out/"report.json").write_text(json.dumps(report,indent=2))
 shutil.rmtree(work)

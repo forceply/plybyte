@@ -20,7 +20,8 @@ node=["dep:napi","dep:napi-derive","dep:napi-build","dep:napi-derive-backend"]
 plybyte-core={path="../../crates/plybyte-core"}
 plybyte-index-lab={path="../../crates/plybyte-index-lab",features=["native"]}
 plybyte-native={path="../../crates/plybyte-native"}
-plybyte={path="../../crates/plybyte"}
+plybyte={path="../../crates/plybyte",features=["cbvault"]}
+serde={version="1",features=["derive"]}
 serde_json="1"
 raw={package="lmdb-master3-sys",path="../../vendor/lmdb-master3-sys",features=["bindgen"]}
 pyo3={version="=0.26.0",features=["extension-module","abi3-py39"],optional=true}
