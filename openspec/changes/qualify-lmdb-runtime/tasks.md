@@ -40,6 +40,7 @@
 - [x] Implement application-level three-arm comparison using disposable checkout, same production semantic paths, complete record hashes, staged indexes, random/scan/exact/fragment/opening, durable writes, readers and compaction. Two-game baseline/direct local smoke passes.
 - [ ] Collect actual 25k/100k/1M three-arm workflow evidence and profile breakdown.
 - [x] Implement reserved value writes, deletion, and panic rollback checks in isolated driver.
-- [ ] Evaluate reserve, append, DUPFIXED/MULTIPLE, batched retrieval, cursor reuse and profitable engine-level optimizations only where profiling supports them.
+- [x] Implement batch-order/cursor and append/reserve screening with exact value verification, matched synchronous writes and measured sort/scatter cost; local synthetic screen passed.
+- [ ] Collect real chess-table batch/append/reserve evidence; investigate DUPFIXED/MULTIPLE, LTO/PGO or native changes only if supported by profiling.
 - [x] Document A–E adoption decision, exact limitations, patch maintenance and P0 integration proposal in ADOPTION.md.
 - [ ] Obtain owner approval before any production adoption; research candidate not integrated.

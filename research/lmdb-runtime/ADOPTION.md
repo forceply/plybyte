@@ -26,6 +26,25 @@ a full replacement driver. Equal compiler configuration, source corpus,
 native layout, batch size, durability and exact semantic hashes are
 required. No end-to-end speedup claimed until CI results arrive.
 
+## Access-pattern screening
+
+The synthetic RAM-backed 100k-record screen (raw evidence
+`evidence/linux-batch-synthetic.jsonl`) verifies exact results in original
+request order, includes sorting and scatter overhead, and uses identical
+128-record synchronous write batches. At 10,000 keys, median ns/lookup:
+Heed random 323.55, Heed sorted 269.21, raw sorted get 278.08, raw sorted
+cursor 194.61. At 128 keys, sorting instead adds overhead. Median ns/row
+for writes: Heed put 348.61, Heed append 230.47, raw put 348.86, raw append
+229.36, raw reserve append 232.14. These figures are synthetic screening
+results, not production import or device-sync timing. They justify testing
+ordered batches and cursor locality, not changing the native engine or
+replacing the transaction owner. Append requires proven monotonic unique
+keys; no ordering or durability relaxation is allowed. The real-corpus
+screen runs against the physical tables, preserving source hashes and
+verifying values. DUPFIXED/MULTIPLE, compiler LTO and PGO have not been
+qualified as beneficial; do not change layout or build policy without
+profile evidence.
+
 ## Safety / qualification boundary
 
 Independent C and Rust ABI values: 35 per platform, six platforms. Native

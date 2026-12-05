@@ -283,6 +283,19 @@ pub struct Cursor<'r> {
     _txn: PhantomData<&'r ()>,
 }
 impl Cursor<'_> {
+    /// Exact lookup using the existing cursor stack. The value borrows
+    /// the cursor, not the caller's key. After a miss, next restarts.
+    pub fn seek_exact(&mut self, key: &[u8]) -> Result<Option<&[u8]>> {
+        let mut k = val(key);
+        let mut v = empty();
+        let rc = unsafe { ffi::mdb_cursor_get(self.p.as_ptr(), &mut k, &mut v, ffi::MDB_SET) };
+        self.started = rc == 0;
+        match rc {
+            0 => Ok(Some(unsafe { bytes(v) })),
+            ffi::MDB_NOTFOUND => Ok(None),
+            rc => Err(rc),
+        }
+    }
     pub fn next(&mut self) -> Result<Option<(&[u8], &[u8])>> {
         let (mut k, mut v) = (empty(), empty());
         let op = if self.started {

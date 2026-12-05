@@ -9,6 +9,7 @@ def main():
     p.add_argument("--tier",choices=("smoke","rich","standard","scale"),required=True)
     p.add_argument("--cli",type=pathlib.Path,required=True)
     p.add_argument("--driver",type=pathlib.Path,required=True)
+    p.add_argument("--batch-driver",type=pathlib.Path)
     p.add_argument("--corpus",type=pathlib.Path,required=True)
     p.add_argument("--scratch",type=pathlib.Path,required=True)
     p.add_argument("--output",type=pathlib.Path,required=True)
@@ -38,6 +39,9 @@ def main():
     source_hash=sha(db)
     with (a.output/"driver.jsonl").open("w") as f:
         subprocess.run([str(a.driver.resolve()),str(db),str(n)],stdout=f,check=True,timeout=7200)
+    if a.batch_driver:
+        with (a.output/"batch.jsonl").open("w") as f:
+            subprocess.run([str(a.batch_driver.resolve()),str(db),str(n)],stdout=f,check=True,timeout=7200)
     assert sha(db)==source_hash,"read-only benchmark modified the source"
     after,_=call("stats-after","stats",db)
     fragment_after,_=call("fragment-after","fragment",db,"Pd4",1,40,25)

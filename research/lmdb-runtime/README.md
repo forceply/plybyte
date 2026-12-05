@@ -294,6 +294,19 @@ DBI flags, poisons failed batches and supports exclusive map growth;
 1,024 seeded model transactions and all eight release/lifetime tests pass.
 See [ADOPTION.md](ADOPTION.md) for the A–E decision and handoff.
 
+## Batch locality and insertion screening
+
+The isolated `batch_screen` probe compares five ordered/random lookup
+arms (128/1024/10000 keys per batch), five ordinary/append/reserve write
+arms, includes sorting and output scatter costs, and verifies values
+and order outside timing. The 100k synthetic self-test passed 93 report
+rows (see `evidence/linux-batch-synthetic.jsonl`). 10k sorted cursor
+lookup was 1.66x random Heed, sorted Heed was 1.20x, and Heed append was
+1.51x ordinary Heed insertion. Raw append and reserve did not improve on
+Heed append. Small sorting batches regressed. The public physical chess
+workflow now runs this additional screen on the actual imported tables;
+no real-table or end-to-end speedup is asserted before collecting CI.
+
 ## Handoff to P0
 
 Continue native developer preview with the existing official 1.0.3
@@ -303,5 +316,6 @@ checksum callback and verified backups. The five earlier experimental reliabilit
 compatibility matrices; the sixth passed the focused and full patched-arm
 Linux sanitizer checks. All remain research candidates. No
 permanent fork, publication or upstream communication has been made.
-See the OpenSpec tasks for remaining physical filesystem/power-loss tests,
-expanded ABI, fuzzing, full chess workloads and independent safety review.
+See the OpenSpec tasks for remaining actual power-loss and publication tests,
+external linkage across platforms, fuzzing, full chess workflows, optimization
+screens and independent safety review.

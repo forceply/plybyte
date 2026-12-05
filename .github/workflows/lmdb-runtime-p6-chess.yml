@@ -36,7 +36,7 @@ jobs:
           mkdir evidence
           { git rev-parse HEAD; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; rustc -Vv; } > evidence/environment.txt
           python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/p6-corpus"
-          python3 research/lmdb-runtime/chess_driver.py --tier "${{ matrix.tier }}" --cli target/release/plybyte --driver research/lmdb-runtime/driver/target/release/chess_scan --corpus "$RUNNER_TEMP/p6-corpus" --scratch "$RUNNER_TEMP/p6-db" --output evidence
+          python3 research/lmdb-runtime/chess_driver.py --tier "${{ matrix.tier }}" --cli target/release/plybyte --driver research/lmdb-runtime/driver/target/release/chess_scan --batch-driver research/lmdb-runtime/driver/target/release/batch_screen --corpus "$RUNNER_TEMP/p6-corpus" --scratch "$RUNNER_TEMP/p6-db" --output evidence
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
