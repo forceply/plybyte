@@ -1,0 +1,40 @@
+name: Opening-focused cache feasibility
+on:
+  push:
+    branches: [integration/p0-lmdb-qualification]
+    paths:
+      - ".github/workflows/native-opening-screen.yml"
+      - "crates/plybyte-native/examples/opening_screen.rs"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Build official native preview and bounded screen
+        run: |
+          cargo build --locked --release -p plybyte-cli
+          cargo build --locked --release -p plybyte-native --example opening_screen
+          python3 scripts/verify-corpus.py smoke "$RUNNER_TEMP/corpus"
+      - name: Full-game opening aggregate coverage
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          target/release/plybyte create "$RUNNER_TEMP/personal.pb" personal
+          target/release/plybyte import "$RUNNER_TEMP/personal.pb" "$RUNNER_TEMP/corpus/native/realistic-25000.2cbh" > evidence/import.json
+          /usr/bin/time -v -o evidence/resources.txt target/release/examples/opening_screen "$RUNNER_TEMP/personal.pb" "$RUNNER_TEMP/opening" > evidence/report.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: opening-screen
+          path: evidence/
