@@ -1,0 +1,18 @@
+{
+  "id": 15951149360,
+  "name": "chess-package-mac-arm64",
+  "size_in_bytes": 3835279,
+  "expires_at": "2027-03-05T20:07:18Z",
+  "binaries": [
+    {
+      "path": "plybyte-chess-probe-0.1.0.tgz",
+      "bytes": 1565652,
+      "sha256": "90cfb158fb1198b783c3701b90c29722090598c5b1d3fc368e0a755accc2799f"
+    },
+    {
+      "path": "plybyte_chess_probe-0.1.0-cp39-abi3-macosx_11_0_arm64.whl",
+      "bytes": 1565496,
+      "sha256": "a1076c20468afb7fa1aaf4e5cf0a1342543a475e719400f6f9aa57bfcd2d7929"
+    }
+  ]
+}

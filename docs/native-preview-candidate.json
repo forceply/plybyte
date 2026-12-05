@@ -1,183 +1,190 @@
 {
   "version": "0.1.0",
-  "status": "native developer-preview test candidate; not a release or production approval",
-  "source_revision": "29d715a89b8fd23433320451df008453eb77f5f0",
+  "status": "six-platform qualified native developer-preview candidate, awaiting owner acceptance; not published",
+  "source_revision": "f3b60721e205c79c06a03563a09ba67d297d1cfd",
   "native_runtime": "official LMDB 1.0.3",
-  "correctness_run": 47558289303,
-  "native_consumer_run": 47558289350,
+  "correctness_run": 47563513409,
+  "native_consumer_run": 47563513390,
   "artifacts": [
     {
       "platform": "linux-arm64",
-      "artifact_id": 15949200207,
-      "url": "https://github.com/itshak/plybyte/actions/runs/47558289350/artifacts/15949200207",
-      "expires_at": "2026-12-19T19:14:38Z",
+      "artifact_id": 15950163460,
+      "url": "https://github.com/itshak/plybyte/actions/runs/47563513390/artifacts/15950163460",
+      "expires_at": "2026-12-19T20:10:59Z",
       "binary": "bin/plybyte",
       "binary_bytes": 4661768,
       "binary_sha256": "ff087c41eabb6d190bda452e51af4ec9b588450df9fd961317aee31983ac9258"
     },
     {
       "platform": "linux-x64",
-      "artifact_id": 15948124469,
-      "url": "https://github.com/itshak/plybyte/actions/runs/47558289350/artifacts/15948124469",
-      "expires_at": "2026-12-19T19:15:25Z",
+      "artifact_id": 15950593592,
+      "url": "https://github.com/itshak/plybyte/actions/runs/47563513390/artifacts/15950593592",
+      "expires_at": "2026-12-19T20:09:32Z",
       "binary": "bin/plybyte",
       "binary_bytes": 4872752,
       "binary_sha256": "c992ff2498f4bbc386f25be9e76bd911c85c87413407f332cdaaf906a80a2c03"
     },
     {
       "platform": "mac-arm64",
-      "artifact_id": 15949300634,
-      "url": "https://github.com/itshak/plybyte/actions/runs/47558289350/artifacts/15949300634",
-      "expires_at": "2026-12-19T19:17:02Z",
+      "artifact_id": 15951421436,
+      "url": "https://github.com/itshak/plybyte/actions/runs/47563513390/artifacts/15951421436",
+      "expires_at": "2026-12-19T20:10:37Z",
       "binary": "bin/plybyte",
       "binary_bytes": 4322960,
       "binary_sha256": "c7007cd497b22bb6d8ed87b20ad3b1e2b9faa38eab5a7b0b9e0cb72cdd8c525e"
     },
     {
       "platform": "mac-x64",
-      "artifact_id": 15948124970,
-      "url": "https://github.com/itshak/plybyte/actions/runs/47558289350/artifacts/15948124970",
-      "expires_at": "2026-12-19T19:19:04Z",
+      "artifact_id": 15951655485,
+      "url": "https://github.com/itshak/plybyte/actions/runs/47563513390/artifacts/15951655485",
+      "expires_at": "2026-12-19T20:18:25Z",
       "binary": "bin/plybyte",
       "binary_bytes": 4504536,
       "binary_sha256": "d47bfd2ed10877f48ccd4ac059c4c25036c45c1588f1709771aea8e1b18a905d"
     },
     {
       "platform": "win-arm64",
-      "artifact_id": 15948639280,
-      "url": "https://github.com/itshak/plybyte/actions/runs/47558289350/artifacts/15948639280",
-      "expires_at": "2026-12-19T19:20:01Z",
+      "artifact_id": 15951253912,
+      "url": "https://github.com/itshak/plybyte/actions/runs/47563513390/artifacts/15951253912",
+      "expires_at": "2026-12-19T20:13:41Z",
       "binary": "bin/plybyte.exe",
       "binary_bytes": 3710464,
-      "binary_sha256": "8614f1a91fba5b3870af541227444476291ec1dc76842cec1ca7c0a45b84efa6"
+      "binary_sha256": "7dfd6212b3141d440fe310e6bb1b383a31067b3489ccde074ae77e64e8ce89d0"
     },
     {
       "platform": "win-x64",
-      "artifact_id": 15949395542,
-      "url": "https://github.com/itshak/plybyte/actions/runs/47558289350/artifacts/15949395542",
-      "expires_at": "2026-12-19T19:18:15Z",
+      "artifact_id": 15950714049,
+      "url": "https://github.com/itshak/plybyte/actions/runs/47563513390/artifacts/15950714049",
+      "expires_at": "2026-12-19T20:14:05Z",
       "binary": "bin/plybyte.exe",
       "binary_bytes": 4096512,
-      "binary_sha256": "a70b68c151ccd163516175a17f42c61cedf7f6c6cf7a488444fbf34089dacf4f"
+      "binary_sha256": "47966379aef65f9095bed9cba47105c6e372d57b0f432da0905531a5b516b5da"
     }
   ],
   "pending": [
-    "rebuild and qualify expanded binding transport and supplemental notices",
-    "owner review before publication or stable identifiers",
-    "Windows old-runtime simultaneous-load and macOS Node injection not asserted; export isolation passed"
+    "opening-only footprint benchmark rerun (fixture-only change 60611f4)",
+    "owner approval before publication or stable format identifiers"
   ],
-  "language_interoperability_run": 47558289311,
+  "language_interoperability_run": 47563513373,
   "linux_symbol_coexistence_evidence": "benchmarks/lmdb-qualification/evidence/preview-linux-symbol-coexistence-47556366393.json",
   "language_artifacts": [
     {
       "platform": "linux-arm64",
-      "artifact_id": 15949465679,
-      "url": "https://github.com/itshak/plybyte/actions/runs/47558289311/artifacts/15949465679",
-      "expires_at": "2027-03-05T19:12:59Z",
+      "artifact_id": 15950928451,
+      "url": "https://github.com/itshak/plybyte/actions/runs/47563513373/artifacts/15950928451",
+      "expires_at": "2027-03-05T20:07:18Z",
       "packages": [
         {
           "path": "plybyte-chess-probe-0.1.0.tgz",
-          "bytes": 1281819,
-          "sha256": "a1b249b98a20fc363d01cd95f1350ea169cf5a40d0ad6baee81fc681d7b34282"
+          "bytes": 1737467,
+          "sha256": "7baaf3ddb70a6d8ef8a3705f5cf9ffbdbe4b36ee562df39d85fed84cab5ec542"
         },
         {
           "path": "plybyte_chess_probe-0.1.0-cp39-abi3-manylinux_2_38_aarch64.whl",
-          "bytes": 1239965,
-          "sha256": "87a5bae78a683aa109302e575fd68ab6566b5bd4eec911843ff56d871991b78b"
+          "bytes": 1680417,
+          "sha256": "1cb34e59f064580e12c4c4841413ac81ece138472f2a173ab35eae3a0f4516f9"
         }
       ]
     },
     {
       "platform": "linux-x64",
-      "artifact_id": 15949156435,
-      "url": "https://github.com/itshak/plybyte/actions/runs/47558289311/artifacts/15949156435",
-      "expires_at": "2027-03-05T19:12:59Z",
+      "artifact_id": 15951359144,
+      "url": "https://github.com/itshak/plybyte/actions/runs/47563513373/artifacts/15951359144",
+      "expires_at": "2027-03-05T20:07:18Z",
       "packages": [
         {
           "path": "plybyte-chess-probe-0.1.0.tgz",
-          "bytes": 1306118,
-          "sha256": "0b377436f97a8e79ffcd57954e2c763b1453a513620bc1ed9554d183ccf2483c"
+          "bytes": 1790785,
+          "sha256": "99c64d3e741936df860771c13f6cbeaab9dd953e20ca5657bb61893fa88b1c3e"
         },
         {
           "path": "plybyte_chess_probe-0.1.0-cp39-abi3-manylinux_2_38_x86_64.whl",
-          "bytes": 1284153,
-          "sha256": "92f8a37f2e518d82e1e3f65b2a76e617b3416414b69ef8ce9fff89bc73e96db3"
+          "bytes": 1758376,
+          "sha256": "eb21a602c0e5ce0cca4dda269d78314c6895936bf3202300a7972ec4fc241dc0"
         }
       ]
     },
     {
       "platform": "mac-arm64",
-      "artifact_id": 15949640448,
-      "url": "https://github.com/itshak/plybyte/actions/runs/47558289311/artifacts/15949640448",
-      "expires_at": "2027-03-05T19:12:59Z",
+      "artifact_id": 15951149360,
+      "url": "https://github.com/itshak/plybyte/actions/runs/47563513373/artifacts/15951149360",
+      "expires_at": "2027-03-05T20:07:18Z",
       "packages": [
         {
           "path": "plybyte-chess-probe-0.1.0.tgz",
-          "bytes": 1154481,
-          "sha256": "df76de94137908ae26f50e8f8634dc0a0fde3dca9189ee3a980bb90fdaead1f4"
+          "bytes": 1565652,
+          "sha256": "90cfb158fb1198b783c3701b90c29722090598c5b1d3fc368e0a755accc2799f"
         },
         {
           "path": "plybyte_chess_probe-0.1.0-cp39-abi3-macosx_11_0_arm64.whl",
-          "bytes": 1151841,
-          "sha256": "4d3d7c2210bf7057735d86dbc9a7dfbb5245982bf84fb0b10294248f9a0a2128"
+          "bytes": 1565496,
+          "sha256": "a1076c20468afb7fa1aaf4e5cf0a1342543a475e719400f6f9aa57bfcd2d7929"
         }
       ]
     },
     {
       "platform": "mac-x64",
-      "artifact_id": 15949242424,
-      "url": "https://github.com/itshak/plybyte/actions/runs/47558289311/artifacts/15949242424",
-      "expires_at": "2027-03-05T19:12:59Z",
+      "artifact_id": 15952135591,
+      "url": "https://github.com/itshak/plybyte/actions/runs/47563513373/artifacts/15952135591",
+      "expires_at": "2027-03-05T20:07:18Z",
       "packages": [
         {
           "path": "plybyte-chess-probe-0.1.0.tgz",
-          "bytes": 1209375,
-          "sha256": "aad2c660c5fbe6a7841774579368069895c26d978a92d62a5ed82f3e02f2f5a5"
+          "bytes": 1649773,
+          "sha256": "1525f764c124ef7fa3755b6ae9cad67ae8141b299824a1e3874a2b1dc1fd9c6a"
         },
         {
           "path": "plybyte_chess_probe-0.1.0-cp39-abi3-macosx_10_12_x86_64.whl",
-          "bytes": 1210324,
-          "sha256": "ad8dfadec88893df6e78a6cd00a754c5132ab6ae1401b6a4892c62c014e7a3d9"
+          "bytes": 1648917,
+          "sha256": "c7e08d0e85255ca2fba036619a257781cc2cc78adc8d23635458e29105070c97"
         }
       ]
     },
     {
       "platform": "win-arm64",
-      "artifact_id": 15948842589,
-      "url": "https://github.com/itshak/plybyte/actions/runs/47558289311/artifacts/15948842589",
-      "expires_at": "2027-03-05T19:12:59Z",
+      "artifact_id": 15951755021,
+      "url": "https://github.com/itshak/plybyte/actions/runs/47563513373/artifacts/15951755021",
+      "expires_at": "2027-03-05T20:07:18Z",
       "packages": [
         {
           "path": "plybyte-chess-probe-0.1.0.tgz",
-          "bytes": 1156001,
-          "sha256": "a4c3de2155997a552ba5806edf1b6efb24897efb82ff62bd3d2bc04fd4b4bf15"
+          "bytes": 1570444,
+          "sha256": "48ac7c4190137915c823cc928a3781f795b7cc55acb93adfc120436f51aeb169"
         },
         {
           "path": "plybyte_chess_probe-0.1.0-cp39-abi3-win_arm64.whl",
-          "bytes": 1084775,
-          "sha256": "ec33ccbbb1b2affbdaf0b58f376d2ab7bdb59372c23f6b777dfa7d1de7809fb1"
+          "bytes": 1478375,
+          "sha256": "e8d7d939ea0e332bd569ac932c5c7d09807a8c64671d35410b4a4a77185fb241"
         }
       ]
     },
     {
       "platform": "win-x64",
-      "artifact_id": 15949027386,
-      "url": "https://github.com/itshak/plybyte/actions/runs/47558289311/artifacts/15949027386",
-      "expires_at": "2027-03-05T19:12:59Z",
+      "artifact_id": 15951188068,
+      "url": "https://github.com/itshak/plybyte/actions/runs/47563513373/artifacts/15951188068",
+      "expires_at": "2027-03-05T20:07:18Z",
       "packages": [
         {
           "path": "plybyte-chess-probe-0.1.0.tgz",
-          "bytes": 1198456,
-          "sha256": "fc78f3e4f735670273810c1a8915b401c7151239df2acf351c10c5c2058de465"
+          "bytes": 1646833,
+          "sha256": "c962f825c88d306d9ef0f4ff60cba8dd8f79e1bb9971f082bbe64f5f76836f1a"
         },
         {
           "path": "plybyte_chess_probe-0.1.0-cp39-abi3-win_amd64.whl",
-          "bytes": 1144192,
-          "sha256": "faff4eed5ae0a2c4e3a0ff6ddb2b4fc3411bdef74404e09574bf9ce7c0712997"
+          "bytes": 1578501,
+          "sha256": "32af42cba5f50bb78cb290c60b28cc4f4eb89ab3b2e9640590604092513afeaf"
         }
       ]
     }
   ],
   "staged_index_run": 47557131717,
-  "multiprocess_run": 47558289284
+  "multiprocess_run": 47558289284,
+  "official_runtime_run": 47563513321,
+  "benchmark_lab_run": 47563513366,
+  "verified_physical_roundtrips": 72,
+  "binding_lock_sha256": "98fc1887d112f46ba8a9045ea03f9cc9b9bd089086d387d2928f40a14e409102",
+  "known_limitations": [
+    "native export isolation verified on all six targets; simultaneous old LMDB DLL not loaded on Windows and macOS Node injection not asserted",
+    "preview ABI and physical format experimental; public borrowed record interface and async progress callback not implemented"
+  ]
 }

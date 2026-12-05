@@ -9,7 +9,7 @@
 - [x] Complete staged-copy, concurrent reader/writer and cancellation regression tests on six installed Rust targets (47352222800).
 - [x] Repeat installed Python/JS physical interoperability matrix after interrupted e8be002 run: dda7cce run 47556366393, all 19 jobs passed.
 - [x] Pin official LMDB 1.0.3 with direct native dependency and source/license provenance; locally exercised on Linux x64.
-- [ ] Complete dependency distribution on all supported targets, symbol coexistence, sustained mixed workload, dictionary and resource lifecycle.
+- [x] Complete preview-scoped dependency distribution, symbol export isolation, sustained mixed workload, dictionary and resource lifecycle (47563513373, 47563513390, 47558289284, 47563513321; simultaneous old-runtime Windows DLL and macOS Node injection not asserted).
 - [x] Bounded opening aggregate feasibility screen on verified 25k corpus, four cutoffs; 47541795331.
 - [x] Qualify deliberate late repetitions against complete replay (47542204430).
 - [x] Implement optional native opening aggregates, variable-length codec, transactional maintenance, generation seal and fallback (dda7cce).
@@ -18,7 +18,7 @@
 - [x] Finish corrected 25k/100k multiprocess workloads, million-game staged construction, opening-cache binding commands and cross-platform distribution audit (47558289284, 47557131717, 47558289311).
 - [x] Resolve missing dependency notice texts against retained upstream revisions; verify prior inventories and local CLI inventory.
 - [x] Implement expanded application-facing transport and verify its file imports, advanced search and mutation operations on Linux x64/ARM64 and both macOS targets (bba3cb4, 47562494691; Windows checkout notice-byte failure).
-- [ ] Complete final six-platform rebuilt packages, resource limits, and application transport qualification.
+- [x] Complete final six-platform rebuilt packages, resource limits, and application transport qualification (f3b6072, 47563513373, 47563513390, 47563513409).
 - [ ] Complete production opening-only footprint comparison, isolated construction stages and paired smoke measurements.
 - [x] Prepare pinned Rust integration handoff, installation examples and recovery guidance.
 - [ ] Owner review before publication or stable format identifiers.

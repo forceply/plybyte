@@ -322,3 +322,25 @@ Use trusted disposable copies. P0LAB06 remains experimental; preserve
 logical export instead of assuming physical backward compatibility.
 
 Performance evidence: native-preview-performance.md and its JSON.
+
+## Verified candidate f3b6072
+
+The final installed Rust/CLI matrix 47563513390, language matrix
+47563513373 (19 jobs, 72 independently cross-checked physical return
+roundtrips), correctness 47563513409, official runtime 47563513321
+and benchmark laboratory 47563513366 all passed. Python and npm
+artifacts use the committed binding lockfile. Each platform imported
+and verified 25k CBH and 25k 2CBH records, exercised streamed PGN/JSONL,
+mutation batches, advanced fragment queries, index maintenance and
+resource rejection. All 12 package/CLI dependency inventories have
+zero unresolved notices. Windows byte-preservation correction retained
+exact upstream notice hashes. Download per-platform artifacts in
+native-preview-candidate.json. Actual package names remain
+plybyte-chess-probe, intentionally provisional.
+
+The opening-only footprint screen failed in fixture generation, not
+database search or storage: fast replay did not produce a fully cached
+Board96 for serialization. The benchmark-only fix is 60611f4, with
+ordinary legal board play and Board96 roundtrip validation. Production
+library and bindings are unchanged from f3b6072. The corrected run
+47573602910 must finish before archiving the implementation proposal.

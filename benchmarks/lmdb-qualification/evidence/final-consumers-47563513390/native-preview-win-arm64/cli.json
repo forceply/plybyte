@@ -1,0 +1,1 @@
+{"runtime": "Semantic contract v1; native LMDB 1.0.3; experimental format", "profiles": 6, "reopen": true, "edit_delete": true, "canonical_roundtrip": true, "compaction": true, "verification": true}

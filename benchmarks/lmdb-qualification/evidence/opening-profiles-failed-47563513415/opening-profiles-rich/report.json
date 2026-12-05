@@ -1,0 +1,60 @@
+{
+  "complete": false,
+  "tier": "rich",
+  "games": 100000,
+  "opening_selection": "standard + every legal first move + every legal reply to e4/d4/c4/Nf3 (101 positions); complete tree aggregates",
+  "profiles": {
+    "compact": {
+      "build_ms": 24157,
+      "index_or_import_ms": 24157,
+      "measurement": {
+        "allocated_bytes": 150204416,
+        "compact_ms": 104,
+        "compacted_bytes": 149991424,
+        "export_ms": 3096,
+        "logical_sha256": "96c47f7ac8e1ff91fa7ed0c3bd8d97b65209582b967a0228c346e74179cea72b",
+        "queries": {
+          "0": {
+            "aggregate_ms": 853.049238,
+            "exact_ms": 848.575207,
+            "fragment_ms": 283.903121,
+            "metadata_ms": 98.07887099999999,
+            "query_sha256": "7e61c723c56e78a921206d2390fa568abb15730914a2e99d1f0d5b508943bbe2"
+          },
+          "1": {
+            "aggregate_ms": 853.484684,
+            "exact_ms": 846.40257,
+            "fragment_ms": 295.682649,
+            "metadata_ms": 97.13656499999999,
+            "query_sha256": "7e61c723c56e78a921206d2390fa568abb15730914a2e99d1f0d5b508943bbe2"
+          },
+          "2": {
+            "aggregate_ms": 847.074487,
+            "exact_ms": 842.3631459999999,
+            "fragment_ms": 284.470003,
+            "metadata_ms": 97.68056999999999,
+            "query_sha256": "7e61c723c56e78a921206d2390fa568abb15730914a2e99d1f0d5b508943bbe2"
+          }
+        },
+        "records": 100000,
+        "table_bytes": {
+          "annotations": 57716736,
+          "entity-names": 557056,
+          "fragment-summary": 0,
+          "headers": 7626752,
+          "meta": 4096,
+          "moves": 16371712,
+          "position-index": 0,
+          "record-facts": 10735616,
+          "secondary": 0,
+          "variation-moves": 56967168
+        }
+      },
+      "mode": "fresh",
+      "opening_build_ms": 0,
+      "opening_positions": 0,
+      "preset": "compact",
+      "writable_file_bytes": 150204416
+    }
+  }
+}

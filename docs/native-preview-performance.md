@@ -10,8 +10,8 @@ for writable allocated sizes and full per-table breakdown.
 
 | Games | CBH | 2CBH | Compact | Personal | Opening-only | Reference |
 |---:|---:|---:|---:|---:|---:|---:|
-| 25,000 | 9.48 | 45.73 | 10.46 | 27.94 | pending | 104.41 |
-| 100,000 | 90.73 | 180.64 | 149.99 | 220.68 | pending | 1083.13 |
+| 25,000 | 9.48 | 45.73 | 10.46 | 27.94 | 10.56 | 104.41 |
+| 100,000 | 90.73 | 180.64 | 149.99 | 220.68 | 150.24 | 1083.13 |
 | 1,000,000 | 343.83 | 976.65 | 388.52 | 1119.77 | pending | 4633.91 |
 
 ## Durable fresh import and warm public queries
@@ -75,3 +75,35 @@ Corrected multiprocess run 47558289284: median/p95 durable commits
 commits, not single uncontented edits. Million-game individual durable
 mutation evidence remains under durable-edits-47275238307. No stable
 format or release claim.
+
+
+## Production opening-only profile (corrected fixture)
+
+All record and query hashes match the archived baseline. Selected
+unfiltered positions use complete-tree aggregates; other queries
+fall back to replay. Exactly 101 explicitly selected positions.
+
+| Games | Compact MB | Opening-only MB | Added bytes | Build cache s | Compact opening ms | Cached opening ms | Opening-only peak RSS MiB |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 25,000 | 10.457088 | 10.555392 | 98,304 | 0.602 | 88.053589 | 0.023465 | 18.7 |
+| 100,000 | 149.991424 | 150.237184 | 245,760 | 6.498 | 921.156022 | 0.025888 | 152.5 |
+
+The opening-only process RSS covers opening construction, export,
+compaction and queries, not a pure cache heap bound. Full per-profile
+timings are in the JSON. The cache does not accelerate exact membership
+or arbitrary metadata filters.
+
+## Isolated index construction and paired 25k trial
+
+Same runner, same source and logical/query hashes (47573602910).
+
+
+| Stage | Seconds | Marginal compacted bytes |
+|---|---:|---:|
+| metadata | 0.330 | 12,652,544 |
+| summaries | 1.032 | 4,829,184 |
+| opening | 0.602 | 98,304 |
+
+Staged Compact + Reference: 11.930 s; fresh Reference: 46.595 s; 3.91x. Both compacted Reference files are identical in size and preserve identical record and query hashes. This is one paired trial, not a randomized repeated benchmark. Timing excludes intermediate export, compaction and query measurements.
+
+Million-game opening-only job remains in progress. No extrapolated physical size is reported.
