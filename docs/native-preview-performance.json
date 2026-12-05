@@ -4,7 +4,7 @@
     "Native source formats preserve the same normalized logical tree and canonical PGN export. Native profiles share typed playable records and query hashes.",
     "Source decode peak RSS is not a fresh-import benchmark. Native RSS includes file-backed mapped pages.",
     "Combined exact postings and attached aggregate values share physical position-index pages.",
-    "Opening-only results are from the corrected benchmark-only revision 60611f4; unreported tiers are pending."
+    "Opening-only results are from the corrected benchmark-only revision 60611f4; all three tiers passed."
   ],
   "corpora": [
     {
@@ -648,6 +648,69 @@
         "speedup": 3.9056999161777033,
         "caveat": "one paired trial; compact/export/query measurements between stages not included in build time"
       }
+    },
+    "standard": {
+      "games": 1000000,
+      "opening_selection": "standard + every legal first move + every legal reply to e4/d4/c4/Nf3 (101 positions); complete tree aggregates",
+      "profiles": {
+        "compact": {
+          "compacted_bytes": 388517888,
+          "writable_bytes": 388714496,
+          "build_ms": 125368,
+          "opening_build_ms": 0,
+          "peak_rss_kib": 1277476,
+          "compact_ms": 738,
+          "table_bytes": {
+            "annotations": 20688896,
+            "entity-names": 5648384,
+            "fragment-summary": 0,
+            "headers": 76455936,
+            "meta": 4096,
+            "moves": 162336768,
+            "position-index": 0,
+            "record-facts": 108847104,
+            "secondary": 0,
+            "variation-moves": 14524416
+          },
+          "logical_sha256": "53a220facf36e3f82bc1e01033f1399c05819e83c7880d13dbdcf5d72e92db12",
+          "query_sha256": "1c3e8a9c00595ce6ef4df6d2b5ead7ab3b82197e0031f50387c655746186eb40",
+          "warm_median_ms": {
+            "exact_ms": 4806.158973,
+            "aggregate_ms": 4875.552499,
+            "metadata_ms": 1575.936186,
+            "fragment_ms": 3714.6613859999998
+          }
+        },
+        "opening": {
+          "compacted_bytes": 388800512,
+          "writable_bytes": 388878336,
+          "build_ms": 30068,
+          "opening_build_ms": 30068,
+          "peak_rss_kib": 394528,
+          "compact_ms": 725,
+          "table_bytes": {
+            "annotations": 20688896,
+            "entity-names": 5648384,
+            "fragment-summary": 0,
+            "headers": 76455936,
+            "meta": 286720,
+            "moves": 162336768,
+            "position-index": 0,
+            "record-facts": 108847104,
+            "secondary": 0,
+            "variation-moves": 14524416
+          },
+          "logical_sha256": "53a220facf36e3f82bc1e01033f1399c05819e83c7880d13dbdcf5d72e92db12",
+          "query_sha256": "1c3e8a9c00595ce6ef4df6d2b5ead7ab3b82197e0031f50387c655746186eb40",
+          "warm_median_ms": {
+            "exact_ms": 4861.766102,
+            "aggregate_ms": 0.026889999999999997,
+            "metadata_ms": 1573.24988,
+            "fragment_ms": 3754.53612
+          }
+        }
+      },
+      "paired": null
     }
   }
 }

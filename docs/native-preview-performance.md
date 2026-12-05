@@ -12,7 +12,7 @@ for writable allocated sizes and full per-table breakdown.
 |---:|---:|---:|---:|---:|---:|---:|
 | 25,000 | 9.48 | 45.73 | 10.46 | 27.94 | 10.56 | 104.41 |
 | 100,000 | 90.73 | 180.64 | 149.99 | 220.68 | 150.24 | 1083.13 |
-| 1,000,000 | 343.83 | 976.65 | 388.52 | 1119.77 | pending | 4633.91 |
+| 1,000,000 | 343.83 | 976.65 | 388.52 | 1119.77 | 388.80 | 4633.91 |
 
 ## Durable fresh import and warm public queries
 
@@ -61,7 +61,7 @@ opening-only profile measures the independent accelerator in the meta
 table with no postings; 101 predetermined positions (initial, all
 legal first moves, all replies to e4/d4/c4/Nf3). Not the previous
 7.55 MB standalone feasibility cache. Isolated metadata-only and
-summary-only builds at 25k and one paired fresh/staged trial are pending.
+summary-only builds at 25k and one paired fresh/staged trial are reported below.
 
 ## Staged indexing and reliability
 
@@ -87,6 +87,7 @@ fall back to replay. Exactly 101 explicitly selected positions.
 |---:|---:|---:|---:|---:|---:|---:|---:|
 | 25,000 | 10.457088 | 10.555392 | 98,304 | 0.602 | 88.053589 | 0.023465 | 18.7 |
 | 100,000 | 149.991424 | 150.237184 | 245,760 | 6.498 | 921.156022 | 0.025888 | 152.5 |
+| 1,000,000 | 388.517888 | 388.800512 | 282,624 | 30.068 | 4875.552499 | 0.026890 | 385.3 |
 
 The opening-only process RSS covers opening construction, export,
 compaction and queries, not a pure cache heap bound. Full per-profile
@@ -106,4 +107,4 @@ Same runner, same source and logical/query hashes (47573602910).
 
 Staged Compact + Reference: 11.930 s; fresh Reference: 46.595 s; 3.91x. Both compacted Reference files are identical in size and preserve identical record and query hashes. This is one paired trial, not a randomized repeated benchmark. Timing excludes intermediate export, compaction and query measurements.
 
-Million-game opening-only job remains in progress. No extrapolated physical size is reported.
+All three opening-only jobs passed (47573602910). The million-game physical cache adds 282,624 bytes, with a 30.068 s construction time and 0.026890 ms median warm initial aggregate. This is measured selected-key coverage, not comprehensive opening coverage.

@@ -24,8 +24,7 @@ verification are recorded. No registry upload or public release.
 
 See native-developer-preview.md for commands, native-preview-performance.md
 for measurements, and blindbase-preview-handoff.md for the pinned Rust
-dependency and application integration details. The opening-only
-measurement rerun remains a reporting gate, not a change to package code.
+dependency and application integration details. The opening-only measurements passed; the fixture-only correction is not a change to package code.
 
 No stable format identifier, no production database migration, no
 shared foundation publication, no CBVault PR merge. PR #15 independent

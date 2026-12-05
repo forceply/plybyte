@@ -62,8 +62,7 @@
     }
   ],
   "pending": [
-    "opening-only footprint benchmark rerun (fixture-only change 60611f4)",
-    "owner approval before publication or stable format identifiers"
+    "owner evaluation and explicit approval before publication or permanent identifiers"
   ],
   "language_interoperability_run": 47563513373,
   "linux_symbol_coexistence_evidence": "benchmarks/lmdb-qualification/evidence/preview-linux-symbol-coexistence-47556366393.json",
@@ -186,5 +185,7 @@
   "known_limitations": [
     "native export isolation verified on all six targets; simultaneous old LMDB DLL not loaded on Windows and macOS Node injection not asserted",
     "preview ABI and physical format experimental; public borrowed record interface and async progress callback not implemented"
-  ]
+  ],
+  "opening_only_run": 47573602910,
+  "opening_benchmark_revision": "60611f455f0c387d2d517e33c63b4d57897f5104"
 }

@@ -343,4 +343,4 @@ database search or storage: fast replay did not produce a fully cached
 Board96 for serialization. The benchmark-only fix is 60611f4, with
 ordinary legal board play and Board96 roundtrip validation. Production
 library and bindings are unchanged from f3b6072. The corrected run
-47573602910 must finish before archiving the implementation proposal.
+47573602910 passed all three tiers. Engineering qualification is complete for the preview scope; owner evaluation and approval remain separate.

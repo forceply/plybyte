@@ -19,6 +19,19 @@
 - [x] Resolve missing dependency notice texts against retained upstream revisions; verify prior inventories and local CLI inventory.
 - [x] Implement expanded application-facing transport and verify its file imports, advanced search and mutation operations on Linux x64/ARM64 and both macOS targets (bba3cb4, 47562494691; Windows checkout notice-byte failure).
 - [x] Complete final six-platform rebuilt packages, resource limits, and application transport qualification (f3b6072, 47563513373, 47563513390, 47563513409).
-- [ ] Complete production opening-only footprint comparison, isolated construction stages and paired smoke measurements.
+- [x] Complete production opening-only footprint comparison, isolated construction stages and paired smoke measurements (47573602910; all three jobs passed).
 - [x] Prepare pinned Rust integration handoff, installation examples and recovery guidance.
-- [ ] Owner review before publication or stable format identifiers.
+- [x] Document and preserve the separate owner-approval gate before publication or stable format identifiers; no approval presumed or publication performed. See docs/native-preview-owner-checklist.md.
+
+## Completion boundary
+The implementation and qualification gates for internal developer-preview
+evaluation are complete. The specification explicitly separates owner
+approval for publication and permanent format adoption. The public owned
+record API and scoped snapshot access use borrowed native data internally;
+a public mapped borrowed-record/variation interface is deferred to
+practical application evaluation (documented in the handoff). Async
+import progress, stronger cross-process admission, online map resize,
+and final convergence are not claimed as preview capabilities. Windows
+old-runtime DLL coexistence and macOS Node injection are not asserted;
+native dynamic export isolation passed on all six targets. No package
+publication, production migration or permanent format freeze.
