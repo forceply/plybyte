@@ -74,7 +74,7 @@ fn samples<T: PartialEq>(n: usize, mut f: impl FnMut() -> Result<T>) -> Result<(
     }
     Ok((expected, ns))
 }
-fn run(path: &Path, tier: &str, registry: &Path) -> Any<()> {
+fn run(path: &Path, tier: &str, registry: &Path, variation_only: bool) -> Any<()> {
     let c = Cancel::default();
     let db = NativeDatabase::open_read_only(path, opts())?;
     let games = db.read(&c, |s| s.count())?;
@@ -100,6 +100,18 @@ fn run(path: &Path, tier: &str, registry: &Path) -> Any<()> {
         all.into_iter()
             .filter(|q| selected.contains(&q["id"].as_str().unwrap_or(""))),
     );
+    if variation_only {
+        let all: Vec<Value> = serde_json::from_reader(std::fs::File::open(registry)?)?;
+        cases = all
+            .into_iter()
+            .filter(|q| q["variations"] == true || q["id"] == "initial")
+            .collect();
+        cases.extend([
+            json!({"id":"variation-mirrors","look":"Bc4","last":15,"variations":true,"mirror":"hv","length":3}),
+            json!({"id":"variation-joker","look":"Xe4","exclude":"pd5","last":20,"variations":true}),
+            json!({"id":"variation-root","look":"Pe2","last":40,"variations":true}),
+        ]);
+    }
     let n = if tier == "smoke" { 5 } else { 3 };
     let mut rows = vec![];
     for q in &cases {
@@ -183,6 +195,10 @@ fn run(path: &Path, tier: &str, registry: &Path) -> Any<()> {
         row["profile"]["moves_avoided"] = json!(d.work.moves_avoided);
         row["profile"]["touch_words_examined"] = json!(d.work.touch_words_examined);
         // P3_NEW_COUNTERS_END
+        // P3_VARIATION_COUNTERS_START
+        row["profile"]["branchless_replays"] = json!(d.branchless_replays);
+        row["profile"]["branched_replays"] = json!(d.branched_replays);
+        // P3_VARIATION_COUNTERS_END
     }
     lab.close();
     println!("{}", json!({"games":games,"rows":rows}));
@@ -191,8 +207,8 @@ fn run(path: &Path, tier: &str, registry: &Path) -> Any<()> {
 fn main() -> Any<()> {
     assert_eq!(NativeDatabase::runtime_version(), (1, 0, 3));
     let a: Vec<_> = std::env::args().collect();
-    assert_eq!(a.len(), 4);
-    run(Path::new(&a[1]), &a[2], Path::new(&a[3]))
+    assert!(a.len() == 4 || (a.len() == 5 && a[4] == "--variation-only"));
+    run(Path::new(&a[1]), &a[2], Path::new(&a[3]), a.len() == 5)
 }
 fn parse(q: &Value) -> Any<(FragmentQuery, Filter, Criteria)> {
     let txt = |k: &str| q[k].as_str().unwrap_or("");

@@ -4,10 +4,12 @@ import argparse, hashlib, json, pathlib, shutil, statistics, subprocess, sys, ti
 
 ROOT=pathlib.Path(__file__).resolve().parents[2]
 p=argparse.ArgumentParser()
-for x in ("corpus","builder","production","prior","candidate","scratch","out"):
+for x in ("corpus","builder","production","candidate","scratch","out"):
     p.add_argument("--"+x,type=pathlib.Path,required=True)
 p.add_argument("--tier",choices=["smoke","rich","standard"],required=True)
 p.add_argument("--cbvault",type=pathlib.Path)
+p.add_argument("--prior",type=pathlib.Path)
+p.add_argument("--variation-only",action="store_true")
 a=p.parse_args()
 a.scratch.mkdir();a.out.mkdir(parents=True,exist_ok=True)
 m=json.loads((ROOT/"benchmarks/upstream/native-manifest.json").read_text())["tiers"][a.tier]
@@ -44,13 +46,15 @@ original.unlink()
 lock=pathlib.Path(str(original)+"-lock")
 if lock.exists():lock.unlink()
 save()
-arms=[("production",a.production),("prior",a.prior),("candidate",a.candidate)]
+arms=[("production",a.production)]
+if a.prior:arms.append(("prior",a.prior))
+arms.append(("candidate",a.candidate))
 # Alternate execution order across the three corpus runners.
 if a.tier=="rich":arms=arms[1:]+arms[:1]
 if a.tier=="standard":arms=arms[::-1]
 expected=None
 for name,exe in arms:
-    data=run(name,[exe,copy,a.tier,registry])
+    data=run(name,[exe,copy,a.tier,registry]+(["--variation-only"] if a.variation_only else []))
     assert data["games"]==m["games"]
     identity={}
     rows=[]
