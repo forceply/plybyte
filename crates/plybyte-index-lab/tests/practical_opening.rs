@@ -1,3 +1,4 @@
+#![cfg(feature = "experiments")]
 use plybyte_core::*;
 use plybyte_index_lab::{Index, MainlineExact};
 #[test]

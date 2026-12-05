@@ -34,8 +34,9 @@ jobs:
           set -euo pipefail
           mkdir evidence
           { git rev-parse HEAD; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
-          cargo test --locked -p plybyte-index-lab --test practical_opening
+          cargo test --locked -p plybyte-index-lab --features experiments --test practical_opening
           cargo test --locked -p plybyte --features cbvault --test native_preview
+          cargo test --locked -p plybyte --features cbvault --example practical_search
           cargo build --release --locked -p plybyte --features cbvault --example practical_search
           cp target/release/examples/practical_search "$RUNNER_TEMP/candidate"
           rm -rf target

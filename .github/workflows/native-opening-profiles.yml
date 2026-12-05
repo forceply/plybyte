@@ -1,0 +1,41 @@
+name: Native opening-only physical profiles
+on:
+  push:
+    branches: [integration/p0-lmdb-qualification]
+    paths:
+      - ".github/workflows/native-opening-profiles.yml"
+      - "benchmarks/lmdb-qualification/preview_opening_profiles.py"
+      - "crates/plybyte/examples/preview_opening_profiles.rs"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich, standard]
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: |
+          cargo build --locked --release -p plybyte --features cbvault --example preview_opening_profiles
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/corpus"
+      - name: Complete opening-only files and isolated stage costs
+        run: |
+          mkdir evidence
+          { git rev-parse HEAD; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          python3 benchmarks/lmdb-qualification/preview_opening_profiles.py "${{ matrix.tier }}" "$RUNNER_TEMP/corpus" target/release/examples/preview_opening_profiles "$RUNNER_TEMP/opening-profiles" evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: opening-profiles-${{ matrix.tier }}
+          path: evidence/

@@ -1,0 +1,222 @@
+[
+  {
+    "inventory": "benchmarks/lmdb-qualification/evidence/preview-cli-dependency-licenses.json",
+    "packages": 119,
+    "supplemented": [
+      "cbvault 0.4.0",
+      "cbvault-chess 0.4.0",
+      "cbvault-format 0.4.0",
+      "heed-traits 0.20.0",
+      "heed-types 0.21.0",
+      "r-efi 5.3.0",
+      "roaring 0.10.12",
+      "winapi-i686-pc-windows-gnu 0.4.0",
+      "winapi-x86_64-pc-windows-gnu 0.4.0"
+    ],
+    "unresolved": []
+  },
+  {
+    "inventory": "benchmarks/lmdb-qualification/evidence/preview-bindings-47558289311/chess-package-linux-arm64/dependency-licenses.json",
+    "packages": 151,
+    "supplemented": [
+      "heed-traits 0.20.0",
+      "heed-types 0.21.0",
+      "napi 3.16.3",
+      "napi-build 2.7.0",
+      "napi-derive 3.7.2",
+      "napi-derive-backend 8.0.0",
+      "napi-sys 3.4.1",
+      "r-efi 5.3.0",
+      "roaring 0.10.12",
+      "winapi-i686-pc-windows-gnu 0.4.0",
+      "winapi-x86_64-pc-windows-gnu 0.4.0"
+    ],
+    "unresolved": []
+  },
+  {
+    "inventory": "benchmarks/lmdb-qualification/evidence/preview-bindings-47558289311/chess-package-linux-x64/dependency-licenses.json",
+    "packages": 151,
+    "supplemented": [
+      "heed-traits 0.20.0",
+      "heed-types 0.21.0",
+      "napi 3.16.3",
+      "napi-build 2.7.0",
+      "napi-derive 3.7.2",
+      "napi-derive-backend 8.0.0",
+      "napi-sys 3.4.1",
+      "r-efi 5.3.0",
+      "roaring 0.10.12",
+      "winapi-i686-pc-windows-gnu 0.4.0",
+      "winapi-x86_64-pc-windows-gnu 0.4.0"
+    ],
+    "unresolved": []
+  },
+  {
+    "inventory": "benchmarks/lmdb-qualification/evidence/preview-bindings-47558289311/chess-package-mac-arm64/dependency-licenses.json",
+    "packages": 151,
+    "supplemented": [
+      "heed-traits 0.20.0",
+      "heed-types 0.21.0",
+      "napi 3.16.3",
+      "napi-build 2.7.0",
+      "napi-derive 3.7.2",
+      "napi-derive-backend 8.0.0",
+      "napi-sys 3.4.1",
+      "r-efi 5.3.0",
+      "roaring 0.10.12",
+      "winapi-i686-pc-windows-gnu 0.4.0",
+      "winapi-x86_64-pc-windows-gnu 0.4.0"
+    ],
+    "unresolved": []
+  },
+  {
+    "inventory": "benchmarks/lmdb-qualification/evidence/preview-bindings-47558289311/chess-package-mac-x64/dependency-licenses.json",
+    "packages": 151,
+    "supplemented": [
+      "heed-traits 0.20.0",
+      "heed-types 0.21.0",
+      "napi 3.16.3",
+      "napi-build 2.7.0",
+      "napi-derive 3.7.2",
+      "napi-derive-backend 8.0.0",
+      "napi-sys 3.4.1",
+      "r-efi 5.3.0",
+      "roaring 0.10.12",
+      "winapi-i686-pc-windows-gnu 0.4.0",
+      "winapi-x86_64-pc-windows-gnu 0.4.0"
+    ],
+    "unresolved": []
+  },
+  {
+    "inventory": "benchmarks/lmdb-qualification/evidence/preview-bindings-47558289311/chess-package-win-arm64/dependency-licenses.json",
+    "packages": 151,
+    "supplemented": [
+      "heed-traits 0.20.0",
+      "heed-types 0.21.0",
+      "napi 3.16.3",
+      "napi-build 2.7.0",
+      "napi-derive 3.7.2",
+      "napi-derive-backend 8.0.0",
+      "napi-sys 3.4.1",
+      "r-efi 5.3.0",
+      "roaring 0.10.12",
+      "winapi-i686-pc-windows-gnu 0.4.0",
+      "winapi-x86_64-pc-windows-gnu 0.4.0"
+    ],
+    "unresolved": []
+  },
+  {
+    "inventory": "benchmarks/lmdb-qualification/evidence/preview-bindings-47558289311/chess-package-win-x64/dependency-licenses.json",
+    "packages": 151,
+    "supplemented": [
+      "heed-traits 0.20.0",
+      "heed-types 0.21.0",
+      "napi 3.16.3",
+      "napi-build 2.7.0",
+      "napi-derive 3.7.2",
+      "napi-derive-backend 8.0.0",
+      "napi-sys 3.4.1",
+      "r-efi 5.3.0",
+      "roaring 0.10.12",
+      "winapi-i686-pc-windows-gnu 0.4.0",
+      "winapi-x86_64-pc-windows-gnu 0.4.0"
+    ],
+    "unresolved": []
+  },
+  {
+    "inventory": "benchmarks/lmdb-qualification/evidence/preview-consumers-47558289350/native-preview-linux-arm64/dependency-licenses.json",
+    "packages": 119,
+    "supplemented": [
+      "cbvault 0.4.0",
+      "cbvault-chess 0.4.0",
+      "cbvault-format 0.4.0",
+      "heed-traits 0.20.0",
+      "heed-types 0.21.0",
+      "r-efi 5.3.0",
+      "roaring 0.10.12",
+      "winapi-i686-pc-windows-gnu 0.4.0",
+      "winapi-x86_64-pc-windows-gnu 0.4.0"
+    ],
+    "unresolved": []
+  },
+  {
+    "inventory": "benchmarks/lmdb-qualification/evidence/preview-consumers-47558289350/native-preview-linux-x64/dependency-licenses.json",
+    "packages": 119,
+    "supplemented": [
+      "cbvault 0.4.0",
+      "cbvault-chess 0.4.0",
+      "cbvault-format 0.4.0",
+      "heed-traits 0.20.0",
+      "heed-types 0.21.0",
+      "r-efi 5.3.0",
+      "roaring 0.10.12",
+      "winapi-i686-pc-windows-gnu 0.4.0",
+      "winapi-x86_64-pc-windows-gnu 0.4.0"
+    ],
+    "unresolved": []
+  },
+  {
+    "inventory": "benchmarks/lmdb-qualification/evidence/preview-consumers-47558289350/native-preview-mac-arm64/dependency-licenses.json",
+    "packages": 119,
+    "supplemented": [
+      "cbvault 0.4.0",
+      "cbvault-chess 0.4.0",
+      "cbvault-format 0.4.0",
+      "heed-traits 0.20.0",
+      "heed-types 0.21.0",
+      "r-efi 5.3.0",
+      "roaring 0.10.12",
+      "winapi-i686-pc-windows-gnu 0.4.0",
+      "winapi-x86_64-pc-windows-gnu 0.4.0"
+    ],
+    "unresolved": []
+  },
+  {
+    "inventory": "benchmarks/lmdb-qualification/evidence/preview-consumers-47558289350/native-preview-mac-x64/dependency-licenses.json",
+    "packages": 119,
+    "supplemented": [
+      "cbvault 0.4.0",
+      "cbvault-chess 0.4.0",
+      "cbvault-format 0.4.0",
+      "heed-traits 0.20.0",
+      "heed-types 0.21.0",
+      "r-efi 5.3.0",
+      "roaring 0.10.12",
+      "winapi-i686-pc-windows-gnu 0.4.0",
+      "winapi-x86_64-pc-windows-gnu 0.4.0"
+    ],
+    "unresolved": []
+  },
+  {
+    "inventory": "benchmarks/lmdb-qualification/evidence/preview-consumers-47558289350/native-preview-win-arm64/dependency-licenses.json",
+    "packages": 119,
+    "supplemented": [
+      "cbvault 0.4.0",
+      "cbvault-chess 0.4.0",
+      "cbvault-format 0.4.0",
+      "heed-traits 0.20.0",
+      "heed-types 0.21.0",
+      "r-efi 5.3.0",
+      "roaring 0.10.12",
+      "winapi-i686-pc-windows-gnu 0.4.0",
+      "winapi-x86_64-pc-windows-gnu 0.4.0"
+    ],
+    "unresolved": []
+  },
+  {
+    "inventory": "benchmarks/lmdb-qualification/evidence/preview-consumers-47558289350/native-preview-win-x64/dependency-licenses.json",
+    "packages": 119,
+    "supplemented": [
+      "cbvault 0.4.0",
+      "cbvault-chess 0.4.0",
+      "cbvault-format 0.4.0",
+      "heed-traits 0.20.0",
+      "heed-types 0.21.0",
+      "r-efi 5.3.0",
+      "roaring 0.10.12",
+      "winapi-i686-pc-windows-gnu 0.4.0",
+      "winapi-x86_64-pc-windows-gnu 0.4.0"
+    ],
+    "unresolved": []
+  }
+]

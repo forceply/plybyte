@@ -15,5 +15,10 @@
 - [x] Implement optional native opening aggregates, variable-length codec, transactional maintenance, generation seal and fallback (dda7cce).
 - [x] Opening-cache native public tests on all six platforms (47556366274, 47557131663); general correctness passed (47556366372).
 - [x] 100k staged Reference construction and multiprocess snapshot/workload (47557131717 rich, 47557131713 rich).
-- [ ] Finish 25k multiprocess rerun with corrected diagnostics, million-game staged construction, latest opening-cache binding commands and cross-platform distribution audit.
+- [x] Finish corrected 25k/100k multiprocess workloads, million-game staged construction, opening-cache binding commands and cross-platform distribution audit (47558289284, 47557131717, 47558289311).
+- [x] Resolve missing dependency notice texts against retained upstream revisions; verify prior inventories and local CLI inventory.
+- [x] Implement expanded application-facing transport and verify its file imports, advanced search and mutation operations on Linux x64/ARM64 and both macOS targets (bba3cb4, 47562494691; Windows checkout notice-byte failure).
+- [ ] Complete final six-platform rebuilt packages, resource limits, and application transport qualification.
+- [ ] Complete production opening-only footprint comparison, isolated construction stages and paired smoke measurements.
+- [x] Prepare pinned Rust integration handoff, installation examples and recovery guidance.
 - [ ] Owner review before publication or stable format identifiers.

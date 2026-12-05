@@ -1,0 +1,22 @@
+{
+  "platform": "win32",
+  "wheel_sha256": "ec33ccbbb1b2affbdaf0b58f376d2ab7bdb59372c23f6b777dfa7d1de7809fb1",
+  "npm_sha256": "a4c3de2155997a552ba5806edf1b6efb24897efb82ff62bd3d2bc04fd4b4bf15",
+  "exports": {
+    "python": [
+      "PyInit_plybyte_chess_probe"
+    ],
+    "node": [
+      "napi_register_module_v1"
+    ]
+  },
+  "notices": [
+    "LICENSE",
+    "LICENSE-HEED",
+    "LICENSE-LMDB",
+    "LICENSE-SYS",
+    "NOTICE-LMDB",
+    "THIRD-PARTY-LICENSES.txt"
+  ],
+  "coexistence": "PE export isolation checked; simultaneous old DLL runtime not yet tested"
+}

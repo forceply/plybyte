@@ -1,3 +1,9 @@
 benchmarks/lmdb-qualification/upstream/** -text
 benchmarks/lmdb-qualification/evidence/** -text
 vendor/lmdb-master3-sys/lmdb/** -text
+benchmarks/lmdb-qualification/evidence/preview-consumers-47558289350/*/THIRD-PARTY-LICENSES.txt -whitespace
+benchmarks/lmdb-qualification/evidence/preview-consumers-47558289350/*/engine.txt -whitespace
+benchmarks/lmdb-qualification/evidence/preview-consumers-47558289350/*/external.txt -whitespace
+benchmarks/lmdb-qualification/evidence/preview-consumers-47558289350/*/public-api.txt -whitespace
+vendor/dependency-notices/** -text
+research/lmdb-chess-binding-lab/Cargo.lock -text

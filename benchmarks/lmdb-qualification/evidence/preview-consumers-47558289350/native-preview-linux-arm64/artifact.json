@@ -1,0 +1,13 @@
+{
+  "id": 15949200207,
+  "name": "native-preview-linux-arm64",
+  "size_in_bytes": 1596241,
+  "expires_at": "2026-12-19T19:14:38Z",
+  "binaries": [
+    {
+      "path": "bin/plybyte",
+      "bytes": 4661768,
+      "sha256": "ff087c41eabb6d190bda452e51af4ec9b588450df9fd961317aee31983ac9258"
+    }
+  ]
+}

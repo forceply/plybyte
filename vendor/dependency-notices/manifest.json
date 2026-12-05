@@ -1,0 +1,175 @@
+{
+  "description": "Supplemental upstream notices; r-efi AUTHORS includes MIT grant; winapi archive copyright retained alongside release-tree licenses (no crate VCS metadata).",
+  "entries": [
+  {
+    "packages": [
+      "cbvault 0.4.0",
+      "cbvault-chess 0.4.0",
+      "cbvault-format 0.4.0"
+    ],
+    "repository": "itshak/cbvault",
+    "revision": "09326bbcd8232ac766ff0d5530d38267db956930",
+    "provenance": "crate-vcs",
+    "files": [
+      {
+        "upstream_path": "LICENSE",
+        "file": "85aed1c9d6eca0b4982c68e57105c36c3750ea068989b91041dd5134eed63a80-LICENSE",
+        "sha256": "85aed1c9d6eca0b4982c68e57105c36c3750ea068989b91041dd5134eed63a80"
+      }
+    ]
+  },
+  {
+    "packages": [
+      "heed-traits 0.20.0"
+    ],
+    "repository": "Kerollmops/heed",
+    "revision": "9de8469341cafcd5f239317fff85db955103fcd9",
+    "provenance": "crate-vcs",
+    "files": [
+      {
+        "upstream_path": "LICENSE",
+        "file": "c4ea684839984235efcebff570a4d253dcc456789edbd4fdf3e96ca15004e730-LICENSE",
+        "sha256": "c4ea684839984235efcebff570a4d253dcc456789edbd4fdf3e96ca15004e730"
+      }
+    ]
+  },
+  {
+    "packages": [
+      "heed-types 0.21.0"
+    ],
+    "repository": "Kerollmops/heed",
+    "revision": "178c53261595880bb89554bc7f1b55dcda45ae50",
+    "provenance": "crate-vcs",
+    "files": [
+      {
+        "upstream_path": "LICENSE",
+        "file": "c4ea684839984235efcebff570a4d253dcc456789edbd4fdf3e96ca15004e730-LICENSE",
+        "sha256": "c4ea684839984235efcebff570a4d253dcc456789edbd4fdf3e96ca15004e730"
+      }
+    ]
+  },
+  {
+    "packages": [
+      "napi 3.16.3",
+      "napi-build 2.7.0",
+      "napi-derive 3.7.2",
+      "napi-derive-backend 8.0.0"
+    ],
+    "repository": "napi-rs/napi-rs",
+    "revision": "7c3a64925749715400e29d51c36395a9d4ed3783",
+    "provenance": "crate-vcs",
+    "files": [
+      {
+        "upstream_path": "LICENSE",
+        "file": "3f1ce66533302df3a32edbfdfc0b78f0dd34659e4c1f5817162e5ea3c2297215-LICENSE",
+        "sha256": "3f1ce66533302df3a32edbfdfc0b78f0dd34659e4c1f5817162e5ea3c2297215"
+      }
+    ]
+  },
+  {
+    "packages": [
+      "napi-sys 3.4.1"
+    ],
+    "repository": "napi-rs/napi-rs",
+    "revision": "d9cb526c15e63ba30e06b4d169068c9854180595",
+    "provenance": "crate-vcs",
+    "files": [
+      {
+        "upstream_path": "LICENSE",
+        "file": "3f1ce66533302df3a32edbfdfc0b78f0dd34659e4c1f5817162e5ea3c2297215-LICENSE",
+        "sha256": "3f1ce66533302df3a32edbfdfc0b78f0dd34659e4c1f5817162e5ea3c2297215"
+      },
+      {
+        "upstream_path": "crates/sys/LICENSE",
+        "file": "cb9560e9740c8ea359aa852a14ebfdffe856c0518da5917b321a3042bc805052-LICENSE",
+        "sha256": "cb9560e9740c8ea359aa852a14ebfdffe856c0518da5917b321a3042bc805052"
+      }
+    ]
+  },
+  {
+    "packages": [
+      "r-efi 5.3.0"
+    ],
+    "repository": "r-efi/r-efi",
+    "revision": "97b55bed1c2c91dcbf787674849f05337ff80b33",
+    "provenance": "crate-vcs",
+    "files": [
+      {
+        "upstream_path": "AUTHORS",
+        "file": "ff92bed461f50338dd703a9ba9aee496a425957873df1d91192776e4bdf5dda7-AUTHORS",
+        "sha256": "ff92bed461f50338dd703a9ba9aee496a425957873df1d91192776e4bdf5dda7"
+      }
+    ]
+  },
+  {
+    "packages": [
+      "roaring 0.10.12"
+    ],
+    "repository": "RoaringBitmap/roaring-rs",
+    "revision": "9496afe1e6ad93a8875f901c2579761f7acdc5b0",
+    "provenance": "crate-vcs",
+    "files": [
+      {
+        "upstream_path": "LICENSE-MIT",
+        "file": "42d3bf7e7d4d49d72c0555d14ed99c3ee7ce9ce3cbffbc38bbafe8c103f50969-LICENSE-MIT",
+        "sha256": "42d3bf7e7d4d49d72c0555d14ed99c3ee7ce9ce3cbffbc38bbafe8c103f50969"
+      },
+      {
+        "upstream_path": "LICENSE-APACHE",
+        "file": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2-LICENSE-APACHE",
+        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+      }
+    ]
+  },
+  {
+    "packages": [
+      "winapi-i686-pc-windows-gnu 0.4.0"
+    ],
+    "repository": "retep998/winapi-rs",
+    "revision": "796a8e6c2971dc2ff1bcff166e6671284f9b5b6b",
+    "provenance": "matching release-tree crate version and build function; archive copyright retained",
+    "files": [
+      {
+        "upstream_path": "crate-archive-copyright.txt",
+        "file": "72f9dd4f441e55dbd746f776e04290d076584f469e9d0c964b152bf909029ad3-crate-archive-copyright.txt",
+        "sha256": "72f9dd4f441e55dbd746f776e04290d076584f469e9d0c964b152bf909029ad3"
+      },
+      {
+        "upstream_path": "i686/LICENSE-MIT",
+        "file": "ce7bc3499fee93d5022ef430d5e4201e79a6d9154f3974e42f41349f0569e09b-LICENSE-MIT",
+        "sha256": "ce7bc3499fee93d5022ef430d5e4201e79a6d9154f3974e42f41349f0569e09b"
+      },
+      {
+        "upstream_path": "i686/LICENSE-APACHE",
+        "file": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1-LICENSE-APACHE",
+        "sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"
+      }
+    ]
+  },
+  {
+    "packages": [
+      "winapi-x86_64-pc-windows-gnu 0.4.0"
+    ],
+    "repository": "retep998/winapi-rs",
+    "revision": "796a8e6c2971dc2ff1bcff166e6671284f9b5b6b",
+    "provenance": "matching release-tree crate version and build function; archive copyright retained",
+    "files": [
+      {
+        "upstream_path": "crate-archive-copyright.txt",
+        "file": "72f9dd4f441e55dbd746f776e04290d076584f469e9d0c964b152bf909029ad3-crate-archive-copyright.txt",
+        "sha256": "72f9dd4f441e55dbd746f776e04290d076584f469e9d0c964b152bf909029ad3"
+      },
+      {
+        "upstream_path": "x86_64/LICENSE-MIT",
+        "file": "ce7bc3499fee93d5022ef430d5e4201e79a6d9154f3974e42f41349f0569e09b-LICENSE-MIT",
+        "sha256": "ce7bc3499fee93d5022ef430d5e4201e79a6d9154f3974e42f41349f0569e09b"
+      },
+      {
+        "upstream_path": "x86_64/LICENSE-APACHE",
+        "file": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1-LICENSE-APACHE",
+        "sha256": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1"
+      }
+    ]
+  }
+]
+}

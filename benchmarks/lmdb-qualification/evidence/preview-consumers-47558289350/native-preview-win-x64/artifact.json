@@ -1,0 +1,13 @@
+{
+  "id": 15949395542,
+  "name": "native-preview-win-x64",
+  "size_in_bytes": 1510317,
+  "expires_at": "2026-12-19T19:18:15Z",
+  "binaries": [
+    {
+      "path": "bin/plybyte.exe",
+      "bytes": 4096512,
+      "sha256": "a70b68c151ccd163516175a17f42c61cedf7f6c6cf7a488444fbf34089dacf4f"
+    }
+  ]
+}

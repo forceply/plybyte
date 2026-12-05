@@ -1,0 +1,34 @@
+{
+  "platform": "linux",
+  "wheel_sha256": "87a5bae78a683aa109302e575fd68ab6566b5bd4eec911843ff56d871991b78b",
+  "npm_sha256": "a1b249b98a20fc363d01cd95f1350ea169cf5a40d0ad6baee81fc681d7b34282",
+  "exports": {
+    "python": [
+      "PyInit_plybyte_chess_probe"
+    ],
+    "node": [
+      "napi_register_module_v1"
+    ]
+  },
+  "notices": [
+    "LICENSE",
+    "LICENSE-HEED",
+    "LICENSE-LMDB",
+    "LICENSE-SYS",
+    "NOTICE-LMDB",
+    "THIRD-PARTY-LICENSES.txt"
+  ],
+  "python_coexistence": {
+    "old": [
+      0,
+      9,
+      37
+    ],
+    "new": "1.0.3",
+    "records": 1
+  },
+  "node_coexistence": {
+    "native": "1.0.3",
+    "records": 1
+  }
+}

@@ -91,8 +91,9 @@ This is a candidate for later BlindBase integration, not a migration.
   returns the durable prefix; it does not roll back earlier batches.
 - Advanced pages use ID order. Non-ID sorted ordinary queries may
   materialize matching rows. Large queries must fit configured resource
-  limits. Cross-process sustained load and symbol coexistence are still
-  acceptance gates.
+  limits. Cross-process workloads passed on Linux. Native dynamic export
+  isolation passed on all six targets; actual old-runtime coexistence
+  passed in Python on Linux/macOS and Node on Linux.
 - P0LAB06 is a temporary format marker; older qualification tools must
   not open optional-index files. No stable format or publication promise.
 
@@ -129,7 +130,7 @@ for Compact / Personal / Reference; allocated writable file bytes
 388714496 / 1129431040 / 4774572032. Peak RSS includes mapped pages.
 No cold-cache claim: the timing loop follows export and compaction.
 The 25k staged transition Reference index construction took 7.903 s;
-the large-scale staged build still needs measurement.
+staged 100k/1M qualification is recorded below.
 
 Actual installed Rust/CLI six-platform workflow 47352222800 passed all
 six targets with staged-copy, cancellation and mixed reader/writer tests.
@@ -186,3 +187,138 @@ and work-counter checks on both formats; all ten four-worker cases
 improved, but single-worker 2CBH opening 30.858 -> 35.317 ms (+14.5%)
 and initial 4.737 -> 4.842 ms (+2.2%) regressed. Keep the draft unmerged.
 Run 47542204550, archived in the qualification directory.
+
+## Developer-preview acceptance evidence
+
+The current engineering baseline uses the official unmodified LMDB
+1.0.3 and GigaChess 0.3.1. Six-platform installed Rust and CLI,
+correctness/lint, official native interchange, and all 19 installed
+Python/npm interchange jobs passed at 29d715a (47558289350,
+47558289303, 47558289296, 47558289311). No published package or stable
+format promise. The binary manifest records the precise tested source.
+
+Both corrected sustained multiprocess workloads passed (47558289284):
+96 commits each; median/p95 commit 5.877/11.907 ms (25k) and
+2.503/5.778 ms (100k). Four concurrent query processes and a held
+reader verified unchanged old-generation data, stale-writer rejection,
+cancellation, aggregate equality, and final verification. These are
+mixed-workload commit times, not individual uncontented edit results.
+Retained growth includes native copy-on-write pages. Cross-process
+global application-level admission, arbitrary external writers and
+unbounded readers are not guaranteed; use short snapshots and a
+single application write coordinator.
+
+Compact import + private staged Reference indexing completed in
+150.099 s (100k) and 1063.601 s (1M), with matching complete logical
+hashes and representative query hashes (47557131717). The previous
+fresh Reference times were 390.94 and 2984.574 s on separate hosted
+runs: 2.60x and 2.81x respectively, not controlled paired speedups.
+Do not replace a mapped file. Publication requires the application
+to compare the live source generation under its coordination lock.
+
+Actual wheel/npm export tables on every target contain only the
+language module entry point. Native symbol coexistence tested with
+official 0.9.37 globally loaded in Python on Linux and macOS, and
+Node on Linux. No simultaneous old DLL load claimed on Windows;
+macOS Node injection not asserted. This is not a guarantee about
+arbitrary other packages. The source distribution preserves original
+native license files; supplemental dependency notices are pinned in
+vendor/dependency-notices/manifest.json with file SHA-256 hashes.
+For archive-only winapi architecture crates the matching upstream
+release tree and original archive copyright are retained, without
+claiming exact VCS identity. All 13 archived dependency inventories
+have complete notice coverage after supplementation. This is a
+technical inventory, not legal certification.
+
+## Python and JavaScript preview transport
+
+Install the wheel or npm tarball from the matching platform artifact.
+These are experimental application-facing synchronous JSON bindings
+named plybyte-chess-probe, not an additional database engine. They
+open the same physical files and call the native Rust API. Python:
+
+    import json
+    import plybyte_chess_probe as pb
+
+    def call(path, op, **kw):
+        return json.loads(pb.preview_execute(path, json.dumps({"op": op, **kw})))
+
+    call("games.pb", "create", preset="personal")
+    call("games.pb", "import_file", source="collection.pgn")
+    page = {"limit": 25, "after": None, "exact_total": True}
+    result = call("games.pb", "fragment", look="Pe4", exclude="Pd4",
+                  first=1, last=20, numbering="relative", variations=True,
+                  page=page)
+    print(result["exact_total"])
+
+JavaScript:
+
+    const pb = require("plybyte-chess-probe");
+    const call = (path, op, kw = {}) =>
+      JSON.parse(pb.previewExecute(path, JSON.stringify({op, ...kw})));
+    const stats = call("games.pb", "stats");
+    console.log(stats.records);
+
+Supported operations: create, snapshot, stats, import_pgn, import_file,
+record, page, fragment, opening, explain, insert, replace, delete,
+commit, indexes, rebuild_indexes, reclaim_names, opening_cache,
+prepare_indexed_copy, compact, verify, export, export_file. Import_file
+accepts PGN, JSONL and both ChessBase formats. Export_file is streamed
+and refuses existing destinations; canonical JSONL is the lossless
+playable-record exchange. The in-memory transport has a 32 MiB limit.
+Use expected snapshot IDs for edits/transactions and keep returned
+generation-bound page cursors unchanged. Index presets or explicit
+metadata/exact_positions/advanced_search boolean flags are accepted.
+Advanced fragment fields are look/or/exclude, mirror (h/v), first,
+last, length, numbering (fen/relative), variations, records
+(games/analysis/all), ending (mate/check/stalemate), filter, occurrences
+and page. Material/pawn pattern and richer typed metadata are available
+in Rust; this transport is not the final full shared typed API.
+Use deadline_ms or cancelled for cooperative request cancellation.
+Defaults use native 16 GiB address-space bound (not file preallocation);
+map_bytes may be set explicitly. JavaScript numeric IDs must remain
+within the safe integer range for this provisional JSON transport.
+Native Rust u64 IDs remain source-local. Native calls are synchronous;
+a GUI should dispatch them on a worker rather than block the UI thread.
+No stable language API, crates.io publishing, or production migration
+is authorized. The latest expanded transport tests must pass before
+replacing the previous verified binary candidate.
+
+## Installation and recovery checklist
+
+Use the per-platform artifacts and checksums in native-preview-candidate.json.
+A versioned CI artifact is not a public release; a GitHub login may be
+required and artifacts expire. Unpack the CLI and put its bin directory
+on PATH (on Unix ensure the file is executable). For external Rust
+use the exact Git revision and commit the consumer lockfile; see
+blindbase-preview-handoff.md. To build from the pinned checkout:
+
+    cargo +1.97.1 install --locked --path crates/plybyte-cli
+
+For the matching language artifacts:
+
+    python -m venv .venv
+    # Activate the environment for your platform.
+    python -m pip install --no-deps /path/to/the-platform-wheel.whl
+    npm install --ignore-scripts /path/to/the-platform-tarball.tgz
+
+Python wheels use ABI3 Python 3.9+; Node native packages are platform
+specific. Use the synchronous transport examples above. Do not copy
+the native binary across architectures.
+
+Backups: use a new path with plybyte compact source.pb backup.pb and
+plybyte verify backup.pb; record generation, file SHA256, library
+revision and format identifier. Keep an independent canonical JSONL
+export for upgrades. Keep the database and lock sidecar accessible to
+LMDB while open; do not copy a live mapped data file with a generic
+file copier. Restore only to a fresh path, verify read-only, compare
+logical export, and switch the application pointer only with writers
+coordinated and handles closed. Never overwrite a mapped database
+or blindly reuse its lock sidecar. For map-full or disk-full errors
+stop new writes, preserve the file, verify the last committed generation,
+then reopen with appropriate map headroom or recover to a verified copy.
+No online resize, arbitrary power-loss, or damaged-file recovery promise.
+Use trusted disposable copies. P0LAB06 remains experimental; preserve
+logical export instead of assuming physical backward compatibility.
+
+Performance evidence: native-preview-performance.md and its JSON.

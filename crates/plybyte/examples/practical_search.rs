@@ -33,11 +33,13 @@ fn starts() -> Vec<Start> {
 }
 fn cache_starts() -> Any<Vec<Start>> {
     use gigachess::{san::san_to_move, Board};
+    // Board96 validates both cached hash and checker state.
+    // Unlike the borrowed replay visitor, these boards are serialized.
     let initial = Board::startpos();
     let mut keys = vec![Start::Standard];
     for mv in initial.legal_moves() {
         let mut b = initial;
-        b.play_checkered(mv).map_err(|_| "legal first move")?;
+        b.play(mv).map_err(|_| "legal first move")?;
         keys.push(Start::Board96(
             b.to_board96().map_err(|_| "Board96")?.to_vec(),
         ));
@@ -45,10 +47,10 @@ fn cache_starts() -> Any<Vec<Start>> {
     for san in ["e4", "d4", "c4", "Nf3"] {
         let mut b = initial;
         let mv = san_to_move(&b, san).ok_or("registered opening move")?;
-        b.play_checkered(mv).map_err(|_| "legal opening move")?;
+        b.play(mv).map_err(|_| "legal opening move")?;
         for mv in b.legal_moves() {
             let mut reply = b;
-            reply.play_checkered(mv).map_err(|_| "legal reply")?;
+            reply.play(mv).map_err(|_| "legal reply")?;
             keys.push(Start::Board96(
                 reply.to_board96().map_err(|_| "Board96")?.to_vec(),
             ));
@@ -568,5 +570,17 @@ fn main() -> Any<()> {
         Some("build") if a.len() == 6 => build(&a),
         Some("query") if a.len() == 5 => query(&a),
         _ => Err("build source db copy preset | query db tier registry".into()),
+    }
+}
+
+#[test]
+fn opening_cache_keys_are_validated_and_distinct() {
+    let starts = cache_starts().unwrap();
+    assert_eq!(starts.len(), 101);
+    let mut unique = std::collections::BTreeSet::new();
+    for start in starts {
+        let b = start.board().unwrap();
+        // Clocks and all caches are canonical for these first two plies.
+        assert!(unique.insert(b.to_board96().unwrap()));
     }
 }

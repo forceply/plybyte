@@ -1,0 +1,115 @@
+    Updating git repository `https://github.com/itshak/plybyte.git`
+    Updating crates.io index
+     Locking 118 packages to latest compatible versions
+      Adding crypto-common v0.1.6 (available: v0.1.7)
+ Downloading crates ...
+  Downloaded arrayvec v0.7.9
+  Downloaded crypto-common v0.1.6
+  Downloaded rustc-hash v2.1.4
+  Downloaded generic-array v0.14.9
+  Downloaded cc v1.13.0
+  Downloaded find-msvc-tools v0.1.17
+  Downloaded memmap2 v0.9.12
+  Downloaded cbvault-chess v0.4.0
+  Downloaded cbvault-format v0.4.0
+  Downloaded cbvault v0.4.0
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.229
+   Compiling crossbeam-utils v0.8.23
+   Compiling syn v3.0.10
+   Compiling either v1.19.0
+   Compiling serde v1.0.229
+   Compiling serde_derive v1.0.229
+   Compiling libc v0.2.191
+   Compiling rand_core v0.6.4
+   Compiling siphasher v1.0.4
+   Compiling cfg-if v1.0.5
+   Compiling crossbeam-epoch v0.9.21
+   Compiling version_check v0.9.5
+   Compiling glob v0.3.4
+   Compiling clang-sys v1.9.1
+   Compiling generic-array v0.14.9
+   Compiling phf_shared v0.11.3
+   Compiling rand v0.8.8
+   Compiling syn v2.0.119
+   Compiling crossbeam-deque v0.8.8
+   Compiling memchr v2.8.3
+   Compiling phf_generator v0.11.3
+   Compiling minimal-lexical v0.2.1
+   Compiling rayon-core v1.13.0
+   Compiling typenum v1.20.1
+   Compiling regex-syntax v0.8.12
+   Compiling phf_macros v0.11.3
+   Compiling regex-automata v0.4.19
+   Compiling nom v7.1.3
+   Compiling libloading v0.8.9
+   Compiling bindgen v0.71.1
+   Compiling cexpr v0.6.0
+   Compiling regex v1.13.2
+   Compiling phf v0.11.3
+   Compiling itertools v0.13.0
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.17
+   Compiling gigachess v0.3.1
+   Compiling shlex v1.3.0
+   Compiling bitflags v2.13.2
+   Compiling rustc-hash v2.1.4
+   Compiling cc v1.13.0
+   Compiling doxygen-rs v0.4.2
+   Compiling rayon v1.12.0
+   Compiling crypto-common v0.1.6
+   Compiling arrayvec v0.7.9
+   Compiling lmdb-master3-sys v0.2.6 (https://github.com/itshak/plybyte.git?rev=29d715a89b8fd23433320451df008453eb77f5f0#29d715a8)
+   Compiling byteorder v1.5.1
+   Compiling zmij v1.0.23
+   Compiling block-buffer v0.10.4
+   Compiling crossbeam-queue v0.3.14
+   Compiling serde_json v1.0.154
+   Compiling tinyvec v1.13.3
+   Compiling heed-traits v0.20.0
+   Compiling heed3 v0.22.1 (https://github.com/itshak/plybyte.git?rev=29d715a89b8fd23433320451df008453eb77f5f0#29d715a8)
+   Compiling heed-types v0.21.0
+   Compiling unicode-normalization v0.1.26
+   Compiling synchronoise v1.0.1
+   Compiling digest v0.10.7
+   Compiling aead v0.5.2
+   Compiling page_size v0.6.0
+   Compiling memmap2 v0.9.12
+   Compiling cpufeatures v0.2.17
+   Compiling getrandom v0.3.4
+   Compiling itoa v1.0.19
+   Compiling once_cell v1.21.4
+   Compiling adler2 v2.0.1
+   Compiling bytemuck v1.25.2
+   Compiling roaring v0.10.12
+   Compiling miniz_oxide v0.8.9
+   Compiling sha2 v0.10.9
+   Compiling cbvault-format v0.4.0
+   Compiling plybyte-core v0.1.0 (https://github.com/itshak/plybyte.git?rev=29d715a89b8fd23433320451df008453eb77f5f0#29d715a8)
+   Compiling plybyte-index-lab v0.1.0 (https://github.com/itshak/plybyte.git?rev=29d715a89b8fd23433320451df008453eb77f5f0#29d715a8)
+   Compiling cbvault-chess v0.4.0
+   Compiling bincode v1.3.3
+   Compiling plybyte-native v0.1.0 (https://github.com/itshak/plybyte.git?rev=29d715a89b8fd23433320451df008453eb77f5f0#29d715a8)
+   Compiling cbvault v0.4.0
+   Compiling plybyte v0.1.0 (https://github.com/itshak/plybyte.git?rev=29d715a89b8fd23433320451df008453eb77f5f0#29d715a8)
+   Compiling preview-consumer v0.0.0 (/home/runner/work/_temp/external-preview)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 32.92s
+     Running unittests src/main.rs (/home/runner/work/_temp/external-preview/target/debug/deps/preview_consumer-66a8633edd6d7ef1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/workflow.rs (/home/runner/work/_temp/external-preview/target/debug/deps/workflow-aac02e75da170c53)
+
+running 5 tests
+test partial_import_reports_durable_prefix ... ok
+test independent_opening_cache_is_transactional_and_optional ... ok
+test staged_index_generation_preserves_source_and_rejects_staleness ... ok
+test preview_workflow_all_index_combinations ... ok
+test mixed_reads_imports_edits_and_cancellation ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+

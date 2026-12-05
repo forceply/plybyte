@@ -1,0 +1,31 @@
+{
+  "platform": "darwin",
+  "wheel_sha256": "ad8dfadec88893df6e78a6cd00a754c5132ab6ae1401b6a4892c62c014e7a3d9",
+  "npm_sha256": "aad2c660c5fbe6a7841774579368069895c26d978a92d62a5ed82f3e02f2f5a5",
+  "exports": {
+    "python": [
+      "_PyInit_plybyte_chess_probe"
+    ],
+    "node": [
+      "_napi_register_module_v1"
+    ]
+  },
+  "notices": [
+    "LICENSE",
+    "LICENSE-HEED",
+    "LICENSE-LMDB",
+    "LICENSE-SYS",
+    "NOTICE-LMDB",
+    "THIRD-PARTY-LICENSES.txt"
+  ],
+  "python_coexistence": {
+    "old": [
+      0,
+      9,
+      37
+    ],
+    "new": "1.0.3",
+    "records": 1
+  },
+  "node_coexistence": "not asserted on macOS; hardened loader may ignore injection"
+}

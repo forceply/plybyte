@@ -2,7 +2,7 @@ name: LMDB complete chess language binding qualification
 on:
   push:
     branches: [integration/p0-lmdb-qualification]
-    paths: [".github/workflows/lmdb-chess-bindings.yml", "research/lmdb-chess-binding-lab/**", "benchmarks/lmdb-qualification/chess_package_probe.py", "crates/plybyte-native/src/unified_api.rs", "research/transactional-storage/src/bin/lmdb_fixture.rs", "benchmarks/lmdb-qualification/chess_cross_probe.py"]
+    paths: ["vendor/dependency-notices/**", "scripts/dependency-notices.py", ".github/workflows/lmdb-chess-bindings.yml", "research/lmdb-chess-binding-lab/**", "benchmarks/lmdb-qualification/chess_package_probe.py", "crates/plybyte-native/src/unified_api.rs", "research/transactional-storage/src/bin/lmdb_fixture.rs", "benchmarks/lmdb-qualification/chess_cross_probe.py"]
 permissions:
   contents: read
 jobs:
@@ -25,6 +25,11 @@ jobs:
         with:
           name: chess-fixture
           path: fixture/binding-scenario.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: public-native-import-corpus
+          path: ${{ runner.temp }}/corpus/native/
+          retention-days: 7
   package:
     needs: fixture
     runs-on: ${{ matrix.os }}
@@ -53,7 +58,11 @@ jobs:
           name: chess-fixture
           path: fixture
       - run: rustup toolchain install 1.97.1 --profile minimal
-      - run: python benchmarks/lmdb-qualification/chess_package_probe.py evidence fixture
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: public-native-import-corpus
+          path: native-corpus
+      - run: python benchmarks/lmdb-qualification/chess_package_probe.py evidence fixture native-corpus
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

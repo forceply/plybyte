@@ -62,3 +62,7 @@ required-features = ["native"]
 [[example]]
 name = "practical_search"
 required-features = ["native", "cbvault"]
+
+[[example]]
+name = "preview_opening_profiles"
+required-features = ["native", "cbvault"]

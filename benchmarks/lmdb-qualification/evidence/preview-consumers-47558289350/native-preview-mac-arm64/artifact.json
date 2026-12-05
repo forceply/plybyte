@@ -1,0 +1,13 @@
+{
+  "id": 15949300634,
+  "name": "native-preview-mac-arm64",
+  "size_in_bytes": 1514933,
+  "expires_at": "2026-12-19T19:17:02Z",
+  "binaries": [
+    {
+      "path": "bin/plybyte",
+      "bytes": 4322960,
+      "sha256": "c7007cd497b22bb6d8ed87b20ad3b1e2b9faa38eab5a7b0b9e0cb72cdd8c525e"
+    }
+  ]
+}

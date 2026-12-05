@@ -16,6 +16,8 @@ registry=ROOT/"benchmarks/cbvault-advanced/cases.json"
 oracle_path=ROOT/"benchmarks/cbvault-advanced/evidence/baseline-47249904324"/a.tier/"report.json"
 oracle=json.loads(oracle_path.read_text())
 assert oracle["games"]==manifest["games"] and oracle["passed"]
+assert oracle["source_archive_sha256"]==manifest["sha256"]
+assert manifest["slots"]["2cbh"]-1==manifest["games"]
 assert oracle["case_registry_sha256"]==hashlib.sha256(registry.read_bytes()).hexdigest()
 refs={r["id"]:r for r in oracle["cases"]}
 report={"complete":False,"tier":a.tier,"games":manifest["games"],"base_revision":"29d715a89b8fd23433320451df008453eb77f5f0","archive_sha256":manifest["sha256"],"oracle":oracle["oracle"],"profiles":{},"skipped":{},"method":"same official 1.0.3 compacted file, pinned baseline and candidate, sequential warm repeated public API calls, one worker; independent membership reference where available; no cold-cache claim"}
@@ -70,6 +72,7 @@ if a.cbvault:
             assert ids==sorted(set(ids)) and (r["matches"],h.hexdigest())==(refs[q["id"]]["matches"],refs[q["id"]]["ids_sha256_u64le"])
             if i:times.append({"query_ns":round(r["seconds"]*1e9),"wall_ns":elapsed})
         rows.append({"id":q["id"],"matches":r["matches"],"samples":times})
+        report["cbvault"]=rows;save()
     report["cbvault"]=rows;save()
 expected=None
 est={"smoke":{"compact":12e6,"personal":32e6,"reference":120e6},"rich":{"compact":170e6,"personal":260e6,"reference":1.2e9},"standard":{"compact":450e6,"personal":1.3e9,"reference":5.0e9}}[a.tier]
