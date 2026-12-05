@@ -1206,7 +1206,7 @@ fn accumulate(stats: &mut Stats, next: Option<MoveWord>, header: &Header) {
         [header.white_elo, header.black_elo],
     );
 }
-fn accumulate_numeric(
+pub fn accumulate_numeric(
     stats: &mut Stats,
     next: Option<MoveWord>,
     result: GameResult,
