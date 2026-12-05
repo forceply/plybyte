@@ -56,9 +56,9 @@ def produce(bins,out,upstream,patches):
     assert len(report["files"])==12
     print(f"exported {len(report['files'])} verified native files")
 def consume(root,local,output):
-    sources=sorted(root.glob("exchange-*"))
+    sources=sorted(root.glob("exchange-data-*"))
     assert len(sources)==6, [p.name for p in sources]
-    own=root/("exchange-"+local)
+    own=root/("exchange-data-"+local)
     base=json.loads((own/"manifest.json").read_text())
     bins={arm:own/"bin"/exe_name(arm) for arm in ("official","patched")}
     for p in bins.values():

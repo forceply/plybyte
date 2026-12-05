@@ -32,7 +32,7 @@ jobs:
       - run: python research/lmdb-runtime/qualify.py --output build-provenance.json --exchange-out exchange
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: exchange-${{ matrix.id }}
+          name: exchange-data-${{ matrix.id }}
           path: exchange/
           retention-days: 14
   consumer:
@@ -55,7 +55,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          pattern: exchange-*
+          pattern: exchange-data-*
           path: exchanges
       - run: python research/lmdb-runtime/interchange.py --root exchanges --local ${{ matrix.id }} --output interchange.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

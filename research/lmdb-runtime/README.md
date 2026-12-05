@@ -130,8 +130,13 @@ timings. The benchmark reads headers, canonical moves and fragment-summary
 tables. The registered 25k, 100k and 1M public chess corpora are built via the
 existing native CLI and verified manifest; the database hash and public API
 results must be unchanged by the read-only comparison. Local self-test passed
-on a synthetic three-table fixture. Actual corpus measurements are CI work,
-not claimed here. Full exact/advanced query, mutation and opening performance
+on a synthetic three-table fixture. Actual corpus measurements completed in run 47541807099; raw samples
+and environment metadata are retained in evidence/chess-driver-47541807099.
+All three corpora passed full-table hashes and unchanged public API results.
+Sequential scan speedups (headers/moves/summary) were 1.165/1.148/1.130x
+at 25k, 1.182/1.154/1.140x at 100k, and 1.113/1.066/1.060x at 1M.
+Random lookup was 0.972–0.998x of Heed across all nine cases. Therefore
+retain Heed for general-purpose access; no alternate-driver adoption. Full exact/advanced query, mutation and opening performance
 with an alternate driver remain open.
 
 ## Physical interchange
@@ -146,8 +151,11 @@ reopening after each. Only data files and test executables are transferred;
 each consumer creates its own lock files. Upstream and patch hashes and
 licenses accompany every producer. The local harness self-test completed
 576 access/edit checks with one Linux producer under six labels; this
-validates the harness, not six-platform interoperability. Actual cross-
-architecture results must come from the independent public CI jobs.
+validates the harness, not six-platform interoperability. Initial run 47542000477 had six successful producers and two successful
+ARM64 consumers (1,152 operations). Four other consumers stopped before
+testing due to a CI artifact glob that included earlier consumer reports.
+The artifact producer prefix is now distinct from consumer report names;
+the full matrix must be rerun before claiming six-platform exchange.
 
 ## Handoff to P0
 

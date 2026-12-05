@@ -19,7 +19,8 @@
 - [ ] Extend sanitizers to the full native matrix, run fuzzing and independent Rust safety audit; qualify bounded concurrent readers and writable driver semantics.
 - [ ] Investigate exact official-source packaging options, optional external linkage, symbol coexistence and upstream updates.
 - [x] Implement physical chess-table driver harness with SHA-256 verification, local synthetic self-test, and registered public corpus CI.
-- [ ] Measure actual PlyByte registered workloads and native C/Rust profile breakdown with identical engine/layout/durability.
+- [x] Collect real physical chess-table comparison (25k/100k/1M) and preserve paired raw measurements.
+- [ ] Measure full actual PlyByte registered workloads and native C/Rust profile breakdown with identical engine/layout/durability.
 - [x] Implement reserved value writes, deletion, and panic rollback checks in isolated driver.
 - [ ] Evaluate reserve, append, DUPFIXED/MULTIPLE, batched retrieval, cursor reuse and profitable engine-level optimizations only where profiling supports them.
 - [ ] Document performance and maintenance tradeoffs; obtain owner approval before any production adoption.
