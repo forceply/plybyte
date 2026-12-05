@@ -222,6 +222,22 @@ impl NativeDatabase {
             &mut dyn FnMut(Mutation) -> plybyte_core::Result<()>,
         ) -> plybyte_core::Result<()>,
     ) -> std::result::Result<ImportReport, ImportFailure> {
+        self.import_batches_with_progress(expected, batch_size, c, |_| Ok(()), produce)
+    }
+    /// Report the durable prefix after each committed insertion batch.
+    /// The callback runs outside the write transaction. Returning an error
+    /// stops the import, retaining the batch just committed in ImportFailure.
+    /// Do not perform a competing write in the callback.
+    pub fn import_batches_with_progress(
+        &self,
+        expected: SnapshotId,
+        batch_size: usize,
+        c: &Cancel,
+        mut on_commit: impl FnMut(ImportReport) -> plybyte_core::Result<()>,
+        produce: impl FnOnce(
+            &mut dyn FnMut(Mutation) -> plybyte_core::Result<()>,
+        ) -> plybyte_core::Result<()>,
+    ) -> std::result::Result<ImportReport, ImportFailure> {
         let mut progress = ImportReport {
             committed: 0,
             snapshot: expected,
@@ -233,7 +249,7 @@ impl NativeDatabase {
             });
         }
         let mut batch = Vec::with_capacity(batch_size);
-        let flush =
+        let mut flush =
             |batch: &mut Vec<Mutation>, progress: &mut ImportReport| -> plybyte_core::Result<()> {
                 if batch.is_empty() {
                     return Ok(());
@@ -245,7 +261,7 @@ impl NativeDatabase {
                 )?;
                 progress.snapshot = snapshot;
                 progress.committed += ids.len() as u64;
-                Ok(())
+                on_commit(*progress)
             };
         let result = produce(&mut |m| {
             c.check()?;
@@ -269,28 +285,14 @@ impl NativeDatabase {
         batch: usize,
         c: &Cancel,
     ) -> std::result::Result<ImportReport, ImportFailure> {
-        let expected = self.snapshot_id().map_err(|error| ImportFailure {
-            progress: ImportReport {
-                committed: 0,
-                snapshot: SnapshotId {
-                    source: [0; 16],
-                    generation: 0,
-                },
-            },
-            error,
-        })?;
-        self.import_batches(expected, batch, c, |visit| {
-            pgn::read_pgn(input, c, |g| visit(Mutation::Insert(g)))?;
-            Ok(())
-        })
+        self.import_pgn_with_progress(input, batch, c, |_| Ok(()))
     }
-    /// Lossless logical exchange for playable records, including typed
-    /// source facts and annotations. New database-local IDs are assigned.
-    pub fn import_records(
+    pub fn import_pgn_with_progress(
         &self,
-        mut input: impl BufRead,
+        input: impl BufRead,
         batch: usize,
         c: &Cancel,
+        on_commit: impl FnMut(ImportReport) -> plybyte_core::Result<()>,
     ) -> std::result::Result<ImportReport, ImportFailure> {
         let expected = self.snapshot_id().map_err(|error| ImportFailure {
             progress: ImportReport {
@@ -302,7 +304,39 @@ impl NativeDatabase {
             },
             error,
         })?;
-        self.import_batches(expected, batch, c, |visit| {
+        self.import_batches_with_progress(expected, batch, c, on_commit, |visit| {
+            pgn::read_pgn(input, c, |g| visit(Mutation::Insert(g)))?;
+            Ok(())
+        })
+    }
+    /// Lossless logical exchange for playable records, including typed
+    /// source facts and annotations. New database-local IDs are assigned.
+    pub fn import_records(
+        &self,
+        input: impl BufRead,
+        batch: usize,
+        c: &Cancel,
+    ) -> std::result::Result<ImportReport, ImportFailure> {
+        self.import_records_with_progress(input, batch, c, |_| Ok(()))
+    }
+    pub fn import_records_with_progress(
+        &self,
+        mut input: impl BufRead,
+        batch: usize,
+        c: &Cancel,
+        on_commit: impl FnMut(ImportReport) -> plybyte_core::Result<()>,
+    ) -> std::result::Result<ImportReport, ImportFailure> {
+        let expected = self.snapshot_id().map_err(|error| ImportFailure {
+            progress: ImportReport {
+                committed: 0,
+                snapshot: SnapshotId {
+                    source: [0; 16],
+                    generation: 0,
+                },
+            },
+            error,
+        })?;
+        self.import_batches_with_progress(expected, batch, c, on_commit, |visit| {
             let mut line = Vec::new();
             loop {
                 c.check()?;
@@ -325,6 +359,31 @@ impl NativeDatabase {
         })
     }
 }
+/// A transaction-bound mainline. Only the small start descriptor is owned;
+/// move words are read directly from the pinned native record. No annotation
+/// or variation materialization, alignment assumption, or native pointer
+/// escapes. The view cannot outlive the snapshot.
+pub struct MainlineView<'a> {
+    start: Start,
+    words: &'a [u8],
+}
+impl MainlineView<'_> {
+    pub fn start(&self) -> &Start {
+        &self.start
+    }
+    pub fn len(&self) -> usize {
+        self.words.len() / 2
+    }
+    pub fn is_empty(&self) -> bool {
+        self.words.is_empty()
+    }
+    pub fn moves(&self) -> impl ExactSizeIterator<Item = MoveWord> + DoubleEndedIterator + '_ {
+        self.words
+            .chunks_exact(2)
+            .map(|w| u16::from_le_bytes([w[0], w[1]]))
+    }
+}
+
 /// A read-only view scoped to one native MVCC transaction.
 pub struct ReadSnapshot<'a> {
     inner: &'a Pinned<'a>,
@@ -347,6 +406,57 @@ impl ReadSnapshot<'_> {
         self.cancel.check()?;
         self.inner.header(id)
     }
+    /// Read headers in exactly the caller's order, including duplicates.
+    /// Requests are bounded to 10,000 IDs; only one 1,024-header window
+    /// is retained for ordered scatter in the streaming variant.
+    pub fn visit_headers(
+        &self,
+        ids: &[GameId],
+        mut visit: impl FnMut(Header) -> plybyte_core::Result<()>,
+    ) -> plybyte_core::Result<()> {
+        self.cancel.check()?;
+        if ids.len() > 10_000 {
+            return Err(Error::Invalid("header batch limit (10000)".into()));
+        }
+        for chunk in ids.chunks(1024) {
+            // P6 found sorting small batches counterproductive. Retain a
+            // provisional threshold, to be tuned against the public API.
+            if chunk.len() < 256 || chunk.windows(2).all(|w| w[0] <= w[1]) {
+                for &id in chunk {
+                    visit(self.header(id)?)?;
+                }
+            } else {
+                let mut order: Vec<_> = (0..chunk.len()).collect();
+                order.sort_unstable_by_key(|&i| chunk[i]);
+                let mut headers = Vec::with_capacity(chunk.len());
+                headers.resize_with(chunk.len(), || None);
+                for i in order {
+                    headers[i] = Some(self.header(chunk[i])?);
+                }
+                for h in headers {
+                    self.cancel.check()?;
+                    visit(h.expect("complete batch permutation"))?;
+                }
+            }
+        }
+        Ok(())
+    }
+    pub fn headers(&self, ids: &[GameId]) -> plybyte_core::Result<Vec<Header>> {
+        if ids.len() > 10_000 {
+            return Err(Error::Invalid("header batch limit (10000)".into()));
+        }
+        let mut out = Vec::with_capacity(ids.len());
+        self.visit_headers(ids, |h| {
+            out.push(h);
+            Ok(())
+        })?;
+        Ok(out)
+    }
+    pub fn mainline(&self, id: GameId) -> plybyte_core::Result<MainlineView<'_>> {
+        self.cancel.check()?;
+        let (start, words) = self.inner.borrowed_mainline(id)?;
+        Ok(MainlineView { start, words })
+    }
     pub fn game(&self, id: GameId) -> plybyte_core::Result<Game> {
         self.inner.game(id, self.cancel)
     }
@@ -354,6 +464,13 @@ impl ReadSnapshot<'_> {
         self.inner.playable_record(id, self.cancel)
     }
     pub fn page(&self, q: &Query, p: &PageRequest) -> plybyte_core::Result<Page> {
+        self.cancel.check()?;
+        if p.after
+            .as_ref()
+            .is_some_and(|cursor| cursor.snapshot != self.id())
+        {
+            return Err(Error::StaleCursor);
+        }
         self.inner.page(q, p, self.cancel)
     }
     pub fn aggregate(

@@ -516,3 +516,87 @@ fn independent_opening_cache_is_transactional_and_optional() {
     assert_eq!(results(&db), cached);
     db.close();
 }
+
+#[test]
+fn practical_progress_batch_and_borrowed_mainline() {
+    let root = scratch();
+    let db =
+        NativeDatabase::create(&root.0.join("practical"), IndexOptions::PERSONAL, opts()).unwrap();
+    let c = Cancel::default();
+    let mut events = Vec::new();
+    let report = db
+        .import_pgn_with_progress(Input::new(PGN), 1, &c, |p| {
+            // The callback sees an already committed generation, without a write transaction.
+            assert_eq!(db.snapshot_id()?, p.snapshot);
+            assert_eq!(db.read(&c, |s| s.count())?, p.committed);
+            events.push(p);
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[1], report);
+    let cursor = db
+        .read(&c, |s| {
+            let ids: Vec<_> = (0..2401)
+                .map(|i| GameId(if i % 3 == 0 { 2 } else { 1 }))
+                .collect();
+            let expected: Vec<_> = ids.iter().map(|&id| s.header(id).unwrap()).collect();
+            assert_eq!(s.headers(&ids)?, expected);
+            assert_eq!(s.headers(&[])?, Vec::<Header>::new());
+            assert_eq!(s.headers(&[GameId(9999)]), Err(Error::NotFound));
+            assert!(matches!(
+                s.headers(&vec![GameId(1); 10001]),
+                Err(Error::Invalid(_))
+            ));
+            let g = s.game(GameId(1))?;
+            let v = s.mainline(GameId(1))?;
+            assert_eq!(v.start(), &g.start);
+            assert_eq!(
+                v.moves().collect::<Vec<_>>(),
+                g.line.moves.iter().map(|n| n.word).collect::<Vec<_>>()
+            );
+            assert_eq!(v.len(), g.line.moves.len());
+            assert!(!v.is_empty());
+            Ok(s.page(&query(), &req())?.next.unwrap())
+        })
+        .unwrap();
+    let cancelled = Cancel::default();
+    let failed = db
+        .import_pgn_with_progress(Input::new(PGN), 1, &cancelled, |p| {
+            assert_eq!(p.committed, 1);
+            cancelled.cancel();
+            cancelled.check()
+        })
+        .unwrap_err();
+    assert_eq!(failed.progress.committed, 1);
+    assert_eq!(failed.error, Error::Cancelled);
+    assert_eq!(db.snapshot_id().unwrap(), failed.progress.snapshot);
+    db.read(&c, |s| {
+        assert_eq!(s.count()?, 3);
+        assert_eq!(
+            s.page(
+                &query(),
+                &PageRequest {
+                    after: Some(cursor),
+                    ..req()
+                }
+            ),
+            Err(Error::StaleCursor)
+        );
+        Ok(())
+    })
+    .unwrap();
+    // Cancellation inside the visitor stops further ordered delivery.
+    let cancel = Cancel::default();
+    let mut visited = 0;
+    let result = db.read(&cancel, |s| {
+        s.visit_headers(&vec![GameId(1); 512], |_| {
+            visited += 1;
+            cancel.cancel();
+            Ok(())
+        })
+    });
+    assert_eq!(result, Err(Error::Cancelled));
+    assert_eq!(visited, 1);
+    db.close();
+}

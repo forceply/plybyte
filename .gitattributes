@@ -7,3 +7,4 @@ benchmarks/lmdb-qualification/evidence/preview-consumers-47558289350/*/external.
 benchmarks/lmdb-qualification/evidence/preview-consumers-47558289350/*/public-api.txt -whitespace
 vendor/dependency-notices/** -text
 research/lmdb-chess-binding-lab/Cargo.lock -text
+benchmarks/lmdb-qualification/upstream/1.0.4/** -whitespace

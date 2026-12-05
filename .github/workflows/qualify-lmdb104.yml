@@ -1,0 +1,101 @@
+name: Isolated official LMDB 1.0.4 qualification
+on:
+  push:
+    branches: [integration/p0-lmdb-qualification]
+    paths:
+      - ".github/workflows/qualify-lmdb104.yml"
+      - "scripts/qualify-lmdb104.py"
+      - "benchmarks/lmdb-qualification/upstream/1.0.4/**"
+      - "benchmarks/lmdb-qualification/upstream-1.0.4.json"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  producer:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: mac-arm64}
+          - {os: macos-15-intel, id: mac-x64}
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Same Heed and native API, pristine runtime arms
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence binaries produced
+          cargo build --locked --release -p plybyte-cli
+          exe=target/release/plybyte
+          if [ -f "$exe.exe" ]; then exe="$exe.exe"; fi
+          cp "$exe" binaries/1.0.3.exe
+          python scripts/qualify-lmdb104.py produce binaries/1.0.3.exe 1.0.3 produced
+          python scripts/qualify-lmdb104.py stage > evidence/provenance.json
+          cargo build --locked --release -p plybyte-cli
+          cp "$exe" binaries/1.0.4.exe
+          cargo test --locked -p plybyte --test native_preview 2>&1 | tee evidence/public-api.txt
+          cargo test --locked -p plybyte-native --lib 2>&1 | tee evidence/native-tests.txt
+          python scripts/native-preview-cli.py binaries/1.0.4.exe > evidence/cli.json
+          python scripts/qualify-lmdb104.py produce binaries/1.0.4.exe 1.0.4 produced
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: producer-${{ matrix.id }}
+          path: produced/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: runtime-binaries-${{ matrix.id }}
+          path: binaries/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: runtime-evidence-${{ matrix.id }}
+          path: evidence/
+  consumer:
+    needs: producer
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: mac-arm64}
+          - {os: macos-15-intel, id: mac-x64}
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: producer-*
+          path: inputs
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: runtime-binaries-${{ matrix.id }}
+          path: binaries
+      - shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x binaries/*.exe
+          for v in 1.0.3 1.0.4; do python scripts/qualify-lmdb104.py consume "binaries/$v.exe" "$v" inputs evidence; done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: cross-runtime-${{ matrix.id }}
+          path: evidence/

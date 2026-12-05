@@ -1,0 +1,83 @@
+{
+  "source_revision": "f3b60721e205c79c06a03563a09ba67d297d1cfd",
+  "acceptance_revision": "aa93b7982323a51c2bec1b3d6a750616a5a010f0",
+  "artifacts": [
+    {
+      "name": "cli-linux-arm64.zip",
+      "bytes": 1602035,
+      "sha256": "487d5e7c24384e05eaf6ddc266e3b376c5413ce37d567477a459214c1cd6d796",
+      "artifact_id": 15950163460
+    },
+    {
+      "name": "cli-linux-x64.zip",
+      "bytes": 1661486,
+      "sha256": "e123a4861c72bd78098629bd6dfa1084417fe7228e04d7b7b570a4113df6b92a",
+      "artifact_id": 15950593592
+    },
+    {
+      "name": "cli-mac-arm64.zip",
+      "bytes": 1520715,
+      "sha256": "9102cf7adea569e0600dd937de8b8f61e9db857189a0f6a2bc3c63d59495dc0a",
+      "artifact_id": 15951421436
+    },
+    {
+      "name": "cli-mac-x64.zip",
+      "bytes": 1580060,
+      "sha256": "f267872aaea8fae5d47a25d0101222f06ebd9753da4833417e03d70a3409b136",
+      "artifact_id": 15951655485
+    },
+    {
+      "name": "cli-win-arm64.zip",
+      "bytes": 1441053,
+      "sha256": "26b7ecda4df280d8555aeb43a5abdff68039f7cdbad7f67e5981b86cfe33581a",
+      "artifact_id": 15951253912
+    },
+    {
+      "name": "cli-win-x64.zip",
+      "bytes": 1515558,
+      "sha256": "9087a9307ddae91fbf637f2f009016eabd2e538ef5cbd06f9b64f0f097767cf0",
+      "artifact_id": 15950714049
+    },
+    {
+      "name": "bindings-linux-arm64.zip",
+      "bytes": 4118662,
+      "sha256": "702c83b0b2b372d7aaa680942b6814b361bb496a1438332e7d9ea7d578ff11ed",
+      "artifact_id": 15950928451
+    },
+    {
+      "name": "bindings-linux-x64.zip",
+      "bytes": 4251547,
+      "sha256": "04678aeb94f869e5b8963fc9afd2cb0633ef4dbd98c3742369697dc777be805a",
+      "artifact_id": 15951359144
+    },
+    {
+      "name": "bindings-mac-arm64.zip",
+      "bytes": 3835279,
+      "sha256": "3bdf3e819ef440a126da1d5424a821ee8906e1f1bd23d51e6baa7930a8146fc7",
+      "artifact_id": 15951149360
+    },
+    {
+      "name": "bindings-mac-x64.zip",
+      "bytes": 4003349,
+      "sha256": "cb9b5e0e23737a035ff4e00aca716c66d2e4219518cdd73b800797436bde62c6",
+      "artifact_id": 15952135591
+    },
+    {
+      "name": "bindings-win-arm64.zip",
+      "bytes": 3752913,
+      "sha256": "393f942ee538b6e1a79d90a759cc7e227e515e3659d651a2a51ebba22ecaae67",
+      "artifact_id": 15951755021
+    },
+    {
+      "name": "bindings-win-x64.zip",
+      "bytes": 3928538,
+      "sha256": "52ab886f3af2572401d4df151220b0ee718ed8161a78a896ff482aaacd329d02",
+      "artifact_id": 15951188068
+    }
+  ],
+  "source_archive": {
+    "file": "accepted-source-aa93b79.tar.gz",
+    "bytes": 7321531,
+    "sha256": "65004e77eac889b76ef01d654055995bf98cdff52eaf1c170958a17c03b8ec50"
+  }
+}

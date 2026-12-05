@@ -749,6 +749,19 @@ impl plybyte_index_lab::advanced::records::RecordSource for Pinned<'_> {
     }
 }
 impl Pinned<'_> {
+    pub(crate) fn borrowed_mainline(&self, id: GameId) -> Result<(Start, &[u8])> {
+        let bytes = self
+            .tables
+            .header
+            .get(self.tx, &key(id))
+            .map_err(io)?
+            .ok_or(Error::NotFound)?;
+        let (actual, plies) = compact_record::header_identity(bytes)?;
+        if actual != id {
+            return Err(bad("header ID"));
+        }
+        self.tables.borrowed_moves(self.tx, id, plies)
+    }
     pub fn games(&self, c: &Cancel) -> Result<Vec<Game>> {
         self.tables
             .ids(self.tx)?

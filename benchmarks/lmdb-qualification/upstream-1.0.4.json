@@ -1,0 +1,14 @@
+{
+  "revision": "a2a8fb6c51ecbabae051ed2bf0c0230cc3bf9e5a",
+  "tag_object": "78c43e3680c19fd2d3096ca4d8a79a9788b162e5",
+  "files": {
+    "LICENSE": "310fe25c858a9515fc8c8d7d1f24a67c9496f84a91e0a0e41ea9975b1371e569",
+    "lmdb.h": "7699d0b11a32c3268c6bef8e53f238813f1ea3d8ecfc87dfc328d3d8a7544655",
+    "mdb.c": "fc0bc49d6817c594c7b2aa46c6f16dcd21cb8f893f44e07701232826407ca09c",
+    "midl.c": "26a37f2e94e147e7cce4c8875c94d239d528d1b7b6ac6dfa5d73673dd7fd29f6",
+    "midl.h": "ff8babe69bb4a90aca5798789264c53de4f9efaee2f8cea3ab617c05d7e842d8",
+    "module.c": "94a6916de09dc33b0fb6d419bfcf8c25335f7296794aa00a5088173368891dec",
+    "CHANGES": "467320d6f4c777070b5bd9558939849a158ce8882d58440af9aaea75161f2557",
+    "upgrading.doc": "8a5bc11590b37a3519a2fde54834b0d77aa607562b69ff513d8cbdee8f27cc42"
+  }
+}

@@ -1,0 +1,44 @@
+name: Public ordered header batches
+on:
+  push:
+    branches: [integration/p0-lmdb-qualification]
+    paths:
+      - ".github/workflows/preview-header-batches.yml"
+      - "crates/plybyte/examples/preview_header_batches.rs"
+      - "crates/plybyte-native/src/database.rs"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [rich, standard]
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: |
+          cargo build --locked --release -p plybyte-cli
+          cargo build --locked --release -p plybyte --example preview_header_batches
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/corpus"
+      - name: Paired retrieval of identical owned headers
+        run: |
+          mkdir evidence
+          stem=$(python3 -c 'import json,sys; print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["stem"])' "${{ matrix.tier }}")
+          target/release/plybyte create "$RUNNER_TEMP/batch.pb" compact
+          target/release/plybyte import "$RUNNER_TEMP/batch.pb" "$RUNNER_TEMP/corpus/native/$stem.2cbh" > evidence/import.json
+          /usr/bin/time -v -o evidence/resources.txt target/release/examples/preview_header_batches "$RUNNER_TEMP/batch.pb" > evidence/report.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: public-batch-${{ matrix.tier }}
+          path: evidence/
