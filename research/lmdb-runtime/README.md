@@ -77,6 +77,12 @@ these results.
 
 ## Continuation (2026-12-05)
 
+The revised six-platform run [47541179381](https://github.com/itshak/plybyte/actions/runs/47541179381)
+completed green: 4,778 recorded checks, zero unexpected failures, and
+a green focused sanitizer and driver job. Windows records explicitly
+unsupported 1 KiB checksummed configurations rather than claiming they
+are portable. This run did not interchange files between platforms.
+
 Previous cross-platform run [47354047487](https://github.com/itshak/plybyte/actions/runs/47354047487):
 Linux x64/ARM64, macOS x64/ARM64 and driver passed. Windows x64/ARM64 failed
 for 1 KiB checksummed page reads: fixed 16-page remap chunks violate the
@@ -127,6 +133,21 @@ results must be unchanged by the read-only comparison. Local self-test passed
 on a synthetic three-table fixture. Actual corpus measurements are CI work,
 not claimed here. Full exact/advanced query, mutation and opening performance
 with an alternate driver remain open.
+
+## Physical interchange
+
+The six-platform CI now includes an independent producer/consumer matrix.
+Each producer creates 12 verified native files across 4/16 KiB pages,
+checksums on/off, original/patched writers, and patched compact copies
+of official files. The consumer verifies file size/hash and byte-exact
+records in both arms, checks that read-only operations preserve the file,
+then performs two durable edits (official, patched) with both arms
+reopening after each. Only data files and test executables are transferred;
+each consumer creates its own lock files. Upstream and patch hashes and
+licenses accompany every producer. The local harness self-test completed
+576 access/edit checks with one Linux producer under six labels; this
+validates the harness, not six-platform interoperability. Actual cross-
+architecture results must come from the independent public CI jobs.
 
 ## Handoff to P0
 

@@ -1,0 +1,66 @@
+name: P6 official-patched physical interchange
+on:
+  push:
+    branches: ['research/lmdb-runtime-and-specialized-driver']
+    paths:
+      - 'research/lmdb-runtime/interchange.py'
+      - 'research/lmdb-runtime/qualify.py'
+      - 'research/lmdb-runtime/checksum_matrix.c'
+      - 'research/lmdb-runtime/patches/**'
+      - '.github/workflows/lmdb-runtime-p6-interchange.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  producer:
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: mac-arm64}
+          - {os: macos-15-intel, id: mac-x64}
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python research/lmdb-runtime/qualify.py --output build-provenance.json --exchange-out exchange
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: exchange-${{ matrix.id }}
+          path: exchange/
+          retention-days: 14
+  consumer:
+    needs: producer
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: mac-arm64}
+          - {os: macos-15-intel, id: mac-x64}
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: exchange-*
+          path: exchanges
+      - run: python research/lmdb-runtime/interchange.py --root exchanges --local ${{ matrix.id }} --output interchange.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: exchange-report-${{ matrix.id }}
+          path: interchange.json
+          retention-days: 14

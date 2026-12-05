@@ -3,6 +3,7 @@
 import argparse, hashlib, json, mmap, os, pathlib, platform, shutil, subprocess, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from lifecycle import exercise
+from interchange import produce
 HERE=pathlib.Path(__file__).resolve().parent
 QUAL=HERE.parents[1]/"benchmarks/lmdb-qualification"
 PATCHES=sorted((HERE/"patches").glob("*.patch"))
@@ -12,6 +13,7 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--output",type=pathlib.Path,required=True)
     p.add_argument("--check-only",action="store_true",help="Check exact source provenance and patch applicability without building")
+    p.add_argument("--exchange-out",type=pathlib.Path,help="Build and export independently verified official/patched exchange fixtures instead of local matrix")
     a=p.parse_args()
     manifest=json.loads((QUAL/"upstream.json").read_text())["1.0.3"]
     source=QUAL/"upstream/1.0.3"
@@ -27,7 +29,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix="plybyte-p6-") as td:
         root=pathlib.Path(td)
         bins={}
-        for kind,patches in (("official",[]),("marker",PATCHES[:1]),("patched",PATCHES)):
+        arms=(("official",[]),("marker",PATCHES[:1]),("patched",PATCHES))
+        if a.exchange_out: arms=(arms[0],arms[2])
+        for kind,patches in arms:
             tree=root/kind/"libraries/liblmdb";shutil.copytree(source,tree)
             for patch in patches:
                 for mode in ("--check","--apply"):
@@ -49,6 +53,9 @@ def main():
             bins[kind]=exe[0]
         if a.check_only:
             print("source hashes and ordered patch application verified");return
+        if a.exchange_out:
+            produce(bins,a.exchange_out,report["upstream"],report["patches"])
+            return
         for page in (1024,4096,16384):
           for n in (0,256):
            for checksum in (0,1):
