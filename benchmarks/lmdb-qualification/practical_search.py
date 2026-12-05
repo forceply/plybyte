@@ -11,6 +11,7 @@ p.add_argument("--cbvault",type=pathlib.Path)
 p.add_argument("--profiles",default="compact,personal,opening-cache-only,reference")
 p.add_argument("--base-revision",default="29d715a89b8fd23433320451df008453eb77f5f0")
 p.add_argument("--opening-reference",type=pathlib.Path)
+p.add_argument("--opening-only",action="store_true")
 a=p.parse_args()
 a.scratch.mkdir();a.out.mkdir(parents=True,exist_ok=True)
 manifest=json.loads((ROOT/"benchmarks/upstream/native-manifest.json").read_text())["tiers"][a.tier]
@@ -106,7 +107,7 @@ for i,preset in enumerate(profiles):
     arms=[("base",a.base),("candidate",a.candidate)]
     if i%2:arms.reverse()
     for name,exe in arms:
-        d=run(preset+"-"+name,[exe,"query",copy,a.tier,registry])
+        d=run(preset+"-"+name,[exe,"query",copy,a.tier,registry]+(["--opening-only"] if a.opening_only else []))
         assert d["games"]==manifest["games"]
         for r in d["fragments"]:
             if r["id"] in refs:assert (r["matches"],r["ids_sha256_u64le"])==(refs[r["id"]]["matches"],refs[r["id"]]["ids_sha256_u64le"]),(preset,name,r["id"])

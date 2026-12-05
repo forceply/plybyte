@@ -1,0 +1,72 @@
+name: P3 projected opening aggregation
+on:
+  push:
+    branches: [research/p3-opening-projection]
+    paths:
+      - "crates/plybyte*/**"
+      - "benchmarks/lmdb-qualification/practical_search.py"
+      - ".github/workflows/p3-opening-projection.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: opening-projection-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich]
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Correctness and build candidate
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          { git rev-parse HEAD; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          cargo test --locked -p plybyte-native opening_projection_preserves_every_filter_field_and_boolean_semantics
+          cargo test --locked -p plybyte-index-lab --features experiments --test practical_opening
+          cargo test --locked -p plybyte --features cbvault --test native_preview
+          cargo test --locked -p plybyte --features cbvault --example practical_search
+          cargo build --release --locked -p plybyte --features cbvault --example practical_search
+          cp target/release/examples/practical_search "$RUNNER_TEMP/candidate"
+          rm -rf target
+      - name: Build exact pinned native production baseline
+        run: |
+          set -euo pipefail
+          base=3248f12c863774206a3be94dcb22a6f6edc61036
+          git fetch --no-tags --depth=1 origin "$base"
+          mkdir "$RUNNER_TEMP/base"
+          git archive "$base" | tar -x -C "$RUNNER_TEMP/base"
+          cp crates/plybyte/examples/practical_search.rs "$RUNNER_TEMP/base/crates/plybyte/examples/"
+          # The already qualified ec939f6 API has identical diagnostics
+          # and index options; only replace the example driver.
+          (cd "$RUNNER_TEMP/base" && cargo build --release --locked -p plybyte --features cbvault --example practical_search)
+          cp "$RUNNER_TEMP/base/target/release/examples/practical_search" "$RUNNER_TEMP/baseline"
+          rm -rf "$RUNNER_TEMP/base"
+      - name: Verified native corpora and same-file practical comparisons
+        run: |
+          set -euo pipefail
+          tier="${{ matrix.tier }}"
+          python3 scripts/verify-corpus.py "$tier" "$RUNNER_TEMP/corpus"
+          extra=()
+          if [ "$tier" = smoke ]; then
+            extra=(--opening-reference benchmarks/lmdb-qualification/evidence/p3-opening-oracle-47574208112/opening-reference.json)
+          fi
+          python3 benchmarks/lmdb-qualification/practical_search.py --tier "$tier" --corpus "$RUNNER_TEMP/corpus" --base "$RUNNER_TEMP/baseline" --candidate "$RUNNER_TEMP/candidate" --scratch "$RUNNER_TEMP/practical" --out evidence/results --profiles compact,personal,reference --base-revision 3248f12c863774206a3be94dcb22a6f6edc61036 --opening-only "${extra[@]}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: opening-projection-${{ matrix.tier }}
+          path: evidence/
+          retention-days: 14

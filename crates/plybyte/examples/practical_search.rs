@@ -383,95 +383,98 @@ fn query(a: &[String]) -> Any<()> {
     let cases: Vec<Value> = serde_json::from_reader(std::fs::File::open(&a[4])?)?;
     let games = db.read(&c, |s| s.count())?;
     let mut fragments = vec![];
-    for q in cases {
-        if tier != "smoke"
-            && ![
-                "initial",
-                "strict-last-1",
-                "strict-last-2",
-                "bounded-fen",
-                "rare",
-                "mirror-horizontal",
-                "mirror-both-or-exclude-length",
-                "joker-exclude",
-                "variation",
-                "metadata-selective",
-                "ending-plus-position",
-            ]
-            .contains(&q["id"].as_str().unwrap_or(""))
-        {
-            continue;
-        }
-        if tier == "standard"
-            && ![
-                "initial",
-                "strict-last-2",
-                "rare",
-                "mirror-horizontal",
-                "mirror-both-or-exclude-length",
-                "metadata-selective",
-            ]
-            .contains(&q["id"].as_str().unwrap_or(""))
-        {
-            continue;
-        }
-        eprintln!("fragment {}", q["id"]);
-        fragments.push(fragment(&db, &q, n, &c)?);
-    }
-    // Broad unrestricted first proof, not just the registry's Last=1.
-    fragments.push(fragment(
-        &db,
-        &json!({"id":"initial-unrestricted","look":"Pe2"}),
-        n,
-        &c,
-    )?);
     let mut patterns = vec![];
-    let material = |role, min, max| Pattern {
-        material: vec![MaterialRange {
-            color: 0,
-            role,
-            min,
-            max,
-        }],
-        ..Default::default()
-    };
-    for (name, p, scope) in [
-        (
-            "queenless",
-            Pattern {
-                material: vec![
-                    MaterialRange {
-                        color: 0,
-                        role: 4,
-                        min: 0,
-                        max: 0,
-                    },
-                    MaterialRange {
-                        color: 1,
-                        role: 4,
-                        min: 0,
-                        max: 0,
-                    },
-                ],
-                ..Default::default()
-            },
-            Scope::Mainline,
-        ),
-        ("no-white-rook", material(3, 0, 0), Scope::AllVariations),
-        ("eight-white-pawns", material(0, 8, 8), Scope::Mainline),
-        (
-            "e4-pawn-structure",
-            Pattern {
-                pawns: [Some(0x000000001000ef00), None],
-                ..Default::default()
-            },
-            Scope::Mainline,
-        ),
-    ] {
-        if tier == "standard" && scope == Scope::AllVariations {
-            continue;
+    if a.len() == 5 {
+        for q in cases {
+            if tier != "smoke"
+                && ![
+                    "initial",
+                    "strict-last-1",
+                    "strict-last-2",
+                    "bounded-fen",
+                    "rare",
+                    "mirror-horizontal",
+                    "mirror-both-or-exclude-length",
+                    "joker-exclude",
+                    "variation",
+                    "metadata-selective",
+                    "ending-plus-position",
+                ]
+                .contains(&q["id"].as_str().unwrap_or(""))
+            {
+                continue;
+            }
+            if tier == "standard"
+                && ![
+                    "initial",
+                    "strict-last-2",
+                    "rare",
+                    "mirror-horizontal",
+                    "mirror-both-or-exclude-length",
+                    "metadata-selective",
+                ]
+                .contains(&q["id"].as_str().unwrap_or(""))
+            {
+                continue;
+            }
+            eprintln!("fragment {}", q["id"]);
+            fragments.push(fragment(&db, &q, n, &c)?);
         }
-        patterns.push(pattern(&db, name, p, scope, n, &c)?);
+        // Broad unrestricted first proof, not just the registry's Last=1.
+        fragments.push(fragment(
+            &db,
+            &json!({"id":"initial-unrestricted","look":"Pe2"}),
+            n,
+            &c,
+        )?);
+
+        let material = |role, min, max| Pattern {
+            material: vec![MaterialRange {
+                color: 0,
+                role,
+                min,
+                max,
+            }],
+            ..Default::default()
+        };
+        for (name, p, scope) in [
+            (
+                "queenless",
+                Pattern {
+                    material: vec![
+                        MaterialRange {
+                            color: 0,
+                            role: 4,
+                            min: 0,
+                            max: 0,
+                        },
+                        MaterialRange {
+                            color: 1,
+                            role: 4,
+                            min: 0,
+                            max: 0,
+                        },
+                    ],
+                    ..Default::default()
+                },
+                Scope::Mainline,
+            ),
+            ("no-white-rook", material(3, 0, 0), Scope::AllVariations),
+            ("eight-white-pawns", material(0, 8, 8), Scope::Mainline),
+            (
+                "e4-pawn-structure",
+                Pattern {
+                    pawns: [Some(0x000000001000ef00), None],
+                    ..Default::default()
+                },
+                Scope::Mainline,
+            ),
+        ] {
+            if tier == "standard" && scope == Scope::AllVariations {
+                continue;
+            }
+            patterns.push(pattern(&db, name, p, scope, n, &c)?);
+        }
     }
     let player = db.read(&c, |s| {
         Ok(s.header(GameId(1))?.white.name.unwrap_or_default())
@@ -578,7 +581,7 @@ fn main() -> Any<()> {
     let a: Vec<_> = std::env::args().collect();
     match a.get(1).map(String::as_str) {
         Some("build") if a.len() == 6 => build(&a),
-        Some("query") if a.len() == 5 => query(&a),
+        Some("query") if a.len() == 5 || (a.len() == 6 && a[5] == "--opening-only") => query(&a),
         _ => Err("build source db copy preset | query db tier registry".into()),
     }
 }
