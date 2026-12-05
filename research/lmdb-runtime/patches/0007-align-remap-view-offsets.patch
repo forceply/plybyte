@@ -1,0 +1,172 @@
+--- a/libraries/liblmdb/mdb.c
++++ b/libraries/liblmdb/mdb.c
+@@ -1684,6 +1684,9 @@
+ 	uint32_t 	me_flags;		/**< @ref mdb_env */
+ 	unsigned int	me_psize;	/**< DB page size, inited from me_os_psize */
+ 	unsigned int	me_os_psize;	/**< OS page size, from #GET_PAGESIZE */
++#if MDB_RPAGE_CACHE
++	unsigned int me_map_granularity; /**< actual OS mapping offset alignment */
++#endif
+ 	unsigned int	me_maxreaders;	/**< size of the reader table */
+ 	/** Max #MDB_txninfo.%mti_numreaders of interest to #mdb_env_close() */
+ 	volatile int	me_close_readers;
+@@ -1802,6 +1805,17 @@
+ #if MDB_RPAGE_CACHE
+ #define MDB_PAGE_GET(mc, pg, numpgs, mp)	mdb_page_get(mc, pg, numpgs, mp)
+ static void mdb_rpage_dispose(MDB_env *env, MDB_ID3 *id3);
++/* Cached pointers refer to logical chunk starts, not the OS view base.
++ * The view base is aligned to the allocation granularity, and the prefix
++ * is strictly smaller than that granularity. */
++static void
++mdb_rpage_unmap(MDB_env *env, void *ptr, size_t len)
++{
++	size_t delta = (uintptr_t)ptr % env->me_map_granularity;
++	(void)len; /* Windows unmap does not use the length */
++	munmap((char *)ptr - delta, len + delta);
++}
++
+ #else
+ /* Drop unused numpgs argument when !MDB_RPAGE_CACHE */
+ #define MDB_PAGE_GET(mc, pg, numpgs, mp)	mdb_page_get(mc, pg, mp)
+@@ -3787,7 +3801,7 @@
+ 		for (i = 1; i <= n; i++) {
+ 			if (tl[i].mid & (MDB_RPAGE_CHUNK-1)) {
+ 				/* tmp overflow pages that we didn't share in env */
+-				munmap(tl[i].mptr, tl[i].mcnt * env->me_psize);
++				mdb_rpage_unmap(env, tl[i].mptr, tl[i].mcnt * env->me_psize);
+ 				if (tl[i].menc) {
+ 					mdb_rpage_dispose(env, &tl[i]);
+ 					tl[i].menc = NULL;
+@@ -3800,7 +3814,7 @@
+ 						el[x].muse = 0;
+ 				} else {
+ 					/* another tmp overflow page */
+-					munmap(tl[i].mptr, tl[i].mcnt * env->me_psize);
++					mdb_rpage_unmap(env, tl[i].mptr, tl[i].mcnt * env->me_psize);
+ 					if (tl[i].menc) {
+ 						mdb_rpage_dispose(env, &tl[i]);
+ 						tl[i].menc = NULL;
+@@ -5053,6 +5067,17 @@
+ #endif
+ 	e->me_pid = getpid();
+ 	GET_PAGESIZE(e->me_os_psize);
++#if MDB_RPAGE_CACHE
++#ifdef _WIN32
++	{
++		SYSTEM_INFO si;
++		GetSystemInfo(&si);
++		e->me_map_granularity = si.dwAllocationGranularity;
++	}
++#else
++	e->me_map_granularity = e->me_os_psize;
++#endif
++#endif
+ 	VGMEMP_CREATE(e,0,0);
+ 	*env = e;
+ 	MDB_TRACE(("%p", e));
+@@ -6481,7 +6506,7 @@
+ 		MDB_ID3L el = env->me_rpages;
+ 		unsigned int x;
+ 		for (x=1; x<=el[0].mid; x++) {
+-			munmap(el[x].mptr, el[x].mcnt * env->me_psize);
++			mdb_rpage_unmap(env, el[x].mptr, el[x].mcnt * env->me_psize);
+ 			free(el[x].menc);
+ 		}
+ 		free(el);
+@@ -6961,6 +6986,8 @@
+ 	MDB_ID3 id3;
+ 	char *base;
+ 	unsigned x, rem;
++	size_t map_delta;
++	size_t map_len;
+ 	pgno_t pgno;
+ 	int rc, retries = 1;
+ #ifdef _WIN32
+@@ -6985,6 +7012,16 @@
+ 	rc = (addr == MAP_FAILED) ? errno : 0
+ #endif
+ 
++
++/* Map the aligned OS view without changing logical chunk indexing or muse. */
++#define RMAP(rc, env, addr, len, off) do { \
++	map_delta = (size_t)(CHK_OFF(off) % env->me_map_granularity); \
++	map_len = (len) + map_delta; \
++	SET_OFF(off, CHK_OFF(off) - map_delta); \
++	MAP(rc, env, addr, map_len, off); \
++	if (!(rc)) (addr) = (char *)(addr) + map_delta; \
++} while (0)
++
+ 	/* remember the offset of the actual page number, so we can
+ 	 * return the correct pointer at the end.
+ 	 */
+@@ -7003,7 +7040,7 @@
+ 			id3.mcnt = numpgs + rem;
+ 			len = id3.mcnt * env->me_psize;
+ 			SET_OFF(off, pgno * env->me_psize);
+-			MAP(rc, env, id3.mptr, len, off);
++			RMAP(rc, env, id3.mptr, len, off);
+ 			if (rc)
+ 				return rc;
+ 			/* setup for encryption */
+@@ -7036,7 +7073,7 @@
+ 					i = mdb_mid3l_search(el, tl[x].mid);
+ 					if (el[i].mref == 1) {
+ 						/* just us, replace it */
+-						munmap(el[i].mptr, el[i].mcnt * env->me_psize);
++						mdb_rpage_unmap(env, el[i].mptr, el[i].mcnt * env->me_psize);
+ 						el[i].mptr = tl[x].mptr;
+ 						el[i].mcnt = tl[x].mcnt;
+ 						if (el[i].menc)
+@@ -7080,7 +7117,7 @@
+ 				if (!y) y = i;
+ 				/* tmp overflow pages don't go to env */
+ 				if (tl[i].mid & (MDB_RPAGE_CHUNK-1)) {
+-					munmap(tl[i].mptr, tl[i].mcnt * env->me_psize);
++					mdb_rpage_unmap(env, tl[i].mptr, tl[i].mcnt * env->me_psize);
+ 					if (tl[i].menc)
+ 						mdb_rpage_dispose(env, &tl[i]);
+ 					continue;
+@@ -7135,7 +7172,7 @@
+ 			/* check for overflow size */
+ 			if (id3.mcnt > el[x].mcnt) {
+ 				SET_OFF(off, pgno * env->me_psize);
+-				MAP(rc, env, id3.mptr, len, off);
++				RMAP(rc, env, id3.mptr, len, off);
+ 				if (rc)
+ 					goto fail;
+ 				if (env->me_encfunc) {
+@@ -7147,7 +7184,7 @@
+ 					id3.muse = 0;
+ 				}
+ 				if (!el[x].mref) {
+-					munmap(el[x].mptr, env->me_psize * el[x].mcnt);
++					mdb_rpage_unmap(env, el[x].mptr, env->me_psize * el[x].mcnt);
+ 					el[x].mptr = id3.mptr;
+ 					el[x].mcnt = id3.mcnt;
+ 					if (el[x].menc)
+@@ -7184,7 +7221,7 @@
+ 			for (i=1; i<=el[0].mid; i++) {
+ 				if (!el[i].mref) {
+ 					if (!y) y = i;
+-					munmap(el[i].mptr, env->me_psize * el[i].mcnt);
++					mdb_rpage_unmap(env, el[i].mptr, env->me_psize * el[i].mcnt);
+ 					if (el[i].menc)
+ 						mdb_rpage_dispose(env, &el[i]);
+ 				}
+@@ -7213,7 +7250,7 @@
+ 			}
+ 		}
+ 		SET_OFF(off, pgno * env->me_psize);
+-		MAP(rc, env, id3.mptr, len, off);
++		RMAP(rc, env, id3.mptr, len, off);
+ 		if (rc) {
+ fail:
+ 			pthread_mutex_unlock(&env->me_rpmutex);
+@@ -7260,6 +7297,7 @@
+ 	if (enc && env->me_encfunc) {
+ 		*enc = (MDB_page *)((char *)id3.mptr + rem * env->me_psize);
+ 	}
++#undef RMAP
+ 	return rc;
+ }
+ 

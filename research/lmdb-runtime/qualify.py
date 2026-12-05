@@ -100,24 +100,37 @@ def main():
                 db=path/"source"
                 ok,_=call(producer,"create",db)
                 if not ok: continue
-                # 16 database pages form an upstream remap chunk. Windows
-                # cannot map a chunk at a non-granularity-aligned offset.
-                # Preserve an explicit negative probe, not a portability pass.
-                if os.name=="nt" and checksum and n and (16*page)%mmap.ALLOCATIONGRANULARITY:
-                    failures=0
+                # Keep 16-page logical chunks, but the patched native
+                # view aligns to the real OS allocation granularity.
+                # Original controls must retain their expected alignment
+                # failure; patched read access is required, not skipped.
+                small_remap=bool(checksum and n and (16*page)%mmap.ALLOCATIONGRANULARITY)
+                if small_remap:
                     for consumer in bins:
                         result=run([bins[consumer],"verify",db,page,checksum,n,0])
-                        if result.returncode and ("1132" in result.stderr or "proper alignment" in result.stderr.lower()):
-                            record(consumer,"unsupported-remap-page-size",db,result.returncode,result.stderr,"1132",limitation="upstream remap chunk alignment")
-                            failures+=1
+                        if consumer=="patched":
+                            record(consumer,"aligned-remap-verify",db,result.returncode,result.stderr,"ok")
                         else:
-                            record(consumer,"verify",db,result.returncode,result.stderr,"ok")
-                    if failures:
-                        report.setdefault("unsupported_configs",[]).append(dict(page=page,count=n,checksum=checksum,producer=producer,failed_consumers=failures))
-                        save()
-                        continue
-                else:
-                    for consumer in bins: call(consumer,"verify",db)
+                            expected="1132" if os.name=="nt" else "Invalid argument"
+                            record(consumer,"unsupported-remap-control",db,result.returncode,result.stderr,expected)
+                    report.setdefault("unsupported_control_configs",[]).append(dict(page=page,count=n,checksum=checksum,producer=producer))
+                    save()
+                    # Only the patched engine supports reads/edits of this
+                    # configuration. Copy and round-trip every source,
+                    # including those created by the original controls.
+                    for compact in (0,1):
+                        target=path/("aligned-compact" if compact else "aligned-ordinary")
+                        ok,rc=call("patched","copy",db,extra=(target,compact))
+                        if not ok or rc:continue
+                        if not call("patched","verify",target)[0]:continue
+                        if not call("patched","edit",target,gen=1)[0]:continue
+                        call("patched","verify",target,gen=1)
+                        second=path/("aligned-second-"+str(compact))
+                        if call("patched","copy",target,gen=1,extra=(second,1))[0]:
+                            call("patched","verify",second,gen=1)
+                    call("patched","verify",db)
+                    continue
+                for consumer in bins: call(consumer,"verify",db)
                 for copy_mode in (0,1):
                     target=path/("compact" if copy_mode else "ordinary")
                     ok,rc=call(producer,"copy",db,extra=(target,copy_mode))

@@ -1,0 +1,84 @@
+{
+  "run": 47561801547,
+  "total": 3456,
+  "reports": [
+    {
+      "artifact": "exchange-report-linux-arm64.json.gz",
+      "checks": 576,
+      "raw_sha256": "0230116723552ec987a701f23ea4ab79cd85f10d5fe544859d70767a966763a7",
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7",
+        "0005-sync-path-backup-output.patch": "095d8262ebb9df1a1ee418bf0d56bde7008037a1cbd84a192d265aa79d0f3fe8",
+        "0006-release-failed-reader-cache.patch": "d3b55d5ade0a5e0a1223371a6215b40fff343224bea5e921509463d40386a783"
+      }
+    },
+    {
+      "artifact": "exchange-report-linux-x64.json.gz",
+      "checks": 576,
+      "raw_sha256": "058de48b28c0cdf43bb13b98b1aa69477bd23176e57a90a40530b33e7d571aae",
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7",
+        "0005-sync-path-backup-output.patch": "095d8262ebb9df1a1ee418bf0d56bde7008037a1cbd84a192d265aa79d0f3fe8",
+        "0006-release-failed-reader-cache.patch": "d3b55d5ade0a5e0a1223371a6215b40fff343224bea5e921509463d40386a783"
+      }
+    },
+    {
+      "artifact": "exchange-report-mac-arm64.json.gz",
+      "checks": 576,
+      "raw_sha256": "d19972635a46ef09712b89fe4de74071fe96e20034ba19e17e66fde50fa61342",
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7",
+        "0005-sync-path-backup-output.patch": "095d8262ebb9df1a1ee418bf0d56bde7008037a1cbd84a192d265aa79d0f3fe8",
+        "0006-release-failed-reader-cache.patch": "d3b55d5ade0a5e0a1223371a6215b40fff343224bea5e921509463d40386a783"
+      }
+    },
+    {
+      "artifact": "exchange-report-mac-x64.json.gz",
+      "checks": 576,
+      "raw_sha256": "847299e62d256b7ca6ccc4fef1a4e9ea1682dda152507c68acadbfdbb2cfdad7",
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7",
+        "0005-sync-path-backup-output.patch": "095d8262ebb9df1a1ee418bf0d56bde7008037a1cbd84a192d265aa79d0f3fe8",
+        "0006-release-failed-reader-cache.patch": "d3b55d5ade0a5e0a1223371a6215b40fff343224bea5e921509463d40386a783"
+      }
+    },
+    {
+      "artifact": "exchange-report-win-arm64.json.gz",
+      "checks": 576,
+      "raw_sha256": "e8ed90a158839ffb4e87a3529495d74dfde51c9c97afd613ff5e190c224a8d4c",
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7",
+        "0005-sync-path-backup-output.patch": "095d8262ebb9df1a1ee418bf0d56bde7008037a1cbd84a192d265aa79d0f3fe8",
+        "0006-release-failed-reader-cache.patch": "d3b55d5ade0a5e0a1223371a6215b40fff343224bea5e921509463d40386a783"
+      }
+    },
+    {
+      "artifact": "exchange-report-win-x64.json.gz",
+      "checks": 576,
+      "raw_sha256": "ac4cf0a1e2cee82f502b4ea1b01a2b7486da9fd20a9fe0073c28400fdea1cb14",
+      "patches": {
+        "0001-compact-checksum-size.patch": "739976a89cb5af5e5648c3b981e98cb8b8567d887e61e3e3b67f1fe0b3027398",
+        "0002-remapped-backup-alignment.patch": "83440bb864def37902c33bfed60089dafeb6c37a7941ae99f4ca56c48da7ebe8",
+        "0003-buffer-remapped-copy-output.patch": "209cf709f4755e26a8b5580d55821d140ca9706000d89bd92198758d0e8b1e89",
+        "0004-compact-overflow-buffer-ownership.patch": "38118bc3c97611119d966dd6bb0920b47df7da2a9523e05c0aa5baa740658fa7",
+        "0005-sync-path-backup-output.patch": "095d8262ebb9df1a1ee418bf0d56bde7008037a1cbd84a192d265aa79d0f3fe8",
+        "0006-release-failed-reader-cache.patch": "d3b55d5ade0a5e0a1223371a6215b40fff343224bea5e921509463d40386a783"
+      }
+    }
+  ]
+}

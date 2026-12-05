@@ -1,0 +1,110 @@
+[
+  {
+    "arm": "official",
+    "checksum": 0,
+    "operation": "create",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "official",
+    "checksum": 0,
+    "operation": "reader-limit",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "official",
+    "checksum": 0,
+    "operation": "verify",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "official",
+    "checksum": 1,
+    "operation": "create",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "official",
+    "checksum": 1,
+    "operation": "reader-limit",
+    "rc": 1,
+    "expected_leak": true,
+    "passed": true,
+    "stderr": "\n=================================================================\n==2442==ERROR: LeakSanitizer: detected memory leaks\n\nDirect leak of 131072 byte(s) in 1 object(s) allocated from:\n    #0 0x7fb50ecfd9c7 in malloc ../../../../src/libsanitizer/asan/asan_malloc_linux.cpp:69\n    #1 0x419191 in mdb_txn_begin <scratch>/official/libraries/liblmdb/mdb.c:3543\n    #2 0x40709a in reader_limit /home/runner/work/plybyte/plybyte/research/lmdb-runtime/checksum_matrix.c:95\n    #3 0x40709a in main /home/runner/work/plybyte/plybyte/research/lmdb-runtime/checksum_matrix.c:135\n    #4 0x7fb50e82a1c9  (/lib/x86_64-linux-gnu/libc.so.6+0x2a1c9) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)\n    #5 0x7fb50e82a28a in __libc_start_main (/lib/x86_64-linux-gnu/libc.so.6+0x2a28a) (BuildId: 8cebda42d140fc2b09639f8b13a5d5f2e617ef09)\n    #6 0x403e14 in _start (<scratch>/official/probe+0x403e14) (BuildId: 5c3bd2d2f614d5ac982a078e24323503a38a8aee)\n\nSUMMARY: AddressSanitizer: 131072 byte(s) leaked in 1 allocation(s).\n"
+  },
+  {
+    "arm": "official",
+    "checksum": 1,
+    "operation": "verify",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "checksum": 0,
+    "operation": "create",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "checksum": 0,
+    "operation": "reader-limit",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "checksum": 0,
+    "operation": "verify",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "checksum": 1,
+    "operation": "create",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "checksum": 1,
+    "operation": "reader-limit",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "checksum": 1,
+    "operation": "verify",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  }
+]

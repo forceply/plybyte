@@ -19,20 +19,23 @@
 - [x] Requalify five-patch series on all six platforms (4,778 native and 3,456 interchange checks; 47556549080/47556549283).
 - [x] Qualify injected dirty-page write ENOSPC during commit, old-snapshot reopening, and durable retry (12 Linux cases).
 - [x] Implement bounded private ext4 capacity exhaustion test and cross-platform C/Rust ABI comparison; local smoke/guard checks passed.
-- [ ] Collect actual ext4 capacity exhaustion and six-platform ABI CI evidence.
+- [x] Collect actual ext4 capacity exhaustion (4 cases) and six-platform ABI (35 values per platform) CI evidence, 47561801530.
 - [ ] Qualify power-loss/atomic publication durability.
 - [x] Implement bounded shared read-only driver, forgotten transaction quarantine, and compile-fail borrow/thread tests; local release tests pass.
 - [x] Extend ASan/LSan to full patched-arm Linux matrix; reproduce and correct failed-reader remap-cache leak; 837 checks pass.
-- [ ] Collect six-patch native and physical interchange CI evidence.
+- [x] Collect six-patch native (4,778) and physical interchange (3,456) CI evidence, 47561801530/47561801547.
+- [x] Implement aligned OS remap views, retain 16-page logical chunks; Linux sanitizer matrix passes.
+- [ ] Collect seventh-patch Windows small-page regression and six-platform native/interchange results.
 - [ ] Run fuzzing and independent Rust safety audit; qualify bounded concurrent readers and writable driver semantics.
 - [x] Demonstrate isolated Linux external static/dynamic Cargo linkage for official and patched engines; compare C/Rust ABI and exported symbol set.
 - [x] Demonstrate isolated Linux 0.9.37/1.0.3 loader coexistence on separate files in both load orders.
 - [x] Collect public Linux linkage, coexistence and injected-fault CI results (47560946159); general correctness passed (47560946146).
-- [ ] Complete independent cross-platform external-linkage qualification and upstream maintenance/policy review.
+- [x] Refresh authoritative LMDB 1.0.4 and mdb.master3, compare patch preimages and reproduce compact marker defect; inventory defects and contribution policies.
+- [ ] Complete independent cross-platform external-linkage qualification.
 - [x] Implement physical chess-table driver harness with SHA-256 verification, local synthetic self-test, and registered public corpus CI.
 - [x] Collect real physical chess-table comparison (25k/100k/1M) and preserve paired raw measurements.
 - [x] Repeat real physical chess-table comparison after driver safety changes and retain evidence (47556549039).
-- [ ] Collect 3.41M-game physical driver qualification (CI registered).
+- [x] Collect 3.41M-game physical driver qualification, 47560946207.
 - [ ] Measure full actual PlyByte registered workloads and native C/Rust profile breakdown with identical engine/layout/durability.
 - [x] Implement reserved value writes, deletion, and panic rollback checks in isolated driver.
 - [ ] Evaluate reserve, append, DUPFIXED/MULTIPLE, batched retrieval, cursor reuse and profitable engine-level optimizations only where profiling supports them.

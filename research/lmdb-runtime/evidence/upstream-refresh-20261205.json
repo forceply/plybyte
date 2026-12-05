@@ -1,0 +1,117 @@
+{
+  "remote": "https://git.openldap.org/openldap/openldap.git",
+  "observed": "2026-12-05",
+  "versions": {
+    "1.0.4": {
+      "revision": "a2a8fb6c51ecbabae051ed2bf0c0230cc3bf9e5a",
+      "hashes": {
+        "LICENSE": "310fe25c858a9515fc8c8d7d1f24a67c9496f84a91e0a0e41ea9975b1371e569",
+        "lmdb.h": "7699d0b11a32c3268c6bef8e53f238813f1ea3d8ecfc87dfc328d3d8a7544655",
+        "mdb.c": "fc0bc49d6817c594c7b2aa46c6f16dcd21cb8f893f44e07701232826407ca09c",
+        "midl.c": "26a37f2e94e147e7cce4c8875c94d239d528d1b7b6ac6dfa5d73673dd7fd29f6",
+        "midl.h": "ff8babe69bb4a90aca5798789264c53de4f9efaee2f8cea3ab617c05d7e842d8",
+        "module.c": "94a6916de09dc33b0fb6d419bfcf8c25335f7296794aa00a5088173368891dec"
+      },
+      "patch_applicability": {
+        "0001-compact-checksum-size.patch": {
+          "applies_to_pristine": true,
+          "stderr": ""
+        },
+        "0002-remapped-backup-alignment.patch": {
+          "applies_to_pristine": true,
+          "stderr": ""
+        },
+        "0003-buffer-remapped-copy-output.patch": {
+          "applies_to_pristine": true,
+          "stderr": ""
+        },
+        "0004-compact-overflow-buffer-ownership.patch": {
+          "applies_to_pristine": true,
+          "stderr": ""
+        },
+        "0005-sync-path-backup-output.patch": {
+          "applies_to_pristine": true,
+          "stderr": ""
+        },
+        "0006-release-failed-reader-cache.patch": {
+          "applies_to_pristine": true,
+          "stderr": ""
+        },
+        "0007-align-remap-view-offsets.patch": {
+          "applies_to_pristine": true,
+          "stderr": ""
+        }
+      },
+      "marker_control": {
+        "create": {
+          "rc": 0,
+          "stderr": ""
+        },
+        "copy": {
+          "rc": 0,
+          "stderr": ""
+        },
+        "verify": {
+          "rc": 2,
+          "stderr": "mdb_env_open(e,path,MDB_NOSUBDIR|(mode==0?MDB_RDONLY:0)|(sum?MDB_REMAP_CHUNKS:0)|extra,0600): -30778 MDB_BAD_CHECKSUM: Page checksum mismatch"
+        }
+      },
+      "mdb_c_diff": "--- 1.0.3/mdb.c\n+++ 1.0.4/mdb.c\n@@ -1540,7 +1540,6 @@\n #define MDB_TXN_SPILLS\t\t0x08\t\t/**< txn or a parent has spilled pages */\n #define MDB_TXN_HAS_CHILD\t0x10\t\t/**< txn has an #MDB_txn.%mt_child */\n #define MDB_TXN_DIRTYNUM\t0x20\t\t/**< dirty list uses nump list */\n-#define MDB_TXN_PREPARE\t\t0x40\t\t/**< prepare txn, don't fully commit */\n \t/** most operations on the txn are currently illegal */\n #define MDB_TXN_BLOCKED\t\t(MDB_TXN_FINISHED|MDB_TXN_ERROR|MDB_TXN_HAS_CHILD|MDB_TXN_PREPARE)\n /** @} */\n@@ -1553,6 +1552,9 @@\n \t */\n \tunsigned int\tmt_dirty_room;\n };\n+\n+\t/** #mdb_txn_commit2() flags */\n+#define MDB_TXN_COMMIT_FLAGS\t(MDB_TXN_KEEP|MDB_TXN_PREPARE)\n \n /** Enough space for 2^32 nodes with minimum of 2 keys per node. I.e., plenty.\n  * At 4 keys per node, enough for 2^64 nodes, so there's probably no need to\n@@ -4402,6 +4404,10 @@\n \tif (txn == NULL)\n \t\treturn EINVAL;\n \n+\tif (F_ISSET(flag, MDB_TXN_PREPARE) &&\n+\t\tF_ISSET(txn->mt_flags, MDB_TXN_PREPARE))\n+\t\treturn MDB_TXN_PENDING;\n+\n \t/* mdb_txn_end() mode for a commit which writes nothing */\n \tend_mode = MDB_END_EMPTY_COMMIT|MDB_END_UPDATE|MDB_END_SLOT|MDB_END_FREE;\n \n@@ -4644,7 +4650,8 @@\n \treturn MDB_SUCCESS;\n \n fail:\n-\t_mdb_txn_abort(txn);\n+\tif (!F_ISSET(flag, MDB_TXN_KEEP))\n+\t\t_mdb_txn_abort(txn);\n \treturn rc;\n }\n \n@@ -4656,11 +4663,17 @@\n }\n \n int\n+mdb_txn_commit2(MDB_txn *txn, unsigned int flags)\n+{\n+\tMDB_TRACE((\"%p %u\", txn, flags));\n+\tflags &= MDB_TXN_COMMIT_FLAGS;\n+\treturn _mdb_txn_commit(txn, flags);\n+}\n+\n+int\n mdb_txn_prepare(MDB_txn *txn)\n {\n \tMDB_TRACE((\"%p\", txn));\n-\tif (F_ISSET(txn->mt_flags, MDB_TXN_PREPARE))\n-\t\treturn MDB_TXN_PENDING;\n \treturn _mdb_txn_commit(txn, MDB_TXN_PREPARE);\n }\n \n"
+    },
+    "mdb.master3": {
+      "revision": "80d20016b3d1f6fb5ab6e8263b57a5cc86b0bbcb",
+      "hashes": {
+        "LICENSE": "310fe25c858a9515fc8c8d7d1f24a67c9496f84a91e0a0e41ea9975b1371e569",
+        "lmdb.h": "1623a83b47bdc399d9d715a7aa72abbd0bd58ad4fd0f8acde2a130dc3e68cee1",
+        "mdb.c": "8be6f4349e41657990cfea6531f00f4d9abe5c1826e25651cb03b4ca749072c5",
+        "midl.c": "26a37f2e94e147e7cce4c8875c94d239d528d1b7b6ac6dfa5d73673dd7fd29f6",
+        "midl.h": "ff8babe69bb4a90aca5798789264c53de4f9efaee2f8cea3ab617c05d7e842d8",
+        "module.c": "94a6916de09dc33b0fb6d419bfcf8c25335f7296794aa00a5088173368891dec"
+      },
+      "patch_applicability": {
+        "0001-compact-checksum-size.patch": {
+          "applies_to_pristine": true,
+          "stderr": ""
+        },
+        "0002-remapped-backup-alignment.patch": {
+          "applies_to_pristine": true,
+          "stderr": ""
+        },
+        "0003-buffer-remapped-copy-output.patch": {
+          "applies_to_pristine": true,
+          "stderr": ""
+        },
+        "0004-compact-overflow-buffer-ownership.patch": {
+          "applies_to_pristine": true,
+          "stderr": ""
+        },
+        "0005-sync-path-backup-output.patch": {
+          "applies_to_pristine": true,
+          "stderr": ""
+        },
+        "0006-release-failed-reader-cache.patch": {
+          "applies_to_pristine": true,
+          "stderr": ""
+        },
+        "0007-align-remap-view-offsets.patch": {
+          "applies_to_pristine": true,
+          "stderr": ""
+        }
+      },
+      "marker_control": {
+        "create": {
+          "rc": 0,
+          "stderr": ""
+        },
+        "copy": {
+          "rc": 0,
+          "stderr": ""
+        },
+        "verify": {
+          "rc": 2,
+          "stderr": "mdb_env_open(e,path,MDB_NOSUBDIR|(mode==0?MDB_RDONLY:0)|(sum?MDB_REMAP_CHUNKS:0)|extra,0600): -30778 MDB_BAD_CHECKSUM: Page checksum mismatch"
+        }
+      }
+    }
+  }
+}

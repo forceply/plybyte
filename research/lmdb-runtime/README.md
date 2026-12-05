@@ -262,6 +262,21 @@ The six-patch native and interchange matrices must be rerun. The
 already-qualified five-patch evidence remains valid for that exact
 series. No patch adoption or public package release is authorized.
 
+## Finalization: sixth-patch evidence and upstream 1.0.4
+
+All six-patch jobs passed (47561801530, 47561801547, 47561801569):
+4,778 native checks, 3,456 interchange operations, 35 ABI values on
+each native platform, and four real ext4 capacity-exhaustion/recovery
+cases (128 KiB free before failed transaction). Raw evidence is
+retained. The 3,410,497-game physical table benchmark completed
+(47560946207) with full table hashes and public results unchanged.
+Raw scan speedups 1.100/1.083/1.055x, lookup 0.992/0.992/0.997x.
+The seven-patch Linux sanitizer matrix passes. Windows 1 KiB remap
+qualification is not yet complete. See [DEFECTS.md](DEFECTS.md) for
+individual correction/repro/severity and exact source status, including
+newly discovered official 1.0.4 (December 4 release). No automatic
+version upgrade; qualify separately with P0.
+
 ## Handoff to P0
 
 Continue native developer preview with the existing official 1.0.3
