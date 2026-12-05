@@ -1,0 +1,18 @@
+{
+  "id": 15950928451,
+  "name": "chess-package-linux-arm64",
+  "size_in_bytes": 4118662,
+  "expires_at": "2027-03-05T20:07:18Z",
+  "binaries": [
+    {
+      "path": "plybyte-chess-probe-0.1.0.tgz",
+      "bytes": 1737467,
+      "sha256": "7baaf3ddb70a6d8ef8a3705f5cf9ffbdbe4b36ee562df39d85fed84cab5ec542"
+    },
+    {
+      "path": "plybyte_chess_probe-0.1.0-cp39-abi3-manylinux_2_38_aarch64.whl",
+      "bytes": 1680417,
+      "sha256": "1cb34e59f064580e12c4c4841413ac81ece138472f2a173ab35eae3a0f4516f9"
+    }
+  ]
+}
