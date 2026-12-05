@@ -1,0 +1,18 @@
+{
+  "rich/environment.txt": "5d8389fdcb447d5de772c77f513e4afe8d1d8f47d62a61da000b5e4b91c53ce4",
+  "rich/results/build.json": "311909151ad517aae973a6f79ba4e1637056a4c1f039c251b294208e61198a5f",
+  "rich/results/build.resources.txt": "84f3711d4d06e649d6571393456b6e1283b24aa62464d0977d40517282638e47",
+  "rich/results/candidate.json": "5214228b096637dc5b18a52beeb07b888ff9c347629509fb74c46a1f50e1b74c",
+  "rich/results/candidate.resources.txt": "9ce3cb10f3baee46508049aaa09108e8c5d0ce1ddfacb00e1aad0286589b4d3f",
+  "rich/results/production.json": "b05b7f8150c2854ad55036a74105bc7f8d831c326c043eb06ac6e9830ca57cbf",
+  "rich/results/production.resources.txt": "e574015d3b7a864f553c3e4f608aa2191f39d6d130c542ace9ad818f88bbfd19",
+  "rich/results/report.json": "bb29b7eab9524783590318037255bf33d8648e09a2a349f8ff5e559d24fd18e4",
+  "smoke/environment.txt": "21ea27230c2108a8e3e9dd45df14c4ce6c559d3cc1f233bc496d16ad1ef498ea",
+  "smoke/results/build.json": "7fd90697a06e68f1d4eceaae3838533270c89f517017e89f4ab2c10f97fa2077",
+  "smoke/results/build.resources.txt": "b04feda0d351a79e222d63e3d540f9633a07b659f95d4da9728c272c864192b8",
+  "smoke/results/candidate.json": "743c3ed62903061ac501ec687896b216377eb814cecaa74c761504a53e32e99c",
+  "smoke/results/candidate.resources.txt": "b1f125bab52a2d4a755bc43f9cf8f4307c84c52261b6e117acafe88cacaf89b5",
+  "smoke/results/production.json": "fe1082f3f1551f68903e4c8b4e5fbc04982ceb42c2b34b7cc3b62a14274aad78",
+  "smoke/results/production.resources.txt": "fe447dd3890dcfb0296a974ef49b0137c2894e416002b12a015d6d4f4d09ce7b",
+  "smoke/results/report.json": "55ec8b091ff5f2ab787c9644cdbc9e2bc023e08cfadfeffe5958ee4c2128d89b"
+}

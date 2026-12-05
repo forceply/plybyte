@@ -23954,6 +23954,4855 @@
           ]
         }
       }
+    },
+    {
+      "tier": "standard",
+      "games": 1000000,
+      "source_report_sha256": "327e9fad8abb2c6273c1a543cc440c8a874d282bba5d49d5c52ab10150f10e55",
+      "base_revision": "29d715a89b8fd23433320451df008453eb77f5f0",
+      "archive_sha256": "ed120c9ce9504ef254e9e445513ac399de9d6e8aed92c5c6bcadf957d5be60fd",
+      "profiles": {
+        "compact": {
+          "physical_bytes": 388517888,
+          "increment_over_compact": 0,
+          "table_bytes": {
+            "annotations": 20688896,
+            "entity-names": 5648384,
+            "fragment-summary": 0,
+            "headers": 76455936,
+            "meta": 4096,
+            "moves": 162336768,
+            "position-index": 0,
+            "record-facts": 108847104,
+            "secondary": 0,
+            "variation-moves": 14524416
+          },
+          "import_ns": 93900558587,
+          "cache_build_ns": 47,
+          "compact_ns": 587324207,
+          "peak_process_rss_kib": {
+            "base": 402272,
+            "candidate": 371084,
+            "build": 1277264
+          },
+          "durable_mutations": {
+            "annotation": {
+              "median_ns": 117729.0,
+              "observed_max_ns": 138616,
+              "n": 10
+            },
+            "delete": {
+              "median_ns": 285284.5,
+              "observed_max_ns": 304140,
+              "n": 10
+            },
+            "insert": {
+              "median_ns": 227837.5,
+              "observed_max_ns": 251805,
+              "n": 10
+            },
+            "rating": {
+              "median_ns": 119753.5,
+              "observed_max_ns": 130840,
+              "n": 10
+            }
+          },
+          "fragment_outcomes": {
+            "full_ids": {
+              "cases": 7,
+              "wins_at_least_10_percent": 0,
+              "losses_at_least_10_percent": 0,
+              "within_band": 7,
+              "median_case_speedup": 1.0196748150379686
+            },
+            "count_free": {
+              "cases": 7,
+              "wins_at_least_10_percent": 7,
+              "losses_at_least_10_percent": 0,
+              "within_band": 0,
+              "median_case_speedup": 2263.6903510762454
+            },
+            "counted": {
+              "cases": 7,
+              "wins_at_least_10_percent": 0,
+              "losses_at_least_10_percent": 0,
+              "within_band": 7,
+              "median_case_speedup": 0.9978930956417836
+            },
+            "second": {
+              "cases": 7,
+              "wins_at_least_10_percent": 7,
+              "losses_at_least_10_percent": 0,
+              "within_band": 0,
+              "median_case_speedup": 1197.1238842049506
+            }
+          },
+          "opening_outcomes": {
+            "cases": 12,
+            "wins_at_least_10_percent": 12,
+            "losses_at_least_10_percent": 0,
+            "within_band": 0,
+            "median_case_speedup": 1.1426543082922582
+          },
+          "pattern_outcomes": {
+            "cases": 3,
+            "wins_at_least_10_percent": 0,
+            "losses_at_least_10_percent": 0,
+            "within_band": 3,
+            "median_case_speedup": 1.0038619029843059
+          },
+          "opening_session": {
+            "baseline": {
+              "median_ns": 35412699141,
+              "p95_nearest_rank_ns": 35659438796,
+              "n": 3
+            },
+            "candidate": {
+              "median_ns": 10118138941,
+              "p95_nearest_rank_ns": 10138153555,
+              "n": 3
+            },
+            "speedup": 3.499922203825764,
+            "tail_speedup": 3.5173504329507073
+          },
+          "fragments": [
+            {
+              "id": "initial",
+              "matches": 1000000,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 1669544275,
+                    "p95_nearest_rank_ns": 1673299521,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1635274372,
+                    "p95_nearest_rank_ns": 1636228645,
+                    "n": 3
+                  },
+                  "speedup": 1.0209566685485854,
+                  "tail_speedup": 1.0226562932468402
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 1613370782,
+                    "p95_nearest_rank_ns": 1613549062,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 64391,
+                    "p95_nearest_rank_ns": 64966,
+                    "n": 3
+                  },
+                  "speedup": 25055.842928359554,
+                  "tail_speedup": 24836.823292183602
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 1611377726,
+                    "p95_nearest_rank_ns": 1615905524,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1637268432,
+                    "p95_nearest_rank_ns": 1640509646,
+                    "n": 3
+                  },
+                  "speedup": 0.9841866455774919,
+                  "tail_speedup": 0.9850021473144084
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 1624859242,
+                    "p95_nearest_rank_ns": 1625374237,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 65596,
+                    "p95_nearest_rank_ns": 76045,
+                    "n": 3
+                  },
+                  "speedup": 24770.706171107995,
+                  "tail_speedup": 21373.847550792296
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 26,
+                "body_ns": 4616,
+                "candidates": 26,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 26,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 0,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 137,
+                "positions": 26,
+                "replay_ns": 4327,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 1000000,
+                "body_ns": 223172943,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 1000000,
+                "metadata_ranges": 0,
+                "moves": 0,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 107,
+                "positions": 1000000,
+                "replay_ns": 126531980,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "strict-last-2",
+              "matches": 122906,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 1892975239,
+                    "p95_nearest_rank_ns": 1894592518,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1856449930,
+                    "p95_nearest_rank_ns": 1856723102,
+                    "n": 3
+                  },
+                  "speedup": 1.0196748150379686,
+                  "tail_speedup": 1.0203958339071713
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 1835919851,
+                    "p95_nearest_rank_ns": 1842962288,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 334638,
+                    "p95_nearest_rank_ns": 338329,
+                    "n": 3
+                  },
+                  "speedup": 5486.286228700865,
+                  "tail_speedup": 5447.248944075146
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 1833467210,
+                    "p95_nearest_rank_ns": 1835931375,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1860180404,
+                    "p95_nearest_rank_ns": 1863523012,
+                    "n": 3
+                  },
+                  "speedup": 0.9856394605907267,
+                  "tail_speedup": 0.985193830812753
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 1842630275,
+                    "p95_nearest_rank_ns": 1845768044,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 426042,
+                    "p95_nearest_rank_ns": 431726,
+                    "n": 3
+                  },
+                  "speedup": 4324.996772618662,
+                  "tail_speedup": 4275.322876083442
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 190,
+                "body_ns": 41167,
+                "candidates": 190,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 190,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 715,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 151,
+                "positions": 905,
+                "replay_ns": 67461,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 1000000,
+                "body_ns": 221862576,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 122906,
+                "metadata_ranges": 0,
+                "moves": 3848635,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 83,
+                "positions": 4848635,
+                "replay_ns": 349586598,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "rare",
+              "matches": 20957,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 5617889080,
+                    "p95_nearest_rank_ns": 5626596605,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 5566916225,
+                    "p95_nearest_rank_ns": 5576391843,
+                    "n": 3
+                  },
+                  "speedup": 1.00915638981077,
+                  "tail_speedup": 1.009003090782263
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 5642809115,
+                    "p95_nearest_rank_ns": 5673956172,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 6607764,
+                    "p95_nearest_rank_ns": 6778233,
+                    "n": 3
+                  },
+                  "speedup": 853.9665028896311,
+                  "tail_speedup": 837.0848526452248
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 5711555056,
+                    "p95_nearest_rank_ns": 5717557332,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 5666113077,
+                    "p95_nearest_rank_ns": 5686352478,
+                    "n": 3
+                  },
+                  "speedup": 1.0080199562526309,
+                  "tail_speedup": 1.0054876749411383
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 5707381878,
+                    "p95_nearest_rank_ns": 5721794147,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 4798518,
+                    "p95_nearest_rank_ns": 4837745,
+                    "n": 3
+                  },
+                  "speedup": 1189.4051200808249,
+                  "tail_speedup": 1182.7399226292416
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 1215,
+                "body_ns": 266873,
+                "candidates": 1215,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1215,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 71136,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 159,
+                "positions": 72351,
+                "replay_ns": 4842389,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 1000000,
+                "body_ns": 232946228,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 20957,
+                "metadata_ranges": 0,
+                "moves": 59108516,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 101,
+                "positions": 60108516,
+                "replay_ns": 4077156818,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "mirror-horizontal",
+              "matches": 35540,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 5687873726,
+                    "p95_nearest_rank_ns": 5692783054,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 5610958059,
+                    "p95_nearest_rank_ns": 5623442733,
+                    "n": 3
+                  },
+                  "speedup": 1.013708116544665,
+                  "tail_speedup": 1.0123305818681305
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 5716092043,
+                    "p95_nearest_rank_ns": 5731797736,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 2525121,
+                    "p95_nearest_rank_ns": 2558158,
+                    "n": 3
+                  },
+                  "speedup": 2263.6903510762454,
+                  "tail_speedup": 2240.595669227624
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 5736474491,
+                    "p95_nearest_rank_ns": 5738420674,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 5699482268,
+                    "p95_nearest_rank_ns": 5706698459,
+                    "n": 3
+                  },
+                  "speedup": 1.0064904532132146,
+                  "tail_speedup": 1.0055587683890974
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 5738211025,
+                    "p95_nearest_rank_ns": 5753422511,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 4793331,
+                    "p95_nearest_rank_ns": 4813460,
+                    "n": 3
+                  },
+                  "speedup": 1197.1238842049506,
+                  "tail_speedup": 1195.2779312594266
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 467,
+                "body_ns": 107886,
+                "candidates": 467,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 467,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 27179,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 159,
+                "positions": 27646,
+                "replay_ns": 1897320,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 1000000,
+                "body_ns": 233776199,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 35540,
+                "metadata_ranges": 0,
+                "moves": 58752069,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 107,
+                "positions": 59752069,
+                "replay_ns": 4120654745,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "mirror-both-or-exclude-length",
+              "matches": 2811,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 6566033825,
+                    "p95_nearest_rank_ns": 6575517259,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 6399826087,
+                    "p95_nearest_rank_ns": 6420915433,
+                    "n": 3
+                  },
+                  "speedup": 1.0259706647869102,
+                  "tail_speedup": 1.0240778480285586
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 6589935060,
+                    "p95_nearest_rank_ns": 6615985065,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 51971812,
+                    "p95_nearest_rank_ns": 52055120,
+                    "n": 3
+                  },
+                  "speedup": 126.79825479242479,
+                  "tail_speedup": 127.0957605130869
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 6605018978,
+                    "p95_nearest_rank_ns": 6620393966,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 6524729241,
+                    "p95_nearest_rank_ns": 6554363702,
+                    "n": 3
+                  },
+                  "speedup": 1.0123054511588736,
+                  "tail_speedup": 1.0100742447325362
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 6577263323,
+                    "p95_nearest_rank_ns": 6596567126,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 83167644,
+                    "p95_nearest_rank_ns": 83226132,
+                    "n": 3
+                  },
+                  "speedup": 79.08440117649599,
+                  "tail_speedup": 79.26076783191125
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 8295,
+                "body_ns": 1869831,
+                "candidates": 8295,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 8295,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 487836,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 467,
+                "positions": 496131,
+                "replay_ns": 39871936,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 1000000,
+                "body_ns": 233248230,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 2811,
+                "metadata_ranges": 0,
+                "moves": 59567802,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 303,
+                "positions": 60567802,
+                "replay_ns": 4896743079,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "metadata-selective",
+              "matches": 12306,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 954200660,
+                    "p95_nearest_rank_ns": 954739398,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 940368388,
+                    "p95_nearest_rank_ns": 940398828,
+                    "n": 3
+                  },
+                  "speedup": 1.0147094183263847,
+                  "tail_speedup": 1.015249455415102
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 942252078,
+                    "p95_nearest_rank_ns": 943720149,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1524819,
+                    "p95_nearest_rank_ns": 1539699,
+                    "n": 3
+                  },
+                  "speedup": 617.9435578911333,
+                  "tail_speedup": 612.9250905534134
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 943939839,
+                    "p95_nearest_rank_ns": 944520685,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 945932829,
+                    "p95_nearest_rank_ns": 947482888,
+                    "n": 3
+                  },
+                  "speedup": 0.9978930956417836,
+                  "tail_speedup": 0.9968736079168112
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 943194046,
+                    "p95_nearest_rank_ns": 943886189,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1627709,
+                    "p95_nearest_rank_ns": 1636312,
+                    "n": 3
+                  },
+                  "speedup": 579.4610990047976,
+                  "tail_speedup": 576.837540151267
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 27,
+                "body_ns": 18262,
+                "candidates": 1902,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1902,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 146,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 207,
+                "positions": 173,
+                "replay_ns": 15269,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 14330,
+                "body_ns": 10162039,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 12306,
+                "metadata_ranges": 0,
+                "moves": 142160,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 115,
+                "positions": 156490,
+                "replay_ns": 12922427,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "initial-unrestricted",
+              "matches": 1000000,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 1684074529,
+                    "p95_nearest_rank_ns": 1688004624,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1630267052,
+                    "p95_nearest_rank_ns": 1634935927,
+                    "n": 3
+                  },
+                  "speedup": 1.033005314640929,
+                  "tail_speedup": 1.0324591906775071
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 1641560699,
+                    "p95_nearest_rank_ns": 1643525147,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 73028,
+                    "p95_nearest_rank_ns": 82531,
+                    "n": 3
+                  },
+                  "speedup": 22478.510968395683,
+                  "tail_speedup": 19914.034084162315
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 1615628720,
+                    "p95_nearest_rank_ns": 1616128597,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1636965351,
+                    "p95_nearest_rank_ns": 1639210715,
+                    "n": 3
+                  },
+                  "speedup": 0.9869657406083973,
+                  "tail_speedup": 0.9859187609080508
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 1626476890,
+                    "p95_nearest_rank_ns": 1629511460,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 63222,
+                    "p95_nearest_rank_ns": 64451,
+                    "n": 3
+                  },
+                  "speedup": 25726.43842333365,
+                  "tail_speedup": 25282.950768801104
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 26,
+                "body_ns": 5120,
+                "candidates": 26,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 26,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 0,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 155,
+                "positions": 26,
+                "replay_ns": 4572,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 1000000,
+                "body_ns": 223280594,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 1000000,
+                "metadata_ranges": 0,
+                "moves": 0,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 123,
+                "positions": 1000000,
+                "replay_ns": 127730255,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            }
+          ],
+          "patterns": [
+            {
+              "id": "queenless",
+              "matches": 435004,
+              "baseline": {
+                "median_ns": 3737384630,
+                "p95_nearest_rank_ns": 3740347102,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 3703436142,
+                "p95_nearest_rank_ns": 3706997218,
+                "n": 3
+              },
+              "speedup": 1.0091667539815243,
+              "tail_speedup": 1.0089964685805708
+            },
+            {
+              "id": "eight-white-pawns",
+              "matches": 1000000,
+              "baseline": {
+                "median_ns": 681689077,
+                "p95_nearest_rank_ns": 682839778,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 687135612,
+                "p95_nearest_rank_ns": 687241272,
+                "n": 3
+              },
+              "speedup": 0.9920735661128854,
+              "tail_speedup": 0.993595416661763
+            },
+            {
+              "id": "e4-pawn-structure",
+              "matches": 565802,
+              "baseline": {
+                "median_ns": 2543432502,
+                "p95_nearest_rank_ns": 2543698173,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 2533647800,
+                "p95_nearest_rank_ns": 2534242711,
+                "n": 3
+              },
+              "speedup": 1.0038619029843059,
+              "tail_speedup": 1.0037310798839267
+            }
+          ],
+          "openings": [
+            {
+              "filter": "all",
+              "position": 0,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 1000000,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 2670,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 3278206066,
+                "p95_nearest_rank_ns": 3279998832,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1317443438,
+                "p95_nearest_rank_ns": 1319125363,
+                "n": 3
+              },
+              "speedup": 2.488308773981688,
+              "tail_speedup": 2.486495161112295
+            },
+            {
+              "filter": "all",
+              "position": 1,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 559527,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 2898,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 12539932476,
+                "p95_nearest_rank_ns": 12567700585,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 3415914300,
+                "p95_nearest_rank_ns": 3417049732,
+                "n": 3
+              },
+              "speedup": 3.6710325185851413,
+              "tail_speedup": 3.677939032407387
+            },
+            {
+              "filter": "all",
+              "position": 2,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 115756,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 3037,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 21079940411,
+                "p95_nearest_rank_ns": 21084367197,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 5273690601,
+                "p95_nearest_rank_ns": 5289230995,
+                "n": 3
+              },
+              "speedup": 3.9971894458508452,
+              "tail_speedup": 3.986282167848485
+            },
+            {
+              "filter": "player",
+              "position": 0,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 264,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 2414,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 1149107923,
+                "p95_nearest_rank_ns": 1151434034,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1015500475,
+                "p95_nearest_rank_ns": 1016161273,
+                "n": 3
+              },
+              "speedup": 1.1315680802611146,
+              "tail_speedup": 1.133121350512243
+            },
+            {
+              "filter": "player",
+              "position": 1,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 185,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 2664,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 1150771404,
+                "p95_nearest_rank_ns": 1151139953,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1017380407,
+                "p95_nearest_rank_ns": 1021426048,
+                "n": 3
+              },
+              "speedup": 1.1311122133689764,
+              "tail_speedup": 1.12699294800048
+            },
+            {
+              "filter": "player",
+              "position": 2,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 50,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 2877,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 1154001840,
+                "p95_nearest_rank_ns": 1155533974,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1017255357,
+                "p95_nearest_rank_ns": 1017318114,
+                "n": 3
+              },
+              "speedup": 1.134426898869602,
+              "tail_speedup": 1.135862969604019
+            },
+            {
+              "filter": "opponent-preparation",
+              "position": 0,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 67,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 3191,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 1148416264,
+                "p95_nearest_rank_ns": 1148687846,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1020116898,
+                "p95_nearest_rank_ns": 1023653110,
+                "n": 3
+              },
+              "speedup": 1.125769278257755,
+              "tail_speedup": 1.1221456123940268
+            },
+            {
+              "filter": "opponent-preparation",
+              "position": 1,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 48,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 2773,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 1150536945,
+                "p95_nearest_rank_ns": 1151816694,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1019528574,
+                "p95_nearest_rank_ns": 1021346073,
+                "n": 3
+              },
+              "speedup": 1.1284989693677776,
+              "tail_speedup": 1.1277437926762361
+            },
+            {
+              "filter": "opponent-preparation",
+              "position": 2,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 22,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 3084,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 1153048885,
+                "p95_nearest_rank_ns": 1155240800,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1024449975,
+                "p95_nearest_rank_ns": 1024959903,
+                "n": 3
+              },
+              "speedup": 1.1255297116874838,
+              "tail_speedup": 1.1271082864985011
+            },
+            {
+              "filter": "filtered-draw",
+              "position": 0,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 5695,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 2629,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 1183036690,
+                "p95_nearest_rank_ns": 1183369983,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1027939424,
+                "p95_nearest_rank_ns": 1029663709,
+                "n": 3
+              },
+              "speedup": 1.1508817177149147,
+              "tail_speedup": 1.1492781309630482
+            },
+            {
+              "filter": "filtered-draw",
+              "position": 1,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 3260,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 3097,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 1264297178,
+                "p95_nearest_rank_ns": 1266142415,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1056416507,
+                "p95_nearest_rank_ns": 1056418601,
+                "n": 3
+              },
+              "speedup": 1.1967790825139009,
+              "tail_speedup": 1.1985234014257953
+            },
+            {
+              "filter": "filtered-draw",
+              "position": 2,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 663,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 3024,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 1339313468,
+                "p95_nearest_rank_ns": 1342281832,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1076292123,
+                "p95_nearest_rank_ns": 1076664159,
+                "n": 3
+              },
+              "speedup": 1.244377283248035,
+              "tail_speedup": 1.2467042956521412
+            }
+          ]
+        },
+        "personal": {
+          "physical_bytes": 1119772672,
+          "increment_over_compact": 731254784,
+          "table_bytes": {
+            "annotations": 20688896,
+            "entity-names": 5648384,
+            "fragment-summary": 192278528,
+            "headers": 76455936,
+            "meta": 4096,
+            "moves": 162336768,
+            "position-index": 0,
+            "record-facts": 108847104,
+            "secondary": 538976256,
+            "variation-moves": 14524416
+          },
+          "import_ns": 229463151884,
+          "cache_build_ns": 48,
+          "compact_ns": 3769523807,
+          "peak_process_rss_kib": {
+            "base": 630576,
+            "candidate": 597064,
+            "build": 2007928
+          },
+          "durable_mutations": {
+            "annotation": {
+              "median_ns": 274835.0,
+              "observed_max_ns": 301719,
+              "n": 10
+            },
+            "delete": {
+              "median_ns": 871829.0,
+              "observed_max_ns": 907266,
+              "n": 10
+            },
+            "insert": {
+              "median_ns": 824720.5,
+              "observed_max_ns": 854774,
+              "n": 10
+            },
+            "rating": {
+              "median_ns": 385115.0,
+              "observed_max_ns": 401715,
+              "n": 10
+            }
+          },
+          "fragment_outcomes": {
+            "full_ids": {
+              "cases": 7,
+              "wins_at_least_10_percent": 1,
+              "losses_at_least_10_percent": 0,
+              "within_band": 6,
+              "median_case_speedup": 1.0075138921201232
+            },
+            "count_free": {
+              "cases": 7,
+              "wins_at_least_10_percent": 7,
+              "losses_at_least_10_percent": 0,
+              "within_band": 0,
+              "median_case_speedup": 1831.7012064155633
+            },
+            "counted": {
+              "cases": 7,
+              "wins_at_least_10_percent": 1,
+              "losses_at_least_10_percent": 0,
+              "within_band": 6,
+              "median_case_speedup": 0.9916303751739778
+            },
+            "second": {
+              "cases": 7,
+              "wins_at_least_10_percent": 7,
+              "losses_at_least_10_percent": 0,
+              "within_band": 0,
+              "median_case_speedup": 1392.887464962671
+            }
+          },
+          "opening_outcomes": {
+            "cases": 12,
+            "wins_at_least_10_percent": 9,
+            "losses_at_least_10_percent": 0,
+            "within_band": 3,
+            "median_case_speedup": 2.259605221435567
+          },
+          "pattern_outcomes": {
+            "cases": 3,
+            "wins_at_least_10_percent": 1,
+            "losses_at_least_10_percent": 0,
+            "within_band": 2,
+            "median_case_speedup": 1.0052031433062523
+          },
+          "opening_session": {
+            "baseline": {
+              "median_ns": 35681147255,
+              "p95_nearest_rank_ns": 35692993870,
+              "n": 3
+            },
+            "candidate": {
+              "median_ns": 10048030044,
+              "p95_nearest_rank_ns": 10069372027,
+              "n": 3
+            },
+            "speedup": 3.5510589736250195,
+            "tail_speedup": 3.5447090220018542
+          },
+          "fragments": [
+            {
+              "id": "initial",
+              "matches": 1000000,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 1650657213,
+                    "p95_nearest_rank_ns": 1656090958,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1647030487,
+                    "p95_nearest_rank_ns": 1651921012,
+                    "n": 3
+                  },
+                  "speedup": 1.002201978669263,
+                  "tail_speedup": 1.0025243010832288
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 1621203684,
+                    "p95_nearest_rank_ns": 1621206518,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 64536,
+                    "p95_nearest_rank_ns": 65915,
+                    "n": 3
+                  },
+                  "speedup": 25120.919858683526,
+                  "tail_speedup": 24595.41102935599
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 1622040547,
+                    "p95_nearest_rank_ns": 1622782951,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1660733644,
+                    "p95_nearest_rank_ns": 1662662502,
+                    "n": 3
+                  },
+                  "speedup": 0.9767012024235237,
+                  "tail_speedup": 0.9760146446124639
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 1633102417,
+                    "p95_nearest_rank_ns": 1636370764,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 65987,
+                    "p95_nearest_rank_ns": 66026,
+                    "n": 3
+                  },
+                  "speedup": 24748.850788791733,
+                  "tail_speedup": 24783.733135431496
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 26,
+                "body_ns": 4832,
+                "candidates": 26,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 26,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 0,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 131,
+                "positions": 26,
+                "replay_ns": 4697,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 1000000,
+                "body_ns": 224794507,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 1000000,
+                "metadata_ranges": 0,
+                "moves": 0,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 195,
+                "positions": 1000000,
+                "replay_ns": 126930159,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "strict-last-2",
+              "matches": 122906,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 1871338976,
+                    "p95_nearest_rank_ns": 1871955755,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1857382802,
+                    "p95_nearest_rank_ns": 1863743215,
+                    "n": 3
+                  },
+                  "speedup": 1.0075138921201232,
+                  "tail_speedup": 1.0044064761357159
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 1847065386,
+                    "p95_nearest_rank_ns": 1851016466,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 343408,
+                    "p95_nearest_rank_ns": 355527,
+                    "n": 3
+                  },
+                  "speedup": 5378.6323731538,
+                  "tail_speedup": 5206.401949781592
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 1839442021,
+                    "p95_nearest_rank_ns": 1844594397,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1880978241,
+                    "p95_nearest_rank_ns": 1884640422,
+                    "n": 3
+                  },
+                  "speedup": 0.9779177562533006,
+                  "tail_speedup": 0.978751371066581
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 1849079163,
+                    "p95_nearest_rank_ns": 1858253661,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 423829,
+                    "p95_nearest_rank_ns": 434511,
+                    "n": 3
+                  },
+                  "speedup": 4362.7952853627285,
+                  "tail_speedup": 4276.655046707679
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 190,
+                "body_ns": 40407,
+                "candidates": 190,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 190,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 715,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 175,
+                "positions": 905,
+                "replay_ns": 67091,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 1000000,
+                "body_ns": 225054108,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 122906,
+                "metadata_ranges": 0,
+                "moves": 3848635,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 80,
+                "positions": 4848635,
+                "replay_ns": 352280094,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "rare",
+              "matches": 20957,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 367887270,
+                    "p95_nearest_rank_ns": 368357406,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 367976765,
+                    "p95_nearest_rank_ns": 368438970,
+                    "n": 3
+                  },
+                  "speedup": 0.9997567917093896,
+                  "tail_speedup": 0.9997786227662074
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 361379281,
+                    "p95_nearest_rank_ns": 362145506,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 374875,
+                    "p95_nearest_rank_ns": 377206,
+                    "n": 3
+                  },
+                  "speedup": 963.9994158052684,
+                  "tail_speedup": 960.0735566242319
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 362567190,
+                    "p95_nearest_rank_ns": 362585216,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 364570909,
+                    "p95_nearest_rank_ns": 364641869,
+                    "n": 3
+                  },
+                  "speedup": 0.9945038977314561,
+                  "tail_speedup": 0.9943598001906907
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 379800978,
+                    "p95_nearest_rank_ns": 380893585,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 302485,
+                    "p95_nearest_rank_ns": 317610,
+                    "n": 3
+                  },
+                  "speedup": 1255.602684430633,
+                  "tail_speedup": 1199.249346683039
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 27,
+                "body_ns": 14434,
+                "candidates": 1215,
+                "direct_ranges": 0,
+                "header_projections": 0,
+                "headers": 27,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 1054,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 360,
+                "positions": 1081,
+                "replay_ns": 79182,
+                "summaries": 1215,
+                "summary_filter_ns": 147197,
+                "summary_get_ns": 61607,
+                "summary_ranges": 1,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 22984,
+                "body_ns": 14004357,
+                "candidates": 1000000,
+                "direct_ranges": 0,
+                "header_projections": 0,
+                "headers": 22984,
+                "matches": 20957,
+                "metadata_ranges": 0,
+                "moves": 942019,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 384,
+                "positions": 965003,
+                "replay_ns": 73615284,
+                "summaries": 1000000,
+                "summary_filter_ns": 128309515,
+                "summary_get_ns": 59445509,
+                "summary_ranges": 1,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "mirror-horizontal",
+              "matches": 35540,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 460826527,
+                    "p95_nearest_rank_ns": 462475048,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 458643528,
+                    "p95_nearest_rank_ns": 460587912,
+                    "n": 3
+                  },
+                  "speedup": 1.004759685609256,
+                  "tail_speedup": 1.0040972330163975
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 445165671,
+                    "p95_nearest_rank_ns": 445799448,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 243034,
+                    "p95_nearest_rank_ns": 258127,
+                    "n": 3
+                  },
+                  "speedup": 1831.7012064155633,
+                  "tail_speedup": 1727.0546978812754
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 448171024,
+                    "p95_nearest_rank_ns": 448515949,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 455264024,
+                    "p95_nearest_rank_ns": 456675388,
+                    "n": 3
+                  },
+                  "speedup": 0.9844200296397679,
+                  "tail_speedup": 0.9821329565498721
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 472580252,
+                    "p95_nearest_rank_ns": 472766543,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 339281,
+                    "p95_nearest_rank_ns": 355350,
+                    "n": 3
+                  },
+                  "speedup": 1392.887464962671,
+                  "tail_speedup": 1330.4250541719432
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 28,
+                "body_ns": 14026,
+                "candidates": 467,
+                "direct_ranges": 0,
+                "header_projections": 0,
+                "headers": 28,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 1188,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 206,
+                "positions": 1216,
+                "replay_ns": 91360,
+                "summaries": 467,
+                "summary_filter_ns": 58436,
+                "summary_get_ns": 29790,
+                "summary_ranges": 1,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 39095,
+                "body_ns": 21342284,
+                "candidates": 1000000,
+                "direct_ranges": 0,
+                "header_projections": 0,
+                "headers": 39095,
+                "matches": 35540,
+                "metadata_ranges": 0,
+                "moves": 1639621,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 323,
+                "positions": 1678716,
+                "replay_ns": 127378396,
+                "summaries": 1000000,
+                "summary_filter_ns": 130735296,
+                "summary_get_ns": 62379165,
+                "summary_ranges": 1,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "mirror-both-or-exclude-length",
+              "matches": 2811,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 405421938,
+                    "p95_nearest_rank_ns": 407382458,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 402126807,
+                    "p95_nearest_rank_ns": 404368994,
+                    "n": 3
+                  },
+                  "speedup": 1.0081942584842398,
+                  "tail_speedup": 1.0074522627716604
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 385849637,
+                    "p95_nearest_rank_ns": 386749806,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 2935134,
+                    "p95_nearest_rank_ns": 3017098,
+                    "n": 3
+                  },
+                  "speedup": 131.45895110751331,
+                  "tail_speedup": 128.18602710286507
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 385217847,
+                    "p95_nearest_rank_ns": 388957230,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 386605462,
+                    "p95_nearest_rank_ns": 387126947,
+                    "n": 3
+                  },
+                  "speedup": 0.9964107723858283,
+                  "tail_speedup": 1.004727862563388
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 415115889,
+                    "p95_nearest_rank_ns": 417391891,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 4474027,
+                    "p95_nearest_rank_ns": 4694262,
+                    "n": 3
+                  },
+                  "speedup": 92.78350108302878,
+                  "tail_speedup": 88.91533770377538
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 168,
+                "body_ns": 106517,
+                "candidates": 8295,
+                "direct_ranges": 0,
+                "header_projections": 0,
+                "headers": 168,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 10530,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 595,
+                "positions": 10698,
+                "replay_ns": 936560,
+                "summaries": 8295,
+                "summary_filter_ns": 1057041,
+                "summary_get_ns": 451441,
+                "summary_ranges": 1,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 19130,
+                "body_ns": 12134382,
+                "candidates": 1000000,
+                "direct_ranges": 0,
+                "header_projections": 0,
+                "headers": 19130,
+                "matches": 2811,
+                "metadata_ranges": 0,
+                "moves": 1192274,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 653,
+                "positions": 1211404,
+                "replay_ns": 108039696,
+                "summaries": 1000000,
+                "summary_filter_ns": 133781536,
+                "summary_get_ns": 61589684,
+                "summary_ranges": 1,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "metadata-selective",
+              "matches": 12306,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 57935453,
+                    "p95_nearest_rank_ns": 58065797,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 57450769,
+                    "p95_nearest_rank_ns": 57472515,
+                    "n": 3
+                  },
+                  "speedup": 1.0084365102232138,
+                  "tail_speedup": 1.0103228821637613
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 57296812,
+                    "p95_nearest_rank_ns": 57331196,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 6015485,
+                    "p95_nearest_rank_ns": 6099452,
+                    "n": 3
+                  },
+                  "speedup": 9.524886522034382,
+                  "tail_speedup": 9.399401126527433
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 57405769,
+                    "p95_nearest_rank_ns": 57549820,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 57890289,
+                    "p95_nearest_rank_ns": 57904713,
+                    "n": 3
+                  },
+                  "speedup": 0.9916303751739778,
+                  "tail_speedup": 0.9938710861065834
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 57996992,
+                    "p95_nearest_rank_ns": 58319023,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 6015839,
+                    "p95_nearest_rank_ns": 6074891,
+                    "n": 3
+                  },
+                  "speedup": 9.640715451327736,
+                  "tail_speedup": 9.600011424073289
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 27,
+                "body_ns": 18212,
+                "candidates": 27,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 27,
+                "matches": 26,
+                "metadata_ranges": 1,
+                "moves": 146,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 5838513,
+                "positions": 173,
+                "replay_ns": 15120,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 14330,
+                "body_ns": 9080429,
+                "candidates": 14330,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 14330,
+                "matches": 12306,
+                "metadata_ranges": 1,
+                "moves": 142160,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 5832541,
+                "positions": 156490,
+                "replay_ns": 11476639,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "initial-unrestricted",
+              "matches": 1000000,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 1904956376,
+                    "p95_nearest_rank_ns": 1919941712,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1636078161,
+                    "p95_nearest_rank_ns": 1642450328,
+                    "n": 3
+                  },
+                  "speedup": 1.1643431355600131,
+                  "tail_speedup": 1.1689496353523818
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 1873757520,
+                    "p95_nearest_rank_ns": 1877572652,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 73871,
+                    "p95_nearest_rank_ns": 90044,
+                    "n": 3
+                  },
+                  "speedup": 25365.265395080613,
+                  "tail_speedup": 20851.724179290126
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 1863589651,
+                    "p95_nearest_rank_ns": 1879878316,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1666385305,
+                    "p95_nearest_rank_ns": 1670570009,
+                    "n": 3
+                  },
+                  "speedup": 1.1183425858403138,
+                  "tail_speedup": 1.125291550711659
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 1905426989,
+                    "p95_nearest_rank_ns": 1907996831,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 65352,
+                    "p95_nearest_rank_ns": 74507,
+                    "n": 3
+                  },
+                  "speedup": 29156.368420247276,
+                  "tail_speedup": 25608.289570107507
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 26,
+                "body_ns": 5116,
+                "candidates": 26,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 26,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 0,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 115,
+                "positions": 26,
+                "replay_ns": 3935,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 1000000,
+                "body_ns": 224316932,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 1000000,
+                "metadata_ranges": 0,
+                "moves": 0,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 115,
+                "positions": 1000000,
+                "replay_ns": 131681443,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            }
+          ],
+          "patterns": [
+            {
+              "id": "queenless",
+              "matches": 435004,
+              "baseline": {
+                "median_ns": 1772594326,
+                "p95_nearest_rank_ns": 1775210629,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1783255737,
+                "p95_nearest_rank_ns": 1849663831,
+                "n": 3
+              },
+              "speedup": 0.9940213785500358,
+              "tail_speedup": 0.9597477115829487
+            },
+            {
+              "id": "eight-white-pawns",
+              "matches": 1000000,
+              "baseline": {
+                "median_ns": 812628531,
+                "p95_nearest_rank_ns": 812887382,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 678112919,
+                "p95_nearest_rank_ns": 681068624,
+                "n": 3
+              },
+              "speedup": 1.1983675701067125,
+              "tail_speedup": 1.1935469545283295
+            },
+            {
+              "id": "e4-pawn-structure",
+              "matches": 565802,
+              "baseline": {
+                "median_ns": 1924268833,
+                "p95_nearest_rank_ns": 1925478570,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1914308412,
+                "p95_nearest_rank_ns": 1915811664,
+                "n": 3
+              },
+              "speedup": 1.0052031433062523,
+              "tail_speedup": 1.0050458540271212
+            }
+          ],
+          "openings": [
+            {
+              "filter": "all",
+              "position": 0,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 1000000,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 5286,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 3268301100,
+                "p95_nearest_rank_ns": 3268510771,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1343135302,
+                "p95_nearest_rank_ns": 1343461183,
+                "n": 3
+              },
+              "speedup": 2.433337203730202,
+              "tail_speedup": 2.432903021210699
+            },
+            {
+              "filter": "all",
+              "position": 1,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 559527,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 3432,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 12097206108,
+                "p95_nearest_rank_ns": 12125973566,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 3487711925,
+                "p95_nearest_rank_ns": 3492172976,
+                "n": 3
+              },
+              "speedup": 3.468522162420281,
+              "tail_speedup": 3.4723290195920695
+            },
+            {
+              "filter": "all",
+              "position": 2,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 115756,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 3778,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 20276912820,
+                "p95_nearest_rank_ns": 20283765691,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 5359432835,
+                "p95_nearest_rank_ns": 5362868123,
+                "n": 3
+              },
+              "speedup": 3.783406461889171,
+              "tail_speedup": 3.7822607652811753
+            },
+            {
+              "filter": "player",
+              "position": 0,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 264,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": 264,
+                "planning_ns": 29719,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 993564,
+                "p95_nearest_rank_ns": 1160417,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 476330,
+                "p95_nearest_rank_ns": 504431,
+                "n": 3
+              },
+              "speedup": 2.085873239140932,
+              "tail_speedup": 2.300447434832514
+            },
+            {
+              "filter": "player",
+              "position": 1,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 185,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": 264,
+                "planning_ns": 28149,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 2514355,
+                "p95_nearest_rank_ns": 2529296,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 844573,
+                "p95_nearest_rank_ns": 851600,
+                "n": 3
+              },
+              "speedup": 2.9770724377880895,
+              "tail_speedup": 2.970051667449507
+            },
+            {
+              "filter": "player",
+              "position": 2,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 50,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": 264,
+                "planning_ns": 31129,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 4920294,
+                "p95_nearest_rank_ns": 4927781,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1389675,
+                "p95_nearest_rank_ns": 1393731,
+                "n": 3
+              },
+              "speedup": 3.540607696044039,
+              "tail_speedup": 3.5356758226659233
+            },
+            {
+              "filter": "opponent-preparation",
+              "position": 0,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 67,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": 67,
+                "planning_ns": 60550689,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 62000389,
+                "p95_nearest_rank_ns": 62025054,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 61100913,
+                "p95_nearest_rank_ns": 61343660,
+                "n": 3
+              },
+              "speedup": 1.014721154821369,
+              "tail_speedup": 1.0111078145647
+            },
+            {
+              "filter": "opponent-preparation",
+              "position": 1,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 48,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": 67,
+                "planning_ns": 60217025,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 62723981,
+                "p95_nearest_rank_ns": 62849803,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 60747340,
+                "p95_nearest_rank_ns": 60844852,
+                "n": 3
+              },
+              "speedup": 1.03253872515241,
+              "tail_speedup": 1.0329518592632947
+            },
+            {
+              "filter": "opponent-preparation",
+              "position": 2,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 22,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": 67,
+                "planning_ns": 60047968,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 63150306,
+                "p95_nearest_rank_ns": 63681069,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 61345404,
+                "p95_nearest_rank_ns": 62485278,
+                "n": 3
+              },
+              "speedup": 1.0294219596304233,
+              "tail_speedup": 1.0191371637972069
+            },
+            {
+              "filter": "filtered-draw",
+              "position": 0,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 5695,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": 5695,
+                "planning_ns": 26456130,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 57899179,
+                "p95_nearest_rank_ns": 58067267,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 42453598,
+                "p95_nearest_rank_ns": 42653838,
+                "n": 3
+              },
+              "speedup": 1.3638226611558342,
+              "tail_speedup": 1.3613608932448236
+            },
+            {
+              "filter": "filtered-draw",
+              "position": 1,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 3260,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": 5695,
+                "planning_ns": 26768404,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 128718407,
+                "p95_nearest_rank_ns": 129023344,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 62408056,
+                "p95_nearest_rank_ns": 62510267,
+                "n": 3
+              },
+              "speedup": 2.0625287062298496,
+              "tail_speedup": 2.0640344409343188
+            },
+            {
+              "filter": "filtered-draw",
+              "position": 2,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 663,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": 5695,
+                "planning_ns": 26724510,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 192740832,
+                "p95_nearest_rank_ns": 193002773,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 78432752,
+                "p95_nearest_rank_ns": 78493669,
+                "n": 3
+              },
+              "speedup": 2.457402387206814,
+              "tail_speedup": 2.4588323550017774
+            }
+          ]
+        },
+        "opening-cache-only": {
+          "physical_bytes": 388800512,
+          "increment_over_compact": 282624,
+          "table_bytes": {
+            "annotations": 20688896,
+            "entity-names": 5648384,
+            "fragment-summary": 0,
+            "headers": 76455936,
+            "meta": 286720,
+            "moves": 162336768,
+            "position-index": 0,
+            "record-facts": 108847104,
+            "secondary": 0,
+            "variation-moves": 14524416
+          },
+          "import_ns": 95743550799,
+          "cache_build_ns": 23633628243,
+          "compact_ns": 742705722,
+          "peak_process_rss_kib": {
+            "base": 402400,
+            "candidate": 371464,
+            "build": 1277416
+          },
+          "durable_mutations": {
+            "annotation": {
+              "median_ns": 159127.5,
+              "observed_max_ns": 284503,
+              "n": 10
+            },
+            "delete": {
+              "median_ns": 368480.0,
+              "observed_max_ns": 429702,
+              "n": 10
+            },
+            "insert": {
+              "median_ns": 314110.5,
+              "observed_max_ns": 478406,
+              "n": 10
+            },
+            "rating": {
+              "median_ns": 182738.5,
+              "observed_max_ns": 203063,
+              "n": 10
+            }
+          },
+          "fragment_outcomes": {
+            "full_ids": {
+              "cases": 7,
+              "wins_at_least_10_percent": 0,
+              "losses_at_least_10_percent": 0,
+              "within_band": 7,
+              "median_case_speedup": 0.9933882419425253
+            },
+            "count_free": {
+              "cases": 7,
+              "wins_at_least_10_percent": 7,
+              "losses_at_least_10_percent": 0,
+              "within_band": 0,
+              "median_case_speedup": 2242.147040507821
+            },
+            "counted": {
+              "cases": 7,
+              "wins_at_least_10_percent": 0,
+              "losses_at_least_10_percent": 0,
+              "within_band": 7,
+              "median_case_speedup": 0.9948042466469953
+            },
+            "second": {
+              "cases": 7,
+              "wins_at_least_10_percent": 7,
+              "losses_at_least_10_percent": 0,
+              "within_band": 0,
+              "median_case_speedup": 1218.2858337764978
+            }
+          },
+          "opening_outcomes": {
+            "cases": 12,
+            "wins_at_least_10_percent": 10,
+            "losses_at_least_10_percent": 0,
+            "within_band": 2,
+            "median_case_speedup": 1.135871686047241
+          },
+          "pattern_outcomes": {
+            "cases": 3,
+            "wins_at_least_10_percent": 0,
+            "losses_at_least_10_percent": 0,
+            "within_band": 3,
+            "median_case_speedup": 0.9989316561333474
+          },
+          "opening_session": {
+            "baseline": {
+              "median_ns": 31980,
+              "p95_nearest_rank_ns": 34756,
+              "n": 3
+            },
+            "candidate": {
+              "median_ns": 31619,
+              "p95_nearest_rank_ns": 34343,
+              "n": 3
+            },
+            "speedup": 1.0114171858692558,
+            "tail_speedup": 1.0120257403255395
+          },
+          "fragments": [
+            {
+              "id": "initial",
+              "matches": 1000000,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 1645810662,
+                    "p95_nearest_rank_ns": 1648030396,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1662825033,
+                    "p95_nearest_rank_ns": 1665198074,
+                    "n": 3
+                  },
+                  "speedup": 0.9897677923639967,
+                  "tail_speedup": 0.9896903087578277
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 1650217272,
+                    "p95_nearest_rank_ns": 1650854785,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 65578,
+                    "p95_nearest_rank_ns": 66634,
+                    "n": 3
+                  },
+                  "speedup": 25164.19030772515,
+                  "tail_speedup": 24774.961506138006
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 1648211367,
+                    "p95_nearest_rank_ns": 1654664739,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1656819794,
+                    "p95_nearest_rank_ns": 1658267979,
+                    "n": 3
+                  },
+                  "speedup": 0.9948042466469953,
+                  "tail_speedup": 0.9978271063268237
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 1652183877,
+                    "p95_nearest_rank_ns": 1653809987,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 68412,
+                    "p95_nearest_rank_ns": 76314,
+                    "n": 3
+                  },
+                  "speedup": 24150.498114365902,
+                  "tail_speedup": 21671.1217732002
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 26,
+                "body_ns": 4663,
+                "candidates": 26,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 26,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 0,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 111,
+                "positions": 26,
+                "replay_ns": 4317,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 1000000,
+                "body_ns": 225869575,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 1000000,
+                "metadata_ranges": 0,
+                "moves": 0,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 103,
+                "positions": 1000000,
+                "replay_ns": 126934701,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "strict-last-2",
+              "matches": 122906,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 1860419736,
+                    "p95_nearest_rank_ns": 1861536258,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1893828667,
+                    "p95_nearest_rank_ns": 1894577866,
+                    "n": 3
+                  },
+                  "speedup": 0.9823590530747838,
+                  "tail_speedup": 0.9825599102612972
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 1865972161,
+                    "p95_nearest_rank_ns": 1867758066,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 340488,
+                    "p95_nearest_rank_ns": 353533,
+                    "n": 3
+                  },
+                  "speedup": 5480.287590164705,
+                  "tail_speedup": 5283.122271471121
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 1872486268,
+                    "p95_nearest_rank_ns": 1874286181,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1878952965,
+                    "p95_nearest_rank_ns": 1882944985,
+                    "n": 3
+                  },
+                  "speedup": 0.9965583507834109,
+                  "tail_speedup": 0.9954014567239201
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 1874544524,
+                    "p95_nearest_rank_ns": 1875892376,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 406967,
+                    "p95_nearest_rank_ns": 424213,
+                    "n": 3
+                  },
+                  "speedup": 4606.133971550519,
+                  "tail_speedup": 4422.053015819883
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 190,
+                "body_ns": 38542,
+                "candidates": 190,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 190,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 715,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 152,
+                "positions": 905,
+                "replay_ns": 64661,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 1000000,
+                "body_ns": 223556804,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 122906,
+                "metadata_ranges": 0,
+                "moves": 3848635,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 102,
+                "positions": 4848635,
+                "replay_ns": 349622996,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "rare",
+              "matches": 20957,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 5614731446,
+                    "p95_nearest_rank_ns": 5619254644,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 5645004034,
+                    "p95_nearest_rank_ns": 5645967851,
+                    "n": 3
+                  },
+                  "speedup": 0.99463727788011,
+                  "tail_speedup": 0.9952686221910972
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 5614953306,
+                    "p95_nearest_rank_ns": 5620303034,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 6480534,
+                    "p95_nearest_rank_ns": 6592963,
+                    "n": 3
+                  },
+                  "speedup": 866.4337392566723,
+                  "tail_speedup": 852.4699795827763
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 5629607296,
+                    "p95_nearest_rank_ns": 5633211470,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 5720256552,
+                    "p95_nearest_rank_ns": 5730668846,
+                    "n": 3
+                  },
+                  "speedup": 0.9841529387404301,
+                  "tail_speedup": 0.9829937170304257
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 5734117744,
+                    "p95_nearest_rank_ns": 5736264200,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 4769403,
+                    "p95_nearest_rank_ns": 4783160,
+                    "n": 3
+                  },
+                  "speedup": 1202.271593321009,
+                  "tail_speedup": 1199.2624541098353
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 1215,
+                "body_ns": 280040,
+                "candidates": 1215,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1215,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 71136,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 159,
+                "positions": 72351,
+                "replay_ns": 4935202,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 1000000,
+                "body_ns": 233160840,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 20957,
+                "metadata_ranges": 0,
+                "moves": 59108516,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 109,
+                "positions": 60108516,
+                "replay_ns": 4106876942,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "mirror-horizontal",
+              "matches": 35540,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 5628144713,
+                    "p95_nearest_rank_ns": 5638118737,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 5665604318,
+                    "p95_nearest_rank_ns": 5676900507,
+                    "n": 3
+                  },
+                  "speedup": 0.9933882419425253,
+                  "tail_speedup": 0.993168495739501
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 5659968366,
+                    "p95_nearest_rank_ns": 5668881462,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 2524352,
+                    "p95_nearest_rank_ns": 2534994,
+                    "n": 3
+                  },
+                  "speedup": 2242.147040507821,
+                  "tail_speedup": 2236.2504455631847
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 5678626612,
+                    "p95_nearest_rank_ns": 5687138242,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 5720854035,
+                    "p95_nearest_rank_ns": 5727373170,
+                    "n": 3
+                  },
+                  "speedup": 0.9926186854721946,
+                  "tail_speedup": 0.9929749770434463
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 5770736134,
+                    "p95_nearest_rank_ns": 5774021013,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 4736767,
+                    "p95_nearest_rank_ns": 4742275,
+                    "n": 3
+                  },
+                  "speedup": 1218.2858337764978,
+                  "tail_speedup": 1217.5635139252786
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 467,
+                "body_ns": 108101,
+                "candidates": 467,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 467,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 27179,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 130,
+                "positions": 27646,
+                "replay_ns": 1896726,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 1000000,
+                "body_ns": 233845746,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 35540,
+                "metadata_ranges": 0,
+                "moves": 58752069,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 122,
+                "positions": 59752069,
+                "replay_ns": 4108482398,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "mirror-both-or-exclude-length",
+              "matches": 2811,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 6530266784,
+                    "p95_nearest_rank_ns": 6535362832,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 6465084779,
+                    "p95_nearest_rank_ns": 6469226925,
+                    "n": 3
+                  },
+                  "speedup": 1.0100821578104784,
+                  "tail_speedup": 1.0102231546005012
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 6554261412,
+                    "p95_nearest_rank_ns": 6569710067,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 52470324,
+                    "p95_nearest_rank_ns": 52494054,
+                    "n": 3
+                  },
+                  "speedup": 124.91368286576618,
+                  "tail_speedup": 125.15150891184743
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 6525672644,
+                    "p95_nearest_rank_ns": 6541002067,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 6573957455,
+                    "p95_nearest_rank_ns": 6583114946,
+                    "n": 3
+                  },
+                  "speedup": 0.992655137893648,
+                  "tail_speedup": 0.9936028947777088
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 6645851058,
+                    "p95_nearest_rank_ns": 6649142763,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 82921947,
+                    "p95_nearest_rank_ns": 82924930,
+                    "n": 3
+                  },
+                  "speedup": 80.14586365175434,
+                  "tail_speedup": 80.18267561998545
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 8295,
+                "body_ns": 1907951,
+                "candidates": 8295,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 8295,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 487836,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 390,
+                "positions": 496131,
+                "replay_ns": 40390492,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 1000000,
+                "body_ns": 236911363,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 2811,
+                "metadata_ranges": 0,
+                "moves": 59567802,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 326,
+                "positions": 60567802,
+                "replay_ns": 4968644313,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "metadata-selective",
+              "matches": 12306,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 952534821,
+                    "p95_nearest_rank_ns": 955358285,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 948948730,
+                    "p95_nearest_rank_ns": 949498175,
+                    "n": 3
+                  },
+                  "speedup": 1.0037790144890124,
+                  "tail_speedup": 1.0061717970126693
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 948851149,
+                    "p95_nearest_rank_ns": 950073389,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1539332,
+                    "p95_nearest_rank_ns": 1539401,
+                    "n": 3
+                  },
+                  "speedup": 616.4044851922782,
+                  "tail_speedup": 617.1708274841968
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 953176131,
+                    "p95_nearest_rank_ns": 954287321,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 949066832,
+                    "p95_nearest_rank_ns": 952268725,
+                    "n": 3
+                  },
+                  "speedup": 1.004329831010257,
+                  "tail_speedup": 1.002119775591706
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 961349096,
+                    "p95_nearest_rank_ns": 963830568,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1638398,
+                    "p95_nearest_rank_ns": 1652581,
+                    "n": 3
+                  },
+                  "speedup": 586.761639113329,
+                  "tail_speedup": 583.2274290942471
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 27,
+                "body_ns": 16368,
+                "candidates": 1902,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1902,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 146,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 180,
+                "positions": 173,
+                "replay_ns": 15178,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 14330,
+                "body_ns": 10406017,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 12306,
+                "metadata_ranges": 0,
+                "moves": 142160,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 100,
+                "positions": 156490,
+                "replay_ns": 13184985,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "initial-unrestricted",
+              "matches": 1000000,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 1644684945,
+                    "p95_nearest_rank_ns": 1647799014,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1668170646,
+                    "p95_nearest_rank_ns": 1672187940,
+                    "n": 3
+                  },
+                  "speedup": 0.9859212838588697,
+                  "tail_speedup": 0.9854149611915034
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 1643756969,
+                    "p95_nearest_rank_ns": 1645216327,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 64668,
+                    "p95_nearest_rank_ns": 72922,
+                    "n": 3
+                  },
+                  "speedup": 25418.39811034824,
+                  "tail_speedup": 22561.316571130796
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 1650240542,
+                    "p95_nearest_rank_ns": 1651876645,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1653769032,
+                    "p95_nearest_rank_ns": 1654390901,
+                    "n": 3
+                  },
+                  "speedup": 0.9978663949247297,
+                  "tail_speedup": 0.9984802527634308
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 1655445814,
+                    "p95_nearest_rank_ns": 1658147197,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 62498,
+                    "p95_nearest_rank_ns": 72685,
+                    "n": 3
+                  },
+                  "speedup": 26487.98063938046,
+                  "tail_speedup": 22812.783889385704
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 26,
+                "body_ns": 4589,
+                "candidates": 26,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 26,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 0,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 101,
+                "positions": 26,
+                "replay_ns": 4036,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 1000000,
+                "body_ns": 225976168,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 1000000,
+                "metadata_ranges": 0,
+                "moves": 0,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 109,
+                "positions": 1000000,
+                "replay_ns": 127034095,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            }
+          ],
+          "patterns": [
+            {
+              "id": "queenless",
+              "matches": 435004,
+              "baseline": {
+                "median_ns": 3780575805,
+                "p95_nearest_rank_ns": 3784870342,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 3756394011,
+                "p95_nearest_rank_ns": 3762321502,
+                "n": 3
+              },
+              "speedup": 1.006437502011021,
+              "tail_speedup": 1.005993331507691
+            },
+            {
+              "id": "eight-white-pawns",
+              "matches": 1000000,
+              "baseline": {
+                "median_ns": 682493381,
+                "p95_nearest_rank_ns": 684979060,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 696731925,
+                "p95_nearest_rank_ns": 697449429,
+                "n": 3
+              },
+              "speedup": 0.9795638128681989,
+              "tail_speedup": 0.9821200384121327
+            },
+            {
+              "id": "e4-pawn-structure",
+              "matches": 565802,
+              "baseline": {
+                "median_ns": 2568550551,
+                "p95_nearest_rank_ns": 2569532242,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 2571297581,
+                "p95_nearest_rank_ns": 2573972207,
+                "n": 3
+              },
+              "speedup": 0.9989316561333474,
+              "tail_speedup": 0.9982750532473018
+            }
+          ],
+          "openings": [
+            {
+              "filter": "all",
+              "position": 0,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 1000000,
+              "explain": {
+                "aggregate_strategy": "opening-cache",
+                "cached_aggregate": true,
+                "exact_postings": false,
+                "independent_opening_cache": true,
+                "metadata_candidates": null,
+                "planning_ns": 11120,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 9995,
+                "p95_nearest_rank_ns": 10174,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 8990,
+                "p95_nearest_rank_ns": 9671,
+                "n": 3
+              },
+              "speedup": 1.1117908787541713,
+              "tail_speedup": 1.0520111674077137
+            },
+            {
+              "filter": "all",
+              "position": 1,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 559527,
+              "explain": {
+                "aggregate_strategy": "opening-cache",
+                "cached_aggregate": true,
+                "exact_postings": false,
+                "independent_opening_cache": true,
+                "metadata_candidates": null,
+                "planning_ns": 9100,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 9478,
+                "p95_nearest_rank_ns": 9769,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 9229,
+                "p95_nearest_rank_ns": 9643,
+                "n": 3
+              },
+              "speedup": 1.02698017119948,
+              "tail_speedup": 1.0130664730892875
+            },
+            {
+              "filter": "all",
+              "position": 2,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 115756,
+              "explain": {
+                "aggregate_strategy": "opening-cache",
+                "cached_aggregate": true,
+                "exact_postings": false,
+                "independent_opening_cache": true,
+                "metadata_candidates": null,
+                "planning_ns": 12004,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 12989,
+                "p95_nearest_rank_ns": 13221,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 12339,
+                "p95_nearest_rank_ns": 13108,
+                "n": 3
+              },
+              "speedup": 1.0526784990679958,
+              "tail_speedup": 1.0086206896551724
+            },
+            {
+              "filter": "player",
+              "position": 0,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 264,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 2645,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 1153082424,
+                "p95_nearest_rank_ns": 1153279795,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1020760512,
+                "p95_nearest_rank_ns": 1021081106,
+                "n": 3
+              },
+              "speedup": 1.1296307120469802,
+              "tail_speedup": 1.1294693322824054
+            },
+            {
+              "filter": "player",
+              "position": 1,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 185,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 2915,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 1157341432,
+                "p95_nearest_rank_ns": 1159392113,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1018078249,
+                "p95_nearest_rank_ns": 1020392281,
+                "n": 3
+              },
+              "speedup": 1.136790254714498,
+              "tail_speedup": 1.1362219556029747
+            },
+            {
+              "filter": "player",
+              "position": 2,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 50,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 2903,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 1164835808,
+                "p95_nearest_rank_ns": 1165322502,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1019528891,
+                "p95_nearest_rank_ns": 1019827079,
+                "n": 3
+              },
+              "speedup": 1.1425235893584893,
+              "tail_speedup": 1.1426667579200454
+            },
+            {
+              "filter": "opponent-preparation",
+              "position": 0,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 67,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 3154,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 1162143246,
+                "p95_nearest_rank_ns": 1163624675,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1023604954,
+                "p95_nearest_rank_ns": 1023909332,
+                "n": 3
+              },
+              "speedup": 1.1353435145645066,
+              "tail_speedup": 1.1364528465885688
+            },
+            {
+              "filter": "opponent-preparation",
+              "position": 1,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 48,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 2943,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 1161356972,
+                "p95_nearest_rank_ns": 1162526370,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1024377849,
+                "p95_nearest_rank_ns": 1024791913,
+                "n": 3
+              },
+              "speedup": 1.1337193332848023,
+              "tail_speedup": 1.1344023652536377
+            },
+            {
+              "filter": "opponent-preparation",
+              "position": 2,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 22,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 2807,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 1162504868,
+                "p95_nearest_rank_ns": 1163230302,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1022971677,
+                "p95_nearest_rank_ns": 1024175669,
+                "n": 3
+              },
+              "speedup": 1.1363998575299754,
+              "tail_speedup": 1.1357722480712438
+            },
+            {
+              "filter": "filtered-draw",
+              "position": 0,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 5695,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 3108,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 1187961813,
+                "p95_nearest_rank_ns": 1191461081,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1027500557,
+                "p95_nearest_rank_ns": 1031231209,
+                "n": 3
+              },
+              "speedup": 1.1561665878493534,
+              "tail_speedup": 1.1553772525517116
+            },
+            {
+              "filter": "filtered-draw",
+              "position": 1,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 3260,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 2501,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 1267235492,
+                "p95_nearest_rank_ns": 1271336802,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1054975763,
+                "p95_nearest_rank_ns": 1055021946,
+                "n": 3
+              },
+              "speedup": 1.201198678153898,
+              "tail_speedup": 1.2050335131132903
+            },
+            {
+              "filter": "filtered-draw",
+              "position": 2,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 663,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": false,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 2864,
+                "strategy": "metadata-or-replay"
+              },
+              "baseline": {
+                "median_ns": 1344241201,
+                "p95_nearest_rank_ns": 1344663589,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1077919928,
+                "p95_nearest_rank_ns": 1078196080,
+                "n": 3
+              },
+              "speedup": 1.2470696255649891,
+              "tail_speedup": 1.2471419753260464
+            }
+          ]
+        },
+        "reference": {
+          "physical_bytes": 4633911296,
+          "increment_over_compact": 4245393408,
+          "table_bytes": {
+            "annotations": 20688896,
+            "entity-names": 5648384,
+            "fragment-summary": 192278528,
+            "headers": 76455936,
+            "meta": 4096,
+            "moves": 162336768,
+            "position-index": 3514138624,
+            "record-facts": 108847104,
+            "secondary": 538976256,
+            "variation-moves": 14524416
+          },
+          "import_ns": 2984723464219,
+          "cache_build_ns": 47,
+          "compact_ns": 19820383451,
+          "peak_process_rss_kib": {
+            "base": 613940,
+            "candidate": 596444,
+            "build": 5639536
+          },
+          "durable_mutations": {
+            "annotation": {
+              "median_ns": 292322.5,
+              "observed_max_ns": 325944,
+              "n": 10
+            },
+            "delete": {
+              "median_ns": 1134187.0,
+              "observed_max_ns": 1155461,
+              "n": 10
+            },
+            "insert": {
+              "median_ns": 1084476.0,
+              "observed_max_ns": 1118123,
+              "n": 10
+            },
+            "rating": {
+              "median_ns": 509308.0,
+              "observed_max_ns": 526969,
+              "n": 10
+            }
+          },
+          "fragment_outcomes": {
+            "full_ids": {
+              "cases": 7,
+              "wins_at_least_10_percent": 1,
+              "losses_at_least_10_percent": 0,
+              "within_band": 6,
+              "median_case_speedup": 0.9873112893371983
+            },
+            "count_free": {
+              "cases": 7,
+              "wins_at_least_10_percent": 7,
+              "losses_at_least_10_percent": 0,
+              "within_band": 0,
+              "median_case_speedup": 1889.8510287862505
+            },
+            "counted": {
+              "cases": 7,
+              "wins_at_least_10_percent": 1,
+              "losses_at_least_10_percent": 0,
+              "within_band": 6,
+              "median_case_speedup": 1.0193628408955533
+            },
+            "second": {
+              "cases": 7,
+              "wins_at_least_10_percent": 7,
+              "losses_at_least_10_percent": 0,
+              "within_band": 0,
+              "median_case_speedup": 1336.6203836118586
+            }
+          },
+          "opening_outcomes": {
+            "cases": 12,
+            "wins_at_least_10_percent": 4,
+            "losses_at_least_10_percent": 2,
+            "within_band": 6,
+            "median_case_speedup": 1.0321323258342856
+          },
+          "pattern_outcomes": {
+            "cases": 3,
+            "wins_at_least_10_percent": 1,
+            "losses_at_least_10_percent": 0,
+            "within_band": 2,
+            "median_case_speedup": 1.0176672806627343
+          },
+          "opening_session": {
+            "baseline": {
+              "median_ns": 14926,
+              "p95_nearest_rank_ns": 15855,
+              "n": 3
+            },
+            "candidate": {
+              "median_ns": 15128,
+              "p95_nearest_rank_ns": 16374,
+              "n": 3
+            },
+            "speedup": 0.9866472765732417,
+            "tail_speedup": 0.9683034078417002
+          },
+          "fragments": [
+            {
+              "id": "initial",
+              "matches": 1000000,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 1622353384,
+                    "p95_nearest_rank_ns": 1625302344,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1643203518,
+                    "p95_nearest_rank_ns": 1644648240,
+                    "n": 3
+                  },
+                  "speedup": 0.9873112893371983,
+                  "tail_speedup": 0.9882370615615653
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 1623429777,
+                    "p95_nearest_rank_ns": 1634115659,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 62831,
+                    "p95_nearest_rank_ns": 64474,
+                    "n": 3
+                  },
+                  "speedup": 25838.038181789245,
+                  "tail_speedup": 25345.343223625026
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 1621650466,
+                    "p95_nearest_rank_ns": 1627144710,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1640479897,
+                    "p95_nearest_rank_ns": 1642429053,
+                    "n": 3
+                  },
+                  "speedup": 0.9885219983283953,
+                  "tail_speedup": 0.9906940619614089
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 1603621030,
+                    "p95_nearest_rank_ns": 1605245226,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 63979,
+                    "p95_nearest_rank_ns": 64005,
+                    "n": 3
+                  },
+                  "speedup": 25064.802982228543,
+                  "tail_speedup": 25079.997281462387
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 26,
+                "body_ns": 5762,
+                "candidates": 26,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 26,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 0,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 85,
+                "positions": 26,
+                "replay_ns": 9878,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 1000000,
+                "body_ns": 231811455,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 1000000,
+                "metadata_ranges": 0,
+                "moves": 0,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 136,
+                "positions": 1000000,
+                "replay_ns": 126104287,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "strict-last-2",
+              "matches": 122906,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 1843997236,
+                    "p95_nearest_rank_ns": 1845976557,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1866964965,
+                    "p95_nearest_rank_ns": 1868340775,
+                    "n": 3
+                  },
+                  "speedup": 0.9876978253847415,
+                  "tail_speedup": 0.9880299042341459
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 1844804825,
+                    "p95_nearest_rank_ns": 1847946255,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 336007,
+                    "p95_nearest_rank_ns": 341696,
+                    "n": 3
+                  },
+                  "speedup": 5490.37616775841,
+                  "tail_speedup": 5408.158875140476
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 1848170332,
+                    "p95_nearest_rank_ns": 1849925030,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1864333029,
+                    "p95_nearest_rank_ns": 1867704192,
+                    "n": 3
+                  },
+                  "speedup": 0.9913305741256596,
+                  "tail_speedup": 0.9904807398965243
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 1834131619,
+                    "p95_nearest_rank_ns": 1836502499,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 409923,
+                    "p95_nearest_rank_ns": 417356,
+                    "n": 3
+                  },
+                  "speedup": 4474.332055044484,
+                  "tail_speedup": 4400.326098103298
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 190,
+                "body_ns": 40768,
+                "candidates": 190,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 190,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 715,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 180,
+                "positions": 905,
+                "replay_ns": 66663,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 1000000,
+                "body_ns": 230599651,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 122906,
+                "metadata_ranges": 0,
+                "moves": 3848635,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 109,
+                "positions": 4848635,
+                "replay_ns": 349127907,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "rare",
+              "matches": 20957,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 365204132,
+                    "p95_nearest_rank_ns": 366465041,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 371462036,
+                    "p95_nearest_rank_ns": 374013251,
+                    "n": 3
+                  },
+                  "speedup": 0.9831533147575813,
+                  "tail_speedup": 0.9798183353669466
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 364966365,
+                    "p95_nearest_rank_ns": 365230782,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 371350,
+                    "p95_nearest_rank_ns": 377634,
+                    "n": 3
+                  },
+                  "speedup": 982.8096539652619,
+                  "tail_speedup": 967.1554521044186
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 363718817,
+                    "p95_nearest_rank_ns": 365380758,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 361968123,
+                    "p95_nearest_rank_ns": 362069628,
+                    "n": 3
+                  },
+                  "speedup": 1.0048365971718454,
+                  "tail_speedup": 1.0091450089815321
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 363875929,
+                    "p95_nearest_rank_ns": 364117065,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 299512,
+                    "p95_nearest_rank_ns": 312472,
+                    "n": 3
+                  },
+                  "speedup": 1214.8959941504847,
+                  "tail_speedup": 1165.2790169999232
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 27,
+                "body_ns": 15902,
+                "candidates": 1215,
+                "direct_ranges": 0,
+                "header_projections": 0,
+                "headers": 27,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 1054,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 144,
+                "positions": 1081,
+                "replay_ns": 78516,
+                "summaries": 1215,
+                "summary_filter_ns": 148549,
+                "summary_get_ns": 64860,
+                "summary_ranges": 1,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 22984,
+                "body_ns": 14152260,
+                "candidates": 1000000,
+                "direct_ranges": 0,
+                "header_projections": 0,
+                "headers": 22984,
+                "matches": 20957,
+                "metadata_ranges": 0,
+                "moves": 942019,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 455,
+                "positions": 965003,
+                "replay_ns": 73895511,
+                "summaries": 1000000,
+                "summary_filter_ns": 128250986,
+                "summary_get_ns": 59243488,
+                "summary_ranges": 1,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "mirror-horizontal",
+              "matches": 35540,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 439723855,
+                    "p95_nearest_rank_ns": 439823687,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 458682569,
+                    "p95_nearest_rank_ns": 459124186,
+                    "n": 3
+                  },
+                  "speedup": 0.9586670275233415,
+                  "tail_speedup": 0.9579623561804692
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 458967331,
+                    "p95_nearest_rank_ns": 461559440,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 242859,
+                    "p95_nearest_rank_ns": 251311,
+                    "n": 3
+                  },
+                  "speedup": 1889.8510287862505,
+                  "tail_speedup": 1836.6065950157374
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 458371010,
+                    "p95_nearest_rank_ns": 466625500,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 449664233,
+                    "p95_nearest_rank_ns": 451012446,
+                    "n": 3
+                  },
+                  "speedup": 1.0193628408955533,
+                  "tail_speedup": 1.0346177896829039
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 457976935,
+                    "p95_nearest_rank_ns": 458505293,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 342638,
+                    "p95_nearest_rank_ns": 344598,
+                    "n": 3
+                  },
+                  "speedup": 1336.6203836118586,
+                  "tail_speedup": 1330.5512307094064
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 28,
+                "body_ns": 16111,
+                "candidates": 467,
+                "direct_ranges": 0,
+                "header_projections": 0,
+                "headers": 28,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 1188,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 473,
+                "positions": 1216,
+                "replay_ns": 106483,
+                "summaries": 467,
+                "summary_filter_ns": 73212,
+                "summary_get_ns": 38328,
+                "summary_ranges": 1,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 39095,
+                "body_ns": 21801771,
+                "candidates": 1000000,
+                "direct_ranges": 0,
+                "header_projections": 0,
+                "headers": 39095,
+                "matches": 35540,
+                "metadata_ranges": 0,
+                "moves": 1639621,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 552,
+                "positions": 1678716,
+                "replay_ns": 125008987,
+                "summaries": 1000000,
+                "summary_filter_ns": 130804683,
+                "summary_get_ns": 62056790,
+                "summary_ranges": 1,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "mirror-both-or-exclude-length",
+              "matches": 2811,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 382525955,
+                    "p95_nearest_rank_ns": 383777528,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 405409889,
+                    "p95_nearest_rank_ns": 408247819,
+                    "n": 3
+                  },
+                  "speedup": 0.9435535870709854,
+                  "tail_speedup": 0.940060203971353
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 387978017,
+                    "p95_nearest_rank_ns": 388561799,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 2910160,
+                    "p95_nearest_rank_ns": 3031044,
+                    "n": 3
+                  },
+                  "speedup": 133.31844881381093,
+                  "tail_speedup": 128.19404766146582
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 388013797,
+                    "p95_nearest_rank_ns": 390733028,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 376483584,
+                    "p95_nearest_rank_ns": 378417531,
+                    "n": 3
+                  },
+                  "speedup": 1.0306260710692767,
+                  "tail_speedup": 1.0325447316551515
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 392742234,
+                    "p95_nearest_rank_ns": 396931875,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 4473621,
+                    "p95_nearest_rank_ns": 4687865,
+                    "n": 3
+                  },
+                  "speedup": 87.79068097185703,
+                  "tail_speedup": 84.6722068574927
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 168,
+                "body_ns": 106075,
+                "candidates": 8295,
+                "direct_ranges": 0,
+                "header_projections": 0,
+                "headers": 168,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 10530,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 826,
+                "positions": 10698,
+                "replay_ns": 921656,
+                "summaries": 8295,
+                "summary_filter_ns": 1047678,
+                "summary_get_ns": 438243,
+                "summary_ranges": 1,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 19130,
+                "body_ns": 12226809,
+                "candidates": 1000000,
+                "direct_ranges": 0,
+                "header_projections": 0,
+                "headers": 19130,
+                "matches": 2811,
+                "metadata_ranges": 0,
+                "moves": 1192274,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 366,
+                "positions": 1211404,
+                "replay_ns": 104664593,
+                "summaries": 1000000,
+                "summary_filter_ns": 133716159,
+                "summary_get_ns": 61098029,
+                "summary_ranges": 1,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "metadata-selective",
+              "matches": 12306,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 57751598,
+                    "p95_nearest_rank_ns": 57781845,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 56702459,
+                    "p95_nearest_rank_ns": 56748149,
+                    "n": 3
+                  },
+                  "speedup": 1.0185025309043476,
+                  "tail_speedup": 1.0182155016192687
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 58518582,
+                    "p95_nearest_rank_ns": 58577363,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 5939412,
+                    "p95_nearest_rank_ns": 6104970,
+                    "n": 3
+                  },
+                  "speedup": 9.852588438047402,
+                  "tail_speedup": 9.59502880440035
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 58187454,
+                    "p95_nearest_rank_ns": 58385320,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 56905145,
+                    "p95_nearest_rank_ns": 56995147,
+                    "n": 3
+                  },
+                  "speedup": 1.0225341487136181,
+                  "tail_speedup": 1.0243910766648254
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 57487816,
+                    "p95_nearest_rank_ns": 57682867,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 5974752,
+                    "p95_nearest_rank_ns": 5991020,
+                    "n": 3
+                  },
+                  "speedup": 9.621791163884291,
+                  "tail_speedup": 9.628221404702371
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 27,
+                "body_ns": 17562,
+                "candidates": 27,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 27,
+                "matches": 26,
+                "metadata_ranges": 1,
+                "moves": 146,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 5710911,
+                "positions": 173,
+                "replay_ns": 14776,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 14330,
+                "body_ns": 8947782,
+                "candidates": 14330,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 14330,
+                "matches": 12306,
+                "metadata_ranges": 1,
+                "moves": 142160,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 5750721,
+                "positions": 156490,
+                "replay_ns": 11154984,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            },
+            {
+              "id": "initial-unrestricted",
+              "matches": 1000000,
+              "operations": {
+                "full_ids": {
+                  "baseline": {
+                    "median_ns": 1875516640,
+                    "p95_nearest_rank_ns": 1888390029,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1641692742,
+                    "p95_nearest_rank_ns": 1646776315,
+                    "n": 3
+                  },
+                  "speedup": 1.142428538555359,
+                  "tail_speedup": 1.1467192063665308
+                },
+                "count_free": {
+                  "baseline": {
+                    "median_ns": 1885589464,
+                    "p95_nearest_rank_ns": 1896472365,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 69724,
+                    "p95_nearest_rank_ns": 74475,
+                    "n": 3
+                  },
+                  "speedup": 27043.62147897424,
+                  "tail_speedup": 25464.550050352467
+                },
+                "counted": {
+                  "baseline": {
+                    "median_ns": 1884494246,
+                    "p95_nearest_rank_ns": 1889176286,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 1650224173,
+                    "p95_nearest_rank_ns": 1653780899,
+                    "n": 3
+                  },
+                  "speedup": 1.1419625750446452,
+                  "tail_speedup": 1.142337710601409
+                },
+                "second": {
+                  "baseline": {
+                    "median_ns": 1870085727,
+                    "p95_nearest_rank_ns": 1870247722,
+                    "n": 3
+                  },
+                  "candidate": {
+                    "median_ns": 72849,
+                    "p95_nearest_rank_ns": 78647,
+                    "n": 3
+                  },
+                  "speedup": 25670.71239138492,
+                  "tail_speedup": 23780.28051928236
+                }
+              },
+              "first_diagnostics": {
+                "bodies": 26,
+                "body_ns": 5094,
+                "candidates": 26,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 26,
+                "matches": 26,
+                "metadata_ranges": 0,
+                "moves": 0,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 143,
+                "positions": 26,
+                "replay_ns": 3543,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              },
+              "counted_diagnostics": {
+                "bodies": 1000000,
+                "body_ns": 231478896,
+                "candidates": 1000000,
+                "direct_ranges": 1,
+                "header_projections": 0,
+                "headers": 1000000,
+                "matches": 1000000,
+                "metadata_ranges": 0,
+                "moves": 0,
+                "planner_possible": 0,
+                "planner_sampled": 0,
+                "planning_ns": 157,
+                "positions": 1000000,
+                "replay_ns": 128873670,
+                "summaries": 0,
+                "summary_filter_ns": 0,
+                "summary_get_ns": 0,
+                "summary_ranges": 0,
+                "terminal_ranges": 0
+              }
+            }
+          ],
+          "patterns": [
+            {
+              "id": "queenless",
+              "matches": 435004,
+              "baseline": {
+                "median_ns": 1779992560,
+                "p95_nearest_rank_ns": 1780177533,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1777665231,
+                "p95_nearest_rank_ns": 1782154833,
+                "n": 3
+              },
+              "speedup": 1.0013092054451056,
+              "tail_speedup": 0.99889050044172
+            },
+            {
+              "id": "eight-white-pawns",
+              "matches": 1000000,
+              "baseline": {
+                "median_ns": 823905414,
+                "p95_nearest_rank_ns": 824334905,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 673965400,
+                "p95_nearest_rank_ns": 678394640,
+                "n": 3
+              },
+              "speedup": 1.2224743495734351,
+              "tail_speedup": 1.2151259110773636
+            },
+            {
+              "id": "e4-pawn-structure",
+              "matches": 565802,
+              "baseline": {
+                "median_ns": 1928831625,
+                "p95_nearest_rank_ns": 1929597548,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1895346015,
+                "p95_nearest_rank_ns": 1905432798,
+                "n": 3
+              },
+              "speedup": 1.0176672806627343,
+              "tail_speedup": 1.0126820268998016
+            }
+          ],
+          "openings": [
+            {
+              "filter": "all",
+              "position": 0,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 1000000,
+              "explain": {
+                "aggregate_strategy": "cached-exact",
+                "cached_aggregate": true,
+                "exact_postings": true,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 3755,
+                "strategy": "exact-postings"
+              },
+              "baseline": {
+                "median_ns": 4634,
+                "p95_nearest_rank_ns": 6122,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 4853,
+                "p95_nearest_rank_ns": 6966,
+                "n": 3
+              },
+              "speedup": 0.9548732742633422,
+              "tail_speedup": 0.878840080390468
+            },
+            {
+              "filter": "all",
+              "position": 1,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 559527,
+              "explain": {
+                "aggregate_strategy": "cached-exact",
+                "cached_aggregate": true,
+                "exact_postings": true,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 1518,
+                "strategy": "exact-postings"
+              },
+              "baseline": {
+                "median_ns": 4946,
+                "p95_nearest_rank_ns": 5511,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 4793,
+                "p95_nearest_rank_ns": 5359,
+                "n": 3
+              },
+              "speedup": 1.031921552263718,
+              "tail_speedup": 1.0283635006531069
+            },
+            {
+              "filter": "all",
+              "position": 2,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 115756,
+              "explain": {
+                "aggregate_strategy": "cached-exact",
+                "cached_aggregate": true,
+                "exact_postings": true,
+                "independent_opening_cache": false,
+                "metadata_candidates": null,
+                "planning_ns": 1252,
+                "strategy": "exact-postings"
+              },
+              "baseline": {
+                "median_ns": 6367,
+                "p95_nearest_rank_ns": 6778,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 6380,
+                "p95_nearest_rank_ns": 6781,
+                "n": 3
+              },
+              "speedup": 0.997962382445141,
+              "tail_speedup": 0.9995575873764931
+            },
+            {
+              "filter": "player",
+              "position": 0,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 264,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": true,
+                "independent_opening_cache": false,
+                "metadata_candidates": 264,
+                "planning_ns": 28589,
+                "strategy": "exact-postings"
+              },
+              "baseline": {
+                "median_ns": 2215263,
+                "p95_nearest_rank_ns": 2259842,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 451178,
+                "p95_nearest_rank_ns": 517217,
+                "n": 3
+              },
+              "speedup": 4.909953499505738,
+              "tail_speedup": 4.369233803219925
+            },
+            {
+              "filter": "player",
+              "position": 1,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 185,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": true,
+                "independent_opening_cache": false,
+                "metadata_candidates": 264,
+                "planning_ns": 29951,
+                "strategy": "exact-postings"
+              },
+              "baseline": {
+                "median_ns": 1362496,
+                "p95_nearest_rank_ns": 1396763,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 817939,
+                "p95_nearest_rank_ns": 819981,
+                "n": 3
+              },
+              "speedup": 1.6657672515921114,
+              "tail_speedup": 1.7034089814276185
+            },
+            {
+              "filter": "player",
+              "position": 2,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 50,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": true,
+                "independent_opening_cache": false,
+                "metadata_candidates": 264,
+                "planning_ns": 30037,
+                "strategy": "exact-postings"
+              },
+              "baseline": {
+                "median_ns": 449649,
+                "p95_nearest_rank_ns": 457318,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 1361902,
+                "p95_nearest_rank_ns": 1377068,
+                "n": 3
+              },
+              "speedup": 0.33016252270721386,
+              "tail_speedup": 0.3320954375528296
+            },
+            {
+              "filter": "opponent-preparation",
+              "position": 0,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 67,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": true,
+                "independent_opening_cache": false,
+                "metadata_candidates": 67,
+                "planning_ns": 60040465,
+                "strategy": "exact-postings"
+              },
+              "baseline": {
+                "median_ns": 62418900,
+                "p95_nearest_rank_ns": 62640947,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 60539064,
+                "p95_nearest_rank_ns": 60980319,
+                "n": 3
+              },
+              "speedup": 1.0310516198268278,
+              "tail_speedup": 1.0272321960139303
+            },
+            {
+              "filter": "opponent-preparation",
+              "position": 1,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 48,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": true,
+                "independent_opening_cache": false,
+                "metadata_candidates": 67,
+                "planning_ns": 59860299,
+                "strategy": "exact-postings"
+              },
+              "baseline": {
+                "median_ns": 62358495,
+                "p95_nearest_rank_ns": 62432752,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 60229030,
+                "p95_nearest_rank_ns": 60278860,
+                "n": 3
+              },
+              "speedup": 1.035356123118702,
+              "tail_speedup": 1.0357321289752328
+            },
+            {
+              "filter": "opponent-preparation",
+              "position": 2,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 22,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": true,
+                "independent_opening_cache": false,
+                "metadata_candidates": 67,
+                "planning_ns": 59571821,
+                "strategy": "exact-postings"
+              },
+              "baseline": {
+                "median_ns": 62409789,
+                "p95_nearest_rank_ns": 62584824,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 60454503,
+                "p95_nearest_rank_ns": 60559637,
+                "n": 3
+              },
+              "speedup": 1.0323430994048532,
+              "tail_speedup": 1.033441201108917
+            },
+            {
+              "filter": "filtered-draw",
+              "position": 0,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 5695,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": true,
+                "independent_opening_cache": false,
+                "metadata_candidates": 5695,
+                "planning_ns": 26383088,
+                "strategy": "exact-postings"
+              },
+              "baseline": {
+                "median_ns": 136600640,
+                "p95_nearest_rank_ns": 136641885,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 42255039,
+                "p95_nearest_rank_ns": 42778311,
+                "n": 3
+              },
+              "speedup": 3.232765682691714,
+              "tail_speedup": 3.1941860677949627
+            },
+            {
+              "filter": "filtered-draw",
+              "position": 1,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 3260,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": true,
+                "independent_opening_cache": false,
+                "metadata_candidates": 5695,
+                "planning_ns": 26602794,
+                "strategy": "exact-postings"
+              },
+              "baseline": {
+                "median_ns": 89185242,
+                "p95_nearest_rank_ns": 89303873,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 61672413,
+                "p95_nearest_rank_ns": 61863161,
+                "n": 3
+              },
+              "speedup": 1.4461124133411158,
+              "tail_speedup": 1.4435711262798228
+            },
+            {
+              "filter": "filtered-draw",
+              "position": 2,
+              "occurrences": "FirstPerGame",
+              "occurrence_total": 663,
+              "explain": {
+                "aggregate_strategy": "borrowed-mainline-aggregate",
+                "cached_aggregate": false,
+                "exact_postings": true,
+                "independent_opening_cache": false,
+                "metadata_candidates": 5695,
+                "planning_ns": 27061208,
+                "strategy": "exact-postings"
+              },
+              "baseline": {
+                "median_ns": 41448173,
+                "p95_nearest_rank_ns": 41511799,
+                "n": 3
+              },
+              "candidate": {
+                "median_ns": 77825306,
+                "p95_nearest_rank_ns": 79696678,
+                "n": 3
+              },
+              "speedup": 0.5325796341873683,
+              "tail_speedup": 0.5208723881816002
+            }
+          ]
+        }
+      }
     }
   ]
 }
