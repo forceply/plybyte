@@ -182,6 +182,23 @@ impl CompiledFragment {
                     && self.query.last <= 5
                     && self.holds(&Board::startpos())))
     }
+    /// A standard start already qualifies; for first-hit mainline queries
+    /// summary decoding usually costs more than the immediate proof.
+    /// This is a cost hint only: custom starts still use exact replay.
+    pub fn prefers_initial_first(&self, occurrences: Occurrences) -> bool {
+        occurrences == Occurrences::FirstPerGame
+            && self.query.scope == Scope::Mainline
+            && self.query.first == 1
+            && self.query.length == 1
+            && self.holds(&Board::startpos())
+    }
+    /// Cost-only hint: bounded mainline first-hit searches can be cheaper
+    /// to replay directly when summaries reject almost nothing.
+    pub fn short_first_window(&self, occurrences: Occurrences) -> bool {
+        occurrences == Occurrences::FirstPerGame
+            && self.query.scope == Scope::Mainline
+            && self.query.last <= 20
+    }
     pub fn is_temporal(&self) -> bool {
         self.query.length > 1
             || self.query.first > 1
