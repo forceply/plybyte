@@ -2,6 +2,7 @@
 """Build verified controls and independent patch arms; retain every outcome."""
 import argparse, hashlib, json, mmap, os, pathlib, platform, shutil, subprocess, tempfile
 from concurrent.futures import ThreadPoolExecutor
+from lifecycle import exercise
 HERE=pathlib.Path(__file__).resolve().parent
 QUAL=HERE.parents[1]/"benchmarks/lmdb-qualification"
 PATCHES=sorted((HERE/"patches").glob("*.patch"))
@@ -55,7 +56,7 @@ def main():
              with tempfile.TemporaryDirectory(dir=root) as case:
                 path=pathlib.Path(case)
                 def record(kind,op,file,rc,stderr,expected,**extra):
-                    passed=(rc==0 if expected=="ok" else rc!=0 and expected in stderr)
+                    passed=(rc==0 if expected=="ok" else rc!=0 and expected.lower() in stderr.lower())
                     rows.append(dict(page=page,count=n,checksum=checksum,producer=producer,consumer=kind,operation=op,file=file.name,rc=rc,stderr=stderr.strip(),expected=expected,passed=passed,**extra))
                     save();return passed
                 def call(kind,op,file,gen=0,extra=(),expected="ok",sum_override=None):
@@ -68,14 +69,14 @@ def main():
                         # OS-specific (e.g. 16 KiB on Apple ARM).
                         if kind!="patched" and checksum and not extra[1] and (2*page)%mmap.ALLOCATIONGRANULARITY and result.returncode:
                             for known in ("Invalid argument","Invalid address","The parameter is incorrect"):
-                                if known in result.stderr:
+                                if known.lower() in result.stderr.lower():
                                     expected=known
                                     details["known_control"]="unaligned remapped copy offset"
                                     break
                         # Controls may fail on direct-I/O filesystems before the marker is read.
                         if kind!="patched" and checksum and extra[1] and n and result.returncode:
                             for known in ("Invalid argument","Invalid address"):
-                                if known in result.stderr:
+                                if known.lower() in result.stderr.lower():
                                     expected=known
                                     details["known_control"]="unaligned direct copy output"
                                     break
@@ -83,7 +84,24 @@ def main():
                 db=path/"source"
                 ok,_=call(producer,"create",db)
                 if not ok: continue
-                for consumer in bins: call(consumer,"verify",db)
+                # 16 database pages form an upstream remap chunk. Windows
+                # cannot map a chunk at a non-granularity-aligned offset.
+                # Preserve an explicit negative probe, not a portability pass.
+                if os.name=="nt" and checksum and n and (16*page)%mmap.ALLOCATIONGRANULARITY:
+                    failures=0
+                    for consumer in bins:
+                        result=run([bins[consumer],"verify",db,page,checksum,n,0])
+                        if result.returncode and ("1132" in result.stderr or "proper alignment" in result.stderr.lower()):
+                            record(consumer,"unsupported-remap-page-size",db,result.returncode,result.stderr,"1132",limitation="upstream remap chunk alignment")
+                            failures+=1
+                        else:
+                            record(consumer,"verify",db,result.returncode,result.stderr,"ok")
+                    if failures:
+                        report.setdefault("unsupported_configs",[]).append(dict(page=page,count=n,checksum=checksum,producer=producer,failed_consumers=failures))
+                        save()
+                        continue
+                else:
+                    for consumer in bins: call(consumer,"verify",db)
                 for copy_mode in (0,1):
                     target=path/("compact" if copy_mode else "ordinary")
                     ok,rc=call(producer,"copy",db,extra=(target,copy_mode))
@@ -132,6 +150,11 @@ def main():
                             record(producer,"old-reader",db,proc.returncode or 1,err,"ok")
                     finally:
                         if proc.poll() is None:proc.kill();proc.wait()
+        def lifecycle_record(producer,consumer,operation,file,rc,stderr,expected,**extra):
+            passed=(rc==0 if expected=="ok" else rc!=0 and expected.lower() in stderr.lower())
+            rows.append(dict(producer=producer,consumer=consumer,operation=operation,file=file.name,rc=rc,stderr=stderr.strip(),expected=expected,passed=passed,**extra))
+            save();return passed
+        exercise(bins,root,lifecycle_record,run)
     failures=[r for r in rows if not r["passed"]]
     report["failed"]=len(failures);report["total"]=len(rows);save()
     print(f"checked {len(rows)} operations, {len(failures)} unexpected outcomes")

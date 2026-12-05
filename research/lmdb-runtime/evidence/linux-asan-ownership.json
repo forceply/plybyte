@@ -1,0 +1,58 @@
+[
+  {
+    "arm": "before-ownership",
+    "op": "create",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "before-ownership",
+    "op": "copy",
+    "rc": 1,
+    "expected_leak": true,
+    "passed": true,
+    "stderr": "\n=================================================================\n==289537==ERROR: LeakSanitizer: detected memory leaks\n\nDirect leak of 1449984 byte(s) in 81 object(s) allocated from:\n    #0 0x7fc302ef4c57 in malloc ../../../../src/libsanitizer/asan/asan_malloc_linux.cpp:69\n    #1 0x420ef1 in mdb_env_cwalk <scratch>/before-ownership/libraries/liblmdb/mdb.c:11437\n    #2 0x421761 in mdb_env_cwalk <scratch>/before-ownership/libraries/liblmdb/mdb.c:11482\n    #3 0x43daa5 in mdb_env_copyfd1 <scratch>/before-ownership/libraries/liblmdb/mdb.c:11638\n    #4 0x43f169 in mdb_env_copyfd2 <scratch>/before-ownership/libraries/liblmdb/mdb.c:11809\n    #5 0x43f95d in mdb_env_copy2 <scratch>/before-ownership/libraries/liblmdb/mdb.c:11843\n    #6 0x4076b0 in main /home/debian/worktrees/plybyte-lmdb-runtime/research/lmdb-runtime/checksum_matrix.c:141\n    #7 0x7fc3034f6ca7  (/lib/x86_64-linux-gnu/libc.so.6+0x29ca7) (BuildId: 5e5b51f4c39af9ac589408c1dc432ba390a273cc)\n\nSUMMARY: AddressSanitizer: 1449984 byte(s) leaked in 81 allocation(s).\n"
+  },
+  {
+    "arm": "before-ownership",
+    "op": "verify",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "op": "create",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "op": "copy",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "op": "verify",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  },
+  {
+    "arm": "patched",
+    "op": "copy-fault",
+    "rc": 0,
+    "expected_leak": false,
+    "passed": true,
+    "stderr": ""
+  }
+]

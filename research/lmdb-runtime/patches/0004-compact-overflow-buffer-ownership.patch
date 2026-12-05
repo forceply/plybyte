@@ -1,0 +1,86 @@
+--- a/libraries/liblmdb/mdb.c
++++ b/libraries/liblmdb/mdb.c
+@@ -11169,6 +11169,7 @@
+ 	pthread_cond_t mc_cond;	/**< Condition variable for #mc_new */
+ 	char *mc_wbuf[2];
+ 	char *mc_over[2];
++	unsigned char mc_over_owned[2]; /* malloc-backed, not borrowed mmap tail */
+ 	size_t mc_wlen[2];
+ 	mdb_size_t mc_olen[2];
+ 	pgno_t mc_next_pgno;
+@@ -11197,7 +11198,6 @@
+ 	mdb_size_t wsize;
+ #if MDB_RPAGE_CACHE
+ 	char *pagebuf = NULL;
+-	char *ovpage = NULL;
+ #endif
+ #ifdef _WIN32
+ 	DWORD len, w2;
+@@ -11223,10 +11223,8 @@
+ #if MDB_RPAGE_CACHE
+ 	if (my->mc_env->me_encfunc) {
+ 		pagebuf = malloc(my->mc_env->me_psize);
+-		if (!pagebuf) {
++		if (!pagebuf)
+ 			my->mc_error = ENOMEM;
+-			goto skip;
+-		}
+ 	}
+ #endif
+ 
+@@ -11239,6 +11237,9 @@
+ 		wsize = my->mc_wlen[toggle];
+ 		ptr = my->mc_wbuf[toggle];
+ #if MDB_RPAGE_CACHE
++		/* Drain handed-off buffers even when an earlier write/allocation failed. */
++		if (my->mc_error)
++			goto skip;
+ 		if (my->mc_env->me_sumfunc || my->mc_env->me_encfunc) {
+ 			char *mptr;
+ 			for (mptr = ptr; mptr < ptr+wsize; mptr += my->mc_env->me_psize) {
+@@ -11255,15 +11256,17 @@
+ 				if (my->mc_env->me_sumfunc)
+ 					mdb_page_set_checksum(my->mc_env, (MDB_page *)my->mc_over[toggle], my->mc_olen[toggle]);
+ 				if (my->mc_env->me_encfunc) {
+-					ovpage = malloc(my->mc_olen[toggle]);
++					char *ovpage = malloc(my->mc_olen[toggle]);
+ 					if (!ovpage) {
+ 						rc = my->mc_error = ENOMEM;
+ 						goto skip;
+ 					}
+ 					mdb_page_encrypt(my->mc_env, (MDB_page *)my->mc_over[toggle], (MDB_page *)ovpage,
+ 						my->mc_olen[toggle]);
+-					free(my->mc_over[toggle]);
++					if (my->mc_over_owned[toggle])
++						free(my->mc_over[toggle]);
+ 					my->mc_over[toggle] = ovpage;
++					my->mc_over_owned[toggle] = 1;
+ 				}
+ 			}
+ 		}
+@@ -11298,11 +11301,12 @@
+ 		}
+ #if MDB_RPAGE_CACHE
+ skip:
+-		if (ovpage) {
+-			free(ovpage);
+-			ovpage = NULL;
+-		}
+-#endif
++#endif
++		if (my->mc_over_owned[toggle])
++			free(my->mc_over[toggle]);
++		my->mc_over[toggle] = NULL;
++		my->mc_over_owned[toggle] = 0;
++		my->mc_olen[toggle] = 0;
+ 		my->mc_wlen[toggle] = 0;
+ 		toggle ^= 1;
+ 		/* Return the empty buffer to provider */
+@@ -11435,6 +11439,7 @@
+ 							mo->mp_pgno = ovp.op_pgno;
+ 							mo->mp_txnid = 1;
+ 							my->mc_over[toggle] = (char *)mo;
++							my->mc_over_owned[toggle] = 1;
+ 							my->mc_olen[toggle] = ovlen;
+ 							MDB_PAGE_UNREF(my->mc_txn, omp);
+ 							rc = mdb_env_cthr_toggle(my, 1);

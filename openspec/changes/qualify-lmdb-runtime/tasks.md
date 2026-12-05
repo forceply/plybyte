@@ -9,9 +9,12 @@
 - [x] Test named databases, duplicates, overflow, empty named tables, 1/4/16 KiB database pages, repeated compact copy, old readers, cross-engine modifications, wrong/missing callback and page corruption on Linux.
 - [x] Recover official release versus dev snapshot Heed/Heed3 lock and packaging evidence.
 - [x] Implement isolated Rust driver and typed/bytes Heed controls; benchmark 25k/100k/1M synthetic records.
-- [ ] Complete six-platform native CI and investigate platform-specific results.
-- [ ] Qualify fully empty databases, interrupted copies, rollback/recovery, map/disk/reader exhaustion, ABI and physical portability with all three patches.
-- [ ] Run sanitizers, fuzzing and independent Rust safety audit; qualify bounded concurrent readers and writable driver semantics.
+- [x] Investigate initial CI: 4/6 native platforms and driver pass; Windows 1 KiB remap is unsupported, ordinary-copy control diagnostics are case-insensitive. Preserve negative probe and do not claim 1 KiB Windows portability.
+- [x] Reproduce compact-copy overflow-buffer leak using ASan/LSan; qualify ownership correction on Linux.
+- [x] Qualify truly empty environments, controlled process kill before/after commit, map resize/recovery, reader exhaustion/recovery, ENOSPC and interrupted-pipe compact-copy failure on Linux.
+- [ ] Complete six-platform native CI with the expanded qualification and explicit platform limitations.
+- [ ] Qualify physical disk exhaustion during transactions (not just injected ENOSPC during copy), crash/power-loss durability of buffered backup, ABI, and physical interchange across all six platforms with all four patches.
+- [ ] Extend sanitizers to the full native matrix, run fuzzing and independent Rust safety audit; qualify bounded concurrent readers and writable driver semantics.
 - [ ] Investigate exact official-source packaging options, optional external linkage, symbol coexistence and upstream updates.
 - [ ] Measure actual PlyByte registered workloads and native C/Rust profile breakdown with identical engine/layout/durability.
 - [ ] Evaluate reserve, append, DUPFIXED/MULTIPLE, batched retrieval, cursor reuse and profitable engine-level optimizations only where profiling supports them.

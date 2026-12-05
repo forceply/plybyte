@@ -75,12 +75,45 @@ lookup improves only 1.25% latency versus byte-oriented Heed; the scan improves
 driver replacement. Do not recommend an engine-level performance fork on
 these results.
 
+## Continuation (2026-12-05)
+
+Previous cross-platform run [47354047487](https://github.com/itshak/plybyte/actions/runs/47354047487):
+Linux x64/ARM64, macOS x64/ARM64 and driver passed. Windows x64/ARM64 failed
+for 1 KiB checksummed page reads: fixed 16-page remap chunks violate the
+64 KiB Windows offset granularity (error 1132). This is an actual upstream
+read-path limitation, not repaired by the copy-specific patches. The
+harness retains a negative probe and explicitly records unsupported
+configurations instead of claiming those cases are portable. 4/16 KiB
+are the relevant supported targets; old Windows ordinary-copy error 487
+was misclassified due to diagnostic capitalization. P0's existing Clippy
+fix (2388b05) is cherry-picked to the isolated branch; no production branch
+edits.
+
+Patch 0004 separately tracks the ownership of allocated compact-copy
+overflow buffers versus borrowed mmap tails, freeing owned buffers when
+the writer returns a buffer even on copy errors. ASan/LSan on the first
+three patches measured 1,449,984 leaked bytes in 81 allocations from
+mdb_env_cwalk. After 0004, 7 focused sanitizer checks pass, including the
+expected control leak, successful copy/reopen and error-output tests.
+Full encryption, memory-allocation fault injection and sanitizer
+qualification remain open. The fourth patch changes internal transient
+copy state only, not persistent file or lock layouts.
+
+Expanded Linux tmpfs lifecycle suite: 837 checks, zero unexpected
+outcomes. Both official/patched directions with checksums on/off:
+reader exhaustion and slot reuse, forced process termination before
+and after a synced commit, map-full rollback followed by map resize,
+true empty database copies, /dev/full output ENOSPC and closed-pipe
+EPIPE. This is not a machine power-loss simulation or a full filesystem
+ENOSPC during a transaction. See evidence/linux-lifecycle-ownership.json
+and evidence/linux-asan-ownership.json. No local system packages installed.
+
 ## Handoff to P0
 
 Continue native developer preview with the existing official 1.0.3
 checksum-free production configuration. Do not adopt the patches or the
 driver yet. If checksummed operation is exposed later, require the explicit
-checksum callback and verified backups. The three experimental reliability fixes merit
+checksum callback and verified backups. The four experimental reliability fixes merit
 separate cross-platform qualification and an internal patch series. No
 permanent fork, publication or upstream communication has been made.
 See the OpenSpec tasks for pending crash/map/disk/reader exhaustion, true empty

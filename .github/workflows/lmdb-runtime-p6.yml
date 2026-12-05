@@ -54,3 +54,17 @@ jobs:
           name: p6-driver-results
           path: p6-driver-results/
           retention-days: 14
+  sanitizer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python research/lmdb-runtime/sanitize.py --output p6-sanitizer.json
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: p6-sanitizer
+          path: p6-sanitizer.json
+          retention-days: 14
