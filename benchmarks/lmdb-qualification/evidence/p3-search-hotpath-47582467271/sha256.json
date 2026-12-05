@@ -18,5 +18,15 @@
   "smoke/results/prior.resources.txt": "7a7f38ae525e2d063befaeddf6db4d47e695d3ee363af35bce873cd9be76befd",
   "smoke/results/production.json": "b159a948eeb867acd090fbae5233a0762538596081ec46e6ad32096865003a84",
   "smoke/results/production.resources.txt": "2884e5d4116a2e0f408f20d63e766b4dfdc136d8f0a8b243c5113b891e36a673",
-  "smoke/results/report.json": "a2d0b24429d31884524d621618935253a64e03eb8ea558c7e83a2515400fa940"
+  "smoke/results/report.json": "a2d0b24429d31884524d621618935253a64e03eb8ea558c7e83a2515400fa940",
+  "standard/environment.txt": "6a19850b605d06d42d91705201679db945e5e9403af4139a8867244e0f66e458",
+  "standard/results/build.json": "9bbc5657fe136cf6ee5ffb0d5ac24fa89aa553608cb262907d26b87ea1027a7c",
+  "standard/results/build.resources.txt": "a609184ee1dd56db1f074eaf9a98a19ebf7f287ed5fdc7d5c6c73c6d26495eac",
+  "standard/results/candidate.json": "5d7b396a488a71fc3affd6ec4a745c3c71cc62ce002c43c0866598f2babf7fbc",
+  "standard/results/candidate.resources.txt": "ba166c15a725e27a2f3bb757f8487f46ae52528dc210f6977adfe38f2edc2659",
+  "standard/results/prior.json": "83f2be48326742518c388d8a4f991581196feb0f585640dc2181b0bca9200376",
+  "standard/results/prior.resources.txt": "8ce3e1bc499b5b3d2560ee5062c70ad03442f8662acc9f4230e4c2961f06ba40",
+  "standard/results/production.json": "d8ec60c9d51969c2e3b97b048eb92b8677674dc3c978611c5d755368b3b5a6a4",
+  "standard/results/production.resources.txt": "4ee86f3b65c4376c3ddba4da78b88805b99280b14265c18cf7958244b345770a",
+  "standard/results/report.json": "82273e20d9cb70ae9cc1d6e090b7e5f0f5fa17b39a88b6702df40badcc549b84"
 }
