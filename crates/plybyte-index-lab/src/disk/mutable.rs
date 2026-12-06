@@ -1036,6 +1036,17 @@ pub fn visit_shared_mainline_first(
     target: &chessdb_core_poc::query::ExactPosition,
     records: u64,
     c: &Cancel,
+    visit: impl FnMut(&Hit) -> Result<()>,
+) -> Result<bool> {
+    visit_shared_mainline_first_allowed(r, source, target, records, c, None, visit)
+}
+pub fn visit_shared_mainline_first_allowed(
+    r: &impl DiskRead,
+    source: &impl Source,
+    target: &chessdb_core_poc::query::ExactPosition,
+    records: u64,
+    c: &Cancel,
+    allowed: Option<&BTreeSet<GameId>>,
     mut visit: impl FnMut(&Hit) -> Result<()>,
 ) -> Result<bool> {
     let k = Key::from_shared_position(target);
@@ -1047,7 +1058,7 @@ pub fn visit_shared_mainline_first(
     if n.saturating_mul(4) > records.saturating_mul(3) {
         return Ok(false);
     }
-    visit_exact(r, &k, DEFAULT_BITS, source, c, None, |hits| {
+    visit_exact(r, &k, DEFAULT_BITS, source, c, allowed, |hits| {
         if let Some(h) = hits
             .iter()
             .filter(|h| h.variation.is_empty())

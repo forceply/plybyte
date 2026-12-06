@@ -1464,6 +1464,24 @@ fn required_annotation_gate(
         _ => false,
     }
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ExplorerExecutionStats {
+    pub candidate_rows: u64,
+    pub candidate_count: Option<u64>,
+    pub examined: u64,
+    pub metadata_matches: u64,
+    pub posting_hits: u64,
+    pub move_records: u64,
+    pub replayed_positions: u64,
+    pub candidate_ns: u64,
+    pub facts_ns: u64,
+    pub header_filter_ns: u64,
+    pub move_read_ns: u64,
+    pub replay_ns: u64,
+    pub rank_ns: u64,
+    pub scan_wall_ns: u64,
+    pub wall_ns: u64,
+}
 /// The annotation source is attached only to complete annotation-query
 /// evaluation. Ordinary metadata and material queries keep their view.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -3337,8 +3355,43 @@ impl Pinned<'_> {
         use_postings: bool,
         output: chessdb_core_poc::query::ExplorerOutput,
     ) -> Result<(chessdb_core_poc::query::ExplorerPage, bool, u64)> {
+        let (result, indexed, examined, _) = self.shared_opening_output_profile(
+            query,
+            target,
+            request,
+            c,
+            use_postings,
+            output,
+            true,
+            false,
+        )?;
+        Ok((result, indexed, examined))
+    }
+    /// Qualification control for exact native rank-only selection.
+    #[allow(clippy::too_many_arguments, clippy::type_complexity)]
+    #[doc(hidden)]
+    pub fn shared_opening_output_profile(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        target: &chessdb_core_poc::query::ExactPosition,
+        request: &chessdb_core_poc::query::PageRequest,
+        c: &Cancel,
+        use_postings: bool,
+        output: chessdb_core_poc::query::ExplorerOutput,
+        use_candidates: bool,
+        profile: bool,
+    ) -> Result<(
+        chessdb_core_poc::query::ExplorerPage,
+        bool,
+        u64,
+        ExplorerExecutionStats,
+    )> {
         use chessdb_core_poc::query as q;
         c.check()?;
+        let wall = profile.then(Instant::now);
+        let mut diag = ExplorerExecutionStats::default();
+        let clock = || profile.then(Instant::now);
+        let elapsed = |t: Option<Instant>| t.map_or(0, |t| t.elapsed().as_nanos() as u64);
         let snapshot = q::Snapshot {
             source: self.sid.source,
             generation: self.sid.generation,
@@ -3367,6 +3420,69 @@ impl Pinned<'_> {
             table: self.tables.index,
             tx: self.tx,
         };
+        // Limit speculative index work and temporary IDs. A bounded
+        // candidate screen can only reject records outside a required
+        // positive numeric conjunct. Broad or unsupported shapes fall back.
+        let candidate_clock = clock();
+        let mut allowed = None;
+        if use_candidates
+            && use_postings
+            && self.coverage.metadata
+            && records >= 4096
+            && output == q::ExplorerOutput::Rows
+            && (query.sort() != q::Sort::Id || request.wants_total())
+        {
+            let hint = if self.coverage.exact_positions {
+                mutable::shared_position_game_count_hint(&index, target)?
+            } else {
+                None
+            };
+            if hint.is_none_or(|n| n >= records / 16) {
+                let budget = (records / 3).min(65536) as usize;
+                use std::ops::Bound;
+                for (lo, hi) in
+                    crate::metadata_index::shared_required_number_ranges(query.expression())
+                        .into_iter()
+                        .take(2)
+                {
+                    let mut ids = std::collections::BTreeSet::new();
+                    let mut exceeded = false;
+                    for row in self
+                        .tables
+                        .secondary
+                        .range(
+                            self.tx,
+                            &(
+                                Bound::Included(lo.as_slice()),
+                                Bound::Excluded(hi.as_slice()),
+                            ),
+                        )
+                        .map_err(io)?
+                    {
+                        c.check()?;
+                        diag.candidate_rows += 1;
+                        if ids.len() >= budget {
+                            exceeded = true;
+                            break;
+                        }
+                        let (k, _) = row.map_err(io)?;
+                        ids.insert(crate::metadata_index::key_id(k).map_err(bad)?);
+                    }
+                    if !exceeded {
+                        if allowed.as_ref().is_none_or(
+                            |old: &std::collections::BTreeSet<GameId>| ids.len() < old.len(),
+                        ) {
+                            allowed = Some(ids);
+                        }
+                        if allowed.as_ref().is_some_and(|ids| ids.len() <= budget / 4) {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        diag.candidate_ns = elapsed(candidate_clock);
+        diag.candidate_count = allowed.as_ref().map(|a| a.len() as u64);
         let mut choose_postings = use_postings
             && self.coverage.exact_positions
             && !(output == q::ExplorerOutput::Rows
@@ -3376,15 +3492,17 @@ impl Pinned<'_> {
         // almost no records pass metadata. Sample only to choose a plan.
         // Errors in sampled noncandidate headers never become query errors;
         // the actual selected execution still validates all needed facts.
-        let sample_wide_postings =
-            if choose_postings && records >= 4096 && !matches!(query.expression(), q::Expr::True) {
-                mutable::shared_position_game_count_hint(&index, target)?.is_some_and(|n| {
-                    n.saturating_mul(4) > records
-                        && n.saturating_mul(4) <= records.saturating_mul(3)
-                })
-            } else {
-                false
-            };
+        let sample_wide_postings = if allowed.is_none()
+            && choose_postings
+            && records >= 4096
+            && !matches!(query.expression(), q::Expr::True)
+        {
+            mutable::shared_position_game_count_hint(&index, target)?.is_some_and(|n| {
+                n.saturating_mul(4) > records && n.saturating_mul(4) <= records.saturating_mul(3)
+            })
+        } else {
+            false
+        };
         if sample_wide_postings {
             let mut sample = 0u64;
             let mut matches = 0u64;
@@ -3422,6 +3540,7 @@ impl Pinned<'_> {
             |id: GameId, bytes: &[u8], posting: Option<(u32, Option<u16>)>| -> Result<bool> {
                 c.check()?;
                 examined += 1;
+                let t = clock();
                 let facts = if reuse_facts {
                     self.tables.facts.get(self.tx, &key(id)).map_err(io)?
                 } else {
@@ -3442,36 +3561,47 @@ impl Pinned<'_> {
                         self.tables.attributes(self.tx, id)
                     }
                 };
+                diag.facts_ns += elapsed(t);
                 if !query.eligibility().accepts(shared_kind(kind)) {
                     return Ok(collector.ordered_id_complete());
                 }
+                let t = clock();
                 let mut view = self.shared_header(id, bytes, numeric, false)?;
                 if needs_attributes {
                     view.set_attrs(load_attrs()?);
                 }
 
-                if !collector
+                let matched = collector
                     .matches_header(&view, &mut scratch)
-                    .map_err(shared_query_error)?
-                {
+                    .map_err(shared_query_error)?;
+                diag.header_filter_ns += elapsed(t);
+                if !matched {
                     return Ok(collector.ordered_id_complete());
                 }
+                diag.metadata_matches += 1;
                 if let Some((ply, next)) = posting {
+                    diag.posting_hits += 1;
+                    let t = clock();
                     if output.aggregates() && !needs_attributes {
                         view.set_attrs(load_attrs()?);
                     }
                     collector
                         .push(chessdb_core_poc::GameId(id.0), ply, next, &view)
                         .map_err(shared_query_error)?;
+                    diag.rank_ns += elapsed(t);
                     return Ok(collector.ordered_id_complete());
                 }
+                let t = clock();
+                diag.move_records += 1;
                 let (start, words) =
                     self.tables
                         .borrowed_moves(self.tx, id, view.id_and_plies().1)?;
+                diag.move_read_ns += elapsed(t);
                 // Standard root has an exact first occurrence at ply zero.
                 // Still validate the complete borrowed move payload length.
                 // Custom/FEN/Board96 starts retain full identity replay.
                 if fast_root && start == Start::Standard {
+                    let t = clock();
                     let next = words.get(..2).map(|b| u16::from_le_bytes([b[0], b[1]]));
                     if output.aggregates() && !needs_attributes {
                         view.set_attrs(load_attrs()?);
@@ -3479,13 +3609,18 @@ impl Pinned<'_> {
                     collector
                         .push(chessdb_core_poc::GameId(id.0), 0, next, &view)
                         .map_err(shared_query_error)?;
+                    diag.rank_ns += elapsed(t);
                     return Ok(collector.ordered_id_complete());
                 }
+                let t = clock();
                 let mut board = start.board()?;
                 let mut found = None;
                 for (ply, b) in words.chunks_exact(2).enumerate() {
                     c.check()?;
                     let word = u16::from_le_bytes([b[0], b[1]]);
+                    if profile {
+                        diag.replayed_positions += 1;
+                    }
                     if target.holds(&board) {
                         found = Some((u32::try_from(ply).map_err(bad)?, Some(word)));
                         break;
@@ -3494,52 +3629,91 @@ impl Pinned<'_> {
                         .play_checkered(gigachess::Move::from_word(word))
                         .map_err(|_| bad("illegal explorer moves2"))?;
                 }
-                if found.is_none() && target.holds(&board) {
-                    found = Some((view.id_and_plies().1, None));
+                if found.is_none() {
+                    if profile {
+                        diag.replayed_positions += 1;
+                    }
+                    if target.holds(&board) {
+                        found = Some((view.id_and_plies().1, None));
+                    }
                 }
+                diag.replay_ns += elapsed(t);
                 if let Some((ply, next)) = found {
+                    let t = clock();
                     if output.aggregates() && !needs_attributes {
                         view.set_attrs(load_attrs()?);
                     }
                     collector
                         .push(chessdb_core_poc::GameId(id.0), ply, next, &view)
                         .map_err(shared_query_error)?;
+                    diag.rank_ns += elapsed(t);
                 }
                 Ok(collector.ordered_id_complete())
             };
+        let scan_clock = clock();
         let indexed = if choose_postings {
-            mutable::visit_shared_mainline_first(&index, self, target, records, c, |hit| {
-                let bytes = self
-                    .tables
-                    .header
-                    .get(self.tx, &key(hit.game))
-                    .map_err(io)?
-                    .ok_or_else(|| bad("posting header missing"))?;
-                consume(hit.game, bytes, Some((hit.ply, hit.next))).map(|_| ())
-            })?
+            mutable::visit_shared_mainline_first_allowed(
+                &index,
+                self,
+                target,
+                records,
+                c,
+                allowed.as_ref(),
+                |hit| {
+                    let bytes = self
+                        .tables
+                        .header
+                        .get(self.tx, &key(hit.game))
+                        .map_err(io)?
+                        .ok_or_else(|| bad("posting header missing"))?;
+                    consume(hit.game, bytes, Some((hit.ply, hit.next))).map(|_| ())
+                },
+            )?
         } else {
             false
         };
         if !indexed {
-            let bounds = (
-                resume.as_ref().map_or(std::ops::Bound::Unbounded, |k| {
-                    std::ops::Bound::Excluded(k.as_slice())
-                }),
-                std::ops::Bound::Unbounded,
-            );
-            for row in self.tables.header.range(self.tx, &bounds).map_err(io)? {
-                let (k, bytes) = row.map_err(io)?;
-                if consume(
-                    GameId(u64::from_be_bytes(k.try_into().map_err(bad)?)),
-                    bytes,
-                    None,
-                )? {
-                    break;
+            if let Some(ids) = &allowed {
+                for &id in ids {
+                    if resume.as_ref().is_some_and(|r| key(id) <= *r) {
+                        continue;
+                    }
+                    c.check()?;
+                    let bytes = self
+                        .tables
+                        .header
+                        .get(self.tx, &key(id))
+                        .map_err(io)?
+                        .ok_or_else(|| bad("secondary header missing"))?;
+                    if consume(id, bytes, None)? {
+                        break;
+                    }
+                }
+            } else {
+                let bounds = (
+                    resume.as_ref().map_or(std::ops::Bound::Unbounded, |k| {
+                        std::ops::Bound::Excluded(k.as_slice())
+                    }),
+                    std::ops::Bound::Unbounded,
+                );
+                for row in self.tables.header.range(self.tx, &bounds).map_err(io)? {
+                    let (k, bytes) = row.map_err(io)?;
+                    if consume(
+                        GameId(u64::from_be_bytes(k.try_into().map_err(bad)?)),
+                        bytes,
+                        None,
+                    )? {
+                        break;
+                    }
                 }
             }
         }
         c.check()?;
-        Ok((collector.finish(), indexed, examined))
+        diag.scan_wall_ns = elapsed(scan_clock);
+        diag.examined = examined;
+        let result = collector.finish();
+        diag.wall_ns = elapsed(wall);
+        Ok((result, indexed, examined, diag))
     }
     /// Diagnostic unoptimized root scan. Measures stage wall time with
     /// per-record clock overhead, preserving the combined result exactly.

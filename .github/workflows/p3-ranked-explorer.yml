@@ -1,0 +1,76 @@
+name: P3 equivalent ranked explorer regression
+on:
+  push:
+    branches: [research/p3-native-annotations]
+    paths: [".github/workflows/p3-ranked-explorer.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { records: 25000, preset: reference }
+          - { records: 100000, preset: reference }
+          - { records: 100000, preset: personal }
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build three exact revisions
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.97.1 --profile minimal
+          mkdir evidence "$RUNNER_TEMP/bins"
+          { git rev-parse HEAD; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          cargo build --locked --release -p plybyte-native --example p3_ranked_explorer
+          cp target/release/examples/p3_ranked_explorer "$RUNNER_TEMP/bins/candidate"
+          cp crates/plybyte-native/examples/p3_ranked_explorer.rs "$RUNNER_TEMP/harness.rs"
+          rm -rf target
+          for ref in df341fb a3cc8ac; do
+            case "$ref" in
+                df341fb) full=df341fb99c7537b55faaea78b4eacb4c12e82e91 ;;
+                a3cc8ac) full=a3cc8acf6d9239f105ec2300eb8a36078bbba0e9 ;;
+            esac
+            git fetch --no-tags --depth=1 origin "$full"
+            git worktree add --detach "$RUNNER_TEMP/$ref" "$full"
+            git -C "$RUNNER_TEMP/$ref" rev-parse HEAD >> evidence/environment.txt
+            python3 - "$ref" "$RUNNER_TEMP/harness.rs" "$RUNNER_TEMP/$ref" <<'PY'
+          import pathlib,sys
+          ref,source,work=sys.argv[1:]
+          s=pathlib.Path(source).read_text()
+          start=s.index("fn call(")
+          end=s.index("// P3_ARM_END",start)
+          if ref=="df341fb":
+              call="s.shared_opening_page_mode(q,t,r,c,true)?"
+          else:
+              call="s.shared_opening_output(q,t,r,c,true,q::ExplorerOutput::Rows)?"
+          s=s[:start]+'''fn call(s:&Pinned<'_>,c:&Cancel,q:&q::Query,t:&q::ExactPosition,r:&q::PageRequest,_mode:&str,_profile:bool)->Result<(q::ExplorerPage,Value)>{
+              let (page,indexed,examined)='''+call+''';
+              Ok((page,json!({"indexed":indexed,"examined":examined})))
+          }
+          '''+s[end:]
+          p=pathlib.Path(work)/"crates/plybyte-native/examples/p3_ranked_explorer.rs"
+          p.parent.mkdir(parents=True,exist_ok=True);p.write_text(s)
+          PY
+            (cd "$RUNNER_TEMP/$ref"; cargo build --locked --release -p plybyte-native --example p3_ranked_explorer)
+            cp "$RUNNER_TEMP/$ref/target/release/examples/p3_ranked_explorer" "$RUNNER_TEMP/bins/$ref"
+            rm -rf "$RUNNER_TEMP/$ref/target"
+          done
+      - name: Same file, rotating arms, exact rows and counts
+        run: |
+          /usr/bin/time -v -o evidence/resources.txt python3 benchmarks/lmdb-qualification/p3_ranked_explorer_pair.py "$RUNNER_TEMP/bins" "$RUNNER_TEMP/fixture.pb" "${{ matrix.records }}" "${{ matrix.preset }}" > evidence/report.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: p3-ranked-${{ matrix.records }}-${{ matrix.preset }}
+          path: evidence/
+          retention-days: 14
