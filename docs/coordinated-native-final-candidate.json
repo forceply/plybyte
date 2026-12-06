@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "status": "qualified_technical_candidate",
+  "status": "qualified_technical_candidate_and_isolated_application_acceptance",
   "pins": {
     "plybyte": "a3cc8acf6d9239f105ec2300eb8a36078bbba0e9",
     "common": "a8226404199d97de4160e0cd15ee8588090c18eb",
@@ -594,5 +594,62 @@
         }
       }
     }
+  },
+  "application_acceptance": {
+    "status": "accepted_isolated_only",
+    "source": "https://github.com/itshak/plybyte/issues/7#issuecomment-7458250651",
+    "branch": "experiment/p7-final-native-acceptance",
+    "implementation": "91e5006f",
+    "receipt": "ea7439be",
+    "fallback": "4902e4cd",
+    "previous_checkpoint": "41d3a749",
+    "application_cbvault": "0.4.0",
+    "owner_binary_sha256": "57ac8425878c574c4d2ed989434e4d2a4ef481ff36f10d6ec0b046c5a287f04b",
+    "tests": {
+      "frontend": 3191,
+      "owner": 304,
+      "differential": 35,
+      "compatibility_profiles": 6,
+      "preceding_same_pin_chessbase_integration": 17
+    },
+    "transport_debug_median_ms": {
+      "metadata_first": [
+        1256.87,
+        51.26
+      ],
+      "metadata_next": [
+        1063.88,
+        50.7
+      ],
+      "root": [
+        4750.24,
+        1454.66
+      ],
+      "e4": [
+        4116.32,
+        439.61
+      ],
+      "e4_either": [
+        2651.86,
+        678.18
+      ]
+    },
+    "peak_owner_rss_kib": [
+      105952,
+      59760
+    ],
+    "remaining": [
+      "seven consolidated application integration conflicts",
+      "physical VoiceOver and JAWS testing of exact packaged app",
+      "consolidated release qualification",
+      "explicit owner approval"
+    ],
+    "limitations": [
+      "preceding same-pin debug performance measurement before final fragment adapter correction",
+      "some either-player ranked-only workloads regress against df341fb",
+      "application CBVault bridge remains 0.4.0; upstream 9a11eed is separately qualified",
+      "newer annotation candidate not authorized"
+    ],
+    "production_adoption_authorized": false
   }
 }

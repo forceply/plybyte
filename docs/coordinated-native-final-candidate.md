@@ -1,8 +1,8 @@
 # Coordinated native dependency qualification
 
-Status: all exact-revision technical gates passed (2026-12-06). This is the
-final experimental dependency candidate for isolated P7 application
-acceptance. It is not publication, production migration, API freeze or
+Status: all exact-revision technical gates passed and P7 isolated
+application acceptance completed (2026-12-06). This remains the exact
+qualified experimental dependency candidate. It is not publication, production migration, API freeze or
 breaking-merge approval.
 
 ## Immutable source identities
@@ -298,9 +298,42 @@ versus count-free ID rows .041 ms; retaining validated statistics avoids
 recomputing them. Non-ID rankings remain potentially full-candidate scans.
 These are public-corpus native medians, not frontend latency promises.
 
-All technical gates passed on the source pins above. P7 must report final
-isolated application acceptance before changing the consolidated
-application's dependency. No publication, package version tag, breaking
+All technical gates and the P7 isolated application acceptance gate passed
+on the source pins above. Consolidated application release acceptance and
+explicit owner approval remain separate requirements. No publication, package version tag, breaking
 merge, production migration or unrelated feature work is authorized.
 Machine-readable gate identities and report digests are in
 coordinated-native-final-candidate.json.
+
+
+## P7 isolated application acceptance — accepted
+
+Source: [P7 final receipt](https://github.com/itshak/plybyte/issues/7#issuecomment-7458250651).
+BlindBase implementation 91e5006f, acceptance ea7439be, branch
+experiment/p7-final-native-acceptance; practical fallback 4902e4cd and
+preceding checkpoint 41d3a749 preserved. The existing application CBVault
+bridge remains 0.4.0; the independently qualified upstream revision
+9a11eed is not an application dependency adoption claim.
+
+Reported checks: 3191/3191 frontend, 304/304 owner, 35/35 independent
+differential, six compatibility profiles, authenticated native/standalone/
+tandem transports, strict Clippy, TypeScript and bundle checks. The preceding
+same-pin checkpoint passed 17/17 ChessBase integrations and equivalent
+100k classic/2CBH readback with unchanged source hashes. General and explorer
+pagination crossed 1000 records. P7 corrected empty optional fragment Or/
+Exclude adaptation and retained native exact counts/statistics/rows.
+
+Paired same-corpus application debug transport medians (practical / shared,
+ms): metadata first 1256.87 / 51.26, next 1063.88 / 50.70, root 4750.24 /
+1454.66, e4 4116.32 / 439.61, filtered e4 2651.86 / 678.18. Owner peak RSS
+105952 / 59760 KiB, including mapped pages. Measurements predate the final
+fragment-only correction; they are not release-build latency predictions.
+Some either-player ranked-only projections regress versus df341fb.
+Investigate with equivalent outputs on the same snapshot; do not conceal
+regressions by substituting incomplete or approximate rankings.
+
+The original isolated adoption gate is closed. Seven integration conflicts,
+physical VoiceOver/JAWS on exact packaged binaries, consolidated application
+release certification and owner approval remain. New annotation, geometry
+and future search development is isolated and not an adoption authorization.
+No production dependency replacement, publication, migration or release tag.
