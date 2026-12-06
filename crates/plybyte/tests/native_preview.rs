@@ -681,3 +681,97 @@ fn native_capabilities_distinguish_mode_and_coverage() {
     assert!(ro.advanced_search);
     db.close();
 }
+
+#[test]
+fn durable_mutation_receipts_recover_original_outcome() {
+    let root = scratch();
+    let path = root.0.join("receipts");
+    let c = Cancel::default();
+    let db = NativeDatabase::create(&path, IndexOptions::PERSONAL, opts()).unwrap();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    let initial = db.snapshot_id().unwrap();
+    let record = db.read(&c, |s| s.record(GameId(1))).unwrap();
+    let key = MutationKey([1; 16]);
+    let other = MutationKey([2; 16]);
+    let batch = vec![
+        Mutation::InsertRecord(record.clone()),
+        Mutation::InsertRecord(record.clone()),
+    ];
+    assert_eq!(db.read(&c, |s| s.mutation_receipt(key)).unwrap(), None);
+
+    // A failure after an insertion must roll back both the record and receipt.
+    assert!(db
+        .commit_idempotent(
+            initial,
+            other,
+            vec![
+                Mutation::InsertRecord(record.clone()),
+                Mutation::Delete(GameId(9999))
+            ],
+            &c
+        )
+        .is_err());
+    assert_eq!(db.snapshot_id().unwrap(), initial);
+    assert_eq!(db.read(&c, |s| s.mutation_receipt(other)).unwrap(), None);
+    let cancelled = Cancel::default();
+    cancelled.cancel();
+    assert_eq!(
+        db.commit_idempotent(initial, other, batch.clone(), &cancelled),
+        Err(Error::Cancelled)
+    );
+    assert_eq!(db.read(&c, |s| s.mutation_receipt(other)).unwrap(), None);
+
+    let receipt = db
+        .commit_idempotent(initial, key, batch.clone(), &c)
+        .unwrap();
+    assert_eq!(receipt.inserted, vec![GameId(3), GameId(4)]);
+    assert_eq!(receipt.snapshot.generation, initial.generation + 1);
+    assert_eq!(
+        db.commit_idempotent(initial, key, batch.clone(), &c)
+            .unwrap(),
+        receipt
+    );
+    assert_eq!(db.snapshot_id().unwrap(), receipt.snapshot);
+    assert_eq!(db.read(&c, |s| s.count()).unwrap(), 4);
+    assert_eq!(
+        db.commit_idempotent(initial, key, vec![Mutation::Delete(GameId(1))], &c),
+        Err(Error::Conflict)
+    );
+    assert_eq!(
+        db.commit_idempotent(receipt.snapshot, key, batch.clone(), &c),
+        Err(Error::Conflict)
+    );
+    assert_eq!(
+        db.commit_idempotent(initial, other, batch.clone(), &c),
+        Err(Error::Conflict)
+    );
+
+    let next = db
+        .commit(receipt.snapshot, vec![Mutation::Delete(GameId(3))], &c)
+        .unwrap()
+        .0;
+    assert_eq!(
+        db.read(&c, |s| s.mutation_receipt(key)).unwrap(),
+        Some(receipt.clone())
+    );
+    db.rebuild_indexes(next, &c).unwrap();
+    let final_snapshot = db.snapshot_id().unwrap();
+    db.close();
+
+    let db = NativeDatabase::open(&path, opts()).unwrap();
+    assert_eq!(
+        db.commit_idempotent(initial, key, batch, &c).unwrap(),
+        receipt
+    );
+    assert_eq!(db.snapshot_id().unwrap(), final_snapshot);
+    let compact = root.0.join("compact-receipts");
+    db.compact_copy(&compact).unwrap();
+    db.close();
+    let ro = NativeDatabase::open_read_only(&compact, opts()).unwrap();
+    assert_eq!(
+        ro.read(&c, |s| s.mutation_receipt(key)).unwrap(),
+        Some(receipt)
+    );
+    assert_eq!(ro.read(&c, |s| s.verify()).unwrap(), 3);
+    ro.close();
+}

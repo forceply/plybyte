@@ -147,4 +147,4 @@ pub mod advanced {
 }
 pub mod database;
 pub use database::*;
-pub use unified_api::{DictionaryMaintenance, IndexOptions, Mutation};
+pub use unified_api::{CommitReceipt, DictionaryMaintenance, IndexOptions, Mutation, MutationKey};

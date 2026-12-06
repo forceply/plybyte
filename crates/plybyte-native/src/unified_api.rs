@@ -33,6 +33,117 @@ mod opening_cache;
 type Table = Kv<Bytes, Bytes>;
 const MAP_BYTES: usize = 64 * 1024 * 1024;
 const MAX_BATCH: usize = 2048;
+const RECEIPT_PREFIX: &[u8] = b"mutation-receipt-v1:";
+
+/// Caller-generated unique request identity, scoped to a database lineage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct MutationKey(pub [u8; 16]);
+
+/// Durable outcome of a successful mutation, including originally allocated IDs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CommitReceipt {
+    pub snapshot: SnapshotId,
+    pub inserted: Vec<GameId>,
+}
+
+fn receipt_key(key: MutationKey) -> Vec<u8> {
+    let mut bytes = RECEIPT_PREFIX.to_vec();
+    bytes.extend(key.0);
+    bytes
+}
+
+fn request_digest(expected: SnapshotId, changes: &[Mutation], cancel: &Cancel) -> Result<[u8; 32]> {
+    // Stream the canonical request into the hash rather than serializing a
+    // whole potentially large batch into a temporary allocation.
+    struct HashWriter(Sha256);
+    impl std::io::Write for HashWriter {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.update(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut writer = HashWriter(Sha256::new());
+    writer.0.update(b"plybyte-mutation-request-v1");
+    writer.0.update(expected.source);
+    writer.0.update(expected.generation.to_le_bytes());
+    writer.0.update((changes.len() as u64).to_le_bytes());
+    for change in changes {
+        cancel.check()?;
+        match change {
+            Mutation::Insert(g) => {
+                writer.0.update([0]);
+                bincode::serialize_into(&mut writer, g).map_err(io)?;
+            }
+            Mutation::Replace(g) => {
+                writer.0.update([1]);
+                bincode::serialize_into(&mut writer, g).map_err(io)?;
+            }
+            Mutation::InsertRecord(r) => {
+                writer.0.update([2]);
+                bincode::serialize_into(&mut writer, r).map_err(io)?;
+            }
+            Mutation::ReplaceRecord(r) => {
+                writer.0.update([3]);
+                bincode::serialize_into(&mut writer, r).map_err(io)?;
+            }
+            Mutation::Delete(id) => {
+                writer.0.update([4]);
+                bincode::serialize_into(&mut writer, id).map_err(io)?;
+            }
+        }
+    }
+    cancel.check()?;
+    Ok(writer.0.finalize().into())
+}
+
+fn receipt_bytes(digest: [u8; 32], snapshot: SnapshotId, inserted: &[GameId]) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(56 + inserted.len() * 8);
+    bytes.extend(digest);
+    bytes.extend(snapshot.source);
+    bytes.extend(snapshot.generation.to_le_bytes());
+    for id in inserted {
+        bytes.extend(id.0.to_le_bytes());
+    }
+    bytes
+}
+
+fn parse_receipt(
+    bytes: &[u8],
+    current: SnapshotId,
+    next: u64,
+) -> Result<([u8; 32], CommitReceipt)> {
+    if bytes.len() < 56 || bytes.len() > 56 + MAX_BATCH * 8 || (bytes.len() - 56) % 8 != 0 {
+        return Err(bad("mutation receipt size"));
+    }
+    let snapshot = SnapshotId {
+        source: bytes[32..48].try_into().unwrap(),
+        generation: u64::from_le_bytes(bytes[48..56].try_into().unwrap()),
+    };
+    if snapshot.source != current.source
+        || snapshot.generation == 0
+        || snapshot.generation > current.generation
+    {
+        return Err(bad("mutation receipt snapshot"));
+    }
+    let inserted: Vec<_> = bytes[56..]
+        .chunks_exact(8)
+        .map(|b| GameId(u64::from_le_bytes(b.try_into().unwrap())))
+        .collect();
+    if inserted.iter().any(|id| id.0 == 0 || id.0 >= next)
+        || inserted
+            .windows(2)
+            .any(|pair| pair[0].0.checked_add(1) != Some(pair[1].0))
+    {
+        return Err(bad("mutation receipt IDs"));
+    }
+    Ok((
+        bytes[..32].try_into().unwrap(),
+        CommitReceipt { snapshot, inserted },
+    ))
+}
 const MAX_PAYLOAD: usize = 16 * 1024 * 1024;
 pub(crate) fn create_native_file(path: &Path, map_bytes: usize) -> Result<()> {
     // The native C page-size API is necessary on hosts with 16 KiB OS
@@ -1739,7 +1850,27 @@ impl Pinned<'_> {
         }
         Ok(out)
     }
+    pub fn mutation_receipt(&self, key: MutationKey) -> Result<Option<CommitReceipt>> {
+        let (_, next, _, _) = self.tables.state(self.tx)?;
+        self.tables
+            .meta
+            .get(self.tx, &receipt_key(key))
+            .map_err(io)?
+            .map(|bytes| parse_receipt(bytes, self.sid, next).map(|(_, receipt)| receipt))
+            .transpose()
+    }
     pub fn verify(&self, c: &Cancel) -> Result<usize> {
+        let (_, next, _, _) = self.tables.state(self.tx)?;
+        for row in self.tables.meta.iter(self.tx).map_err(io)? {
+            c.check()?;
+            let (key, bytes) = row.map_err(io)?;
+            if key.starts_with(RECEIPT_PREFIX) {
+                if key.len() != RECEIPT_PREFIX.len() + 16 {
+                    return Err(bad("mutation receipt key"));
+                }
+                parse_receipt(bytes, self.sid, next)?;
+            }
+        }
         if !self.coverage.exact_positions
             && self.tables.index.stat(self.tx).map_err(io)?.entries != 0
             || !self.coverage.metadata
@@ -2189,6 +2320,25 @@ impl UnifiedLab {
         changes: Vec<Mutation>,
         cancel: &Cancel,
     ) -> Result<(SnapshotId, Vec<GameId>, MutationStats)> {
+        self.apply_inner(expected, changes, None, cancel)
+    }
+    pub fn apply_idempotent(
+        &self,
+        expected: SnapshotId,
+        key: MutationKey,
+        changes: Vec<Mutation>,
+        cancel: &Cancel,
+    ) -> Result<CommitReceipt> {
+        let (snapshot, inserted, _) = self.apply_inner(expected, changes, Some(key), cancel)?;
+        Ok(CommitReceipt { snapshot, inserted })
+    }
+    fn apply_inner(
+        &self,
+        expected: SnapshotId,
+        changes: Vec<Mutation>,
+        request_key: Option<MutationKey>,
+        cancel: &Cancel,
+    ) -> Result<(SnapshotId, Vec<GameId>, MutationStats)> {
         if self.read_only {
             return Err(Error::ReadOnly);
         }
@@ -2196,6 +2346,11 @@ impl UnifiedLab {
         if changes.is_empty() || changes.len() > MAX_BATCH {
             return Err(Error::Invalid("batch size".into()));
         }
+        let request = request_key
+            .map(|key| {
+                request_digest(expected, &changes, cancel).map(|digest| (receipt_key(key), digest))
+            })
+            .transpose()?;
         let ticket = self.gate.enqueue().map_err(admission)?;
         // Admission estimate, not a hard native page bound. LMDB enforces map size.
         // Large imports cannot retain old snapshots through this gate.
@@ -2207,6 +2362,16 @@ impl UnifiedLab {
             .map_err(admission)?;
         let mut t = self.env.write_txn().map_err(io)?;
         let (mut sid, mut next, mut digest, mut index_digest) = self.tables.state(&t)?;
+        if let Some((key, fingerprint)) = &request {
+            if let Some(bytes) = self.tables.meta.get(&t, key).map_err(io)? {
+                let (original, receipt) = parse_receipt(bytes, sid, next)?;
+                if original != *fingerprint {
+                    return Err(Error::Conflict);
+                }
+                cancel.check()?;
+                return Ok((receipt.snapshot, receipt.inserted, MutationStats::default()));
+            }
+        }
         if sid != expected {
             return Err(Error::Conflict);
         }
@@ -2435,6 +2600,12 @@ impl UnifiedLab {
             )
             .map_err(io)?;
         opening_cache::finish(self.tables, &mut t, opening, sid)?;
+        if let Some((key, fingerprint)) = request {
+            self.tables
+                .meta
+                .put(&mut t, &key, &receipt_bytes(fingerprint, sid, &inserted))
+                .map_err(io)?;
+        }
         cancel.check()?;
         t.commit().map_err(io)?;
         drop(ticket);

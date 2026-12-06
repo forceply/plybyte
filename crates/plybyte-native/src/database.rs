@@ -1,5 +1,7 @@
 //! Native application API. No selectable summary codec or engine.
-use crate::unified_api::{DictionaryMaintenance, IndexOptions, Mutation, Pinned, UnifiedLab};
+use crate::unified_api::{
+    CommitReceipt, DictionaryMaintenance, IndexOptions, Mutation, MutationKey, Pinned, UnifiedLab,
+};
 use plybyte_core::{records::PlayableRecord, *};
 use plybyte_index_lab::{
     advanced::{
@@ -175,6 +177,20 @@ impl NativeDatabase {
         c: &Cancel,
     ) -> plybyte_core::Result<(SnapshotId, Vec<GameId>)> {
         self.inner.apply(expected, mutations, c)
+    }
+    /// Commit a mutation and its durable receipt in the same LMDB transaction.
+    /// Retry with the identical key, original expected snapshot and batch to
+    /// obtain the original outcome, even after later commits. Reuse with a
+    /// different request returns Conflict. Query receipts before retrying if
+    /// admission is busy or the handle is read-only.
+    pub fn commit_idempotent(
+        &self,
+        expected: SnapshotId,
+        key: MutationKey,
+        mutations: Vec<Mutation>,
+        c: &Cancel,
+    ) -> plybyte_core::Result<CommitReceipt> {
+        self.inner.apply_idempotent(expected, key, mutations, c)
     }
     pub fn set_indexes(
         &self,
@@ -461,6 +477,15 @@ pub struct ReadSnapshot<'a> {
 impl ReadSnapshot<'_> {
     pub fn id(&self) -> SnapshotId {
         self.inner.id()
+    }
+    /// Recover a receipt visible in this snapshot. Receipts survive subsequent
+    /// edits, deletion of inserted games, reopen and native compact copies.
+    pub fn mutation_receipt(
+        &self,
+        key: MutationKey,
+    ) -> plybyte_core::Result<Option<CommitReceipt>> {
+        self.cancel.check()?;
+        self.inner.mutation_receipt(key)
     }
     pub fn count(&self) -> plybyte_core::Result<u64> {
         self.inner.count()

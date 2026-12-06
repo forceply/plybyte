@@ -40,3 +40,27 @@ and transport capability reporting deliberately differ: the JSON API
 does not expose transaction-bound views or per-batch progress callbacks.
 The installed Python/Node tests compare nested branch paths against
 the complete owned record and verify limits, readonly mode and order.
+
+## Durable mutation receipts (P7 issue #7)
+
+Rust applications may call `commit_idempotent(expected, MutationKey([u8; 16]),
+mutations, cancel)` and recover the result using
+`ReadSnapshot::mutation_receipt(key)`. Generate a unique random key and
+persist it before submission. The receipt and mutation share the native
+transaction. Retrying the identical original snapshot and ordered mutation
+batch with the same key returns the original allocated IDs and snapshot
+without a generation increment; changed payload or expected snapshot
+returns Conflict. The receipt snapshot is historical, not necessarily the
+current database generation. Admission/cancellation can still prevent a
+retry; read-only recovery does not require writer admission.
+
+Receipts are optional versioned records within the existing metadata table,
+not a new named database or a change to chess records. They are retained
+indefinitely in this experimental implementation, including native compact
+copies; logical PGN/JSONL export does not copy them. Application keys are
+scoped to the database lineage, not to separately writable forks. Use the
+same original request representation for retry; serialization/hash stability
+across future experimental versions is not yet guaranteed. No receipt
+pruning or foreign-language transport is claimed. Cross-version and
+process-kill qualification remain outstanding. Do not change P7's accepted
+dependency pin before coordination and qualification.

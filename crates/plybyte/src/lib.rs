@@ -8,8 +8,9 @@ pub mod cbvault_bridge;
 /// Native developer-preview database. Experimental on-disk format.
 #[cfg(feature = "native")]
 pub use plybyte_native::{
-    advanced, DictionaryMaintenance, ImportFailure, ImportReport, IndexOptions, MainlineView,
-    Mutation, NativeCapabilities, NativeDatabase, NativeOptions, ReadSnapshot, VariationView,
+    advanced, CommitReceipt, DictionaryMaintenance, ImportFailure, ImportReport, IndexOptions,
+    MainlineView, Mutation, MutationKey, NativeCapabilities, NativeDatabase, NativeOptions,
+    ReadSnapshot, VariationView,
 };
 #[cfg(all(feature = "native", feature = "cbvault"))]
 pub mod native_import;

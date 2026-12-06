@@ -9,3 +9,5 @@
 - [ ] Coordinate broader opening cache and bounded lifecycle with P3; measure secondary-index footprint and semantics.
 - [ ] Continue experimental shared native convergence; keep breaking changes unmerged.
 - [ ] Complete 0.2.x acceptance on six platforms; no publication without owner approval.
+
+- [ ] Qualify durable idempotent mutation receipts (P7 issue #7): atomic failure, retry, reopen, native compact copy, independent process recovery and compatibility.
