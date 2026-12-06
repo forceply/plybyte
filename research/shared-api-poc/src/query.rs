@@ -528,11 +528,12 @@ enum BoardOp {
     RoleCount(Color, Role, u8, u8),
     PawnMask(Color, u64),
 }
-pub struct CompiledBoard(Expr<BoardOp>, bool);
+pub struct CompiledBoard(Expr<BoardOp>, bool, bool);
 impl CompiledBoard {
     pub fn new(expr: &Expr<BoardAtom>) -> Result<Self> {
         expr.validate(BoardAtom::validate)?;
         let mut checkers = false;
+        let mut material_bounds = false;
         let compiled = expr.compile(&mut |a| {
             Ok(match a {
                 BoardAtom::Exact(p) => {
@@ -541,6 +542,7 @@ impl CompiledBoard {
                 }
                 BoardAtom::Fragment(f) => BoardOp::Fragment(matcher::Pattern::new(&f.legacy())),
                 BoardAtom::Material(m) => {
+                    material_bounds = true;
                     BoardOp::Material(Box::new(crate::material::Material::new(m)?))
                 }
                 BoardAtom::RoleCount {
@@ -552,10 +554,29 @@ impl CompiledBoard {
                 BoardAtom::PawnMask { color, mask } => BoardOp::PawnMask(*color, *mask),
             })
         })?;
-        Ok(Self(compiled, checkers))
+        Ok(Self(compiled, checkers, material_bounds))
     }
     pub fn needs_checkers(&self) -> bool {
         self.1
+    }
+    /// Sufficient, never necessary, proof that this board and every
+    /// forward continuation cannot satisfy the expression. Negation never
+    /// inherits a positive impossibility proof. The bound is valid only
+    /// within the current line/subtree, not an unvisited sibling.
+    pub fn future_impossible(&self, board: &Board) -> bool {
+        if !self.2 {
+            return false;
+        }
+        fn prove(expr: &Expr<BoardOp>, board: &Board) -> bool {
+            match expr {
+                Expr::False => true,
+                Expr::Atom(BoardOp::Material(m)) => m.hopeless(board),
+                Expr::All(v) => v.iter().any(|x| prove(x, board)),
+                Expr::Any(v) => v.iter().all(|x| prove(x, board)),
+                _ => false,
+            }
+        }
+        prove(&self.0, board)
     }
     pub fn holds(&self, board: &Board) -> bool {
         self.0
@@ -1072,6 +1093,8 @@ impl ReplayPlan {
         ReplayState {
             plan: self,
             found: vec![false; self.clauses.len()],
+            impossible: vec![false; self.clauses.len()],
+            variations: self.needs_variations(),
             runs: vec![Persistence::default(); self.clauses.len()],
             witnesses: Vec::new(),
             witness_bytes: 0,
@@ -1110,6 +1133,8 @@ impl Witness {
 pub struct ReplayState<'a> {
     plan: &'a ReplayPlan,
     found: Vec<bool>,
+    impossible: Vec<bool>,
+    variations: bool,
     runs: Vec<Persistence>,
     witnesses: Vec<Witness>,
     witness_bytes: usize,
@@ -1118,6 +1143,7 @@ pub struct ReplayState<'a> {
 impl ReplayState<'_> {
     pub fn reset(&mut self) {
         self.found.fill(false);
+        self.impossible.fill(false);
         self.runs.fill(Persistence::default());
         self.witnesses.clear();
         self.witness_bytes = 0;
@@ -1126,7 +1152,7 @@ impl ReplayState<'_> {
     /// True when no additional board can change any existential truth
     /// or requested evidence. Use only on a validated native stream.
     pub fn needs_variations(&self) -> bool {
-        self.plan.needs_variations()
+        self.variations
     }
     pub fn needs_checkers(&self) -> bool {
         self.plan.needs_checkers()
@@ -1147,7 +1173,7 @@ impl ReplayState<'_> {
                 .found
                 .iter()
                 .enumerate()
-                .all(|(i, v)| *v && !self.needs_more_witnesses(i))
+                .all(|(i, v)| self.impossible[i] || (*v && !self.needs_more_witnesses(i)))
     }
     /// No later endpoint on this line or a descendant anchored here can
     /// supply new requested evidence. A native backend may skip the suffix
@@ -1158,6 +1184,7 @@ impl ReplayState<'_> {
         }
         self.plan.clauses.iter().enumerate().all(|(i, c)| {
             (variation && c.window.scope == VariationScope::Mainline)
+                || self.impossible[i]
                 || (self.found[i] && !self.needs_more_witnesses(i))
                 || labels.at(ply, c.window.numbering) > u32::from(c.window.last)
         })
@@ -1197,13 +1224,19 @@ impl ReplayState<'_> {
             if !endpoint.variation.is_empty() && clause.window.scope == VariationScope::Mainline {
                 continue;
             }
-            if self.found[i] && !self.needs_more_witnesses(i) {
+            if self.impossible[i] || (self.found[i] && !self.needs_more_witnesses(i)) {
                 continue;
             }
             let label = labels.at(endpoint.ply, clause.window.numbering);
             let matched = label >= u32::from(clause.window.first)
                 && label <= u32::from(clause.window.last)
                 && clause.board.holds(board);
+            // Initial qualification deliberately enables persistent bounds
+            // only for mainline-only plans. No branch checkpoint can carry
+            // impossibility across a sibling or an earlier anchor.
+            if !matched && !self.variations && clause.board.future_impossible(board) {
+                self.impossible[i] = true;
+            }
             if let Some(start) = self.runs[i].observe(clause.window, endpoint.ply, label, matched) {
                 self.hit(i, endpoint, start)?;
             }
@@ -1639,6 +1672,95 @@ mod tests {
     fn missing(f: Field) -> Expr<RecordAtom> {
         Expr::atom(RecordAtom::Metadata(MetadataAtom::Missing(f)))
     }
+    #[test]
+    fn material_pruning_is_conservative_under_boolean_and_promotion() {
+        let b = gigachess::fen::parse_fen("4k3/P7/8/8/8/8/8/4K3 w - - 0 1").unwrap();
+        let m = |n| {
+            Expr::atom(BoardAtom::Material(MaterialCondition {
+                white: SideMaterial {
+                    queens: Some(Count::exactly(n)),
+                    ..Default::default()
+                },
+                ..Default::default()
+            }))
+        };
+        assert!(!CompiledBoard::new(&m(1)).unwrap().future_impossible(&b));
+        assert!(CompiledBoard::new(&m(2)).unwrap().future_impossible(&b));
+        assert!(
+            !CompiledBoard::new(&m(2).negate())
+                .unwrap()
+                .future_impossible(&b)
+        );
+        assert!(
+            !CompiledBoard::new(&m(2).or(m(1)))
+                .unwrap()
+                .future_impossible(&b)
+        );
+        assert!(
+            CompiledBoard::new(&m(2).and(m(1)))
+                .unwrap()
+                .future_impossible(&b)
+        );
+        let w = Window::new(1, 40, 1, MoveNumbering::Relative, VariationScope::Mainline).unwrap();
+        let exists = Expr::atom(RecordAtom::Exists(PositionSearch::new(m(2), w).unwrap()));
+        let query = Query::new(exists.negate());
+        let plan = ReplayPlan::new(&query, &Caps, true).unwrap();
+        let mut state = plan.state();
+        state
+            .observe(
+                &b,
+                MoveLabels::new(&b),
+                OccurrenceRef {
+                    game: GameId(1),
+                    variation: &[],
+                    ply: 0,
+                    next: Some(1),
+                },
+            )
+            .unwrap();
+        assert!(state.decided());
+        let view = View {
+            event: Fact::Missing,
+            site: Fact::Missing,
+            year: Fact::Missing,
+        };
+        assert_eq!(
+            state.finish(&view, &mut String::new()).unwrap().0,
+            Truth::Yes
+        );
+        state.reset();
+        assert!(!state.decided());
+        let w = Window::new(
+            1,
+            40,
+            1,
+            MoveNumbering::Relative,
+            VariationScope::AllVariations,
+        )
+        .unwrap();
+        let query = Query::new(Expr::atom(RecordAtom::Exists(
+            PositionSearch::new(m(2), w).unwrap(),
+        )));
+        let plan = ReplayPlan::new(&query, &Caps, true).unwrap();
+        let mut state = plan.state();
+        state
+            .observe(
+                &b,
+                MoveLabels::new(&b),
+                OccurrenceRef {
+                    game: GameId(1),
+                    variation: &[],
+                    ply: 0,
+                    next: Some(1),
+                },
+            )
+            .unwrap();
+        assert!(
+            !state.decided(),
+            "a shared variation scan must not suppress sibling evidence"
+        );
+    }
+
     #[test]
     fn exact_explorer_projection_and_cursor_binding() {
         struct Facts(Option<Score>, Option<u32>, Option<u32>);
