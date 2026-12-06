@@ -54,3 +54,46 @@ checkpoints; backend capability preflight until supported. Exact
 position identity, full metadata field coverage, terminal conditions,
 cross-backend borrowed variations and native planned performance
 qualification remain incomplete. P7 dependency unchanged.
+
+## Consolidated continuation checkpoint
+
+The shared replay plan and state evaluate typed record predicates and
+independent/simultaneous temporal clauses during one native traversal.
+Both backends preserve branch-local persistence checkpoints, canonical
+clause-attributed witnesses and terminal classification on the mainline.
+Exact-position identity includes pieces, side, legal en passant, active
+castling rook identities and Chess960 mode, without counters or hash-only
+comparison. Borrowed alternative lines use the same nominal VariationLine
+interface; CBVault supplies a transient decoded line, PlyByte mapped words.
+ID-sorted count-free pages resume directly from a validated exclusive ID
+anchor; exact totals and other sorts still evaluate the full eligible set.
+Measured pages report actual header acceptance/rejection and replay counts.
+
+Paired run 47609095078 (source 90a0c5d) passed smoke 25k and rich 100k:
+42 query workloads, complete ordered membership and exact totals, full
+canonical occurrence comparison, and 1,428,557 borrowed alternative lines.
+Rich independent variation: 27,996 records / 599,940 witnesses; rich
+variation persistence: 68,970 records / 828,746 witnesses. The definitive
+header rejection test rejected 100,000/100,000 without replay. Earlier
+runs 47608416754 and 47608676330 failed an overstrict harness assertion
+for missing metadata, not an engine disagreement: 66 missing values were
+conservatively replayed by both backends. The corrected gate explicitly
+tests both Present+comparison and ordinary missing-value comparison;
+the latter returns zero matches and observes the same 66 replays.
+
+Shared 509d4a0 adds date ranges (real calendar uncertainty intervals),
+normalized scores, annotator/source and tournament time-control predicates
+with explicit missing/present and capability checks. Pure contract CI
+47609349582 passed Linux/macOS/Windows. Native adapters are CBVault
+a44068e and PlyByte 4d6534a, using header/entity tables and selectively
+loading attributes only for referenced fields. Classic CBVault time-control
+capability remains unsupported. This is a new provisional typed contract;
+legacy date predicates are unchanged. Native 25k/100k paired gate
+47609544000, CBVault CI 47609479831, PlyByte CI 47609543971 and selected
+million-game gate 47609543909 are separate qualification receipts.
+
+These changes do not extract PR16 material predicates. Reviewer handoff
+0bb4d0e exists; independent licensed final acceptance remains required.
+P3 should build pruning and acceleration against the same compiled
+plan/state, not duplicate semantics. Existing practical preview a289b03
+and P7 dependency remain unchanged. No production merge or publication.
