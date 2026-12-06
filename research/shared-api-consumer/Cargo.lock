@@ -881,6 +881,7 @@ dependencies = [
  "cbvault 0.4.0",
  "cbvault 0.5.0",
  "cbvault-fixtures",
+ "chessdb",
  "gigachess 0.4.0",
  "plybyte",
  "plybyte-conformance",

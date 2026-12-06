@@ -1,3 +1,33 @@
+# Coordinated release train — published common dependency
+
+GigaChess 0.4.0 and ChessDB 0.1.0 are now published. The new exact
+candidate pins and eleven unpublished archive order are in
+coordinated-0.3.0-plan.json. Earlier thirteen-package rehearsal evidence
+below is historical; do not publish either dependency again.
+
+CBVault 0.5.0 candidate d7b132f uses registry ChessDB/GigaChess.
+PlyByte 0.3.0 candidate 07f495c uses the same registry identities and an
+interim CBVault Git pin, pending authorized CBVault registry release.
+The eleven-package stage now uses registry ChessDB and GigaChess,
+and the normalized manifests and local archive/license audits passed.
+Six-platform archive/language requalification is required for these pins.
+
+Before the final PlyByte publication rehearsal, replace both runtime
+CBVault Git pins with =0.5.0 and regenerate all affected locks. A final
+seven-crate PlyByte stage must resolve CBVault, ChessDB and GigaChess
+from crates.io, not from local patches. Verify the fresh package consumer,
+all six CLI bundles, wheels and npm installs on that final identity.
+The existing guarded publication workflow requires a matching tag,
+successful manual release-prepare run, explicit confirmation and
+PLYBYTE_PUBLICATION_ENABLED. Keep it disabled until the final verified
+seven-crate bundle and explicit owner authorization.
+
+API policy: docs/public-api-evolution.md. Existing query types stay
+compatible; future typed capabilities are additive and qualified, not
+claimed implemented. No need to wait for unfinished contributor pages.
+
+--- Historical rehearsal notes (pre-publication common crate) ---
+
 # Coordinated first public PlyByte preview and native library release train
 
 **No publication authorization.** The package versions below are proposed

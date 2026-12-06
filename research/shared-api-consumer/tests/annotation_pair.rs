@@ -174,3 +174,14 @@ fn coordinated_plain_annotations_and_explicit_inventory() {
     .unwrap();
     db.close();
 }
+
+// This is the actual published API, not a Git-path substitute. Keep the
+// existing public re-exports nominally interchangeable across releases.
+#[test]
+fn published_query_identity_and_backward_compatible_construction() {
+    let query = chessdb::query::Query::new(chessdb::query::Expr::True);
+    let _: &cbvault::query::native_expression::contracts::Query = &query;
+    let _: &plybyte::native_query::Query = &query;
+    let board = gigachess::Board::startpos();
+    let _ = chessdb::query::ExactPosition::from_board(&board);
+}
