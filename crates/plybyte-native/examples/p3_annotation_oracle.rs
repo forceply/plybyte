@@ -50,6 +50,7 @@ fn witnesses(
     let mut b = g.start.board()?;
     let black = u32::from(b.turn() == Color::Black);
     let mut out = Vec::new();
+    let mut run_start = None;
     for i in 0..=g.line.moves.len() {
         let ply = i as u32;
         let label = if ply == 0 {
@@ -73,8 +74,10 @@ fn witnesses(
                 variation: vec![],
                 ply,
                 next,
-                start_ply: ply,
+                start_ply: *run_start.get_or_insert(ply),
             });
+        } else {
+            run_start = None;
         }
         if let Some(w) = next {
             b.play_checkered(Move::from_word(w))

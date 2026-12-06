@@ -4,6 +4,7 @@ on:
     branches: [research/p3-native-annotations]
     paths:
       - ".github/workflows/p3-native-annotation.yml"
+      - "crates/plybyte-native/examples/p3_annotation_oracle.rs"
   workflow_dispatch:
 permissions:
   contents: read
