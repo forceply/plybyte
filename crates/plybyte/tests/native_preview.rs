@@ -2058,3 +2058,99 @@ fn shared_measured_resume_and_header_decision() {
     .unwrap();
     db.close();
 }
+
+#[test]
+fn reference_id_pages_match_unindexed_rows_and_preserve_old_offset_cursors() {
+    use sha2::{Digest, Sha256};
+    let root = scratch();
+    let c = Cancel::default();
+    let db =
+        NativeDatabase::create(&root.0.join("page.db"), IndexOptions::COMPACT, opts()).unwrap();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    let metadata = Query {
+        filter: Filter::All,
+        position: None,
+        sort: Sort::Id,
+    };
+    let partial = Query {
+        position: Some(PositionQuery {
+            position: Position::Partial {
+                masks: vec![],
+                turn: Some(1),
+            },
+            scope: Scope::Mainline,
+            occurrences: Occurrences::FirstPerGame,
+        }),
+        ..metadata.clone()
+    };
+    let filtered = Query {
+        filter: Filter::Text {
+            field: Field::EitherPlayer,
+            mode: TextMatch::Contains,
+            value: "Beta".into(),
+        },
+        ..metadata.clone()
+    };
+    let queries = [metadata, partial, filtered];
+    let before = db
+        .read(&c, |s| {
+            queries
+                .iter()
+                .map(|q| {
+                    s.page(
+                        q,
+                        &PageRequest {
+                            limit: 1,
+                            after: None,
+                            exact_total: false,
+                        },
+                    )
+                })
+                .collect::<Result<Vec<_>>>()
+        })
+        .unwrap();
+    db.set_indexes(db.snapshot_id().unwrap(), IndexOptions::REFERENCE, &c)
+        .unwrap();
+    db.read(&c, |s| {
+        for (q, expected) in queries.iter().zip(before) {
+            let p = PageRequest {
+                limit: 1,
+                after: None,
+                exact_total: false,
+            };
+            assert_eq!(s.explain(q)?["page_strategy"], "ordered-scan-page");
+            let first = s.page(q, &p)?;
+            assert_eq!(first.rows, expected.rows);
+            assert_eq!(first.exact_total, None);
+            // Previous Reference fallback used offset=1, same query hash.
+            let mut opaque = b"MUTPAGE1".to_vec();
+            opaque.extend(Sha256::digest(serde_json::to_vec(q).unwrap()));
+            opaque.extend(1u64.to_le_bytes());
+            let old = Cursor {
+                snapshot: s.id(),
+                opaque,
+            };
+            assert_eq!(first.next, Some(old.clone()));
+            let second = s.page(
+                q,
+                &PageRequest {
+                    after: Some(old),
+                    exact_total: true,
+                    ..p
+                },
+            )?;
+            assert_eq!(second.rows[0].header.id, GameId(2));
+            assert_eq!(second.next, None);
+            assert_eq!(second.exact_total, Some(2));
+        }
+        assert_eq!(s.explain(&query())?["page_strategy"], "exact-posting-page");
+        let sorted = Query {
+            position: None,
+            sort: Sort::YearDescending,
+            ..query()
+        };
+        assert_eq!(s.explain(&sorted)?["page_strategy"], "full-sorted-result");
+        Ok(())
+    })
+    .unwrap();
+}

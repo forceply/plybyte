@@ -244,7 +244,9 @@ mod tests {
             (8, 256, false),
             (48, 1024, false),
             (64, 1, false),
+            #[cfg(feature = "persistent")]
             (128, 64, false),
+            #[cfg(feature = "persistent")]
             (128, 1, true),
             (0, 1, true),
             (48, 1, true),
