@@ -2,6 +2,8 @@
 mod codec_guard;
 mod metadata_index;
 pub mod runtime_guard;
+#[doc(hidden)]
+pub mod search_extensions;
 pub mod unified_api;
 use bincode::Options;
 use plybyte_core::{Annotation, Game, GameId, Header, Line, Node, Start};

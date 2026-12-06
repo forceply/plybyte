@@ -1459,6 +1459,219 @@ impl Pinned<'_> {
         }
         Ok(view)
     }
+    /// Qualification-only ordered live-record enumeration. Reuse the
+    /// existing record scope contract; avoid materializing a list of IDs.
+    #[doc(hidden)]
+    pub fn visit_eligible_ids_experimental(
+        &self,
+        scope: RecordScope,
+        c: &Cancel,
+        mut visit: impl FnMut(GameId) -> Result<()>,
+    ) -> Result<()> {
+        if scope == RecordScope::GuidingTexts {
+            return Err(Error::Unsupported("guiding text enumeration"));
+        }
+        for row in self.tables.header.iter(self.tx).map_err(io)? {
+            c.check()?;
+            let (k, h) = row.map_err(io)?;
+            let (id, _) = compact_record::header_identity(h)?;
+            if k != key(id) {
+                return Err(bad("header ID"));
+            }
+            if scope.accepts(self.tables.record_kind(self.tx, id)?) {
+                visit(id)?;
+            }
+        }
+        c.check()
+    }
+    /// Mainline-only repertoire prototype. Explicitly refuse branch
+    /// inclusion until the shared temporal visitor contract is coordinated.
+    #[doc(hidden)]
+    pub fn build_repertoire_experimental(
+        &self,
+        policy: crate::search_extensions::RepertoirePolicy,
+        node_limit: usize,
+        c: &Cancel,
+    ) -> Result<crate::search_extensions::Repertoire> {
+        use chessdb_core_poc::query::{ExactPosition, Snapshot};
+        if policy.include_variations {
+            return Err(Error::Unsupported("experimental repertoire branches"));
+        }
+        let source = Snapshot {
+            source: self.sid.source,
+            generation: self.sid.generation,
+        };
+        let mut r = crate::search_extensions::Repertoire::new(source, policy, node_limit)?;
+        self.visit_eligible_ids_experimental(policy.scope, c, |id| {
+            let (start, words) = self.borrowed_mainline(id)?;
+            let mut b = start.board()?;
+            for (i, w) in words
+                .chunks_exact(2)
+                .take(policy.max_ply as usize)
+                .enumerate()
+            {
+                c.check()?;
+                b.play_checkered(gigachess::Move::from_word(u16::from_le_bytes([w[0], w[1]])))
+                    .map_err(|_| bad("repertoire moves2"))?;
+                let ply = i as u32 + 1;
+                if ply >= policy.min_ply {
+                    r.insert(source, ply, &ExactPosition::from_board(&b))?;
+                }
+            }
+            Ok(())
+        })?;
+        Ok(r)
+    }
+    /// Selected target record, explicit source identity and independent
+    /// target window. No start-position hit and no aggregate statistics.
+    #[doc(hidden)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn repertoire_hits_experimental(
+        &self,
+        id: GameId,
+        source: chessdb_core_poc::query::Snapshot,
+        repertoire: &crate::search_extensions::Repertoire,
+        target_scope: RecordScope,
+        min_ply: u32,
+        max_ply: u32,
+        c: &Cancel,
+        mut visit: impl FnMut(Hit) -> Result<()>,
+    ) -> Result<()> {
+        use chessdb_core_poc::query::ExactPosition;
+        if repertoire.snapshot() != source {
+            return Err(Error::StaleCursor);
+        }
+        if min_ply == 0 || min_ply > max_ply {
+            return Err(Error::Invalid("target repertoire window".into()));
+        }
+        if target_scope == RecordScope::GuidingTexts {
+            return Err(Error::Unsupported("repertoire guiding text"));
+        }
+        c.check()?;
+        // Missing IDs remain NotFound, not a fabricated eligible record.
+        let (start, words) = self.borrowed_mainline(id)?;
+        if !target_scope.accepts(self.tables.record_kind(self.tx, id)?) {
+            return Ok(());
+        }
+        let mut b = start.board()?;
+        for (i, w) in words.chunks_exact(2).take(max_ply as usize).enumerate() {
+            c.check()?;
+            b.play_checkered(gigachess::Move::from_word(u16::from_le_bytes([w[0], w[1]])))
+                .map_err(|_| bad("repertoire target moves2"))?;
+            let ply = i as u32 + 1;
+            if ply >= min_ply && repertoire.contains(source, ply, &ExactPosition::from_board(&b))? {
+                let next = words
+                    .get(2 * (i + 1)..2 * (i + 2))
+                    .map(|w| u16::from_le_bytes([w[0], w[1]]));
+                visit(Hit {
+                    game: id,
+                    variation: vec![],
+                    ply,
+                    next,
+                })?;
+            }
+        }
+        c.check()
+    }
+    /// Conservative row-presence screen; no payload decoding. A present
+    /// annotation row is only a candidate for either text or symbol. An
+    /// absent row proves no stored text/symbol, not source completeness.
+    #[doc(hidden)]
+    pub fn annotation_columns_experimental(&self, id: GameId, c: &Cancel) -> Result<(bool, bool)> {
+        c.check()?;
+        if self
+            .tables
+            .header
+            .get(self.tx, &key(id))
+            .map_err(io)?
+            .is_none()
+        {
+            return Err(Error::NotFound);
+        }
+        Ok((
+            self.tables
+                .ann
+                .get(self.tx, &key(id))
+                .map_err(io)?
+                .is_some(),
+            self.tables
+                .variations
+                .get(self.tx, &key(id))
+                .map_err(io)?
+                .is_some(),
+        ))
+    }
+    /// Experimental selected-record stored annotation projection.
+    /// Absence is exact for the stored column only; source completeness
+    /// and logical medal mapping are not inferred.
+    #[doc(hidden)]
+    pub fn visit_stored_annotations(
+        &self,
+        id: GameId,
+        c: &Cancel,
+        visit: impl FnMut(
+            &[u32],
+            Option<u32>,
+            crate::search_extensions::AnnotationItem<'_>,
+        ) -> Result<()>,
+    ) -> Result<crate::search_extensions::AnnotationFacts> {
+        use crate::search_extensions::{AnnotationFacts, AnnotationPresence};
+        use chessdb_core_poc::query::Fact;
+        c.check()?;
+        let h = self
+            .tables
+            .header
+            .get(self.tx, &key(id))
+            .map_err(io)?
+            .ok_or(Error::NotFound)?;
+        let (actual, plies) = compact_record::header_identity(h)?;
+        if actual != id {
+            return Err(bad("header ID"));
+        }
+        let ann = self.tables.ann.get(self.tx, &key(id)).map_err(io)?;
+        let var = self.tables.variations.get(self.tx, &key(id)).map_err(io)?;
+        let stored = if let Some(bytes) = ann {
+            if bytes.len() > MAX_PAYLOAD {
+                return Err(bad("annotation limit"));
+            }
+
+            let mut lengths = BTreeMap::new();
+            lengths.insert(Vec::new(), plies as usize);
+            if let Some(v) = var {
+                let mut charged = 0usize;
+                compact_record::visit_variations(v, plies as usize, c, |path, words| {
+                    charged = charged.saturating_add(96 + path.len() * 4);
+                    if charged > MAX_PAYLOAD {
+                        return Err(Error::Invalid("annotation path budget".into()));
+                    }
+                    lengths.insert(path.to_vec(), words.len() / 2);
+                    Ok(())
+                })?;
+            }
+            Fact::Value(crate::search_extensions::annotations(
+                bytes, &lengths, c, visit,
+            )?)
+        } else {
+            // Only the stored presence bit, not source annotation completeness.
+            let mut variations = false;
+            if let Some(v) = var {
+                compact_record::visit_variations(v, plies as usize, c, |_, _| {
+                    variations = true;
+                    Ok(())
+                })?;
+            }
+            Fact::Value(AnnotationPresence {
+                variations,
+                ..Default::default()
+            })
+        };
+        c.check()?;
+        Ok(AnnotationFacts {
+            stored,
+            source_complete: false,
+            medals: Fact::Unsupported,
+        })
+    }
     pub(crate) fn borrowed_mainline(&self, id: GameId) -> Result<(Start, &[u8])> {
         let bytes = self
             .tables
@@ -4779,6 +4992,191 @@ mod tests {
             ))
             .unwrap());
         assert!(compact_record::opening_projection(&bytes[..28]).is_err());
+    }
+    #[test]
+    fn native_repertoire_cross_snapshot_transposition() {
+        use crate::search_extensions::RepertoirePolicy;
+        use chessdb_core_poc::query::Snapshot;
+        let root =
+            plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "native-repertoire")
+                .unwrap();
+        struct Cleanup(PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(root.clone());
+        let a = UnifiedLab::open(&root.join("a"), &root, Some([93; 16])).unwrap();
+        let b = UnifiedLab::open(&root.join("b"), &root, Some([94; 16])).unwrap();
+        let c = Cancel::default();
+        let game = |p: &str| {
+            let mut games = vec![];
+            pgn::read_pgn(p.as_bytes(), &c, |g| {
+                games.push(g);
+                Ok(())
+            })
+            .unwrap();
+            games.remove(0)
+        };
+        let ga = game("1. Nf3 Nf6 2. g3 g6 *");
+        let gb = game("1. g3 g6 2. Nf3 Nf6 3. Bg2 *");
+        a.apply(
+            a.read(|s, _| Ok(s.id())).unwrap(),
+            vec![Mutation::Insert(ga)],
+            &c,
+        )
+        .unwrap();
+        let (_, ids) = b
+            .apply(
+                b.read(|s, _| Ok(s.id())).unwrap(),
+                vec![Mutation::Insert(gb)],
+                &c,
+            )
+            .unwrap();
+        let policy = RepertoirePolicy {
+            scope: RecordScope::Games,
+            include_variations: false,
+            min_ply: 4,
+            max_ply: 4,
+        };
+        let r = a
+            .read(|s, c| s.build_repertoire_experimental(policy, 8, c))
+            .unwrap();
+        assert_eq!(r.len(), 1);
+        let source = r.snapshot();
+        assert_ne!(source.source, b.read(|s, _| Ok(s.id())).unwrap().source);
+        b.read(|s, c| {
+            let mut got = vec![];
+            s.repertoire_hits_experimental(
+                ids[0],
+                source,
+                &r,
+                RecordScope::Games,
+                1,
+                12,
+                c,
+                |h| {
+                    got.push(h);
+                    Ok(())
+                },
+            )?;
+            assert_eq!(got.len(), 1);
+            assert_eq!(got[0].ply, 4);
+            assert!(got[0].next.is_some());
+            assert!(matches!(
+                s.repertoire_hits_experimental(
+                    ids[0],
+                    Snapshot {
+                        generation: source.generation + 1,
+                        ..source
+                    },
+                    &r,
+                    RecordScope::Games,
+                    1,
+                    12,
+                    c,
+                    |_| Ok(())
+                ),
+                Err(Error::StaleCursor)
+            ));
+            Ok(())
+        })
+        .unwrap();
+        assert!(matches!(
+            a.read(|s, c| s.build_repertoire_experimental(
+                RepertoirePolicy {
+                    include_variations: true,
+                    ..policy
+                },
+                8,
+                c
+            )),
+            Err(Error::Unsupported(_))
+        ));
+        a.close();
+        b.close();
+    }
+    #[test]
+    fn stored_annotation_projection_matches_owned_tree() {
+        use crate::search_extensions::AnnotationItem;
+        use chessdb_core_poc::query::Fact;
+        let root =
+            plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "annotation-projection")
+                .unwrap();
+        struct Cleanup(PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(root.clone());
+        let db = UnifiedLab::open(&root.join("db"), &root, Some([92; 16])).unwrap();
+        let c = Cancel::default();
+        let mut g = plybyte_conformance::sample_game();
+        g.line.initial_comments.push("root".into());
+        g.line.moves[0].annotation.before.push("before".into());
+        g.line.moves[0]
+            .annotation
+            .after
+            .push("long Unicode text ♞".repeat(40));
+        g.line.moves[0].annotation.nags.push(300);
+        let mut expected = vec![];
+        fn owned(
+            l: &Line,
+            path: &mut Vec<u32>,
+            out: &mut Vec<(Vec<u32>, Option<u32>, u8, String)>,
+        ) {
+            for s in &l.initial_comments {
+                out.push((path.clone(), None, 0, s.clone()));
+            }
+            for (i, n) in l.moves.iter().enumerate() {
+                for s in &n.annotation.before {
+                    out.push((path.clone(), Some(i as u32), 1, s.clone()));
+                }
+                for s in &n.annotation.after {
+                    out.push((path.clone(), Some(i as u32), 2, s.clone()));
+                }
+                for v in &n.annotation.nags {
+                    out.push((path.clone(), Some(i as u32), 3, v.to_string()));
+                }
+            }
+            for (i, n) in l.moves.iter().enumerate() {
+                for (j, v) in n.alternatives.iter().enumerate() {
+                    path.extend([i as u32, j as u32]);
+                    owned(v, path, out);
+                    path.truncate(path.len() - 2);
+                }
+            }
+        }
+        owned(&g.line, &mut vec![], &mut expected);
+        let (_, ids) = db
+            .apply(
+                db.read(|p, _| Ok(p.id())).unwrap(),
+                vec![Mutation::Insert(g)],
+                &c,
+            )
+            .unwrap();
+        db.read(|s, c| {
+            let mut got = vec![];
+            let f = s.visit_stored_annotations(ids[0], c, |path, i, item| {
+                let (tag, v) = match item {
+                    AnnotationItem::InitialText(s) => (0, s.to_owned()),
+                    AnnotationItem::Before(s) => (1, s.to_owned()),
+                    AnnotationItem::After(s) => (2, s.to_owned()),
+                    AnnotationItem::Symbol(n) => (3, n.to_string()),
+                };
+                got.push((path.to_vec(), i, tag, v));
+                Ok(())
+            })?;
+            assert_eq!(got, expected);
+            assert!(matches!(f.stored,Fact::Value(p) if p.text && p.symbols));
+            assert!(!f.source_complete);
+            assert_eq!(f.medals, Fact::Unsupported);
+            Ok(())
+        })
+        .unwrap();
+        db.close();
     }
     #[test]
     fn shared_numeric_projection_matches_full_header_facts() {
