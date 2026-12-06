@@ -1604,9 +1604,27 @@ fn qualify_filesystem_exhaustion_preserves_durable_prefix() {
         .commit_idempotent(expected, key, changes, &c)
         .unwrap_err();
     eprintln!("filesystem exhaustion error: {error:?}");
+    // Official 1.0.x reports a partial write as MDB_SHORT_WRITE
+    // (-30772). Heed currently exposes that newer error as an OS-style
+    // Other code. Require independently measured volume exhaustion in
+    // this arm rather than treating any IO error as a successful test.
+    let free = std::process::Command::new("df")
+        .args(["-B1", "--output=avail"])
+        .arg(&volume)
+        .output()
+        .unwrap();
+    assert!(free.status.success());
+    let available: u64 = String::from_utf8(free.stdout)
+        .unwrap()
+        .split_whitespace()
+        .last()
+        .unwrap()
+        .parse()
+        .unwrap();
+    eprintln!("available volume bytes after failed commit: {available}");
     assert!(
-        matches!(error, Error::Io(ref s) if s.contains("No space left on device") || s.contains("os error 28")),
-        "expected actual filesystem exhaustion, got {error:?}"
+        matches!(error, Error::Io(ref s) if s.contains("No space left on device") || s.contains("os error 28") || (s.contains("-30772") && available < 4096)),
+        "expected actual filesystem exhaustion, got {error:?}, available={available}"
     );
     // Reopen after native failure; a failed commit need not leave the
     // current environment usable. Previously committed data must survive.

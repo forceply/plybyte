@@ -14,3 +14,12 @@ receipt. Not a real-device power-loss test; no disk filling on aiserver.
 
 Results are pending. Keep the already running consolidated qualification
 unaffected; do not adopt a result before reviewing its evidence.
+
+Initial filesystem run 47592645959 returned official MDB_SHORT_WRITE
+(-30772), currently presented by Heed as an unknown OS error. The test
+initially required ENOSPC only, so it failed before checking recovery.
+The corrected harness accepts this specific native error only with
+independent measured exhaustion (less than one native page available).
+It still requires exact durable state, record verification and an
+absent receipt after reopen. Do not interpret a generic I/O error as
+proof of filesystem exhaustion.
