@@ -122,6 +122,48 @@ fn main() {
         ("year-sort", year, q::Sort::YearDescending),
         ("rating-sort", rating, q::Sort::WhiteEloDescending),
         ("eco", eco, q::Sort::Id),
+        (
+            "date-range",
+            q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Date(
+                q::DateRange {
+                    from: Some(q::PartialDate {
+                        year: 2015,
+                        month: Some(2),
+                        day: None,
+                    }),
+                    to: Some(q::PartialDate {
+                        year: 2025,
+                        month: Some(10),
+                        day: None,
+                    }),
+                },
+            ))),
+            q::Sort::Id,
+        ),
+        (
+            "result-draw",
+            q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Score(
+                q::Score::Draw,
+            ))),
+            q::Sort::Id,
+        ),
+        (
+            "annotator-present",
+            missing(q::Field::Text(q::TextField::Annotator)).negate(),
+            q::Sort::Id,
+        ),
+        (
+            "source-present",
+            missing(q::Field::Text(q::TextField::Source)).negate(),
+            q::Sort::Id,
+        ),
+        (
+            "time-control-rapid",
+            q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::TimeControl(
+                q::TimeControl::Rapid,
+            ))),
+            q::Sort::Id,
+        ),
     ];
     let temporal_names = [
         "independent-early",
