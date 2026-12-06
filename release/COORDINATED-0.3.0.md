@@ -120,10 +120,14 @@ alternating split-output runs. Either-player rows improved 678.61 to
 157.63 ms, both-player rows 536.80 to 128.40 ms. All 100k generated
 classic/2CBH common records and both native imported readbacks agreed;
 four explorer digests and source hashes matched. Exact local private
-acceptance checkpoint 16df6ff5 on
+acceptance checkpoint 71ee1067 on
 experiment/p0-coordinated-annotation-adoption. Original a3cc8ac
 application and fallback unchanged. Root repeat overhead 1.6–3.4%,
 some e4 statistics/count/next measurements ~10–12% slower; no universal
-performance claim. Full desktop compile, physical accessibility and
-consolidated packaged application acceptance are separately tracked.
+performance claim. The newly pinned desktop cargo check also passed on aiserver. Physical
+accessibility and consolidated packaged application acceptance remain separate.
 No new GUI annotation capability enabled.
+
+## Completed Rust archive rehearsal
+
+[Workflow 47680244047](https://github.com/itshak/plybyte/actions/runs/47680244047) passed all six platforms (Linux, Windows and macOS, each x64 and ARM64). All thirteen normalized archives, external consumer identity/operation checks, and both CLI installations passed. Exact per-platform receipts are under coordinated-receipts/47680244047. This is an unpublished archive rehearsal; registry-only resolution is a post-publication gate. No tags or registry uploads were made.

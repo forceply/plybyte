@@ -1,0 +1,96 @@
+{
+  "status": "registry-shaped source and lock resolution passed",
+  "publication": false,
+  "pins": {
+    "plybyte": "07503cd44cb1e180d9be60b4be2f623a12f6568d",
+    "common": "0d36b3067bfe9f429ba80cf29b4bb76607020c51",
+    "cbvault": "53cf6a942b778adf5f63550f8d44f273883e3869",
+    "gigachess_consumer": "b1859ee7d03b0cc9b3e422fac6e1b2c2aa929ff4",
+    "gigachess_package": "ad4d70bff2353e1bcab69f8e34681b4986f2a7ba"
+  },
+  "versions": {
+    "plybyte-lmdb-sys": "0.3.0",
+    "plybyte-heed3": "0.3.0",
+    "plybyte-core": "0.3.0",
+    "plybyte-index": "0.3.0",
+    "plybyte-native": "0.3.0",
+    "plybyte": "0.3.0",
+    "plybyte-cli": "0.3.0",
+    "cbvault-format": "0.5.0",
+    "cbvault-chess": "0.5.0",
+    "cbvault": "0.5.0",
+    "cbvault-cli": "0.5.0",
+    "gigachess": "0.4.0",
+    "chessdb-core": "0.1.0"
+  },
+  "order": [
+    "gigachess",
+    "chessdb-core",
+    "cbvault-format",
+    "cbvault-chess",
+    "cbvault",
+    "cbvault-cli",
+    "plybyte-lmdb-sys",
+    "plybyte-heed3",
+    "plybyte-core",
+    "plybyte-index",
+    "plybyte-native",
+    "plybyte",
+    "plybyte-cli"
+  ],
+  "runtime_dependency_graph": {
+    "gigachess": [],
+    "chessdb-core": [
+      "gigachess"
+    ],
+    "cbvault-format": [],
+    "cbvault-chess": [
+      "cbvault-format",
+      "gigachess"
+    ],
+    "cbvault": [
+      "cbvault-chess",
+      "cbvault-format",
+      "chessdb-core",
+      "gigachess"
+    ],
+    "cbvault-cli": [
+      "cbvault",
+      "cbvault-chess",
+      "cbvault-format",
+      "gigachess"
+    ],
+    "plybyte-lmdb-sys": [],
+    "plybyte-heed3": [
+      "plybyte-lmdb-sys"
+    ],
+    "plybyte-core": [
+      "gigachess"
+    ],
+    "plybyte-index": [
+      "chessdb-core",
+      "gigachess",
+      "plybyte-core",
+      "plybyte-heed3"
+    ],
+    "plybyte-native": [
+      "chessdb-core",
+      "gigachess",
+      "plybyte-core",
+      "plybyte-heed3",
+      "plybyte-index",
+      "plybyte-lmdb-sys"
+    ],
+    "plybyte": [
+      "cbvault",
+      "cbvault-format",
+      "chessdb-core",
+      "gigachess",
+      "plybyte-core",
+      "plybyte-native"
+    ],
+    "plybyte-cli": [
+      "plybyte"
+    ]
+  }
+}
