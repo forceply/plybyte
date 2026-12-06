@@ -1928,6 +1928,32 @@ impl Pinned<'_> {
         c.check()?;
         Ok(d)
     }
+    /// Optional sidecar research only. This does not modify any native table.
+    #[doc(hidden)]
+    pub fn material_pawn_possibilities(
+        &self,
+        c: &Cancel,
+        mut visit: impl FnMut(
+            GameId,
+            plybyte_index_lab::material_experiment::pawn_summary::PawnPossibility,
+        ) -> Result<()>,
+    ) -> Result<()> {
+        use plybyte_index_lab::material_experiment::pawn_summary::PawnPossibility;
+        for row in self.tables.header.iter(self.tx).map_err(io)? {
+            c.check()?;
+            let (k, h) = row.map_err(io)?;
+            let (id, plies) = compact_record::header_identity(h)?;
+            if k != key(id) {
+                return Err(bad("header ID"));
+            }
+            if self.tables.record_kind(self.tx, id)? != RecordKind::Game {
+                continue;
+            }
+            let (start, words) = self.tables.borrowed_moves(self.tx, id, plies)?;
+            visit(id, PawnPossibility::build(&start, words, c)?)?;
+        }
+        c.check()
+    }
     /// Qualification-only native material path. Public contracts and
     /// cross-page composition remain coordinated with P0.
     #[doc(hidden)]

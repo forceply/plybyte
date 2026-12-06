@@ -6,6 +6,8 @@ manifest=json.loads(pathlib.Path("benchmarks/upstream/native-manifest.json").rea
 source=root/"corpus"/"native"/(manifest["stem"]+".2cbh")
 db=root/"material.db";copy=root/"material.compacted"
 out=pathlib.Path("evidence")
+combined_only="--combined-only" in sys.argv[3:]
+combined=(root/"native-combined").is_file()
 def run(name,cmd):
     with (out/(name+".json")).open("w") as f:
         proc=subprocess.Popen(["/usr/bin/time","-v","-o",str(out/(name+".resources.txt")),*map(str,cmd)],stdout=f,start_new_session=True)
@@ -22,6 +24,15 @@ assert build["measurement"]["records"]==manifest["games"]
 db.unlink()
 lock=pathlib.Path(str(db)+"-lock")
 if lock.exists():lock.unlink()
+if combined_only:
+    assert combined
+    d=run("combined",[root/"native-combined",copy,tier])
+    assert d["complete"] and d["games"]==manifest["games"]
+    (out/"report.json").write_text(json.dumps({"complete":True,"tier":tier,"archive_sha256":manifest["sha256"],"build":build,"combined":d},indent=2)+"\n")
+    copy.unlink()
+    lock=pathlib.Path(str(copy)+"-lock")
+    if lock.exists():lock.unlink()
+    sys.exit(0)
 native=run("native",[root/"native-material",copy,tier])
 assert native["complete"] and native["games"]==manifest["games"]
 cases={
@@ -48,6 +59,10 @@ for r in native["rows"]:
         assert (d["matches"],h)==(r["identity"]["matches"],r["identity"]["ids_sha256"]),(r["id"],"CBVault membership mismatch")
         if rep:timings.append(d["seconds"])
     report["cbvault"].append({"id":r["id"],"median_seconds":statistics.median(timings),"samples":timings});save()
+if combined:
+    d=run("combined",[root/"native-combined",copy,tier])
+    assert d["complete"] and d["games"]==manifest["games"]
+    report["combined"]=d
 report["complete"]=True;save()
 copy.unlink()
 lock=pathlib.Path(str(copy)+"-lock")

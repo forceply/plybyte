@@ -134,6 +134,10 @@ fn conservative_bounds_and_borrowed_endpoints_match_checked_replay() {
             .iter()
             .flat_map(|n| n.word.to_le_bytes())
             .collect();
+        let pawn = plybyte_index_lab::material_experiment::pawn_summary::PawnPossibility::build(
+            &g.start, &bytes, &c,
+        )
+        .unwrap();
         let mut qs = queries();
         qs.push(MaterialQuery::from_board(&g.start.board().unwrap()));
         for q in qs {
@@ -226,6 +230,7 @@ fn conservative_bounds_and_borrowed_endpoints_match_checked_replay() {
                     }
                     if !expected.is_empty() {
                         assert!(full.may_match_material(&m));
+                        assert!(pawn.possible(m.query()));
                         assert!(
                             EarlySummary::sparse_material_possible(&packed, 32, &m, true).unwrap(),
                             "false negative {:?}",
@@ -452,4 +457,60 @@ fn borrowed_combined_branch_endpoints_match_independent_walks() {
             }
         }
     }
+}
+
+#[test]
+fn temporal_piece_identity_and_bounded_branch_history() {
+    use gigachess::Square;
+    use plybyte_index_lab::material_experiment::temporal::*;
+    let c = Cancel::default();
+    let mut gs = vec![];
+    pgn::read_pgn(
+        include_bytes!("../../../benchmarks/lmdb-qualification/material-fixture.pgn").as_slice(),
+        &c,
+        |g| {
+            gs.push(g);
+            Ok(())
+        },
+    )
+    .unwrap();
+    fn walk(b: gigachess::Board, l: &Line, tracks: PieceTracks) {
+        let (mut b, mut tracks) = (b, tracks);
+        for n in &l.moves {
+            for alt in &n.alternatives {
+                walk(b, alt, tracks.clone());
+            }
+            let before = b;
+            let m = Move::from_word(n.word);
+            let moved = (!m.is_null()).then(|| tracks.at(m.from()).unwrap());
+            b.play_fast(m).unwrap();
+            let old = tracks.clone();
+            tracks.advance(&before, n.word, &b).unwrap();
+            if let Some(id) = moved {
+                assert!((0..64).any(|s| tracks.at(Square(s)) == Some(id)));
+                if m.promotion().is_some() {
+                    assert_eq!(tracks.at(m.to()), Some(id));
+                }
+            } else {
+                assert_eq!(old, tracks);
+            }
+        }
+    }
+    for g in gs {
+        let b = g.start.board().unwrap();
+        walk(b, &g.line, PieceTracks::new(&b));
+    }
+    let mut h = BoundedEvents::new(2, 4).unwrap();
+    h.advance(1, true).unwrap();
+    h.advance(2, true).unwrap();
+    let mut fork = h.clone();
+    h.advance(5, false).unwrap();
+    assert_eq!(h.eligible().collect::<Vec<_>>(), vec![1, 2]);
+    h.advance(6, false).unwrap();
+    assert_eq!(h.eligible().collect::<Vec<_>>(), vec![2]);
+    fork.advance(3, false).unwrap();
+    assert_eq!(fork.eligible().collect::<Vec<_>>(), vec![1]);
+    fork.advance(4, true).unwrap();
+    assert_eq!(fork.eligible().collect::<Vec<_>>(), vec![1, 2]);
+    assert!(fork.advance(3, false).is_err());
 }

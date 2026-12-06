@@ -1,0 +1,70 @@
+name: P3 final material scale, combined and mutation qualification
+on:
+  push:
+    branches: [research/p3-material-final]
+    paths:
+      - "crates/plybyte*/**"
+      - "benchmarks/lmdb-qualification/material_experiment.py"
+      - ".github/workflows/p3-material-final.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: p3-material-final-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich, standard, scale]
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and qualify existing summary semantics
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          { git rev-parse HEAD; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          rustup toolchain install 1.97.1 --profile minimal
+          cargo test --locked -p plybyte-index-lab --features experiments --test material_experiment
+          cargo test --locked -p plybyte-index-lab --features experiments --lib material_experiment
+          cargo build --locked --release -p plybyte --features cbvault --example preview_footprint
+          cargo build --locked --release -p plybyte-native --example material_experiment --example material_combined_bench
+          cp target/release/examples/preview_footprint "$RUNNER_TEMP/builder"
+          cp target/release/examples/material_experiment "$RUNNER_TEMP/native-material"
+          cp target/release/examples/material_combined_bench "$RUNNER_TEMP/native-combined"
+          rm -rf target
+      - name: Pinned corrected CBVault comparator
+        if: matrix.tier == 'standard' || matrix.tier == 'scale'
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/cbvault"
+          git -C "$RUNNER_TEMP/cbvault" fetch --depth=1 https://github.com/itshak/cbvault.git 252ea14d50392a7daf08a700238a60d17b584730
+          git -C "$RUNNER_TEMP/cbvault" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/cbvault" rev-parse HEAD)" = 252ea14d50392a7daf08a700238a60d17b584730
+          (cd "$RUNNER_TEMP/cbvault" && cargo build --release --locked -p cbvault-cli)
+          cp "$RUNNER_TEMP/cbvault/target/release/cbvault" "$RUNNER_TEMP/cbvault-cli"
+          rm -rf "$RUNNER_TEMP/cbvault"
+      - name: Verified native corpus and same-file material comparison
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/corpus"
+          if [[ "${{ matrix.tier }}" == smoke || "${{ matrix.tier }}" == rich ]]; then
+            python3 benchmarks/lmdb-qualification/material_experiment.py "$RUNNER_TEMP" "${{ matrix.tier }}" --combined-only
+          else
+            python3 benchmarks/lmdb-qualification/material_experiment.py "$RUNNER_TEMP" "${{ matrix.tier }}"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: material-final-${{ matrix.tier }}
+          path: evidence/
+          retention-days: 14

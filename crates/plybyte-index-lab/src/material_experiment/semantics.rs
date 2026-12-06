@@ -579,6 +579,46 @@ impl Material {
     }
 }
 
+/// Experimental possibility summary uses the exact same corrected predicate
+/// implementation, not a separate pawn-geometry interpretation.
+pub(super) fn pawn_shape_mask(board: &Board) -> u16 {
+    let mut mask = 0u16;
+    for (side, color) in [Color::White, Color::Black].into_iter().enumerate() {
+        let own = board.piece_bb(color, Role::Pawn);
+        let enemy = board.piece_bb(color.other(), Role::Pawn);
+        for (i, flags) in [
+            PawnFlags {
+                doubled: Some(true),
+                ..Default::default()
+            },
+            PawnFlags {
+                passed: Some(true),
+                ..Default::default()
+            },
+            PawnFlags {
+                connected: Some(true),
+                ..Default::default()
+            },
+            PawnFlags {
+                isolated: Some(true),
+                ..Default::default()
+            },
+            PawnFlags {
+                backward: Some(true),
+                ..Default::default()
+            },
+        ]
+        .iter()
+        .enumerate()
+        {
+            if pawn_flags_hold(own, enemy, side == 0, flags) {
+                mask |= 1 << (5 * side + i);
+            }
+        }
+    }
+    mask
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

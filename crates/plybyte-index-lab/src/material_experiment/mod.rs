@@ -3,7 +3,11 @@
 //! The reachability proof deliberately over-approximates joint states.
 #[doc(hidden)]
 pub mod events;
+#[doc(hidden)]
+pub mod pawn_summary;
 mod semantics;
+#[doc(hidden)]
+pub mod temporal;
 use crate::advanced::{FragmentSummary, MoveNumbering, Work};
 use gigachess::{Board, Color, Move, Role};
 use plybyte_core::*;
