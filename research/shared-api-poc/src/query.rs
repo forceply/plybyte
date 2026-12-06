@@ -1383,6 +1383,49 @@ impl ReplayPlan {
             _ => None,
         }
     }
+    /// Native backends may share one borrowed annotation traversal across
+    /// these compiled leaves. The expression and its truth rules remain
+    /// owned by this plan; references are valid only for the plan lifetime.
+    pub fn annotation_predicates(&self) -> Vec<&crate::annotation::Compiled> {
+        fn visit<'a>(e: &'a Expr<ReplayOp>, out: &mut Vec<&'a crate::annotation::Compiled>) {
+            match e {
+                Expr::Atom(ReplayOp::Annotation(a)) => out.push(a),
+                Expr::All(v) | Expr::Any(v) => {
+                    for e in v {
+                        visit(e, out);
+                    }
+                }
+                Expr::Not(e) => visit(e, out),
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        visit(&self.expression, &mut out);
+        out
+    }
+    /// Conservative pre-replay decision using actual stored annotation facts
+    /// and optional proven-false board lanes. An unresolved board/terminal
+    /// predicate stays Unknown. A decoding error defers to final evaluation
+    /// (where the ordinary Boolean short circuit determines whether needed).
+    /// Only membership may be accepted early; requested positive board
+    /// witnesses still require traversal.
+    pub fn annotation_decision(
+        &self,
+        view: &impl MetadataView,
+        scratch: &mut String,
+        excluded: u64,
+    ) -> Option<bool> {
+        match self.expression.evaluate(&mut |op| match op {
+            ReplayOp::Metadata(m) => m.evaluate(view, scratch),
+            ReplayOp::Annotation(a) => view.annotation(a, scratch),
+            ReplayOp::Exists(i) if excluded & (1u64 << i) != 0 => Ok(Truth::No),
+            ReplayOp::Exists(_) | ReplayOp::Terminal(_) => Ok(Truth::Unknown),
+        }) {
+            Ok(Truth::Yes) => Some(true),
+            Ok(Truth::No) => Some(false),
+            _ => None,
+        }
+    }
     pub fn has_material_bounds(&self) -> bool {
         self.clauses.iter().any(|c| c.board.2)
     }
