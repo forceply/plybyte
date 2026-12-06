@@ -1,5 +1,5 @@
 {
-  "conclusion": "",
+  "conclusion": "success",
   "headSha": "07503cd44cb1e180d9be60b4be2f623a12f6568d",
   "jobs": [
     {
@@ -56,12 +56,12 @@
       "url": "https://github.com/itshak/plybyte/actions/runs/47676727520/job/146168134598"
     },
     {
-      "completedAt": "0001-01-01T00:00:00Z",
-      "conclusion": "",
+      "completedAt": "2026-12-06T17:07:02Z",
+      "conclusion": "success",
       "databaseId": 146168134788,
       "name": "paired (100000, personal)",
       "startedAt": "2026-12-06T17:03:08Z",
-      "status": "in_progress",
+      "status": "completed",
       "steps": [
         {
           "conclusion": "success",
@@ -82,22 +82,28 @@
           "status": "completed"
         },
         {
-          "conclusion": "",
+          "conclusion": "success",
           "name": "Same file, rotating arms, exact rows and counts",
           "number": 4,
-          "status": "in_progress"
+          "status": "completed"
         },
         {
-          "conclusion": "",
+          "conclusion": "success",
           "name": "Run actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
           "number": 5,
-          "status": "pending"
+          "status": "completed"
         },
         {
-          "conclusion": "",
+          "conclusion": "success",
           "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
           "number": 10,
-          "status": "pending"
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 11,
+          "status": "completed"
         }
       ],
       "url": "https://github.com/itshak/plybyte/actions/runs/47676727520/job/146168134788"
@@ -156,6 +162,6 @@
       "url": "https://github.com/itshak/plybyte/actions/runs/47676727520/job/146168134876"
     }
   ],
-  "status": "in_progress",
+  "status": "completed",
   "url": "https://github.com/itshak/plybyte/actions/runs/47676727520"
 }

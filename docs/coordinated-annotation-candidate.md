@@ -228,9 +228,9 @@ CBVault annotation qualification recorded 96 rows per tier; source inventory
 differences are retained (e.g. 662 additional modern any-annotation matches
 on smoke), not normalized to artificial cross-format parity.
 
-Repeat ranked result at 07503cd: in_progress .
+Repeat ranked result at 07503cd: completed success.
 - paired (25000, reference): completed success.
-- paired (100000, personal): in_progress pending.
+- paired (100000, personal): completed success.
 - paired (100000, reference): completed success.
 On the 25k repeat, e4 unfiltered rows were 2.749/2.801/2.966 ms
 (accepted/control/optimized), and on 100k Reference either-player rows
