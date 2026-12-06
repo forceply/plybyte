@@ -68,7 +68,8 @@ def main():
         '[dependencies]\n'+deps+'\nplybyte={version="='+versions["plybyte"]+'",features=["cbvault"]}\n'+patches)
     (consumer / "src/main.rs").write_text(r"""
 use chessdb_core::query as q;
-use plybyte::{Cancel, IndexOptions, Input, NativeDatabase, NativeOptions};
+use plybyte::{Cancel, IndexOptions, NativeDatabase, NativeOptions};
+use std::io::Cursor as Input;
 fn main() {
     let fen="4k3/8/8/8/8/8/8/4K3 w - - 0 1";
     let a=gigachess::fen::parse_fen_with_variant(fen,gigachess::Variant::Standard).unwrap();
