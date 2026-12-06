@@ -918,6 +918,19 @@ impl ReplayPlan {
             .iter()
             .any(|c| c.window.scope == VariationScope::AllVariations)
     }
+    /// A conservative header-only decision: unobserved replay predicates
+    /// are Unknown. Any needed decoding error defers to complete execution,
+    /// preserving Boolean short-circuit error semantics.
+    pub fn header_decision(&self, view: &impl MetadataView, scratch: &mut String) -> Option<bool> {
+        match self.expression.evaluate(&mut |op| match op {
+            ReplayOp::Metadata(m) => m.evaluate(view, scratch),
+            ReplayOp::Exists(_) | ReplayOp::Terminal(_) => Ok(Truth::Unknown),
+        }) {
+            Ok(Truth::Yes) => Some(true),
+            Ok(Truth::No) => Some(false),
+            _ => None,
+        }
+    }
     pub fn state(&self) -> ReplayState<'_> {
         ReplayState {
             plan: self,
@@ -998,6 +1011,19 @@ impl ReplayState<'_> {
                 .iter()
                 .enumerate()
                 .all(|(i, v)| *v && !self.needs_more_witnesses(i))
+    }
+    /// No later endpoint on this line or a descendant anchored here can
+    /// supply new requested evidence. A native backend may skip the suffix
+    /// only when it has already visited all earlier branch anchors.
+    pub fn line_exhausted(&self, labels: MoveLabels, ply: u32, variation: bool) -> bool {
+        if !variation && self.plan.terminal && self.ending.is_none() {
+            return false;
+        }
+        self.plan.clauses.iter().enumerate().all(|(i, c)| {
+            (variation && c.window.scope == VariationScope::Mainline)
+                || (self.found[i] && !self.needs_more_witnesses(i))
+                || labels.at(ply, c.window.numbering) > u32::from(c.window.last)
+        })
     }
     /// A backend may reuse its own branch stack and these buffers.
     pub fn save_prefix(&self, out: &mut Vec<Persistence>) {
@@ -1584,6 +1610,44 @@ mod tests {
             state.finish(&view, &mut String::new()).unwrap().0,
             Truth::No
         );
+    }
+    #[test]
+    fn header_decision_preserves_missing_and_decode_errors() {
+        let w = Window::new(1, 2, 1, MoveNumbering::Relative, VariationScope::Mainline).unwrap();
+        let ex = Expr::atom(RecordAtom::Exists(
+            PositionSearch::new(Expr::True, w).unwrap(),
+        ));
+        let site = text(TextField::Site, "Paris");
+        let view = View {
+            event: Fact::Missing,
+            site: Fact::Value("Rome"),
+            year: Fact::Missing,
+        };
+        let mut scratch = String::new();
+        let plan = ReplayPlan::new(&Query::new(site.clone().and(ex.clone())), &Caps, true).unwrap();
+        assert_eq!(plan.header_decision(&view, &mut scratch), Some(false));
+        let plan = ReplayPlan::new(
+            &Query::new(site.clone().negate().or(ex.clone())),
+            &Caps,
+            true,
+        )
+        .unwrap();
+        assert_eq!(plan.header_decision(&view, &mut scratch), Some(true));
+        let absent = View {
+            site: Fact::Missing,
+            ..view
+        };
+        assert_eq!(plan.header_decision(&absent, &mut scratch), None);
+        let bad = View {
+            site: Fact::Undecodable,
+            ..absent
+        };
+        assert_eq!(plan.header_decision(&bad, &mut scratch), None);
+        let labels = MoveLabels::new(&Board::startpos());
+        let plan = ReplayPlan::new(&Query::new(ex), &Caps, true).unwrap();
+        let state = plan.state();
+        assert!(!state.line_exhausted(labels, 4, false));
+        assert!(state.line_exhausted(labels, 5, false));
     }
     #[test]
     fn windows_and_branch_prefix_are_local() {
