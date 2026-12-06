@@ -1939,8 +1939,64 @@ pub struct ExplorerPage {
     pub total: u64,
     pub page: Page,
 }
+/// Aggregate identity excludes ranking and pagination. Consumers may retain
+/// these owned statistics while the same source/snapshot/filter/target holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpeningStatistics {
+    pub snapshot: Snapshot,
+    pub selection: Query,
+    pub target: ExactPosition,
+    pub continuations: BTreeMap<Option<u16>, ExplorerStats>,
+    pub total: u64,
+}
+impl OpeningStatistics {
+    pub fn matches(&self, snapshot: Snapshot, query: &Query, target: &ExactPosition) -> bool {
+        self.snapshot == snapshot
+            && self.selection == query.clone().with_sort(Sort::Id)
+            && &self.target == target
+    }
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpeningRows {
+    pub snapshot: Snapshot,
+    pub rows: Vec<ExplorerRow>,
+    pub page: Page,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExplorerOutput {
+    Combined,
+    Statistics,
+    Rows,
+}
+impl ExplorerOutput {
+    pub fn aggregates(self) -> bool {
+        self != Self::Rows
+    }
+    pub fn ranks(self) -> bool {
+        self != Self::Statistics
+    }
+}
+impl ExplorerPage {
+    pub fn into_statistics(self, query: &Query, target: &ExactPosition) -> OpeningStatistics {
+        OpeningStatistics {
+            snapshot: self.snapshot,
+            selection: query.clone().with_sort(Sort::Id),
+            target: target.clone(),
+            continuations: self.continuations,
+            total: self.total,
+        }
+    }
+    pub fn into_rows(self) -> OpeningRows {
+        OpeningRows {
+            snapshot: self.snapshot,
+            rows: self.rows,
+            page: self.page,
+        }
+    }
+}
 pub struct ExplorerCollector<'a> {
     metadata: CompiledMetadata,
+    output: ExplorerOutput,
     page: PageCollector<'a>,
     rows: BTreeMap<SortKey, ExplorerRow>,
     continuations: BTreeMap<Option<u16>, ExplorerStats>,
@@ -1953,18 +2009,38 @@ impl<'a> ExplorerCollector<'a> {
         request: &'a PageRequest,
         caps: &impl Capabilities,
     ) -> Result<Self> {
+        Self::new_mode(
+            snapshot,
+            query,
+            target,
+            request,
+            caps,
+            ExplorerOutput::Combined,
+        )
+    }
+    pub fn new_mode(
+        snapshot: Snapshot,
+        query: &'a Query,
+        target: &'a ExactPosition,
+        request: &'a PageRequest,
+        caps: &impl Capabilities,
+        output: ExplorerOutput,
+    ) -> Result<Self> {
         let metadata = CompiledMetadata::new(query, caps)?;
-        for f in [
-            Field::Score,
-            Field::Number(NumberField::WhiteElo),
-            Field::Number(NumberField::BlackElo),
-        ] {
-            if !caps.field(f) {
-                return Err(QueryError::Unsupported("explorer facts"));
+        if output.aggregates() {
+            for f in [
+                Field::Score,
+                Field::Number(NumberField::WhiteElo),
+                Field::Number(NumberField::BlackElo),
+            ] {
+                if !caps.field(f) {
+                    return Err(QueryError::Unsupported("explorer facts"));
+                }
             }
         }
         Ok(Self {
             metadata,
+            output,
             page: PageCollector::new_bound(snapshot, query, request, Some(target))?,
             rows: BTreeMap::new(),
             continuations: BTreeMap::new(),
@@ -1982,8 +2058,24 @@ impl<'a> ExplorerCollector<'a> {
         next: Option<u16>,
         view: &impl MetadataView,
     ) -> Result<()> {
-        self.continuations.entry(next).or_default().observe(view)?;
-        self.push_rank(id, ply, next, view)
+        if self.output.aggregates() {
+            self.continuations.entry(next).or_default().observe(view)?;
+        }
+        if self.output.ranks() {
+            self.push_rank(id, ply, next, view)
+        } else {
+            add(&mut self.page.total, 1)
+        }
+    }
+    pub fn ordered_id_complete(&self) -> bool {
+        self.output == ExplorerOutput::Rows && self.page.ordered_id_complete()
+    }
+    pub fn ordered_resume_after(&self) -> Option<GameId> {
+        if self.output == ExplorerOutput::Rows {
+            self.page.ordered_resume_after()
+        } else {
+            None
+        }
     }
     /// Diagnostic only: same aggregate and rank operations as push(),
     /// measured separately. Per-record clock overhead is not removed.
