@@ -70,3 +70,11 @@ revision, GUI/MCP tandem tests, snapshot/receipt behavior, actual
 application timings, and remaining concrete API needs before moving
 the accepted pin. No private code/data in public CI. P0 will not edit
 P7's worktree or change the production backend selection.
+
+Final source-revision controls 47596336509 passed all seven jobs.
+Independently built 967f667 and accepted-source-equivalent 32d0f49
+recovered identical mutation requests (all five mutation variants),
+original allocated IDs, generation and compaction in both directions
+on six platforms. This is a tested pair, not a future format/fingerprint
+contract. Practical native milestone accepted by owner; P7's actual
+experimental application adoption remains independent.

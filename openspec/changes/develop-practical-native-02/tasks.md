@@ -14,5 +14,5 @@
 
 - [x] Qualify durable idempotent mutation receipts (P7 issue #7): atomic failure, retry, reopen, native compact copy, independent process recovery and map exhaustion (967f667, correctness 47588949676; six native consumers 47588949668).
 - [x] Qualify sequential older-writer receipt compatibility (six platforms 47592843895), Linux filesystem exhaustion, cross-language receipt recovery (47592462992).
-- [ ] Complete receipt-enabled source-revision retry controls (32d0f49; 47596336509); do not claim arbitrary future-version stability.
-- [ ] P7-owned final application acceptance; P0 must not change the qualified P7 dependency automatically.
+- [x] Complete receipt-enabled source-revision retry controls (32d0f49; 47596336509 all 7 jobs passed; sequential retry in both directions on all six platforms). No arbitrary future-version stability claim.
+- [x] Provide P7 handoff of owner-accepted exact candidate, compatibility restrictions and migration guidance. P7-owned application acceptance remains a downstream gate; P0 does not change his dependency automatically.

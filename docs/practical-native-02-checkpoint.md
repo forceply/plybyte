@@ -238,3 +238,19 @@ sorting/cursors and capability/error unification to the coordinated
 0.3 maturity stage. Do not merge breaking changes. The exact
 ordinary release candidate remains a289b03, independently verified
 21-file release bundle recorded in practical-native-02-candidate.json.
+
+## Owner-accepted practical native milestone
+
+Owner accepted df0364b and a289b03. Final runtime/receipt qualification
+47596336509 passed 7/7; associated correctness 47596336484 passed 8/8.
+All six receipt-enabled revision pairs tested both sequential retry
+directions and verified persisted outcomes. Complete evidence under
+final-runtime-47596336509. LMDB 1.0.4 offers no compelling paired
+benefit; both Linux filesystem-exhaustion tests passed, and Windows
+multiprocess limitations remain. Retain 1.0.3. See runtime-decision,
+comparison, P7 handoff and release/final-owner-approval.md for the
+consolidated milestone record. No native changes after accepted
+a289b03. P0 practical implementation/qualification is complete;
+downstream P7 application acceptance and public release authorization
+are separate. Shared convergence remains experimental and frequency
+selection remains unadopted.
