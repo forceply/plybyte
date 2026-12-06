@@ -683,6 +683,17 @@ impl ReadSnapshot<'_> {
         self.inner
             .shared_query_page_measured(query, request, self.cancel)
     }
+    /// Full exact first-mainline explorer statistics and a bounded stable
+    /// ranked page over the same snapshot and metadata selection.
+    pub fn shared_opening_page(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        target: &chessdb_core_poc::query::ExactPosition,
+        request: &chessdb_core_poc::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb_core_poc::query::ExplorerPage> {
+        self.inner
+            .shared_opening_page(query, target, request, self.cancel)
+    }
     /// Verify one record and return clause-attributed occurrence evidence.
     pub fn shared_record_witnesses(
         &self,

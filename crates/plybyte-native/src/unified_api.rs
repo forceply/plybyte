@@ -2769,6 +2769,80 @@ impl Pinned<'_> {
             diagnostics,
         })
     }
+    /// Exact standard explorer projection. Each matching record contributes
+    /// its first mainline continuation only. Read header/facts and mapped
+    /// moves2, never the annotation or variation payload.
+    pub fn shared_opening_page(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        target: &chessdb_core_poc::query::ExactPosition,
+        request: &chessdb_core_poc::query::PageRequest,
+        c: &Cancel,
+    ) -> Result<chessdb_core_poc::query::ExplorerPage> {
+        use chessdb_core_poc::query as q;
+        c.check()?;
+        let snapshot = q::Snapshot {
+            source: self.sid.source,
+            generation: self.sid.generation,
+        };
+        let mut collector = q::ExplorerCollector::new(
+            snapshot,
+            query,
+            target,
+            request,
+            &SharedMetadataCapabilities,
+        )
+        .map_err(shared_query_error)?;
+        let mut scratch = String::new();
+        for row in self.tables.header.iter(self.tx).map_err(io)? {
+            c.check()?;
+            let (k, bytes) = row.map_err(io)?;
+            let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
+            if !query
+                .eligibility()
+                .accepts(shared_kind(self.tables.record_kind(self.tx, id)?))
+            {
+                continue;
+            }
+            let header = self.tables.decode_header(self.tx, bytes)?;
+            if header.id != id {
+                return Err(bad("explorer header identity"));
+            }
+            let view = SharedHeader(&header, self.tables.attributes(self.tx, id)?);
+            if !collector
+                .matches_header(&view, &mut scratch)
+                .map_err(shared_query_error)?
+            {
+                continue;
+            }
+            let (start, words) = self
+                .tables
+                .borrowed_moves(self.tx, id, header.mainline_plies)?;
+            let mut board = start.board()?;
+            let mut found = false;
+            for b in words.chunks_exact(2) {
+                c.check()?;
+                let word = u16::from_le_bytes([b[0], b[1]]);
+                if target.holds(&board) {
+                    collector
+                        .push(chessdb_core_poc::GameId(id.0), Some(word), &view)
+                        .map_err(shared_query_error)?;
+                    found = true;
+                    break;
+                }
+                board
+                    .play_checkered(gigachess::Move::from_word(word))
+                    .map_err(|_| bad("illegal explorer moves2"))?;
+            }
+            if !found && target.holds(&board) {
+                collector
+                    .push(chessdb_core_poc::GameId(id.0), None, &view)
+                    .map_err(shared_query_error)?;
+            }
+        }
+        c.check()?;
+        Ok(collector.finish())
+    }
     /// Return attributed witnesses for one selected record, with no arbitrary
     /// matching board for independent clauses. None is nonmembership;
     /// Some(empty) is a valid selected record with no positive evidence.
