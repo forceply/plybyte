@@ -1230,7 +1230,7 @@ impl<'data> SharedWalk<'data, '_, '_> {
                     .map_err(shared_query_error)?;
             } else {
                 self.state
-                    .observe(&board, self.labels, endpoint)
+                    .observe_native(&board, self.labels, endpoint)
                     .map_err(shared_query_error)?;
             }
             if self.state.decided()

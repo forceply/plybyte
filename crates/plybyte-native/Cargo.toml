@@ -8,7 +8,7 @@ repository.workspace = true
 publish = false
 
 [dependencies]
-chessdb-core-poc = { git = "https://github.com/itshak/plybyte.git", rev = "404fe08d8e80ddf044ba76d0cade1f49f168438b" }
+chessdb-core-poc = { git = "https://github.com/itshak/plybyte.git", rev = "ed18fc43d1894e44f817408e8f89109308e597c5" }
 raw-lmdb-official = { package = "lmdb-master3-sys", path = "../../vendor/lmdb-master3-sys", features = ["bindgen"] }
 plybyte-core.workspace = true
 plybyte-index-lab = { path = "../plybyte-index-lab", features = ["native"] }
