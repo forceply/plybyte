@@ -125,6 +125,8 @@ fn main() {
         "simultaneous-early",
         "negated-existence",
         "persistent-early",
+        "variation-persistent",
+        "variation-independent",
     ];
     if temporal {
         let w = q::Window::new(
@@ -155,6 +157,14 @@ fn main() {
         };
         let e4 = board("Pe4");
         let e2 = board("Pe2");
+        let variation = q::Window::new(
+            1,
+            4,
+            2,
+            plybyte::fragment::MoveNumbering::Relative,
+            q::VariationScope::AllVariations,
+        )
+        .unwrap();
         cases.extend([
             (
                 temporal_names[0],
@@ -171,7 +181,21 @@ fn main() {
                 exists(e4.clone(), w).negate(),
                 q::Sort::Id,
             ),
-            (temporal_names[3], exists(e4, persistent), q::Sort::Id),
+            (
+                temporal_names[3],
+                exists(e4.clone(), persistent),
+                q::Sort::Id,
+            ),
+            (
+                temporal_names[4],
+                exists(e4.clone(), variation),
+                q::Sort::Id,
+            ),
+            (
+                temporal_names[5],
+                exists(e4, variation).and(exists(board("Pd4"), variation)),
+                q::Sort::Id,
+            ),
         ]);
     }
     let reverse: BTreeMap<_, _> = map

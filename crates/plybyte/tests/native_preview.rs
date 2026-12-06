@@ -1885,10 +1885,79 @@ fn shared_query_native_mainline_independent_and_simultaneous() {
         let unsupported = q::Query::new(q::Expr::atom(q::RecordAtom::Exists(
             q::PositionSearch::new(seven, variant).unwrap(),
         )));
-        assert!(matches!(
-            s.shared_query_page(&unsupported, &req),
-            Err(Error::Unsupported(_))
-        ));
+        assert_eq!(ids(&unsupported)?, vec![1, 2]);
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}
+
+#[test]
+fn shared_query_native_variations_preserve_paths_and_persistence() {
+    use plybyte::native_query as q;
+    let root = scratch();
+    let db = NativeDatabase::create(
+        &root.0.join("shared-variation"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
+    let c = Cancel::default();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    let query = |piece, scope, length| {
+        let w = q::Window::new(1, 40, length, fragment::MoveNumbering::Relative, scope).unwrap();
+        q::Query::new(q::Expr::atom(q::RecordAtom::Exists(
+            q::PositionSearch::new(
+                q::Expr::atom(q::BoardAtom::Fragment(q::FragmentCondition::new(
+                    metadata::parse_fragment(piece).unwrap(),
+                ))),
+                w,
+            )
+            .unwrap(),
+        )))
+    };
+    db.read(&c, |s| {
+        let main = query("Pd4", q::VariationScope::Mainline, 2);
+        let all = query("Pd4", q::VariationScope::AllVariations, 2);
+        let req = q::PageRequest::new(10).unwrap().with_total();
+        assert_eq!(
+            s.shared_query_page(&main, &req)?.ids,
+            vec![chessdb_core_poc::GameId(2)]
+        );
+        assert_eq!(
+            s.shared_query_page(&all, &req)?.ids,
+            vec![chessdb_core_poc::GameId(1), chessdb_core_poc::GameId(2)]
+        );
+        let all = all.with_projection(q::Projection::AllWitnesses);
+        let hits = s.shared_record_witnesses(GameId(1), &all)?.unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(
+            (
+                &hits[0].variation,
+                hits[0].ply,
+                hits[0].start_ply,
+                hits[0].next
+            ),
+            (&vec![0, 0], 2, 1, None)
+        );
+        let root_query = query("Pe2", q::VariationScope::AllVariations, 1)
+            .with_projection(q::Projection::AllWitnesses);
+        let hits = s.shared_record_witnesses(GameId(1), &root_query)?.unwrap();
+        assert_eq!(
+            hits.iter()
+                .map(|h| (h.variation.clone(), h.ply))
+                .collect::<Vec<_>>(),
+            vec![
+                (vec![], 0),
+                (vec![0, 0], 0),
+                (vec![0, 0], 1),
+                (vec![0, 0], 2)
+            ]
+        );
+        let first = root_query.with_projection(q::Projection::FirstWitnessPerClause);
+        let hits = s.shared_record_witnesses(GameId(1), &first)?.unwrap();
+        assert_eq!(hits.len(), 1);
+        assert!(hits[0].variation.is_empty());
         Ok(())
     })
     .unwrap();

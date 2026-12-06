@@ -1134,6 +1134,89 @@ impl chessdb_core_poc::query::Capabilities for SharedMetadataCapabilities {
         )
     }
 }
+// Only the branch descriptors and borrowed line slices are retained.
+// Mainline and alternatives are each replayed once, with one checkpoint
+// per active recursion level, not a materialized game or annotations.
+type SharedBranches<'a> = BTreeMap<Vec<u32>, Vec<(u32, u32, &'a [u8])>>;
+struct SharedWalk<'data, 'state, 'plan> {
+    id: chessdb_core_poc::GameId,
+    labels: chessdb_core_poc::query::MoveLabels,
+    state: &'state mut chessdb_core_poc::query::ReplayState<'plan>,
+    c: &'state Cancel,
+    branches: SharedBranches<'data>,
+}
+impl<'data> SharedWalk<'data, '_, '_> {
+    fn line(
+        &mut self,
+        mut board: gigachess::Board,
+        words: &'data [u8],
+        base: u32,
+        path: &mut Vec<u32>,
+    ) -> Result<()> {
+        use chessdb_core_poc::OccurrenceRef;
+        let children = self.branches.remove(path.as_slice()).unwrap_or_default();
+        let mut children = children.into_iter().peekable();
+        let mut checkpoint = Vec::new();
+        let len = u32::try_from(words.len() / 2).map_err(bad)?;
+        for local in 0..=len {
+            self.c.check()?;
+            let ply = base
+                .checked_add(local)
+                .ok_or_else(|| bad("shared ply overflow"))?;
+            let next = if local < len {
+                let i = local as usize * 2;
+                Some(u16::from_le_bytes([words[i], words[i + 1]]))
+            } else {
+                None
+            };
+            let endpoint = OccurrenceRef {
+                game: self.id,
+                variation: path,
+                ply,
+                next,
+            };
+            if local == 0 && !path.is_empty() {
+                self.state
+                    .branch_root(endpoint)
+                    .map_err(shared_query_error)?;
+            } else {
+                self.state
+                    .observe(&board, self.labels, endpoint)
+                    .map_err(shared_query_error)?;
+            }
+            if self.state.decided() {
+                return Ok(());
+            }
+            if children.peek().is_some_and(|x| x.0 == local) {
+                self.state.save_prefix(&mut checkpoint);
+                while children.peek().is_some_and(|x| x.0 == local) {
+                    let (_, alt, line) = children.next().expect("peeked child");
+                    self.state
+                        .restore_prefix(&checkpoint)
+                        .map_err(shared_query_error)?;
+                    path.extend([local, alt]);
+                    self.line(board, line, ply, path)?;
+                    path.truncate(path.len() - 2);
+                    if self.state.decided() {
+                        return Ok(());
+                    }
+                }
+                self.state
+                    .restore_prefix(&checkpoint)
+                    .map_err(shared_query_error)?;
+            }
+            if let Some(word) = next {
+                board
+                    .play_fast(gigachess::Move::from_word(word))
+                    .map_err(|_| bad("illegal shared moves2"))?;
+            }
+        }
+        if children.next().is_some() {
+            return Err(bad("shared variation anchor"));
+        }
+        Ok(())
+    }
+}
 fn shared_kind(kind: RecordKind) -> chessdb_core_poc::query::RecordKind {
     use chessdb_core_poc::query::RecordKind as K;
     match kind {
@@ -2458,9 +2541,9 @@ impl Pinned<'_> {
         c.check()?;
         Ok(page.finish())
     }
-    /// One compiled query, one native borrowed mainline replay per
-    /// eligible record, and bounded page collection. All-variation and
-    /// terminal expressions are rejected until their native drivers qualify.
+    /// One compiled query, native borrowed move replay per eligible
+    /// record, and bounded page collection. Terminal expressions are
+    /// rejected until their native driver qualifies.
     pub fn shared_query_page(
         &self,
         query: &chessdb_core_poc::query::Query,
@@ -2474,7 +2557,7 @@ impl Pinned<'_> {
                 "use shared record witnesses for evidence",
             ));
         }
-        let plan = q::ReplayPlan::new(query, &SharedMetadataCapabilities, false)
+        let plan = q::ReplayPlan::new(query, &SharedMetadataCapabilities, true)
             .map_err(shared_query_error)?;
         if !plan.needs_replay() {
             return self.shared_metadata_page(query, request, c);
@@ -2502,7 +2585,7 @@ impl Pinned<'_> {
             }
             let view = SharedHeader(&header);
             state.reset();
-            self.replay_shared_mainline(&header, &mut state, c)?;
+            self.replay_shared_record(&header, &mut state, c)?;
             if state
                 .finish(&view, &mut scratch)
                 .map_err(shared_query_error)?
@@ -2530,7 +2613,7 @@ impl Pinned<'_> {
     ) -> Result<Option<Vec<chessdb_core_poc::query::Witness>>> {
         use chessdb_core_poc::query as q;
         c.check()?;
-        let plan = q::ReplayPlan::new(query, &SharedMetadataCapabilities, false)
+        let plan = q::ReplayPlan::new(query, &SharedMetadataCapabilities, true)
             .map_err(shared_query_error)?;
         let header = self.tables.header(self.tx, id)?;
         if !query
@@ -2541,7 +2624,7 @@ impl Pinned<'_> {
         }
         let mut state = plan.state();
         if plan.needs_replay() {
-            self.replay_shared_mainline(&header, &mut state, c)?;
+            self.replay_shared_record(&header, &mut state, c)?;
         }
         let (truth, witnesses) = state
             .finish(&SharedHeader(&header), &mut String::new())
@@ -2549,53 +2632,42 @@ impl Pinned<'_> {
         c.check()?;
         Ok((truth == q::Truth::Yes).then(|| witnesses.to_vec()))
     }
-    fn replay_shared_mainline(
+    fn replay_shared_record(
         &self,
         header: &Header,
         state: &mut chessdb_core_poc::query::ReplayState<'_>,
         c: &Cancel,
     ) -> Result<()> {
-        use chessdb_core_poc::{query::MoveLabels, OccurrenceRef};
+        use chessdb_core_poc::query::MoveLabels;
         let (start, words) =
             self.tables
                 .borrowed_moves(self.tx, header.id, header.mainline_plies)?;
-        let mut board = start.board()?;
-        let labels = MoveLabels::new(&board);
-        let id = chessdb_core_poc::GameId(header.id.0);
-        for (ply, word) in words.chunks_exact(2).enumerate() {
-            c.check()?;
-            let word = u16::from_le_bytes([word[0], word[1]]);
-            state
-                .observe(
-                    &board,
-                    labels,
-                    OccurrenceRef {
-                        game: id,
-                        variation: &[],
-                        ply: ply as u32,
-                        next: Some(word),
-                    },
-                )
-                .map_err(shared_query_error)?;
-            if state.decided() {
-                return Ok(());
-            }
-            board
-                .play_fast(gigachess::Move::from_word(word))
-                .map_err(|_| bad("illegal shared moves2"))?;
+        let board = start.board()?;
+        let mut branches = SharedBranches::default();
+        if state.needs_variations() {
+            let mut count = 0usize;
+            self.visit_borrowed_variations(header.id, c, |path, words| {
+                count += 1;
+                if count > 100_000 {
+                    return Err(Error::Invalid("shared variation descriptor limit".into()));
+                }
+                let n = path.len();
+                branches.entry(path[..n - 2].to_vec()).or_default().push((
+                    path[n - 2],
+                    path[n - 1],
+                    words,
+                ));
+                Ok(())
+            })?;
         }
-        state
-            .observe(
-                &board,
-                labels,
-                OccurrenceRef {
-                    game: id,
-                    variation: &[],
-                    ply: header.mainline_plies,
-                    next: None,
-                },
-            )
-            .map_err(shared_query_error)?;
+        let mut walk = SharedWalk {
+            id: chessdb_core_poc::GameId(header.id.0),
+            labels: MoveLabels::new(&board),
+            state,
+            c,
+            branches,
+        };
+        walk.line(board, words, 0, &mut Vec::new())?;
         c.check()
     }
     pub fn visit_records(
