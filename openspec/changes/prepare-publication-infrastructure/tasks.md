@@ -10,7 +10,7 @@
 ## Release decision update (2026-12-06)
 
 - [x] Align internal practical preview packages to 0.2.0, preserve accepted a289b03, recheck all seven crate names and both language package names (3b1e802; all HTTP 404).
-- [ ] Complete version-aligned rehearsal 47600802880 and preserve exact manifest/artifacts.
+- [x] Complete version-aligned rehearsal 47600802880 (14/14) and preserve exact manifest/artifacts (docs/internal-preview-0.2.0.json).
 - [ ] Public publication **deferred by owner** pending coordinated native API maturity, application acceptance and explicit authorization. Do not enable publication or create public release/tag.
 
 See docs/coordinated-native-03-handoff.md. Existing publication infrastructure and configuration guidance are retained for later owner review.

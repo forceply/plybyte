@@ -1,0 +1,119 @@
+{
+  "status": "qualified internal preview; publication deferred",
+  "baseline": "a289b03439ba40f7846e9a75d4dae74e2f1e2f90",
+  "manifest": {
+    "source_revision": "3b1e802e11190f59bcdd3f1caccb2930188011b7",
+    "version": "0.2.0",
+    "run_id": "47600802880",
+    "files": [
+      {
+        "path": "cargo/plybyte-0.2.0.crate",
+        "sha256": "aae11fa65cd4da9d29e3994f76e736d11eaa6993248ccb8d283b5ad143d749c9",
+        "bytes": 14741
+      },
+      {
+        "path": "cargo/plybyte-cli-0.2.0.crate",
+        "sha256": "12c00c407e31b518331508c3383e5d009b47ff692bdb328b9bcdca24fcad6ca8",
+        "bytes": 12868
+      },
+      {
+        "path": "cargo/plybyte-core-0.2.0.crate",
+        "sha256": "3faf7b00cdb1669cd1c7b167121eaa8acf85aa67b34e0aadca74c9701ef5e2bd",
+        "bytes": 13188
+      },
+      {
+        "path": "cargo/plybyte-heed3-0.2.0.crate",
+        "sha256": "77727e17bad36d5990b6f509db9b44e115f768e78cc6bc512407deb15ff1a96d",
+        "bytes": 75870
+      },
+      {
+        "path": "cargo/plybyte-index-0.2.0.crate",
+        "sha256": "e07f268331b1f6c86a40fd7b3f9cd33deefb2ebc27a18273aad02a0d9818f8c6",
+        "bytes": 81571
+      },
+      {
+        "path": "cargo/plybyte-lmdb-sys-0.2.0.crate",
+        "sha256": "b5a0330a5b379e7070ee5c67d459126841f1ad2c73a6aa234c38c0701a1cfb54",
+        "bytes": 143227
+      },
+      {
+        "path": "cargo/plybyte-native-0.2.0.crate",
+        "sha256": "8064c071834a7854e8478ba20f8b011b514898a4fa1c2cd4cd2db0e307c7686e",
+        "bytes": 60635
+      },
+      {
+        "path": "cargo/staged-source.tar.gz",
+        "sha256": "c7dba43f86297c9c183025f980bfc0119d312e687df9713533f81c5f3edc642c",
+        "bytes": 368540
+      },
+      {
+        "path": "github/plybyte-cli-0.2.0-linux-arm64.zip",
+        "sha256": "69128ec00314cd0921016d969d52318ea6887102445117fecb5846e4ea943f04",
+        "bytes": 1587928
+      },
+      {
+        "path": "github/plybyte-cli-0.2.0-linux-x64.zip",
+        "sha256": "1882fded540e749d18fb78261f692da34c0e8baa659b372ebdc6ae603e09abda",
+        "bytes": 1672807
+      },
+      {
+        "path": "github/plybyte-cli-0.2.0-mac-arm64.zip",
+        "sha256": "e5bfc2208395b59bd1abfed8187340b3843230bd34a208258a98a1340cbe537b",
+        "bytes": 1507290
+      },
+      {
+        "path": "github/plybyte-cli-0.2.0-mac-x64.zip",
+        "sha256": "2f2f417db344b5b4bb1acb01d56972938f170da6136d95ea7673ba7947bad6fb",
+        "bytes": 1591549
+      },
+      {
+        "path": "github/plybyte-cli-0.2.0-win-arm64.zip",
+        "sha256": "d6d25ed42035d9da1b36bc2d8c29caf0b6d8660328f7743aeaff031c57a4cdb0",
+        "bytes": 1414694
+      },
+      {
+        "path": "github/plybyte-cli-0.2.0-win-x64.zip",
+        "sha256": "1b200c3934b4e9797d7a974a43e417fb438d8f0cad16844a4dafa02d69a45d66",
+        "bytes": 1508015
+      },
+      {
+        "path": "npm/plybyte-0.2.0.tgz",
+        "sha256": "e1cc8b4a915ca31a4d51135b1d97f453581bc88ab002716b8dbe7494a95d6c1a",
+        "bytes": 10334919
+      },
+      {
+        "path": "pypi/plybyte-0.2.0-cp39-abi3-macosx_10_12_x86_64.whl",
+        "sha256": "4c5e12fa094843188d29abb5a4a8a8b12007ef8dcf733b89f48419b12cd78310",
+        "bytes": 1705968
+      },
+      {
+        "path": "pypi/plybyte-0.2.0-cp39-abi3-macosx_11_0_arm64.whl",
+        "sha256": "0ab16329dcc41dbe530aecd1e6f3ff8132fec320776045df9ff7090818068fb3",
+        "bytes": 1621609
+      },
+      {
+        "path": "pypi/plybyte-0.2.0-cp39-abi3-manylinux_2_38_aarch64.whl",
+        "sha256": "7acdae05ff382ae45ffdcc77b784999f77d988313eba9ea9ef9cd3a6d1540c52",
+        "bytes": 1740090
+      },
+      {
+        "path": "pypi/plybyte-0.2.0-cp39-abi3-manylinux_2_38_x86_64.whl",
+        "sha256": "9836b7700d26cdfe062173cfed7cc39dee80ece609d9c84ab8e639a56a1b72b6",
+        "bytes": 1819880
+      },
+      {
+        "path": "pypi/plybyte-0.2.0-cp39-abi3-win_amd64.whl",
+        "sha256": "a1913eff113b23db5fda13c790ca550629dac858b8c6b0f618f9912dd603bf8b",
+        "bytes": 1644029
+      },
+      {
+        "path": "pypi/plybyte-0.2.0-cp39-abi3-win_arm64.whl",
+        "sha256": "35e4f99e6b23a1a1a375f8f02c616ac6e464753e56fce2e41fd17d50cac9bb1b",
+        "bytes": 1536642
+      }
+    ]
+  },
+  "archive_sha256": "026515d5d343fe6aa4287534fd46209100b96e97bbdfd72071868e6fe7084c30",
+  "run": "https://github.com/itshak/plybyte/actions/runs/47600802880",
+  "jobs": 14
+}
