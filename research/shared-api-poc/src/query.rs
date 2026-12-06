@@ -8,6 +8,10 @@ use crate::{Fragment, GameId, MoveNumbering, OccurrenceRef, PositionQuery, Valid
 use gigachess::{Board, Color, Role};
 use std::collections::{BTreeMap, BTreeSet};
 
+#[path = "query_cursor.rs"]
+mod cursor_codec;
+pub use cursor_codec::CURSOR_WIRE_MAX_BYTES;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum QueryError {
@@ -840,6 +844,10 @@ pub enum Projection {
     FirstWitnessPerClause,
     AllWitnesses,
 }
+/// Maximum charged storage for one record's explicitly requested witnesses.
+/// This is an in-memory allocation budget, not a wire-format byte count.
+pub const MAX_WITNESS_BYTES: usize = 16 * 1024 * 1024;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Sort {
@@ -1656,7 +1664,7 @@ impl ReplayState<'_> {
                 .witness_bytes
                 .checked_add(bytes)
                 .ok_or(QueryError::ResourceLimit)?;
-            if self.witness_bytes > 16 * 1024 * 1024 {
+            if self.witness_bytes > MAX_WITNESS_BYTES {
                 return Err(QueryError::ResourceLimit);
             }
             if let Some(index) = replace {
@@ -1761,6 +1769,10 @@ impl PageRequest {
     pub fn after(mut self, cursor: Cursor) -> Self {
         self.after = Some(cursor);
         self
+    }
+    /// Whether the request requires an exact complete membership count.
+    pub fn wants_total(&self) -> bool {
+        self.exact_total
     }
     pub fn with_total(mut self) -> Self {
         self.exact_total = true;
@@ -2876,6 +2888,18 @@ mod tests {
                 .ordered_resume_after(),
             Some(GameId(1))
         );
+        let only = PageRequest::count_only();
+        assert!(only.wants_total());
+        let mut count = PageCollector::new(snapshot, &q, &only).unwrap();
+        count.push(GameId(1), &view).unwrap();
+        count.push(GameId(2), &view).unwrap();
+        let page = count.finish();
+        assert_eq!(page.exact_total, Some(2));
+        assert!(page.ids.is_empty() && page.next.is_none());
+        assert!(matches!(
+            PageCollector::new(snapshot, &q, &PageRequest::count_only().after(cursor)),
+            Err(QueryError::Invalid(_))
+        ));
         let counted = request.with_total();
         assert_eq!(
             PageCollector::new(snapshot, &q, &counted)
