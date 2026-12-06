@@ -32,7 +32,7 @@ jobs:
           cargo +1.97.1 build --locked --release --manifest-path research/shared-api-consumer/Cargo.toml --bin metadata_pair
           python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/corpus"
           stem=$(python3 -c 'import json,sys; print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["stem"])' "${{ matrix.tier }}")
-          /usr/bin/time -v -o evidence/resources.txt research/shared-api-consumer/target/release/metadata_pair "$RUNNER_TEMP/corpus/native/$stem.2cbh" "$RUNNER_TEMP/paired.pb" > evidence/report.json
+          /usr/bin/time -v -o evidence/resources.txt research/shared-api-consumer/target/release/metadata_pair "$RUNNER_TEMP/corpus/native/$stem.2cbh" "$RUNNER_TEMP/paired.pb" "${{ matrix.tier }}" > evidence/report.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

@@ -32,7 +32,11 @@ fn missing(field: q::Field) -> q::Expr<q::RecordAtom> {
 }
 fn main() {
     let a: Vec<_> = std::env::args_os().skip(1).collect();
-    assert_eq!(a.len(), 2, "source.2cbh native.pb");
+    assert!(
+        a.len() == 2 || a.len() == 3,
+        "source.2cbh native.pb [smoke|rich]"
+    );
+    let temporal = a.get(2).is_some_and(|v| v == "smoke");
     let source = Path::new(&a[0]);
     let cb = Database::open(source).unwrap();
     let session = MetadataSession::new(&cb).unwrap();
@@ -85,7 +89,7 @@ fn main() {
     let year = number(q::NumberField::Year, Some(2015), Some(2026));
     let rating = number(q::NumberField::WhiteElo, Some(1800), Some(2300));
     let eco = text(q::TextField::Eco, "B", plybyte::metadata::TextMatch::Prefix);
-    let cases = [
+    let mut cases = vec![
         ("all", q::Expr::True, q::Sort::Id),
         ("event", event.clone(), q::Sort::Id),
         ("site", site.clone(), q::Sort::Id),
@@ -116,6 +120,64 @@ fn main() {
         ("rating-sort", rating, q::Sort::WhiteEloDescending),
         ("eco", eco, q::Sort::Id),
     ];
+    let temporal_names = [
+        "independent-early",
+        "simultaneous-early",
+        "negated-existence",
+        "persistent-early",
+    ];
+    if temporal {
+        let w = q::Window::new(
+            1,
+            2,
+            1,
+            plybyte::fragment::MoveNumbering::Relative,
+            q::VariationScope::Mainline,
+        )
+        .unwrap();
+        let persistent = q::Window::new(
+            1,
+            3,
+            3,
+            plybyte::fragment::MoveNumbering::Relative,
+            q::VariationScope::Mainline,
+        )
+        .unwrap();
+        let board = |p| {
+            q::Expr::atom(q::BoardAtom::Fragment(q::FragmentCondition::new(
+                plybyte::metadata::parse_fragment(p).unwrap(),
+            )))
+        };
+        let exists = |expr, window| {
+            q::Expr::atom(q::RecordAtom::Exists(
+                q::PositionSearch::new(expr, window).unwrap(),
+            ))
+        };
+        let e4 = board("Pe4");
+        let e2 = board("Pe2");
+        cases.extend([
+            (
+                temporal_names[0],
+                exists(e4.clone(), w).and(exists(e2.clone(), w)),
+                q::Sort::Id,
+            ),
+            (
+                temporal_names[1],
+                exists(e4.clone().and(e2), w),
+                q::Sort::Id,
+            ),
+            (
+                temporal_names[2],
+                exists(e4.clone(), w).negate(),
+                q::Sort::Id,
+            ),
+            (temporal_names[3], exists(e4, persistent), q::Sort::Id),
+        ]);
+    }
+    let reverse: BTreeMap<_, _> = map
+        .iter()
+        .map(|(&local, &source)| (source, local))
+        .collect();
     let mut reports = serde_json::Map::new();
     for (name, expr, sort) in cases {
         let query = q::Query::new(expr).with_sort(sort);
@@ -141,7 +203,7 @@ fn main() {
                     cb_first = Some(p);
                 } else {
                     let p = db
-                        .read(&c, |s| s.shared_metadata_page(&query, &first))
+                        .read(&c, |s| s.shared_query_page(&query, &first))
                         .unwrap();
                     times_pb.push(start.elapsed().as_secs_f64() * 1000.);
                     pb_first = Some(p);
@@ -178,7 +240,7 @@ fn main() {
                 let mut ids = Vec::new();
                 let mut total = None;
                 loop {
-                    let p = s.shared_metadata_page(&query, &request)?;
+                    let p = s.shared_query_page(&query, &request)?;
                     if total.is_none() {
                         total = p.exact_total;
                     }
@@ -197,7 +259,53 @@ fn main() {
         for id in &actual {
             hash.update(id.to_be_bytes());
         }
-        reports.insert(name.into(),serde_json::json!({"count":actual.len(),"membership_sha256":format!("{:x}",hash.finalize()),"cbvault_first_page_ms":times_cb,"plybyte_first_page_ms":times_pb}));
+        let mut witness_count = 0u64;
+        let mut witness_hash = Sha256::new();
+        if temporal_names.contains(&name) {
+            let projected = query.clone().with_projection(q::Projection::AllWitnesses);
+            db.read(&c, |s| {
+                for &source in &actual {
+                    let mut cb_hits = session
+                        .record_witnesses(
+                            cbvault::query::GameId(source),
+                            &projected,
+                            q::Cancellation::default(),
+                        )
+                        .unwrap()
+                        .expect("selected CBVault record");
+                    let mut pb_hits = s
+                        .shared_record_witnesses(plybyte::GameId(reverse[&source]), &projected)?
+                        .expect("selected PlyByte record");
+                    // Source-local identity mapping is explicit. Sort by exact
+                    // canonical occurrence identity, not backend traversal order.
+                    for h in &mut pb_hits {
+                        h.game = cbvault::query::GameId(source);
+                    }
+                    let key = |h: &q::Witness| {
+                        (h.clause, h.variation.clone(), h.ply, h.next, h.start_ply)
+                    };
+                    cb_hits.sort_by_key(key);
+                    pb_hits.sort_by_key(key);
+                    assert_eq!(cb_hits, pb_hits, "{name} source record {source}");
+                    for h in &pb_hits {
+                        witness_count += 1;
+                        witness_hash.update(source.to_be_bytes());
+                        witness_hash.update(h.clause.to_be_bytes());
+                        witness_hash.update(h.ply.to_be_bytes());
+                        witness_hash.update(h.start_ply.to_be_bytes());
+                        witness_hash.update([u8::from(h.next.is_some())]);
+                        witness_hash.update(h.next.unwrap_or_default().to_be_bytes());
+                        witness_hash.update((h.variation.len() as u32).to_be_bytes());
+                        for v in &h.variation {
+                            witness_hash.update(v.to_be_bytes());
+                        }
+                    }
+                }
+                Ok(())
+            })
+            .unwrap();
+        }
+        reports.insert(name.into(),serde_json::json!({"count":actual.len(),"membership_sha256":format!("{:x}",hash.finalize()),"cbvault_first_page_ms":times_cb,"plybyte_first_page_ms":times_pb,"witness_count":witness_count,"witness_sha256":format!("{:x}",witness_hash.finalize())}));
     }
     assert_eq!(
         db.read(&c, |s| s.verify()).unwrap() as u64,

@@ -2,10 +2,10 @@
 - [x] Establish separate experimental change on existing convergence lineage; preserve practical baseline and release hold.
 - [x] Implement and qualify shared Boolean metadata primitives, event/site, missing/present, bounded validation, capability preflight, structured errors (47604340812 3/3). Native cross-backend semantics remain a separate gate.
 - [x] Qualify initial pure board expression and branch-local persistence/window primitives (47604340812 3/3); integrated occurrence execution remains open.
-- [ ] Integrate compiled metadata with native pinned readers, shared ID/count pages, cancellation and snapshot consistency in both backends.
+- [x] Integrate and qualify initial shared metadata on both native readers, full ordered membership and counts at 25k/100k (47605195987 2/2), PlyByte correctness 47605195951 8/8 and CBVault corrected OpenSpec CI 47605569148. Broader metadata coverage/undecodable fields remain open.
 - [ ] Reconcile borrowed record/variation interfaces and native plans; qualify actual result identities.
 - [ ] Receive qualified PR16 material source; extract once with provenance and independently test both native engines.
-- [ ] Integrate simultaneous and independent temporal conditions; verify variation-local witnesses and pruning.
+- [ ] Integrate simultaneous and independent temporal conditions; verify variation-local witnesses and pruning. Shared one-pass evaluator passed 47605759400 3/3. Mainline native adapters implemented a7a4505 and CBVault 901d47c; paired occurrence qualification pending.
 - [ ] Complete common metadata coverage, exact positions, terminal, sorting/pagination and capability contracts; clarify future extension semantics with contributor.
 - [ ] Qualify paired actual native plans on 25k, rich 100k, 1M where justified; no meaningful unexplained regression.
 - [ ] Review P7 application requirements, migration and coordinated adoption; no publication or breaking merge without approval.
