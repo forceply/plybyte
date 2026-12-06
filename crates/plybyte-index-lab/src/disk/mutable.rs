@@ -1020,6 +1020,13 @@ fn key_game_count_hint(r: &impl DiskRead, k: &Key) -> Result<Option<u64>> {
     }
     Ok(Some(n))
 }
+/// Exact-directory count only; a missing directory does not prove absence.
+pub fn shared_position_game_count_hint(
+    r: &impl DiskRead,
+    target: &chessdb_core_poc::query::ExactPosition,
+) -> Result<Option<u64>> {
+    key_game_count_hint(r, &Key::from_shared_position(target))
+}
 /// A missing directory is not proof of absence: singleton positions
 /// can be routed by fingerprints. Only choose this path for an actual
 /// full-key directory of sufficiently selective postings.

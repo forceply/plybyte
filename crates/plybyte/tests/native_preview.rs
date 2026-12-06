@@ -2428,3 +2428,62 @@ fn shared_explorer_selective_postings_equal_native_replay() {
     .unwrap();
     db.close();
 }
+
+#[test]
+fn shared_explorer_adaptive_metadata_first_preserves_exact_results() {
+    use plybyte::native_query as q;
+    let root = scratch();
+    let db = NativeDatabase::create(
+        &root.0.join("adaptive-explorer"),
+        IndexOptions::REFERENCE,
+        opts(),
+    )
+    .unwrap();
+    let c = Cancel::default();
+    let a = "[Event \"E4\"]\n[Date \"2000.01.01\"]\n[Result \"*\"]\n\n1. e4 *\n\n";
+    let b = "[Event \"D4\"]\n[Date \"2000.01.01\"]\n[Result \"*\"]\n\n1. d4 *\n\n";
+    let mut pgn = String::new();
+    for i in 0..4096 {
+        pgn.push_str(if i % 2 == 0 { a } else { b });
+    }
+    assert_eq!(
+        db.import_pgn(Input::new(&pgn), 128, &c).unwrap().committed,
+        4096
+    );
+    db.read(&c, |s| {
+        let game = s.game(GameId(1))?;
+        let mut board = gigachess::Board::startpos();
+        board
+            .play_checkered(gigachess::Move::from_word(game.line.moves[0].word))
+            .unwrap();
+        let target = q::ExactPosition::from_board(&board);
+        let req = q::PageRequest::new(10).unwrap().with_total();
+        let all = q::Query::new(q::Expr::True);
+        let (indexed, used, examined) = s.shared_opening_page_measured(&all, &target, &req)?;
+        assert!(used);
+        assert_eq!(examined, 2048);
+        assert_eq!(
+            indexed,
+            s.shared_opening_page_replay_control(&all, &target, &req)?
+        );
+        let only_recent = q::Query::new(q::Expr::atom(q::RecordAtom::Metadata(
+            q::MetadataAtom::Number {
+                field: q::NumberField::Year,
+                min: Some(2020),
+                max: None,
+            },
+        )));
+        let (filtered, used, examined) =
+            s.shared_opening_page_measured(&only_recent, &target, &req)?;
+        assert!(!used);
+        assert_eq!(examined, 4096);
+        assert_eq!(filtered.total, 0);
+        assert_eq!(
+            filtered,
+            s.shared_opening_page_replay_control(&only_recent, &target, &req)?
+        );
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}

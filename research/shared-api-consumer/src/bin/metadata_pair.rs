@@ -908,6 +908,12 @@ fn main() {
                     assert!(used_postings, "selective posting path");
                     assert!(examined < import.committed);
                 }
+                if name == "e4-both-year" && b.total == 0 {
+                    assert!(
+                        !used_postings,
+                        "broad position with selective metadata must use header scan"
+                    );
+                }
                 if name.starts_with("start") {
                     assert!(!used_postings, "broad root must retain native scan");
                 }

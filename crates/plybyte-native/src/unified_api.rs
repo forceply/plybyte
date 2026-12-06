@@ -2995,6 +2995,58 @@ impl Pinned<'_> {
         let numeric = shared_numeric_header(query);
         let needs_attributes = shared_needs_attributes(query);
         let mut examined = 0u64;
+        let records = self.count()?;
+        let index = Lmdb {
+            table: self.tables.index,
+            tx: self.tx,
+        };
+        let mut choose_postings = use_postings && self.coverage.exact_positions;
+        // Wide position postings lose to a sequential header scan when
+        // almost no records pass metadata. Sample only to choose a plan.
+        // Errors in sampled noncandidate headers never become query errors;
+        // the actual selected execution still validates all needed facts.
+        let sample_wide_postings =
+            if choose_postings && records >= 4096 && !matches!(query.expression(), q::Expr::True) {
+                mutable::shared_position_game_count_hint(&index, target)?.is_some_and(|n| {
+                    n.saturating_mul(4) > records
+                        && n.saturating_mul(4) <= records.saturating_mul(3)
+                })
+            } else {
+                false
+            };
+        if sample_wide_postings {
+            let mut sample = 0u64;
+            let mut matches = 0u64;
+            let mut reliable = true;
+            for row in self.tables.header.iter(self.tx).map_err(io)?.take(64) {
+                c.check()?;
+                sample += 1;
+                let result = (|| -> Result<bool> {
+                    let (k, bytes) = row.map_err(io)?;
+                    let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
+                    if !query
+                        .eligibility()
+                        .accepts(shared_kind(self.tables.record_kind(self.tx, id)?))
+                    {
+                        return Ok(false);
+                    }
+                    let view = self.shared_header(id, bytes, numeric, needs_attributes)?;
+                    collector
+                        .matches_header(&view, &mut scratch)
+                        .map_err(shared_query_error)
+                })();
+                match result {
+                    Ok(v) => matches += u64::from(v),
+                    Err(_) => {
+                        reliable = false;
+                        break;
+                    }
+                }
+            }
+            if reliable && sample == 64 && matches <= 1 {
+                choose_postings = false;
+            }
+        }
         let mut consume =
             |id: GameId, bytes: &[u8], posting: Option<(u32, Option<u16>)>| -> Result<()> {
                 c.check()?;
@@ -3050,26 +3102,16 @@ impl Pinned<'_> {
                 }
                 Ok(())
             };
-        let indexed = if use_postings && self.coverage.exact_positions {
-            mutable::visit_shared_mainline_first(
-                &Lmdb {
-                    table: self.tables.index,
-                    tx: self.tx,
-                },
-                self,
-                target,
-                self.count()?,
-                c,
-                |hit| {
-                    let bytes = self
-                        .tables
-                        .header
-                        .get(self.tx, &key(hit.game))
-                        .map_err(io)?
-                        .ok_or_else(|| bad("posting header missing"))?;
-                    consume(hit.game, bytes, Some((hit.ply, hit.next)))
-                },
-            )?
+        let indexed = if choose_postings {
+            mutable::visit_shared_mainline_first(&index, self, target, records, c, |hit| {
+                let bytes = self
+                    .tables
+                    .header
+                    .get(self.tx, &key(hit.game))
+                    .map_err(io)?
+                    .ok_or_else(|| bad("posting header missing"))?;
+                consume(hit.game, bytes, Some((hit.ply, hit.next)))
+            })?
         } else {
             false
         };
