@@ -2203,6 +2203,39 @@ fn shared_opening_explorer_first_mainline_terminal_and_ranked_snapshot() {
             assert_eq!(page.rows[0].ply, 0);
 
             assert_eq!(page.page.exact_total, Some(3));
+            let statistics = s.shared_opening_statistics(&query, &target)?;
+            assert_eq!(statistics.total, page.total);
+            assert_eq!(statistics.continuations, page.continuations);
+            assert!(statistics.matches(
+                page.snapshot,
+                &query.clone().with_sort(q::Sort::DateDescending),
+                &target
+            ));
+            let rows = s.shared_opening_rows(&query, &target, &req)?;
+            assert_eq!(rows.rows, page.rows);
+            assert_eq!(rows.page, page.page);
+            let id_query = query.clone().with_sort(q::Sort::Id);
+            let mut all = Vec::new();
+            let mut request = q::PageRequest::new(1).unwrap();
+            loop {
+                let rows = s.shared_opening_rows(&id_query, &target, &request)?;
+                assert!(rows.page.exact_total.is_none());
+                all.extend(rows.rows.into_iter().map(|r| r.id));
+                if let Some(cursor) = rows.page.next {
+                    request = q::PageRequest::new(1).unwrap().after(cursor);
+                } else {
+                    break;
+                }
+            }
+            assert_eq!(
+                all,
+                vec![
+                    chessdb_core_poc::GameId(1),
+                    chessdb_core_poc::GameId(2),
+                    chessdb_core_poc::GameId(3)
+                ]
+            );
+
             let nf3 = s.header(GameId(1))?;
             assert_eq!(nf3.white_elo, Some(2100));
             let g1 = s.game(GameId(1))?;
