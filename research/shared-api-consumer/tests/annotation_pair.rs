@@ -134,7 +134,7 @@ fn coordinated_plain_annotations_and_explicit_inventory() {
         let mut scratch = Vec::new();
         session
             .visit_resolved_annotations(
-                cq::GameId(1),
+                cbvault::query::GameId(1),
                 Demand::ALL,
                 &mut scratch,
                 |a| {
