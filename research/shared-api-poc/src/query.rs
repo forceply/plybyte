@@ -1412,10 +1412,8 @@ impl ReplayState<'_> {
     ) -> Result<()> {
         let reuse = !self.variations && self.plan.has_material_bounds();
         self.observe_impl(board, labels, endpoint, reuse)?;
-        if reuse {
-            if let Some(word) = endpoint.next {
-                self.material_epochs.advance(board, word);
-            }
+        if reuse && let Some(word) = endpoint.next {
+            self.material_epochs.advance(board, word);
         }
         Ok(())
     }
