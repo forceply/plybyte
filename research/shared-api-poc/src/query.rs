@@ -952,6 +952,7 @@ pub struct Query {
     eligibility: Eligibility,
     sort: Sort,
     projection: Projection,
+    annotation_inventory: Option<crate::annotation::Inventory>,
 }
 impl Query {
     pub fn new(expression: Expr<RecordAtom>) -> Self {
@@ -960,7 +961,17 @@ impl Query {
             eligibility: Eligibility::Games,
             sort: Sort::Id,
             projection: Projection::Ids,
+            annotation_inventory: None,
         }
+    }
+    /// Require the exact source inventory, refusing a narrower projection.
+    /// With no requirement, annotation atoms search the reader's advertised inventory.
+    pub fn with_annotation_inventory(mut self, inventory: crate::annotation::Inventory) -> Self {
+        self.annotation_inventory = Some(inventory);
+        self
+    }
+    pub fn required_annotation_inventory(&self) -> Option<crate::annotation::Inventory> {
+        self.annotation_inventory
     }
     pub fn with_eligibility(mut self, v: Eligibility) -> Self {
         self.eligibility = v;
@@ -1011,6 +1022,13 @@ impl Query {
         has(&self.expression)
     }
     pub fn validate(&self) -> Result<()> {
+        if let Some(inventory) = self.annotation_inventory {
+            if inventory == crate::annotation::Inventory::Unspecified
+                || !self.references_annotations()
+            {
+                return Err(QueryError::Invalid("annotation inventory requirement"));
+            }
+        }
         self.expression.validate(|a| match a {
             RecordAtom::Annotation(a) => a.validate(),
             RecordAtom::Metadata(m) => m.validate(),
@@ -1272,6 +1290,13 @@ pub struct ReplayPlan {
 impl ReplayPlan {
     pub fn new(query: &Query, caps: &impl Capabilities, variations: bool) -> Result<Self> {
         query.validate()?;
+        if query
+            .annotation_inventory
+            .is_some_and(|inventory| inventory != caps.annotation_inventory())
+        {
+            return Err(QueryError::Unsupported("required annotation inventory"));
+        }
+
         if !caps.eligibility(query.eligibility)
             || !caps.sort(query.sort)
             || query.sort.fields().iter().any(|f| !caps.field(*f))
@@ -2278,6 +2303,32 @@ impl Cancellation<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn required_annotation_inventory_is_enforced_before_execution() {
+        use crate::annotation::{Criterion, Inventory, Predicate, Scope};
+        let query = Query::new(Expr::atom(RecordAtom::Annotation(Predicate {
+            scope: Scope::Any,
+            criterion: Criterion::Any,
+        })))
+        .with_annotation_inventory(Inventory::NativeSource);
+        assert!(matches!(
+            ReplayPlan::new(&query, &Caps, true),
+            Err(QueryError::Unsupported("required annotation inventory"))
+        ));
+        assert!(
+            Query::new(Expr::True)
+                .with_annotation_inventory(Inventory::StoredLogical)
+                .validate()
+                .is_err()
+        );
+        assert!(
+            query
+                .clone()
+                .with_annotation_inventory(Inventory::Unspecified)
+                .validate()
+                .is_err()
+        );
+    }
     struct Caps;
     impl Capabilities for Caps {
         fn field(&self, f: Field) -> bool {

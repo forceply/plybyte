@@ -420,6 +420,7 @@ impl Encoder {
             eligibility,
             sort,
             projection,
+            annotation_inventory,
         } = query;
         self.byte(match eligibility {
             Eligibility::Games => 0,
@@ -442,7 +443,20 @@ impl Encoder {
             Projection::FirstWitnessPerClause => 1,
             Projection::AllWitnesses => 2,
         })?;
-        self.expr(expression, Self::record)
+        self.expr(expression, Self::record)?;
+        // Optional trailing requirement keeps previous unqualified cursor
+        // bindings byte-identical. Explicit bindings cannot be reused for
+        // an implicit or different inventory.
+        if let Some(inventory) = annotation_inventory {
+            self.byte(match inventory {
+                crate::annotation::Inventory::StoredLogical => 1,
+                crate::annotation::Inventory::NativeSource => 2,
+                crate::annotation::Inventory::Unspecified => {
+                    return Err(QueryError::Invalid("annotation inventory requirement"));
+                }
+            })?;
+        }
+        Ok(())
     }
 }
 
