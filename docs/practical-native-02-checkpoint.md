@@ -77,3 +77,22 @@ Publication rehearsal at 8e3c8ee (47586877584) passed all 13 jobs:
 six platform package builds and external installs, assembly, and six
 final npm tarball installations. The release remains owner-gated;
 repeat package qualification on the final selected source revision.
+
+Additional native durability regressions use a deliberately bounded 2 MiB
+map to force an actual MDB_MAP_FULL error after valid insertions, verify
+unchanged generation/records and absent receipt after rollback and reopen,
+then prove that the next small commit reuses the unallocated ID. A pinned
+reader regression verifies that records and receipts become visible
+together only in a fresh snapshot, not in the retained reader. The
+isolated runtime workflow now executes the durable tests under official
+1.0.3 before substitution and under 1.0.4 afterward. This is map
+exhaustion, not filesystem exhaustion; both runtime results are pending.
+
+The isolated two-runtime CI additionally builds the public multiprocess
+helper under each pristine LMDB version, then runs retained readers,
+concurrent query readers and a writer of the other version in both
+directions on each of the six platforms. The trace checks stable old
+snapshots, stale-generation rejection, cancellation, cached versus
+fallback opening statistics, final verification and compaction. The
+fixture is deliberately tiny; this is a mixed-runtime coordination
+regression, not a representative performance measurement.

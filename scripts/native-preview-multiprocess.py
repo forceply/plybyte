@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Bounded multiprocess acceptance on a private public-corpus database."""
 import json,pathlib,subprocess,sys,tempfile,time,statistics
-exe,cli,source,out=map(pathlib.Path,sys.argv[1:])
+if len(sys.argv) not in (5,6):
+    raise ValueError("reader-helper cli source evidence [writer-helper]")
+exe,cli,source,out=map(pathlib.Path,sys.argv[1:5])
 exe=exe.resolve();cli=cli.resolve();out=out.resolve();out.mkdir(parents=True,exist_ok=True)
+writer_exe=pathlib.Path(sys.argv[5]).resolve() if len(sys.argv)==6 else exe
 def run(*args):
     return json.loads(subprocess.check_output([str(x) for x in args],text=True))
 def percentile(xs,p):
@@ -17,7 +20,7 @@ with tempfile.TemporaryDirectory(prefix="plybyte-mp-") as d:
     def spawn(mode):
         log=out/(f"{mode}-{len(procs)}.stderr.txt")
         with log.open("w") as f:
-            p=subprocess.Popen([str(exe),mode,str(db),str(root)],stdout=subprocess.PIPE,stderr=f,text=True)
+            p=subprocess.Popen([str(writer_exe if mode=="writer" else exe),mode,str(db),str(root)],stdout=subprocess.PIPE,stderr=f,text=True)
         procs.append((p,log));return p
     def wait_file(name,deadline=45):
         t=time.monotonic()+deadline

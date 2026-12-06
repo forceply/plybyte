@@ -874,3 +874,101 @@ fn durable_receipt_survives_process_death_before_acknowledgment() {
     assert_eq!(db.read(&c, |s| s.count()).unwrap(), 3);
     db.close();
 }
+
+#[test]
+fn durable_map_full_rolls_back_mutations_and_receipt() {
+    let root = scratch();
+    let path = root.0.join("map-full");
+    let c = Cancel::default();
+    let options = NativeOptions {
+        map_bytes: 2 * 1024 * 1024,
+        ..opts()
+    };
+    let db = NativeDatabase::create(&path, IndexOptions::COMPACT, options).unwrap();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    let before = db.snapshot_id().unwrap();
+    let template = db.read(&c, |s| s.record(GameId(1))).unwrap();
+    let mut large = template.clone();
+    large
+        .game
+        .line
+        .initial_comments
+        .push("x".repeat(256 * 1024));
+    let key = MutationKey([51; 16]);
+    // More annotation bytes than the entire map. The initial small insertion
+    // is valid and occurs before the deliberately oversized aggregate batch.
+    let mut batch = vec![Mutation::InsertRecord(template.clone())];
+    batch.extend((0..12).map(|_| Mutation::InsertRecord(large.clone())));
+    let error = db.commit_idempotent(before, key, batch, &c).unwrap_err();
+    assert!(
+        matches!(error, Error::Io(ref detail) if detail.contains("MDB_MAP_FULL")),
+        "expected actual native map exhaustion, got {error:?}"
+    );
+    assert_eq!(db.snapshot_id().unwrap(), before);
+    db.read(&c, |s| {
+        assert_eq!(s.count()?, 2);
+        assert_eq!(s.verify()?, 2);
+        assert_eq!(s.mutation_receipt(key)?, None);
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+
+    let db = NativeDatabase::open(&path, options).unwrap();
+    assert_eq!(db.snapshot_id().unwrap(), before);
+    assert_eq!(db.read(&c, |s| s.mutation_receipt(key)).unwrap(), None);
+    let result = db
+        .commit_idempotent(before, key, vec![Mutation::InsertRecord(template)], &c)
+        .unwrap();
+    assert_eq!(result.inserted, vec![GameId(3)]);
+    assert_eq!(db.read(&c, |s| s.verify()).unwrap(), 3);
+    db.close();
+}
+
+#[test]
+fn durable_receipt_visibility_follows_pinned_snapshot() {
+    let root = scratch();
+    let db = NativeDatabase::create(
+        &root.0.join("pinned-receipt"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
+    let c = Cancel::default();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    let expected = db.snapshot_id().unwrap();
+    let key = MutationKey([52; 16]);
+    let receipt = db
+        .read(&c, |old| {
+            let template = old.record(GameId(1))?;
+            assert_eq!(old.mutation_receipt(key)?, None);
+            let committed = std::thread::scope(|scope| {
+                scope
+                    .spawn(|| {
+                        db.commit_idempotent(
+                            expected,
+                            key,
+                            vec![Mutation::InsertRecord(template)],
+                            &c,
+                        )
+                    })
+                    .join()
+                    .unwrap()
+            })?;
+            // The writer used a different thread while this snapshot was pinned.
+            assert_eq!(old.id(), expected);
+            assert_eq!(old.count()?, 2);
+            assert_eq!(old.mutation_receipt(key)?, None);
+            assert!(matches!(old.record(GameId(3)), Err(Error::NotFound)));
+            Ok(committed)
+        })
+        .unwrap();
+    db.read(&c, |fresh| {
+        assert_eq!(fresh.id(), receipt.snapshot);
+        assert_eq!(fresh.mutation_receipt(key)?, Some(receipt));
+        assert_eq!(fresh.verify()?, 3);
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}

@@ -42,10 +42,18 @@ jobs:
           exe=target/release/plybyte
           if [ -f "$exe.exe" ]; then exe="$exe.exe"; fi
           cp "$exe" binaries/1.0.3.exe
+          cargo build --locked --release -p plybyte --example preview_multiprocess
+          helper=target/release/examples/preview_multiprocess
+          if [ -f "$helper.exe" ]; then helper="$helper.exe"; fi
+          cp "$helper" binaries/helper-1.0.3.exe
           python scripts/qualify-lmdb104.py produce binaries/1.0.3.exe 1.0.3 produced
+          cargo test --locked -p plybyte --test native_preview durable_ 2>&1 | tee evidence/1.0.3-durable-tests.txt
           python scripts/qualify-lmdb104.py stage > evidence/provenance.json
           cargo build --locked --release -p plybyte-cli
           cp "$exe" binaries/1.0.4.exe
+          cargo build --locked --release -p plybyte --example preview_multiprocess
+          cp "$helper" binaries/helper-1.0.4.exe
+          python scripts/qualify-lmdb104.py mixed binaries evidence/mixed
           cargo test --locked -p plybyte --test native_preview 2>&1 | tee evidence/public-api.txt
           cargo test --locked -p plybyte-native --lib 2>&1 | tee evidence/native-tests.txt
           python scripts/native-preview-cli.py binaries/1.0.4.exe > evidence/cli.json

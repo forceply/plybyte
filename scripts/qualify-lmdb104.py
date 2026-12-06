@@ -13,7 +13,7 @@ def stage():
         if name!="CHANGES":shutil.copyfile(p,dest/name)
     # Only the isolated runner checkout has candidate guards. Existing Heed
     # commit/abort implementation remains unchanged.
-    for p in ("crates/plybyte-native/src/unified_api.rs","crates/plybyte/tests/native_preview.rs"):
+    for p in ("crates/plybyte-native/src/unified_api.rs","crates/plybyte/tests/native_preview.rs","crates/plybyte/examples/preview_multiprocess.rs"):
         f=root/p;s=f.read_text()
         assert "(1, 0, 3)" in s
         f.write_text(s.replace("(1, 0, 3)","(1, 0, 4)").replace("official LMDB 1.0.3 required","official LMDB 1.0.4 required"))
@@ -61,8 +61,24 @@ def consume(exe,version,inputs,out):
             rows.append({"producer":p.parent.name,"runtime":origin["runtime"],"consumer_runtime":version,"verified":True})
     assert len(rows)==12,rows
     (out/f"consumer-{version}.json").write_text(json.dumps(rows,indent=2)+"\n")
+def mixed(binaries,out):
+    # A tiny legal public fixture isolates the mixed-runtime lock and
+    # snapshot contract, rather than conflating it with corpus throughput.
+    with tempfile.TemporaryDirectory() as tmp:
+        fixture=pathlib.Path(tmp)/"mixed.pgn"
+        fixture.write_text('[White "Alpha"]\n[Black "Beta"]\n[Result "*"]\n\n1. e4 (1. d4 d5) e5 *\n\n[White "Gamma"]\n[Black "Delta"]\n[Result "*"]\n\n1. d4 d5 *\n',encoding="utf-8")
+        for reader,writer in (("1.0.3","1.0.4"),("1.0.4","1.0.3")):
+            destination=out/f"reader-{reader}-writer-{writer}"
+            subprocess.run([sys.executable,str(root/"scripts/native-preview-multiprocess.py"),
+                str(binaries/f"helper-{reader}.exe"),str(binaries/f"{reader}.exe"),
+                str(fixture),str(destination),str(binaries/f"helper-{writer}.exe")],
+                check=True,timeout=240)
+            report=json.loads((destination/"report.json").read_text())
+            assert report["complete"] and report["held"]["old_reader_unchanged"]
+            (destination/"runtime-pair.json").write_text(json.dumps({"reader":reader,"writer":writer,"complete":True})+"\n")
 mode=sys.argv[1]
 if mode=="stage":stage()
 elif mode=="produce":produce(pathlib.Path(sys.argv[2]).resolve(),sys.argv[3],pathlib.Path(sys.argv[4]).resolve())
 elif mode=="consume":consume(pathlib.Path(sys.argv[2]).resolve(),sys.argv[3],pathlib.Path(sys.argv[4]).resolve(),pathlib.Path(sys.argv[5]).resolve())
+elif mode=="mixed":mixed(pathlib.Path(sys.argv[2]).resolve(),pathlib.Path(sys.argv[3]).resolve())
 else:raise ValueError(mode)
