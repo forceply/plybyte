@@ -408,6 +408,19 @@ impl Material {
         })
     }
 
+    /// Pure count and bishop-colour conditions are unchanged by quiet
+    /// moves. Pawn geometry conditions also depend on pawn relocation.
+    pub fn pawn_geometry_sensitive(&self) -> bool {
+        let q = &self.query;
+        self.shapes
+            || q.good_bishop
+            || q.bad_bishop
+            || q.symmetric
+            || q.not_symmetric
+            || q.one_wing
+            || q.both_wings
+    }
+
     /// The count boxes with `us` as White and `them` as Black.
     fn count_boxes(&self, us: usize, counts: &[Counts; 2]) -> bool {
         let them = 1 - us;

@@ -523,17 +523,18 @@ impl BoardAtom {
 #[derive(Clone, Debug)]
 enum BoardOp {
     Exact(ExactPosition),
-    Material(Box<crate::material::Material>),
+    Material(Box<crate::material::Material>, usize),
     Fragment(matcher::Pattern),
     RoleCount(Color, Role, u8, u8),
     PawnMask(Color, u64),
 }
-pub struct CompiledBoard(Expr<BoardOp>, bool, bool);
+pub struct CompiledBoard(Expr<BoardOp>, bool, bool, usize);
 impl CompiledBoard {
     pub fn new(expr: &Expr<BoardAtom>) -> Result<Self> {
         expr.validate(BoardAtom::validate)?;
         let mut checkers = false;
         let mut material_bounds = false;
+        let mut material_slots = 0;
         let compiled = expr.compile(&mut |a| {
             Ok(match a {
                 BoardAtom::Exact(p) => {
@@ -543,7 +544,9 @@ impl CompiledBoard {
                 BoardAtom::Fragment(f) => BoardOp::Fragment(matcher::Pattern::new(&f.legacy())),
                 BoardAtom::Material(m) => {
                     material_bounds = true;
-                    BoardOp::Material(Box::new(crate::material::Material::new(m)?))
+                    let slot = material_slots;
+                    material_slots += 1;
+                    BoardOp::Material(Box::new(crate::material::Material::new(m)?), slot)
                 }
                 BoardAtom::RoleCount {
                     color,
@@ -554,7 +557,7 @@ impl CompiledBoard {
                 BoardAtom::PawnMask { color, mask } => BoardOp::PawnMask(*color, *mask),
             })
         })?;
-        Ok(Self(compiled, checkers, material_bounds))
+        Ok(Self(compiled, checkers, material_bounds, material_slots))
     }
     pub fn needs_checkers(&self) -> bool {
         self.1
@@ -568,7 +571,7 @@ impl CompiledBoard {
         fn prove(e: &Expr<BoardOp>, b: &crate::material::MaterialBounds) -> bool {
             match e {
                 Expr::False => true,
-                Expr::Atom(BoardOp::Material(m)) => !m.may_match_bounds(b),
+                Expr::Atom(BoardOp::Material(m, _)) => !m.may_match_bounds(b),
                 Expr::All(v) => v.iter().any(|x| prove(x, b)),
                 Expr::Any(v) => v.iter().all(|x| prove(x, b)),
                 _ => false,
@@ -587,7 +590,7 @@ impl CompiledBoard {
         fn prove(expr: &Expr<BoardOp>, board: &Board) -> bool {
             match expr {
                 Expr::False => true,
-                Expr::Atom(BoardOp::Material(m)) => m.hopeless(board),
+                Expr::Atom(BoardOp::Material(m, _)) => m.hopeless(board),
                 Expr::All(v) => v.iter().any(|x| prove(x, board)),
                 Expr::Any(v) => v.iter().all(|x| prove(x, board)),
                 _ => false,
@@ -595,12 +598,58 @@ impl CompiledBoard {
         }
         prove(&self.0, board)
     }
+    fn holds_cached(
+        &self,
+        board: &Board,
+        cache: &mut [MaterialCache],
+        epochs: MaterialEpochs,
+    ) -> bool {
+        self.0
+            .evaluate(&mut |a| {
+                Ok(Truth::known(match a {
+                    BoardOp::Material(m, slot) => cache[*slot].holds(m, board, epochs),
+                    BoardOp::Exact(p) => p.holds(board),
+                    BoardOp::Fragment(p) => p.holds(board),
+                    BoardOp::RoleCount(c, r, min, max) => {
+                        matcher::material_holds(board, *c, *r, *min, *max)
+                    }
+                    BoardOp::PawnMask(c, m) => matcher::pawns_hold(board, *c, Some(*m)),
+                }))
+            })
+            .expect("pure board evaluation")
+            == Truth::Yes
+    }
+    fn future_impossible_cached(
+        &self,
+        board: &Board,
+        cache: &mut [MaterialCache],
+        epochs: MaterialEpochs,
+    ) -> bool {
+        if !self.2 {
+            return false;
+        }
+        fn prove(
+            e: &Expr<BoardOp>,
+            board: &Board,
+            cache: &mut [MaterialCache],
+            epochs: MaterialEpochs,
+        ) -> bool {
+            match e {
+                Expr::False => true,
+                Expr::Atom(BoardOp::Material(m, slot)) => cache[*slot].hopeless(m, board, epochs),
+                Expr::All(v) => v.iter().any(|x| prove(x, board, cache, epochs)),
+                Expr::Any(v) => v.iter().all(|x| prove(x, board, cache, epochs)),
+                _ => false,
+            }
+        }
+        prove(&self.0, board, cache, epochs)
+    }
     pub fn holds(&self, board: &Board) -> bool {
         self.0
             .evaluate(&mut |a| {
                 Ok(Truth::known(match a {
                     BoardOp::Exact(p) => p.holds(board),
-                    BoardOp::Material(m) => m.holds(board),
+                    BoardOp::Material(m, _) => m.holds(board),
                     BoardOp::Fragment(p) => p.holds(board),
                     BoardOp::RoleCount(c, r, min, max) => {
                         matcher::material_holds(board, *c, *r, *min, *max)
@@ -612,6 +661,63 @@ impl CompiledBoard {
             == Truth::Yes
     }
 }
+/// P3 transition dependencies. Each material leaf has its own cache;
+/// no position fragment or mixed expression is cached as a whole.
+#[derive(Clone, Copy, Default)]
+struct MaterialEpochs {
+    counts: u64,
+    pawns: u64,
+}
+impl MaterialEpochs {
+    fn advance(&mut self, b: &Board, word: u16) {
+        let m = gigachess::Move::from_word(word);
+        if m.is_null() {
+            return;
+        }
+        let pawn = b.piece_bb(b.turn(), Role::Pawn) & (1u64 << m.from().0) != 0;
+        if m.promotion().is_some()
+            || b.occ_color(b.turn().other()) & (1u64 << m.to().0) != 0
+            || (pawn && m.from().0 % 8 != m.to().0 % 8)
+        {
+            self.counts += 1;
+            self.pawns += 1;
+        } else if pawn {
+            self.pawns += 1;
+        }
+    }
+}
+#[derive(Clone, Copy, Default)]
+struct MaterialCache {
+    epoch: u64,
+    holds: Option<bool>,
+    hopeless: Option<bool>,
+}
+impl MaterialCache {
+    fn prepare(&mut self, m: &crate::material::Material, epochs: MaterialEpochs) {
+        let e = if m.pawn_geometry_sensitive() {
+            epochs.pawns
+        } else {
+            epochs.counts
+        };
+        if self.epoch != e {
+            *self = Self {
+                epoch: e,
+                ..Default::default()
+            };
+        }
+    }
+    fn holds(&mut self, m: &crate::material::Material, b: &Board, e: MaterialEpochs) -> bool {
+        self.prepare(m, e);
+        *self.holds.get_or_insert_with(|| m.holds(b))
+    }
+    fn hopeless(&mut self, m: &crate::material::Material, b: &Board, e: MaterialEpochs) -> bool {
+        // Hopelessness depends only on counts, but reusing the geometry
+        // epoch is conservative and avoids a second cache key.
+        self.prepare(m, e);
+        *self.hopeless.get_or_insert_with(|| m.hopeless(b))
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum VariationScope {
@@ -1157,6 +1263,12 @@ impl ReplayPlan {
             found: vec![false; self.clauses.len()],
             impossible: vec![false; self.clauses.len()],
             variations: self.needs_variations(),
+            material_cache: self
+                .clauses
+                .iter()
+                .map(|c| vec![MaterialCache::default(); c.board.3])
+                .collect(),
+            material_epochs: MaterialEpochs::default(),
             runs: vec![Persistence::default(); self.clauses.len()],
             witnesses: Vec::new(),
             witness_bytes: 0,
@@ -1197,6 +1309,8 @@ pub struct ReplayState<'a> {
     found: Vec<bool>,
     impossible: Vec<bool>,
     variations: bool,
+    material_cache: Vec<Vec<MaterialCache>>,
+    material_epochs: MaterialEpochs,
     runs: Vec<Persistence>,
     witnesses: Vec<Witness>,
     witness_bytes: usize,
@@ -1213,6 +1327,7 @@ impl ReplayState<'_> {
     pub fn reset(&mut self) {
         self.found.fill(false);
         self.impossible.fill(false);
+        self.clear_material_cache();
         self.runs.fill(Persistence::default());
         self.witnesses.clear();
         self.witness_bytes = 0;
@@ -1270,11 +1385,46 @@ impl ReplayState<'_> {
         self.runs.copy_from_slice(prefix);
         Ok(())
     }
+    fn clear_material_cache(&mut self) {
+        self.material_epochs = MaterialEpochs::default();
+        for cache in &mut self.material_cache {
+            cache.fill(MaterialCache::default());
+        }
+    }
+    /// Stateless-board callers retain uncached semantics.
     pub fn observe(
         &mut self,
         board: &Board,
         labels: MoveLabels,
         endpoint: OccurrenceRef<'_>,
+    ) -> Result<()> {
+        self.clear_material_cache();
+        self.observe_impl(board, labels, endpoint, false)
+    }
+    /// Native validated contiguous replay only: each next word must be
+    /// applied to this board before the next call. Cache reuse is initially
+    /// mainline-only; any all-variation plan uses the uncached evaluator.
+    pub fn observe_native(
+        &mut self,
+        board: &Board,
+        labels: MoveLabels,
+        endpoint: OccurrenceRef<'_>,
+    ) -> Result<()> {
+        let reuse = !self.variations && self.plan.has_material_bounds();
+        self.observe_impl(board, labels, endpoint, reuse)?;
+        if reuse {
+            if let Some(word) = endpoint.next {
+                self.material_epochs.advance(board, word);
+            }
+        }
+        Ok(())
+    }
+    fn observe_impl(
+        &mut self,
+        board: &Board,
+        labels: MoveLabels,
+        endpoint: OccurrenceRef<'_>,
+        reuse: bool,
     ) -> Result<()> {
         if !endpoint.well_formed() || endpoint.variation.len() > 256 {
             return Err(QueryError::Invalid("occurrence identity"));
@@ -1299,11 +1449,30 @@ impl ReplayState<'_> {
             let label = labels.at(endpoint.ply, clause.window.numbering);
             let matched = label >= u32::from(clause.window.first)
                 && label <= u32::from(clause.window.last)
-                && clause.board.holds(board);
+                && if reuse {
+                    clause.board.holds_cached(
+                        board,
+                        &mut self.material_cache[i],
+                        self.material_epochs,
+                    )
+                } else {
+                    clause.board.holds(board)
+                };
             // Initial qualification deliberately enables persistent bounds
             // only for mainline-only plans. No branch checkpoint can carry
             // impossibility across a sibling or an earlier anchor.
-            if !matched && !self.variations && clause.board.future_impossible(board) {
+            if !matched
+                && !self.variations
+                && if reuse {
+                    clause.board.future_impossible_cached(
+                        board,
+                        &mut self.material_cache[i],
+                        self.material_epochs,
+                    )
+                } else {
+                    clause.board.future_impossible(board)
+                }
+            {
                 self.impossible[i] = true;
             }
             if let Some(start) = self.runs[i].observe(clause.window, endpoint.ply, label, matched) {
