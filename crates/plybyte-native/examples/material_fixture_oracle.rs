@@ -122,7 +122,14 @@ fn main() -> Any<()> {
         ] {
             for occ in [Occurrences::FirstPerGame, Occurrences::All] {
                 let mut expected = None;
-                for plan in [Plan::Replay, Plan::Summary, Plan::Early, Plan::Auto] {
+                for plan in [
+                    Plan::UncachedReplay,
+                    Plan::UncachedSummary,
+                    Plan::Replay,
+                    Plan::Summary,
+                    Plan::Early,
+                    Plan::Auto,
+                ] {
                     let mut hits = vec![];
                     let d = lab.read_with_cancel(&c, |s, c| {
                         s.material_visit_experimental(

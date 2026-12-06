@@ -1957,11 +1957,12 @@ impl Pinned<'_> {
             },
             c,
         )?;
-        let prune = match plan {
-            Plan::Replay => false,
-            Plan::Summary | Plan::Early => self.summaries.enabled(),
+        let mut prune = match plan {
+            Plan::Replay | Plan::UncachedReplay => false,
+            Plan::Summary | Plan::Early | Plan::UncachedSummary => self.summaries.enabled(),
             Plan::Auto => {
                 self.summaries.enabled()
+                    && q.query().last > 2
                     && !(occ == Occurrences::FirstPerGame
                         && q.query().length == 1
                         && q.standard_start())
@@ -1969,10 +1970,32 @@ impl Pinned<'_> {
             }
         };
         let early = matches!(plan, Plan::Early | Plan::Auto);
+        let mut sampled = 0u64;
+        let mut possible = 0u64;
+        let planning = profile.then(Instant::now);
+        if matches!(plan, Plan::Auto)
+            && prune
+            && allowed.is_none()
+            && matches!(filter, Filter::All)
+            && self.count()? >= 4096
+        {
+            for row in self.tables.summary.iter(self.tx).map_err(io)?.take(64) {
+                c.check()?;
+                let (_, s) = row.map_err(io)?;
+                sampled += 1;
+                possible += u64::from(self.summaries.may_match_material(s, q, early)?);
+            }
+            if sampled == 64 && possible >= 56 {
+                prune = false;
+            }
+        }
         let mut d = FragmentDiagnostics {
             direct_ranges: u64::from(!prune),
             summary_ranges: u64::from(prune),
             metadata_ranges: u64::from(allowed.is_some()),
+            planner_sampled: sampled,
+            planner_possible: possible,
+            planning_ns: planning.map_or(0, |t| t.elapsed().as_nanos() as u64),
             ..Default::default()
         };
         let has_facts = self.tables.facts.stat(self.tx).map_err(io)?.entries != 0;
@@ -2025,10 +2048,15 @@ impl Pinned<'_> {
             }
             let t = profile.then(Instant::now);
             let mut hits = vec![];
-            q.visit_mainline((id, &start, words), occ, c, &mut d.work, |h| {
+            let mut emit = |h| {
                 hits.push(h);
                 Ok(())
-            })?;
+            };
+            if matches!(plan, Plan::UncachedReplay | Plan::UncachedSummary) {
+                q.visit_mainline_uncached((id, &start, words), occ, c, &mut d.work, &mut emit)?;
+            } else {
+                q.visit_mainline((id, &start, words), occ, c, &mut d.work, &mut emit)?;
+            }
             if let Some(t) = t {
                 d.replay_ns += t.elapsed().as_nanos() as u64;
             }

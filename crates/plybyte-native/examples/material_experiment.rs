@@ -132,7 +132,14 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     for (name, q) in cases() {
         let q = CompiledMaterial::new(q)?;
         for occ in [Occurrences::FirstPerGame, Occurrences::All] {
-            let arms = [Plan::Replay, Plan::Summary, Plan::Early, Plan::Auto];
+            let arms = [
+                Plan::UncachedReplay,
+                Plan::UncachedSummary,
+                Plan::Replay,
+                Plan::Summary,
+                Plan::Early,
+                Plan::Auto,
+            ];
             let mut identity = None;
             let mut results = vec![];
             for plan in arms {
@@ -170,11 +177,11 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
                 } else {
                     identity = Some(signature);
                 }
-                results.push(json!({"plan":format!("{plan:?}"),"ns":[],"candidates":d.candidates,"bodies":d.bodies,"summaries":d.summaries,"positions":d.work.positions_tested,"moves":d.work.moves_replayed,"summary_filter_ns":d.summary_filter_ns,"header_ns":d.header_ns,"replay_ns":d.replay_ns}));
+                results.push(json!({"plan":format!("{plan:?}"),"ns":[],"candidates":d.candidates,"bodies":d.bodies,"summaries":d.summaries,"positions":d.work.positions_tested,"moves":d.work.moves_replayed,"predicate_checks":d.work.predicate_checks,"planner_sampled":d.planner_sampled,"planner_possible":d.planner_possible,"direct_ranges":d.direct_ranges,"summary_ranges":d.summary_ranges,"summary_filter_ns":d.summary_filter_ns,"header_ns":d.header_ns,"replay_ns":d.replay_ns}));
             }
             for round in 0..if a[2] == "smoke" { 5 } else { 3 } {
-                for i in 0..4 {
-                    let j = (round + i) % 4;
+                for i in 0..arms.len() {
+                    let j = (round + i) % arms.len();
                     let t = Instant::now();
                     let d = lab.read_with_cancel(&c, |s, c| {
                         s.material_visit_experimental(

@@ -5,7 +5,7 @@
 pub mod events;
 mod semantics;
 use crate::advanced::{FragmentSummary, MoveNumbering, Work};
-use gigachess::{Board, Color, Move};
+use gigachess::{Board, Color, Move, Role};
 use plybyte_core::*;
 pub use semantics::{Count, Material, MaterialQuery, PawnFlags, SideMaterial};
 
@@ -51,12 +51,31 @@ impl Bounds {
 pub struct CompiledMaterial {
     query: MaterialQuery,
     matcher: Material,
+    pawn_geometry: bool,
+    pure_counts: bool,
+    root_holds: bool,
 }
 impl CompiledMaterial {
     pub fn new(query: MaterialQuery) -> Result<Self> {
         query.validate()?;
         let matcher = Material::new(&query);
-        Ok(Self { query, matcher })
+        let pawn_geometry = query.white.pawn_flags != PawnFlags::default()
+            || query.black.pawn_flags != PawnFlags::default()
+            || query.good_bishop
+            || query.bad_bishop
+            || query.symmetric
+            || query.not_symmetric
+            || query.one_wing
+            || query.both_wings;
+        let pure_counts = !pawn_geometry && !query.opposite_bishops && !query.even_bishops;
+        let root_holds = matcher.holds(&Board::startpos());
+        Ok(Self {
+            query,
+            matcher,
+            pawn_geometry,
+            pure_counts,
+            root_holds,
+        })
     }
     pub fn query(&self) -> &MaterialQuery {
         &self.query
@@ -65,7 +84,7 @@ impl CompiledMaterial {
         self.matcher.holds(b)
     }
     pub fn standard_start(&self) -> bool {
-        self.holds(&Board::startpos())
+        self.root_holds
     }
     pub fn may_match(&self, b: &Bounds) -> bool {
         if b.min.iter().zip(b.max).any(|(l, h)| *l > h) {
@@ -165,6 +184,32 @@ impl CompiledMaterial {
         }
         true
     }
+    /// A pure material matcher depends only on role counts, pawn geometry
+    /// when requested, and bishop square colours. Ordinary bishop moves
+    /// preserve square colour; capture/promotion can change any count.
+    #[inline]
+    fn changes_material(&self, b: &Board, m: Move) -> bool {
+        if m.is_null() {
+            return false;
+        }
+        if m.promotion().is_some() || b.occ_color(b.turn().other()) & (1u64 << m.to().0) != 0 {
+            return true;
+        }
+        let pawn = b.piece_bb(b.turn(), Role::Pawn) & (1u64 << m.from().0) != 0;
+        // A diagonal pawn move also covers en passant's off-target capture.
+        pawn && (self.pawn_geometry || m.from().0 % 8 != m.to().0 % 8)
+    }
+    /// Keep the original replay behavior as a same-file performance control.
+    pub fn visit_mainline_uncached(
+        &self,
+        source: (GameId, &Start, &[u8]),
+        occ: Occurrences,
+        c: &Cancel,
+        work: &mut Work,
+        emit: impl FnMut(Hit) -> Result<()>,
+    ) -> Result<u64> {
+        self.visit_mainline_impl(source, occ, c, work, false, emit)
+    }
     /// Mainline-only canonical material endpoints, with the same inclusive
     /// labels and initial-board rule as the existing fragment visitor.
     /// Input is already validated native moves2; the full checked control
@@ -175,6 +220,17 @@ impl CompiledMaterial {
         occ: Occurrences,
         c: &Cancel,
         work: &mut Work,
+        emit: impl FnMut(Hit) -> Result<()>,
+    ) -> Result<u64> {
+        self.visit_mainline_impl(source, occ, c, work, true, emit)
+    }
+    fn visit_mainline_impl(
+        &self,
+        source: (GameId, &Start, &[u8]),
+        occ: Occurrences,
+        c: &Cancel,
+        work: &mut Work,
+        reuse: bool,
         mut emit: impl FnMut(Hit) -> Result<()>,
     ) -> Result<u64> {
         let (id, start, words) = source;
@@ -182,6 +238,35 @@ impl CompiledMaterial {
             return Err(Error::Corrupt("material moves2 size".into()));
         }
         c.check()?;
+        // On a validated ordinary start, no capture or promotion is
+        // possible in the first white/black move pair (including legal
+        // passes). The regression enumerates all GigaChess legal edges.
+        // Exact count-only queries can therefore avoid this whole prefix.
+        if reuse && self.pure_counts && self.query.last == 1 && matches!(start, Start::Standard) {
+            let hi = (words.len() / 2).min(2);
+            if !self.root_holds || usize::from(self.query.length) > hi + 1 {
+                return Ok(0);
+            }
+            let mut n = 0;
+            for i in (usize::from(self.query.length) - 1)..=hi {
+                c.check()?;
+                work.positions_tested += 1;
+                let next = words
+                    .get(i * 2..i * 2 + 2)
+                    .map(|w| u16::from_le_bytes([w[0], w[1]]));
+                emit(Hit {
+                    game: id,
+                    variation: vec![],
+                    ply: i as u32,
+                    next,
+                })?;
+                n += 1;
+                if occ == Occurrences::FirstPerGame {
+                    break;
+                }
+            }
+            return Ok(n);
+        }
         let mut b = start.board()?;
         let first = match self.query.numbering {
             MoveNumbering::Fen => u32::from(b.fullmove_number()),
@@ -191,18 +276,20 @@ impl CompiledMaterial {
         let mut label = first;
         let mut run = 0u16;
         let mut hits = 0u64;
+        let (mut dirty, mut holds, mut hopeless) = (true, false, false);
         for i in 0..=words.len() / 2 {
             c.check()?;
             if label > u32::from(self.query.last) {
                 break;
             }
             work.positions_tested += 1;
-            work.predicate_checks += 1;
-            run = if self.holds(&b) {
-                run.saturating_add(1)
-            } else {
-                0
-            };
+            let recalc = dirty || !reuse;
+            if recalc {
+                work.predicate_checks += 1;
+                holds = self.holds(&b);
+                dirty = false;
+            }
+            run = if holds { run.saturating_add(1) } else { 0 };
             let word = words
                 .get(i * 2..i * 2 + 2)
                 .map(|w| u16::from_le_bytes([w[0], w[1]]));
@@ -218,14 +305,22 @@ impl CompiledMaterial {
                     return Ok(hits);
                 }
             }
-            if next > u32::from(self.query.last) || self.matcher.hopeless(&b) {
+            if next > u32::from(self.query.last) {
+                break;
+            }
+            if recalc {
+                hopeless = self.matcher.hopeless(&b);
+            }
+            if hopeless {
                 break;
             }
             let Some(word) = word else {
                 break;
             };
             let black = b.turn() == Color::Black;
-            b.play_fast(Move::from_word(word))
+            let m = Move::from_word(word);
+            dirty = !reuse || self.changes_material(&b, m);
+            b.play_fast(m)
                 .map_err(|_| Error::Corrupt("material moves2".into()))?;
             work.moves_replayed += 1;
             label = next;
@@ -241,6 +336,8 @@ impl CompiledMaterial {
 /// Internal experiment arms, not consumer planner choices.
 #[derive(Clone, Copy, Debug)]
 pub enum Plan {
+    UncachedReplay,
+    UncachedSummary,
     Replay,
     Summary,
     Early,

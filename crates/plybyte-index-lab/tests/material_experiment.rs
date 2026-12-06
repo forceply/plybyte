@@ -210,6 +210,19 @@ fn conservative_bounds_and_borrowed_endpoints_match_checked_replay() {
                             &expected[..expected.len().min(1)]
                         };
                         assert_eq!(got, want, "{:?} {:?}", g.header.id, m.query());
+                        let mut old = vec![];
+                        m.visit_mainline_uncached(
+                            (g.header.id, &g.start, &bytes),
+                            occ,
+                            &c,
+                            &mut Work::default(),
+                            |h| {
+                                old.push(h);
+                                Ok(())
+                            },
+                        )
+                        .unwrap();
+                        assert_eq!(old, got);
                     }
                     if !expected.is_empty() {
                         assert!(full.may_match_material(&m));
@@ -295,4 +308,58 @@ fn combined_mainline_does_not_confuse_independent_and_simultaneous_matches() {
         }),
         Err(Error::Cancelled)
     ));
+}
+
+#[test]
+fn standard_first_move_pair_never_changes_material_counts() {
+    use gigachess::{Board, Role};
+    let base = Board::startpos();
+    let counts = |b: &Board| {
+        [Color::White, Color::Black]
+            .into_iter()
+            .flat_map(|color| {
+                [
+                    Role::Pawn,
+                    Role::Knight,
+                    Role::Bishop,
+                    Role::Rook,
+                    Role::Queen,
+                    Role::King,
+                ]
+                .map(|r| b.piece_bb(color, r).count_ones())
+            })
+            .collect::<Vec<_>>()
+    };
+    let expected = counts(&base);
+    let mut n = 0;
+    for m in base
+        .legal_moves()
+        .iter()
+        .copied()
+        .chain(std::iter::once(Move::NULL))
+    {
+        let mut b = base;
+        if m.is_null() {
+            b.make_null_move_hashed().unwrap();
+        } else {
+            b.play(m).unwrap();
+        }
+        assert_eq!(counts(&b), expected);
+        for m in b
+            .legal_moves()
+            .iter()
+            .copied()
+            .chain(std::iter::once(Move::NULL))
+        {
+            let mut next = b;
+            if m.is_null() {
+                next.make_null_move_hashed().unwrap();
+            } else {
+                next.play(m).unwrap();
+            }
+            assert_eq!(counts(&next), expected);
+            n += 1;
+        }
+    }
+    assert!(n > 400);
 }
