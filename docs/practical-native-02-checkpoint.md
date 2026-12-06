@@ -188,3 +188,53 @@ Shared native reconciliation is separate at 3b7d0c6, after resolving six
 merge conflicts against a289b03. Compatibility passed on both tracks
 in 47595405792; paired timing and revised full correctness remain open.
 Keep the original breaking CBVault and PlyByte drafts unmerged.
+
+## Frequency-selected opening acceleration: qualified research
+
+14c6e10 correctness 47593654331 (8/8); paired 47593654454 (2/2).
+Exact aggregates matched across unaccelerated, fixed 101-key and
+frequency-selected 1024-key arms, all 25 trace positions, four
+scope/occurrence modes and three samples per mode. Cached coverage
+36% -> 92%. Sum of per-query median times (100 queries):
+25k 33.174 s uncached / 22.216 s fixed / 2.816 s frequent;
+rich 100k 325.543 s / 217.909 s / 27.745 s.
+Relative to uncached, frequent selection improved the trace 11.78x
+and 11.73x. Construction time fixed -> frequent: 0.554 -> 0.838 s,
+6.265 -> 7.934 s. Actual encoded frequent payload 430,680 and
+833,137 bytes, below configured 2 MiB. Physical meta table
+102,400 -> 774,144 bytes (25k), 249,856 -> 1,581,056 (100k).
+The cache budget covers encoded key/value payload only; page
+overhead, temporary build allocations and physical file growth
+are separate. Peak process RSS 59,700 and 315,028 KiB across
+the complete arms. This fixed trace is not a user telemetry study.
+Frequency selection is deterministic bounded heavy-hitter ranking,
+not exact corpus top-K. Full-game aggregation, variation semantics
+and exact uncached/filtered fallback remain authoritative.
+
+Retain the separately qualified frequency experiment for coordinated
+application evaluation rather than change the already qualified
+release bundle or default index preset. Future integration must
+requalify six installed platforms, bindings and compatibility with
+older writers; no automatic policy or selection based on private
+user data. This completes the requested strategy investigation,
+not adoption of an unreviewed additional persistent policy.
+
+## Shared native convergence: reconciled qualification
+
+3b7d0c6 correctness 47595553235 (8/8) and paired native convergence
+47595553619 (5/5). Earlier 0bd4d22 paired 47595405792 (5/5) is
+independent confirmation. Both compatibility tracks, same-file
+25k native queries at one/four workers, independent CBVault occurrence
+oracle and shared metadata fixtures passed. For 40 native paired
+rows each (full and counted-page results), median candidate/base
+latency ratio 1.0071 at one worker and 0.9909 at four. Individual
+worst observed ratios 1.232 (rare counted page, one worker) and
+1.641 (analysis-only counted page, four workers), not a global
+no-regression result. The previous run showed 1.0361/0.9913.
+Preserve the new native shared API branch and existing PRs as
+experiments. No stable common API or broad convergence at 0.2;
+defer full arbitrary Boolean metadata/missing operators, common
+sorting/cursors and capability/error unification to the coordinated
+0.3 maturity stage. Do not merge breaking changes. The exact
+ordinary release candidate remains a289b03, independently verified
+21-file release bundle recorded in practical-native-02-candidate.json.

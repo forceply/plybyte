@@ -8,10 +8,11 @@
 - [x] Qualify sorted append selectively and profile exact index construction stages (aa89baa; correctness 47589583173 and paired 47589583252 passed; retain experimental branch, marginal benefit does not justify adoption).
 - [x] Qualify bounded explicit opening-cache selection lifecycle: combined P3/P0 source, paired 25k and 100k 47592462990, all aggregate hashes equal.
 - [x] Investigate selective metadata-index footprint (daa867f; 47595111260, 47595111225); preserve full metadata coverage because narrow indexing degrades rating/ECO/compound queries.
-- [ ] Qualify frequency-selected depth and persistent payload budget (14c6e10, 47593654454; smoke passed, rich pending).
-- [ ] Continue experimental shared native convergence; keep breaking changes unmerged.
+- [x] Qualify frequency-selected depth and persistent payload budget (14c6e10, 47593654331 and 47593654454 both passed); retain separate opt-in research candidate, no change to the qualified release preset.
+- [x] Continue experimental shared native convergence (3b7d0c6; 47595553235 8/8 and 47595553619 5/5); preserve breaking drafts and defer adoption to coordinated 0.3 maturity.
 - [x] Complete consolidated a289b03 six-platform native and distribution qualification (47594286538, 47594286570, 47594286514); any subsequent native feature adoption requires requalification.
 
 - [x] Qualify durable idempotent mutation receipts (P7 issue #7): atomic failure, retry, reopen, native compact copy, independent process recovery and map exhaustion (967f667, correctness 47588949676; six native consumers 47588949668).
 - [x] Qualify sequential older-writer receipt compatibility (six platforms 47592843895), Linux filesystem exhaustion, cross-language receipt recovery (47592462992).
-- [ ] Final application acceptance and future cross-version request fingerprint compatibility; do not change the qualified P7 dependency automatically.
+- [ ] Complete receipt-enabled source-revision retry controls (32d0f49; 47596336509); do not claim arbitrary future-version stability.
+- [ ] P7-owned final application acceptance; P0 must not change the qualified P7 dependency automatically.
