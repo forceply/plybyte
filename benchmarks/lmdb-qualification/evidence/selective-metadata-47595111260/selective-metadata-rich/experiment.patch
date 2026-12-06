@@ -1,0 +1,69 @@
+diff --git a/crates/plybyte-native/src/metadata_index.rs b/crates/plybyte-native/src/metadata_index.rs
+index c2d5fbc..392d7a1 100644
+--- a/crates/plybyte-native/src/metadata_index.rs
++++ b/crates/plybyte-native/src/metadata_index.rs
+@@ -118,6 +118,7 @@ pub(crate) fn metadata_keys(id: GameId, bytes: Option<&[u8]>) -> Result<BTreeSet
+         }
+     }
+     k.insert(with_id(duplicate_prefix(b)?, h.id));
++    k.retain(|key| matches!(key[0], WHITE | BLACK | DUP));
+     Ok(k)
+ }
+ fn range(
+@@ -134,17 +135,6 @@ fn prefix(
+     let high = successor(k.clone());
+     range(scan, k, high)
+ }
+-fn numbers(
+-    scan: &mut impl FnMut(&[u8], &[u8]) -> Result<Vec<GameId>>,
+-    field: u8,
+-    min: u16,
+-    max: u16,
+-) -> Result<BTreeSet<GameId>> {
+-    if min > max {
+-        return Ok(BTreeSet::new());
+-    }
+-    range(scan, number(field, min), successor(number(field, max)))
+-}
+ /// None means no safe narrowing; an exact predicate must still be evaluated.
+ pub(crate) fn candidates_from(
+     scan: &mut impl FnMut(&[u8], &[u8]) -> Result<Vec<GameId>>,
+@@ -153,7 +143,7 @@ pub(crate) fn candidates_from(
+     Ok(match f {
+         Filter::All | Filter::Not(_) => None,
+         Filter::Text { field, mode, value } => {
+-            if *mode == TextMatch::Contains {
++            if !matches!(field, Field::White | Field::Black | Field::EitherPlayer) || *mode == TextMatch::Contains {
+                 return Ok(None);
+             }
+             let fields: &[u8] = match field {
+@@ -173,13 +163,7 @@ pub(crate) fn candidates_from(
+             }
+             Some(out)
+         }
+-        Filter::Year { min, max } => Some(numbers(scan, YEAR, *min, *max)?),
+-        Filter::EloBoth { min, max } => {
+-            let a = numbers(scan, WELO, *min, *max)?;
+-            let b = numbers(scan, BELO, *min, *max)?;
+-            Some(a.intersection(&b).copied().collect())
+-        }
+-        Filter::Result(r) => Some(prefix(scan, number(RESULT, result(*r)))?),
++        Filter::Year { .. } | Filter::EloBoth { .. } | Filter::Result(_) => None,
+         Filter::And(fs) => {
+             let mut out: Option<BTreeSet<GameId>> = None;
+             for f in fs {
+diff --git a/crates/plybyte-native/src/unified_api.rs b/crates/plybyte-native/src/unified_api.rs
+index 1e58e84..d52bcbf 100644
+--- a/crates/plybyte-native/src/unified_api.rs
++++ b/crates/plybyte-native/src/unified_api.rs
+@@ -300,8 +300,8 @@ pub(crate) fn create_native_file(path: &Path, map_bytes: usize) -> Result<()> {
+     }
+     Ok(())
+ }
+-const LEGACY_SCHEMA: &[u8] = b"P0LAB05\x00checksum-off-4k-fp48-fragment1-compact1";
+-const SCHEMA: &[u8] = b"P0LAB06\x00checksum-off-4k-fp48-fragment1-compact1";
++const LEGACY_SCHEMA: &[u8] = b"P0SEL05\x00checksum-off-4k-fp48-fragment1-compact1";
++const SCHEMA: &[u8] = b"P0SEL06\x00checksum-off-4k-fp48-fragment1-compact1";
+ #[path = "compact_record.rs"]
+ mod compact_record;
+ /// Optional acceleration coverage. Exact postings and their associated

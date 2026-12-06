@@ -4,12 +4,13 @@
 - [x] Implement additive native batch header access, borrowed mainline, durable progress and stale-generation cursor classification.
 - [x] Qualify initial batch/progress/mainline API tests, six native consumers, and paired header retrieval (47581863083, 47581863174).
 - [x] Qualify revised 1024 threshold, borrowed variation traversal and snapshot-consistent capability report (47585777183, 47585777248). Historical lab compatibility fixed in 90951ba; language projections passed 47586877595 (19/19), combined correctness passed 47588949676 (8/8).
-- [ ] Coordinate P7 borrowed variation/header views, durable progress and resource/capability needs through practical workflows.
+- [x] Coordinate P7 native API additions and resource/capability restrictions through issue #7 (comment 7449373095); final application acceptance remains P7-owned.
 - [x] Qualify sorted append selectively and profile exact index construction stages (aa89baa; correctness 47589583173 and paired 47589583252 passed; retain experimental branch, marginal benefit does not justify adoption).
 - [x] Qualify bounded explicit opening-cache selection lifecycle: combined P3/P0 source, paired 25k and 100k 47592462990, all aggregate hashes equal.
-- [ ] Qualify frequency-selected depth and persistent payload budget (separate research/p0-frequency-opening-cache); investigate selective metadata-index footprint.
+- [x] Investigate selective metadata-index footprint (daa867f; 47595111260, 47595111225); preserve full metadata coverage because narrow indexing degrades rating/ECO/compound queries.
+- [ ] Qualify frequency-selected depth and persistent payload budget (14c6e10, 47593654454; smoke passed, rich pending).
 - [ ] Continue experimental shared native convergence; keep breaking changes unmerged.
-- [ ] Complete 0.2.x acceptance on six platforms; no publication without owner approval.
+- [x] Complete consolidated a289b03 six-platform native and distribution qualification (47594286538, 47594286570, 47594286514); any subsequent native feature adoption requires requalification.
 
 - [x] Qualify durable idempotent mutation receipts (P7 issue #7): atomic failure, retry, reopen, native compact copy, independent process recovery and map exhaustion (967f667, correctness 47588949676; six native consumers 47588949668).
 - [x] Qualify sequential older-writer receipt compatibility (six platforms 47592843895), Linux filesystem exhaustion, cross-language receipt recovery (47592462992).

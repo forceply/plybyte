@@ -156,3 +156,35 @@ Frequency-selected opening depth and encoded byte budget remain
 separate at 14c6e10; no adoption without source-specific correctness
 and measured real-trace results. npm lossless helper is additive, not a
 stable language ABI; owner-gated package rehearsal required.
+
+## Selective secondary metadata: completed experiment, not adopted
+
+Research daa867f; paired 47595111260 (2/2), correctness 47595111225 (8/8).
+Full vs player-name/duplicate-only secondary physical bytes:
+25k 12,652,544 -> 4,222,976; rich 100k 52,281,344 -> 17,137,664.
+Complete compacted database 25k 23,109,632 -> 14,680,064;
+100k 202,272,768 -> 167,129,088. Complete ordered membership,
+first-page and logical-record hashes matched every control.
+100k player query median 16.843 -> 18.038 ms, Elo 9.593 -> 84.101 ms,
+ECO 26.262 -> 86.917 ms, mixed OR 22.410 -> 94.262 ms.
+The broad event/site fixtures match all records, so they do not establish
+selective-event/site acceleration costs. The year-range query has no
+matches in the rich corpus; full-index early rejection is valuable.
+Retain full secondary coverage and Compact fallback, rather than adopt
+a narrower incompatible schema. No million-game size extrapolation
+claimed as measurement. Evidence retained under selective-metadata-47595111260.
+
+## Final distribution and consumer checkpoint
+
+At a289b03, correctness 47594286538 (8/8), six external native consumers
+47594286570 (6/6) and publication rehearsal 47594286514 (14/14) passed.
+The installed npm package handles actual stored entity IDs through the
+full u64 range, cross-language receipt APIs remain native. The exact
+artifact source remains a289b03; documentation commits do not change it.
+No registry write or release creation. Further publication requires
+owner approval and the approved release configuration.
+
+Shared native reconciliation is separate at 3b7d0c6, after resolving six
+merge conflicts against a289b03. Compatibility passed on both tracks
+in 47595405792; paired timing and revised full correctness remain open.
+Keep the original breaking CBVault and PlyByte drafts unmerged.
