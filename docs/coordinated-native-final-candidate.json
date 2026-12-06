@@ -1,0 +1,598 @@
+{
+  "schema_version": 1,
+  "status": "qualified_technical_candidate",
+  "pins": {
+    "plybyte": "a3cc8acf6d9239f105ec2300eb8a36078bbba0e9",
+    "common": "a8226404199d97de4160e0cd15ee8588090c18eb",
+    "cbvault": "9a11eed03b600be7dd110165fa478233064dbb4e",
+    "accepted_pr16": "252ea14d50392a7daf08a700238a60d17b584730",
+    "independent_pr16_receipt": "f32b19d",
+    "accepted_practical": "a289b03439ba40f7846e9a75d4dae74e2f1e2f90",
+    "practical_0_2_0_package_source": "3b1e802e11190f59bcdd3f1caccb2930188011b7",
+    "p7_accepted_experimental": "df341fb99c7537b55faaea78b4eacb4c12e82e91"
+  },
+  "corpora": {
+    "smoke": {
+      "games": 25000,
+      "archive_sha256": "e876bcdf98527f254ca4c4f6e0562a1ac0a0c9b7fc892f7c4783ff35ff0c7e04"
+    },
+    "rich": {
+      "games": 100000,
+      "archive_sha256": "35bc45ad9f22dd7a0324895578f86ca2f3fd2453e96c0a1c0860384bd4c311ed"
+    },
+    "standard": {
+      "games": 1000000,
+      "archive_sha256": "ed120c9ce9504ef254e9e445513ac399de9d6e8aed92c5c6bcadf957d5be60fd"
+    },
+    "scale": {
+      "games": 3410497,
+      "archive_sha256": "95884872953a86451e37ec99c4f4ebcb9070e5914d2e154ab7a6996ec29458aa"
+    }
+  },
+  "gates": [
+    {
+      "gate": "shared-contracts",
+      "repo": "itshak/plybyte",
+      "run_id": 47649420127,
+      "source_revision": "a8226404199d97de4160e0cd15ee8588090c18eb",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "contracts (ubuntu-24.04)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "contracts (macos-15)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "contracts (windows-2025)",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "gate": "plybyte-correctness",
+      "repo": "itshak/plybyte",
+      "run_id": 47649716051,
+      "source_revision": "a3cc8acf6d9239f105ec2300eb8a36078bbba0e9",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "feature-boundaries (cbvault)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "feature-boundaries (indexes)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "correctness (macos-latest)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "correctness (windows-latest)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "feature-boundaries (transactional)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "correctness (ubuntu-24.04-arm)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "correctness (ubuntu-24.04)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "feature-boundaries (immutable)",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "gate": "paired-native",
+      "repo": "itshak/plybyte",
+      "run_id": 47649716060,
+      "source_revision": "a3cc8acf6d9239f105ec2300eb8a36078bbba0e9",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "pair (smoke)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "pair (rich)",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "gate": "million-game",
+      "repo": "itshak/plybyte",
+      "run_id": 47649716065,
+      "source_revision": "a3cc8acf6d9239f105ec2300eb8a36078bbba0e9",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "standard",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "gate": "native-convergence",
+      "repo": "itshak/plybyte",
+      "run_id": 47649716073,
+      "source_revision": "a3cc8acf6d9239f105ec2300eb8a36078bbba0e9",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "compatibility (convergence)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "plybyte-paired (1)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "plybyte-paired (4)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "compatibility (production)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "cbvault-paired",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "gate": "reference-pagination",
+      "repo": "itshak/plybyte",
+      "run_id": 47649716139,
+      "source_revision": "a3cc8acf6d9239f105ec2300eb8a36078bbba0e9",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "paired",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "native (windows-2025)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "native (ubuntu-24.04)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "native (macos-15)",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "gate": "tantivy-compatibility",
+      "repo": "itshak/plybyte",
+      "run_id": 47649716058,
+      "source_revision": "a3cc8acf6d9239f105ec2300eb8a36078bbba0e9",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "conformance",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "gate": "indexed-split-counted-explorer",
+      "repo": "itshak/plybyte",
+      "run_id": 47649715827,
+      "source_revision": "a3cc8acf6d9239f105ec2300eb8a36078bbba0e9",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "explorer (smoke)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "explorer (rich)",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "gate": "equivalent-material",
+      "repo": "itshak/plybyte",
+      "run_id": 47649922154,
+      "source_revision": "a3cc8acf6d9239f105ec2300eb8a36078bbba0e9",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "material (rich)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "material (smoke)",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "gate": "cbvault-native-platforms",
+      "repo": "itshak/cbvault",
+      "run_id": 47649685223,
+      "source_revision": "9a11eed03b600be7dd110165fa478233064dbb4e",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "no chesscore / shakmaty",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Check & Test (windows-latest)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Check & Test (ubuntu-latest)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Standalone library naming",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "cargo-fuzz (nightly)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Check & Test (macos-latest)",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "gate": "p3-scale",
+      "repo": "itshak/plybyte",
+      "run_id": 47614099308,
+      "source_revision": "b654513998f045bdf46e2b51e3922a222bc5bdc8",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "compare (rich)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "compare (standard)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "compare (scale)",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "compare (smoke)",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ],
+  "material_equivalent": {
+    "100000": {
+      "report": "research/shared-api-poc/evidence/native-47649922154/shared-equivalent-material-rich/report.json",
+      "sha256": "fe4849e5e6389b284679f629b8e21b6260d5aa79df703a722c7282d1ea7c9cfc",
+      "workers": 1,
+      "repetitions": 9,
+      "workloads": {
+        "backward-swapped": {
+          "count": 82723,
+          "ids_sha256": "542b7c9047dfa41628f8d13d165a7da210cf3cf0d1a04635835606c403e1cf09",
+          "legacy_median_ms": 411.919798,
+          "shared_median_ms": 372.468916
+        },
+        "opposite-bishops": {
+          "count": 21054,
+          "ids_sha256": "3d036bd6a5aa39539b40019c54431c858cfc6811726328191a5084bfb72f7cca",
+          "legacy_median_ms": 767.851609,
+          "shared_median_ms": 604.754106
+        },
+        "passed-length3": {
+          "count": 37385,
+          "ids_sha256": "fee081309282c3694ba3be89113672ee1717c74ad258770bbbe0adac2952c7bc",
+          "legacy_median_ms": 697.008557,
+          "shared_median_ms": 626.100185
+        },
+        "rook-ending": {
+          "count": 6315,
+          "ids_sha256": "7fb2c4b90b65f024228c78fddcf37625506a70e78d5a712bc3b8d70af5e0ceed",
+          "legacy_median_ms": 784.4254569999999,
+          "shared_median_ms": 633.2260090000001
+        },
+        "signed-difference": {
+          "count": 97534,
+          "ids_sha256": "b9f8ed7d7f3136bb4ac77aa414de5640b31045da5d7ee06df4b25511b93eba58",
+          "legacy_median_ms": 166.706851,
+          "shared_median_ms": 152.76808499999999
+        },
+        "total-minors": {
+          "count": 42410,
+          "ids_sha256": "6bde08fdf63de67b234f9f11a30b8abe958c5d8df68a618a9ec331b814110565",
+          "legacy_median_ms": 530.0084499999999,
+          "shared_median_ms": 499.618707
+        }
+      }
+    },
+    "25000": {
+      "report": "research/shared-api-poc/evidence/native-47649922154/shared-equivalent-material-smoke/report.json",
+      "sha256": "f3298e57a015c9eca64a1dd606b7ac04444ae3c11f4080be64cf03f9133924dc",
+      "workers": 1,
+      "repetitions": 9,
+      "workloads": {
+        "backward-swapped": {
+          "count": 20685,
+          "ids_sha256": "91004dbe8e3e0fa391709125fa2925440c732a10d3f06db64e3be7650ad445b8",
+          "legacy_median_ms": 82.129244,
+          "shared_median_ms": 78.23566199999999
+        },
+        "opposite-bishops": {
+          "count": 5400,
+          "ids_sha256": "c75625de9fc9f5dbee8fd2165dd586ee5e5d2fbe97a7bd0f5639d9927e1e41bb",
+          "legacy_median_ms": 154.751302,
+          "shared_median_ms": 125.47403800000001
+        },
+        "passed-length3": {
+          "count": 9263,
+          "ids_sha256": "d3949bc6b8923b804216e38960433e0a819add3676e5ff4ee6851108bd945b38",
+          "legacy_median_ms": 138.035717,
+          "shared_median_ms": 132.503725
+        },
+        "rook-ending": {
+          "count": 1519,
+          "ids_sha256": "0141b90ab79ebef589b4615cde3f0551e7e1f1f8ac954da3a7c696028c9dc41e",
+          "legacy_median_ms": 158.086307,
+          "shared_median_ms": 128.406894
+        },
+        "signed-difference": {
+          "count": 24362,
+          "ids_sha256": "64e83843ee05e4eff7fea8167aa5a02490b7829170ac0fe9b8fc474c6f6e4206",
+          "legacy_median_ms": 32.383176999999996,
+          "shared_median_ms": 29.955905
+        },
+        "total-minors": {
+          "count": 10590,
+          "ids_sha256": "791021a85deb75b5a50d94d1c14a3a8af2923b02770bb2f7ee20168690c257b1",
+          "legacy_median_ms": 105.463525,
+          "shared_median_ms": 103.958904
+        }
+      }
+    }
+  },
+  "practical_bundle": {
+    "version": "0.2.0",
+    "run_id": 47600802880,
+    "verified_entries": 21,
+    "archive_sha256": "026515d5d343fe6aa4287534fd46209100b96e97bbdfd72071868e6fe7084c30"
+  },
+  "p7_previous_acceptance": {
+    "issue": 7,
+    "comment_id": 7457330064,
+    "frontend_tests": 3191,
+    "native_adapter_tests": 304,
+    "source_revision": "df341fb99c7537b55faaea78b4eacb4c12e82e91"
+  },
+  "final_application_acceptance_required": true,
+  "publication_authorized": false,
+  "breaking_merge_authorized": false,
+  "production_migration_authorized": false,
+  "final_reports": {
+    "million_game": {
+      "path": "research/shared-api-poc/evidence/native-47649716065/shared-native-standard/report.json",
+      "sha256": "941093dcba117672720546a28439b44514fb583d565c37540c7feefc4795ba57",
+      "records": 1000000,
+      "query_counts": {
+        "all": {
+          "count": 1000000,
+          "witness_count": 0
+        },
+        "header-selective-position": {
+          "count": 0,
+          "witness_count": 0
+        },
+        "header-unknown-position": {
+          "count": 0,
+          "witness_count": 0
+        },
+        "material-passed-length3": {
+          "count": 373084,
+          "witness_count": 6160673
+        },
+        "material-rook-ending": {
+          "count": 66050,
+          "witness_count": 1442915
+        },
+        "missing-rating": {
+          "count": 2,
+          "witness_count": 0
+        },
+        "terminal-mate": {
+          "count": 251900,
+          "witness_count": 0
+        },
+        "variation-independent": {
+          "count": 216182,
+          "witness_count": 1830091
+        }
+      },
+      "explorer_medians_ms": {}
+    },
+    "explorer_smoke": {
+      "path": "research/shared-api-poc/evidence/native-47649715827/shared-indexed-explorer-smoke/report.json",
+      "sha256": "73f80c08ddba1e565057b186e24b018234d93f15334ef072da2bdf7e4a8c37c7",
+      "records": 25000,
+      "query_counts": {},
+      "explorer_medians_ms": {
+        "e4-both-year": {
+          "same_snapshot_auto_ms": 8.079327000000001,
+          "same_snapshot_replay_ms": 23.048096,
+          "split_statistics_ms": 8.718067,
+          "split_rows_counted_ms": 7.2663720000000005,
+          "split_next_count_free_ms": 7.302758000000001,
+          "split_count_only_ms": 7.1317639999999995
+        },
+        "e4-date": {
+          "same_snapshot_auto_ms": 10.408652,
+          "same_snapshot_replay_ms": 66.659605,
+          "split_statistics_ms": 10.028535999999999,
+          "split_rows_counted_ms": 7.290247,
+          "split_next_count_free_ms": 7.281782,
+          "split_count_only_ms": 6.892386999999999
+        },
+        "e4-either": {
+          "same_snapshot_auto_ms": 8.892517000000002,
+          "same_snapshot_replay_ms": 37.997283,
+          "split_statistics_ms": 8.853672,
+          "split_rows_counted_ms": 7.319938,
+          "split_next_count_free_ms": 7.32465,
+          "split_count_only_ms": 7.108639
+        },
+        "e4-nf6-selective": {
+          "same_snapshot_auto_ms": 0.396455,
+          "same_snapshot_replay_ms": 120.265302,
+          "split_statistics_ms": 0.35642999999999997,
+          "split_rows_counted_ms": 0.29213,
+          "split_next_count_free_ms": 0.29573400000000005,
+          "split_count_only_ms": 0.282767
+        },
+        "start": {
+          "same_snapshot_auto_ms": 15.938976,
+          "same_snapshot_replay_ms": 19.753234000000003,
+          "split_statistics_ms": 15.73767,
+          "split_rows_counted_ms": 10.672318,
+          "split_next_count_free_ms": 0.034477999999999995,
+          "split_count_only_ms": 10.316785,
+          "next_combined_page_ms": 16.289617
+        },
+        "start-strongest": {
+          "same_snapshot_auto_ms": 16.068355999999998,
+          "same_snapshot_replay_ms": 20.014628,
+          "split_statistics_ms": 15.306451000000001,
+          "split_rows_counted_ms": 10.852244,
+          "split_next_count_free_ms": 10.849124999999999,
+          "split_count_only_ms": 10.126272,
+          "next_combined_page_ms": 16.519636000000002
+        }
+      }
+    },
+    "explorer_rich": {
+      "path": "research/shared-api-poc/evidence/native-47649715827/shared-indexed-explorer-rich/report.json",
+      "sha256": "ed01a67251e15c7e8890f2c35b7737b007dc1bcf70d7c0018559a7beab5e4f18",
+      "records": 100000,
+      "query_counts": {},
+      "explorer_medians_ms": {
+        "e4-both-year": {
+          "same_snapshot_auto_ms": 28.557821,
+          "same_snapshot_replay_ms": 28.623129000000002,
+          "split_statistics_ms": 29.153142,
+          "split_rows_counted_ms": 29.067190999999998,
+          "split_count_only_ms": 29.257538
+        },
+        "e4-date": {
+          "same_snapshot_auto_ms": 52.697492,
+          "same_snapshot_replay_ms": 264.620372,
+          "split_statistics_ms": 48.503536,
+          "split_rows_counted_ms": 35.153154,
+          "split_next_count_free_ms": 35.1934,
+          "split_count_only_ms": 34.573158
+        },
+        "e4-either": {
+          "same_snapshot_auto_ms": 40.094588,
+          "same_snapshot_replay_ms": 102.94196699999999,
+          "split_statistics_ms": 37.981153,
+          "split_rows_counted_ms": 33.686589000000005,
+          "split_next_count_free_ms": 33.580631,
+          "split_count_only_ms": 34.12391
+        },
+        "e4-nf6-selective": {
+          "same_snapshot_auto_ms": 1.880492,
+          "same_snapshot_replay_ms": 493.371324,
+          "split_statistics_ms": 1.350982,
+          "split_rows_counted_ms": 1.186445,
+          "split_next_count_free_ms": 1.1784569999999999,
+          "split_count_only_ms": 1.14387
+        },
+        "start": {
+          "same_snapshot_auto_ms": 69.202709,
+          "same_snapshot_replay_ms": 86.53124299999999,
+          "split_statistics_ms": 68.37860900000001,
+          "split_rows_counted_ms": 46.545885000000006,
+          "split_next_count_free_ms": 0.040706,
+          "split_count_only_ms": 46.392291,
+          "next_combined_page_ms": 71.230667
+        },
+        "start-strongest": {
+          "same_snapshot_auto_ms": 69.612089,
+          "same_snapshot_replay_ms": 90.931879,
+          "split_statistics_ms": 67.93680400000001,
+          "split_rows_counted_ms": 47.358385000000006,
+          "split_next_count_free_ms": 47.411749,
+          "split_count_only_ms": 46.083493000000004,
+          "next_combined_page_ms": 71.062899
+        }
+      }
+    }
+  }
+}

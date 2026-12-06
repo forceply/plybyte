@@ -1,0 +1,185 @@
+{
+  "conclusion": "success",
+  "headSha": "a8226404199d97de4160e0cd15ee8588090c18eb",
+  "jobs": [
+    {
+      "completedAt": "2026-12-06T12:28:41Z",
+      "conclusion": "success",
+      "databaseId": 146081815724,
+      "name": "contracts (ubuntu-24.04)",
+      "startedAt": "2026-12-06T12:28:14Z",
+      "status": "completed",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 2,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run rustup toolchain install 1.97.1 --profile minimal --component rustfmt --component clippy",
+          "number": 3,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.97.1 fmt --manifest-path research/shared-api-poc/Cargo.toml --check",
+          "number": 4,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.97.1 clippy --locked --manifest-path research/shared-api-poc/Cargo.toml --all-targets --all-features -- -D warnings",
+          "number": 5,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.97.1 test --locked --manifest-path research/shared-api-poc/Cargo.toml --all-features",
+          "number": 6,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 12,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 13,
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/itshak/plybyte/actions/runs/47649420127/job/146081815724"
+    },
+    {
+      "completedAt": "2026-12-06T12:28:40Z",
+      "conclusion": "success",
+      "databaseId": 146081815936,
+      "name": "contracts (macos-15)",
+      "startedAt": "2026-12-06T12:28:15Z",
+      "status": "completed",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 2,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run rustup toolchain install 1.97.1 --profile minimal --component rustfmt --component clippy",
+          "number": 3,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.97.1 fmt --manifest-path research/shared-api-poc/Cargo.toml --check",
+          "number": 4,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.97.1 clippy --locked --manifest-path research/shared-api-poc/Cargo.toml --all-targets --all-features -- -D warnings",
+          "number": 5,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.97.1 test --locked --manifest-path research/shared-api-poc/Cargo.toml --all-features",
+          "number": 6,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 12,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 13,
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/itshak/plybyte/actions/runs/47649420127/job/146081815936"
+    },
+    {
+      "completedAt": "2026-12-06T12:29:03Z",
+      "conclusion": "success",
+      "databaseId": 146081815983,
+      "name": "contracts (windows-2025)",
+      "startedAt": "2026-12-06T12:28:14Z",
+      "status": "completed",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 2,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run rustup toolchain install 1.97.1 --profile minimal --component rustfmt --component clippy",
+          "number": 3,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.97.1 fmt --manifest-path research/shared-api-poc/Cargo.toml --check",
+          "number": 4,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.97.1 clippy --locked --manifest-path research/shared-api-poc/Cargo.toml --all-targets --all-features -- -D warnings",
+          "number": 5,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.97.1 test --locked --manifest-path research/shared-api-poc/Cargo.toml --all-features",
+          "number": 6,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 12,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 13,
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/itshak/plybyte/actions/runs/47649420127/job/146081815983"
+    }
+  ],
+  "status": "completed",
+  "url": "https://github.com/itshak/plybyte/actions/runs/47649420127"
+}

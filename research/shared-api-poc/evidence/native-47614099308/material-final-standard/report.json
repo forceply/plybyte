@@ -1,0 +1,2697 @@
+{
+  "complete": true,
+  "tier": "standard",
+  "archive_sha256": "ed120c9ce9504ef254e9e445513ac399de9d6e8aed92c5c6bcadf957d5be60fd",
+  "build": {
+    "build_ms": 402584,
+    "measurement": {
+      "allocated_bytes": 1129431040,
+      "compact_ms": 5523,
+      "compacted_bytes": 1119772672,
+      "export_ms": 13939,
+      "logical_sha256": "53a220facf36e3f82bc1e01033f1399c05819e83c7880d13dbdcf5d72e92db12",
+      "queries": {
+        "0": {
+          "aggregate_ms": 520.021299,
+          "exact_ms": 3714.884348,
+          "fragment_ms": 1311.655862,
+          "metadata_ms": 234.42854599999998,
+          "query_sha256": "1c3e8a9c00595ce6ef4df6d2b5ead7ab3b82197e0031f50387c655746186eb40"
+        },
+        "1": {
+          "aggregate_ms": 523.463033,
+          "exact_ms": 3717.244076,
+          "fragment_ms": 1283.4179350000002,
+          "metadata_ms": 234.43894400000002,
+          "query_sha256": "1c3e8a9c00595ce6ef4df6d2b5ead7ab3b82197e0031f50387c655746186eb40"
+        },
+        "2": {
+          "aggregate_ms": 524.181918,
+          "exact_ms": 3709.1252400000003,
+          "fragment_ms": 1285.361788,
+          "metadata_ms": 234.19758900000002,
+          "query_sha256": "1c3e8a9c00595ce6ef4df6d2b5ead7ab3b82197e0031f50387c655746186eb40"
+        }
+      },
+      "records": 1000000,
+      "table_bytes": {
+        "annotations": 20688896,
+        "entity-names": 5648384,
+        "fragment-summary": 192278528,
+        "headers": 76455936,
+        "meta": 4096,
+        "moves": 162336768,
+        "position-index": 0,
+        "record-facts": 108847104,
+        "secondary": 538976256,
+        "variation-moves": 14524416
+      }
+    },
+    "mode": "fresh",
+    "preset": "personal",
+    "writable_file_bytes": 1129431040
+  },
+  "native": {
+    "complete": true,
+    "games": 1000000,
+    "rows": [
+      {
+        "arms": [
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 231354071,
+            "moves": 63504025,
+            "ns": [
+              6833200005,
+              6828473289,
+              6822133151
+            ],
+            "plan": "UncachedReplay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 64504025,
+            "predicate_checks": 64504025,
+            "replay_ns": 6209850310,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 122917,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 49367524,
+            "moves": 10344551,
+            "ns": [
+              1469085111,
+              1460677402,
+              1464014480
+            ],
+            "plan": "UncachedSummary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 10467468,
+            "predicate_checks": 10467468,
+            "replay_ns": 1014877617,
+            "summaries": 1000000,
+            "summary_filter_ns": 172512138,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 230809146,
+            "moves": 63504025,
+            "ns": [
+              5021824515,
+              5051269676,
+              5033566780
+            ],
+            "plan": "Replay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 64504025,
+            "predicate_checks": 16365094,
+            "replay_ns": 4449996043,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 122917,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 49449171,
+            "moves": 10344551,
+            "ns": [
+              1182936520,
+              1180582094,
+              1174077863
+            ],
+            "plan": "Summary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 10467468,
+            "predicate_checks": 2827866,
+            "replay_ns": 737091008,
+            "summaries": 1000000,
+            "summary_filter_ns": 166743010,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 122917,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 49255871,
+            "moves": 10344551,
+            "ns": [
+              1171576960,
+              1180213673,
+              1171226363
+            ],
+            "plan": "Early",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 10467468,
+            "predicate_checks": 2827866,
+            "replay_ns": 735488680,
+            "summaries": 1000000,
+            "summary_filter_ns": 166980844,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 122917,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 49268772,
+            "moves": 10344551,
+            "ns": [
+              1172259402,
+              1173279605,
+              1169648356
+            ],
+            "plan": "Auto",
+            "planner_possible": 6,
+            "planner_sampled": 64,
+            "positions": 10467468,
+            "predicate_checks": 2827866,
+            "replay_ns": 737560465,
+            "summaries": 1000000,
+            "summary_filter_ns": 166909605,
+            "summary_ranges": 1
+          }
+        ],
+        "id": "rook",
+        "identity": {
+          "hits_sha256": "2ee40428616706445d08a53c4f41a42e9195fe25f551fd966fa133d5cc35647d",
+          "ids_sha256": "07c50986d5ac7901e8ef19d01de41b72c45018dfcada5249efce11935c5ba404",
+          "matches": 66050,
+          "occurrences": 66050
+        },
+        "occurrences": "FirstPerGame"
+      },
+      {
+        "arms": [
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 231100836,
+            "moves": 65505423,
+            "ns": [
+              7047335050,
+              7044073609,
+              7042939703
+            ],
+            "plan": "UncachedReplay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 66505423,
+            "predicate_checks": 66505423,
+            "replay_ns": 6398300642,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 122917,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 49669294,
+            "moves": 12345949,
+            "ns": [
+              1691484645,
+              1685335237,
+              1685576071
+            ],
+            "plan": "UncachedSummary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 12468866,
+            "predicate_checks": 12468866,
+            "replay_ns": 1224505494,
+            "summaries": 1000000,
+            "summary_filter_ns": 177944927,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 232142303,
+            "moves": 65505423,
+            "ns": [
+              5166032078,
+              5158300266,
+              5163933722
+            ],
+            "plan": "Replay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 66505423,
+            "predicate_checks": 16713301,
+            "replay_ns": 4597254587,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 122917,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 49756689,
+            "moves": 12345949,
+            "ns": [
+              1335917411,
+              1331223846,
+              1332106899
+            ],
+            "plan": "Summary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 12468866,
+            "predicate_checks": 3176073,
+            "replay_ns": 880629509,
+            "summaries": 1000000,
+            "summary_filter_ns": 174731646,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 122917,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 49874692,
+            "moves": 12345949,
+            "ns": [
+              1324747043,
+              1322704854,
+              1323168604
+            ],
+            "plan": "Early",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 12468866,
+            "predicate_checks": 3176073,
+            "replay_ns": 871932319,
+            "summaries": 1000000,
+            "summary_filter_ns": 177459460,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 122917,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 49615090,
+            "moves": 12345949,
+            "ns": [
+              1325065881,
+              1325059703,
+              1321523090
+            ],
+            "plan": "Auto",
+            "planner_possible": 6,
+            "planner_sampled": 64,
+            "positions": 12468866,
+            "predicate_checks": 3176073,
+            "replay_ns": 870217511,
+            "summaries": 1000000,
+            "summary_filter_ns": 177329940,
+            "summary_ranges": 1
+          }
+        ],
+        "id": "rook",
+        "identity": {
+          "hits_sha256": "86da333657c5c1f21e3d102f272d191e15a417bdf325bcba8cc81ae5452f9d4f",
+          "ids_sha256": "07c50986d5ac7901e8ef19d01de41b72c45018dfcada5249efce11935c5ba404",
+          "matches": 66050,
+          "occurrences": 1442915
+        },
+        "occurrences": "All"
+      },
+      {
+        "arms": [
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 230718690,
+            "moves": 65499237,
+            "ns": [
+              7002823197,
+              7067417245,
+              6990634194
+            ],
+            "plan": "UncachedReplay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 66499237,
+            "predicate_checks": 66499237,
+            "replay_ns": 6357464345,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 56187,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 28423146,
+            "moves": 5226423,
+            "ns": [
+              883726159,
+              879296186,
+              885906191
+            ],
+            "plan": "UncachedSummary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 5282610,
+            "predicate_checks": 5282610,
+            "replay_ns": 509442216,
+            "summaries": 1000000,
+            "summary_filter_ns": 155850274,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 231320025,
+            "moves": 65499237,
+            "ns": [
+              5114680175,
+              5120090007,
+              5119130730
+            ],
+            "plan": "Replay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 66499237,
+            "predicate_checks": 16633483,
+            "replay_ns": 4554889586,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 56187,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 28340951,
+            "moves": 5226423,
+            "ns": [
+              744474831,
+              742230626,
+              739528931
+            ],
+            "plan": "Summary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 5282610,
+            "predicate_checks": 1404535,
+            "replay_ns": 371567317,
+            "summaries": 1000000,
+            "summary_filter_ns": 155258144,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 56187,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 28753980,
+            "moves": 5226423,
+            "ns": [
+              735500694,
+              750992243,
+              739564755
+            ],
+            "plan": "Early",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 5282610,
+            "predicate_checks": 1404535,
+            "replay_ns": 371614093,
+            "summaries": 1000000,
+            "summary_filter_ns": 156836472,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 56187,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 28741011,
+            "moves": 5226423,
+            "ns": [
+              733930405,
+              751387279,
+              736388100
+            ],
+            "plan": "Auto",
+            "planner_possible": 3,
+            "planner_sampled": 64,
+            "positions": 5282610,
+            "predicate_checks": 1404535,
+            "replay_ns": 367771600,
+            "summaries": 1000000,
+            "summary_filter_ns": 156094270,
+            "summary_ranges": 1
+          }
+        ],
+        "id": "pawn_end",
+        "identity": {
+          "hits_sha256": "28677940d0b313e68b057f7d9d8f52f7c9a305947de5626a4196bac401d9b977",
+          "ids_sha256": "d92ad8db8a932ab7e205d5152f59f343ccc94f81b24c7418800fbcafbcb91ab2",
+          "matches": 49732,
+          "occurrences": 49732
+        },
+        "occurrences": "FirstPerGame"
+      },
+      {
+        "arms": [
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 229525161,
+            "moves": 66636922,
+            "ns": [
+              7102925546,
+              7130053963,
+              7093813511
+            ],
+            "plan": "UncachedReplay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 67636922,
+            "predicate_checks": 67636922,
+            "replay_ns": 6483864165,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 56187,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 28699937,
+            "moves": 6364108,
+            "ns": [
+              1020760636,
+              1010077386,
+              1009833729
+            ],
+            "plan": "UncachedSummary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 6420295,
+            "predicate_checks": 6420295,
+            "replay_ns": 625083925,
+            "summaries": 1000000,
+            "summary_filter_ns": 157143692,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 231964304,
+            "moves": 66636922,
+            "ns": [
+              5196378300,
+              5190526335,
+              5208556640
+            ],
+            "plan": "Replay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 67636922,
+            "predicate_checks": 16802248,
+            "replay_ns": 4607747376,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 56187,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 28700562,
+            "moves": 6364108,
+            "ns": [
+              827136133,
+              824217024,
+              833821091
+            ],
+            "plan": "Summary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 6420295,
+            "predicate_checks": 1573300,
+            "replay_ns": 445250430,
+            "summaries": 1000000,
+            "summary_filter_ns": 157089257,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 56187,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 28642522,
+            "moves": 6364108,
+            "ns": [
+              820893323,
+              822181315,
+              828340946
+            ],
+            "plan": "Early",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 6420295,
+            "predicate_checks": 1573300,
+            "replay_ns": 443164039,
+            "summaries": 1000000,
+            "summary_filter_ns": 157153593,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 56187,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 28365485,
+            "moves": 6364108,
+            "ns": [
+              822373104,
+              822368129,
+              832162106
+            ],
+            "plan": "Auto",
+            "planner_possible": 3,
+            "planner_sampled": 64,
+            "positions": 6420295,
+            "predicate_checks": 1573300,
+            "replay_ns": 440864341,
+            "summaries": 1000000,
+            "summary_filter_ns": 163348812,
+            "summary_ranges": 1
+          }
+        ],
+        "id": "pawn_end",
+        "identity": {
+          "hits_sha256": "8701a950aab4dc54d5e63ac647ab76e492330e5660f3aa7020409b6b323a7c90",
+          "ids_sha256": "d92ad8db8a932ab7e205d5152f59f343ccc94f81b24c7418800fbcafbcb91ab2",
+          "matches": 49732,
+          "occurrences": 808231
+        },
+        "occurrences": "All"
+      },
+      {
+        "arms": [
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 231726460,
+            "moves": 65922966,
+            "ns": [
+              7187524338,
+              7194320312,
+              7220890589
+            ],
+            "plan": "UncachedReplay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 66922966,
+            "predicate_checks": 66922966,
+            "replay_ns": 6563869456,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 56187,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 28396773,
+            "moves": 5650152,
+            "ns": [
+              974333707,
+              966431903,
+              976882138
+            ],
+            "plan": "UncachedSummary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 5706339,
+            "predicate_checks": 5706339,
+            "replay_ns": 566248377,
+            "summaries": 1000000,
+            "summary_filter_ns": 184079643,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 231626817,
+            "moves": 65922966,
+            "ns": [
+              5823364206,
+              5828397423,
+              5838473617
+            ],
+            "plan": "Replay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 66922966,
+            "predicate_checks": 30999079,
+            "replay_ns": 5199170455,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 56187,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 28254660,
+            "moves": 5650152,
+            "ns": [
+              846752546,
+              849853770,
+              851541980
+            ],
+            "plan": "Summary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 5706339,
+            "predicate_checks": 2593363,
+            "replay_ns": 448571593,
+            "summaries": 1000000,
+            "summary_filter_ns": 183545595,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 56187,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 28503496,
+            "moves": 5650152,
+            "ns": [
+              844170506,
+              843613431,
+              846069945
+            ],
+            "plan": "Early",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 5706339,
+            "predicate_checks": 2593363,
+            "replay_ns": 448616757,
+            "summaries": 1000000,
+            "summary_filter_ns": 184190270,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 56187,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 28435601,
+            "moves": 5650152,
+            "ns": [
+              846230998,
+              848104892,
+              845499495
+            ],
+            "plan": "Auto",
+            "planner_possible": 3,
+            "planner_sampled": 64,
+            "positions": 5706339,
+            "predicate_checks": 2593363,
+            "replay_ns": 448345658,
+            "summaries": 1000000,
+            "summary_filter_ns": 184956913,
+            "summary_ranges": 1
+          }
+        ],
+        "id": "backward",
+        "identity": {
+          "hits_sha256": "935266389bf52cc5717e22a4e5ca2a65d9776782c7f89f9ca65e77c06617e089",
+          "ids_sha256": "9499706b93c6d0aa0252fd722a103ee58314d30128f3596752036b930938157d",
+          "matches": 28282,
+          "occurrences": 28282
+        },
+        "occurrences": "FirstPerGame"
+      },
+      {
+        "arms": [
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 233870906,
+            "moves": 66636922,
+            "ns": [
+              7284833006,
+              7305948256,
+              7313865439
+            ],
+            "plan": "UncachedReplay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 67636922,
+            "predicate_checks": 67636922,
+            "replay_ns": 6653004610,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 56187,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 28512860,
+            "moves": 6364108,
+            "ns": [
+              1053676137,
+              1050302322,
+              1053190670
+            ],
+            "plan": "UncachedSummary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 6420295,
+            "predicate_checks": 6420295,
+            "replay_ns": 646658314,
+            "summaries": 1000000,
+            "summary_filter_ns": 182996563,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 234917121,
+            "moves": 66636922,
+            "ns": [
+              5897558968,
+              5893910192,
+              5900946523
+            ],
+            "plan": "Replay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 67636922,
+            "predicate_checks": 31297629,
+            "replay_ns": 5311830610,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 56187,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 28524975,
+            "moves": 6364108,
+            "ns": [
+              912899003,
+              909854675,
+              917873755
+            ],
+            "plan": "Summary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 6420295,
+            "predicate_checks": 2891913,
+            "replay_ns": 513164677,
+            "summaries": 1000000,
+            "summary_filter_ns": 183820407,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 56187,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 28536410,
+            "moves": 6364108,
+            "ns": [
+              912746658,
+              909903399,
+              909515478
+            ],
+            "plan": "Early",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 6420295,
+            "predicate_checks": 2891913,
+            "replay_ns": 507181114,
+            "summaries": 1000000,
+            "summary_filter_ns": 182951192,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 56187,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 28426284,
+            "moves": 6364108,
+            "ns": [
+              911825958,
+              912860852,
+              910439420
+            ],
+            "plan": "Auto",
+            "planner_possible": 3,
+            "planner_sampled": 64,
+            "positions": 6420295,
+            "predicate_checks": 2891913,
+            "replay_ns": 507022937,
+            "summaries": 1000000,
+            "summary_filter_ns": 188438864,
+            "summary_ranges": 1
+          }
+        ],
+        "id": "backward",
+        "identity": {
+          "hits_sha256": "f3e51c0062d0cdd132a21640f8bacd32d1da5999854243bc8bb34203346b070e",
+          "ids_sha256": "9499706b93c6d0aa0252fd722a103ee58314d30128f3596752036b930938157d",
+          "matches": 28282,
+          "occurrences": 334879
+        },
+        "occurrences": "All"
+      },
+      {
+        "arms": [
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 234382372,
+            "moves": 54225020,
+            "ns": [
+              6293574715,
+              6259919706,
+              6258569577
+            ],
+            "plan": "UncachedReplay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 55225020,
+            "predicate_checks": 55225020,
+            "replay_ns": 5664377068,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 233641066,
+            "moves": 54225020,
+            "ns": [
+              6730216683,
+              6712268983,
+              6716449878
+            ],
+            "plan": "UncachedSummary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 55225020,
+            "predicate_checks": 55225020,
+            "replay_ns": 5689411912,
+            "summaries": 1000000,
+            "summary_filter_ns": 229639593,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 233949220,
+            "moves": 54225020,
+            "ns": [
+              5066021557,
+              5067844240,
+              5065211932
+            ],
+            "plan": "Replay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 55225020,
+            "predicate_checks": 26678257,
+            "replay_ns": 4488924850,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 233243764,
+            "moves": 54225020,
+            "ns": [
+              5512610436,
+              5528005691,
+              5508472942
+            ],
+            "plan": "Summary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 55225020,
+            "predicate_checks": 26678257,
+            "replay_ns": 4506033744,
+            "summaries": 1000000,
+            "summary_filter_ns": 229806282,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 234383702,
+            "moves": 54225020,
+            "ns": [
+              5509641943,
+              5509446405,
+              5514447225
+            ],
+            "plan": "Early",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 55225020,
+            "predicate_checks": 26678257,
+            "replay_ns": 4499908973,
+            "summaries": 1000000,
+            "summary_filter_ns": 230140593,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 234314996,
+            "moves": 54225020,
+            "ns": [
+              5068142744,
+              5061374582,
+              5066058898
+            ],
+            "plan": "Auto",
+            "planner_possible": 64,
+            "planner_sampled": 64,
+            "positions": 55225020,
+            "predicate_checks": 26678257,
+            "replay_ns": 4477361106,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          }
+        ],
+        "id": "passed",
+        "identity": {
+          "hits_sha256": "74f42f1480d425fe11970c0d19699a7f7e72b9a9a3ad310a4b214c166994c33f",
+          "ids_sha256": "03130da3c03f9444f5e3073ba82c8935c03e087e7fa2144e0ff1367e440a958c",
+          "matches": 421806,
+          "occurrences": 421806
+        },
+        "occurrences": "FirstPerGame"
+      },
+      {
+        "arms": [
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 236563958,
+            "moves": 66636922,
+            "ns": [
+              7718815925,
+              7753439856,
+              7757514647
+            ],
+            "plan": "UncachedReplay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 67636922,
+            "predicate_checks": 67636922,
+            "replay_ns": 7084396584,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 237656432,
+            "moves": 66636922,
+            "ns": [
+              8203400655,
+              8179322659,
+              8234714108
+            ],
+            "plan": "UncachedSummary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 67636922,
+            "predicate_checks": 67636922,
+            "replay_ns": 7100954600,
+            "summaries": 1000000,
+            "summary_filter_ns": 233428308,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 238535782,
+            "moves": 66636922,
+            "ns": [
+              6150820480,
+              6145746053,
+              6175832123
+            ],
+            "plan": "Replay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 67636922,
+            "predicate_checks": 31297629,
+            "replay_ns": 5556405502,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 238134361,
+            "moves": 66636922,
+            "ns": [
+              6625830476,
+              6602039761,
+              6642145989
+            ],
+            "plan": "Summary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 67636922,
+            "predicate_checks": 31297629,
+            "replay_ns": 5595115019,
+            "summaries": 1000000,
+            "summary_filter_ns": 233442031,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 237196612,
+            "moves": 66636922,
+            "ns": [
+              6639730436,
+              6619439611,
+              6642864987
+            ],
+            "plan": "Early",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 67636922,
+            "predicate_checks": 31297629,
+            "replay_ns": 5575691253,
+            "summaries": 1000000,
+            "summary_filter_ns": 229866985,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 236786864,
+            "moves": 66636922,
+            "ns": [
+              6170539706,
+              6164570844,
+              6185851830
+            ],
+            "plan": "Auto",
+            "planner_possible": 64,
+            "planner_sampled": 64,
+            "positions": 67636922,
+            "predicate_checks": 31297629,
+            "replay_ns": 5538466412,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          }
+        ],
+        "id": "passed",
+        "identity": {
+          "hits_sha256": "b00ec7d14ce8e67bd6bd23c5d00514842bf2767a115f8cb27418ae8a5c4da2e7",
+          "ids_sha256": "03130da3c03f9444f5e3073ba82c8935c03e087e7fa2144e0ff1367e440a958c",
+          "matches": 421806,
+          "occurrences": 9117358
+        },
+        "occurrences": "All"
+      },
+      {
+        "arms": [
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 232650664,
+            "moves": 60330691,
+            "ns": [
+              5655934595,
+              5689594876,
+              5691315705
+            ],
+            "plan": "UncachedReplay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 61330691,
+            "predicate_checks": 61330691,
+            "replay_ns": 5149682695,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 717695,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 180987464,
+            "moves": 49182472,
+            "ns": [
+              5050722967,
+              5057245788,
+              5081861158
+            ],
+            "plan": "UncachedSummary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 49900167,
+            "predicate_checks": 49900167,
+            "replay_ns": 4180777327,
+            "summaries": 1000000,
+            "summary_filter_ns": 237236937,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 233579658,
+            "moves": 60330691,
+            "ns": [
+              4532591354,
+              4542110215,
+              4550396376
+            ],
+            "plan": "Replay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 61330691,
+            "predicate_checks": 15281769,
+            "replay_ns": 4019116212,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 717695,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 181799147,
+            "moves": 49182472,
+            "ns": [
+              4147732912,
+              4175599717,
+              4157581507
+            ],
+            "plan": "Summary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 49900167,
+            "predicate_checks": 12575495,
+            "replay_ns": 3308591037,
+            "summaries": 1000000,
+            "summary_filter_ns": 237814395,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 717695,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 182228662,
+            "moves": 49182472,
+            "ns": [
+              4161812464,
+              4226318836,
+              4165822173
+            ],
+            "plan": "Early",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 49900167,
+            "predicate_checks": 12575495,
+            "replay_ns": 3307228086,
+            "summaries": 1000000,
+            "summary_filter_ns": 241822322,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 717695,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 181923932,
+            "moves": 49182472,
+            "ns": [
+              4142371613,
+              4152092265,
+              4154532878
+            ],
+            "plan": "Auto",
+            "planner_possible": 44,
+            "planner_sampled": 64,
+            "positions": 49900167,
+            "predicate_checks": 12575495,
+            "replay_ns": 3292114533,
+            "summaries": 1000000,
+            "summary_filter_ns": 242394547,
+            "summary_ranges": 1
+          }
+        ],
+        "id": "difference",
+        "identity": {
+          "hits_sha256": "733977f5f790048584c2be342bc0d42ad1f3c99438d1297eb920cde16555a313",
+          "ids_sha256": "a79b7e2034bb54e545343798629d2dfe73910ddca3921790d8b6d2cec887d506",
+          "matches": 212613,
+          "occurrences": 212613
+        },
+        "occurrences": "FirstPerGame"
+      },
+      {
+        "arms": [
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 236581197,
+            "moves": 66636922,
+            "ns": [
+              6223046700,
+              6214758812,
+              6244423983
+            ],
+            "plan": "UncachedReplay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 67636922,
+            "predicate_checks": 67636922,
+            "replay_ns": 5659788629,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 717695,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 183648170,
+            "moves": 55488703,
+            "ns": [
+              5604367447,
+              5597212471,
+              5636216710
+            ],
+            "plan": "UncachedSummary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 56206398,
+            "predicate_checks": 56206398,
+            "replay_ns": 4737168770,
+            "summaries": 1000000,
+            "summary_filter_ns": 242195924,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 237263161,
+            "moves": 66636922,
+            "ns": [
+              4966527795,
+              4985216288,
+              4988427733
+            ],
+            "plan": "Replay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 67636922,
+            "predicate_checks": 16802248,
+            "replay_ns": 4455435063,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 717695,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 182972165,
+            "moves": 55488703,
+            "ns": [
+              4588535259,
+              4587414708,
+              4594817017
+            ],
+            "plan": "Summary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 56206398,
+            "predicate_checks": 14095974,
+            "replay_ns": 3739324279,
+            "summaries": 1000000,
+            "summary_filter_ns": 241843013,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 717695,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 183279595,
+            "moves": 55488703,
+            "ns": [
+              4593518336,
+              4588151216,
+              4597982861
+            ],
+            "plan": "Early",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 56206398,
+            "predicate_checks": 14095974,
+            "replay_ns": 3745352772,
+            "summaries": 1000000,
+            "summary_filter_ns": 241008859,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 717695,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 182342074,
+            "moves": 55488703,
+            "ns": [
+              4593287958,
+              4616647848,
+              4602936516
+            ],
+            "plan": "Auto",
+            "planner_possible": 44,
+            "planner_sampled": 64,
+            "positions": 56206398,
+            "predicate_checks": 14095974,
+            "replay_ns": 3736340361,
+            "summaries": 1000000,
+            "summary_filter_ns": 240458780,
+            "summary_ranges": 1
+          }
+        ],
+        "id": "difference",
+        "identity": {
+          "hits_sha256": "f6411d1f6dc3891d9260fa73503ce67066d833ec3d665192862f8364a94e2d4d",
+          "ids_sha256": "a79b7e2034bb54e545343798629d2dfe73910ddca3921790d8b6d2cec887d506",
+          "matches": 212613,
+          "occurrences": 1091139
+        },
+        "occurrences": "All"
+      },
+      {
+        "arms": [
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 237370470,
+            "moves": 60832926,
+            "ns": [
+              5343732468,
+              5333234135,
+              5355842346
+            ],
+            "plan": "UncachedReplay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 61832926,
+            "predicate_checks": 61832926,
+            "replay_ns": 4820392239,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 224068,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 76446130,
+            "moves": 17128089,
+            "ns": [
+              1887638050,
+              1886872602,
+              1898817129
+            ],
+            "plan": "UncachedSummary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 17352157,
+            "predicate_checks": 17352157,
+            "replay_ns": 1370749746,
+            "summaries": 1000000,
+            "summary_filter_ns": 183386705,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 238068974,
+            "moves": 60832926,
+            "ns": [
+              4501307711,
+              4491808128,
+              4498464450
+            ],
+            "plan": "Replay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 61832926,
+            "predicate_checks": 15856827,
+            "replay_ns": 3978041643,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 224068,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 76481458,
+            "moves": 17128089,
+            "ns": [
+              1658664158,
+              1654785802,
+              1659849426
+            ],
+            "plan": "Summary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 17352157,
+            "predicate_checks": 4725315,
+            "replay_ns": 1135310818,
+            "summaries": 1000000,
+            "summary_filter_ns": 182695655,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 224068,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 75967302,
+            "moves": 17128089,
+            "ns": [
+              1653653211,
+              1655290483,
+              1662931509
+            ],
+            "plan": "Early",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 17352157,
+            "predicate_checks": 4725315,
+            "replay_ns": 1132077563,
+            "summaries": 1000000,
+            "summary_filter_ns": 181888959,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 224068,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 76404100,
+            "moves": 17128089,
+            "ns": [
+              1656060742,
+              1661461286,
+              1661076995
+            ],
+            "plan": "Auto",
+            "planner_possible": 11,
+            "planner_sampled": 64,
+            "positions": 17352157,
+            "predicate_checks": 4725315,
+            "replay_ns": 1132148243,
+            "summaries": 1000000,
+            "summary_filter_ns": 182692833,
+            "summary_ranges": 1
+          }
+        ],
+        "id": "total",
+        "identity": {
+          "hits_sha256": "d54035e4139c7771c11abdcacba00b199b695ecade700f22e2b10f963cd4c271",
+          "ids_sha256": "eed7d132743ccdc6da4d9d367d29301b121389f08643cac59241167e399ca785",
+          "matches": 200592,
+          "occurrences": 200592
+        },
+        "occurrences": "FirstPerGame"
+      },
+      {
+        "arms": [
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 235821708,
+            "moves": 66636922,
+            "ns": [
+              5792785323,
+              5825573928,
+              5842898805
+            ],
+            "plan": "UncachedReplay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 67636922,
+            "predicate_checks": 67636922,
+            "replay_ns": 5296568238,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 224068,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 76718619,
+            "moves": 22932085,
+            "ns": [
+              2369696725,
+              2367629975,
+              2377654260
+            ],
+            "plan": "UncachedSummary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 23156153,
+            "predicate_checks": 23156153,
+            "replay_ns": 1837421980,
+            "summaries": 1000000,
+            "summary_filter_ns": 183481467,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 236594875,
+            "moves": 66636922,
+            "ns": [
+              4871874123,
+              4880379726,
+              4885341713
+            ],
+            "plan": "Replay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 67636922,
+            "predicate_checks": 16802248,
+            "replay_ns": 4356920538,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 224068,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 76727589,
+            "moves": 22932085,
+            "ns": [
+              2048099055,
+              2033180299,
+              2042579782
+            ],
+            "plan": "Summary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 23156153,
+            "predicate_checks": 5670736,
+            "replay_ns": 1508088828,
+            "summaries": 1000000,
+            "summary_filter_ns": 183062826,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 224068,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 76572318,
+            "moves": 22932085,
+            "ns": [
+              2048483522,
+              2036966541,
+              2039428912
+            ],
+            "plan": "Early",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 23156153,
+            "predicate_checks": 5670736,
+            "replay_ns": 1505578207,
+            "summaries": 1000000,
+            "summary_filter_ns": 189608512,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 224068,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 76918401,
+            "moves": 22932085,
+            "ns": [
+              2037096812,
+              2031728711,
+              2031193794
+            ],
+            "plan": "Auto",
+            "planner_possible": 11,
+            "planner_sampled": 64,
+            "positions": 23156153,
+            "predicate_checks": 5670736,
+            "replay_ns": 1495532778,
+            "summaries": 1000000,
+            "summary_filter_ns": 191999222,
+            "summary_ranges": 1
+          }
+        ],
+        "id": "total",
+        "identity": {
+          "hits_sha256": "32b4b21fd21fb5e579099cb2bf9c0caeaf22c4818c7fa7c9cb5919780caf0064",
+          "ids_sha256": "eed7d132743ccdc6da4d9d367d29301b121389f08643cac59241167e399ca785",
+          "matches": 200592,
+          "occurrences": 3342296
+        },
+        "occurrences": "All"
+      },
+      {
+        "arms": [
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 221127998,
+            "moves": 1989481,
+            "ns": [
+              798713193,
+              799614893,
+              799166618
+            ],
+            "plan": "UncachedReplay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 2989481,
+            "predicate_checks": 2989481,
+            "replay_ns": 326669619,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 961183,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 218333473,
+            "moves": 1922324,
+            "ns": [
+              1105714402,
+              1108467882,
+              1110579483
+            ],
+            "plan": "UncachedSummary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 2883507,
+            "predicate_checks": 2883507,
+            "replay_ns": 318424055,
+            "summaries": 1000000,
+            "summary_filter_ns": 203105298,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 218835062,
+            "moves": 0,
+            "ns": [
+              533882249,
+              533735497,
+              536693542
+            ],
+            "plan": "Replay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 0,
+            "predicate_checks": 0,
+            "replay_ns": 66635698,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 961183,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 219350123,
+            "moves": 0,
+            "ns": [
+              851000922,
+              846391987,
+              849278423
+            ],
+            "plan": "Summary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 0,
+            "predicate_checks": 0,
+            "replay_ns": 64152991,
+            "summaries": 1000000,
+            "summary_filter_ns": 199093305,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 961183,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 222097268,
+            "moves": 0,
+            "ns": [
+              1272100437,
+              1269171131,
+              1272482636
+            ],
+            "plan": "Early",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 0,
+            "predicate_checks": 0,
+            "replay_ns": 63987503,
+            "summaries": 1000000,
+            "summary_filter_ns": 617590157,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 217382286,
+            "moves": 0,
+            "ns": [
+              534116662,
+              534959099,
+              537399185
+            ],
+            "plan": "Auto",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 0,
+            "predicate_checks": 0,
+            "replay_ns": 66523871,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          }
+        ],
+        "id": "early",
+        "identity": {
+          "hits_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "matches": 0,
+          "occurrences": 0
+        },
+        "occurrences": "FirstPerGame"
+      },
+      {
+        "arms": [
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 220245016,
+            "moves": 1989481,
+            "ns": [
+              799644456,
+              800035034,
+              801070015
+            ],
+            "plan": "UncachedReplay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 2989481,
+            "predicate_checks": 2989481,
+            "replay_ns": 324529517,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 961183,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 220170815,
+            "moves": 1922324,
+            "ns": [
+              1108367236,
+              1106545337,
+              1105706357
+            ],
+            "plan": "UncachedSummary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 2883507,
+            "predicate_checks": 2883507,
+            "replay_ns": 318262589,
+            "summaries": 1000000,
+            "summary_filter_ns": 203460363,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 218578947,
+            "moves": 0,
+            "ns": [
+              535683606,
+              534448198,
+              533260654
+            ],
+            "plan": "Replay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 0,
+            "predicate_checks": 0,
+            "replay_ns": 66438450,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 961183,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 217308053,
+            "moves": 0,
+            "ns": [
+              851459596,
+              848428055,
+              846738101
+            ],
+            "plan": "Summary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 0,
+            "predicate_checks": 0,
+            "replay_ns": 63979063,
+            "summaries": 1000000,
+            "summary_filter_ns": 197882417,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 961183,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 220131817,
+            "moves": 0,
+            "ns": [
+              1269276749,
+              1274629410,
+              1270888255
+            ],
+            "plan": "Early",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 0,
+            "predicate_checks": 0,
+            "replay_ns": 64003686,
+            "summaries": 1000000,
+            "summary_filter_ns": 615686706,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 218806918,
+            "moves": 0,
+            "ns": [
+              535475063,
+              543731651,
+              535376300
+            ],
+            "plan": "Auto",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 0,
+            "predicate_checks": 0,
+            "replay_ns": 66468848,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          }
+        ],
+        "id": "early",
+        "identity": {
+          "hits_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "matches": 0,
+          "occurrences": 0
+        },
+        "occurrences": "All"
+      },
+      {
+        "arms": [
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 231599719,
+            "moves": 9590587,
+            "ns": [
+              1755311245,
+              1751569295,
+              1753310732
+            ],
+            "plan": "UncachedReplay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 10590587,
+            "predicate_checks": 10590587,
+            "replay_ns": 1227533517,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 236947336,
+            "moves": 9590587,
+            "ns": [
+              2119675895,
+              2109358866,
+              2117718558
+            ],
+            "plan": "UncachedSummary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 10590587,
+            "predicate_checks": 10590587,
+            "replay_ns": 1248294364,
+            "summaries": 1000000,
+            "summary_filter_ns": 233120845,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 231535542,
+            "moves": 9590587,
+            "ns": [
+              1545436211,
+              1544404533,
+              1541330595
+            ],
+            "plan": "Replay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 10590587,
+            "predicate_checks": 6307898,
+            "replay_ns": 1028983953,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 238845377,
+            "moves": 9590587,
+            "ns": [
+              1913583015,
+              1914222061,
+              1911558903
+            ],
+            "plan": "Summary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 10590587,
+            "predicate_checks": 6307898,
+            "replay_ns": 1053640612,
+            "summaries": 1000000,
+            "summary_filter_ns": 232955422,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 239276481,
+            "moves": 9590587,
+            "ns": [
+              1909743393,
+              1915549224,
+              1916240177
+            ],
+            "plan": "Early",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 10590587,
+            "predicate_checks": 6307898,
+            "replay_ns": 1053134347,
+            "summaries": 1000000,
+            "summary_filter_ns": 233504707,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 234119862,
+            "moves": 9590587,
+            "ns": [
+              1538481077,
+              1542755485,
+              1549339661
+            ],
+            "plan": "Auto",
+            "planner_possible": 64,
+            "planner_sampled": 64,
+            "positions": 10590587,
+            "predicate_checks": 6307898,
+            "replay_ns": 1035039147,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          }
+        ],
+        "id": "symmetry",
+        "identity": {
+          "hits_sha256": "ec0dc1c5dbce2b4859943bf891e603cc001852d9871fec4bbbaf96b997543d9c",
+          "ids_sha256": "102cd0d1cae9220ea6400dcfaae9741ce308adc4e7ecd0a0c507351bd69c965b",
+          "matches": 899756,
+          "occurrences": 899756
+        },
+        "occurrences": "FirstPerGame"
+      },
+      {
+        "arms": [
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 234752736,
+            "moves": 66636922,
+            "ns": [
+              8394274236,
+              8384005953,
+              8390888072
+            ],
+            "plan": "UncachedReplay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 67636922,
+            "predicate_checks": 67636922,
+            "replay_ns": 7696777571,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 231792145,
+            "moves": 66636922,
+            "ns": [
+              8913986180,
+              8929390632,
+              8906652575
+            ],
+            "plan": "UncachedSummary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 67636922,
+            "predicate_checks": 67636922,
+            "replay_ns": 7799484442,
+            "summaries": 1000000,
+            "summary_filter_ns": 255187537,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 234847094,
+            "moves": 66636922,
+            "ns": [
+              6557385799,
+              6567358113,
+              6559152217
+            ],
+            "plan": "Replay",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 67636922,
+            "predicate_checks": 31297629,
+            "replay_ns": 5967835332,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 236088893,
+            "moves": 66636922,
+            "ns": [
+              7090438470,
+              7060587196,
+              7047199606
+            ],
+            "plan": "Summary",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 67636922,
+            "predicate_checks": 31297629,
+            "replay_ns": 5995188161,
+            "summaries": 1000000,
+            "summary_filter_ns": 252938902,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 0,
+            "header_ns": 235073698,
+            "moves": 66636922,
+            "ns": [
+              7078582725,
+              7084093740,
+              7043198034
+            ],
+            "plan": "Early",
+            "planner_possible": 0,
+            "planner_sampled": 0,
+            "positions": 67636922,
+            "predicate_checks": 31297629,
+            "replay_ns": 5966988395,
+            "summaries": 1000000,
+            "summary_filter_ns": 259413120,
+            "summary_ranges": 1
+          },
+          {
+            "bodies": 1000000,
+            "candidates": 1000000,
+            "direct_ranges": 1,
+            "header_ns": 234975240,
+            "moves": 66636922,
+            "ns": [
+              6575340533,
+              6574389865,
+              6575880868
+            ],
+            "plan": "Auto",
+            "planner_possible": 64,
+            "planner_sampled": 64,
+            "positions": 67636922,
+            "predicate_checks": 31297629,
+            "replay_ns": 5939994483,
+            "summaries": 0,
+            "summary_filter_ns": 0,
+            "summary_ranges": 0
+          }
+        ],
+        "id": "symmetry",
+        "identity": {
+          "hits_sha256": "3d5a1167b956ca43660a20c4cd201d1ced20f88f3421a3ca47aa1c5527dca9fd",
+          "ids_sha256": "102cd0d1cae9220ea6400dcfaae9741ce308adc4e7ecd0a0c507351bd69c965b",
+          "matches": 899756,
+          "occurrences": 11623892
+        },
+        "occurrences": "All"
+      }
+    ]
+  },
+  "cbvault": [
+    {
+      "id": "rook",
+      "median_seconds": 4.767658,
+      "samples": [
+        4.725485,
+        4.790218,
+        4.767658
+      ]
+    },
+    {
+      "id": "pawn_end",
+      "median_seconds": 4.857233,
+      "samples": [
+        4.857233,
+        4.838264,
+        4.857768
+      ]
+    },
+    {
+      "id": "backward",
+      "median_seconds": 5.071699,
+      "samples": [
+        5.09131,
+        5.065689,
+        5.071699
+      ]
+    },
+    {
+      "id": "passed",
+      "median_seconds": 4.676441,
+      "samples": [
+        4.771141,
+        4.676441,
+        4.662965
+      ]
+    },
+    {
+      "id": "difference",
+      "median_seconds": 4.469828,
+      "samples": [
+        4.455718,
+        4.470802,
+        4.469828
+      ]
+    },
+    {
+      "id": "total",
+      "median_seconds": 4.172763,
+      "samples": [
+        4.183028,
+        4.162124,
+        4.172763
+      ]
+    },
+    {
+      "id": "early",
+      "median_seconds": 0.307784,
+      "samples": [
+        0.307784,
+        0.3131,
+        0.306905
+      ]
+    },
+    {
+      "id": "symmetry",
+      "median_seconds": 1.075633,
+      "samples": [
+        1.075633,
+        1.083685,
+        1.072254
+      ]
+    }
+  ],
+  "combined": {
+    "complete": true,
+    "games": 1000000,
+    "mutation": {
+      "cycles": [
+        {
+          "annotation_ns": 333803,
+          "body_replace_ns": 496679,
+          "delete_ns": 489448,
+          "insert_ns": 827287,
+          "metadata_ns": 5751624
+        },
+        {
+          "annotation_ns": 181954,
+          "body_replace_ns": 307473,
+          "delete_ns": 383238,
+          "insert_ns": 266382,
+          "metadata_ns": 248434
+        },
+        {
+          "annotation_ns": 203898,
+          "body_replace_ns": 398521,
+          "delete_ns": 252090,
+          "insert_ns": 270177,
+          "metadata_ns": 235896
+        },
+        {
+          "annotation_ns": 220412,
+          "body_replace_ns": 288184,
+          "delete_ns": 370088,
+          "insert_ns": 254293,
+          "metadata_ns": 248695
+        },
+        {
+          "annotation_ns": 324879,
+          "body_replace_ns": 358129,
+          "delete_ns": 2676442,
+          "insert_ns": 275826,
+          "metadata_ns": 233332
+        },
+        {
+          "annotation_ns": 187352,
+          "body_replace_ns": 399002,
+          "delete_ns": 349787,
+          "insert_ns": 281715,
+          "metadata_ns": 258830
+        },
+        {
+          "annotation_ns": 217237,
+          "body_replace_ns": 359762,
+          "delete_ns": 337999,
+          "insert_ns": 273852,
+          "metadata_ns": 268274
+        },
+        {
+          "annotation_ns": 187883,
+          "body_replace_ns": 372812,
+          "delete_ns": 354043,
+          "insert_ns": 286572,
+          "metadata_ns": 251289
+        },
+        {
+          "annotation_ns": 4814332,
+          "body_replace_ns": 426002,
+          "delete_ns": 261243,
+          "insert_ns": 256476,
+          "metadata_ns": 265350
+        },
+        {
+          "annotation_ns": 206692,
+          "body_replace_ns": 393663,
+          "delete_ns": 332331,
+          "insert_ns": 275275,
+          "metadata_ns": 257568
+        }
+      ],
+      "records": 1000000
+    },
+    "pawn_summary": {
+      "build_ns": 4446576747,
+      "logical_bytes": 4000000,
+      "memory_capacity_bytes": 16777216,
+      "records": 1000000,
+      "rows": [
+        {
+          "actual": 421806,
+          "case": "passed_not_doubled",
+          "possible": 541072,
+          "scan_ns": 6049645
+        },
+        {
+          "actual": 579986,
+          "case": "backward",
+          "possible": 673151,
+          "scan_ns": 6227141
+        },
+        {
+          "actual": 993321,
+          "case": "not_isolated",
+          "possible": 1000000,
+          "scan_ns": 4118715
+        },
+        {
+          "actual": 341414,
+          "case": "doubled",
+          "possible": 681555,
+          "scan_ns": 5357111
+        },
+        {
+          "actual": 179726,
+          "case": "not_connected",
+          "possible": 197864,
+          "scan_ns": 4017259
+        }
+      ]
+    },
+    "rows": [
+      {
+        "arms": [
+          {
+            "arm": "separate_auto",
+            "ns": [
+              5013257053,
+              4996424626,
+              5000067703
+            ],
+            "work": {
+              "bodies": 978445,
+              "candidates": 2000000,
+              "moves": 48389658,
+              "positions": 49368103
+            }
+          },
+          {
+            "arm": "fused_replay",
+            "ns": [
+              6329333837,
+              6358862959,
+              6343848455
+            ],
+            "work": {
+              "bodies": 1000000,
+              "candidates": 1000000,
+              "moves": 66636922,
+              "planner_possible": 0,
+              "planner_sampled": 0,
+              "positions": 67636922,
+              "summaries": 0
+            }
+          },
+          {
+            "arm": "fused_auto",
+            "ns": [
+              1492281239,
+              1523535933,
+              1500264534
+            ],
+            "work": {
+              "bodies": 110333,
+              "candidates": 1000000,
+              "moves": 11669917,
+              "planner_possible": 5,
+              "planner_sampled": 64,
+              "positions": 11780250,
+              "summaries": 1000000
+            }
+          }
+        ],
+        "case": "independent_rook_Nf3",
+        "identity": {
+          "material": 1308664,
+          "position": 1072945,
+          "records": 59594,
+          "sha256": "38eb3fa0c3d1c0d7691d100b6506dd330a376b0b895c33ab0a8d626075c74c69"
+        }
+      },
+      {
+        "arms": [
+          {
+            "arm": "separate_auto",
+            "ns": [
+              136157003,
+              136527479,
+              139591097
+            ],
+            "work": {
+              "bodies": 10300,
+              "candidates": 28660,
+              "moves": 640850,
+              "positions": 651150
+            }
+          },
+          {
+            "arm": "fused_replay",
+            "ns": [
+              144863907,
+              144776766,
+              145101585
+            ],
+            "work": {
+              "bodies": 14330,
+              "candidates": 14330,
+              "moves": 1160166,
+              "planner_possible": 0,
+              "planner_sampled": 0,
+              "positions": 1174496,
+              "summaries": 0
+            }
+          },
+          {
+            "arm": "fused_auto",
+            "ns": [
+              45683125,
+              44619717,
+              44363541
+            ],
+            "work": {
+              "bodies": 1583,
+              "candidates": 14330,
+              "moves": 174974,
+              "planner_possible": 0,
+              "planner_sampled": 0,
+              "positions": 176557,
+              "summaries": 14330
+            }
+          }
+        ],
+        "case": "metadata_ending_rook",
+        "identity": {
+          "material": 21659,
+          "position": 17990,
+          "records": 897,
+          "sha256": "9e0a5b98e98607f5eaf992c81062f52c6a57785201eadb79741c0d0805b260ca"
+        }
+      },
+      {
+        "arms": [
+          {
+            "arm": "separate_auto",
+            "ns": [
+              141293023,
+              144635750,
+              141606405
+            ],
+            "work": {
+              "bodies": 23391,
+              "candidates": 28660,
+              "moves": 306777,
+              "positions": 330168
+            }
+          },
+          {
+            "arm": "fused_replay",
+            "ns": [
+              135623471,
+              135899447,
+              135307945
+            ],
+            "work": {
+              "bodies": 14330,
+              "candidates": 14330,
+              "moves": 1160166,
+              "planner_possible": 0,
+              "planner_sampled": 0,
+              "positions": 1174496,
+              "summaries": 0
+            }
+          },
+          {
+            "arm": "fused_auto",
+            "ns": [
+              112514313,
+              111813256,
+              111351240
+            ],
+            "work": {
+              "bodies": 9061,
+              "candidates": 14330,
+              "moves": 726108,
+              "planner_possible": 0,
+              "planner_sampled": 0,
+              "positions": 735169,
+              "summaries": 14330
+            }
+          }
+        ],
+        "case": "short_persistence",
+        "identity": {
+          "material": 81340,
+          "position": 26529,
+          "records": 5540,
+          "sha256": "f3ca76cb763ee251677da8c38bc7d426bc12cfb8e3a2a5a49c22fd756996f7a2"
+        }
+      },
+      {
+        "arms": [
+          {
+            "arm": "separate_auto",
+            "ns": [
+              167396783,
+              167694853,
+              170429202
+            ],
+            "work": {
+              "bodies": 15113,
+              "candidates": 28660,
+              "moves": 909086,
+              "positions": 924199
+            }
+          },
+          {
+            "arm": "fused_replay",
+            "ns": [
+              146400830,
+              146468641,
+              146106976
+            ],
+            "work": {
+              "bodies": 14330,
+              "candidates": 14330,
+              "moves": 1203769,
+              "planner_possible": 0,
+              "planner_sampled": 0,
+              "positions": 1218099,
+              "summaries": 0
+            }
+          },
+          {
+            "arm": "fused_auto",
+            "ns": [
+              55155021,
+              55330525,
+              55300920
+            ],
+            "work": {
+              "bodies": 2289,
+              "candidates": 14330,
+              "moves": 273167,
+              "planner_possible": 0,
+              "planner_sampled": 0,
+              "positions": 275456,
+              "summaries": 14330
+            }
+          }
+        ],
+        "case": "variation_rook",
+        "identity": {
+          "material": 30392,
+          "position": 23610,
+          "records": 1246,
+          "sha256": "aca08a1dcea524520b9563046c5195a774dfb5c34d8e4cb0d39f4f692031d60b"
+        }
+      }
+    ]
+  }
+}

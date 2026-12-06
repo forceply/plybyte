@@ -1,0 +1,433 @@
+{
+  "complete": true,
+  "tier": "smoke",
+  "archive_sha256": "e876bcdf98527f254ca4c4f6e0562a1ac0a0c9b7fc892f7c4783ff35ff0c7e04",
+  "build": {
+    "build_ms": 3747,
+    "measurement": {
+      "allocated_bytes": 33267712,
+      "compact_ms": 13,
+      "compacted_bytes": 27938816,
+      "export_ms": 263,
+      "logical_sha256": "2e5e5f8c527a4e32430082ce849a7c8bcb6564c87950468a290336c7ddcc4b7c",
+      "queries": {
+        "0": {
+          "aggregate_ms": 11.031932,
+          "exact_ms": 76.405623,
+          "fragment_ms": 26.168765999999998,
+          "metadata_ms": 4.542437,
+          "query_sha256": "b5d02408b4fe3ba683ef310ea9074718bd5e0d23b1fc84b42ddfc153b015be31"
+        },
+        "1": {
+          "aggregate_ms": 10.847802999999999,
+          "exact_ms": 75.97427599999999,
+          "fragment_ms": 24.98036,
+          "metadata_ms": 4.500841,
+          "query_sha256": "b5d02408b4fe3ba683ef310ea9074718bd5e0d23b1fc84b42ddfc153b015be31"
+        },
+        "2": {
+          "aggregate_ms": 10.849205000000001,
+          "exact_ms": 75.927185,
+          "fragment_ms": 24.472754,
+          "metadata_ms": 4.492126,
+          "query_sha256": "b5d02408b4fe3ba683ef310ea9074718bd5e0d23b1fc84b42ddfc153b015be31"
+        }
+      },
+      "records": 25000,
+      "table_bytes": {
+        "annotations": 520192,
+        "entity-names": 897024,
+        "fragment-summary": 4829184,
+        "headers": 1921024,
+        "meta": 4096,
+        "moves": 4030464,
+        "position-index": 0,
+        "record-facts": 2736128,
+        "secondary": 12652544,
+        "variation-moves": 335872
+      }
+    },
+    "mode": "fresh",
+    "preset": "personal",
+    "writable_file_bytes": 33267712
+  },
+  "combined": {
+    "complete": true,
+    "games": 25000,
+    "mutation": {
+      "cycles": [
+        {
+          "annotation_ns": 238668,
+          "body_replace_ns": 344409,
+          "delete_ns": 306422,
+          "insert_ns": 678346,
+          "metadata_ns": 262989
+        },
+        {
+          "annotation_ns": 103086,
+          "body_replace_ns": 180569,
+          "delete_ns": 183912,
+          "insert_ns": 180977,
+          "metadata_ns": 156511
+        },
+        {
+          "annotation_ns": 103059,
+          "body_replace_ns": 228262,
+          "delete_ns": 158882,
+          "insert_ns": 145145,
+          "metadata_ns": 133744
+        },
+        {
+          "annotation_ns": 117188,
+          "body_replace_ns": 198641,
+          "delete_ns": 189031,
+          "insert_ns": 154882,
+          "metadata_ns": 146530
+        },
+        {
+          "annotation_ns": 104477,
+          "body_replace_ns": 219282,
+          "delete_ns": 165038,
+          "insert_ns": 178853,
+          "metadata_ns": 145608
+        },
+        {
+          "annotation_ns": 106664,
+          "body_replace_ns": 219519,
+          "delete_ns": 156813,
+          "insert_ns": 161766,
+          "metadata_ns": 153555
+        },
+        {
+          "annotation_ns": 109943,
+          "body_replace_ns": 194313,
+          "delete_ns": 172060,
+          "insert_ns": 154935,
+          "metadata_ns": 158041
+        },
+        {
+          "annotation_ns": 107930,
+          "body_replace_ns": 195166,
+          "delete_ns": 205142,
+          "insert_ns": 162181,
+          "metadata_ns": 157485
+        },
+        {
+          "annotation_ns": 115382,
+          "body_replace_ns": 201630,
+          "delete_ns": 180125,
+          "insert_ns": 155548,
+          "metadata_ns": 153885
+        },
+        {
+          "annotation_ns": 111705,
+          "body_replace_ns": 196021,
+          "delete_ns": 196757,
+          "insert_ns": 164074,
+          "metadata_ns": 150528
+        }
+      ],
+      "records": 25000
+    },
+    "pawn_summary": {
+      "build_ns": 114958666,
+      "logical_bytes": 100000,
+      "memory_capacity_bytes": 524288,
+      "records": 25000,
+      "rows": [
+        {
+          "actual": 10429,
+          "case": "passed_not_doubled",
+          "possible": 13452,
+          "scan_ns": 187386
+        },
+        {
+          "actual": 14357,
+          "case": "backward",
+          "possible": 16643,
+          "scan_ns": 176651
+        },
+        {
+          "actual": 24769,
+          "case": "not_isolated",
+          "possible": 25000,
+          "scan_ns": 96423
+        },
+        {
+          "actual": 8471,
+          "case": "doubled",
+          "possible": 17018,
+          "scan_ns": 141582
+        },
+        {
+          "actual": 4310,
+          "case": "not_connected",
+          "possible": 4772,
+          "scan_ns": 104925
+        }
+      ]
+    },
+    "rows": [
+      {
+        "arms": [
+          {
+            "arm": "separate_auto",
+            "ns": [
+              108952747,
+              108645715,
+              108552491,
+              108754091,
+              108710850
+            ],
+            "work": {
+              "bodies": 24418,
+              "candidates": 50000,
+              "moves": 1191803,
+              "positions": 1216221
+            }
+          },
+          {
+            "arm": "fused_replay",
+            "ns": [
+              159885234,
+              159939605,
+              160299976,
+              159950459,
+              160446812
+            ],
+            "work": {
+              "bodies": 25000,
+              "candidates": 25000,
+              "moves": 1648722,
+              "planner_possible": 0,
+              "planner_sampled": 0,
+              "positions": 1673722,
+              "summaries": 0
+            }
+          },
+          {
+            "arm": "fused_auto",
+            "ns": [
+              33149091,
+              33070497,
+              33158776,
+              33194530,
+              33125183
+            ],
+            "work": {
+              "bodies": 2652,
+              "candidates": 25000,
+              "moves": 278726,
+              "planner_possible": 5,
+              "planner_sampled": 64,
+              "positions": 281378,
+              "summaries": 25000
+            }
+          }
+        ],
+        "case": "independent_rook_Nf3",
+        "identity": {
+          "material": 30114,
+          "position": 24271,
+          "records": 1378,
+          "sha256": "ea7fb04911f07129f24aee1bea0b8832397de29c132b6ab9df1edcc6fbe06ae2"
+        }
+      },
+      {
+        "arms": [
+          {
+            "arm": "separate_auto",
+            "ns": [
+              2020671,
+              1988415,
+              2012721,
+              1979374,
+              1989092
+            ],
+            "work": {
+              "bodies": 194,
+              "candidates": 558,
+              "moves": 11018,
+              "positions": 11212
+            }
+          },
+          {
+            "arm": "fused_replay",
+            "ns": [
+              2591190,
+              2533246,
+              2515212,
+              2532622,
+              2527309
+            ],
+            "work": {
+              "bodies": 279,
+              "candidates": 279,
+              "moves": 21917,
+              "planner_possible": 0,
+              "planner_sampled": 0,
+              "positions": 22196,
+              "summaries": 0
+            }
+          },
+          {
+            "arm": "fused_auto",
+            "ns": [
+              564856,
+              566691,
+              548319,
+              558419,
+              543296
+            ],
+            "work": {
+              "bodies": 22,
+              "candidates": 279,
+              "moves": 2456,
+              "planner_possible": 0,
+              "planner_sampled": 0,
+              "positions": 2478,
+              "summaries": 279
+            }
+          }
+        ],
+        "case": "metadata_ending_rook",
+        "identity": {
+          "material": 234,
+          "position": 209,
+          "records": 9,
+          "sha256": "3038817a822d0607acb326f0b65b311e63a85285d89bfd2c3bf03bd7c2af06e6"
+        }
+      },
+      {
+        "arms": [
+          {
+            "arm": "separate_auto",
+            "ns": [
+              1973959,
+              1973557,
+              1951359,
+              1969895,
+              1961994
+            ],
+            "work": {
+              "bodies": 457,
+              "candidates": 558,
+              "moves": 5996,
+              "positions": 6453
+            }
+          },
+          {
+            "arm": "fused_replay",
+            "ns": [
+              2366728,
+              2344554,
+              2368594,
+              2331656,
+              2350289
+            ],
+            "work": {
+              "bodies": 279,
+              "candidates": 279,
+              "moves": 21917,
+              "planner_possible": 0,
+              "planner_sampled": 0,
+              "positions": 22196,
+              "summaries": 0
+            }
+          },
+          {
+            "arm": "fused_auto",
+            "ns": [
+              1848296,
+              1850769,
+              1848974,
+              1835231,
+              1837621
+            ],
+            "work": {
+              "bodies": 178,
+              "candidates": 279,
+              "moves": 13772,
+              "planner_possible": 0,
+              "planner_sampled": 0,
+              "positions": 13950,
+              "summaries": 279
+            }
+          }
+        ],
+        "case": "short_persistence",
+        "identity": {
+          "material": 1230,
+          "position": 457,
+          "records": 99,
+          "sha256": "154bdce7502325bdeb4391868a91299ed50a54148d5f60109f74786fd0f8a6bb"
+        }
+      },
+      {
+        "arms": [
+          {
+            "arm": "separate_auto",
+            "ns": [
+              2590236,
+              2524915,
+              2544621,
+              2519179,
+              2546184
+            ],
+            "work": {
+              "bodies": 296,
+              "candidates": 558,
+              "moves": 16383,
+              "positions": 16679
+            }
+          },
+          {
+            "arm": "fused_replay",
+            "ns": [
+              2572058,
+              2559796,
+              2549677,
+              2546642,
+              2528931
+            ],
+            "work": {
+              "bodies": 279,
+              "candidates": 279,
+              "moves": 22593,
+              "planner_possible": 0,
+              "planner_sampled": 0,
+              "positions": 22872,
+              "summaries": 0
+            }
+          },
+          {
+            "arm": "fused_auto",
+            "ns": [
+              708071,
+              683671,
+              691711,
+              714893,
+              678028
+            ],
+            "work": {
+              "bodies": 32,
+              "candidates": 279,
+              "moves": 3626,
+              "planner_possible": 0,
+              "planner_sampled": 0,
+              "positions": 3658,
+              "summaries": 279
+            }
+          }
+        ],
+        "case": "variation_rook",
+        "identity": {
+          "material": 425,
+          "position": 363,
+          "records": 17,
+          "sha256": "9dfbd9b29921273423174e84e018d53ad5ef4db856849b1492c89360b65cf321"
+        }
+      }
+    ]
+  }
+}

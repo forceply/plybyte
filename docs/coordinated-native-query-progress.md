@@ -271,3 +271,25 @@ split explorer 47622855235, CBVault 47622746738 and final native gates
 remain pending. P3 3.41M 47614099308 still executing; three smaller tiers
 passed. Keep df341fb as accepted isolated application pin until final
 consolidated qualification.
+
+
+## Final exact candidate — 2026-12-06
+
+All technical gates passed. Immutable PlyByte a3cc8ac, common a822640,
+CBVault 9a11eed. Final paired 47649716060 passed 42 workloads per tier,
+million 47649716065 passed all eight workloads, final indexed/split/count
+explorer 47649715827 passed both tiers. Final equivalent Material
+47649922154 passed all six workloads on both tiers; rich one-worker
+complete ID output improved on legacy in all six cases. P3 47614099308
+passed all four tiers, including 3,410,497 games. Independent optimized
+PR16 review f32b19d accepted 252ea14. Common contract 47649420127 3/3,
+PlyByte 47649716051 8/8, convergence 47649716073 5/5, Reference pagination
+47649716139 4/4, Tantivy 47649716058 1/1, CBVault 47649685223 6/6.
+Earlier CBVault split CI missing documentation was corrected; exact final
+revision is green. Portable cursor and explicit count-only/split explorer
+routes are included. No storage format change. Practical 0.2.0 bundle
+reverified all 21 files. See coordinated-native-final-candidate.md and
+.json for the final P7 pin, scope, limitations and evidence. P7 accepted
+df341fb independently; final a3cc8ac application acceptance remains the
+adoption gate. No production migration, package publication or breaking
+merge authorized.

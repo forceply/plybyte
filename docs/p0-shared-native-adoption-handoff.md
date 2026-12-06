@@ -1,5 +1,9 @@
 # Experimental coordinated native adoption handoff
 
+Historical checkpoint: superseded for final isolated adoption evaluation by
+[the fully qualified final candidate](coordinated-native-final-candidate.md).
+The practical production baseline remains unchanged.
+
 ## Immutable candidate pins
 
 - PlyByte: `0b248323c33f8c3ff938f0d5a8266e5fa826579c`.
