@@ -10,7 +10,7 @@ plybyte-core = { path = "../plybyte-core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
-gigachess = { git = "https://github.com/itshak/gigachess-rs.git", rev = "0a4f6a461cea802c2d94444778c90dada3414506" }
+gigachess = { git = "https://github.com/itshak/gigachess-rs.git", rev = "b1859ee7d03b0cc9b3e422fac6e1b2c2aa929ff4" }
 fs4 = "=1.1.0"
 plybyte = { path = "../plybyte", default-features = false, features = ["cbvault"], optional = true }
 

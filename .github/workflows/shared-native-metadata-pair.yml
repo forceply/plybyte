@@ -24,6 +24,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: cargo +1.97.1 test --locked --manifest-path research/shared-api-consumer/Cargo.toml --test annotation_pair
       - run: |
           set -euo pipefail
           mkdir evidence

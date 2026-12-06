@@ -337,7 +337,7 @@ checksum = "37b2a672a2cb129a2e41c10b1224bb368f9f37a2b16b612598138befd7b37eb5"
 [[package]]
 name = "cbvault"
 version = "0.4.0"
-source = "git+https://github.com/itshak/cbvault.git?rev=b835999df734e5c5f4d12dc659b2e89e5bd2bc73#b835999df734e5c5f4d12dc659b2e89e5bd2bc73"
+source = "git+https://github.com/itshak/cbvault.git?rev=53cf6a942b778adf5f63550f8d44f273883e3869#53cf6a942b778adf5f63550f8d44f273883e3869"
 dependencies = [
  "cbvault-chess",
  "cbvault-format",
@@ -350,7 +350,7 @@ dependencies = [
 [[package]]
 name = "cbvault-chess"
 version = "0.4.0"
-source = "git+https://github.com/itshak/cbvault.git?rev=b835999df734e5c5f4d12dc659b2e89e5bd2bc73#b835999df734e5c5f4d12dc659b2e89e5bd2bc73"
+source = "git+https://github.com/itshak/cbvault.git?rev=53cf6a942b778adf5f63550f8d44f273883e3869#53cf6a942b778adf5f63550f8d44f273883e3869"
 dependencies = [
  "cbvault-format",
  "gigachess",
@@ -359,7 +359,7 @@ dependencies = [
 [[package]]
 name = "cbvault-fixtures"
 version = "0.4.0"
-source = "git+https://github.com/itshak/cbvault.git?rev=b835999df734e5c5f4d12dc659b2e89e5bd2bc73#b835999df734e5c5f4d12dc659b2e89e5bd2bc73"
+source = "git+https://github.com/itshak/cbvault.git?rev=53cf6a942b778adf5f63550f8d44f273883e3869#53cf6a942b778adf5f63550f8d44f273883e3869"
 dependencies = [
  "cbvault-chess",
  "cbvault-format",
@@ -369,7 +369,7 @@ dependencies = [
 [[package]]
 name = "cbvault-format"
 version = "0.4.0"
-source = "git+https://github.com/itshak/cbvault.git?rev=b835999df734e5c5f4d12dc659b2e89e5bd2bc73#b835999df734e5c5f4d12dc659b2e89e5bd2bc73"
+source = "git+https://github.com/itshak/cbvault.git?rev=53cf6a942b778adf5f63550f8d44f273883e3869#53cf6a942b778adf5f63550f8d44f273883e3869"
 dependencies = [
  "memmap2",
 ]
@@ -410,7 +410,7 @@ checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 [[package]]
 name = "chessdb-core-poc"
 version = "0.0.0"
-source = "git+https://github.com/itshak/plybyte.git?rev=d2131707f4e80e38d3efe73a85be15087b3ac0a4#d2131707f4e80e38d3efe73a85be15087b3ac0a4"
+source = "git+https://github.com/itshak/plybyte.git?rev=0d36b3067bfe9f429ba80cf29b4bb76607020c51#0d36b3067bfe9f429ba80cf29b4bb76607020c51"
 dependencies = [
  "gigachess",
  "unicode-normalization",
@@ -755,7 +755,7 @@ dependencies = [
 [[package]]
 name = "gigachess"
 version = "0.3.1"
-source = "git+https://github.com/itshak/gigachess-rs.git?rev=0a4f6a461cea802c2d94444778c90dada3414506#0a4f6a461cea802c2d94444778c90dada3414506"
+source = "git+https://github.com/itshak/gigachess-rs.git?rev=b1859ee7d03b0cc9b3e422fac6e1b2c2aa929ff4#b1859ee7d03b0cc9b3e422fac6e1b2c2aa929ff4"
 dependencies = [
  "arrayvec",
  "rayon",
