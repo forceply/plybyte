@@ -5,6 +5,10 @@ edition = "2024"
 rust-version = "1.88"
 license = "MIT"
 publish = false
+description = "Experimental format-independent chess database query contracts"
+repository = "https://github.com/itshak/plybyte"
+readme = "README.md"
+include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/LICENSE", "/README.md"]
 
 [workspace]
 

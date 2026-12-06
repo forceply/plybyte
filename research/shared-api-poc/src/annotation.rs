@@ -110,6 +110,20 @@ impl Predicate {
         }
     }
 }
+/// Select payloads needed by the caller. Kind/presence-only readers
+/// can skip decoding text or expanding symbol groups. They still validate
+/// native framing and must not silently drop undecodable items.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Demand {
+    pub text: bool,
+    pub symbols: bool,
+}
+impl Demand {
+    pub const ALL: Self = Self {
+        text: true,
+        symbols: true,
+    };
+}
 /// Compiled once per query; borrowed visitor items need not be materialized.
 #[derive(Clone, Debug)]
 pub struct Compiled {
@@ -128,6 +142,15 @@ impl Compiled {
             predicate: predicate.clone(),
             needle,
         })
+    }
+    pub fn demand(&self) -> Demand {
+        Demand {
+            text: matches!(
+                self.predicate.criterion,
+                Criterion::Text { .. } | Criterion::WholeWord(_)
+            ),
+            symbols: matches!(self.predicate.criterion, Criterion::Symbol(_)),
+        }
     }
     pub fn predicate(&self) -> &Predicate {
         &self.predicate
@@ -266,9 +289,24 @@ impl Scan<'_> {
 pub trait BorrowedAnnotations {
     fn visit_annotations(
         &self,
+        demand: Demand,
         visit: impl FnMut(AnnotationRef<'_>) -> Result<()>,
         cancel: Cancellation<'_>,
     ) -> Result<bool>;
+    fn evaluate(
+        &self,
+        predicate: &Compiled,
+        scratch: &mut String,
+        cancel: Cancellation<'_>,
+    ) -> Result<Truth> {
+        let mut scan = predicate.scan();
+        let complete = self.visit_annotations(
+            predicate.demand(),
+            |item| scan.observe(item, scratch, cancel),
+            cancel,
+        )?;
+        Ok(scan.finish(complete))
+    }
 }
 #[cfg(test)]
 mod tests {

@@ -1,11 +1,11 @@
 //! Experimental typed native query contracts. No database layout or replay
 //! engine here. Legacy dialog adapters remain separate migration surfaces.
-pub use crate::annotation;
 use crate::matcher;
 pub use crate::material::{Count, MaterialCondition, PawnFlags, SideMaterial};
 pub use crate::metadata::{DateRange, PartialDate, TimeControl};
 use crate::text::{Needle, TextMatch, fold_into};
 use crate::{Fragment, GameId, MoveNumbering, OccurrenceRef, PositionQuery, ValidationError};
+pub use crate::{annotation, events};
 use gigachess::{Board, Color, Role};
 use std::collections::{BTreeMap, BTreeSet};
 

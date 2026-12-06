@@ -231,6 +231,7 @@ pub trait BorrowedRecords {
 pub mod parse;
 
 pub mod annotation;
+pub mod events;
 pub mod material;
 pub mod query;
 
