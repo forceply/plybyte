@@ -1174,7 +1174,14 @@ impl chessdb_core_poc::query::Capabilities for SharedMetadataCapabilities {
         use chessdb_core_poc::query::Sort as S;
         matches!(
             sort,
-            S::Id | S::YearAscending | S::YearDescending | S::WhiteEloDescending
+            S::Id
+                | S::YearAscending
+                | S::YearDescending
+                | S::WhiteEloDescending
+                | S::BlackEloDescending
+                | S::StrongestDescending
+                | S::DateAscending
+                | S::DateDescending
         )
     }
 }
@@ -2997,11 +3004,11 @@ impl Pinned<'_> {
                 .borrowed_moves(self.tx, id, view.id_and_plies().1)?;
             let mut board = start.board()?;
             let mut found = None;
-            for b in words.chunks_exact(2) {
+            for (ply, b) in words.chunks_exact(2).enumerate() {
                 c.check()?;
                 let word = u16::from_le_bytes([b[0], b[1]]);
                 if target.holds(&board) {
-                    found = Some(Some(word));
+                    found = Some((u32::try_from(ply).map_err(bad)?, Some(word)));
                     break;
                 }
                 board
@@ -3009,14 +3016,14 @@ impl Pinned<'_> {
                     .map_err(|_| bad("illegal explorer moves2"))?;
             }
             if found.is_none() && target.holds(&board) {
-                found = Some(None);
+                found = Some((view.id_and_plies().1, None));
             }
-            if let Some(next) = found {
+            if let Some((ply, next)) = found {
                 if !needs_attributes {
                     view.set_attrs(self.tables.attributes(self.tx, id)?);
                 }
                 collector
-                    .push(chessdb_core_poc::GameId(id.0), next, &view)
+                    .push(chessdb_core_poc::GameId(id.0), ply, next, &view)
                     .map_err(shared_query_error)?;
             }
         }

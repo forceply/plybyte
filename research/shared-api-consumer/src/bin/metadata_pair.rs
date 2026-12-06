@@ -145,6 +145,26 @@ fn main() {
     let eco = text(q::TextField::Eco, "B", plybyte::metadata::TextMatch::Prefix);
     let mut cases = vec![
         ("all", q::Expr::True, q::Sort::Id),
+        (
+            "strongest-rank",
+            event.clone().and(year.clone()),
+            q::Sort::StrongestDescending,
+        ),
+        (
+            "black-rank",
+            event.clone().and(year.clone()),
+            q::Sort::BlackEloDescending,
+        ),
+        (
+            "date-ascending",
+            event.clone().and(year.clone()),
+            q::Sort::DateAscending,
+        ),
+        (
+            "date-descending",
+            event.clone().and(year.clone()),
+            q::Sort::DateDescending,
+        ),
         ("event", event.clone(), q::Sort::Id),
         ("site", site.clone(), q::Sort::Id),
         ("event-site-or", event.clone().or(site.clone()), q::Sort::Id),
@@ -804,6 +824,13 @@ fn main() {
         let both = rating(q::NumberField::WhiteElo).and(rating(q::NumberField::BlackElo));
         for (name, board, expr, sort) in [
             ("start", start, q::Expr::True, q::Sort::Id),
+            (
+                "start-strongest",
+                start,
+                q::Expr::True,
+                q::Sort::StrongestDescending,
+            ),
+            ("e4-date", e4, q::Expr::True, q::Sort::DateDescending),
             ("e4-either", e4, either, q::Sort::WhiteEloDescending),
             (
                 "e4-both-year",
@@ -835,6 +862,23 @@ fn main() {
                 a.page.ids.iter().map(|id| id.0).collect::<Vec<_>>(),
                 b.page.ids.iter().map(|id| map[&id.0]).collect::<Vec<_>>()
             );
+            let rows = |r: &q::ExplorerPage, native: bool| {
+                r.rows
+                    .iter()
+                    .map(|row| {
+                        (
+                            if native { map[&row.id.0] } else { row.id.0 },
+                            row.ply,
+                            row.next,
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(
+                rows(&a, false),
+                rows(&b, true),
+                "{name} first ranked occurrence rows"
+            );
             assert_eq!(a.page.next.is_some(), b.page.next.is_some());
             if let (Some(ac), Some(bc)) = (a.page.next, b.page.next) {
                 let an = session
@@ -854,6 +898,11 @@ fn main() {
                         )
                     })
                     .unwrap();
+                assert_eq!(
+                    rows(&an, false),
+                    rows(&bn, true),
+                    "{name} next ranked occurrence rows"
+                );
                 assert_eq!(an.continuations, a.continuations);
                 assert_eq!(bn.continuations, b.continuations);
                 assert_eq!(

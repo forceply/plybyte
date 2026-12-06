@@ -2198,6 +2198,10 @@ fn shared_opening_explorer_first_mainline_terminal_and_ranked_snapshot() {
             let page = s.shared_opening_page(&query, &target, &req)?;
             assert_eq!(page.total, 3);
             assert_eq!(page.page.ids, vec![chessdb_core_poc::GameId(2)]);
+            assert_eq!(page.rows.len(), 1);
+            assert_eq!(page.rows[0].id, chessdb_core_poc::GameId(2));
+            assert_eq!(page.rows[0].ply, 0);
+
             assert_eq!(page.page.exact_total, Some(3));
             let nf3 = s.header(GameId(1))?;
             assert_eq!(nf3.white_elo, Some(2100));
@@ -2245,6 +2249,9 @@ fn shared_opening_explorer_first_mainline_terminal_and_ranked_snapshot() {
                 .is_err());
             let e4 = s.shared_opening_page(&query, &other, &req)?;
             assert_eq!(e4.total, 2);
+            assert_eq!(e4.rows[0].ply, 1);
+            assert_eq!(e4.rows[0].next, Some(g2.line.moves[1].word));
+
             assert_eq!(e4.continuations[&None].white_wins, 1);
             assert_eq!(e4.continuations[&Some(g2.line.moves[1].word)].draws, 1);
             let rating = |field| {
