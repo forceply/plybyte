@@ -5,7 +5,7 @@ pub use crate::metadata::{DateRange, PartialDate, TimeControl};
 use crate::text::{Needle, TextMatch, fold_into};
 use crate::{Fragment, GameId, MoveNumbering, OccurrenceRef, PositionQuery, ValidationError};
 use gigachess::{Board, Color, Role};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -456,7 +456,8 @@ impl ExactPosition {
         key[100..104].copy_from_slice(&self.rooks);
         key
     }
-    fn holds(&self, b: &Board) -> bool {
+    /// Compare exact identity on a board whose check caches are current.
+    pub fn holds(&self, b: &Board) -> bool {
         if self.black != (b.turn() == Color::Black)
             || self.chess960 != b.is_chess960()
             || self.rights != b.castling_rights()
@@ -1322,6 +1323,7 @@ pub struct SortKey {
 pub struct Cursor {
     snapshot: Snapshot,
     query: Query,
+    opening: Option<ExactPosition>,
     after: SortKey,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1381,16 +1383,25 @@ pub struct PageCollector<'a> {
     snapshot: Snapshot,
     query: &'a Query,
     request: &'a PageRequest,
+    opening: Option<&'a ExactPosition>,
     keys: BTreeSet<SortKey>,
     total: u64,
 }
 impl<'a> PageCollector<'a> {
     pub fn new(snapshot: Snapshot, query: &'a Query, request: &'a PageRequest) -> Result<Self> {
+        Self::new_bound(snapshot, query, request, None)
+    }
+    fn new_bound(
+        snapshot: Snapshot,
+        query: &'a Query,
+        request: &'a PageRequest,
+        opening: Option<&'a ExactPosition>,
+    ) -> Result<Self> {
         if let Some(c) = &request.after {
             if c.snapshot != snapshot {
                 return Err(QueryError::StaleCursor);
             }
-            if c.query != *query {
+            if c.query != *query || c.opening.as_ref() != opening {
                 return Err(QueryError::CursorQueryMismatch);
             }
         }
@@ -1398,6 +1409,7 @@ impl<'a> PageCollector<'a> {
             snapshot,
             query,
             request,
+            opening,
             keys: BTreeSet::new(),
             total: 0,
         })
@@ -1437,6 +1449,7 @@ impl<'a> PageCollector<'a> {
             self.keys.last().map(|k| Cursor {
                 snapshot: self.snapshot,
                 query: self.query.clone(),
+                opening: self.opening.cloned(),
                 after: *k,
             })
         } else {
@@ -1446,6 +1459,115 @@ impl<'a> PageCollector<'a> {
             ids: self.keys.into_iter().map(|k| k.id).collect(),
             next,
             exact_total: self.request.exact_total.then_some(self.total),
+        }
+    }
+}
+/// Exact statistics for one continuation bucket. Each eligible record
+/// contributes once at its first mainline occurrence. None is the terminal
+/// continuation, not a null move; null moves retain their moves2 word.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ExplorerStats {
+    pub count: u64,
+    pub white_wins: u64,
+    pub black_wins: u64,
+    pub draws: u64,
+    pub both_lost: u64,
+    pub unfinished: u64,
+    pub unscored: u64,
+    pub rating_sum: [u64; 2],
+    pub rating_count: [u64; 2],
+}
+fn add(v: &mut u64, n: u64) -> Result<()> {
+    *v = v.checked_add(n).ok_or(QueryError::ResourceLimit)?;
+    Ok(())
+}
+impl ExplorerStats {
+    fn observe(&mut self, view: &impl MetadataView) -> Result<()> {
+        add(&mut self.count, 1)?;
+        let counter = match view.score() {
+            Fact::Value(Score::WhiteWin) => &mut self.white_wins,
+            Fact::Value(Score::BlackWin) => &mut self.black_wins,
+            Fact::Value(Score::Draw) => &mut self.draws,
+            Fact::Value(Score::BothLost) => &mut self.both_lost,
+            Fact::Value(Score::Unfinished) => &mut self.unfinished,
+            Fact::Missing => &mut self.unscored,
+            Fact::Undecodable => return Err(QueryError::Undecodable("explorer score")),
+            Fact::Unsupported => return Err(QueryError::Unsupported("explorer score")),
+        };
+        add(counter, 1)?;
+        for (i, f) in [NumberField::WhiteElo, NumberField::BlackElo]
+            .into_iter()
+            .enumerate()
+        {
+            match view.number(f) {
+                Fact::Value(v) if v > 0 => {
+                    add(&mut self.rating_sum[i], u64::from(v))?;
+                    add(&mut self.rating_count[i], 1)?;
+                }
+                Fact::Value(_) | Fact::Missing => {}
+                Fact::Undecodable => return Err(QueryError::Undecodable("explorer rating")),
+                Fact::Unsupported => return Err(QueryError::Unsupported("explorer rating")),
+            }
+        }
+        Ok(())
+    }
+}
+/// Full exact aggregate over the selected snapshot, plus a bounded stable
+/// ranked ID page over the same matching records. Pagination never changes
+/// the aggregate or its total. Cursor binds target, metadata query and snapshot.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExplorerPage {
+    pub snapshot: Snapshot,
+    pub continuations: BTreeMap<Option<u16>, ExplorerStats>,
+    pub total: u64,
+    pub page: Page,
+}
+pub struct ExplorerCollector<'a> {
+    metadata: CompiledMetadata,
+    page: PageCollector<'a>,
+    continuations: BTreeMap<Option<u16>, ExplorerStats>,
+}
+impl<'a> ExplorerCollector<'a> {
+    pub fn new(
+        snapshot: Snapshot,
+        query: &'a Query,
+        target: &'a ExactPosition,
+        request: &'a PageRequest,
+        caps: &impl Capabilities,
+    ) -> Result<Self> {
+        let metadata = CompiledMetadata::new(query, caps)?;
+        for f in [
+            Field::Score,
+            Field::Number(NumberField::WhiteElo),
+            Field::Number(NumberField::BlackElo),
+        ] {
+            if !caps.field(f) {
+                return Err(QueryError::Unsupported("explorer facts"));
+            }
+        }
+        Ok(Self {
+            metadata,
+            page: PageCollector::new_bound(snapshot, query, request, Some(target))?,
+            continuations: BTreeMap::new(),
+        })
+    }
+    pub fn matches_header(&self, view: &impl MetadataView, scratch: &mut String) -> Result<bool> {
+        Ok(self.metadata.evaluate(view, scratch)? == Truth::Yes)
+    }
+    /// Native adapter calls this exactly once for a qualifying record's
+    /// first mainline occurrence. No partial result is delivered on error.
+    pub fn push(&mut self, id: GameId, next: Option<u16>, view: &impl MetadataView) -> Result<()> {
+        self.continuations.entry(next).or_default().observe(view)?;
+        self.page.push(id, view)
+    }
+    pub fn finish(self) -> ExplorerPage {
+        let snapshot = self.page.snapshot;
+        let total = self.page.total;
+        ExplorerPage {
+            snapshot,
+            total,
+            continuations: self.continuations,
+            page: self.page.finish(),
         }
     }
 }
@@ -1509,6 +1631,109 @@ mod tests {
     fn missing(f: Field) -> Expr<RecordAtom> {
         Expr::atom(RecordAtom::Metadata(MetadataAtom::Missing(f)))
     }
+    #[test]
+    fn exact_explorer_projection_and_cursor_binding() {
+        struct Facts(Option<Score>, Option<u32>, Option<u32>);
+        impl MetadataView for Facts {
+            fn text(&self, _: TextField) -> Fact<&str> {
+                Fact::Missing
+            }
+            fn number(&self, f: NumberField) -> Fact<u32> {
+                match f {
+                    NumberField::WhiteElo => self.1,
+                    NumberField::BlackElo => self.2,
+                    _ => None,
+                }
+                .map_or(Fact::Missing, Fact::Value)
+            }
+            fn score(&self) -> Fact<Score> {
+                self.0.map_or(Fact::Missing, Fact::Value)
+            }
+        }
+        let target = ExactPosition::from_board(&Board::startpos());
+        let other = ExactPosition::from_board(
+            &gigachess::fen::parse_fen("4k3/8/8/8/8/8/8/4K3 w - - 0 1").unwrap(),
+        );
+        let snap = Snapshot {
+            source: [4; 16],
+            generation: 2,
+        };
+        let q = Query::new(Expr::True).with_sort(Sort::WhiteEloDescending);
+        let req = PageRequest::new(1).unwrap().with_total();
+        let mut e = ExplorerCollector::new(snap, &q, &target, &req, &Caps).unwrap();
+        e.push(
+            GameId(1),
+            Some(12),
+            &Facts(Some(Score::BothLost), Some(2000), None),
+        )
+        .unwrap();
+        e.push(
+            GameId(2),
+            Some(12),
+            &Facts(Some(Score::WhiteWin), Some(2100), Some(2200)),
+        )
+        .unwrap();
+        e.push(GameId(3), None, &Facts(None, None, Some(2300)))
+            .unwrap();
+        let p = e.finish();
+        assert_eq!(p.total, 3);
+        assert_eq!(p.page.exact_total, Some(3));
+        assert_eq!(p.page.ids, vec![GameId(2)]);
+        let v = &p.continuations[&Some(12)];
+        assert_eq!(
+            (
+                v.count,
+                v.both_lost,
+                v.white_wins,
+                v.rating_sum,
+                v.rating_count
+            ),
+            (2, 1, 1, [4100, 2200], [2, 1])
+        );
+        assert_eq!(p.continuations[&None].unscored, 1);
+        let req = PageRequest::new(1).unwrap().after(p.page.next.unwrap());
+        assert!(matches!(
+            ExplorerCollector::new(snap, &q, &other, &req, &Caps),
+            Err(QueryError::CursorQueryMismatch)
+        ));
+        assert!(matches!(
+            PageCollector::new(snap, &q, &req),
+            Err(QueryError::CursorQueryMismatch)
+        ));
+        assert!(matches!(
+            ExplorerCollector::new(
+                Snapshot {
+                    generation: 3,
+                    ..snap
+                },
+                &q,
+                &target,
+                &req,
+                &Caps
+            ),
+            Err(QueryError::StaleCursor)
+        ));
+        let mut next = ExplorerCollector::new(snap, &q, &target, &req, &Caps).unwrap();
+        next.push(
+            GameId(1),
+            Some(12),
+            &Facts(Some(Score::BothLost), Some(2000), None),
+        )
+        .unwrap();
+        next.push(
+            GameId(2),
+            Some(12),
+            &Facts(Some(Score::WhiteWin), Some(2100), Some(2200)),
+        )
+        .unwrap();
+        next.push(GameId(3), None, &Facts(None, None, Some(2300)))
+            .unwrap();
+        let next = next.finish();
+        assert_eq!(next.page.ids, vec![GameId(1)]);
+        assert_eq!(next.total, p.total);
+        assert_eq!(next.continuations, p.continuations);
+    }
+
     #[test]
     fn typed_dates_and_scores() {
         let d = |y, m, day| PartialDate {
