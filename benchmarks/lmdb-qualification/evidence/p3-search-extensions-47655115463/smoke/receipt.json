@@ -1,0 +1,11 @@
+{
+  "artifact_id": 15989594718,
+  "zip_sha256": "6a23ea378691d193ecf29997d9e680e06ceddaab1904eaef616c5d5466ba2c2e",
+  "member_sha256": {
+    "build.json": "a8c47c0c61ed174d6407f7fb4cebb1e100e12f1a92b6230d49f8cc4bc2921a80",
+    "build.resources.txt": "87ac2ce14a8e6f448a74b1c4f9faa25ec90d79f09b388981bc6f4a071f224de1",
+    "environment.txt": "82ae863467ab65ed326bc7f22fc01e7374cd8c9c90fa85becd57f2e7ea456b03",
+    "report.json": "13280334b00892e64d4283b0f44e6425170131d323d383de576f78d7db4e0905",
+    "search.resources.txt": "af8e335a0ddc5fc7c4c5b24fb8ff6fd24e1ee41060577f4eade0a38112339a39"
+  }
+}
