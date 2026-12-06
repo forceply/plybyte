@@ -1,0 +1,11 @@
+## Tasks
+- [x] Establish separate experimental change on existing convergence lineage; preserve practical baseline and release hold.
+- [ ] Qualify typed Boolean metadata expressions, event/site, missing/present, bounded validation, capability preflight, structured errors.
+- [ ] Qualify shared board expression and explicit temporal scopes, persistence and occurrence witness contracts.
+- [ ] Integrate compiled metadata with native pinned readers, shared ID/count pages, cancellation and snapshot consistency in both backends.
+- [ ] Reconcile borrowed record/variation interfaces and native plans; qualify actual result identities.
+- [ ] Receive qualified PR16 material source; extract once with provenance and independently test both native engines.
+- [ ] Integrate simultaneous and independent temporal conditions; verify variation-local witnesses and pruning.
+- [ ] Complete common metadata coverage, exact positions, terminal, sorting/pagination and capability contracts; clarify future extension semantics with contributor.
+- [ ] Qualify paired actual native plans on 25k, rich 100k, 1M where justified; no meaningful unexplained regression.
+- [ ] Review P7 application requirements, migration and coordinated adoption; no publication or breaking merge without approval.
