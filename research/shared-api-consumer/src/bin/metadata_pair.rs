@@ -36,7 +36,10 @@ fn main() {
         a.len() == 2 || a.len() == 3,
         "source.2cbh native.pb [smoke|rich]"
     );
-    let temporal = a.get(2).is_some_and(|v| v == "smoke" || v == "rich");
+    let scale = a.get(2).is_some_and(|v| v == "standard");
+    let temporal = a
+        .get(2)
+        .is_some_and(|v| v == "smoke" || v == "rich" || v == "standard");
     let source = Path::new(&a[0]);
     let cb = Database::open(source).unwrap();
     let session = MetadataSession::new(&cb).unwrap();
@@ -226,14 +229,31 @@ fn main() {
             ),
         ]);
     }
+    if scale {
+        cases.retain(|(name, _, _)| {
+            matches!(
+                *name,
+                "all"
+                    | "missing-rating"
+                    | "header-selective-position"
+                    | "variation-independent"
+                    | "terminal-mate"
+            )
+        });
+    }
     // Independent common borrowed-line consumer: neither backend's
     // occurrence matcher is involved in this comparison.
+    let mut checked_records = 0u64;
     let mut branch_records = 0u64;
     let mut branch_count = 0u64;
     let mut branch_hash = Sha256::new();
     let mut cb_scratch = cbvault::bridge::GameBuf::new();
     db.read(&c, |s| {
         for (&local, &source) in &map {
+            if scale && local % 100 != 0 {
+                continue;
+            }
+            checked_records += 1;
             let mut cb_lines = BTreeMap::new();
             let mut pb_lines = BTreeMap::new();
             plybyte::BorrowedVariations::visit_variations(
@@ -443,6 +463,6 @@ fn main() {
     db.close();
     println!(
         "{}",
-        serde_json::json!({"complete":true,"records":import.committed,"queries":reports,"borrowed_variations":{"records":branch_records,"lines":branch_count,"sha256":format!("{:x}",branch_hash.finalize())}})
+        serde_json::json!({"complete":true,"records":import.committed,"queries":reports,"borrowed_variations":{"checked_records":checked_records,"records":branch_records,"lines":branch_count,"sha256":format!("{:x}",branch_hash.finalize())}})
     );
 }

@@ -66,8 +66,8 @@ name = "storage_probe"
 required-features = ["lmdb", "consolidation"]
 
 [dev-dependencies]
-cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "3d27ad62f34e1b071cde162614f261a313ef0f2b" }
-cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "3d27ad62f34e1b071cde162614f261a313ef0f2b" }
+cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "7f535077799f69a28f92ecc039bb38423eb2c493" }
+cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "7f535077799f69a28f92ecc039bb38423eb2c493" }
 plybyte = { path = "../../crates/plybyte", features = ["cbvault"] }
 
 [[example]]
