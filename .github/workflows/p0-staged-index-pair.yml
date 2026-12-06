@@ -1,0 +1,45 @@
+name: Paired native staged index optimization
+on:
+  push:
+    branches: [research/p0-staged-index-optimization]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich]
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 967f667746e335a1f0795c40956bdfb95b5ac47c
+          path: baseline
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Identical public API benchmark against fixed baseline
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          { git rev-parse HEAD; git -C baseline rev-parse HEAD; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          cp crates/plybyte/examples/preview_footprint.rs baseline/crates/plybyte/examples/preview_footprint.rs
+          cargo build --locked --release --manifest-path baseline/Cargo.toml -p plybyte --features cbvault --example preview_footprint
+          cp baseline/target/release/examples/preview_footprint "$RUNNER_TEMP/baseline"
+          cargo build --locked --release -p plybyte --features cbvault --example preview_footprint
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/corpus"
+          python3 benchmarks/lmdb-qualification/preview_staged_pair.py "${{ matrix.tier }}" "$RUNNER_TEMP/corpus" "$RUNNER_TEMP/baseline" target/release/examples/preview_footprint "$RUNNER_TEMP/staged" evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: staged-pair-${{ matrix.tier }}
+          path: evidence/

@@ -103,6 +103,18 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         Some("compact") => IndexOptions::COMPACT,
         Some("personal") => IndexOptions::PERSONAL,
         Some("reference") => IndexOptions::REFERENCE,
+        Some("summary-only") => IndexOptions {
+            advanced_search: true,
+            ..IndexOptions::COMPACT
+        },
+        Some("exact-only") => IndexOptions {
+            exact_positions: true,
+            ..IndexOptions::COMPACT
+        },
+        Some("metadata-only") => IndexOptions {
+            metadata: true,
+            ..IndexOptions::COMPACT
+        },
         _ => return Err("preset".into()),
     };
     let opts = NativeOptions {

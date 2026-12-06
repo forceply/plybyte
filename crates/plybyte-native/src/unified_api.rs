@@ -6,7 +6,8 @@ use crate::{
     runtime_guard::{AdmissionError, Gate, Limits},
 };
 use heed::{
-    types::Bytes, CompactionOption, Database as Kv, Env, EnvFlags, EnvOpenOptions, RoTxn, RwTxn,
+    types::Bytes, CompactionOption, Database as Kv, Env, EnvFlags, EnvOpenOptions, PutFlags, RoTxn,
+    RwTxn,
 };
 use plybyte_core::records::{
     PlayableRecord, RecordAttributes, RecordFacts, RecordKind, RecordScope,
@@ -2705,7 +2706,14 @@ impl UnifiedLab {
                     c.check()?;
                     last = Some(k);
                     let id = GameId(u64::from_be_bytes(k));
-                    let g = self.tables.game(&t, id)?;
+                    // Only the duplicate fingerprint in the metadata index
+                    // needs the complete annotated record. Position replay
+                    // and summary generation need the full move tree, not text.
+                    let g = if change_meta && target.metadata {
+                        self.tables.game(&t, id)?
+                    } else {
+                        self.tables.game_moves(&t, self.tables.header(&t, id)?)?
+                    };
                     if change_meta && target.metadata {
                         let encoded = encode(&g).map_err(io)?;
                         for k in
@@ -2717,7 +2725,13 @@ impl UnifiedLab {
                     }
                     if change_summary && target.advanced_search {
                         let v = summary.encode_game(&g, c)?;
-                        self.tables.summary.put(&mut t, &k, &v).map_err(io)?;
+                        // This table was cleared above, and the header cursor
+                        // yields strictly increasing big-endian IDs.
+                        // Metadata and position keys are not monotonic here.
+                        self.tables
+                            .summary
+                            .put_with_flags(&mut t, PutFlags::APPEND, &k, &v)
+                            .map_err(io)?;
                         xor_record(&mut index_digest, 3, &k, &v);
                     }
                     if change_exact && target.exact_positions {

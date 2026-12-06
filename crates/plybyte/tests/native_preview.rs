@@ -972,3 +972,44 @@ fn durable_receipt_visibility_follows_pinned_snapshot() {
     .unwrap();
     db.close();
 }
+
+#[test]
+fn staged_move_only_rebuild_preserves_annotations_and_sparse_ids() {
+    let root = scratch();
+    let db = NativeDatabase::create(&root.0.join("staged-moves"), IndexOptions::COMPACT, opts())
+        .unwrap();
+    let c = Cancel::default();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    let annotated = db.read(&c, |s| s.record(GameId(1))).unwrap();
+    let sid = db.snapshot_id().unwrap();
+    let (sid, ids) = db
+        .commit(
+            sid,
+            vec![
+                Mutation::Delete(GameId(2)),
+                Mutation::InsertRecord(annotated.clone()),
+            ],
+            &c,
+        )
+        .unwrap();
+    assert_eq!(ids, vec![GameId(3)]);
+    let mut original = Vec::new();
+    db.read(&c, |s| s.export_records(&mut original)).unwrap();
+    let baseline = observations(&db);
+    let positions = IndexOptions {
+        metadata: false,
+        exact_positions: true,
+        advanced_search: true,
+    };
+    let sid = db.set_indexes(sid, positions, &c).unwrap();
+    assert_eq!(observations(&db), baseline);
+    let sid = db.rebuild_indexes(sid, &c).unwrap();
+    assert_eq!(observations(&db), baseline);
+    db.set_indexes(sid, IndexOptions::REFERENCE, &c).unwrap();
+    assert_eq!(observations(&db), baseline);
+    let mut after = Vec::new();
+    db.read(&c, |s| s.export_records(&mut after)).unwrap();
+    assert_eq!(after, original);
+    assert_eq!(db.read(&c, |s| s.record(GameId(1))).unwrap(), annotated);
+    db.close();
+}
