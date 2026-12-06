@@ -1,8 +1,8 @@
 use std::error::Error;
 
-use heed3::byteorder::BE;
-use heed3::types::*;
-use heed3::{Database, EnvOpenOptions};
+use plybyte_heed3::byteorder::BE;
+use plybyte_heed3::types::*;
+use plybyte_heed3::{Database, EnvOpenOptions};
 use serde::{Deserialize, Serialize};
 
 fn main() -> Result<(), Box<dyn Error>> {

@@ -1,19 +1,22 @@
 [package]
+readme = "README.md"
+documentation = "https://docs.rs/plybyte-native"
+include = ["src/**", "README.md", "LICENSE"]
 name = "plybyte-native"
+description = "Transactional native storage and search implementation for PlyByte"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
-publish = false
 
 [dependencies]
 chessdb-core-poc = { package = "chessdb", version = "=0.1.0" }
-raw-lmdb-official = { package = "lmdb-master3-sys", path = "../../vendor/lmdb-master3-sys", features = ["bindgen"] }
+raw-lmdb-official = { package = "plybyte-lmdb-sys", version = "=0.3.0", path = "../../vendor/lmdb-master3-sys" }
 plybyte-core.workspace = true
-plybyte-index-lab = { path = "../plybyte-index-lab", features = ["native"] }
+plybyte-index = { path = "../plybyte-index", version = "=0.3.0" }
 gigachess.workspace = true
-heed = { package = "heed3", path = "../../vendor/heed3", default-features = false }
+heed = { package = "plybyte-heed3", version = "=0.3.0", path = "../../vendor/heed3", default-features = false }
 bincode = "=1.3.3"
 serde_json.workspace = true
 sha2 = "=0.10.9"

@@ -1,7 +1,7 @@
 use std::error::Error;
 
-use heed3::types::*;
-use heed3::{Database, EnvFlags, EnvOpenOptions};
+use plybyte_heed3::types::*;
+use plybyte_heed3::{Database, EnvFlags, EnvOpenOptions};
 
 // In this test we are checking that we can move to a previous environement snapshot.
 fn main() -> Result<(), Box<dyn Error>> {

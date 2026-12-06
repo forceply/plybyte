@@ -11,43 +11,43 @@ pub use self::range::{RoRange, RoRevRange, RwRange, RwRevRange};
 /// only way to check for expected compilation failures.
 ///
 /// ```rust,compile_fail
-/// use heed3::types::*;
-/// use heed3::RoIter;
+/// use plybyte_heed3::types::*;
+/// use plybyte_heed3::RoIter;
 /// fn is_send<T: Send>() {}
 /// is_send::<RoIter<Bytes, Bytes>>();
 /// ```
 ///
 /// ```rust,compile_fail
-/// use heed3::types::*;
-/// use heed3::RoRevIter;
+/// use plybyte_heed3::types::*;
+/// use plybyte_heed3::RoRevIter;
 /// fn is_send<T: Send>() {}
 /// is_send::<RoRevIter<Bytes, Bytes>>();
 /// ```
 ///
 /// ```rust,compile_fail
-/// use heed3::types::*;
-/// use heed3::RoRange;
+/// use plybyte_heed3::types::*;
+/// use plybyte_heed3::RoRange;
 /// fn is_send<T: Send>() {}
 /// is_send::<RoRange<Bytes, Bytes>>();
 /// ```
 ///
 /// ```rust,compile_fail
-/// use heed3::types::*;
-/// use heed3::RoRevRange;
+/// use plybyte_heed3::types::*;
+/// use plybyte_heed3::RoRevRange;
 /// fn is_send<T: Send>() {}
 /// is_send::<RoRevRange<Bytes, Bytes>>();
 /// ```
 ///
 /// ```rust,compile_fail
-/// use heed3::types::*;
-/// use heed3::RoPrefix;
+/// use plybyte_heed3::types::*;
+/// use plybyte_heed3::RoPrefix;
 /// fn is_send<T: Send>() {}
 /// is_send::<RoPrefix<Bytes, Bytes>>();
 /// ```
 ///
 /// ```rust,compile_fail
-/// use heed3::types::*;
-/// use heed3::RoRevPrefix;
+/// use plybyte_heed3::types::*;
+/// use plybyte_heed3::RoRevPrefix;
 /// fn is_send<T: Send>() {}
 /// is_send::<RoRevPrefix<Bytes, Bytes>>();
 /// ```
@@ -55,43 +55,43 @@ pub use self::range::{RoRange, RoRevRange, RwRange, RwRevRange};
 /// Starting the next section with the Read-write Iterators.
 ///
 /// ```rust,compile_fail
-/// use heed3::types::*;
-/// use heed3::RwIter;
+/// use plybyte_heed3::types::*;
+/// use plybyte_heed3::RwIter;
 /// fn is_send<T: Send>() {}
 /// is_send::<RwIter<Bytes, Bytes>>();
 /// ```
 ///
 /// ```rust,compile_fail
-/// use heed3::types::*;
-/// use heed3::RwRevIter;
+/// use plybyte_heed3::types::*;
+/// use plybyte_heed3::RwRevIter;
 /// fn is_send<T: Send>() {}
 /// is_send::<RwRevIter<Bytes, Bytes>>();
 /// ```
 ///
 /// ```rust,compile_fail
-/// use heed3::types::*;
-/// use heed3::RwRange;
+/// use plybyte_heed3::types::*;
+/// use plybyte_heed3::RwRange;
 /// fn is_send<T: Send>() {}
 /// is_send::<RwRange<Bytes, Bytes>>();
 /// ```
 ///
 /// ```rust,compile_fail
-/// use heed3::types::*;
-/// use heed3::RwRevRange;
+/// use plybyte_heed3::types::*;
+/// use plybyte_heed3::RwRevRange;
 /// fn is_send<T: Send>() {}
 /// is_send::<RwRevRange<Bytes, Bytes>>();
 /// ```
 ///
 /// ```rust,compile_fail
-/// use heed3::types::*;
-/// use heed3::RwPrefix;
+/// use plybyte_heed3::types::*;
+/// use plybyte_heed3::RwPrefix;
 /// fn is_send<T: Send>() {}
 /// is_send::<RwPrefix<Bytes, Bytes>>();
 /// ```
 ///
 /// ```rust,compile_fail
-/// use heed3::types::*;
-/// use heed3::RwRevPrefix;
+/// use plybyte_heed3::types::*;
+/// use plybyte_heed3::RwRevPrefix;
 /// fn is_send<T: Send>() {}
 /// is_send::<RwRevPrefix<Bytes, Bytes>>();
 /// ```

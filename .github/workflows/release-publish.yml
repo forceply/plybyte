@@ -5,7 +5,7 @@ on:
       target:
         description: Registry or GitHub release to publish
         type: choice
-        options: [cargo, pypi, npm, github]
+        options: [cargo, github]
         required: true
       run_id:
         description: Successful manual release-prepare workflow run on this tag
@@ -17,11 +17,6 @@ on:
         required: true
       cargo_auth:
         description: Bootstrap new crates with temporary environment secret; otherwise OIDC
-        type: choice
-        options: [trusted, bootstrap]
-        default: trusted
-      npm_auth:
-        description: Bootstrap only if package does not exist; otherwise OIDC
         type: choice
         options: [trusted, bootstrap]
         default: trusted
@@ -79,44 +74,6 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ inputs.cargo_auth == 'bootstrap' && secrets.CARGO_REGISTRY_TOKEN || steps.auth.outputs.token }}
         run: python scripts/publish-release-cargo.py bundle
-  pypi:
-    needs: validate
-    if: inputs.target == 'pypi'
-    runs-on: ubuntu-24.04
-    environment: pypi
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: approved-input
-          path: bundle
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
-        with:
-          packages-dir: bundle/pypi
-  npm:
-    needs: validate
-    if: inputs.target == 'npm'
-    runs-on: ubuntu-24.04
-    environment: npm
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: approved-input
-          path: bundle
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '24.11.1'
-          registry-url: https://registry.npmjs.org
-      - run: npm install --global npm@11.6.2
-      - name: Publish preview package with OIDC (or first-release token)
-        env:
-          NODE_AUTH_TOKEN: ${{ inputs.npm_auth == 'bootstrap' && secrets.NPM_TOKEN || '' }}
-        run: npm publish bundle/npm/*.tgz --access public --tag preview --ignore-scripts
   github:
     needs: validate
     if: inputs.target == 'github'

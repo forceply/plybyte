@@ -2,8 +2,8 @@ use std::error::Error;
 
 use argon2::Argon2;
 use chacha20poly1305::{ChaCha20Poly1305, Key};
-use heed3::types::*;
-use heed3::EnvOpenOptions;
+use plybyte_heed3::types::*;
+use plybyte_heed3::EnvOpenOptions;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let env_path = tempfile::tempdir()?;

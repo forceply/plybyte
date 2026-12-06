@@ -10,7 +10,7 @@ use chessdb_core_poc::{
 };
 use gigachess::{Board, Color, Move, Role};
 use plybyte_core::{records::RecordScope, Cancel, Game, GameId, Line};
-use plybyte_index_lab::Source;
+use plybyte_index::Source;
 use plybyte_native::unified_api::UnifiedLab;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};

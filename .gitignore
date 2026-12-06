@@ -1,6 +1,8 @@
 /target/
+/vendor/lmdb-master3-sys/target/
 /benchmark-work/
 /results/
 *.profraw
 __pycache__/
 *.pyc
+/.p6-rehearsal/

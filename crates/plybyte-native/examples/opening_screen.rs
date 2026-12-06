@@ -6,7 +6,7 @@ use plybyte_core::{
     Cancel, Filter, GameResult, Header, Occurrences, OpeningStats, Position, PositionQuery, Query,
     Scope, Sort, Start,
 };
-use plybyte_index_lab::Index;
+use plybyte_index::Index;
 use plybyte_native::{NativeDatabase, NativeOptions};
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -107,7 +107,7 @@ fn main() -> R<()> {
         }
         s.visit(|r| {
             let g = r.game;
-            let selected = plybyte_index_lab::header_matches(&g.header, &filter);
+            let selected = plybyte_index::header_matches(&g.header, &filter);
             let mut seen_main = HashSet::new();
             let mut seen_all = HashSet::new();
             Index::visit_game_positions(&g, Scope::AllVariations, &c, |k, h| {

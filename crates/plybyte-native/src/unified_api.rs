@@ -12,7 +12,7 @@ use plybyte_core::records::{
     PlayableRecord, RecordAttributes, RecordFacts, RecordKind, RecordScope,
 };
 use plybyte_core::*;
-use plybyte_index_lab::{
+use plybyte_index::{
     advanced::{
         records::CompiledMetadata, CompiledFragment, EarlySummary, FragmentSummary, MainlinePrefix,
         PrefixFirst, Work,
@@ -387,8 +387,8 @@ impl SummaryMode {
             Ok(b)
         }
     }
-    fn terminal(self, b: &[u8]) -> Result<Option<plybyte_index_lab::advanced::records::Ending>> {
-        use plybyte_index_lab::advanced::records::Ending;
+    fn terminal(self, b: &[u8]) -> Result<Option<plybyte_index::advanced::records::Ending>> {
+        use plybyte_index::advanced::records::Ending;
         if self != Self::SparseEarlyTerminal {
             return Ok(None);
         }
@@ -408,7 +408,7 @@ impl SummaryMode {
             let (f, e) = EarlySummary::build(g, c)?;
             let mut b = e.encode_sparse_early(&f, cap)?;
             if self == Self::SparseEarlyTerminal {
-                use plybyte_index_lab::advanced::records::{classify_ending, Ending};
+                use plybyte_index::advanced::records::{classify_ending, Ending};
                 b.push(match classify_ending(g, c)? {
                     Ending::Other => 0,
                     Ending::Check => 1,
@@ -774,7 +774,7 @@ impl Tables {
         compact_record::borrowed(b, plies)
     }
     fn fragment_prefix(self, t: &RoTxn, h: &Header, plies: usize) -> Result<MainlinePrefix> {
-        if plies > plybyte_index_lab::advanced::MAX_PREFIX_PLIES {
+        if plies > plybyte_index::advanced::MAX_PREFIX_PLIES {
             return Err(Error::Invalid("prefix depth".into()));
         }
         let (start, words) = self.borrowed_moves(t, h.id, h.mainline_plies)?;
@@ -1098,10 +1098,10 @@ impl Source for Pinned<'_> {
         self.tables.header(self.tx, id)
     }
 }
-impl plybyte_index_lab::advanced::records::RecordSource for Pinned<'_> {
+impl plybyte_index::advanced::records::RecordSource for Pinned<'_> {
     fn validate_metadata(
         &self,
-        criteria: &plybyte_index_lab::advanced::records::Criteria,
+        criteria: &plybyte_index::advanced::records::Criteria,
     ) -> Result<()> {
         if criteria.scope == RecordScope::GuidingTexts {
             return Err(Error::Unsupported("guiding text import not implemented"));
@@ -1951,7 +1951,7 @@ impl Pinned<'_> {
             }
             let (start, words) = self.tables.borrowed_moves(self.tx, id, p.plies)?;
             exact.visit_next(&start, words, *occurrences, c, |next| {
-                plybyte_index_lab::accumulate_numeric(&mut stats, next, p.result, p.ratings);
+                plybyte_index::accumulate_numeric(&mut stats, next, p.result, p.ratings);
                 Ok(())
             })
         };
@@ -2109,7 +2109,7 @@ impl Pinned<'_> {
         mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
     ) -> Result<FragmentDiagnostics> {
         use chessdb_core_poc::metadata::EloMode;
-        use plybyte_index_lab::advanced::records::RecordSource;
+        use plybyte_index::advanced::records::RecordSource;
         let metadata = CompiledMetadata::from_shared(q)?;
         self.validate_metadata(metadata.criteria())?;
         let mut filters = vec![];
@@ -2204,13 +2204,13 @@ impl Pinned<'_> {
         &self,
         fragment: &CompiledFragment,
         filter: &Filter,
-        endings: &[plybyte_index_lab::advanced::records::Ending],
+        endings: &[plybyte_index::advanced::records::Ending],
         occurrences: Occurrences,
         prune: bool,
         c: &Cancel,
         visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
     ) -> Result<FragmentDiagnostics> {
-        let metadata = CompiledMetadata::new(plybyte_index_lab::advanced::records::Criteria {
+        let metadata = CompiledMetadata::new(plybyte_index::advanced::records::Criteria {
             endings: endings.to_vec(),
             ..Default::default()
         })?;
@@ -2310,7 +2310,7 @@ impl Pinned<'_> {
     #[allow(clippy::too_many_arguments)]
     pub fn search_shared_fragment(
         &self,
-        query: &plybyte_index_lab::advanced::SharedPositionQuery,
+        query: &plybyte_index::advanced::SharedPositionQuery,
         filter: &Filter,
         metadata: &CompiledMetadata,
         occurrences: Occurrences,
@@ -2389,7 +2389,7 @@ impl Pinned<'_> {
     /// Parallel clients may avoid starting workers when no record can
     /// satisfy the requested scope. Other scopes always use normal search.
     pub fn fragment_scope_empty(&self, metadata: &CompiledMetadata, c: &Cancel) -> Result<bool> {
-        use plybyte_index_lab::advanced::records::RecordSource;
+        use plybyte_index::advanced::records::RecordSource;
         c.check()?;
         self.validate_metadata(metadata.criteria())?;
         Ok(!metadata.scope().accepts(RecordKind::Game)
@@ -2416,7 +2416,7 @@ impl Pinned<'_> {
         if prune == Some(true) && !self.summaries.enabled() {
             return Err(Error::Unsupported("fragment summaries not built"));
         }
-        use plybyte_index_lab::advanced::records::RecordSource;
+        use plybyte_index::advanced::records::RecordSource;
         self.validate_metadata(metadata.criteria())?;
         let has_facts = self.tables.facts.stat(self.tx).map_err(io)?.entries != 0;
         // The legacy game-only benchmark has no explicit fact rows. Avoid
@@ -2631,7 +2631,7 @@ impl Pinned<'_> {
                 self.header(id)?
             };
             d.headers += 1;
-            if !plybyte_index_lab::header_matches(&h, filter) {
+            if !plybyte_index::header_matches(&h, filter) {
                 return Ok(());
             }
             // Authored records (no explicit native facts) are known Games.
@@ -5320,7 +5320,7 @@ mod tests {
             let got = OpeningFilter::compile(&f)
                 .matches(&p, &mut |n| Ok(names[(n - 1) as usize].as_str()))
                 .unwrap();
-            assert_eq!(got, plybyte_index_lab::header_matches(&h, &f), "{f:?}");
+            assert_eq!(got, plybyte_index::header_matches(&h, &f), "{f:?}");
         }
         assert!(OpeningFilter::All
             .matches(&p, &mut |_| panic!(
@@ -5336,9 +5336,8 @@ mod tests {
             annotation::{Criterion, Predicate, Scope},
             query as q,
         };
-        let root =
-            plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "p3-annotation-fanout")
-                .unwrap();
+        let root = plybyte_index::create_scratch_dir(&std::env::temp_dir(), "p3-annotation-fanout")
+            .unwrap();
         struct Cleanup(PathBuf);
         impl Drop for Cleanup {
             fn drop(&mut self) {
@@ -5518,8 +5517,7 @@ mod tests {
     }
     #[test]
     fn native_atomic_split_records_and_pinned_scope() {
-        let root =
-            plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "unified-api").unwrap();
+        let root = plybyte_index::create_scratch_dir(&std::env::temp_dir(), "unified-api").unwrap();
         struct Cleanup(PathBuf);
         impl Drop for Cleanup {
             fn drop(&mut self) {
@@ -5669,8 +5667,7 @@ mod tests {
         use chessdb_core_poc::query as q;
         use q::{MetadataAtom as M, RecordAtom};
         let root =
-            plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "shared-typed-facts")
-                .unwrap();
+            plybyte_index::create_scratch_dir(&std::env::temp_dir(), "shared-typed-facts").unwrap();
         struct Cleanup(PathBuf);
         impl Drop for Cleanup {
             fn drop(&mut self) {
@@ -5772,9 +5769,9 @@ mod tests {
     #[test]
     fn shared_native_query_accepts_borrowed_position() {
         use gigachess::{Color, Role};
-        use plybyte_index_lab::advanced::{Man, SharedFragment, SharedPositionQuery};
+        use plybyte_index::advanced::{Man, SharedFragment, SharedPositionQuery};
         let root =
-            plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "shared-native").unwrap();
+            plybyte_index::create_scratch_dir(&std::env::temp_dir(), "shared-native").unwrap();
         struct Cleanup(PathBuf);
         impl Drop for Cleanup {
             fn drop(&mut self) {
@@ -5866,13 +5863,13 @@ mod tests {
 
     #[test]
     fn automatic_plans_preserve_occurrences() {
-        use plybyte_index_lab::advanced::{
+        use plybyte_index::advanced::{
             parse_fragment,
             records::{Criteria, Ending},
             FragmentQuery,
         };
         let root =
-            plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "auto-planner").unwrap();
+            plybyte_index::create_scratch_dir(&std::env::temp_dir(), "auto-planner").unwrap();
         struct Cleanup(PathBuf);
         impl Drop for Cleanup {
             fn drop(&mut self) {
@@ -5950,7 +5947,7 @@ mod tests {
     #[test]
     fn dictionary_reclaim_preserves_associations_and_snapshot() {
         let root =
-            plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "dict-reclaim").unwrap();
+            plybyte_index::create_scratch_dir(&std::env::temp_dir(), "dict-reclaim").unwrap();
         struct Cleanup(PathBuf);
         impl Drop for Cleanup {
             fn drop(&mut self) {
@@ -6016,8 +6013,8 @@ mod tests {
 
     #[test]
     fn compact_columns_dictionary_and_sparse_text() {
-        let root = plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "compact-columns")
-            .unwrap();
+        let root =
+            plybyte_index::create_scratch_dir(&std::env::temp_dir(), "compact-columns").unwrap();
         struct Cleanup(PathBuf);
         impl Drop for Cleanup {
             fn drop(&mut self) {
@@ -6172,9 +6169,9 @@ mod tests {
         }
     }
     fn native_fragment_summary_case(mode: SummaryMode) {
-        use plybyte_index_lab::advanced::{parse_fragment, FragmentQuery};
-        let root = plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "native-fragment")
-            .unwrap();
+        use plybyte_index::advanced::{parse_fragment, FragmentQuery};
+        let root =
+            plybyte_index::create_scratch_dir(&std::env::temp_dir(), "native-fragment").unwrap();
         struct Cleanup(PathBuf);
         impl Drop for Cleanup {
             fn drop(&mut self) {
@@ -6429,13 +6426,13 @@ mod tests {
 
     #[test]
     fn typed_analysis_scope_and_atomic_record_facts() {
-        use plybyte_index_lab::advanced::{
+        use plybyte_index::advanced::{
             parse_fragment,
             records::{Bounds, Criteria, EloMode, EloRange},
             FragmentQuery,
         };
-        let root = plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "native-analysis")
-            .unwrap();
+        let root =
+            plybyte_index::create_scratch_dir(&std::env::temp_dir(), "native-analysis").unwrap();
         struct Cleanup(PathBuf);
         impl Drop for Cleanup {
             fn drop(&mut self) {
@@ -6614,7 +6611,7 @@ mod tests {
     #[test]
     fn incremental_mutations_and_common_position_transitions() {
         let root =
-            plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "mutable-native").unwrap();
+            plybyte_index::create_scratch_dir(&std::env::temp_dir(), "mutable-native").unwrap();
         struct Cleanup(PathBuf);
         impl Drop for Cleanup {
             fn drop(&mut self) {

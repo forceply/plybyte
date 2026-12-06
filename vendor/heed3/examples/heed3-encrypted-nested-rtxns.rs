@@ -1,7 +1,7 @@
 use argon2::Argon2;
 use chacha20poly1305::{ChaCha20Poly1305, Key};
-use heed3::types::*;
-use heed3::{EncryptedDatabase, EnvOpenOptions};
+use plybyte_heed3::types::*;
+use plybyte_heed3::{EncryptedDatabase, EnvOpenOptions};
 use rand::prelude::*;
 use rayon::prelude::*;
 use roaring::RoaringBitmap;
@@ -45,7 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // without committing beforehand
     let rtxns = (0..100)
         .map(|_| env.nested_read_txn(&wtxn))
-        .collect::<heed3::Result<Vec<_>>>()?;
+        .collect::<plybyte_heed3::Result<Vec<_>>>()?;
 
     rtxns.into_par_iter().enumerate().for_each(|(i, mut rtxn)| {
         let mut rng = StdRng::seed_from_u64(i as u64);
@@ -74,7 +74,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // without committing beforehand
     let rtxns = (100..1000)
         .map(|_| env.nested_read_txn(&wtxn))
-        .collect::<heed3::Result<Vec<_>>>()?;
+        .collect::<plybyte_heed3::Result<Vec<_>>>()?;
 
     rtxns.into_par_iter().enumerate().for_each(|(i, mut rtxn)| {
         let mut rng = StdRng::seed_from_u64(i as u64);

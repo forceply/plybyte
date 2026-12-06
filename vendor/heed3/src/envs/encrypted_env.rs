@@ -26,7 +26,7 @@ impl<T> EncryptedEnv<T> {
     /// # Example
     ///
     /// ```
-    /// use heed3::EnvOpenOptions;
+    /// use plybyte_heed3::EnvOpenOptions;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let dir = tempfile::tempdir()?;
@@ -53,8 +53,8 @@ impl<T> EncryptedEnv<T> {
     /// ```
     /// use std::fs;
     /// use std::path::Path;
-    /// use heed3::{EnvOpenOptions, Database, EnvFlags, FlagSetMode};
-    /// use heed3::types::*;
+    /// use plybyte_heed3::{EnvOpenOptions, Database, EnvFlags, FlagSetMode};
+    /// use plybyte_heed3::types::*;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let mut env_builder = EnvOpenOptions::new();
@@ -268,8 +268,8 @@ impl<T> EncryptedEnv<T> {
     /// use std::fs;
     /// use std::io::{Read, Seek, SeekFrom};
     /// use std::path::Path;
-    /// use heed3::{EnvOpenOptions, Database, EnvFlags, FlagSetMode, CompactionOption};
-    /// use heed3::types::*;
+    /// use plybyte_heed3::{EnvOpenOptions, Database, EnvFlags, FlagSetMode, CompactionOption};
+    /// use plybyte_heed3::types::*;
     /// use memchr::memmem::find_iter;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -388,8 +388,8 @@ impl EncryptedEnv<WithoutTls> {
     /// use std::path::Path;
     /// use argon2::Argon2;
     /// use chacha20poly1305::{ChaCha20Poly1305, Key};
-    /// use heed3::{EnvOpenOptions, EncryptedDatabase};
-    /// use heed3::types::*;
+    /// use plybyte_heed3::{EnvOpenOptions, EncryptedDatabase};
+    /// use plybyte_heed3::types::*;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let dir = tempfile::tempdir()?;
@@ -429,7 +429,7 @@ impl EncryptedEnv<WithoutTls> {
     /// // opening multiple read-only transactions
     /// // to check if those values are now available
     /// // without committing beforehand
-    /// let rtxns = (0..1000).map(|_| env.nested_read_txn(&wtxn)).collect::<heed3::Result<Vec<_>>>()?;
+    /// let rtxns = (0..1000).map(|_| env.nested_read_txn(&wtxn)).collect::<plybyte_heed3::Result<Vec<_>>>()?;
     ///
     /// for (i, mut rtxn) in rtxns.into_iter().enumerate() {
     ///     let i = i as u32;

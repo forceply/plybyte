@@ -3,7 +3,7 @@ on:
   push:
     branches: [research/p3-borrowed-moves]
     paths:
-      - "crates/plybyte-index-lab/**"
+      - "crates/plybyte-index/**"
       - "research/transactional-storage/src/**"
       - "benchmarks/cbvault-advanced/summary_qualification.py"
       - ".github/workflows/p3-native-summary-qualification.yml"
@@ -52,7 +52,7 @@ jobs:
           mkdir -p evidence
           { git rev-parse HEAD; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
           rustup toolchain install 1.97.1 --profile minimal
-          cargo +1.97.1 test --locked -p plybyte-index-lab --test advanced_prefix --all-features
+          cargo +1.97.1 test --locked -p plybyte-index --test advanced_prefix --all-features
           cargo +1.97.1 build --release --locked -p plybyte --features cbvault --example native_advanced_export
           cp target/release/examples/native_advanced_export "$RUNNER_TEMP/importer"
           rm -rf target

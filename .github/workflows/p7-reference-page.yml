@@ -5,7 +5,7 @@ on:
     paths:
       - '.github/workflows/p7-reference-page.yml'
       - 'crates/plybyte-native/src/unified_api.rs'
-      - 'crates/plybyte-index-lab/src/disk/mutable.rs'
+      - 'crates/plybyte-index/src/disk/mutable.rs'
       - 'crates/plybyte/tests/native_preview.rs'
   workflow_dispatch:
 permissions:
@@ -27,8 +27,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.97.1 --profile minimal
-      - run: cargo test --locked -p plybyte-index-lab --features native
-      - run: cargo test --locked -p plybyte-index-lab --features persistent
+      - run: cargo test --locked -p plybyte-index
       - run: cargo test --locked -p plybyte --test native_preview
       - run: cargo build --locked -p plybyte --example reference_page_probe
   paired:
@@ -61,7 +60,7 @@ jobs:
           cargo build --release --locked -p plybyte --example reference_page_probe
           cp target/release/examples/reference_page_probe "$RUNNER_TEMP/fixed"
           source=crates/plybyte-native/src/unified_api.rs
-          scanner=crates/plybyte-index-lab/src/disk/mutable.rs
+          scanner=crates/plybyte-index/src/disk/mutable.rs
           cp "$source" "$RUNNER_TEMP/fixed.rs"
           cp "$scanner" "$RUNNER_TEMP/scanner.rs"
           # Compare identical integration source with only the qualified page patch removed.

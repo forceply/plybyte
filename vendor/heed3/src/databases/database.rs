@@ -22,9 +22,9 @@ use crate::*;
 /// ```
 /// # use std::fs;
 /// # use std::path::Path;
-/// # use heed3::EnvOpenOptions;
-/// use heed3::types::*;
-/// use heed3::byteorder::BigEndian;
+/// # use plybyte_heed3::EnvOpenOptions;
+/// use plybyte_heed3::types::*;
+/// use plybyte_heed3::byteorder::BigEndian;
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// # let dir = tempfile::tempdir()?;
@@ -214,10 +214,10 @@ impl<T, KC, DC, C, CDUP> Copy for DatabaseOpenOptions<'_, '_, T, KC, DC, C, CDUP
 /// ```
 /// # use std::fs;
 /// # use std::path::Path;
-/// # use heed3::EnvOpenOptions;
-/// use heed3::Database;
-/// use heed3::types::*;
-/// use heed3::byteorder::BigEndian;
+/// # use plybyte_heed3::EnvOpenOptions;
+/// use plybyte_heed3::Database;
+/// use plybyte_heed3::types::*;
+/// use plybyte_heed3::byteorder::BigEndian;
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// # let dir = tempfile::tempdir()?;
@@ -262,10 +262,10 @@ impl<T, KC, DC, C, CDUP> Copy for DatabaseOpenOptions<'_, '_, T, KC, DC, C, CDUP
 /// ```
 /// # use std::fs;
 /// # use std::path::Path;
-/// # use heed3::EnvOpenOptions;
-/// use heed3::Database;
-/// use heed3::types::*;
-/// use heed3::byteorder::BigEndian;
+/// # use plybyte_heed3::EnvOpenOptions;
+/// use plybyte_heed3::Database;
+/// use plybyte_heed3::types::*;
+/// use plybyte_heed3::byteorder::BigEndian;
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// # let dir = tempfile::tempdir()?;
@@ -337,10 +337,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -408,9 +408,9 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::{DatabaseFlags, EnvOpenOptions};
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::{DatabaseFlags, EnvOpenOptions};
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -481,10 +481,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -550,10 +550,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -623,10 +623,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -695,10 +695,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -761,10 +761,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -815,10 +815,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -865,10 +865,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -908,10 +908,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -951,10 +951,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -1021,10 +1021,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -1063,10 +1063,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -1123,10 +1123,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -1167,10 +1167,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -1229,10 +1229,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -1271,10 +1271,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// # use std::fs;
     /// # use std::path::Path;
     /// use std::ops::Bound;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -1346,10 +1346,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -1441,10 +1441,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -1519,10 +1519,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -1615,10 +1615,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -1673,10 +1673,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -1748,10 +1748,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -1806,10 +1806,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -1875,10 +1875,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -1937,11 +1937,11 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
+    /// # use plybyte_heed3::EnvOpenOptions;
     /// use std::io::Write;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -2010,10 +2010,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::{Database, PutFlags, DatabaseFlags, Error, MdbError};
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::{Database, PutFlags, DatabaseFlags, Error, MdbError};
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -2102,10 +2102,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// The entry is always written with the [`NO_OVERWRITE`](PutFlags::NO_OVERWRITE) flag.
     ///
     /// ```
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -2149,10 +2149,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// [`NO_OVERWRITE`](PutFlags::NO_OVERWRITE) which is always used.
     ///
     /// ```
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::{Database, PutFlags};
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::{Database, PutFlags};
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -2226,11 +2226,11 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// [`MDB_RESERVE`](ffi::MDB_RESERVE) flags.
     ///
     /// ```
-    /// # use heed3::EnvOpenOptions;
+    /// # use plybyte_heed3::EnvOpenOptions;
     /// use std::io::Write;
-    /// use heed3::{Database, PutFlags};
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// use plybyte_heed3::{Database, PutFlags};
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -2290,11 +2290,11 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// which are always used.
     ///
     /// ```
-    /// # use heed3::EnvOpenOptions;
+    /// # use plybyte_heed3::EnvOpenOptions;
     /// use std::io::Write;
-    /// use heed3::{Database, PutFlags};
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// use plybyte_heed3::{Database, PutFlags};
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -2391,10 +2391,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -2459,9 +2459,9 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::{DatabaseFlags, EnvOpenOptions};
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::{DatabaseFlags, EnvOpenOptions};
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -2555,10 +2555,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -2626,10 +2626,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -2677,10 +2677,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -2691,13 +2691,13 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// # };
     /// /// List databases in an env
     #[cfg_attr(not(master3), doc = concat!(
-    "fn list_dbs(env: &heed3::Env, rotxn: &heed3::RoTxn<'_>) -> heed3::Result<Vec<String>> {\n",
+    "fn list_dbs(env: &plybyte_heed3::Env, rotxn: &plybyte_heed3::RoTxn<'_>) -> plybyte_heed3::Result<Vec<String>> {\n",
     "    let names_db: Database<Str, DecodeIgnore> =",
     ))]
     #[cfg_attr(master3, doc = concat!(
     "fn list_dbs(\n",
-    "    env: &heed3::Env,\n",
-    "    rotxn: &heed3::RoTxn<'_>,\n",
+    "    env: &plybyte_heed3::Env,\n",
+    "    rotxn: &plybyte_heed3::RoTxn<'_>,\n",
     ") -> Result<Vec<String>, Box<dyn std::error::Error>> {\n",
     "    // mdb-master3 uses null-terminated C strings as DB names\n",
     "    let names_db: Database<Bytes, DecodeIgnore> =",
@@ -2754,10 +2754,10 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::EnvOpenOptions;
-    /// use heed3::Database;
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::EnvOpenOptions;
+    /// use plybyte_heed3::Database;
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;

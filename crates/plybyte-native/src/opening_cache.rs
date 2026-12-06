@@ -4,7 +4,7 @@
 //! seal, so a newer reader must fall back rather than trust stale values.
 use super::*;
 use bincode::Options;
-use plybyte_index_lab::Index;
+use plybyte_index::Index;
 use std::collections::BTreeSet;
 
 type Key = [u8; 40];

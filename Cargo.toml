@@ -1,7 +1,6 @@
 [workspace]
 resolver = "2"
-exclude = ["vendor/heed3", "vendor/lmdb-master3-sys"]
-members = ["crates/plybyte-core", "crates/plybyte", "crates/plybyte-cli", "crates/plybyte-conformance", "crates/plybyte-index-lab", "crates/plybyte-native"]
+members = ["crates/plybyte-core", "crates/plybyte", "crates/plybyte-cli", "crates/plybyte-conformance", "crates/plybyte-index", "crates/plybyte-native", "vendor/heed3", "vendor/lmdb-master3-sys"]
 
 [workspace.package]
 version = "0.3.0"
@@ -12,8 +11,14 @@ repository = "https://github.com/itshak/plybyte"
 
 [workspace.dependencies]
 gigachess = "=0.4.0"
-plybyte-core = { path = "crates/plybyte-core", version = "0.3.0" }
-plybyte = { path = "crates/plybyte", version = "0.3.0" }
+plybyte-core = { path = "crates/plybyte-core", version = "=0.3.0" }
+plybyte = { path = "crates/plybyte", version = "=0.3.0" }
 plybyte-conformance = { path = "crates/plybyte-conformance" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+# Temporary coordinated source override; remove after upstream publication.
+[patch.crates-io]
+cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "d7b132fd6b8c759bcfa88825af9735dde7edb05b" }
+cbvault-format = { git = "https://github.com/itshak/cbvault.git", rev = "d7b132fd6b8c759bcfa88825af9735dde7edb05b" }
+cbvault-chess = { git = "https://github.com/itshak/cbvault.git", rev = "d7b132fd6b8c759bcfa88825af9735dde7edb05b" }

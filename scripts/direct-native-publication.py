@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""Direct Cargo archive qualification. No crate source/manifest transformations."""
+import argparse
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys as python_runtime
+import tarfile
+import tomllib
+
+ROOT = Path(__file__).resolve().parents[1]
+ORDER = ["plybyte-lmdb-sys", "plybyte-heed3", "plybyte-core", "plybyte-index",
+         "plybyte-native", "plybyte", "plybyte-cli"]
+CB_ORDER = ["cbvault-format", "cbvault-chess", "cbvault", "cbvault-cli"]
+VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
+REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
+
+
+def run(args, cwd=ROOT, *, env=None, capture=False):
+    print("+", " ".join(map(str, args)), flush=True)
+    return subprocess.run(list(map(str, args)), cwd=cwd, env=env, check=True,
+                          text=True, stdout=subprocess.PIPE if capture else None).stdout
+
+
+def metadata(cwd=ROOT):
+    return json.loads(run(["cargo", "metadata", "--locked", "--format-version", "1"],
+                          cwd, capture=True))
+
+
+def index_path(name):
+    name = name.lower()
+    if len(name) <= 2:
+        return Path(str(len(name))) / name
+    if len(name) == 3:
+        return Path("3") / name[0] / name
+    return Path(name[:2]) / name[2:4] / name
+
+
+def index_write(registry, record):
+    path = registry / "index" / index_path(record["name"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rows = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+    old = [x for x in rows if x["vers"] == record["vers"]]
+    if old:
+        assert old[0]["cksum"] == record["cksum"], (record["name"], record["vers"])
+        return
+    with path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(record) + "\n")
+
+
+def register_archive(path, registry):
+    """Use Cargo's normalized archive manifest to describe the *actual* crate in a local registry."""
+    with tarfile.open(path) as t:
+        top = t.getmembers()[0].name.split("/")[0]
+        m = tomllib.loads(t.extractfile(top + "/Cargo.toml").read().decode())
+    p = m["package"]
+    deps = []
+    for target, container in [(None, m), *m.get("target", {}).items()]:
+        for section, kind in [("dependencies", "normal"), ("build-dependencies", "build"),
+                              ("dev-dependencies", "dev")]:
+            for alias, value in container.get(section, {}).items():
+                v = {"version": value} if isinstance(value, str) else value
+                assert not ({"path", "git", "workspace", "registry"} & v.keys()), (p["name"], alias, v)
+                deps.append(dict(name=alias, req=v["version"], features=v.get("features", []),
+                                 optional=v.get("optional", False),
+                                 default_features=v.get("default-features", True),
+                                 target=target, kind=kind, registry=None, package=v.get("package")))
+    index_write(registry, dict(name=p["name"], vers=p["version"], deps=deps,
+                              cksum=hashlib.sha256(path.read_bytes()).hexdigest(), features={},
+                              features2=m.get("features", {}), yanked=False,
+                              links=p.get("links"), rust_version=p.get("rust-version"), v=2))
+    shutil.copyfile(path, registry / path.name)
+    return m
+
+
+def mirror_locked(lockfiles, registry):
+    home = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo"))
+    for lock in lockfiles:
+        for p in tomllib.loads(lock.read_text())["package"]:
+            if p.get("source") != REGISTRY:
+                continue
+            name, ver = p["name"], p["version"]
+            rel = index_path(name)
+            for cache in (home / "registry/index").glob("index.crates.io-*"):
+                sparse = cache / ".cache" / rel
+                archive = home / "registry/cache" / cache.name / f"{name}-{ver}.crate"
+                if not sparse.exists() or not archive.exists():
+                    continue
+                records = [json.loads(x) for x in sparse.read_bytes().split(b"\0")
+                           if x.startswith(b'{"name"')]
+                record = next(x for x in records if x["vers"] == ver)
+                assert record["cksum"] == p["checksum"] == hashlib.sha256(archive.read_bytes()).hexdigest()
+                index_write(registry, record)
+                dst = registry / archive.name
+                if not dst.exists():
+                    shutil.copyfile(archive, dst)
+                break
+            else:
+                raise RuntimeError(f"Locked registry archive missing: {name} {ver}")
+
+
+def package(cwd, dest, names, config=None):
+    cmd = ["cargo", "package", "--locked", "--no-verify", "--target-dir", dest]
+    if config:
+        cmd += ["--registry", "crates-io", "--config", config]
+    for n in names:
+        cmd += ["-p", n]
+    run(cmd, cwd)
+    return dest / "package"
+
+
+def audit(path, expected, output):
+    with tarfile.open(path) as t:
+        t.extractall(output, filter="data")
+    root = output / path.name.removesuffix(".crate")
+    m = tomllib.loads((root / "Cargo.toml").read_text())
+    assert m["package"]["name"] == expected
+    assert m["package"]["version"] == VERSION
+    assert m["package"]["rust-version"] == tomllib.loads((ROOT/"Cargo.toml").read_text())["workspace"]["package"]["rust-version"]
+    assert (root / "README.md").is_file() and any(root.glob("LICENSE*"))
+    for c in [m, *m.get("target", {}).values()]:
+        for section in ("dependencies", "build-dependencies"):
+            for v in c.get(section, {}).values():
+                if isinstance(v, dict):
+                    assert not ({"git", "path", "workspace", "registry"} & v.keys()), (expected,v)
+    return {"name":expected,"sha256":hashlib.sha256(path.read_bytes()).hexdigest(),
+            "bytes":path.stat().st_size,"license":m["package"]["license"],
+            "rust_version":m["package"]["rust-version"]},root
+
+
+def config_for(path, registry):
+    path.write_text('[source.crates-io]\nreplace-with="qualification"\n'
+                    '[source.qualification]\nlocal-registry='+json.dumps(registry.as_posix())+'\n')
+
+
+def main():
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("output",type=Path)
+    ap.add_argument("--mode",choices=["coordinated","registry"],required=True)
+    ap.add_argument("--msrv",default="1.88.0")
+    ap.add_argument("--archive-only",action="store_true")
+    a=ap.parse_args()
+    out=a.output.resolve()
+    out.mkdir(parents=True,exist_ok=False)
+    cargo_out=out/"cargo"; cargo_out.mkdir()
+    unpack=out/"unpacked"; unpack.mkdir()
+    registry=out/"registry"; registry.mkdir()
+    cfg=out/"local-registry.toml";config_for(cfg,registry)
+    run(["cargo","fetch","--locked"])
+    meta=metadata()
+    sources={p["name"]:p["source"] for p in meta["packages"] if p["name"] in CB_ORDER+["chessdb","gigachess"]}
+    lockfiles=[ROOT/"Cargo.lock"]
+    if a.mode=="coordinated":
+        # Archive the exact source selected by the committed lock, without touching another worktree.
+        cb=next(p for p in meta["packages"] if p["name"]=="cbvault")
+        assert cb["source"].startswith("git+")
+        upstream=Path(cb["manifest_path"]).parents[2]
+        cbroot=out/"cbvault"; cbroot.mkdir()
+        revision=run(["git","rev-parse","HEAD"],upstream,capture=True).strip()
+        assert cb["source"].endswith("#"+revision)
+        with subprocess.Popen(["git","-C",str(upstream),"archive",revision],stdout=subprocess.PIPE) as proc:
+            with tarfile.open(fileobj=proc.stdout,mode="r|") as t:
+                t.extractall(cbroot,filter="data")
+            assert proc.wait()==0
+        run(["cargo","fetch","--locked"],cbroot)
+        lockfiles.append(cbroot/"Cargo.lock")
+        cbarchives=package(cbroot,out/"cb-target",CB_ORDER)
+        for n in CB_ORDER:
+            archive,=cbarchives.glob(n+"-0.5.0.crate")
+            register_archive(archive,registry)
+    else:
+        # Deliberately fail closed if the coordinated development override remains.
+        rootm=tomllib.loads((ROOT/"Cargo.toml").read_text())
+        assert not rootm.get("patch"),"remove coordinated source overrides before registry release"
+        assert not any((p["source"] or "").startswith("git+") for p in meta["packages"]),sources
+        assert all(s==REGISTRY for s in sources.values()),sources
+        # P0 owns final upstream version selection. Do not accept old public contracts.
+        assert next(p["version"] for p in meta["packages"] if p["name"]=="chessdb").startswith("0.2.")
+    mirror_locked(lockfiles,registry)
+    if a.mode=="registry":
+        archives=package(ROOT,out/"target",ORDER)
+        for n in ORDER:
+            src=archives/f"{n}-{VERSION}.crate"
+            shutil.copyfile(src,cargo_out/src.name)
+            register_archive(src,registry)
+    else:
+        # Cargo's package command intentionally disregards patches while normalizing.
+        # Supply unpublished archives through a bounded local registry, one actual package at a time.
+        for n in ORDER:
+            archives=package(ROOT,out/"target",[n],cfg)
+            src=archives/f"{n}-{VERSION}.crate"
+            shutil.copyfile(src,cargo_out/src.name)
+            register_archive(src,registry)
+    reports=[];paths={}
+    for n in ORDER:
+        report,paths[n]=audit(cargo_out/f"{n}-{VERSION}.crate",n,unpack)
+        reports.append(report)
+    sys=paths["plybyte-lmdb-sys"]
+    sysm=tomllib.loads((sys/"Cargo.toml").read_text())
+    assert sysm["package"]["links"]=="lmdb" and "bindgen" not in sysm.get("build-dependencies",{})
+    assert (sys/"src/bindings.rs").is_file()
+    for f in ("mdb.c","midl.c","module.c","lmdb.h","midl.h","LICENSE"):
+        assert (sys/"lmdb/libraries/liblmdb"/f).read_bytes()==(ROOT/"benchmarks/lmdb-qualification/upstream/1.0.3"/f).read_bytes(),f
+    report={"mode":a.mode,"source_revision":run(["git","rev-parse","HEAD"],capture=True).strip(),
+            "upstream_sources":sources,"version":VERSION,"packages":reports,
+            "archive_builds":False,"publication":False}
+    receipt=out/"report.json"
+    receipt.write_text(json.dumps(report,indent=2)+"\n")
+    if a.archive_only:return
+    # A separate project, resolving the *actual archives* from the local registry.
+    consumer=out/"consumer";(consumer/"src").mkdir(parents=True);(consumer/"tests").mkdir()
+    (consumer/"src/main.rs").write_text("fn main() {}\n")
+    test=(ROOT/"crates/plybyte/tests/native_preview.rs").read_text()
+    test=test.replace('#![cfg(feature = "native")]\n','').replace("chessdb_core_poc::","chessdb::")
+    (consumer/"tests/native.rs").write_text(test)
+    cbver=next(p["version"] for p in meta["packages"] if p["name"]=="cbvault")
+    cdver=next(p["version"] for p in meta["packages"] if p["name"]=="chessdb")
+    gcver=next(p["version"] for p in meta["packages"] if p["name"]=="gigachess")
+    (consumer/"Cargo.toml").write_text(f'''[package]
+name="plybyte-direct-consumer"
+version="0.0.0"
+edition="2021"
+[dependencies]
+plybyte={{version="={VERSION}",features=["cbvault"]}}
+plybyte-lmdb-sys="={VERSION}"
+plybyte-core="={VERSION}"
+cbvault="={cbver}"
+chessdb="={cdver}"
+gigachess="={gcver}"
+serde_json="1"
+[build-dependencies]
+cc="1"
+''')
+    spec=importlib.util.spec_from_file_location("abi",ROOT/"scripts/lmdb-abi-probe.py")
+    abi=importlib.util.module_from_spec(spec);spec.loader.exec_module(abi)
+    report["abi"]=abi.generate(consumer,sys)
+    env=dict(os.environ,RUSTUP_TOOLCHAIN=a.msrv,CARGO_TARGET_DIR=str(out/"consumer-target"),
+             LIBCLANG_PATH=str(out/"no-libclang"),CARGO_INCREMENTAL="0",CARGO_BUILD_JOBS="2")
+    def cr(*args,cwd=consumer,capture=False):
+        return run(["cargo","--config",cfg,*args],cwd,env=env,capture=capture)
+    cr("generate-lockfile")
+    graph=cr("tree","--locked",capture=True)
+    (out/"consumer-tree.txt").write_text(graph)
+    assert "bindgen v" not in graph and "clang-sys v" not in graph and "redb v" not in graph
+    cr("test","--locked","--","--nocapture")
+    cr("install","--locked","--registry","crates-io","--version","="+VERSION,"--root",out/"installed","plybyte-cli")
+    exe=out/"installed/bin/plybyte"
+    if not exe.exists():exe=exe.with_suffix(".exe")
+    run([python_runtime.executable,ROOT/"scripts/native-preview-cli.py",exe])
+    report["archive_builds"]=True
+    report["msrv"]=a.msrv
+    report["external_archive_install_verified"]=True
+    # A second native package with the same honest links identity must be rejected.
+    conflict=out/"conflict";(conflict/"src").mkdir(parents=True);(conflict/"other/src").mkdir(parents=True)
+    (conflict/"src/main.rs").write_text("fn main(){}\n")
+    (conflict/"other/src/lib.rs").write_text("")
+    (conflict/"other/build.rs").write_text("fn main(){}\n")
+    (conflict/"other/Cargo.toml").write_text('[package]\nname="another-lmdb"\nversion="0.0.0"\nedition="2021"\nlinks="lmdb"\n')
+    (conflict/"Cargo.toml").write_text(f'[package]\nname="conflict"\nversion="0.0.0"\nedition="2021"\n[dependencies]\nplybyte-lmdb-sys="={VERSION}"\nanother-lmdb={{path="other"}}\n')
+    p=subprocess.run(["cargo","--config",str(cfg),"metadata","--format-version","1"],cwd=conflict,env=env,text=True,capture_output=True)
+    (out/"link-conflict.txt").write_text(p.stderr)
+    assert p.returncode and "links" in p.stderr and "lmdb" in p.stderr,p.stderr
+    report["cargo_link_conflict_verified"]=True
+    receipt.write_text(json.dumps(report,indent=2)+"\n")
+    # CLI distribution contains all explicit notices and a dependency inventory.
+    cli=out/"cli";(cli/"bin").mkdir(parents=True)
+    shutil.copyfile(exe,cli/"bin"/exe.name)
+    for name,p in [("LICENSE",ROOT/"LICENSE"),("LICENSE-HEED",paths["plybyte-heed3"]/"LICENSE"),
+                   ("LICENSE-SYS",sys/"LICENSE-APACHE"),("LICENSE-LMDB",sys/"LICENSE-LMDB"),
+                   ("NATIVE-PROVENANCE.md",sys/"NATIVE-PROVENANCE.md"),
+                   ("README.md",ROOT/"crates/plybyte-cli/README.md")]:
+        shutil.copyfile(p,cli/name)
+    source=sys/"lmdb/libraries/liblmdb"
+    (cli/"NOTICE-LMDB").write_text("\n\n".join(n+"\n"+(source/n).read_text().split("*/",1)[0]+"*/"
+                                               for n in ("mdb.c","midl.c","module.c","lmdb.h","midl.h")))
+    run([python_runtime.executable,ROOT/"scripts/dependency-notices.py",ROOT/"crates/plybyte-cli/Cargo.toml",cli])
+    shutil.make_archive(str(out/"plybyte-cli"),"zip",root_dir=cli)
+    print(json.dumps(report,indent=2))
+
+
+if __name__=="__main__":
+    main()

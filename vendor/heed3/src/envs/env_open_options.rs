@@ -64,8 +64,8 @@ impl<T: TlsUsage> EnvOpenOptions<T> {
     /// ```compile_fail
     /// use std::fs;
     /// use std::path::Path;
-    /// use heed3::{EnvOpenOptions, Database, EnvFlags};
-    /// use heed3::types::*;
+    /// use plybyte_heed3::{EnvOpenOptions, Database, EnvFlags};
+    /// use plybyte_heed3::types::*;
     ///
     /// /// Checks, at compile time, that a type can be sent accross threads.
     /// fn is_sendable<S: Send>(_x: S) {}
@@ -121,8 +121,8 @@ impl<T: TlsUsage> EnvOpenOptions<T> {
     /// ```
     /// use std::fs;
     /// use std::path::Path;
-    /// use heed3::{EnvOpenOptions, Database, EnvFlags};
-    /// use heed3::types::*;
+    /// use plybyte_heed3::{EnvOpenOptions, Database, EnvFlags};
+    /// use plybyte_heed3::types::*;
     ///
     /// /// Checks, at compile time, that a type can be sent accross threads.
     /// fn is_sendable<S: Send>(_x: S) {}
@@ -178,8 +178,8 @@ impl<T: TlsUsage> EnvOpenOptions<T> {
     /// ```
     /// use std::fs;
     /// use std::path::Path;
-    /// use heed3::{EnvOpenOptions, Database, EnvFlags};
-    /// use heed3::types::*;
+    /// use plybyte_heed3::{EnvOpenOptions, Database, EnvFlags};
+    /// use plybyte_heed3::types::*;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let mut env_builder = EnvOpenOptions::new();
@@ -306,8 +306,8 @@ impl<T: TlsUsage> EnvOpenOptions<T> {
     /// use std::path::Path;
     /// use argon2::Argon2;
     /// use chacha20poly1305::{ChaCha20Poly1305, Key};
-    /// use heed3::types::*;
-    /// use heed3::{EnvOpenOptions, Database};
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::{EnvOpenOptions, Database};
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let env_path = tempfile::tempdir()?;
@@ -356,8 +356,8 @@ impl<T: TlsUsage> EnvOpenOptions<T> {
     /// use std::path::Path;
     /// use argon2::Argon2;
     /// use chacha20poly1305::{ChaCha20Poly1305, Key};
-    /// use heed3::types::*;
-    /// use heed3::{EnvOpenOptions, EncryptedDatabase;};
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::{EnvOpenOptions, EncryptedDatabase;};
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let env_path = tempfile::tempdir()?;

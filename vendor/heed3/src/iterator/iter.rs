@@ -27,9 +27,9 @@ impl<'txn, KC, DC, IM> RoIter<'txn, KC, DC, IM> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::{DatabaseFlags, EnvOpenOptions};
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::{DatabaseFlags, EnvOpenOptions};
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;
@@ -80,9 +80,9 @@ impl<'txn, KC, DC, IM> RoIter<'txn, KC, DC, IM> {
     /// ```
     /// # use std::fs;
     /// # use std::path::Path;
-    /// # use heed3::{DatabaseFlags, EnvOpenOptions};
-    /// use heed3::types::*;
-    /// use heed3::byteorder::BigEndian;
+    /// # use plybyte_heed3::{DatabaseFlags, EnvOpenOptions};
+    /// use plybyte_heed3::types::*;
+    /// use plybyte_heed3::byteorder::BigEndian;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// # let dir = tempfile::tempdir()?;

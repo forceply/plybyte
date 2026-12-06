@@ -1,9 +1,14 @@
 [package]
+readme = "README.md"
+documentation = "https://docs.rs/plybyte-cli"
+include = ["src/**", "README.md", "LICENSE"]
 name = "plybyte-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-publish = false
+rust-version.workspace = true
+repository.workspace = true
+description = "Native command-line tools for PlyByte chess databases"
 
 [[bin]]
 name = "plybyte"

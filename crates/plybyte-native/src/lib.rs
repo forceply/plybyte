@@ -138,14 +138,14 @@ fn id(bytes: &[u8]) -> Result<GameId> {
 /// Public advanced query vocabulary. Physical summary profiles are not
 /// required to construct or execute a query.
 pub mod advanced {
-    pub use plybyte_index_lab::advanced::records::{
+    pub use plybyte_index::advanced::records::{
         Bounds, Criteria, DateBound, DateRange, EcoBound, EcoRange, EloMode, EloRange, Needle,
         Player,
     };
-    pub use plybyte_index_lab::advanced::{
+    pub use plybyte_index::advanced::{
         parse_fragment, Fragment, FragmentQuery, Man, MoveNumbering,
     };
-    pub use plybyte_index_lab::{MaterialRange, Pattern};
+    pub use plybyte_index::{MaterialRange, Pattern};
 }
 pub mod database;
 pub use database::*;

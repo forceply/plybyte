@@ -12,10 +12,10 @@ pub use ffi::{
 };
 #[cfg(master3)]
 pub use ffi::{mdb_env_set_encrypt, MDB_enc_func};
-#[cfg(master3)]
-use lmdb_master3_sys as ffi;
 #[cfg(not(master3))]
 use lmdb_master_sys as ffi;
+#[cfg(master3)]
+use plybyte_lmdb_sys as ffi;
 
 pub mod cursor_op {
     use super::ffi::{self, MDB_cursor_op};

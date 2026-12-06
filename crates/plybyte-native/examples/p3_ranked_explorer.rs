@@ -3,7 +3,7 @@
 use chessdb_core_poc::query as q;
 use gigachess::{Board, Move};
 use plybyte_core::*;
-use plybyte_index_lab::Source;
+use plybyte_index::Source;
 use plybyte_native::unified_api::{IndexOptions, Mutation, Pinned, UnifiedLab};
 use serde_json::{json, Value};
 use std::{

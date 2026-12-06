@@ -21,8 +21,8 @@
 //! use std::fs;
 //! use std::path::Path;
 //!
-//! use heed3::types::*;
-//! use heed3::{Database, EnvOpenOptions};
+//! use plybyte_heed3::types::*;
+//! use plybyte_heed3::{Database, EnvOpenOptions};
 //!
 //! pub type StringMap = HashMap<String, String>;
 //!
@@ -58,9 +58,9 @@
 //! }
 //!
 //! fn fill_with_data(
-//!     wtxn: &mut heed3::RwTxn,
+//!     wtxn: &mut plybyte_heed3::RwTxn,
 //!     db: Database<Str, SerdeJson<StringMap>>,
-//! ) -> heed3::Result<()> {
+//! ) -> plybyte_heed3::Result<()> {
 //!     // This represents a very big value that we only want to decode when necessary.
 //!     let mut big_string_map = HashMap::new();
 //!     big_string_map.insert("key1".into(), "I am a very long string".into());
@@ -89,8 +89,8 @@
 //! use std::fs;
 //! use std::path::Path;
 //!
-//! use heed3::types::*;
-//! use heed3::{Database, EnvOpenOptions};
+//! use plybyte_heed3::types::*;
+//! use plybyte_heed3::{Database, EnvOpenOptions};
 //!
 //! fn main() -> Result<(), Box<dyn Error>> {
 //!     let env_path = tempfile::tempdir()?;
@@ -150,8 +150,8 @@
 //! use std::fs;
 //! use std::path::Path;
 //!
-//! use heed3::types::*;
-//! use heed3::{BoxedError, BytesDecode, BytesEncode, Database, EnvOpenOptions};
+//! use plybyte_heed3::types::*;
+//! use plybyte_heed3::{BoxedError, BytesDecode, BytesEncode, Database, EnvOpenOptions};
 //!
 //! #[derive(Debug, PartialEq, Eq)]
 //! pub enum Level {
@@ -291,8 +291,8 @@
 //! use std::fs;
 //! use std::path::Path;
 //!
-//! use heed3::types::*;
-//! use heed3::{Database, EnvOpenOptions};
+//! use plybyte_heed3::types::*;
+//! use plybyte_heed3::{Database, EnvOpenOptions};
 //!
 //! fn main() -> Result<(), Box<dyn Error>> {
 //!     let path = tempfile::tempdir()?;
@@ -309,7 +309,7 @@
 //!     // Ho! Crap! We don't have enough space in this environment...
 //!     assert!(matches!(
 //!         fill_with_data(&mut wtxn, db),
-//!         Err(heed3::Error::Mdb(heed3::MdbError::MapFull))
+//!         Err(plybyte_heed3::Error::Mdb(plybyte_heed3::MdbError::MapFull))
 //!     ));
 //!
 //!     drop(wtxn);
@@ -333,7 +333,7 @@
 //!     Ok(())
 //! }
 //!
-//! fn fill_with_data(wtxn: &mut heed3::RwTxn, db: Database<Str, Str>) -> heed3::Result<()> {
+//! fn fill_with_data(wtxn: &mut plybyte_heed3::RwTxn, db: Database<Str, Str>) -> plybyte_heed3::Result<()> {
 //!     for i in 0..1000 {
 //!         let key = i.to_string();
 //!         db.put(wtxn, &key, "I am a very long string")?;
@@ -374,8 +374,8 @@
 //! use std::fs;
 //! use std::path::Path;
 //!
-//! use heed3::types::*;
-//! use heed3::{Database, EnvOpenOptions, RoTxn};
+//! use plybyte_heed3::types::*;
+//! use plybyte_heed3::{Database, EnvOpenOptions, RoTxn};
 //!
 //! fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
 //!     let path = tempfile::tempdir()?;
@@ -414,7 +414,7 @@
 //!     Ok(())
 //! }
 //!
-//! fn fill_with_data(wtxn: &mut heed3::RwTxn, db: Database<Str, Str>) -> heed3::Result<()> {
+//! fn fill_with_data(wtxn: &mut plybyte_heed3::RwTxn, db: Database<Str, Str>) -> plybyte_heed3::Result<()> {
 //!     for i in 0..100 {
 //!         let key = i.to_string();
 //!         db.put(wtxn, &key, "I am a very long string")?;
@@ -427,7 +427,7 @@
 //! }
 //!
 //! impl<'t> ImmutableMap<'t> {
-//!     fn from_db(rtxn: &'t RoTxn, db: Database<Str, Str>) -> heed3::Result<Self> {
+//!     fn from_db(rtxn: &'t RoTxn, db: Database<Str, Str>) -> plybyte_heed3::Result<Self> {
 //!         let mut map = HashMap::new();
 //!         for result in db.iter(rtxn)? {
 //!             let (k, v) = result?;
@@ -456,7 +456,7 @@
 //! use std::error::Error;
 //! use std::str;
 //!
-//! use heed3::EnvOpenOptions;
+//! use plybyte_heed3::EnvOpenOptions;
 //! use heed_traits::Comparator;
 //! use heed_types::{Str, Unit};
 //!
@@ -526,7 +526,7 @@
 //! use std::error::Error;
 //!
 //! use byteorder::BigEndian;
-//! use heed3::{DatabaseFlags, EnvOpenOptions};
+//! use plybyte_heed3::{DatabaseFlags, EnvOpenOptions};
 //! use heed_traits::Comparator;
 //! use heed_types::{Str, U128};
 //!
@@ -587,15 +587,15 @@
 //! of keys starting from a particular key. Heed provides the [`Database::range`] method that accepts
 //! any type implementing [`std::ops::RangeBounds`].
 //!
-//! Specifically, if your keys are of type [`heed3::types::Bytes`] and you have a `Vec<u8>` as your starting key,
+//! Specifically, if your keys are of type [`plybyte_heed3::types::Bytes`] and you have a `Vec<u8>` as your starting key,
 //! because a tuple of [`std::ops::Bound`] implements such trait you can just use that:
 //!
 //! ```
 //! use std::error::Error;
 //!
-//! use heed3::byteorder::NativeEndian;
-//! use heed3::types::*;
-//! use heed3::EnvOpenOptions;
+//! use plybyte_heed3::byteorder::NativeEndian;
+//! use plybyte_heed3::types::*;
+//! use plybyte_heed3::EnvOpenOptions;
 //!
 //! fn main() -> Result<(), Box<dyn Error>> {
 //!     let path = tempfile::tempdir()?;

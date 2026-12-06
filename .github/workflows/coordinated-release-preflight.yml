@@ -1,65 +1,46 @@
-name: Coordinated release archive rehearsal
+name: Coordinated direct native qualification
 on:
   workflow_dispatch:
   push:
-    branches: [release/0.3.0-chessdb]
-    paths:
-      - "release/coordinated-*"
-      - "scripts/stage-coordinated-release.py"
-      - "scripts/check-coordinated-archives.py"
-      - "scripts/stage-release-rust.py"
-      - ".github/workflows/coordinated-release-preflight.yml"
+    branches: [experiment/p6-direct-native-publication]
 permissions:
   contents: read
-env:
-  RUSTUP_TOOLCHAIN: 1.97.1
-  CARGO_BUILD_JOBS: 2
-  CARGO_INCREMENTAL: 0
-  PYTHONUTF8: 1
 jobs:
-  archives:
+  qualify:
     strategy:
       fail-fast: false
       matrix:
         include:
           - {os: ubuntu-24.04, id: linux-x64}
           - {os: ubuntu-24.04-arm, id: linux-arm64}
-          - {os: macos-15, id: mac-arm64}
-          - {os: macos-15-intel, id: mac-x64}
-          - {os: windows-2025, id: win-x64}
-          - {os: windows-11-arm, id: win-arm64}
+          - {os: macos-15, id: macos-arm64}
+          - {os: macos-15-intel, id: macos-x64}
+          - {os: windows-2025, id: windows-x64}
+          - {os: windows-11-arm, id: windows-arm64}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 65
+    timeout-minutes: 60
+    env:
+      CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      PYTHONUTF8: 1
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.97.1
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - uses: actions/setup-python@v5
         with:
-          fetch-depth: 0
-          persist-credentials: false
-      - run: rustup toolchain install 1.97.1 --profile minimal
-      - name: Fetch immutable public source objects without full historical checkout
+          python-version: '3.12'
+      - name: Direct source packaging and native qualification
         shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/coordinated"
-          git init --bare "$RUNNER_TEMP/coordinated/cb.git"
-          git -C "$RUNNER_TEMP/coordinated/cb.git" fetch --depth=1 https://github.com/itshak/cbvault.git d7b132fd6b8c759bcfa88825af9735dde7edb05b
-      - name: Stage and package all eleven unpublished Rust distributions
-        shell: bash
-        run: |
-          set -euo pipefail
-          python scripts/stage-coordinated-release.py "$RUNNER_TEMP/coordinated/stage" --cbvault "$RUNNER_TEMP/coordinated/cb.git"
-          cargo package --workspace --locked --no-verify --allow-dirty --manifest-path "$RUNNER_TEMP/coordinated/stage/Cargo.toml"
-      - name: Verify external archive consumer and CLI installation
-        shell: bash
-        run: |
-          set -euo pipefail
-          export CARGO_TARGET_DIR="$RUNNER_TEMP/coordinated/target"
-          python scripts/check-coordinated-archives.py "$RUNNER_TEMP/coordinated/stage" "$RUNNER_TEMP/coordinated/check"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        run: python scripts/direct-native-publication.py "$RUNNER_TEMP/direct-publication" --mode coordinated --msrv 1.88.0
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: coordinated-archives-${{ matrix.id }}
+          name: direct-${{ matrix.id }}
           path: |
-            ${{ runner.temp }}/coordinated/stage/preflight.json
-            ${{ runner.temp }}/coordinated/stage/target/package/*.crate
-            ${{ runner.temp }}/coordinated/check/report.json
+            ${{ runner.temp }}/direct-publication/report.json
+            ${{ runner.temp }}/direct-publication/cargo/
+            ${{ runner.temp }}/direct-publication/*.zip
+            ${{ runner.temp }}/direct-publication/*.txt
+          if-no-files-found: warn

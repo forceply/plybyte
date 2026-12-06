@@ -1,0 +1,4 @@
+- [ ] Direct package archive and external consumer qualification
+- [ ] Six-platform ABI and MSRV validation
+- [ ] Six-platform CLI, recovery and native-link conflict evidence
+- [ ] Registry-only coordinated acceptance (after upstream publication)

@@ -23,8 +23,8 @@ jobs:
       - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
       - run: rustc +1.88.0 -vV
       - run: cargo +1.88.0 fmt --all --check
-      - run: cargo +1.88.0 clippy --workspace --all-targets --all-features --locked -- -D warnings
-      - run: cargo +1.88.0 test --workspace --all-features --locked
+      - run: cargo +1.88.0 clippy -p plybyte -p plybyte-cli -p plybyte-core -p plybyte-native -p plybyte-index -p plybyte-conformance --all-targets --all-features --locked -- -D warnings
+      - run: cargo +1.88.0 test -p plybyte -p plybyte-cli -p plybyte-core -p plybyte-native -p plybyte-index -p plybyte-conformance --all-features --locked
   feature-boundaries:
     runs-on: ubuntu-24.04
     strategy:

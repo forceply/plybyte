@@ -3,7 +3,7 @@
 #![allow(rustdoc::invalid_html_tags)]
 #![allow(non_camel_case_types)]
 #![allow(clippy::all)]
-#![doc(html_root_url = "https://docs.rs/lmdb-master-sys/0.2.6")]
+#![doc(html_root_url = "https://docs.rs/plybyte-lmdb-sys/0.3.0")]
 #![cfg_attr(feature = "no_std", no_std)]
 
 extern crate libc;
@@ -22,7 +22,4 @@ pub type mdb_filehandle_t = ::libc::c_int;
 #[allow(non_camel_case_types)]
 pub type mdb_filehandle_t = *mut ::libc::c_void;
 
-#[cfg(feature = "bindgen")]
-include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
-#[cfg(not(feature = "bindgen"))]
-compile_error!("Official LMDB preview requires bindings generated from its pinned header");
+include!("bindings.rs");

@@ -1,12 +1,5 @@
 extern crate cc;
 
-#[cfg(feature = "bindgen")]
-extern crate bindgen;
-
-#[cfg(feature = "bindgen")]
-#[path = "bindgen.rs"]
-mod generate;
-
 use std::env;
 use std::path::PathBuf;
 
@@ -109,9 +102,6 @@ macro_rules! warn {
 }
 
 fn main() {
-    #[cfg(feature = "bindgen")]
-    generate::generate();
-
     println!("cargo::rerun-if-changed=lmdb");
 
     let mut lmdb = PathBuf::from(&env::var("CARGO_MANIFEST_DIR").unwrap());
@@ -137,8 +127,9 @@ fn main() {
         .flag_if_supported("-Wuninitialized");
 
     // On Windows, link explicitly advapi32 for security functions
-    #[cfg(target_os = "windows")]
-    println!("cargo:rustc-link-lib=advapi32");
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        println!("cargo:rustc-link-lib=advapi32");
+    }
 
     if cfg!(feature = "posix-sem") {
         builder.define("MDB_USE_POSIX_SEM", None);

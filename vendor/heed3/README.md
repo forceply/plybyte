@@ -69,3 +69,7 @@ However, if you already cloned it and forgot to initialize the submodules, execu
 ```bash
 git submodule update --init
 ```
+
+## PlyByte distribution
+
+This internal package is derived from Heed3 0.22.1 and links the official LMDB 1.0.3 sys package. See NATIVE-PROVENANCE.md for upstream revisions. Applications should use the plybyte facade.

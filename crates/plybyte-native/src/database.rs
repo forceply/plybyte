@@ -4,7 +4,7 @@ use crate::unified_api::{
     Pinned, UnifiedLab,
 };
 use plybyte_core::{records::PlayableRecord, *};
-use plybyte_index_lab::{
+use plybyte_index::{
     advanced::{
         records::{CompiledMetadata, Criteria},
         CompiledFragment, FragmentQuery,

@@ -1,139 +1,61 @@
-name: Publication package rehearsal
+name: Registry-only native release preparation
 on:
   workflow_dispatch:
-  push:
-    branches: [integration/p0-lmdb-qualification, research/p0-consolidated-native-02]
-    paths:
-      - "release/**"
-      - "scripts/*release*.py"
-      - ".github/workflows/release-prepare.yml"
-      - ".github/workflows/release-publish.yml"
 permissions:
   contents: read
-env:
-  RUSTUP_TOOLCHAIN: 1.97.1
-  CARGO_BUILD_JOBS: 2
-  CARGO_INCREMENTAL: 0
-  PYTHONUTF8: 1
 jobs:
-  node-integer-contract:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22.14.0'
-      - run: node release/node-integers.test.cjs
-  platform:
+  qualify:
     strategy:
       fail-fast: false
       matrix:
         include:
           - {os: ubuntu-24.04, id: linux-x64}
           - {os: ubuntu-24.04-arm, id: linux-arm64}
-          - {os: macos-15, id: mac-arm64}
-          - {os: macos-15-intel, id: mac-x64}
-          - {os: windows-2025, id: win-x64}
-          - {os: windows-11-arm, id: win-arm64}
+          - {os: macos-15, id: macos-arm64}
+          - {os: macos-15-intel, id: macos-x64}
+          - {os: windows-2025, id: windows-x64}
+          - {os: windows-11-arm, id: windows-arm64}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 65
+    timeout-minutes: 60
+    env:
+      CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      PYTHONUTF8: 1
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.97.1
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - uses: actions/setup-python@v5
         with:
-          persist-credentials: false
-      - run: rustup toolchain install 1.97.1 --profile minimal
-      - run: python -m pip install maturin==1.9.4
-      - name: Registry-shaped Cargo packages
+          python-version: '3.12'
+      - name: Direct source packaging and native qualification
         shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p evidence/cargo
-          version=$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["workspace"]["package"]["version"])')
-          if [ "$version" = "0.3.0" ]; then
-            python scripts/stage-registry-release.py "$RUNNER_TEMP/staged"
-          else
-            python scripts/stage-release-rust.py "$RUNNER_TEMP/staged"
-          fi
-          cargo package --workspace --locked --no-verify --allow-dirty --manifest-path "$RUNNER_TEMP/staged/Cargo.toml"
-          python scripts/check-release-rust.py "$RUNNER_TEMP/staged" "$RUNNER_TEMP/external"
-          cp "$RUNNER_TEMP/external/report.json" evidence/rust-report.json
-          cp "$RUNNER_TEMP/staged/target/package/"*.crate evidence/cargo/
-          python -c 'import shutil,sys,pathlib; p=pathlib.Path(sys.argv[1]); shutil.rmtree(p/"target"); shutil.make_archive("evidence/cargo/staged-source","gztar",root_dir=p)' "$RUNNER_TEMP/staged"
-      - name: Native CLI with notices
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p cli/bin
-          cp "$RUNNER_TEMP/external/installed/bin/"plybyte* cli/bin/
-          python scripts/dependency-notices.py crates/plybyte-cli/Cargo.toml cli
-          if [ -f "$RUNNER_TEMP/staged/preflight.json" ]; then
-            cp release/coordinated-language-README.md cli/README.md
-          else
-            cp release/README.md cli/
-          fi
-          cp LICENSE vendor/PROVENANCE.md cli/
-          cp vendor/heed3/LICENSE cli/LICENSE-HEED
-          cp vendor/lmdb-master3-sys/LICENSE-APACHE cli/LICENSE-SYS
-          cp vendor/lmdb-master3-sys/lmdb/libraries/liblmdb/LICENSE cli/LICENSE-LMDB
-          python -c 'import pathlib; d=pathlib.Path("vendor/lmdb-master3-sys/lmdb/libraries/liblmdb"); pathlib.Path("cli/NOTICE-LMDB").write_text("\\n\\n".join(n+"\\n"+(d/n).read_text().split("*/",1)[0]+"*/" for n in ("mdb.c","midl.c","module.c","lmdb.h","midl.h")),encoding="utf-8")'
-          python -c 'import pathlib,shutil,tomllib; v=tomllib.loads(pathlib.Path("Cargo.toml").read_text())["workspace"]["package"]["version"]; shutil.make_archive("evidence/plybyte-cli-"+v+"-${{ matrix.id }}","zip",root_dir="cli")'
-      - name: Real language distributions and installation
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ -f "$RUNNER_TEMP/staged/preflight.json" ]; then
-            python scripts/build-release-language.py evidence/language ${{ matrix.id }} "$RUNNER_TEMP/staged"
-          else
-            python scripts/build-release-language.py evidence/language ${{ matrix.id }}
-          fi
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        run: python scripts/direct-native-publication.py "$RUNNER_TEMP/direct-publication" --mode registry --msrv 1.88.0
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: release-platform-${{ matrix.id }}
-          path: evidence/
-          retention-days: 30
+          name: direct-${{ matrix.id }}
+          path: |
+            ${{ runner.temp }}/direct-publication/report.json
+            ${{ runner.temp }}/direct-publication/cargo/
+            ${{ runner.temp }}/direct-publication/*.zip
+            ${{ runner.temp }}/direct-publication/*.txt
+          if-no-files-found: warn
   bundle:
-    needs: [platform, node-integer-contract]
+    needs: qualify
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
         with:
-          pattern: release-platform-*
-          path: platforms
-      - run: python scripts/assemble-release.py platforms bundle "$GITHUB_RUN_ID"
-      - run: |
-          # Packaging 24.0 (preinstalled on Ubuntu) predates PEP 639.
-          # Validate the actual metadata 2.4 fields, not downgrade the wheel.
-          python -m venv "$RUNNER_TEMP/release-validation"
-          "$RUNNER_TEMP/release-validation/bin/python" -m pip install packaging==25.0 twine==6.2.0
-          "$RUNNER_TEMP/release-validation/bin/python" -m twine check --strict bundle/pypi/*.whl
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+          pattern: direct-*
+          path: qualified
+      - run: python scripts/assemble-release.py qualified release-bundle
+      - uses: actions/upload-artifact@v4
         with:
           name: release-bundle
-          path: bundle/
-          retention-days: 90
-  npm-install:
-    needs: bundle
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025, windows-11-arm]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: release-bundle
-          path: bundle
-      - shell: bash
-        run: |
-          set -euo pipefail
-          npm install --ignore-scripts --no-audit --no-fund bundle/npm/*.tgz
-          node release/node-package-probe.cjs
+          path: release-bundle/

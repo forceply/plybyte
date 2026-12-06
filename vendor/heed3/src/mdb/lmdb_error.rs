@@ -4,10 +4,10 @@ use std::os::raw::c_char;
 use std::{fmt, str};
 
 use libc::c_int;
-#[cfg(master3)]
-use lmdb_master3_sys as ffi;
 #[cfg(not(master3))]
 use lmdb_master_sys as ffi;
+#[cfg(master3)]
+use plybyte_lmdb_sys as ffi;
 
 /// An LMDB error kind.
 #[derive(Debug, Copy, Clone, Eq, PartialEq)]

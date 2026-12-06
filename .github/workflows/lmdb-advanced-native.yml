@@ -7,7 +7,7 @@ on:
       - "research/transactional-storage/src/bin/advanced_native.rs"
       - "crates/plybyte-native/src/unified_api.rs"
       - "research/transactional-storage/src/runtime_guard.rs"
-      - "crates/plybyte-index-lab/src/advanced.rs"
+      - "crates/plybyte-index/src/advanced.rs"
       - ".github/workflows/lmdb-advanced-native.yml"
   workflow_dispatch:
 permissions:

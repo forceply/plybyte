@@ -7,11 +7,8 @@ lmdb-master3-sys 0.2.6 archive:
 Official LMDB 1.0.3 revision d4dc8e21ddbcb0c3d6a53b3c19c87559fad2b402;
 native files copied unchanged from benchmarks/lmdb-qualification/upstream/1.0.3.
 The wrapper's runtime source is unchanged. Its manifest selects the local sys
-crate. Sys build adds module.c and Linux libdl, generates signed error
-constants from official headers into OUT_DIR, and refuses stale prebuilt
-bindings. Requires a C compiler and libclang. No permanent upstream fork is
+crate. Sys build adds module.c and Linux libdl, uses checked-in declarations generated from the official header with bindgen 0.71.1 / libclang 19. Two target-dependent macros are expressed in portable Rust. Requires a C compiler, not libclang. No permanent upstream fork is
 proposed. Replacement by maintained upstream official-source integration
-remains desirable. External Cargo consumption is from a pinned Git revision
-only until the dependency packaging/release strategy is explicitly approved.
+remains desirable. The ordinary workspace uses the planned registry package identities. No native source changes or symbol prefixing.
 MIT wrapper license, Apache-2.0 sys manifest license and OpenLDAP native
 license/source notices retained. No publication authorization.

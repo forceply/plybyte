@@ -39,10 +39,10 @@ use crate::Result;
 ///     fn is_covariant(&'a self) -> &'a Self::R;
 /// }
 ///
-/// impl<'a, T> CovariantMarker<'a> for heed3::RoTxn<'static, T> {
-///     type R = heed3::RoTxn<'a, T>;
+/// impl<'a, T> CovariantMarker<'a> for plybyte_heed3::RoTxn<'static, T> {
+///     type R = plybyte_heed3::RoTxn<'a, T>;
 ///
-///     fn is_covariant(&'a self) -> &'a heed3::RoTxn<'a, T> {
+///     fn is_covariant(&'a self) -> &'a plybyte_heed3::RoTxn<'a, T> {
 ///         self
 ///     }
 /// }
@@ -271,10 +271,10 @@ unsafe impl Send for RoTxn<'_, WithoutTls> {}
 ///     fn is_covariant(&'a self) -> &'a Self::T;
 /// }
 ///
-/// impl<'a> CovariantMarker<'a> for heed3::RwTxn<'static> {
-///     type T = heed3::RwTxn<'a>;
+/// impl<'a> CovariantMarker<'a> for plybyte_heed3::RwTxn<'static> {
+///     type T = plybyte_heed3::RwTxn<'a>;
 ///
-///     fn is_covariant(&'a self) -> &'a heed3::RwTxn<'a> {
+///     fn is_covariant(&'a self) -> &'a plybyte_heed3::RwTxn<'a> {
 ///         self
 ///     }
 /// }
@@ -349,8 +349,8 @@ impl<'p> RwTxn<'p> {
     /// ```
     /// use std::fs;
     /// use std::path::Path;
-    /// use heed3::{EnvOpenOptions, Database};
-    /// use heed3::types::*;
+    /// use plybyte_heed3::{EnvOpenOptions, Database};
+    /// use plybyte_heed3::types::*;
     ///
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let dir = tempfile::tempdir()?;
@@ -373,7 +373,7 @@ impl<'p> RwTxn<'p> {
     /// // opening multiple read-only transactions
     /// // to check if those values are now available
     /// // without committing beforehand
-    /// let rtxns = (0..1000).map(|_| wtxn.nested_read_txn()).collect::<heed3::Result<Vec<_>>>()?;
+    /// let rtxns = (0..1000).map(|_| wtxn.nested_read_txn()).collect::<plybyte_heed3::Result<Vec<_>>>()?;
     ///
     /// for (i, rtxn) in rtxns.iter().enumerate() {
     ///     let i = i as u32;

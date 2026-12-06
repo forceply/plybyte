@@ -1,4 +1,7 @@
 [package]
+readme = "README.md"
+documentation = "https://docs.rs/plybyte-core"
+include = ["src/**", "README.md", "LICENSE"]
 name = "plybyte-core"
 description = "Storage-independent chess database contracts"
 version.workspace = true
