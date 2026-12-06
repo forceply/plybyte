@@ -1,6 +1,7 @@
 //! Native application API. No selectable summary codec or engine.
 use crate::unified_api::{
-    CommitReceipt, DictionaryMaintenance, IndexOptions, Mutation, MutationKey, Pinned, UnifiedLab,
+    CommitReceipt, DictionaryMaintenance, FragmentDiagnostics, IndexOptions, Mutation, MutationKey,
+    Pinned, UnifiedLab,
 };
 use plybyte_core::{records::PlayableRecord, *};
 use plybyte_index_lab::{
@@ -628,11 +629,10 @@ impl ReadSnapshot<'_> {
         }
         Ok(self
             .inner
-            .pattern_visit_range(
+            .pattern_visit_auto(
                 q,
                 scope,
                 occurrences,
-                self.indexes().advanced_search,
                 (GameId(1), GameId(high)),
                 false,
                 self.cancel,
@@ -640,8 +640,8 @@ impl ReadSnapshot<'_> {
             )?
             .matches)
     }
-    /// ID-order counted advanced pages; cursor bound to generation and the
-    /// exact provisional query definition. No complete result list retained.
+    /// ID-order advanced pages. Count-free requests stop at one lookahead
+    /// match; subsequent pages seek past the last returned game ID.
     pub fn fragment_page(
         &self,
         q: &FragmentQuery,
@@ -650,16 +650,47 @@ impl ReadSnapshot<'_> {
         occurrences: Occurrences,
         p: &PageRequest,
     ) -> plybyte_core::Result<Page> {
+        Ok(self
+            .fragment_page_impl(q, filter, metadata, occurrences, p, false)?
+            .0)
+    }
+    /// Actual execution counters and optional stage timing for this page.
+    /// Timed application benchmarks should use the uninstrumented API.
+    pub fn fragment_page_explained(
+        &self,
+        q: &FragmentQuery,
+        filter: &Filter,
+        metadata: &Criteria,
+        occurrences: Occurrences,
+        p: &PageRequest,
+    ) -> plybyte_core::Result<(Page, FragmentDiagnostics)> {
+        self.fragment_page_impl(q, filter, metadata, occurrences, p, true)
+    }
+    fn fragment_page_impl(
+        &self,
+        q: &FragmentQuery,
+        filter: &Filter,
+        metadata: &Criteria,
+        occurrences: Occurrences,
+        p: &PageRequest,
+        profile: bool,
+    ) -> plybyte_core::Result<(Page, FragmentDiagnostics)> {
         use sha2::{Digest, Sha256};
+        self.cancel.check()?;
         if p.limit == 0 || p.limit > 10000 {
             return Err(Error::Invalid("page limit".into()));
         }
-        // Developer-preview cursor codec; not a permanent wire identifier.
+        let f = CompiledFragment::new(q.clone())?;
+        let m = CompiledMetadata::new(metadata.clone())?;
+        if metadata.scope == plybyte_core::records::RecordScope::GuidingTexts {
+            return Err(Error::Unsupported("guiding text import not implemented"));
+        }
         let binding =
             Sha256::digest(format!("{q:?}|{filter:?}|{metadata:?}|{occurrences:?}").as_bytes());
-        let mut prefix = b"FRAGPAGE1".to_vec();
+        // Preview cursor v2 stores last game ID, not a replay-from-start offset.
+        let mut prefix = b"FRAGPAGE2".to_vec();
         prefix.extend(binding);
-        let offset = if let Some(c) = &p.after {
+        let after = if let Some(c) = &p.after {
             if c.snapshot != self.id()
                 || c.opaque.len() != prefix.len() + 8
                 || !c.opaque.starts_with(&prefix)
@@ -670,35 +701,78 @@ impl ReadSnapshot<'_> {
         } else {
             0
         };
-        let mut rows = vec![];
-        let mut n = 0;
-        self.fragment(q, filter, metadata, occurrences, |id, hits| {
-            if n >= offset && rows.len() < p.limit as usize {
-                rows.push(Row {
-                    header: self.header(id)?,
-                    hits,
-                });
-            }
-            n += 1;
-            Ok(())
-        })?;
-        if offset > n {
+        let high = self.inner.high_water()?;
+        if after > high {
             return Err(Error::StaleCursor);
         }
-        let next = if offset + (rows.len() as u64) < n {
-            prefix.extend((offset + rows.len() as u64).to_le_bytes());
-            Some(Cursor {
-                snapshot: self.id(),
-                opaque: prefix,
-            })
+        let mut rows = Vec::with_capacity(p.limit as usize);
+        let mut total = 0u64;
+        let mut more = false;
+        let mut last = after;
+        let mut found_after = after == 0;
+        // Counted pages still count the entire matching snapshot. Count-free
+        // pages visit only the ID range after the cursor. A valid cursor is
+        // bound to this exact immutable generation and predicate.
+        let range = if p.exact_total {
+            None
+        } else if after < high {
+            Some((GameId(after + 1), GameId(high)))
         } else {
             None
         };
-        Ok(Page {
-            rows,
-            next,
-            exact_total: p.exact_total.then_some(n),
-        })
+        let d = if !p.exact_total && after != 0 && after == high {
+            FragmentDiagnostics::default()
+        } else {
+            self.inner.fragment_visit_auto_until(
+                &f,
+                filter,
+                &m,
+                occurrences,
+                range,
+                self.cancel,
+                profile,
+                p.exact_total,
+                |id, hits| {
+                    total += 1;
+                    if id.0 == after {
+                        found_after = true;
+                    }
+                    if id.0 <= after {
+                        return Ok(true);
+                    }
+                    if rows.len() < p.limit as usize {
+                        last = id.0;
+                        rows.push(Row {
+                            header: self.header(id)?,
+                            hits,
+                        });
+                        Ok(true)
+                    } else {
+                        more = true;
+                        Ok(p.exact_total)
+                    }
+                },
+            )?
+        };
+        self.cancel.check()?;
+        if p.exact_total && !found_after {
+            return Err(Error::StaleCursor);
+        }
+        let next = more.then(|| {
+            prefix.extend(last.to_le_bytes());
+            Cursor {
+                snapshot: self.id(),
+                opaque: prefix,
+            }
+        });
+        Ok((
+            Page {
+                rows,
+                next,
+                exact_total: p.exact_total.then_some(total),
+            },
+            d,
+        ))
     }
     pub fn verify(&self) -> plybyte_core::Result<usize> {
         self.inner.verify(self.cancel)
