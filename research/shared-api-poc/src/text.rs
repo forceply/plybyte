@@ -35,6 +35,31 @@ impl Needle {
         (!folded.is_empty()).then_some(Needle { folded, how })
     }
 
+    /// Canonical whole-word/phrase matching on already folded text.
+    /// Word constituents are Unicode alphanumeric characters, combining
+    /// marks, and underscore. This is not a ChessBase compatibility claim.
+    pub fn matches_whole_word_folded(&self, name: &str) -> bool {
+        fn word(c: char) -> bool {
+            c.is_alphanumeric() || c == '_' || is_combining_mark(c)
+        }
+        let mut from = 0;
+        while let Some(at) = name[from..].find(&self.folded) {
+            let start = from + at;
+            let end = start + self.folded.len();
+            if !name[..start].chars().next_back().is_some_and(word)
+                && !name[end..].chars().next().is_some_and(word)
+            {
+                return true;
+            }
+            from = start
+                + name[start..]
+                    .chars()
+                    .next()
+                    .expect("nonempty match")
+                    .len_utf8();
+        }
+        false
+    }
     /// Whether `name`, already folded with [`fold_into`], satisfies the needle.
     pub fn matches_folded(&self, name: &str) -> bool {
         match self.how {

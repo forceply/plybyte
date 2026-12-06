@@ -49,7 +49,10 @@ pub enum Attachment<'a> {
         placement: Placement,
     },
     /// A known move attachment whose branch has not been resolved.
-    UnresolvedMove,
+    UnresolvedMove {
+        stored_index: u32,
+        placement: Placement,
+    },
     Unknown,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,6 +84,7 @@ pub enum Criterion {
     Any,
     Kind(Kind),
     Text { value: String, mode: TextMatch },
+    WholeWord(String),
     Symbol(u16),
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -93,6 +97,11 @@ impl Predicate {
         match &self.criterion {
             Criterion::Text { value, mode }
                 if value.len() > 16384 || Needle::new(value, *mode).is_none() =>
+            {
+                Err(QueryError::Invalid("blank or oversized annotation text"))
+            }
+            Criterion::WholeWord(value)
+                if value.len() > 16384 || Needle::new(value, TextMatch::Contains).is_none() =>
             {
                 Err(QueryError::Invalid("blank or oversized annotation text"))
             }
@@ -112,6 +121,7 @@ impl Compiled {
         predicate.validate()?;
         let needle = match &predicate.criterion {
             Criterion::Text { value, mode } => Needle::new(value, *mode),
+            Criterion::WholeWord(value) => Needle::new(value, TextMatch::Contains),
             _ => None,
         };
         Ok(Self {
@@ -164,7 +174,7 @@ impl Scan<'_> {
                 }
             }
             (_, Attachment::Unknown)
-            | (Scope::MainlineMove | Scope::VariationMove, Attachment::UnresolvedMove) => {
+            | (Scope::MainlineMove | Scope::VariationMove, Attachment::UnresolvedMove { .. }) => {
                 Truth::Unknown
             }
             _ => Truth::No,
@@ -177,6 +187,7 @@ impl Scan<'_> {
             (_, Value::Opaque) => Truth::Unknown,
             (_, Value::OtherKnown) => Truth::No,
             (Criterion::Text { .. }, Value::Text(t)) => {
+                scratch.clear();
                 fold_into(t, scratch);
                 if self
                     .compiled
@@ -190,6 +201,22 @@ impl Scan<'_> {
                     Truth::No
                 }
             }
+            (Criterion::WholeWord(_), Value::Text(t)) => {
+                scratch.clear();
+                fold_into(t, scratch);
+                if self
+                    .compiled
+                    .needle
+                    .as_ref()
+                    .expect("compiled text")
+                    .matches_whole_word_folded(scratch)
+                {
+                    Truth::Yes
+                } else {
+                    Truth::No
+                }
+            }
+            (Criterion::WholeWord(_), Value::Kind(Kind::Text)) => Truth::Unknown,
             (Criterion::Text { .. }, Value::Kind(Kind::Text))
             | (Criterion::Symbol(_), Value::Kind(Kind::Symbol)) => Truth::Unknown,
             (Criterion::Symbol(n), Value::Symbol(m)) if *n == m => Truth::Yes,
@@ -275,7 +302,13 @@ mod tests {
         let p = pred(Scope::VariationMove, Criterion::Symbol(3));
         let mut scan = p.scan();
         scan.observe(
-            item(Attachment::UnresolvedMove, Value::Symbol(3)),
+            item(
+                Attachment::UnresolvedMove {
+                    stored_index: 0,
+                    placement: Placement::Unspecified,
+                },
+                Value::Symbol(3),
+            ),
             &mut String::new(),
             Cancellation::default(),
         )
@@ -290,6 +323,47 @@ mod tests {
         )
         .unwrap();
         assert_eq!(scan.finish(true), Truth::Unknown);
+    }
+    #[test]
+    fn comments_are_separate_and_whole_word_is_canonical() {
+        let p = pred(
+            Scope::Any,
+            Criterion::Text {
+                value: "abcd".into(),
+                mode: TextMatch::Contains,
+            },
+        );
+        let mut scan = p.scan();
+        let mut scratch = String::from("metadata");
+        for t in ["ab", "cd"] {
+            scan.observe(
+                item(Attachment::Record, Value::Text(t)),
+                &mut scratch,
+                Cancellation::default(),
+            )
+            .unwrap();
+        }
+        assert_eq!(
+            scan.finish(true),
+            Truth::No,
+            "must not concatenate comments or metadata"
+        );
+        let p = pred(Scope::Any, Criterion::WholeWord("cafe".into()));
+        let mut scan = p.scan();
+        scan.observe(
+            item(Attachment::Record, Value::Text("caféteria")),
+            &mut scratch,
+            Cancellation::default(),
+        )
+        .unwrap();
+        assert!(!scan.matched());
+        scan.observe(
+            item(Attachment::Record, Value::Text("Un café!")),
+            &mut scratch,
+            Cancellation::default(),
+        )
+        .unwrap();
+        assert_eq!(scan.finish(true), Truth::Yes);
     }
     #[test]
     fn text_and_scope_use_same_folded_needle() {

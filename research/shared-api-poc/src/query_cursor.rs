@@ -363,6 +363,11 @@ impl Encoder {
                         self.len(value.len())?;
                         self.put(value.as_bytes())
                     }
+                    Criterion::WholeWord(value) => {
+                        self.byte(4)?;
+                        self.len(value.len())?;
+                        self.put(value.as_bytes())
+                    }
                     Criterion::Symbol(n) => {
                         self.byte(3)?;
                         self.u16(*n)
