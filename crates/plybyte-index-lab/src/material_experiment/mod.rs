@@ -11,7 +11,7 @@ pub mod temporal;
 use crate::advanced::{FragmentSummary, MoveNumbering, Work};
 use gigachess::{Board, Color, Move, Role};
 use plybyte_core::*;
-pub use semantics::{Count, Material, MaterialQuery, PawnFlags, SideMaterial};
+pub use semantics::{Count, Material, MaterialCondition, MaterialQuery, PawnFlags, SideMaterial};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Bounds {
@@ -62,7 +62,7 @@ pub struct CompiledMaterial {
 impl CompiledMaterial {
     pub fn new(query: MaterialQuery) -> Result<Self> {
         query.validate()?;
-        let matcher = Material::new(&query);
+        let matcher = Material::new(&query.condition()).map_err(semantics::map_error)?;
         let pawn_geometry = query.white.pawn_flags != PawnFlags::default()
             || query.black.pawn_flags != PawnFlags::default()
             || query.good_bishop
@@ -80,6 +80,17 @@ impl CompiledMaterial {
             pure_counts,
             root_holds,
         })
+    }
+    /// Canonical shared condition with native inclusive window adapter.
+    pub fn from_condition(
+        condition: MaterialCondition,
+        length: u16,
+        last: u16,
+        numbering: MoveNumbering,
+    ) -> Result<Self> {
+        Self::new(MaterialQuery::from_condition(
+            condition, length, last, numbering,
+        ))
     }
     pub fn query(&self) -> &MaterialQuery {
         &self.query
@@ -102,8 +113,8 @@ impl CompiledMaterial {
             let (l, h) = b.counts(us);
             let (tl, th) = b.counts(1 - us);
             for i in 0..7 {
-                let w = q.white.counts()[i];
-                let black = q.black.counts()[i];
+                let w = semantics::side_counts(&q.white)[i];
+                let black = semantics::side_counts(&q.black)[i];
                 if q.total {
                     if !overlap(w, l[i] + tl[i], h[i] + th[i]) {
                         return false;

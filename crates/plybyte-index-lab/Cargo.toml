@@ -14,6 +14,7 @@ native = ["experiments", "dep:heed", "dep:sha2"]
 persistent = ["native", "dep:redb"]
 
 [dependencies]
+chessdb-core-poc = { git = "https://github.com/itshak/plybyte.git", rev = "28b60912021ae6656b916b4e528c73828bbe518c" }
 gigachess.workspace = true
 plybyte-core.workspace = true
 serde_json.workspace = true

@@ -1,133 +1,13 @@
-// Experimental source-sharing adapter; not a final public query contract.
-// Original material search: Tulio Vianna (tuliovianna-lab), CBVault contributors.
-// Corrected and optimized review source: CBVault 252ea14d50392a7daf08a700238a60d17b584730.
-// MIT notice in LICENSE-CBVAULT alongside this file.
-// Only framework/error/window adapters differ from the pinned board semantics.
-//! The "Material" page of ChessBase's search dialog: how many men of each kind
-//! each side has, and the shape of the pawns, at some point of a game's main
-//! line.
-//!
-//! [`MaterialQuery`] holds the page's boxes, as ChessBase's own help describes
-//! them:
-//!
-//! - **Per side, a minimum and a maximum** of queens, rooks, bishops, knights,
-//!   pawns, minor pieces (bishops and knights together) and the total, which
-//!   counts the king and the pieces, pawns not included (as ChessBase counts
-//!   it: "No pieces" with Total 1-1 finds the games without pieces). A box left empty accepts any
-//!   number.
-//! - **Per side, the pawn boxes** Doubled, Passed, Connected, Isolated and
-//!   Backward: at least one pawn of the side is so, and their "!" forms: none
-//!   is. Several boxes must all hold.
-//! - **Ignore colours**: the sides may be swapped, pawn boxes included.
-//! - **Difference**: Black's boxes hold Black's count minus White's.
-//! - **Total**: White's boxes hold both sides together; Black's are unused.
-//! - **Opposite / Even bishops**: each side has a single bishop, on squares of
-//!   different / the same colour.
-//! - **Good / Bad bishop**: a side has a bishop with most of its own pawns on
-//!   the other colour and most of the enemy's on its own (good), or the
-//!   reverse (bad). Both boxes: one side has a good bishop, the other a bad
-//!   one.
-//! - **Symmetric / Not symmetric**: the two sides have as many pawns on every
-//!   file, or not.
-//! - **Both wings / One wing**: there are pawns on files a-d and on e-h, or all
-//!   pawns stand on one half.
-//! - **Length, Last**: the material must stand in `length` consecutive
-//!   positions (plies) from the start through move `last`.
-//!
-//! "Tablebases", "Blocked" and "Not blocked" are refused: what ChessBase finds
-//! with them is not established. For "Blocked", every reading tried (one side,
-//! both sides, with captures, by any man) missed ChessBase's count on the Mega
-//! Database 2026 by 7% or more.
-
-use gigachess::{Board, Color, Role};
-
+// SPDX-License-Identifier: MIT
+// Original material search by Tulio Vianna, corrected by CBVault contributors.
+// Board semantics are now imported from P0's shared chessdb-core-poc.
+// This flat query is an internal native qualification adapter, not a public
+// nominal contract. Windows remain separate from the shared board condition.
 use crate::advanced::MoveNumbering;
+pub use chessdb_core_poc::material::{Count, Material, MaterialCondition, PawnFlags, SideMaterial};
+use gigachess::Board;
 use plybyte_core::{Error, Result};
 
-/// A minimum and a maximum, both inclusive. Negative values are meaningful
-/// only for Black's boxes under [`MaterialQuery::difference`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Count {
-    /// The minimum.
-    pub min: i8,
-    /// The maximum.
-    pub max: i8,
-}
-
-impl Count {
-    /// Exactly `n`.
-    pub fn exactly(n: i8) -> Count {
-        Count { min: n, max: n }
-    }
-
-    #[inline]
-    fn contains(self, n: i8) -> bool {
-        self.min <= n && n <= self.max
-    }
-}
-
-/// The pawn boxes of one side: `Some(true)` for the box ("at least one pawn
-/// is"), `Some(false)` for its "!" form ("no pawn is"), `None` for neither.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct PawnFlags {
-    /// Two pawns of the side on one file.
-    pub doubled: Option<bool>,
-    /// A pawn no enemy pawn can stop: none ahead on its file or the next ones.
-    pub passed: Option<bool>,
-    /// A pawn with a pawn of the side on a neighbouring file.
-    pub connected: Option<bool>,
-    /// A pawn with no pawn of the side on the neighbouring files.
-    pub isolated: Option<bool>,
-    /// A pawn no pawn of its side beside or behind can defend, whose square
-    /// in front an enemy pawn attacks.
-    pub backward: Option<bool>,
-}
-
-impl PawnFlags {
-    fn is_empty(&self) -> bool {
-        *self == PawnFlags::default()
-    }
-}
-
-/// One side's boxes. `None` accepts any number.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct SideMaterial {
-    /// Queens.
-    pub queens: Option<Count>,
-    /// Rooks.
-    pub rooks: Option<Count>,
-    /// Bishops.
-    pub bishops: Option<Count>,
-    /// Knights.
-    pub knights: Option<Count>,
-    /// Pawns.
-    pub pawns: Option<Count>,
-    /// "Minor pieces": bishops and knights together.
-    pub minors: Option<Count>,
-    /// "Total": the king and the pieces, pawns not included.
-    pub total: Option<Count>,
-    /// The pawn boxes.
-    pub pawn_flags: PawnFlags,
-}
-
-impl SideMaterial {
-    pub(super) fn counts(&self) -> [Option<Count>; 7] {
-        [
-            self.queens,
-            self.rooks,
-            self.bishops,
-            self.knights,
-            self.pawns,
-            self.minors,
-            self.total,
-        ]
-    }
-}
-
-/// The "Material" search predicate.
-///
-/// Defaults: every box empty and unticked, `length` 1, `last` 999,
-/// [`MoveNumbering::Fen`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MaterialQuery {
     /// White's boxes.
@@ -196,436 +76,124 @@ impl Default for MaterialQuery {
     }
 }
 
+pub(super) fn map_error(e: chessdb_core_poc::query::QueryError) -> Error {
+    use chessdb_core_poc::query::QueryError;
+    match e {
+        QueryError::Unsupported(s) => Error::Unsupported(s),
+        QueryError::Invalid(s) => Error::Invalid(s.into()),
+        _ => Error::Invalid(e.to_string()),
+    }
+}
+
 impl MaterialQuery {
-    /// The material of `board`, exactly: ChessBase's "Position Setup" button.
-    pub fn from_board(board: &Board) -> MaterialQuery {
-        let side = |c: Color| {
-            let n = |r: Role| Some(Count::exactly(board.piece_bb(c, r).count_ones() as i8));
-            SideMaterial {
-                queens: n(Role::Queen),
-                rooks: n(Role::Rook),
-                bishops: n(Role::Bishop),
-                knights: n(Role::Knight),
-                pawns: n(Role::Pawn),
-                ..SideMaterial::default()
-            }
-        };
-        MaterialQuery {
-            white: side(Color::White),
-            black: side(Color::Black),
-            ..MaterialQuery::default()
+    /// Native-only compatibility adapter. The canonical board condition
+    /// is shared; no second matcher or count validation is maintained.
+    pub fn from_condition(
+        condition: MaterialCondition,
+        length: u16,
+        last: u16,
+        numbering: MoveNumbering,
+    ) -> Self {
+        Self {
+            white: condition.white,
+            black: condition.black,
+            ignore_colours: condition.ignore_colours,
+            difference: condition.difference,
+            total: condition.total,
+            tablebases: condition.tablebases,
+            opposite_bishops: condition.opposite_bishops,
+            even_bishops: condition.even_bishops,
+            good_bishop: condition.good_bishop,
+            bad_bishop: condition.bad_bishop,
+            blocked: condition.blocked,
+            not_blocked: condition.not_blocked,
+            symmetric: condition.symmetric,
+            not_symmetric: condition.not_symmetric,
+            both_wings: condition.both_wings,
+            one_wing: condition.one_wing,
+            length,
+            last,
+            numbering,
         }
     }
-
-    /// Checks the page is answerable, before any database I/O.
+    pub fn condition(&self) -> MaterialCondition {
+        MaterialCondition {
+            white: self.white,
+            black: self.black,
+            ignore_colours: self.ignore_colours,
+            difference: self.difference,
+            total: self.total,
+            tablebases: self.tablebases,
+            opposite_bishops: self.opposite_bishops,
+            even_bishops: self.even_bishops,
+            good_bishop: self.good_bishop,
+            bad_bishop: self.bad_bishop,
+            blocked: self.blocked,
+            not_blocked: self.not_blocked,
+            symmetric: self.symmetric,
+            not_symmetric: self.not_symmetric,
+            both_wings: self.both_wings,
+            one_wing: self.one_wing,
+        }
+    }
+    pub fn from_board(board: &Board) -> Self {
+        Self::from_condition(
+            MaterialCondition::from_board(board),
+            1,
+            999,
+            MoveNumbering::default(),
+        )
+    }
     pub fn validate(&self) -> Result<()> {
-        use Error::{Invalid, Unsupported};
-        if self.tablebases {
-            return Err(Unsupported(
-                "\"Tablebases\": what ChessBase finds with it is not established",
-            ));
-        }
-        if self.blocked {
-            return Err(Unsupported(
-                "\"Blocked\": no reading measured matches what ChessBase finds",
-            ));
-        }
-        if self.not_blocked {
-            return Err(Unsupported(
-                "\"Not blocked\": ChessBase's descriptions of it disagree",
-            ));
-        }
-        if self.total && self.difference {
-            return Err(Invalid("Total and Difference exclude each other".into()));
-        }
-        // i8::MIN represents an open lower bound in the text parser.
-        // Absolute ranges cannot explicitly require negative counts.
-        let invalid_absolute = |c: Count| c.max < 0 || (c.min < 0 && c.min != i8::MIN);
-        if self
-            .white
-            .counts()
-            .into_iter()
-            .flatten()
-            .any(invalid_absolute)
-            || (!self.total
-                && !self.difference
-                && self
-                    .black
-                    .counts()
-                    .into_iter()
-                    .flatten()
-                    .any(invalid_absolute))
-        {
-            return Err(Invalid("negative absolute material count".into()));
-        }
-        let all = self.white.counts().into_iter().chain(self.black.counts());
-        if all.flatten().any(|c| c.min > c.max) {
-            return Err(Invalid(
-                "a material box has its minimum above its maximum".into(),
-            ));
-        }
+        self.condition().validate().map_err(map_error)?;
         if self.length == 0 || self.last == 0 {
-            return Err(Invalid("Length and Last need to be at least 1".into()));
-        }
-        let pairs = [
-            (
-                self.opposite_bishops,
-                self.even_bishops,
-                "\"Opposite bishops\" and \"Even bishops\" exclude each other",
-            ),
-            (
-                self.symmetric,
-                self.not_symmetric,
-                "\"Symmetric\" and \"Not symmetric\" exclude each other",
-            ),
-            (
-                self.both_wings,
-                self.one_wing,
-                "\"Both wings\" and \"One wing\" exclude each other",
-            ),
-        ];
-        if let Some((_, _, why)) = pairs.into_iter().find(|(a, b, _)| *a && *b) {
-            return Err(Invalid(why.into()));
+            return Err(Error::Invalid(
+                "Length and Last need to be at least 1".into(),
+            ));
         }
         Ok(())
     }
 }
 
-const FILE_A: u64 = 0x0101_0101_0101_0101;
-const QUEEN_SIDE: u64 = 0x0f0f_0f0f_0f0f_0f0f;
-const KING_SIDE: u64 = !QUEEN_SIDE;
-const DARK: u64 = 0xaa55_aa55_aa55_aa55;
-/// Index of a colour in the per-side arrays: White 0, Black 1.
-const W: usize = 0;
-const B: usize = 1;
-
-/// The files of the pawns in `pawns`, one bit per file.
-#[inline]
-fn files(pawns: u64) -> u8 {
-    let mut f = pawns;
-    f |= f >> 32;
-    f |= f >> 16;
-    f |= f >> 8;
-    f as u8
+/// Public shared material fields projected in the established summary order.
+pub(super) fn side_counts(s: &SideMaterial) -> [Option<Count>; 7] {
+    [
+        s.queens, s.rooks, s.bishops, s.knights, s.pawns, s.minors, s.total,
+    ]
 }
 
-/// All adjacent-file squares on the same rank; never wrap at a/h.
-#[inline]
-fn neighbours(bits: u64) -> u64 {
-    ((bits & !FILE_A) >> 1) | ((bits & !(FILE_A << 7)) << 1)
-}
-
-/// Fill along files, including the source squares.
-#[inline]
-fn fill_files(mut bits: u64, north: bool) -> u64 {
-    if north {
-        bits |= bits << 8;
-        bits |= bits << 16;
-        bits | (bits << 32)
-    } else {
-        bits |= bits >> 8;
-        bits |= bits >> 16;
-        bits | (bits >> 32)
-    }
-}
-
-/// The squares `side`'s pawns attack.
-#[inline]
-fn pawn_attacks(pawns: u64, white: bool) -> u64 {
-    let not_a = !FILE_A;
-    let not_h = !(FILE_A << 7);
-    if white {
-        ((pawns & not_a) << 7) | ((pawns & not_h) << 9)
-    } else {
-        ((pawns & not_a) >> 9) | ((pawns & not_h) >> 7)
-    }
-}
-
-/// Evaluate only requested pawn facts, with board-wide bit operations.
-/// Geometry is independently checked against a square-coordinate oracle.
-#[inline]
-fn pawn_flags_hold(own: u64, enemy: u64, white: bool, flags: &PawnFlags) -> bool {
-    let own_files = files(own);
-    if flags
-        .doubled
-        .is_some_and(|want| (own.count_ones() > own_files.count_ones()) != want)
-    {
-        return false;
-    }
-    if flags.connected.is_some() || flags.isolated.is_some() {
-        let adjacent = (own_files << 1) | (own_files >> 1);
-        if flags
-            .connected
-            .is_some_and(|want| want != (own_files & adjacent != 0))
-            || flags
-                .isolated
-                .is_some_and(|want| want != (own_files & !adjacent != 0))
-        {
-            return false;
-        }
-    }
-    if let Some(want) = flags.passed {
-        // For White, enemy pawns strictly north of us exclude our square;
-        // project enemy pawns south, then include adjacent files. Reverse
-        // the directions for Black. The first shift excludes equal ranks.
-        let ahead = if white { enemy >> 8 } else { enemy << 8 };
-        let blocked = fill_files(ahead, !white);
-        if (own & !(blocked | neighbours(blocked)) != 0) != want {
-            return false;
-        }
-    }
-    if let Some(want) = flags.backward {
-        // A neighbouring friendly pawn on the same rank or behind may
-        // defend us. Project that support forward, excluding our own file.
-        let support = neighbours(fill_files(own, white));
-        let attacks = pawn_attacks(enemy, !white);
-        let attacked_stop = if white { attacks >> 8 } else { attacks << 8 };
-        if (own & !support & attacked_stop != 0) != want {
-            return false;
-        }
-    }
-    true
-}
-
-/// Every count of one side: Q, R, B, N, P, minors, total.
-type Counts = [i8; 7];
-
-fn counts(board: &Board, c: Color) -> Counts {
-    let n = |r: Role| board.piece_bb(c, r).count_ones() as i8;
-    let (q, r, b, k, p) = (
-        n(Role::Queen),
-        n(Role::Rook),
-        n(Role::Bishop),
-        n(Role::Knight),
-        n(Role::Pawn),
-    );
-    [q, r, b, k, p, b + k, 1 + q + r + b + k]
-}
-
-/// A [`MaterialQuery`] ready to test positions.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Material {
-    query: MaterialQuery,
-    white: [Option<Count>; 7],
-    black: [Option<Count>; 7],
-    shapes: bool,
-}
-
-impl Material {
-    pub(crate) fn new(query: &MaterialQuery) -> Material {
-        Material {
-            query: query.clone(),
-            white: query.white.counts(),
-            black: query.black.counts(),
-            shapes: !query.white.pawn_flags.is_empty() || !query.black.pawn_flags.is_empty(),
-        }
-    }
-
-    /// The count boxes with `us` as White and `them` as Black.
-    fn count_boxes(&self, us: usize, counts: &[Counts; 2]) -> bool {
-        let them = 1 - us;
-        let q = &self.query;
-        if q.total {
-            let sum: Counts = std::array::from_fn(|i| counts[W][i] + counts[B][i]);
-            if !self
-                .white
-                .iter()
-                .zip(sum)
-                .all(|(c, n)| c.is_none_or(|c| c.contains(n)))
-            {
-                return false;
-            }
-        } else {
-            if !self
-                .white
-                .iter()
-                .zip(counts[us])
-                .all(|(c, n)| c.is_none_or(|c| c.contains(n)))
-            {
-                return false;
-            }
-            let black: Counts = if q.difference {
-                std::array::from_fn(|i| counts[them][i] - counts[us][i])
-            } else {
-                counts[them]
-            };
-            if !self
-                .black
-                .iter()
-                .zip(black)
-                .all(|(c, n)| c.is_none_or(|c| c.contains(n)))
-            {
-                return false;
-            }
-        }
-        true
-    }
-
-    /// The boxes of the right column, which name no side.
-    fn structure(&self, board: &Board) -> bool {
-        let q = &self.query;
-        let pawns = [
-            board.piece_bb(Color::White, Role::Pawn),
-            board.piece_bb(Color::Black, Role::Pawn),
-        ];
-        let bishops = [
-            board.piece_bb(Color::White, Role::Bishop),
-            board.piece_bb(Color::Black, Role::Bishop),
-        ];
-        if q.opposite_bishops || q.even_bishops {
-            if bishops[W].count_ones() != 1 || bishops[B].count_ones() != 1 {
-                return false;
-            }
-            let same = (bishops[W] & DARK != 0) == (bishops[B] & DARK != 0);
-            if same != q.even_bishops {
-                return false;
-            }
-        }
-        if q.good_bishop || q.bad_bishop {
-            let kind = |side: usize| bishop_kinds(bishops[side], pawns[side], pawns[1 - side]);
-            let (w, b) = (kind(W), kind(B));
-            let ok = match (q.good_bishop, q.bad_bishop) {
-                (true, true) => (w.0 && b.1) || (w.1 && b.0),
-                (true, false) => w.0 || b.0,
-                _ => w.1 || b.1,
-            };
-            if !ok {
-                return false;
-            }
-        }
-        if q.symmetric || q.not_symmetric {
-            let symmetric = (0..8).all(|f| {
-                let column = FILE_A << f;
-                (pawns[W] & column).count_ones() == (pawns[B] & column).count_ones()
-            });
-            if symmetric != q.symmetric {
-                return false;
-            }
-        }
-        if q.both_wings || q.one_wing {
-            let all = pawns[W] | pawns[B];
-            let both = all & QUEEN_SIDE != 0 && all & KING_SIDE != 0;
-            if (q.both_wings && !both) || (q.one_wing && (all == 0 || both)) {
-                return false;
-            }
-        }
-        true
-    }
-
-    /// Whether no later position can match: men are never added, pawns only
-    /// turn into pieces.
-    fn hopeless_for(&self, counts: &Counts, boxes: &[Option<Count>; 7]) -> bool {
-        let pawns = counts[4];
-        // Pawns never grow; the pieces and the total grow only by promotion.
-        (0..4).any(|i| boxes[i].is_some_and(|c| counts[i] + pawns < c.min))
-            || boxes[4].is_some_and(|c| pawns < c.min)
-            || boxes[5].is_some_and(|c| counts[5] + pawns < c.min)
-            || boxes[6].is_some_and(|c| counts[6] + pawns < c.min)
-    }
-}
-
-/// Whether one of `bishops` is good / bad, by the majority rule of the help.
-fn bishop_kinds(bishops: u64, own: u64, enemy: u64) -> (bool, bool) {
-    let mut good = false;
-    let mut bad = false;
-    for colour in [DARK, !DARK] {
-        if bishops & colour == 0 {
-            continue;
-        }
-        let (own_on, own_n) = ((own & colour).count_ones(), own.count_ones());
-        let (enemy_on, enemy_n) = ((enemy & colour).count_ones(), enemy.count_ones());
-        // A strict majority of own pawns off / on the bishop's colour, and of
-        // the enemy's on / off it.
-        good |= 2 * (own_n - own_on) > own_n && 2 * enemy_on > enemy_n;
-        bad |= 2 * own_on > own_n && 2 * (enemy_n - enemy_on) > enemy_n;
-    }
-    (good, bad)
-}
-
-impl Material {
-    #[inline]
-    pub fn holds(&self, board: &Board) -> bool {
-        let counts = [counts(board, Color::White), counts(board, Color::Black)];
-        let matches = |us: usize| {
-            if !self.count_boxes(us, &counts) {
-                return false;
-            }
-            if !self.shapes {
-                return true;
-            }
-            let color = if us == W { Color::White } else { Color::Black };
-            let own = board.piece_bb(color, Role::Pawn);
-            let enemy = board.piece_bb(color.other(), Role::Pawn);
-            pawn_flags_hold(own, enemy, us == W, &self.query.white.pawn_flags)
-                && pawn_flags_hold(enemy, own, us != W, &self.query.black.pawn_flags)
-        };
-        if !(matches(W) || self.query.ignore_colours && matches(B)) {
-            return false;
-        }
-        self.structure(board)
-    }
-
-    pub(crate) fn hopeless(&self, board: &Board) -> bool {
-        let q = &self.query;
-        if q.total || q.difference {
-            return false;
-        }
-        let counts = [counts(board, Color::White), counts(board, Color::Black)];
-        let as_is = self.hopeless_for(&counts[W], &self.white)
-            || self.hopeless_for(&counts[B], &self.black);
-        let swapped = self.hopeless_for(&counts[B], &self.white)
-            || self.hopeless_for(&counts[W], &self.black);
-        as_is && (!q.ignore_colours || swapped)
-    }
-}
-
-/// Experimental possibility summary uses the exact same corrected predicate
-/// implementation, not a separate pawn-geometry interpretation.
+/// Optional sidecar experiment: use shared predicates, compiled once.
+/// No private pawn-geometry implementation remains in the native crate.
 pub(super) fn pawn_shape_mask(board: &Board) -> u16 {
-    let mut mask = 0u16;
-    for (side, color) in [Color::White, Color::Black].into_iter().enumerate() {
-        let own = board.piece_bb(color, Role::Pawn);
-        let enemy = board.piece_bb(color.other(), Role::Pawn);
-        for (i, flags) in [
-            PawnFlags {
-                doubled: Some(true),
-                ..Default::default()
-            },
-            PawnFlags {
-                passed: Some(true),
-                ..Default::default()
-            },
-            PawnFlags {
-                connected: Some(true),
-                ..Default::default()
-            },
-            PawnFlags {
-                isolated: Some(true),
-                ..Default::default()
-            },
-            PawnFlags {
-                backward: Some(true),
-                ..Default::default()
-            },
-        ]
+    static TESTS: std::sync::OnceLock<[Material; 10]> = std::sync::OnceLock::new();
+    let tests = TESTS.get_or_init(|| {
+        std::array::from_fn(|i| {
+            let mut q = MaterialCondition::default();
+            let s = if i < 5 { &mut q.white } else { &mut q.black };
+            match i % 5 {
+                0 => s.pawn_flags.doubled = Some(true),
+                1 => s.pawn_flags.passed = Some(true),
+                2 => s.pawn_flags.connected = Some(true),
+                3 => s.pawn_flags.isolated = Some(true),
+                _ => s.pawn_flags.backward = Some(true),
+            }
+            Material::new(&q).expect("valid fixed pawn feature")
+        })
+    });
+    tests
         .iter()
         .enumerate()
-        {
-            if pawn_flags_hold(own, enemy, side == 0, flags) {
-                mask |= 1 << (5 * side + i);
-            }
-        }
-    }
-    mask
+        .fold(0, |mask, (i, p)| mask | (u16::from(p.holds(board)) << i))
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use gigachess::fen::parse_fen;
 
     fn holds(q: &MaterialQuery, fen: &str) -> bool {
-        Material::new(q).holds(&parse_fen(fen).unwrap())
+        Material::new(&q.condition())
+            .unwrap()
+            .holds(&parse_fen(fen).unwrap())
     }
 
     fn rook_endings() -> MaterialQuery {
@@ -814,72 +382,6 @@ mod tests {
     }
 
     #[test]
-    fn pawn_shapes_match_independent_coordinate_reference() {
-        // The reference uses file/rank distances, not production masks/spans.
-        fn reference(own: u64, enemy: u64, white: bool) -> [bool; 5] {
-            let squares = |bb: u64| -> Vec<(i32, i32)> {
-                (0..64)
-                    .filter(|i| bb & (1u64 << i) != 0)
-                    .map(|i| (i % 8, i / 8))
-                    .collect()
-            };
-            let own = squares(own);
-            let enemy = squares(enemy);
-            let d = if white { 1 } else { -1 };
-            let mut out = [false; 5];
-            for &(f, r) in &own {
-                let adjacent = |x: i32| (x - f).abs() == 1;
-                let connected = own.iter().any(|&(x, _)| adjacent(x));
-                out[0] |= own.iter().filter(|&&(x, _)| x == f).count() > 1;
-                out[1] |= !enemy
-                    .iter()
-                    .any(|&(x, y)| (x - f).abs() <= 1 && d * (y - r) > 0);
-                out[2] |= connected;
-                out[3] |= !connected;
-                out[4] |= !own.iter().any(|&(x, y)| adjacent(x) && d * (y - r) <= 0)
-                    && enemy.iter().any(|&(x, y)| adjacent(x) && y == r + 2 * d);
-            }
-            out
-        }
-        let mut seed = 0x91f0_6812_468a_c51du64;
-        let mut random = || {
-            seed ^= seed << 13;
-            seed ^= seed >> 7;
-            seed ^= seed << 17;
-            seed
-        };
-        for _ in 0..4096 {
-            let own = random() & random() & 0x00ff_ffff_ffff_ff00;
-            let enemy = random() & random() & !own & 0x00ff_ffff_ffff_ff00;
-            for (own, enemy, white) in [(own, enemy, true), (enemy, own, false)] {
-                let facts = reference(own, enemy, white);
-                let flags = |mask: u8, invert: bool| {
-                    let want = |i: usize| (mask & (1 << i) != 0).then_some(facts[i] ^ invert);
-                    PawnFlags {
-                        doubled: want(0),
-                        passed: want(1),
-                        connected: want(2),
-                        isolated: want(3),
-                        backward: want(4),
-                    }
-                };
-                for mask in 0..32 {
-                    assert!(
-                        pawn_flags_hold(own, enemy, white, &flags(mask, false)),
-                        "own={own:016x} enemy={enemy:016x} white={white} mask={mask}"
-                    );
-                    if mask != 0 {
-                        assert!(
-                            !pawn_flags_hold(own, enemy, white, &flags(mask, true)),
-                            "negated facts: own={own:016x} enemy={enemy:016x} white={white} mask={mask}"
-                        );
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
     fn right_column() {
         let q = MaterialQuery {
             opposite_bishops: true,
@@ -940,7 +442,7 @@ mod tests {
     fn hopeless_and_refusals() {
         let mut q = MaterialQuery::default();
         q.white.pawns = Some(Count { min: 3, max: 8 });
-        let m = Material::new(&q);
+        let m = Material::new(&q.condition()).unwrap();
         assert!(m.hopeless(&parse_fen("4k3/8/8/8/8/8/PP6/4K3 w - - 0 1").unwrap()));
         assert!(!m.hopeless(&parse_fen("4k3/8/8/8/8/8/PPP5/4K3 w - - 0 1").unwrap()));
         assert!(q.validate().is_ok());

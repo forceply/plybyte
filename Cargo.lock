@@ -148,6 +148,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
+name = "chessdb-core-poc"
+version = "0.0.0"
+source = "git+https://github.com/itshak/plybyte.git?rev=28b60912021ae6656b916b4e528c73828bbe518c#28b60912021ae6656b916b4e528c73828bbe518c"
+dependencies = [
+ "gigachess",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "clang-sys"
 version = "1.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -633,6 +642,7 @@ dependencies = [
 name = "plybyte-index-lab"
 version = "0.1.0"
 dependencies = [
+ "chessdb-core-poc",
  "gigachess",
  "heed3",
  "miniz_oxide",
