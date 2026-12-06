@@ -1662,6 +1662,16 @@ impl Pinned<'_> {
             visit,
         )
     }
+    /// Exact negative eligibility proof for a sealed game-only database.
+    /// Parallel clients may avoid starting workers when no record can
+    /// satisfy the requested scope. Other scopes always use normal search.
+    pub fn fragment_scope_empty(&self, metadata: &CompiledMetadata, c: &Cancel) -> Result<bool> {
+        use plybyte_index_lab::advanced::records::RecordSource;
+        c.check()?;
+        self.validate_metadata(metadata.criteria())?;
+        Ok(!metadata.scope().accepts(RecordKind::Game)
+            && self.tables.facts.stat(self.tx).map_err(io)?.entries == 0)
+    }
     #[allow(clippy::too_many_arguments)]
     fn fragment_execute(
         &self,
@@ -4604,6 +4614,11 @@ mod tests {
         };
         db.read(|p, c| {
             assert_eq!(p.playable_record(ids[1], c)?, record);
+            let analysis_only = CompiledMetadata::new(Criteria {
+                scope: RecordScope::Analysis,
+                ..Default::default()
+            })?;
+            assert!(!p.fragment_scope_empty(&analysis_only, c)?);
             for prune in [false, true] {
                 assert_eq!(read(p, c, RecordScope::Games, false, prune)?, vec![ids[0]]);
                 assert_eq!(
@@ -4678,6 +4693,18 @@ mod tests {
         assert_eq!(stats.fact_writes, 1);
         db.read(|p, c| {
             assert_eq!(read(p, c, RecordScope::Analysis, false, true)?, vec![]);
+            let analysis_only = CompiledMetadata::new(Criteria {
+                scope: RecordScope::Analysis,
+                ..Default::default()
+            })?;
+            assert!(p.fragment_scope_empty(&analysis_only, c)?);
+            assert!(!p.fragment_scope_empty(&CompiledMetadata::new(Criteria::default())?, c)?);
+            let cancelled = Cancel::default();
+            cancelled.cancel();
+            assert_eq!(
+                p.fragment_scope_empty(&analysis_only, &cancelled),
+                Err(Error::Cancelled)
+            );
             assert_eq!(p.verify(c)?, 1);
             Ok(())
         })

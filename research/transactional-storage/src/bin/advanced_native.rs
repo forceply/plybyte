@@ -291,112 +291,136 @@ fn query(a: &[String]) -> R<()> {
     })?;
     let db = UnifiedLab::open_readonly(db_path, db_path.parent().unwrap(), MAP)?;
     let timer = Instant::now();
-    let (sid, high) = db.read(|p, _| Ok((p.id(), p.high_water()?)))?;
+    let (sid, high, scope_empty) = db.read(|p, c| {
+        Ok((
+            p.id(),
+            p.high_water()?,
+            pattern.is_none() && p.fragment_scope_empty(&metadata, c)?,
+        ))
+    })?;
     let limit = usize::try_from(req["limit"].as_u64().unwrap_or(0))?;
     let per = (high / (workers as u64) + u64::from(high % (workers as u64) != 0)).max(1);
     // Fixed ID ranges, same sealed immutable snapshot; chunks keep the
     // normal native read-lease limits in force even on million-game runs.
-    let all = std::thread::scope(
-        |threads| -> R<Vec<(Vec<u64>, FragmentDiagnostics, String, u64)>> {
-            let mut handles = vec![];
-            for worker in 0..workers {
-                let lo = (worker as u64) * per + 1;
-                let hi = high.min((worker as u64 + 1) * per);
-                if lo > hi {
-                    continue;
-                }
-                let db = &db;
-                let f = &f;
-                let pattern = &pattern;
-                let filter = &filter;
-                let metadata = &metadata;
-                handles.push(threads.spawn(move || -> Result<_> {
-                    let mut ids = vec![];
-                    let mut total = FragmentDiagnostics::default();
-                    let mut digest = Sha256::new();
-                    let mut hit_count = 0u64;
-                    let mut begin = lo;
-                    while begin <= hi {
-                        let end = hi.min(begin + 24999);
-                        let d = db.read(|p, c| {
-                            if p.id() != sid {
-                                return Err(Error::Conflict);
-                            }
-                            let visitor = |id: GameId, hits: Vec<Hit>| {
-                                if id.0 > after && (limit == 0 || ids.len() < limit) {
-                                    ids.push(id.0);
-                                }
-                                if verify_hits {
-                                    digest.update(id.0.to_le_bytes());
-                                    digest.update((hits.len() as u64).to_le_bytes());
-                                    for h in hits {
-                                        hit_count += 1;
-                                        digest.update(h.ply.to_le_bytes());
-                                        digest.update((h.variation.len() as u64).to_le_bytes());
-                                        for p in h.variation {
-                                            digest.update(p.to_le_bytes());
-                                        }
-                                        digest.update(
-                                            h.next.map_or(0u32, |n| u32::from(n) + 1).to_le_bytes(),
-                                        );
-                                    }
-                                }
-                                Ok(())
-                            };
-                            if let Some(pattern) = pattern {
-                                p.pattern_visit_range(
-                                    pattern,
-                                    if q["variations"] == true {
-                                        Scope::AllVariations
-                                    } else {
-                                        Scope::Mainline
-                                    },
-                                    occurrences,
-                                    prune,
-                                    (GameId(begin), GameId(end)),
-                                    profiled,
-                                    c,
-                                    visitor,
-                                )
-                            } else if auto {
-                                p.fragment_visit_auto(
-                                    f.as_ref().unwrap(),
-                                    filter,
-                                    metadata,
-                                    occurrences,
-                                    Some((GameId(begin), GameId(end))),
-                                    c,
-                                    profiled,
-                                    visitor,
-                                )
-                            } else {
-                                p.fragment_visit_range_profiled(
-                                    f.as_ref().unwrap(),
-                                    filter,
-                                    metadata,
-                                    occurrences,
-                                    prune,
-                                    Some((GameId(begin), GameId(end))),
-                                    c,
-                                    profiled,
-                                    prefix_plies,
-                                    visitor,
-                                )
-                            }
-                        })?;
-                        total.merge(d);
-                        begin = end + 1;
+    // The empty scope proof is obtained in the same sealed generation
+    // as the range plan. Avoid worker startup for a proved empty scope.
+    let all = if scope_empty {
+        (0..workers)
+            .filter(|worker| (*worker as u64) * per + 1 <= high)
+            .map(|_| {
+                (
+                    Vec::new(),
+                    FragmentDiagnostics::default(),
+                    format!("{:x}", Sha256::digest([])),
+                    0,
+                )
+            })
+            .collect()
+    } else {
+        std::thread::scope(
+            |threads| -> R<Vec<(Vec<u64>, FragmentDiagnostics, String, u64)>> {
+                let mut handles = vec![];
+                for worker in 0..workers {
+                    let lo = (worker as u64) * per + 1;
+                    let hi = high.min((worker as u64 + 1) * per);
+                    if lo > hi {
+                        continue;
                     }
-                    Ok((ids, total, format!("{:x}", digest.finalize()), hit_count))
-                }));
-            }
-            let mut out = vec![];
-            for h in handles {
-                out.push(h.join().map_err(|_| "query worker panicked")??);
-            }
-            Ok(out)
-        },
-    )?;
+                    let db = &db;
+                    let f = &f;
+                    let pattern = &pattern;
+                    let filter = &filter;
+                    let metadata = &metadata;
+                    handles.push(threads.spawn(move || -> Result<_> {
+                        let mut ids = vec![];
+                        let mut total = FragmentDiagnostics::default();
+                        let mut digest = Sha256::new();
+                        let mut hit_count = 0u64;
+                        let mut begin = lo;
+                        while begin <= hi {
+                            let end = hi.min(begin + 24999);
+                            let d = db.read(|p, c| {
+                                if p.id() != sid {
+                                    return Err(Error::Conflict);
+                                }
+                                let visitor = |id: GameId, hits: Vec<Hit>| {
+                                    if id.0 > after && (limit == 0 || ids.len() < limit) {
+                                        ids.push(id.0);
+                                    }
+                                    if verify_hits {
+                                        digest.update(id.0.to_le_bytes());
+                                        digest.update((hits.len() as u64).to_le_bytes());
+                                        for h in hits {
+                                            hit_count += 1;
+                                            digest.update(h.ply.to_le_bytes());
+                                            digest.update((h.variation.len() as u64).to_le_bytes());
+                                            for p in h.variation {
+                                                digest.update(p.to_le_bytes());
+                                            }
+                                            digest.update(
+                                                h.next
+                                                    .map_or(0u32, |n| u32::from(n) + 1)
+                                                    .to_le_bytes(),
+                                            );
+                                        }
+                                    }
+                                    Ok(())
+                                };
+                                if let Some(pattern) = pattern {
+                                    p.pattern_visit_range(
+                                        pattern,
+                                        if q["variations"] == true {
+                                            Scope::AllVariations
+                                        } else {
+                                            Scope::Mainline
+                                        },
+                                        occurrences,
+                                        prune,
+                                        (GameId(begin), GameId(end)),
+                                        profiled,
+                                        c,
+                                        visitor,
+                                    )
+                                } else if auto {
+                                    p.fragment_visit_auto(
+                                        f.as_ref().unwrap(),
+                                        filter,
+                                        metadata,
+                                        occurrences,
+                                        Some((GameId(begin), GameId(end))),
+                                        c,
+                                        profiled,
+                                        visitor,
+                                    )
+                                } else {
+                                    p.fragment_visit_range_profiled(
+                                        f.as_ref().unwrap(),
+                                        filter,
+                                        metadata,
+                                        occurrences,
+                                        prune,
+                                        Some((GameId(begin), GameId(end))),
+                                        c,
+                                        profiled,
+                                        prefix_plies,
+                                        visitor,
+                                    )
+                                }
+                            })?;
+                            total.merge(d);
+                            begin = end + 1;
+                        }
+                        Ok((ids, total, format!("{:x}", digest.finalize()), hit_count))
+                    }));
+                }
+                let mut out = vec![];
+                for h in handles {
+                    out.push(h.join().map_err(|_| "query worker panicked")??);
+                }
+                Ok(out)
+            },
+        )?
+    };
     let mut ids = vec![];
     let mut d = FragmentDiagnostics::default();
     let mut digests = vec![];
@@ -417,7 +441,7 @@ fn query(a: &[String]) -> R<()> {
     db.close();
     println!(
         "{}",
-        json!({"query_id":q["id"],"complete":true,"failed":0,"matches":total,"ids":ids,"query_ns":query_ns,"workers":workers,"native_version":version(),"snapshot":sid,"candidates":d.candidates,"replayed":d.bodies,"summary_reads":d.summaries,"header_reads":d.headers,"header_projections":d.header_projections,"positions":d.work.positions_tested,"moves":d.work.moves_replayed,"profiled":profiled,"prefix_plies":prefix_plies,"after":after,"verify_hits":verify_hits,"occurrence_digests":if verify_hits{Some(digests)}else{None},"hit_count":hit_count,"occurrence_ranges":occurrence_ranges,"prefix_matches":d.prefix_matches,"prefix_rejections":d.prefix_rejections,"plan":{"automatic":auto,"direct_ranges":d.direct_ranges,"summary_ranges":d.summary_ranges,"metadata_ranges":d.metadata_ranges,"terminal_ranges":d.terminal_ranges,"temporal_ranges":d.temporal_ranges,"pattern_ranges":d.pattern_ranges},"stage_ns":{"planning":d.planning_ns,"header":d.header_ns,"summary_get":d.summary_get_ns,"summary_filter":d.summary_filter_ns,"body":d.body_ns,"replay":d.replay_ns,"result":d.result_ns,"prefix":d.prefix_ns}})
+        json!({"query_id":q["id"],"complete":true,"failed":0,"matches":total,"ids":ids,"query_ns":query_ns,"empty_scope_proof":scope_empty,"workers":workers,"native_version":version(),"snapshot":sid,"candidates":d.candidates,"replayed":d.bodies,"summary_reads":d.summaries,"header_reads":d.headers,"header_projections":d.header_projections,"positions":d.work.positions_tested,"moves":d.work.moves_replayed,"profiled":profiled,"prefix_plies":prefix_plies,"after":after,"verify_hits":verify_hits,"occurrence_digests":if verify_hits{Some(digests)}else{None},"hit_count":hit_count,"occurrence_ranges":occurrence_ranges,"prefix_matches":d.prefix_matches,"prefix_rejections":d.prefix_rejections,"plan":{"automatic":auto,"direct_ranges":d.direct_ranges,"summary_ranges":d.summary_ranges,"metadata_ranges":d.metadata_ranges,"terminal_ranges":d.terminal_ranges,"temporal_ranges":d.temporal_ranges,"pattern_ranges":d.pattern_ranges},"stage_ns":{"planning":d.planning_ns,"header":d.header_ns,"summary_get":d.summary_get_ns,"summary_filter":d.summary_filter_ns,"body":d.body_ns,"replay":d.replay_ns,"result":d.result_ns,"prefix":d.prefix_ns}})
     );
     Ok(())
 }

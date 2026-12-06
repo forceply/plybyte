@@ -149,7 +149,7 @@ jobs:
           "$RUNNER_TEMP/before" create "$RUNNER_TEMP/db" "$RUNNER_TEMP/games.jsonl" sparse-early32-terminal > evidence/build.json
           db=$(python3 -c 'import json; print(json.load(open("evidence/build.json"))["compact_path"])')
           git show "$PB_BASE:benchmarks/cbvault-advanced/evidence/automatic-47317198597/${{ matrix.workers }}/report.json" > evidence/independent-oracle.json
-          /usr/bin/time -v -o evidence/native-pair.resources.txt python3 research/shared-api-poc/native_pair.py --before "$RUNNER_TEMP/before" --after "$RUNNER_TEMP/after" --database "$db" --canonical "$RUNNER_TEMP/games.jsonl" --mapping "$RUNNER_TEMP/mapping.csv" --oracle evidence/independent-oracle.json --out evidence/results --workers ${{ matrix.workers }}
+          /usr/bin/time -v -o evidence/native-pair.resources.txt python3 research/shared-api-poc/native_pair.py --before "$RUNNER_TEMP/before" --after "$RUNNER_TEMP/after" --database "$db" --canonical "$RUNNER_TEMP/games.jsonl" --mapping "$RUNNER_TEMP/mapping.csv" --oracle evidence/independent-oracle.json --out evidence/results --workers ${{ matrix.workers }} --focus --reps 21
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
