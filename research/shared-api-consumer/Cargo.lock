@@ -106,10 +106,10 @@ dependencies = [
 [[package]]
 name = "cbvault"
 version = "0.4.0"
-source = "git+https://github.com/itshak/cbvault.git?rev=f40da6148566af74cb34ddc4d2bac634a45fd353#f40da6148566af74cb34ddc4d2bac634a45fd353"
+source = "git+https://github.com/itshak/cbvault.git?rev=accf5b060c8e2b0b73a2681962cc5097a64f6969#accf5b060c8e2b0b73a2681962cc5097a64f6969"
 dependencies = [
- "cbvault-chess 0.4.0 (git+https://github.com/itshak/cbvault.git?rev=f40da6148566af74cb34ddc4d2bac634a45fd353)",
- "cbvault-format 0.4.0 (git+https://github.com/itshak/cbvault.git?rev=f40da6148566af74cb34ddc4d2bac634a45fd353)",
+ "cbvault-chess 0.4.0 (git+https://github.com/itshak/cbvault.git?rev=accf5b060c8e2b0b73a2681962cc5097a64f6969)",
+ "cbvault-format 0.4.0 (git+https://github.com/itshak/cbvault.git?rev=accf5b060c8e2b0b73a2681962cc5097a64f6969)",
  "chessdb-core-poc",
  "gigachess",
  "rayon",
@@ -141,9 +141,9 @@ dependencies = [
 [[package]]
 name = "cbvault-chess"
 version = "0.4.0"
-source = "git+https://github.com/itshak/cbvault.git?rev=f40da6148566af74cb34ddc4d2bac634a45fd353#f40da6148566af74cb34ddc4d2bac634a45fd353"
+source = "git+https://github.com/itshak/cbvault.git?rev=accf5b060c8e2b0b73a2681962cc5097a64f6969#accf5b060c8e2b0b73a2681962cc5097a64f6969"
 dependencies = [
- "cbvault-format 0.4.0 (git+https://github.com/itshak/cbvault.git?rev=f40da6148566af74cb34ddc4d2bac634a45fd353)",
+ "cbvault-format 0.4.0 (git+https://github.com/itshak/cbvault.git?rev=accf5b060c8e2b0b73a2681962cc5097a64f6969)",
  "gigachess",
 ]
 
@@ -168,7 +168,7 @@ dependencies = [
 [[package]]
 name = "cbvault-format"
 version = "0.4.0"
-source = "git+https://github.com/itshak/cbvault.git?rev=f40da6148566af74cb34ddc4d2bac634a45fd353#f40da6148566af74cb34ddc4d2bac634a45fd353"
+source = "git+https://github.com/itshak/cbvault.git?rev=accf5b060c8e2b0b73a2681962cc5097a64f6969#accf5b060c8e2b0b73a2681962cc5097a64f6969"
 dependencies = [
  "memmap2",
 ]
@@ -209,7 +209,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 [[package]]
 name = "chessdb-core-poc"
 version = "0.0.0"
-source = "git+https://github.com/itshak/plybyte.git?rev=d4333ca261fd544b9b9598fa549dc1a13280bcee#d4333ca261fd544b9b9598fa549dc1a13280bcee"
+source = "git+https://github.com/itshak/plybyte.git?rev=7a17b0c2ed5bfcd860c067a5c512c775532321ec#7a17b0c2ed5bfcd860c067a5c512c775532321ec"
 dependencies = [
  "gigachess",
  "unicode-normalization",
@@ -890,7 +890,7 @@ name = "shared-api-consumer"
 version = "0.0.0"
 dependencies = [
  "cbvault 0.4.0 (git+https://github.com/itshak/cbvault.git?rev=252ea14d50392a7daf08a700238a60d17b584730)",
- "cbvault 0.4.0 (git+https://github.com/itshak/cbvault.git?rev=f40da6148566af74cb34ddc4d2bac634a45fd353)",
+ "cbvault 0.4.0 (git+https://github.com/itshak/cbvault.git?rev=accf5b060c8e2b0b73a2681962cc5097a64f6969)",
  "gigachess",
  "plybyte",
  "plybyte-conformance",

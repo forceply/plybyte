@@ -375,6 +375,7 @@ pub fn annotations(l: &Line) -> Result<Option<Vec<u8>>> {
 /// against a caller-provided native line-length lookup.
 pub fn visit_annotation_items(
     mut bytes: &[u8],
+    demand: chessdb_core_poc::annotation::Demand,
     mut line_len: impl FnMut(&[u32]) -> chessdb_core_poc::query::Result<u32>,
     mut visit: impl FnMut(
         chessdb_core_poc::annotation::AnnotationRef<'_>,
@@ -382,13 +383,23 @@ pub fn visit_annotation_items(
     cancel: chessdb_core_poc::query::Cancellation<'_>,
 ) -> chessdb_core_poc::query::Result<()> {
     use chessdb_core_poc::{
-        annotation::{AnnotationRef, Attachment, Placement, Value},
+        annotation::{AnnotationRef, Attachment, Kind, Placement, Value},
         query::QueryError as Q,
     };
     fn scalar(b: &mut &[u8]) -> chessdb_core_poc::query::Result<u64> {
         opts()
             .deserialize_from(b)
             .map_err(|_| Q::Undecodable("annotation scalar"))
+    }
+    fn scalar32(b: &mut &[u8]) -> chessdb_core_poc::query::Result<u32> {
+        opts()
+            .deserialize_from(b)
+            .map_err(|_| Q::Undecodable("annotation u32"))
+    }
+    fn scalar16(b: &mut &[u8]) -> chessdb_core_poc::query::Result<u16> {
+        opts()
+            .deserialize_from(b)
+            .map_err(|_| Q::Undecodable("annotation u16"))
     }
     fn len(b: &mut &[u8]) -> chessdb_core_poc::query::Result<usize> {
         let n = usize::try_from(scalar(b)?).map_err(|_| Q::ResourceLimit)?;
@@ -417,8 +428,7 @@ pub fn visit_annotation_items(
             return Err(Q::Undecodable("annotation path"));
         }
         for p in &mut path[..n] {
-            *p = u32::try_from(scalar(&mut bytes)?)
-                .map_err(|_| Q::Undecodable("annotation path component"))?;
+            *p = scalar32(&mut bytes)?;
         }
         let path = &path[..n];
         if previous_len.is_some_and(|p| &previous[..p] >= path) {
@@ -435,7 +445,14 @@ pub fn visit_annotation_items(
             cancel.check()?;
             visit(AnnotationRef {
                 attachment: Attachment::Initial { path },
-                value: Value::Text(text(&mut bytes)?),
+                value: {
+                    let t = text(&mut bytes)?;
+                    if demand.text {
+                        Value::Text(t)
+                    } else {
+                        Value::Kind(Kind::Text)
+                    }
+                },
                 provenance: None,
             })?;
         }
@@ -443,8 +460,7 @@ pub fn visit_annotation_items(
         let mut prev = None;
         for _ in 0..nodes {
             cancel.check()?;
-            let i = u32::try_from(scalar(&mut bytes)?)
-                .map_err(|_| Q::Undecodable("annotation node index"))?;
+            let i = scalar32(&mut bytes)?;
             if i >= plies || prev.is_some_and(|p| p >= i) {
                 return Err(Q::Undecodable("annotation node order or range"));
             }
@@ -463,7 +479,14 @@ pub fn visit_annotation_items(
                             ply,
                             placement,
                         },
-                        value: Value::Text(text(&mut bytes)?),
+                        value: {
+                            let t = text(&mut bytes)?;
+                            if demand.text {
+                                Value::Text(t)
+                            } else {
+                                Value::Kind(Kind::Text)
+                            }
+                        },
                         provenance: None,
                     })?;
                 }
@@ -471,8 +494,7 @@ pub fn visit_annotation_items(
             let nags = len(&mut bytes)?;
             for _ in 0..nags {
                 cancel.check()?;
-                let n = u16::try_from(scalar(&mut bytes)?)
-                    .map_err(|_| Q::Undecodable("annotation symbol"))?;
+                let n = scalar16(&mut bytes)?;
                 if n != 0 {
                     visit(AnnotationRef {
                         attachment: Attachment::Move {
@@ -480,7 +502,11 @@ pub fn visit_annotation_items(
                             ply,
                             placement: Placement::Unspecified,
                         },
-                        value: Value::Symbol(n),
+                        value: if demand.symbols {
+                            Value::Symbol(n)
+                        } else {
+                            Value::Kind(Kind::Symbol)
+                        },
                         provenance: None,
                     })?;
                 }

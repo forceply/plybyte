@@ -1150,7 +1150,10 @@ impl chessdb_core_poc::query::Capabilities for SharedMetadataCapabilities {
             p.scope,
             Scope::Any | Scope::Initial | Scope::MainlineMove | Scope::VariationMove
         ) && match &p.criterion {
-            Criterion::Any | Criterion::Text { .. } | Criterion::Symbol(_) => true,
+            Criterion::Any
+            | Criterion::Text { .. }
+            | Criterion::WholeWord(_)
+            | Criterion::Symbol(_) => true,
             Criterion::Kind(k) => matches!(k, Kind::Text | Kind::Symbol),
             _ => false,
         }
@@ -1479,45 +1482,107 @@ impl chessdb_core_poc::query::MetadataView for AnnotationRecordView<'_, '_, '_> 
         p: &chessdb_core_poc::annotation::Compiled,
         scratch: &mut String,
     ) -> chessdb_core_poc::query::Result<chessdb_core_poc::query::Truth> {
-        use chessdb_core_poc::query as q;
-        let (id, plies) = self.header.id_and_plies();
+        use chessdb_core_poc::{annotation::BorrowedAnnotations, query as q};
         let cancelled = || self.cancel.check().is_err();
-        let cancel = q::Cancellation(Some(&cancelled));
+        self.evaluate(p, scratch, q::Cancellation(Some(&cancelled)))
+    }
+}
+impl chessdb_core_poc::annotation::BorrowedAnnotations for AnnotationRecordView<'_, '_, '_> {
+    fn visit_annotations(
+        &self,
+        demand: chessdb_core_poc::annotation::Demand,
+        visit: impl FnMut(
+            chessdb_core_poc::annotation::AnnotationRef<'_>,
+        ) -> chessdb_core_poc::query::Result<()>,
+        cancel: chessdb_core_poc::query::Cancellation<'_>,
+    ) -> chessdb_core_poc::query::Result<bool> {
+        let (id, plies) = self.header.id_and_plies();
+        self.pinned
+            .visit_shared_annotation_items(id, plies, demand, visit, self.cancel, cancel)
+    }
+}
+impl Pinned<'_> {
+    pub fn visit_shared_annotations(
+        &self,
+        id: GameId,
+        demand: chessdb_core_poc::annotation::Demand,
+        visit: impl FnMut(
+            chessdb_core_poc::annotation::AnnotationRef<'_>,
+        ) -> chessdb_core_poc::query::Result<()>,
+        c: &Cancel,
+    ) -> Result<bool> {
+        use chessdb_core_poc::query as q;
+        c.check()?;
+        let header = self
+            .tables
+            .header
+            .get(self.tx, &key(id))
+            .map_err(io)?
+            .ok_or(Error::NotFound)?;
+        let (actual, plies) = compact_record::header_identity(header)?;
+        if actual != id {
+            return Err(bad("header ID"));
+        }
+        let cancelled = || c.check().is_err();
+        self.visit_shared_annotation_items(
+            id,
+            plies,
+            demand,
+            visit,
+            c,
+            q::Cancellation(Some(&cancelled)),
+        )
+        .map_err(shared_query_error)
+    }
+    fn visit_shared_annotation_items(
+        &self,
+        id: GameId,
+        plies: u32,
+        demand: chessdb_core_poc::annotation::Demand,
+        visit: impl FnMut(
+            chessdb_core_poc::annotation::AnnotationRef<'_>,
+        ) -> chessdb_core_poc::query::Result<()>,
+        c: &Cancel,
+        cancel: chessdb_core_poc::query::Cancellation<'_>,
+    ) -> chessdb_core_poc::query::Result<bool> {
+        use chessdb_core_poc::query as q;
         cancel.check()?;
-        let mut scan = p.scan();
         let Some(bytes) = self
-            .pinned
             .tables
             .ann
-            .get(self.pinned.tx, &key(id))
+            .get(self.tx, &key(id))
             .map_err(|_| q::QueryError::Backend)?
         else {
-            return Ok(scan.finish(true));
+            return Ok(true);
         };
         let mut lines = None;
         compact_record::visit_annotation_items(
             bytes,
+            demand,
             |path| {
                 if path.is_empty() {
                     return Ok(plies);
                 }
                 if lines.is_none() {
                     let mut all = std::collections::BTreeMap::new();
-                    self.pinned
-                        .visit_borrowed_variations(id, self.cancel, |path, words| {
-                            if all.len() >= 100_000 {
-                                return Err(Error::Invalid(
-                                    "annotation variation descriptor limit".into(),
-                                ));
-                            }
-                            all.insert(path.to_vec(), u32::try_from(words.len() / 2).map_err(bad)?);
-                            Ok(())
-                        })
-                        .map_err(|e| match e {
-                            Error::Cancelled => q::QueryError::Cancelled,
-                            Error::Invalid(_) => q::QueryError::ResourceLimit,
-                            _ => q::QueryError::Undecodable("annotation variation topology"),
-                        })?;
+                    let mut descriptor_bytes = 0usize;
+                    self.visit_borrowed_variations(id, c, |path, words| {
+                        cancel.check().map_err(shared_query_error)?;
+                        // Charge the path plus conservative map/node overhead.
+                        descriptor_bytes = descriptor_bytes.saturating_add(path.len() * 4 + 128);
+                        if all.len() >= 100_000 || descriptor_bytes > 16 * 1024 * 1024 {
+                            return Err(Error::Invalid(
+                                "annotation variation descriptor limit".into(),
+                            ));
+                        }
+                        all.insert(path.to_vec(), u32::try_from(words.len() / 2).map_err(bad)?);
+                        Ok(())
+                    })
+                    .map_err(|e| match e {
+                        Error::Cancelled => q::QueryError::Cancelled,
+                        Error::Invalid(_) => q::QueryError::ResourceLimit,
+                        _ => q::QueryError::Undecodable("annotation variation topology"),
+                    })?;
                     lines = Some(all);
                 }
                 lines
@@ -1526,13 +1591,11 @@ impl chessdb_core_poc::query::MetadataView for AnnotationRecordView<'_, '_, '_> 
                     .copied()
                     .ok_or(q::QueryError::Undecodable("annotation variation path"))
             },
-            |item| scan.observe(item, scratch, cancel),
+            visit,
             cancel,
         )?;
-        Ok(scan.finish(true))
+        Ok(true)
     }
-}
-impl Pinned<'_> {
     fn finish_shared_record<'s>(
         &self,
         state: &'s mut chessdb_core_poc::query::ReplayState<'_>,

@@ -826,6 +826,19 @@ impl ReadSnapshot<'_> {
         self.inner
             .shared_record_witnesses_replay_control(id, query, self.cancel)
     }
+    /// Visit borrowed logical annotation evidence in this snapshot.
+    /// This visits the stored record independently of search eligibility.
+    pub fn visit_shared_annotations(
+        &self,
+        id: GameId,
+        demand: chessdb_core_poc::annotation::Demand,
+        visit: impl FnMut(
+            chessdb_core_poc::annotation::AnnotationRef<'_>,
+        ) -> chessdb_core_poc::query::Result<()>,
+    ) -> plybyte_core::Result<bool> {
+        self.inner
+            .visit_shared_annotations(id, demand, visit, self.cancel)
+    }
     pub fn shared_metadata_capabilities(&self) -> impl chessdb_core_poc::query::Capabilities {
         crate::unified_api::SharedMetadataCapabilities
     }

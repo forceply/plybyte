@@ -2695,6 +2695,31 @@ fn shared_annotation_scope_absence_and_combined_queries() {
             vec![1]
         );
         assert!(ids(atom(Scope::MainlineMove, text("branch note")))?.is_empty());
+        assert_eq!(ids(atom(Scope::Any, Criterion::WholeWord("note".into())))?, vec![1, 3]);
+        assert!(ids(atom(Scope::Any, Criterion::WholeWord("not".into())))?.is_empty());
+        let mut branch = false;
+        let mut text_count = 0;
+        assert!(s.visit_shared_annotations(GameId(1), q::annotation::Demand::ALL, |a| {
+            use q::annotation::{Attachment, Value};
+            if let Value::Text(t) = a.value {
+                text_count += 1;
+                if t == "branch note" {
+                    assert!(matches!(a.attachment, Attachment::Move { path, ply: 1, .. } if path == [0, 0]));
+                    branch = true;
+                }
+            }
+            Ok(())
+        })?);
+        assert!(branch);
+        assert_eq!(text_count, 3);
+        let mut kinds = 0;
+        assert!(s.visit_shared_annotations(GameId(1), q::annotation::Demand::default(), |a| {
+            assert!(matches!(a.value, q::annotation::Value::Kind(_)));
+            kinds += 1;
+            Ok(())
+        })?);
+        assert_eq!(kinds, 5);
+        assert!(s.visit_shared_annotations(GameId(2), q::annotation::Demand::ALL, |_| panic!("empty record has no notes"))?);
         let combined = atom(Scope::Any, text("main note")).and(q::Expr::atom(
             q::RecordAtom::Metadata(q::MetadataAtom::Text {
                 field: q::TextField::Event,
