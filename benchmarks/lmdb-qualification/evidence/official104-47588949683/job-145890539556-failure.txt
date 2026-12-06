@@ -1,0 +1,2 @@
+2026-12-06T00:43:17.2345880Z test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 8 filtered out; finished in 0.76s
+2026-12-06T00:43:49.2101657Z AssertionError: (['D:\\a\\plybyte\\plybyte\\binaries\\helper-1.0.3.exe', 'reader', 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\plybyte-mp-jfeevttv\\test.pb', 'C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\plybyte-mp-jfeevttv'], 3221225477, '', '')

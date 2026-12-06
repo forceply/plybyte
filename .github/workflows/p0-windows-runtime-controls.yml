@@ -1,0 +1,49 @@
+name: Windows native runtime isolation controls
+on:
+  push:
+    branches: [integration/p0-lmdb-qualification]
+    paths:
+      - ".github/workflows/p0-windows-runtime-controls.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  controls:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Build identical helpers against pristine official runtimes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir binaries evidence
+          cargo build --locked --release -p plybyte-cli
+          cargo build --locked --release -p plybyte --example preview_multiprocess
+          cp target/release/plybyte.exe binaries/1.0.3.exe
+          cp target/release/examples/preview_multiprocess.exe binaries/helper-1.0.3.exe
+          python scripts/qualify-lmdb104.py stage > evidence/provenance.json
+          cargo build --locked --release -p plybyte-cli
+          cargo build --locked --release -p plybyte --example preview_multiprocess
+          cp target/release/plybyte.exe binaries/1.0.4.exe
+          cp target/release/examples/preview_multiprocess.exe binaries/helper-1.0.4.exe
+      - name: Same-version controls and both mixed-version directions
+        run: python scripts/qualify-lmdb104.py controls binaries evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: windows-runtime-controls-${{ matrix.id }}
+          path: evidence/

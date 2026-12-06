@@ -61,24 +61,41 @@ def consume(exe,version,inputs,out):
             rows.append({"producer":p.parent.name,"runtime":origin["runtime"],"consumer_runtime":version,"verified":True})
     assert len(rows)==12,rows
     (out/f"consumer-{version}.json").write_text(json.dumps(rows,indent=2)+"\n")
-def mixed(binaries,out):
-    # A tiny legal public fixture isolates the mixed-runtime lock and
-    # snapshot contract, rather than conflating it with corpus throughput.
+def mixed(binaries,out,controls=False):
+    # Use the same legal fixture and workload for all arms. Keep failures
+    # separately and continue testing the remaining pairs.
+    out.mkdir(parents=True,exist_ok=True)
+    pairs=[("1.0.3","1.0.4"),("1.0.4","1.0.3")]
+    if controls:
+        pairs=[("1.0.3","1.0.3"),("1.0.4","1.0.4")]+pairs
+    results=[]
     with tempfile.TemporaryDirectory() as tmp:
         fixture=pathlib.Path(tmp)/"mixed.pgn"
         fixture.write_text('[White "Alpha"]\n[Black "Beta"]\n[Result "*"]\n\n1. e4 (1. d4 d5) e5 *\n\n[White "Gamma"]\n[Black "Delta"]\n[Result "*"]\n\n1. d4 d5 *\n',encoding="utf-8")
-        for reader,writer in (("1.0.3","1.0.4"),("1.0.4","1.0.3")):
+        for reader,writer in pairs:
             destination=out/f"reader-{reader}-writer-{writer}"
-            subprocess.run([sys.executable,str(root/"scripts/native-preview-multiprocess.py"),
-                str(binaries/f"helper-{reader}.exe"),str(binaries/f"{reader}.exe"),
-                str(fixture),str(destination),str(binaries/f"helper-{writer}.exe")],
-                check=True,timeout=240)
-            report=json.loads((destination/"report.json").read_text())
-            assert report["complete"] and report["held"]["old_reader_unchanged"]
-            (destination/"runtime-pair.json").write_text(json.dumps({"reader":reader,"writer":writer,"complete":True})+"\n")
+            destination.mkdir(exist_ok=True)
+            row={"reader":reader,"writer":writer,"complete":False}
+            try:
+                proc=subprocess.run([sys.executable,str(root/"scripts/native-preview-multiprocess.py"),
+                    str(binaries/f"helper-{reader}.exe"),str(binaries/f"{reader}.exe"),
+                    str(fixture),str(destination),str(binaries/f"helper-{writer}.exe")],
+                    stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=240)
+                (destination/"driver.log").write_text(proc.stdout,encoding="utf-8")
+                row["returncode"]=proc.returncode
+                if proc.returncode==0:
+                    report=json.loads((destination/"report.json").read_text())
+                    row["complete"]=bool(report["complete"] and report["held"]["old_reader_unchanged"])
+            except (subprocess.TimeoutExpired, OSError, ValueError, KeyError) as exc:
+                row["error"]=str(exc)
+            results.append(row)
+            (destination/"runtime-pair.json").write_text(json.dumps(row,indent=2)+"\n")
+            (out/"matrix.json").write_text(json.dumps(results,indent=2)+"\n")
+    if not all(r["complete"] for r in results):
+        raise RuntimeError("Native runtime coordination failed; see matrix and per-arm evidence")
 mode=sys.argv[1]
 if mode=="stage":stage()
 elif mode=="produce":produce(pathlib.Path(sys.argv[2]).resolve(),sys.argv[3],pathlib.Path(sys.argv[4]).resolve())
 elif mode=="consume":consume(pathlib.Path(sys.argv[2]).resolve(),sys.argv[3],pathlib.Path(sys.argv[4]).resolve(),pathlib.Path(sys.argv[5]).resolve())
-elif mode=="mixed":mixed(pathlib.Path(sys.argv[2]).resolve(),pathlib.Path(sys.argv[3]).resolve())
+elif mode in ("mixed","controls"):mixed(pathlib.Path(sys.argv[2]).resolve(),pathlib.Path(sys.argv[3]).resolve(),mode=="controls")
 else:raise ValueError(mode)

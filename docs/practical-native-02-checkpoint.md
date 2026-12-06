@@ -96,3 +96,15 @@ snapshots, stale-generation rejection, cancellation, cached versus
 fallback opening statistics, final verification and compaction. The
 fixture is deliberately tiny; this is a mixed-runtime coordination
 regression, not a representative performance measurement.
+
+## Qualification gate at 967f667
+Correctness 47588949676 (8/8), preview consumers 47588949668 (6/6),
+sustained Linux workflow 47588949741 (2/2) passed. Language projections
+at 8e3c8ee passed 47586877595 (19/19). Isolated runtime run 47588949683
+passed Linux/macOS producers but failed on both Windows architectures
+during mixed-version concurrent access. Retain 1.0.3 and prohibit
+mixed native versions on a live database. Same-version Windows
+multiprocess safety is not established by this result. A separate
+control matrix tests both same-version pairs and both mixed directions,
+retaining every result without masking failures. Sequential physical
+interchange is a different qualification. See retained failure evidence.
