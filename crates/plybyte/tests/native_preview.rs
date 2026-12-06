@@ -600,3 +600,84 @@ fn practical_progress_batch_and_borrowed_mainline() {
     assert_eq!(visited, 1);
     db.close();
 }
+
+#[test]
+fn borrowed_variations_match_owned_tree_and_stop_on_cancel() {
+    let root = scratch();
+    let db =
+        NativeDatabase::create(&root.0.join("variations"), IndexOptions::COMPACT, opts()).unwrap();
+    let c = Cancel::default();
+    let pgn = "[Result \"*\"]\n\n1. e4 (1. d4 d5 (1... Nf6) 2. c4) (1. Nf3 d5) e5 2. Nf3 *\n";
+    db.import_pgn(Input::new(pgn), 1, &c).unwrap();
+    db.read(&c, |s| {
+        let g = s.game(GameId(1))?;
+        fn collect(l: &Line, path: &mut Vec<u32>, out: &mut Vec<(Vec<u32>, Vec<MoveWord>)>) {
+            for (i, n) in l.moves.iter().enumerate() {
+                for (j, alt) in n.alternatives.iter().enumerate() {
+                    path.extend([i as u32, j as u32]);
+                    out.push((path.clone(), alt.moves.iter().map(|m| m.word).collect()));
+                    collect(alt, path, out);
+                    path.truncate(path.len() - 2);
+                }
+            }
+        }
+        let mut expected = Vec::new();
+        collect(&g.line, &mut Vec::new(), &mut expected);
+        let mut actual = Vec::new();
+        s.visit_variations(GameId(1), |p, v| {
+            assert_eq!(v.len(), v.moves().len());
+            actual.push((p.to_vec(), v.moves().collect()));
+            Ok(())
+        })?;
+        assert_eq!(actual, expected);
+        assert_eq!(actual.len(), 3);
+        assert_eq!(
+            s.visit_variations(GameId(9999), |_, _| Ok(())),
+            Err(Error::NotFound)
+        );
+        Ok(())
+    })
+    .unwrap();
+    let cancel = Cancel::default();
+    let mut visited = 0;
+    assert_eq!(
+        db.read(&cancel, |s| s.visit_variations(GameId(1), |_, _| {
+            visited += 1;
+            cancel.cancel();
+            Ok(())
+        })),
+        Err(Error::Cancelled)
+    );
+    assert_eq!(visited, 1);
+    db.close();
+}
+
+#[test]
+fn native_capabilities_distinguish_mode_and_coverage() {
+    let root = scratch();
+    let path = root.0.join("capabilities");
+    let c = Cancel::default();
+    let db = NativeDatabase::create(&path, IndexOptions::COMPACT, opts()).unwrap();
+    let a = db.capabilities(&c).unwrap();
+    assert!(a.writable && a.advanced_search && a.borrowed_mainline && a.borrowed_variations);
+    assert!(!a.borrowed_annotations && !a.online_map_resize);
+    assert!(a.durable_import_progress);
+    assert_eq!(a.format_revision, 6);
+    assert_eq!(a.map_bytes, opts().map_bytes);
+    assert_eq!(a.indexes, IndexOptions::COMPACT);
+    assert_eq!(a.opening_cache_positions, 0);
+    let sid = db
+        .set_indexes(a.snapshot, IndexOptions::PERSONAL, &c)
+        .unwrap();
+    let b = db.capabilities(&c).unwrap();
+    assert_eq!(b.snapshot, sid);
+    assert_eq!(b.indexes, IndexOptions::PERSONAL);
+    db.close();
+    let db = NativeDatabase::open_read_only(&path, opts()).unwrap();
+    let ro = db.capabilities(&c).unwrap();
+    assert_eq!(ro.snapshot, sid);
+    assert_eq!(ro.indexes, b.indexes);
+    assert!(!ro.writable && !ro.durable_import_progress);
+    assert!(ro.advanced_search);
+    db.close();
+}

@@ -29,6 +29,29 @@ impl Default for NativeOptions {
         }
     }
 }
+/// Supported native operations and the index coverage of one committed
+/// snapshot. Limits describe the current handle, not global multiprocess
+/// admission. They are not reservations or guarantees of free resources.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NativeCapabilities {
+    pub snapshot: SnapshotId,
+    pub format_revision: u32,
+    pub runtime: (i32, i32, i32),
+    pub writable: bool,
+    pub indexes: IndexOptions,
+    pub opening_cache_positions: usize,
+    pub map_bytes: usize,
+    pub max_read_age: Duration,
+    pub max_local_readers: usize,
+    pub max_queued_writers: usize,
+    pub retained_growth_limit: u64,
+    pub borrowed_mainline: bool,
+    pub borrowed_variations: bool,
+    pub borrowed_annotations: bool,
+    pub durable_import_progress: bool,
+    pub advanced_search: bool,
+    pub online_map_resize: bool,
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ImportReport {
     pub committed: u64,
@@ -116,6 +139,32 @@ impl NativeDatabase {
     }
     pub fn snapshot_id(&self) -> plybyte_core::Result<SnapshotId> {
         self.read(&Cancel::default(), |s| Ok(s.id()))
+    }
+    /// Inspect capabilities, actual format revision and active index
+    /// coverage from the same snapshot. No changes to the database.
+    pub fn capabilities(&self, c: &Cancel) -> plybyte_core::Result<NativeCapabilities> {
+        let (read_only, map_bytes, limits) = self.inner.handle_configuration();
+        self.read(c, |s| {
+            Ok(NativeCapabilities {
+                snapshot: s.id(),
+                format_revision: s.inner.format_revision()?,
+                runtime: Self::runtime_version(),
+                writable: !read_only,
+                indexes: s.indexes(),
+                opening_cache_positions: s.opening_cache_count()?,
+                map_bytes,
+                max_read_age: limits.max_read_age,
+                max_local_readers: limits.readers,
+                max_queued_writers: limits.queued_writers,
+                retained_growth_limit: limits.max_retained_growth,
+                borrowed_mainline: true,
+                borrowed_variations: true,
+                borrowed_annotations: false,
+                durable_import_progress: !read_only,
+                advanced_search: true,
+                online_map_resize: false,
+            })
+        })
     }
     /// All mutations commit in one durable transaction. A stale generation,
     /// invalid record, cancellation or map-full failure commits none.
@@ -384,6 +433,26 @@ impl MainlineView<'_> {
     }
 }
 
+/// Borrowed move words for one alternative line. Paths supplied by
+/// visit_variations identify the line exactly as in search occurrences.
+#[derive(Clone, Copy)]
+pub struct VariationView<'a> {
+    words: &'a [u8],
+}
+impl VariationView<'_> {
+    pub fn len(&self) -> usize {
+        self.words.len() / 2
+    }
+    pub fn is_empty(&self) -> bool {
+        self.words.is_empty()
+    }
+    pub fn moves(&self) -> impl ExactSizeIterator<Item = MoveWord> + DoubleEndedIterator + '_ {
+        self.words
+            .chunks_exact(2)
+            .map(|w| u16::from_le_bytes([w[0], w[1]]))
+    }
+}
+
 /// A read-only view scoped to one native MVCC transaction.
 pub struct ReadSnapshot<'a> {
     inner: &'a Pinned<'a>,
@@ -419,9 +488,9 @@ impl ReadSnapshot<'_> {
             return Err(Error::Invalid("header batch limit (10000)".into()));
         }
         for chunk in ids.chunks(1024) {
-            // P6 found sorting small batches counterproductive. Retain a
-            // provisional threshold, to be tuned against the public API.
-            if chunk.len() < 256 || chunk.windows(2).all(|w| w[0] <= w[1]) {
+            // Paired owned-header measurements at 100k/1M show modest
+            // gains at 1024; smaller batches are inconsistent.
+            if chunk.len() < 1024 || chunk.windows(2).all(|w| w[0] <= w[1]) {
                 for &id in chunk {
                     visit(self.header(id)?)?;
                 }
@@ -456,6 +525,21 @@ impl ReadSnapshot<'_> {
         self.cancel.check()?;
         let (start, words) = self.inner.borrowed_mainline(id)?;
         Ok(MainlineView { start, words })
+    }
+    /// Visit each alternative line in depth-first preorder, borrowing
+    /// move words for the lifetime of this snapshot. The path itself is
+    /// transient; copy it only when needed. No annotation decoding.
+    /// A visitor error or cancellation stops traversal immediately.
+    pub fn visit_variations<'a>(
+        &'a self,
+        id: GameId,
+        mut visit: impl FnMut(&[u32], VariationView<'a>) -> plybyte_core::Result<()>,
+    ) -> plybyte_core::Result<()> {
+        self.inner
+            .visit_borrowed_variations(id, self.cancel, |path, words| {
+                visit(path, VariationView { words })?;
+                self.cancel.check()
+            })
     }
     pub fn game(&self, id: GameId) -> plybyte_core::Result<Game> {
         self.inner.game(id, self.cancel)

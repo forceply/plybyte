@@ -232,6 +232,73 @@ pub fn apply_variations(l: &mut Line, mut b: &[u8]) -> Result<()> {
     }
     Ok(())
 }
+/// Borrowed preorder branch traversal. Paths match Hit::variation and the
+/// annotation codec. No owned Line/Node construction. Bounds mirror the
+/// existing owned decoder, including depth, counts and trailing bytes.
+pub(crate) fn visit_variations<'a>(
+    mut bytes: &'a [u8],
+    mainline_plies: usize,
+    cancel: &Cancel,
+    mut visit: impl FnMut(&[u32], &'a [u8]) -> Result<()>,
+) -> Result<()> {
+    fn walk<'a>(
+        b: &mut &'a [u8],
+        plies: usize,
+        path: &mut Vec<u32>,
+        cancel: &Cancel,
+        visit: &mut impl FnMut(&[u32], &'a [u8]) -> Result<()>,
+    ) -> Result<()> {
+        cancel.check()?;
+        if path.len() > 256 {
+            return Err(bad("variation depth"));
+        }
+        let n = count(b)?;
+        if n > plies || n > b.len() / 8 {
+            return Err(bad("variation branch count"));
+        }
+        let mut prev = None;
+        for _ in 0..n {
+            let i = count(b)?;
+            if i >= plies || prev.is_some_and(|p| p >= i) {
+                return Err(bad("variation branch order/index"));
+            }
+            prev = Some(i);
+            let alts = count(b)?;
+            if alts == 0 || alts > b.len() / 8 {
+                return Err(bad("alternative count"));
+            }
+            for j in 0..alts {
+                cancel.check()?;
+                if path.len() >= 256 {
+                    return Err(bad("variation depth"));
+                }
+                let words = count(b)?
+                    .checked_mul(2)
+                    .ok_or_else(|| bad("variation words"))?;
+                let line = take(b, words)?;
+                path.extend([i as u32, j as u32]);
+                visit(path, line)?;
+                walk(b, words / 2, path, cancel, visit)?;
+                path.truncate(path.len() - 2);
+            }
+        }
+        Ok(())
+    }
+    if bytes.len() > MAX_PAYLOAD {
+        return Err(bad("variation limit"));
+    }
+    walk(
+        &mut bytes,
+        mainline_plies,
+        &mut Vec::new(),
+        cancel,
+        &mut visit,
+    )?;
+    if !bytes.is_empty() {
+        return Err(bad("trailing variation bytes"));
+    }
+    Ok(())
+}
 type TextEntry = (Vec<u32>, Vec<String>, Vec<(u32, Annotation)>);
 fn collect_text(l: &Line, path: &mut Vec<u32>, out: &mut Vec<TextEntry>) {
     let a: Vec<_> = l

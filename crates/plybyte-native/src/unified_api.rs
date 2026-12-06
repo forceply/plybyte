@@ -762,6 +762,28 @@ impl Pinned<'_> {
         }
         self.tables.borrowed_moves(self.tx, id, plies)
     }
+    pub(crate) fn visit_borrowed_variations<'a>(
+        &'a self,
+        id: GameId,
+        c: &Cancel,
+        visit: impl FnMut(&[u32], &'a [u8]) -> Result<()>,
+    ) -> Result<()> {
+        c.check()?;
+        let header = self
+            .tables
+            .header
+            .get(self.tx, &key(id))
+            .map_err(io)?
+            .ok_or(Error::NotFound)?;
+        let (actual, plies) = compact_record::header_identity(header)?;
+        if actual != id {
+            return Err(bad("header ID"));
+        }
+        if let Some(bytes) = self.tables.variations.get(self.tx, &key(id)).map_err(io)? {
+            compact_record::visit_variations(bytes, plies as usize, c, visit)?;
+        }
+        Ok(())
+    }
     pub fn games(&self, c: &Cancel) -> Result<Vec<Game>> {
         self.tables
             .ids(self.tx)?
@@ -1563,6 +1585,21 @@ impl Pinned<'_> {
         }
         c.check()?;
         Ok(d)
+    }
+    pub(crate) fn format_revision(&self) -> Result<u32> {
+        let state = self
+            .tables
+            .meta
+            .get(self.tx, b"state")
+            .map_err(io)?
+            .ok_or_else(|| bad("missing state"))?;
+        if state.starts_with(SCHEMA) {
+            Ok(6)
+        } else if state.starts_with(LEGACY_SCHEMA) {
+            Ok(5)
+        } else {
+            Err(bad("schema/integrity mode"))
+        }
     }
     pub fn indexes(&self) -> IndexOptions {
         self.coverage
@@ -2770,6 +2807,9 @@ impl UnifiedLab {
             let _ = std::fs::remove_file(destination);
         }
         result
+    }
+    pub(crate) fn handle_configuration(&self) -> (bool, usize, Limits) {
+        (self.read_only, self.map_bytes, self.gate.limits())
     }
     pub fn physical_bytes(&self) -> u64 {
         self.allocated()

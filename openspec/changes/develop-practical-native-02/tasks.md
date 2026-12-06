@@ -2,7 +2,8 @@
 - [x] Retain baseline source, accepted evidence and all twelve installation archives with verified hashes in server backup storage.
 - [x] Read P6 adoption evidence and P7 practical API feedback; record ownership.
 - [x] Implement additive native batch header access, borrowed mainline, durable progress and stale-generation cursor classification.
-- [ ] Qualify new API tests, external consumer compatibility and paired header-batch performance.
+- [x] Qualify initial batch/progress/mainline API tests, six native consumers, and paired header retrieval (47581863083, 47581863174).
+- [ ] Qualify revised 1024 threshold, borrowed variation traversal and snapshot-consistent capability report.
 - [ ] Coordinate P7 borrowed variation/header views, durable progress and resource/capability needs through practical workflows.
 - [ ] Qualify sorted append selectively and profile exact index construction stages.
 - [ ] Coordinate broader opening cache and bounded lifecycle with P3; measure secondary-index footprint and semantics.
