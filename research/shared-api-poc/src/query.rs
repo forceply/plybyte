@@ -1228,6 +1228,24 @@ pub struct Page {
     pub next: Option<Cursor>,
     pub exact_total: Option<u64>,
 }
+/// Observed execution facts, not storage-independent cost estimates.
+/// Counts refer to eligible header records, not physical slots or I/O.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ExecutionDiagnostics {
+    pub header_only: bool,
+    pub resumed_id_scan: bool,
+    pub eligible_headers: u64,
+    pub header_accepted: u64,
+    pub header_rejected: u64,
+    pub replayed_records: u64,
+    pub matches: u64,
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MeasuredPage {
+    pub page: Page,
+    pub diagnostics: ExecutionDiagnostics,
+}
+
 /// Bounded top-(limit+1) native ID collector. No headers/hits materialized.
 /// All eligible matches must be visited for exact totals; the caller may
 /// stop after a proved extra match only on an ordered-ID scan.
@@ -1267,6 +1285,15 @@ impl<'a> PageCollector<'a> {
             self.keys.pop_last();
         }
         Ok(())
+    }
+    /// A validated exclusive native ID lower bound. Exact totals and
+    /// non-ID sorts still require the complete eligible record set.
+    pub fn ordered_resume_after(&self) -> Option<GameId> {
+        if self.query.sort == Sort::Id && !self.request.exact_total {
+            self.request.after.as_ref().map(|c| c.after.id)
+        } else {
+            None
+        }
     }
     pub fn ordered_id_complete(&self) -> bool {
         self.query.sort == Sort::Id
@@ -1670,6 +1697,38 @@ mod tests {
         assert_eq!(sibling.observe(w, 3, 3, true), None);
         assert_eq!(sibling.observe(w, 4, 3, true), Some(3));
         assert_eq!(sibling.observe(w, 7, 3, true), None);
+    }
+    #[test]
+    fn resume_bound_is_only_for_count_free_id_pages() {
+        let q = Query::new(Expr::True);
+        let snapshot = Snapshot {
+            source: [3; 16],
+            generation: 1,
+        };
+        let request = PageRequest::new(1).unwrap();
+        let view = View {
+            event: Fact::Missing,
+            site: Fact::Missing,
+            year: Fact::Missing,
+        };
+        let mut collector = PageCollector::new(snapshot, &q, &request).unwrap();
+        collector.push(GameId(1), &view).unwrap();
+        collector.push(GameId(2), &view).unwrap();
+        let cursor = collector.finish().next.unwrap();
+        let request = PageRequest::new(1).unwrap().after(cursor.clone());
+        assert_eq!(
+            PageCollector::new(snapshot, &q, &request)
+                .unwrap()
+                .ordered_resume_after(),
+            Some(GameId(1))
+        );
+        let counted = request.with_total();
+        assert_eq!(
+            PageCollector::new(snapshot, &q, &counted)
+                .unwrap()
+                .ordered_resume_after(),
+            None
+        );
     }
     #[test]
     fn ordered_pages_missing_last_snapshot_and_query_bound() {
