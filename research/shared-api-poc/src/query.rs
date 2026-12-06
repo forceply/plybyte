@@ -415,14 +415,15 @@ impl Persistence {
         &mut self,
         window: Window,
         ply: u32,
-        move_number: u16,
+        move_number: u32,
         matched: bool,
     ) -> Option<u32> {
         if self.last_ply.and_then(|n| n.checked_add(1)) != Some(ply) {
             self.run = 0;
         }
         self.last_ply = Some(ply);
-        let matched = matched && (window.first..=window.last).contains(&move_number);
+        let matched =
+            matched && (u32::from(window.first)..=u32::from(window.last)).contains(&move_number);
         if matched && self.run == 0 {
             self.start = ply;
         }
@@ -614,32 +615,334 @@ impl CompiledMetadata {
             let RecordAtom::Metadata(m) = a else {
                 return Err(QueryError::Unsupported("non-metadata execution"));
             };
-            if !caps.field(m.field()) {
-                return Err(QueryError::Unsupported("metadata field"));
-            }
-            Ok(match m {
-                MetadataAtom::Text { field, mode, value } => {
-                    MetadataOp::Text(*field, Needle::new(value, *mode).expect("validated needle"))
-                }
-                MetadataAtom::Number { field, min, max } => MetadataOp::Number(*field, *min, *max),
-                MetadataAtom::Missing(f) => MetadataOp::Presence(*f, false),
-                MetadataAtom::Present(f) => MetadataOp::Presence(*f, true),
-            })
+            MetadataOp::compile(m, caps)
         })?))
     }
     pub fn evaluate(&self, view: &impl MetadataView, scratch: &mut String) -> Result<Truth> {
-        self.0.evaluate(&mut |a| match a {
-            MetadataOp::Text(f, n) => fact(view.text(*f), |v| {
+        self.0.evaluate(&mut |a| a.evaluate(view, scratch))
+    }
+}
+
+impl MetadataOp {
+    fn compile(m: &MetadataAtom, caps: &impl Capabilities) -> Result<Self> {
+        if !caps.field(m.field()) {
+            return Err(QueryError::Unsupported("metadata field"));
+        }
+        Ok(match m {
+            MetadataAtom::Text { field, mode, value } => {
+                Self::Text(*field, Needle::new(value, *mode).expect("validated needle"))
+            }
+            MetadataAtom::Number { field, min, max } => Self::Number(*field, *min, *max),
+            MetadataAtom::Missing(f) => Self::Presence(*f, false),
+            MetadataAtom::Present(f) => Self::Presence(*f, true),
+        })
+    }
+    fn evaluate(&self, view: &impl MetadataView, scratch: &mut String) -> Result<Truth> {
+        match self {
+            Self::Text(f, n) => fact(view.text(*f), |v| {
                 scratch.clear();
                 fold_into(v, scratch);
                 n.matches_folded(scratch)
             }),
-            MetadataOp::Number(f, min, max) => fact(view.number(*f), |v| {
+            Self::Number(f, min, max) => fact(view.number(*f), |v| {
                 min.is_none_or(|n| v >= n) && max.is_none_or(|n| v <= n)
             }),
-            MetadataOp::Presence(Field::Text(f), p) => presence(view.text(*f), *p),
-            MetadataOp::Presence(Field::Number(f), p) => presence(view.number(*f), *p),
+            Self::Presence(Field::Text(f), p) => presence(view.text(*f), *p),
+            Self::Presence(Field::Number(f), p) => presence(view.number(*f), *p),
+        }
+    }
+}
+
+/// Shared endpoint move labels derived from the record start, not from
+/// mutable post-move board caches. Null moves consume a ply normally.
+#[derive(Clone, Copy, Debug)]
+pub struct MoveLabels {
+    first: u32,
+    black: bool,
+}
+impl MoveLabels {
+    pub fn new(start: &Board) -> Self {
+        Self {
+            first: u32::from(start.fullmove_number()),
+            black: start.turn() == Color::Black,
+        }
+    }
+    pub fn at(self, ply: u32, numbering: MoveNumbering) -> u32 {
+        let first = if numbering == MoveNumbering::Relative {
+            1
+        } else {
+            self.first
+        };
+        first
+            + if ply == 0 {
+                0
+            } else {
+                (ply - 1 + u32::from(self.black)) / 2
+            }
+    }
+}
+
+#[derive(Clone, Debug)]
+enum ReplayOp {
+    Metadata(MetadataOp),
+    Exists(usize),
+}
+struct Clause {
+    board: CompiledBoard,
+    window: Window,
+    positive: bool,
+}
+
+/// One compiled record expression and all its existential board clauses.
+/// Native backends drive one board traversal. The same-board conjunction
+/// is compiled as one board expression, not several existential lanes.
+/// This execution slice refuses terminal/sequence/cross-database criteria.
+pub struct ReplayPlan {
+    expression: Expr<ReplayOp>,
+    clauses: Vec<Clause>,
+    projection: Projection,
+}
+impl ReplayPlan {
+    pub fn new(query: &Query, caps: &impl Capabilities, variations: bool) -> Result<Self> {
+        query.validate()?;
+        if !caps.eligibility(query.eligibility)
+            || !caps.sort(query.sort)
+            || query
+                .sort
+                .field()
+                .is_some_and(|f| !caps.field(Field::Number(f)))
+        {
+            return Err(QueryError::Unsupported("query scope/sort"));
+        }
+        fn compile(
+            e: &Expr<RecordAtom>,
+            caps: &impl Capabilities,
+            variations: bool,
+            positive: bool,
+            clauses: &mut Vec<Clause>,
+        ) -> Result<Expr<ReplayOp>> {
+            Ok(match e {
+                Expr::True => Expr::True,
+                Expr::False => Expr::False,
+                Expr::Atom(RecordAtom::Metadata(m)) => {
+                    Expr::Atom(ReplayOp::Metadata(MetadataOp::compile(m, caps)?))
+                }
+                Expr::Atom(RecordAtom::Terminal(_)) => {
+                    return Err(QueryError::Unsupported("terminal execution"));
+                }
+                Expr::Atom(RecordAtom::Exists(p)) => {
+                    if clauses.len() >= 64 {
+                        return Err(QueryError::ResourceLimit);
+                    }
+                    if !variations && p.window.scope == VariationScope::AllVariations {
+                        return Err(QueryError::Unsupported("variation execution"));
+                    }
+                    let i = clauses.len();
+                    clauses.push(Clause {
+                        board: CompiledBoard::new(&p.expression)?,
+                        window: p.window,
+                        positive,
+                    });
+                    Expr::Atom(ReplayOp::Exists(i))
+                }
+                Expr::Not(x) => {
+                    Expr::Not(Box::new(compile(x, caps, variations, !positive, clauses)?))
+                }
+                Expr::All(v) => Expr::All(
+                    v.iter()
+                        .map(|x| compile(x, caps, variations, positive, clauses))
+                        .collect::<Result<_>>()?,
+                ),
+                Expr::Any(v) => Expr::Any(
+                    v.iter()
+                        .map(|x| compile(x, caps, variations, positive, clauses))
+                        .collect::<Result<_>>()?,
+                ),
+            })
+        }
+        let mut clauses = Vec::new();
+        let expression = compile(&query.expression, caps, variations, true, &mut clauses)?;
+        Ok(Self {
+            expression,
+            clauses,
+            projection: query.projection,
         })
+    }
+    pub fn needs_replay(&self) -> bool {
+        !self.clauses.is_empty()
+    }
+    pub fn state(&self) -> ReplayState<'_> {
+        ReplayState {
+            plan: self,
+            found: vec![false; self.clauses.len()],
+            runs: vec![Persistence::default(); self.clauses.len()],
+            witnesses: Vec::new(),
+            witness_bytes: 0,
+        }
+    }
+}
+/// Owned result evidence is allocated only for requested witness projections.
+/// The endpoint path is the native branch path, not an arbitrary board
+/// selected after a record matches.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Witness {
+    pub clause: u32,
+    pub game: GameId,
+    pub variation: Vec<u32>,
+    pub ply: u32,
+    pub next: Option<u16>,
+    pub start_ply: u32,
+}
+impl Witness {
+    pub fn borrowed(&self) -> WitnessRef<'_> {
+        WitnessRef {
+            clause: self.clause,
+            endpoint: OccurrenceRef {
+                game: self.game,
+                variation: &self.variation,
+                ply: self.ply,
+                next: self.next,
+            },
+            start_ply: self.start_ply,
+        }
+    }
+}
+/// The caller saves/restores only branch-local runs. Record-level existence
+/// survives branch changes, so separate predicates may match on siblings.
+pub struct ReplayState<'a> {
+    plan: &'a ReplayPlan,
+    found: Vec<bool>,
+    runs: Vec<Persistence>,
+    witnesses: Vec<Witness>,
+    witness_bytes: usize,
+}
+impl ReplayState<'_> {
+    pub fn reset(&mut self) {
+        self.found.fill(false);
+        self.runs.fill(Persistence::default());
+        self.witnesses.clear();
+        self.witness_bytes = 0;
+    }
+    /// True when no additional board can change any existential truth
+    /// or requested evidence. Use only on a validated native stream.
+    pub fn decided(&self) -> bool {
+        self.found.iter().all(|v| *v)
+            && !(self.plan.projection == Projection::AllWitnesses
+                && self.plan.clauses.iter().any(|c| c.positive))
+    }
+    /// A backend may reuse its own branch stack and these buffers.
+    pub fn save_prefix(&self, out: &mut Vec<Persistence>) {
+        out.clear();
+        out.extend_from_slice(&self.runs);
+    }
+    pub fn restore_prefix(&mut self, prefix: &[Persistence]) -> Result<()> {
+        if prefix.len() != self.runs.len() {
+            return Err(QueryError::Invalid("branch checkpoint width"));
+        }
+        self.runs.copy_from_slice(prefix);
+        Ok(())
+    }
+    pub fn observe(
+        &mut self,
+        board: &Board,
+        labels: MoveLabels,
+        endpoint: OccurrenceRef<'_>,
+    ) -> Result<()> {
+        if !endpoint.well_formed() || endpoint.variation.len() > 256 {
+            return Err(QueryError::Invalid("occurrence identity"));
+        }
+        for i in 0..self.plan.clauses.len() {
+            let clause = &self.plan.clauses[i];
+            if !endpoint.variation.is_empty() && clause.window.scope == VariationScope::Mainline {
+                continue;
+            }
+            if self.found[i]
+                && !(clause.positive && self.plan.projection == Projection::AllWitnesses)
+            {
+                continue;
+            }
+            let label = labels.at(endpoint.ply, clause.window.numbering);
+            let matched = label >= u32::from(clause.window.first)
+                && label <= u32::from(clause.window.last)
+                && clause.board.holds(board);
+            if let Some(start) = self.runs[i].observe(clause.window, endpoint.ply, label, matched) {
+                self.hit(i, endpoint, start)?;
+            }
+        }
+        Ok(())
+    }
+    /// The parent board was already counted in its prefix run. A branch
+    /// root gets its distinct outgoing edge witness without counting that
+    /// board a second time or extending the persistence run.
+    pub fn branch_root(&mut self, endpoint: OccurrenceRef<'_>) -> Result<()> {
+        if endpoint.variation.is_empty()
+            || !endpoint.well_formed()
+            || endpoint.variation.len() > 256
+        {
+            return Err(QueryError::Invalid("branch root identity"));
+        }
+        for i in 0..self.plan.clauses.len() {
+            let clause = &self.plan.clauses[i];
+            if clause.window.scope == VariationScope::Mainline {
+                continue;
+            }
+            let run = self.runs[i];
+            if run.last_ply == Some(endpoint.ply) && run.run >= clause.window.length {
+                self.hit(i, endpoint, run.start)?;
+            }
+        }
+        Ok(())
+    }
+    fn hit(&mut self, i: usize, endpoint: OccurrenceRef<'_>, start: u32) -> Result<()> {
+        let positive = self.plan.clauses[i].positive;
+        let save = positive
+            && match self.plan.projection {
+                Projection::Ids => false,
+                Projection::FirstWitnessPerClause => !self.found[i],
+                Projection::AllWitnesses => true,
+            };
+        if save {
+            let bytes = std::mem::size_of::<Witness>() + endpoint.variation.len() * 4;
+            self.witness_bytes = self
+                .witness_bytes
+                .checked_add(bytes)
+                .ok_or(QueryError::ResourceLimit)?;
+            if self.witness_bytes > 16 * 1024 * 1024 {
+                return Err(QueryError::ResourceLimit);
+            }
+            self.witnesses.push(Witness {
+                clause: i as u32,
+                game: endpoint.game,
+                variation: endpoint.variation.to_vec(),
+                ply: endpoint.ply,
+                next: endpoint.next,
+                start_ply: start,
+            });
+        }
+        self.found[i] = true;
+        Ok(())
+    }
+    /// Call only after traversing all eligible branches or proving
+    /// decided(). Evidence is returned only for selected records. Positive
+    /// polarity existential leaves have witnesses; negative conclusions do
+    /// not. All matching positive leaves are reported, not a minimal proof.
+    pub fn finish(
+        &self,
+        view: &impl MetadataView,
+        scratch: &mut String,
+    ) -> Result<(Truth, &[Witness])> {
+        let value = self.plan.expression.evaluate(&mut |op| match op {
+            ReplayOp::Metadata(m) => m.evaluate(view, scratch),
+            ReplayOp::Exists(i) => Ok(Truth::known(self.found[*i])),
+        })?;
+        Ok((
+            value,
+            if value == Truth::Yes {
+                &self.witnesses
+            } else {
+                &[]
+            },
+        ))
     }
 }
 
@@ -899,6 +1202,117 @@ mod tests {
         assert!(boards.iter().any(|x| not_rook.holds(x)));
         assert!(boards.iter().any(|x| a.holds(x)));
     }
+
+    #[test]
+    fn replay_clauses_independent_simultaneous_negative_and_branch_witnesses() {
+        let boards = [
+            gigachess::fen::parse_fen("4k3/8/8/8/8/8/P7/R3K3 w - - 0 1").unwrap(),
+            gigachess::fen::parse_fen("4k3/8/8/8/8/8/8/4K3 b - - 0 1").unwrap(),
+        ];
+        let w = Window::new(
+            1,
+            40,
+            1,
+            MoveNumbering::Relative,
+            VariationScope::AllVariations,
+        )
+        .unwrap();
+        let rook = Expr::atom(BoardAtom::RoleCount {
+            color: Color::White,
+            role: Role::Rook,
+            min: 1,
+            max: 1,
+        });
+        let pawnless = Expr::atom(BoardAtom::PawnMask {
+            color: Color::White,
+            mask: 0,
+        });
+        let exists = |expression| {
+            Expr::atom(RecordAtom::Exists(
+                PositionSearch::new(expression, w).unwrap(),
+            ))
+        };
+        let view = View {
+            event: Fact::Missing,
+            site: Fact::Missing,
+            year: Fact::Missing,
+        };
+        let labels = MoveLabels::new(&boards[0]);
+        let mut scratch = String::new();
+        let query = Query::new(exists(rook.clone()).and(exists(pawnless.clone())))
+            .with_projection(Projection::AllWitnesses);
+        let plan = ReplayPlan::new(&query, &Caps, true).unwrap();
+        let mut state = plan.state();
+        let ep = |ply, next| OccurrenceRef {
+            game: GameId(1),
+            variation: &[],
+            ply,
+            next,
+        };
+        state.observe(&boards[0], labels, ep(0, Some(10))).unwrap();
+        let mut prefix = Vec::new();
+        state.save_prefix(&mut prefix);
+        state.observe(&boards[1], labels, ep(1, None)).unwrap();
+        state.restore_prefix(&prefix).unwrap();
+        state
+            .branch_root(OccurrenceRef {
+                game: GameId(1),
+                variation: &[0, 0],
+                ply: 0,
+                next: Some(11),
+            })
+            .unwrap();
+        let (truth, hits) = state.finish(&view, &mut scratch).unwrap();
+        assert_eq!(truth, Truth::Yes);
+        assert_eq!(
+            hits.iter()
+                .map(|h| (h.clause, h.ply, h.variation.clone(), h.next))
+                .collect::<Vec<_>>(),
+            vec![
+                (0, 0, vec![], Some(10)),
+                (1, 1, vec![], None),
+                (0, 0, vec![0, 0], Some(11))
+            ]
+        );
+        assert!(hits.iter().all(|h| h.borrowed().well_formed()));
+        for (expression, expected) in [
+            (exists(rook.clone().and(pawnless)), Truth::No),
+            (exists(rook.clone()).negate(), Truth::No),
+            (exists(rook.negate()), Truth::Yes),
+        ] {
+            let q = Query::new(expression);
+            let p = ReplayPlan::new(&q, &Caps, true).unwrap();
+            let mut s = p.state();
+            for (i, b) in boards.iter().enumerate() {
+                s.observe(b, labels, ep(i as u32, None)).unwrap();
+            }
+            assert_eq!(s.finish(&view, &mut scratch).unwrap().0, expected);
+        }
+        assert!(matches!(
+            ReplayPlan::new(&query, &Caps, false),
+            Err(QueryError::Unsupported(_))
+        ));
+        state.reset();
+        assert_eq!(
+            state.finish(&view, &mut scratch).unwrap(),
+            (Truth::No, &[][..])
+        );
+        let black = gigachess::fen::parse_fen("4k3/8/8/8/8/8/8/4K3 b - - 0 17").unwrap();
+        let labels = MoveLabels::new(&black);
+        assert_eq!(
+            (0..5)
+                .map(|p| labels.at(p, MoveNumbering::Fen))
+                .collect::<Vec<_>>(),
+            vec![17, 17, 18, 18, 19]
+        );
+        assert_eq!(
+            (0..5)
+                .map(|p| labels.at(p, MoveNumbering::Relative))
+                .collect::<Vec<_>>(),
+            vec![1, 1, 2, 2, 3]
+        );
+    }
+
     #[test]
     fn windows_and_branch_prefix_are_local() {
         let w = Window::new(
