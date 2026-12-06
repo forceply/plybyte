@@ -1022,19 +1022,19 @@ impl Query {
         has(&self.expression)
     }
     pub fn validate(&self) -> Result<()> {
-        if let Some(inventory) = self.annotation_inventory {
-            if inventory == crate::annotation::Inventory::Unspecified
-                || !self.references_annotations()
-            {
-                return Err(QueryError::Invalid("annotation inventory requirement"));
-            }
-        }
+        // Bound expression depth before traversing it for the inventory check.
         self.expression.validate(|a| match a {
             RecordAtom::Annotation(a) => a.validate(),
             RecordAtom::Metadata(m) => m.validate(),
             RecordAtom::Exists(p) => p.expression.validate(BoardAtom::validate),
             RecordAtom::Terminal(_) => Ok(()),
-        })
+        })?;
+        if self.annotation_inventory.is_some_and(|inventory| {
+            inventory == crate::annotation::Inventory::Unspecified || !self.references_annotations()
+        }) {
+            return Err(QueryError::Invalid("annotation inventory requirement"));
+        }
+        Ok(())
     }
 }
 
