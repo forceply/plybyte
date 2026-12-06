@@ -131,8 +131,8 @@ fn adaptive_report(db: &NativeDatabase, starts: &[Start], c: &Cancel) -> Result<
     let mut rows = serde_json::Map::new();
     for (label, initial, desired) in [
         ("retain", &starts[..81], &starts[..81]),
-        ("drop", &starts[..], &starts[..81]),
-        ("add", &starts[..81], &starts[..]),
+        ("drop", starts, &starts[..81]),
+        ("add", &starts[..81], starts),
         ("replace", &starts[..81], &starts[20..]),
     ] {
         let mut samples = Vec::new();
