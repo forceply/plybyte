@@ -1,0 +1,54 @@
+name: Paired selective metadata coverage
+on:
+  push:
+    branches: [research/p0-selective-metadata]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich]
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Same native workload, isolated physical schemas
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          { git rev-parse HEAD; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/corpus"
+          stem=$(python3 -c 'import json,sys; print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["stem"])' "${{ matrix.tier }}")
+          source="$RUNNER_TEMP/corpus/native/$stem.2cbh"
+          cargo build --locked --release -p plybyte --features cbvault --example preview_metadata_selectivity
+          for mode in compact metadata; do
+            /usr/bin/time -v -o "evidence/$mode-resources.txt" target/release/examples/preview_metadata_selectivity "$source" "$RUNNER_TEMP/$mode.pb" "$RUNNER_TEMP/$mode-copy.pb" "$mode" > "evidence/$mode.json"
+          done
+          python3 scripts/stage-selective-metadata.py
+          git diff > evidence/experiment.patch
+          cargo test --locked -p plybyte --test native_preview
+          cargo build --locked --release -p plybyte --features cbvault --example preview_metadata_selectivity
+          /usr/bin/time -v -o evidence/selective-resources.txt target/release/examples/preview_metadata_selectivity "$source" "$RUNNER_TEMP/selective.pb" "$RUNNER_TEMP/selective-copy.pb" metadata > evidence/selective.json
+          python3 - <<'PYTEST'
+          import json
+          arms=[json.load(open("evidence/"+n+".json")) for n in ("compact","metadata","selective")]
+          assert all(a["complete"] and a["records"]==arms[0]["records"] and a["logical_sha256"]==arms[0]["logical_sha256"] for a in arms)
+          for a in arms[1:]:
+              for k, v in a["queries"].items():
+                  assert all(v[f]==arms[0]["queries"][k][f] for f in ("count","membership_sha256","first_page_sha256")),k
+          PYTEST
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: selective-metadata-${{ matrix.tier }}
+          path: evidence/
