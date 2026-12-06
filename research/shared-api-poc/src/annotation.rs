@@ -56,6 +56,7 @@ pub enum Attachment<'a> {
 pub enum Value<'a> {
     Text(&'a str),
     Symbol(u16),
+    Symbols(&'a [u16]),
     Kind(Kind),
     /// The native item is present, but its logical type is unknown.
     Opaque,
@@ -192,10 +193,17 @@ impl Scan<'_> {
             (Criterion::Text { .. }, Value::Kind(Kind::Text))
             | (Criterion::Symbol(_), Value::Kind(Kind::Symbol)) => Truth::Unknown,
             (Criterion::Symbol(n), Value::Symbol(m)) if *n == m => Truth::Yes,
+            (Criterion::Symbol(n), Value::Symbols(v)) => {
+                if v.contains(n) {
+                    Truth::Yes
+                } else {
+                    Truth::No
+                }
+            }
             (Criterion::Kind(k), v) => {
                 let kind = match v {
                     Value::Text(_) => Kind::Text,
-                    Value::Symbol(_) => Kind::Symbol,
+                    Value::Symbol(_) | Value::Symbols(_) => Kind::Symbol,
                     Value::Kind(k) => k,
                     Value::Opaque | Value::OtherKnown => unreachable!(),
                 };
