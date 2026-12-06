@@ -1749,6 +1749,15 @@ impl PageRequest {
             exact_total: false,
         })
     }
+    /// Exact membership count only: no ranked IDs, cursor or witnesses.
+    /// The caller may normalize sort to Id because counting is independent of ranking.
+    pub fn count_only() -> Self {
+        Self {
+            limit: 0,
+            after: None,
+            exact_total: true,
+        }
+    }
     pub fn after(mut self, cursor: Cursor) -> Self {
         self.after = Some(cursor);
         self
@@ -1807,6 +1816,11 @@ impl<'a> PageCollector<'a> {
         request: &'a PageRequest,
         opening: Option<&'a ExactPosition>,
     ) -> Result<Self> {
+        if request.limit == 0 && request.after.is_some() {
+            return Err(QueryError::Invalid(
+                "count-only request cannot resume a cursor",
+            ));
+        }
         if let Some(c) = &request.after {
             if c.snapshot != snapshot {
                 return Err(QueryError::StaleCursor);
@@ -1825,16 +1839,27 @@ impl<'a> PageCollector<'a> {
         })
     }
     pub fn push(&mut self, id: GameId, view: &impl MetadataView) -> Result<()> {
-        self.total = self.total.checked_add(1).ok_or(QueryError::ResourceLimit)?;
+        if self.request.limit == 0 {
+            return add(&mut self.total, 1);
+        }
         let k = self.query.sort.key(id, view)?;
+        self.push_key(k).map(|_| ())
+    }
+    fn push_key(&mut self, k: SortKey) -> Result<bool> {
+        add(&mut self.total, 1)?;
         if self.request.after.as_ref().is_some_and(|c| k <= c.after) {
-            return Ok(());
+            return Ok(false);
+        }
+        if self.keys.len() == self.request.limit + 1
+            && self.keys.last().is_some_and(|last| k > *last)
+        {
+            return Ok(false);
         }
         self.keys.insert(k);
         if self.keys.len() > self.request.limit + 1 {
             self.keys.pop_last();
         }
-        Ok(())
+        Ok(true)
     }
     /// A validated exclusive native ID lower bound. Exact totals and
     /// non-ID sorts still require the complete eligible record set.
@@ -2100,9 +2125,11 @@ impl<'a> ExplorerCollector<'a> {
         next: Option<u16>,
         view: &impl MetadataView,
     ) -> Result<()> {
+        if self.page.request.limit == 0 {
+            return add(&mut self.page.total, 1);
+        }
         let key = self.page.query.sort.key(id, view)?;
-        self.page.push(id, view)?;
-        if self.page.keys.contains(&key) {
+        if self.page.push_key(key)? {
             self.rows.insert(key, ExplorerRow { id, ply, next });
             if self.rows.len() > self.page.request.limit + 1 {
                 self.rows.pop_last();
