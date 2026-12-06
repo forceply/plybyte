@@ -1035,7 +1035,9 @@ pub fn visit_shared_mainline_first(
     let Some(n) = key_game_count_hint(r, &k)? else {
         return Ok(false);
     };
-    if n.saturating_mul(2) > records {
+    // Broad positions still favor a sequential header scan. The cutoff
+    // remains provisional until same-snapshot corpus qualification.
+    if n.saturating_mul(4) > records.saturating_mul(3) {
         return Ok(false);
     }
     visit_exact(r, &k, DEFAULT_BITS, source, c, None, |hits| {

@@ -904,9 +904,12 @@ fn main() {
                     Ok(())
                 })
                 .unwrap();
-                if name == "e4-nf6-selective" {
+                if name == "e4-nf6-selective" || name == "e4-date" {
                     assert!(used_postings, "selective posting path");
                     assert!(examined < import.committed);
+                }
+                if name.starts_with("start") {
+                    assert!(!used_postings, "broad root must retain native scan");
                 }
             }
             assert_eq!(a.total, b.total, "{name} explorer total");
