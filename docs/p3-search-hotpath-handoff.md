@@ -77,3 +77,29 @@ Consolidated source-only draft PR 8 against P0 7f2ecfb: e2dd916 qualified paging
 Run 47584085046 fully successful at 25k and rich 100k on Compact, Personal and Reference. Rich complete statistics across all 40 combinations per profile equal the matched baseline (120 comparisons). Smoke additionally passed 240 independent oracle comparisons (both arms, all three profiles). Across both tiers 139/240 paired opening medians improved by >=1.1x; none regressed by that factor. Rich Compact 40/40, Personal 17/40, Reference 10/40 wins. Rich Compact root 116.4885->45.4854 ms, player 87.9720->53.0372, opponent 87.4263->52.6841; Personal root 116.3363->45.5600, five-position session 1944.883697->1551.039314; Reference player root 0.2419->0.1440. No schema overhead. Cached and indexed exact paths unaffected; tiny cached timings are not a meaningful claim of further cache acceleration. Scope of the independent oracle remains 25k, rich is matched native equality. All original artifacts archived with verified expansion hashes. Recommend integrating separate projection commit 90edbc2 in PR 8. All 8 original correctness jobs passed.
 
 The combined PR 8 candidate 84e6964 has passed all 35 local focused tests and seven of eight hosted jobs as of this checkpoint; remaining indexes feature-boundary job running. No modification of candidate necessary for evidence-only updates. Final integration remains P0-owned. No further engine or batching research recommended for 0.2. The 3.41M corpus and million-scale variation-specific benchmark are explicit unmeasured limits, not failed gates.
+
+## Final independent review of P0 consolidation
+
+P0 superseded PR 8's original base by independently merging the complete
+P3 source candidate 84e6964 into its own review branch
+research/p0-consolidated-native-02. The resulting exact commit is
+d1c4b18754afb507d906921161873b0ba4835248, parents 358aa1c and 84e6964.
+P3 reviewed the actual merged source without editing P0's worktree.
+Seven matcher/summary/index source and regression files are byte-identical
+to the qualified P3 source. The entire native fragment execution section
+(27,503 bytes), public fragment page implementation (4,547 bytes), opening
+strategy and borrowed aggregation (3,542 bytes), compiled opening filter
+(2,920 bytes), and compact opening projection (943 bytes) are preserved
+byte-for-byte. All appended P3 public native tests and the complete P0
+native test file survive as exact source blocks. P0's borrowed variation,
+capability, ordered retrieval, and durable mutation-receipt interfaces and
+exports remain intact. No experimental survivor batching was introduced.
+
+The exact combined revision passed all eight jobs in correctness
+47590562736 and conformance 47590562714. This supports accepting the
+conflict resolution without another redundant P3 rebase or repeat of the
+already-qualified search benchmark arms. Prior performance measurements
+remain attributable to their exact experimental revisions, not fresh
+measurements of d1c4b18. New P0 runtime upgrade/release work is outside
+P3's acceptance scope. P3 recommends P0's consolidated revision for
+integration, subject to P0's remaining independent release gates.
