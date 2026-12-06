@@ -1451,12 +1451,54 @@ impl chessdb_core_poc::query::MetadataView for SharedHeader<'_> {
         n.map_or(Fact::Missing, Fact::Value)
     }
 }
+/// Only a necessary record-level annotation conjunct warrants an eager
+/// pre-replay read. Board OR annotation can resolve without touching notes.
+fn required_annotation_gate(
+    e: &chessdb_core_poc::query::Expr<chessdb_core_poc::query::RecordAtom>,
+) -> bool {
+    use chessdb_core_poc::query::{Expr, RecordAtom};
+    match e {
+        Expr::Atom(RecordAtom::Annotation(_)) => true,
+        Expr::All(v) => v.iter().any(required_annotation_gate),
+        Expr::Not(e) => matches!(e.as_ref(), Expr::Atom(RecordAtom::Annotation(_))),
+        _ => false,
+    }
+}
 /// The annotation source is attached only to complete annotation-query
 /// evaluation. Ordinary metadata and material queries keep their view.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AnnotationExecutionStats {
+    pub column_lookups: u64,
+    pub payload_bytes: u64,
+    pub items: u64,
+    pub variation_descriptors: u64,
+    pub cache_hits: u64,
+    pub replay_avoided: u64,
+}
+impl AnnotationExecutionStats {
+    fn add(&self, other: Self) -> Self {
+        Self {
+            column_lookups: self.column_lookups + other.column_lookups,
+            payload_bytes: self.payload_bytes + other.payload_bytes,
+            items: self.items + other.items,
+            variation_descriptors: self.variation_descriptors + other.variation_descriptors,
+            cache_hits: self.cache_hits + other.cache_hits,
+            replay_avoided: self.replay_avoided + other.replay_avoided,
+        }
+    }
+}
+// Bounded lazy fanout: one traversal for up to sixteen compiled leaves.
+// Larger valid expressions fall back to one predicate at a time.
+const ANNOTATION_FANOUT: usize = 16;
+type AnnotationStats = std::cell::Cell<AnnotationExecutionStats>;
 struct AnnotationRecordView<'s, 'db, 'h> {
     pinned: &'s Pinned<'db>,
     header: &'s SharedHeader<'h>,
     cancel: &'s Cancel,
+    predicates: &'s [&'s chessdb_core_poc::annotation::Compiled],
+    cache: std::cell::Cell<Option<[chessdb_core_poc::query::Truth; ANNOTATION_FANOUT]>>,
+    stats: &'s AnnotationStats,
+    optimize: bool,
 }
 impl chessdb_core_poc::query::MetadataView for AnnotationRecordView<'_, '_, '_> {
     fn text(&self, f: chessdb_core_poc::query::TextField) -> chessdb_core_poc::query::Fact<&str> {
@@ -1484,7 +1526,54 @@ impl chessdb_core_poc::query::MetadataView for AnnotationRecordView<'_, '_, '_> 
     ) -> chessdb_core_poc::query::Result<chessdb_core_poc::query::Truth> {
         use chessdb_core_poc::{annotation::BorrowedAnnotations, query as q};
         let cancelled = || self.cancel.check().is_err();
-        self.evaluate(p, scratch, q::Cancellation(Some(&cancelled)))
+        let cancel = q::Cancellation(Some(&cancelled));
+        cancel.check()?;
+        if !self.optimize || self.predicates.len() > ANNOTATION_FANOUT {
+            return self.evaluate(p, scratch, cancel);
+        }
+        let Some(i) = self.predicates.iter().position(|a| std::ptr::eq(*a, p)) else {
+            return self.evaluate(p, scratch, cancel);
+        };
+        if let Some(cached) = self.cache.get() {
+            self.stats
+                .set(self.stats.get().add(AnnotationExecutionStats {
+                    cache_hits: 1,
+                    ..Default::default()
+                }));
+            return Ok(cached[i]);
+        }
+        if self.predicates.len() == 1 {
+            let truth = self.evaluate(p, scratch, cancel)?;
+            let mut cached = [q::Truth::Unknown; ANNOTATION_FANOUT];
+            cached[0] = truth;
+            self.cache.set(Some(cached));
+            return Ok(truth);
+        }
+        use chessdb_core_poc::annotation::{Demand, Scan};
+        let mut demand = Demand::default();
+        let mut scans: [Option<Scan<'_>>; ANNOTATION_FANOUT] = std::array::from_fn(|i| {
+            self.predicates.get(i).map(|p| {
+                let d = p.demand();
+                demand.text |= d.text;
+                demand.symbols |= d.symbols;
+                p.scan()
+            })
+        });
+        let complete = self.visit_annotations(
+            demand,
+            |item| {
+                for scan in scans.iter_mut().flatten() {
+                    if !scan.matched() {
+                        scan.observe(item, scratch, cancel)?;
+                    }
+                }
+                Ok(())
+            },
+            cancel,
+        )?;
+        let result = scans.map(|s| s.map_or(q::Truth::Unknown, |s| s.finish(complete)));
+        self.cache.set(Some(result));
+        Ok(result[i])
     }
 }
 impl chessdb_core_poc::annotation::BorrowedAnnotations for AnnotationRecordView<'_, '_, '_> {
@@ -1497,8 +1586,15 @@ impl chessdb_core_poc::annotation::BorrowedAnnotations for AnnotationRecordView<
         cancel: chessdb_core_poc::query::Cancellation<'_>,
     ) -> chessdb_core_poc::query::Result<bool> {
         let (id, plies) = self.header.id_and_plies();
-        self.pinned
-            .visit_shared_annotation_items(id, plies, demand, visit, self.cancel, cancel)
+        self.pinned.visit_shared_annotation_items(
+            id,
+            plies,
+            demand,
+            visit,
+            self.cancel,
+            cancel,
+            Some(self.stats),
+        )
     }
 }
 impl Pinned<'_> {
@@ -1531,22 +1627,31 @@ impl Pinned<'_> {
             visit,
             c,
             q::Cancellation(Some(&cancelled)),
+            None,
         )
         .map_err(shared_query_error)
     }
+    #[allow(clippy::too_many_arguments)]
     fn visit_shared_annotation_items(
         &self,
         id: GameId,
         plies: u32,
         demand: chessdb_core_poc::annotation::Demand,
-        visit: impl FnMut(
+        mut visit: impl FnMut(
             chessdb_core_poc::annotation::AnnotationRef<'_>,
         ) -> chessdb_core_poc::query::Result<()>,
         c: &Cancel,
         cancel: chessdb_core_poc::query::Cancellation<'_>,
+        stats: Option<&AnnotationStats>,
     ) -> chessdb_core_poc::query::Result<bool> {
         use chessdb_core_poc::query as q;
         cancel.check()?;
+        if let Some(s) = stats {
+            s.set(s.get().add(AnnotationExecutionStats {
+                column_lookups: 1,
+                ..Default::default()
+            }));
+        }
         let Some(bytes) = self
             .tables
             .ann
@@ -1555,6 +1660,12 @@ impl Pinned<'_> {
         else {
             return Ok(true);
         };
+        if let Some(s) = stats {
+            s.set(s.get().add(AnnotationExecutionStats {
+                payload_bytes: bytes.len() as u64,
+                ..Default::default()
+            }));
+        }
         let mut lines = None;
         compact_record::visit_annotation_items(
             bytes,
@@ -1575,6 +1686,12 @@ impl Pinned<'_> {
                                 "annotation variation descriptor limit".into(),
                             ));
                         }
+                        if let Some(s) = stats {
+                            s.set(s.get().add(AnnotationExecutionStats {
+                                variation_descriptors: 1,
+                                ..Default::default()
+                            }));
+                        }
                         all.insert(path.to_vec(), u32::try_from(words.len() / 2).map_err(bad)?);
                         Ok(())
                     })
@@ -1591,7 +1708,15 @@ impl Pinned<'_> {
                     .copied()
                     .ok_or(q::QueryError::Undecodable("annotation variation path"))
             },
-            visit,
+            |item| {
+                if let Some(s) = stats {
+                    s.set(s.get().add(AnnotationExecutionStats {
+                        items: 1,
+                        ..Default::default()
+                    }));
+                }
+                visit(item)
+            },
             cancel,
         )?;
         Ok(true)
@@ -1601,21 +1726,13 @@ impl Pinned<'_> {
         state: &'s mut chessdb_core_poc::query::ReplayState<'_>,
         view: &SharedHeader<'_>,
         scratch: &mut String,
-        c: &Cancel,
-        annotations: bool,
+        annotations: Option<&AnnotationRecordView<'_, '_, '_>>,
     ) -> chessdb_core_poc::query::Result<(
         chessdb_core_poc::query::Truth,
         &'s [chessdb_core_poc::query::Witness],
     )> {
-        if annotations {
-            state.finish(
-                &AnnotationRecordView {
-                    pinned: self,
-                    header: view,
-                    cancel: c,
-                },
-                scratch,
-            )
+        if let Some(annotations) = annotations {
+            state.finish(annotations, scratch)
         } else {
             state.finish(view, scratch)
         }
@@ -2987,6 +3104,24 @@ impl Pinned<'_> {
         c: &Cancel,
         use_summary: bool,
     ) -> Result<chessdb_core_poc::query::MeasuredPage> {
+        Ok(self
+            .shared_query_page_annotation_profile(query, request, c, use_summary, true)?
+            .0)
+    }
+    /// Paired same-snapshot native annotation execution control. No format
+    /// change; false retains the original per-leaf decode/replay order.
+    #[doc(hidden)]
+    pub fn shared_query_page_annotation_profile(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        request: &chessdb_core_poc::query::PageRequest,
+        c: &Cancel,
+        use_summary: bool,
+        optimize: bool,
+    ) -> Result<(
+        chessdb_core_poc::query::MeasuredPage,
+        AnnotationExecutionStats,
+    )> {
         use chessdb_core_poc::query as q;
         c.check()?;
         if query.projection() != q::Projection::Ids {
@@ -3007,6 +3142,14 @@ impl Pinned<'_> {
         let needs_attributes = shared_needs_attributes(query);
         let numeric = shared_numeric_header(query);
         let annotations = query.references_annotations();
+        let early_annotations =
+            optimize && annotations && required_annotation_gate(query.expression());
+        let predicates = if annotations && optimize {
+            plan.annotation_predicates()
+        } else {
+            Vec::new()
+        };
+        let stats = AnnotationStats::default();
         let resume = page.ordered_resume_after().map(|id| key(GameId(id.0)));
         let mut diagnostics = q::ExecutionDiagnostics {
             header_only: !plan.needs_replay() && !annotations,
@@ -3049,6 +3192,16 @@ impl Pinned<'_> {
             }
             let view = self.shared_header(id, bytes, numeric, needs_attributes)?;
             diagnostics.eligible_headers += 1;
+            let annotation_view = annotations.then(|| AnnotationRecordView {
+                pinned: self,
+                header: &view,
+                cancel: c,
+                predicates: &predicates,
+                cache: std::cell::Cell::new(None),
+                stats: &stats,
+                optimize,
+            });
+            let annotation_view = annotation_view.as_ref();
             let (matches, header_only) = if plan.needs_replay() {
                 if let Some(answer) = plan.header_decision(&view, &mut scratch) {
                     (answer, true)
@@ -3063,36 +3216,25 @@ impl Pinned<'_> {
                     } else {
                         0
                     };
-                    if excluded != 0 {
-                        if let Some(answer) = plan.summary_decision(&view, &mut scratch, excluded) {
-                            diagnostics.summary_decided += 1;
-                            (answer, false)
-                        } else {
-                            state.reset();
-                            state.exclude_material(excluded);
-                            diagnostics.replayed_records += 1;
-                            self.replay_shared_record(
-                                id,
-                                view.id_and_plies().1,
-                                &mut state,
-                                c,
-                                use_summary,
-                            )?;
-                            (
-                                self.finish_shared_record(
-                                    &mut state,
-                                    &view,
-                                    &mut scratch,
-                                    c,
-                                    annotations,
-                                )
-                                .map_err(shared_query_error)?
-                                .0 == q::Truth::Yes,
-                                false,
-                            )
-                        }
+                    if let Some(answer) = if excluded != 0 {
+                        plan.summary_decision(&view, &mut scratch, excluded)
+                    } else {
+                        None
+                    } {
+                        diagnostics.summary_decided += 1;
+                        (answer, false)
+                    } else if let Some(answer) = annotation_view
+                        .filter(|_| early_annotations)
+                        .and_then(|v| plan.annotation_decision(v, &mut scratch, excluded))
+                    {
+                        stats.set(stats.get().add(AnnotationExecutionStats {
+                            replay_avoided: 1,
+                            ..Default::default()
+                        }));
+                        (answer, false)
                     } else {
                         state.reset();
+                        state.exclude_material(excluded);
                         diagnostics.replayed_records += 1;
                         self.replay_shared_record(
                             id,
@@ -3106,8 +3248,7 @@ impl Pinned<'_> {
                                 &mut state,
                                 &view,
                                 &mut scratch,
-                                c,
-                                annotations,
+                                annotation_view,
                             )
                             .map_err(shared_query_error)?
                             .0 == q::Truth::Yes,
@@ -3115,10 +3256,16 @@ impl Pinned<'_> {
                         )
                     }
                 }
+            } else if let Some(answer) = if annotations && optimize {
+                plan.header_decision(&view, &mut scratch)
+            } else {
+                None
+            } {
+                (answer, true)
             } else {
                 state.reset();
                 (
-                    self.finish_shared_record(&mut state, &view, &mut scratch, c, annotations)
+                    self.finish_shared_record(&mut state, &view, &mut scratch, annotation_view)
                         .map_err(shared_query_error)?
                         .0
                         == q::Truth::Yes,
@@ -3142,10 +3289,13 @@ impl Pinned<'_> {
             }
         }
         c.check()?;
-        Ok(q::MeasuredPage {
-            page: page.finish(),
-            diagnostics,
-        })
+        Ok((
+            q::MeasuredPage {
+                page: page.finish(),
+                diagnostics,
+            },
+            stats.get(),
+        ))
     }
     /// Exact standard explorer projection. Each matching record contributes
     /// its first mainline continuation only. Read header/facts and mapped
@@ -3543,13 +3693,25 @@ impl Pinned<'_> {
         if plan.needs_replay() {
             self.replay_shared_record(id, view.id_and_plies().1, &mut state, c, reuse_material)?;
         }
+        let predicates = plan.annotation_predicates();
+        let stats = AnnotationStats::default();
+        let annotation_view = query
+            .references_annotations()
+            .then(|| AnnotationRecordView {
+                pinned: self,
+                header: &view,
+                cancel: c,
+                predicates: &predicates,
+                cache: std::cell::Cell::new(None),
+                stats: &stats,
+                optimize: true,
+            });
         let (truth, witnesses) = self
             .finish_shared_record(
                 &mut state,
                 &view,
                 &mut String::new(),
-                c,
-                query.references_annotations(),
+                annotation_view.as_ref(),
             )
             .map_err(shared_query_error)?;
         c.check()?;
@@ -4976,6 +5138,137 @@ mod tests {
             ))
             .unwrap());
         assert!(compact_record::opening_projection(&bytes[..28]).is_err());
+    }
+    #[test]
+    fn annotation_fanout_and_early_replay_match_control() {
+        use chessdb_core_poc::text::TextMatch;
+        use chessdb_core_poc::{
+            annotation::{Criterion, Predicate, Scope},
+            query as q,
+        };
+        let root =
+            plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "p3-annotation-fanout")
+                .unwrap();
+        struct Cleanup(PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(root.clone());
+        let db = UnifiedLab::open(&root.join("db"), &root, Some([95; 16])).unwrap();
+        let c = Cancel::default();
+        let mut games = Vec::new();
+        pgn::read_pgn(
+            br#"[Event "A"]
+[Result "*"]
+
+{root} 1. e4 $1 {cafe} (1. d4 $2 {branch} d5) e5 *
+
+[Event "B"]
+[Result "*"]
+
+1. e4 e5 *
+
+[Event "A"]
+[Result "*"]
+
+1. d4 $1 {cafe} d5 *
+"#
+            .as_slice(),
+            &c,
+            |g| {
+                games.push(g);
+                Ok(())
+            },
+        )
+        .unwrap();
+        db.apply(
+            db.read(|s, _| Ok(s.id())).unwrap(),
+            games.into_iter().map(Mutation::Insert).collect(),
+            &c,
+        )
+        .unwrap();
+        let ann = |scope, criterion| {
+            q::Expr::atom(q::RecordAtom::Annotation(Predicate { scope, criterion }))
+        };
+        let text = ann(
+            Scope::Any,
+            Criterion::Text {
+                value: "cafe".into(),
+                mode: TextMatch::Exact,
+            },
+        );
+        let symbol = ann(Scope::MainlineMove, Criterion::Symbol(1));
+        let mut e4 = gigachess::Board::startpos();
+        gigachess::san::play_san(&mut e4, &["e4"]).unwrap();
+        let board = q::Expr::atom(q::RecordAtom::Exists(
+            q::PositionSearch::new(
+                q::Expr::atom(q::BoardAtom::Exact(q::ExactPosition::from_board(&e4))),
+                q::Window::new(
+                    1,
+                    20,
+                    1,
+                    chessdb_core_poc::MoveNumbering::Relative,
+                    q::VariationScope::AllVariations,
+                )
+                .unwrap(),
+            )
+            .unwrap(),
+        ));
+        let meta = q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Text {
+            field: q::TextField::Event,
+            mode: TextMatch::Exact,
+            value: "A".into(),
+        }));
+        let req = q::PageRequest::new(10).unwrap().with_total();
+        db.read(|s, c| {
+            for (expr, expected) in [
+                (text.clone().and(symbol.clone()), vec![1, 3]),
+                (text.clone().and(symbol.clone()).and(board.clone()), vec![1]),
+                (board.clone().or(text.clone()), vec![1, 2, 3]),
+                (text.clone().negate().and(board.clone()), vec![2]),
+                (
+                    ann(Scope::VariationMove, Criterion::Symbol(2)).and(board.clone()),
+                    vec![1],
+                ),
+                (
+                    ann(Scope::Any, Criterion::Symbol(999)).and(meta.clone()),
+                    vec![],
+                ),
+            ] {
+                let q = q::Query::new(expr.clone());
+                let (base, b) = s.shared_query_page_annotation_profile(&q, &req, c, true, false)?;
+                let (opt, a) = s.shared_query_page_annotation_profile(&q, &req, c, true, true)?;
+                assert_eq!(base.page, opt.page);
+                assert_eq!(
+                    opt.page.ids.iter().map(|x| x.0).collect::<Vec<_>>(),
+                    expected
+                );
+                assert!(a.column_lookups <= b.column_lookups);
+                assert!(opt.diagnostics.replayed_records <= base.diagnostics.replayed_records);
+                let w = q::Query::new(expr).with_projection(q::Projection::AllWitnesses);
+                for id in 1..=3 {
+                    let got = s.shared_record_witnesses(GameId(id), &w, c)?;
+                    assert_eq!(got.is_some(), expected.contains(&id));
+                    assert_eq!(
+                        got,
+                        s.shared_record_witnesses_replay_control(GameId(id), &w, c)?
+                    );
+                }
+            }
+            let q = q::Query::new(text.clone().and(symbol.clone()).and(board.clone()));
+            let (base, b) = s.shared_query_page_annotation_profile(&q, &req, c, true, false)?;
+            let (opt, a) = s.shared_query_page_annotation_profile(&q, &req, c, true, true)?;
+            assert!(a.cache_hits > 0);
+            assert!(a.payload_bytes < b.payload_bytes);
+            assert_eq!(a.replay_avoided, 1);
+            assert_eq!(base.diagnostics.replayed_records, 3);
+            assert_eq!(opt.diagnostics.replayed_records, 2);
+            Ok(())
+        })
+        .unwrap();
+        db.close();
     }
     #[test]
     fn shared_numeric_projection_matches_full_header_facts() {
