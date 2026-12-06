@@ -41,6 +41,8 @@ jobs:
           cp target/release/examples/preview_footprint "$RUNNER_TEMP/builder"
           cp target/release/examples/material_experiment "$RUNNER_TEMP/native-material"
           cp target/release/examples/material_combined_bench "$RUNNER_TEMP/native-combined"
+          "$RUNNER_TEMP/native-combined" "$RUNNER_TEMP/preflight.pb" smoke --fixture > evidence/preflight.json
+          rm -f "$RUNNER_TEMP/preflight.pb" "$RUNNER_TEMP/preflight.pb-lock"
           rm -rf target
       - name: Pinned corrected CBVault comparator
         if: matrix.tier == 'standard' || matrix.tier == 'scale'

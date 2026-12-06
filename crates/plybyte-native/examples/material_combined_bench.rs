@@ -54,7 +54,7 @@ fn rook() -> MaterialQuery {
         ..Default::default()
     };
     MaterialQuery {
-        white: s.clone(),
+        white: s,
         black: s,
         ..Default::default()
     }
@@ -122,7 +122,7 @@ fn comparison(
             samples.push(ns);
         }
         samples.remove(0);
-        rows.push(json!({"arm":["separate_auto","fused_replay","fused_auto"][arm],"ns":samples,"work":receipt}));
+        rows.push(json!({"arm":(["separate_auto","fused_replay","fused_auto"][arm]),"ns":samples,"work":receipt}));
     }
     Ok(json!({"case":name,"identity":baseline,"arms":rows}))
 }
@@ -269,9 +269,30 @@ fn pawn_summary_bench(lab: &UnifiedLab, c: &Cancel) -> Any<Value> {
 }
 fn main() -> Any<()> {
     let args: Vec<_> = std::env::args().collect();
-    assert_eq!(args.len(), 3);
+    assert!(args.len() == 3 || (args.len() == 4 && args[3] == "--fixture"));
     let path = Path::new(&args[1]);
     let c = Cancel::default();
+    if args.len() == 4 {
+        let db = NativeDatabase::create(
+            path,
+            plybyte_native::IndexOptions::PERSONAL,
+            NativeOptions {
+                map_bytes: 64 * 1024 * 1024,
+                max_read_age: Duration::from_secs(30),
+            },
+        )?;
+        let imported = db
+            .import_pgn(
+                std::io::Cursor::new(include_bytes!(
+                    "../../../benchmarks/lmdb-qualification/material-fixture.pgn"
+                )),
+                4,
+                &c,
+            )
+            .map_err(|e| format!("{e:?}"))?;
+        assert_eq!(imported.committed, 14);
+        db.close();
+    }
     let lab = UnifiedLab::open_configured(
         path,
         None,
