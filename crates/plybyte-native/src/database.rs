@@ -710,8 +710,21 @@ impl ReadSnapshot<'_> {
         target: &chessdb_core_poc::query::ExactPosition,
         request: &chessdb_core_poc::query::PageRequest,
     ) -> plybyte_core::Result<chessdb_core_poc::query::ExplorerPage> {
+        Ok(self
+            .inner
+            .shared_opening_page_mode(query, target, request, self.cancel, false)?
+            .0)
+    }
+    /// Observed native execution path and candidate header count, not estimates.
+    #[doc(hidden)]
+    pub fn shared_opening_page_measured(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        target: &chessdb_core_poc::query::ExactPosition,
+        request: &chessdb_core_poc::query::PageRequest,
+    ) -> plybyte_core::Result<(chessdb_core_poc::query::ExplorerPage, bool, u64)> {
         self.inner
-            .shared_opening_page_mode(query, target, request, self.cancel, false)
+            .shared_opening_page_mode(query, target, request, self.cancel, true)
     }
     /// Verify one record and return clause-attributed occurrence evidence.
     pub fn shared_record_witnesses(

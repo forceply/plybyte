@@ -88,6 +88,7 @@ fn main() {
         "source.2cbh native.pb [smoke|rich]"
     );
     let scale = a.get(2).is_some_and(|v| v == "standard");
+    let explorer_only = a.get(2).is_some_and(|v| v == "explorer");
     let temporal = a
         .get(2)
         .is_some_and(|v| v == "smoke" || v == "rich" || v == "standard");
@@ -97,7 +98,11 @@ fn main() {
     let c = Cancel::default();
     let db = NativeDatabase::create(
         Path::new(&a[1]),
-        IndexOptions::PERSONAL,
+        if explorer_only {
+            IndexOptions::REFERENCE
+        } else {
+            IndexOptions::PERSONAL
+        },
         NativeOptions {
             map_bytes: 8usize * 1024 * 1024 * 1024,
             max_read_age: Duration::from_secs(1800),
@@ -521,6 +526,9 @@ fn main() {
             )
         });
     }
+    if explorer_only {
+        cases.clear();
+    }
     // Independent common borrowed-line consumer: neither backend's
     // occurrence matcher is involved in this comparison.
     let mut checked_records = 0u64;
@@ -530,7 +538,7 @@ fn main() {
     let mut cb_scratch = cbvault::bridge::GameBuf::new();
     db.read(&c, |s| {
         for (&local, &source) in &map {
-            if scale && local % 100 != 0 {
+            if explorer_only || scale && local % 100 != 0 {
                 continue;
             }
             checked_records += 1;
@@ -819,6 +827,14 @@ fn main() {
             .copied()
             .unwrap();
         e4.play_checkered(e4_move).unwrap();
+        let mut nf6 = e4;
+        let mv = e4
+            .legal_moves()
+            .iter()
+            .find(|m| m.from().0 == 62 && m.to().0 == 45)
+            .copied()
+            .unwrap();
+        nf6.play_checkered(mv).unwrap();
         let rating = |f| number(f, Some(1800), Some(2300));
         let either = rating(q::NumberField::WhiteElo).or(rating(q::NumberField::BlackElo));
         let both = rating(q::NumberField::WhiteElo).and(rating(q::NumberField::BlackElo));
@@ -831,6 +847,12 @@ fn main() {
                 q::Sort::StrongestDescending,
             ),
             ("e4-date", e4, q::Expr::True, q::Sort::DateDescending),
+            (
+                "e4-nf6-selective",
+                nf6,
+                q::Expr::True,
+                q::Sort::StrongestDescending,
+            ),
             ("e4-either", e4, either, q::Sort::WhiteEloDescending),
             (
                 "e4-both-year",
@@ -848,10 +870,45 @@ fn main() {
                 .unwrap();
             let cb_ms = t.elapsed().as_secs_f64() * 1000.;
             let t = Instant::now();
-            let b = db
-                .read(&c, |s| s.shared_opening_page(&query, &target, &req))
+            let (b, used_postings, examined) = db
+                .read(&c, |s| {
+                    s.shared_opening_page_measured(&query, &target, &req)
+                })
                 .unwrap();
             let pb_ms = t.elapsed().as_secs_f64() * 1000.;
+            let mut replay_ms = Vec::new();
+            let mut auto_ms = Vec::new();
+            if explorer_only {
+                db.read(&c, |s| {
+                    for round in 0..3 {
+                        for auto in if round % 2 == 0 {
+                            [true, false]
+                        } else {
+                            [false, true]
+                        } {
+                            let t = Instant::now();
+                            let p = if auto {
+                                s.shared_opening_page(&query, &target, &req)?
+                            } else {
+                                s.shared_opening_page_replay_control(&query, &target, &req)?
+                            };
+                            let ms = t.elapsed().as_secs_f64() * 1000.;
+                            assert_eq!(p, b);
+                            if auto {
+                                auto_ms.push(ms);
+                            } else {
+                                replay_ms.push(ms);
+                            }
+                        }
+                    }
+                    Ok(())
+                })
+                .unwrap();
+                if name == "e4-nf6-selective" {
+                    assert!(used_postings, "selective posting path");
+                    assert!(examined < import.committed);
+                }
+            }
             assert_eq!(a.total, b.total, "{name} explorer total");
             assert_eq!(
                 a.continuations, b.continuations,
@@ -930,7 +987,7 @@ fn main() {
                     digest.update(n.to_be_bytes());
                 }
             }
-            explorer_reports.insert(name.into(),serde_json::json!({"total":b.total,"buckets":b.continuations.len(),"sha256":format!("{:x}",digest.finalize()),"cbvault_ms":cb_ms,"plybyte_ms":pb_ms}));
+            explorer_reports.insert(name.into(),serde_json::json!({"total":b.total,"buckets":b.continuations.len(),"sha256":format!("{:x}",digest.finalize()),"cbvault_ms":cb_ms,"plybyte_ms":pb_ms,"used_postings":used_postings,"examined_headers":examined,"same_snapshot_auto_ms":auto_ms,"same_snapshot_replay_ms":replay_ms}));
         }
     }
     assert_eq!(

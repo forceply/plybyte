@@ -2965,7 +2965,9 @@ impl Pinned<'_> {
         request: &chessdb_core_poc::query::PageRequest,
         c: &Cancel,
     ) -> Result<chessdb_core_poc::query::ExplorerPage> {
-        self.shared_opening_page_mode(query, target, request, c, true)
+        Ok(self
+            .shared_opening_page_mode(query, target, request, c, true)?
+            .0)
     }
     pub fn shared_opening_page_mode(
         &self,
@@ -2974,7 +2976,7 @@ impl Pinned<'_> {
         request: &chessdb_core_poc::query::PageRequest,
         c: &Cancel,
         use_postings: bool,
-    ) -> Result<chessdb_core_poc::query::ExplorerPage> {
+    ) -> Result<(chessdb_core_poc::query::ExplorerPage, bool, u64)> {
         use chessdb_core_poc::query as q;
         c.check()?;
         let snapshot = q::Snapshot {
@@ -2992,9 +2994,11 @@ impl Pinned<'_> {
         let mut scratch = String::new();
         let numeric = shared_numeric_header(query);
         let needs_attributes = shared_needs_attributes(query);
+        let mut examined = 0u64;
         let mut consume =
             |id: GameId, bytes: &[u8], posting: Option<(u32, Option<u16>)>| -> Result<()> {
                 c.check()?;
+                examined += 1;
                 if !query
                     .eligibility()
                     .accepts(shared_kind(self.tables.record_kind(self.tx, id)?))
@@ -3080,7 +3084,7 @@ impl Pinned<'_> {
             }
         }
         c.check()?;
-        Ok(collector.finish())
+        Ok((collector.finish(), indexed, examined))
     }
     /// Return attributed witnesses for one selected record, with no arbitrary
     /// matching board for independent clauses. None is nonmembership;

@@ -2403,7 +2403,10 @@ fn shared_explorer_selective_postings_equal_native_replay() {
         let target = q::ExactPosition::from_board(&b);
         let query = q::Query::new(q::Expr::True).with_sort(q::Sort::StrongestDescending);
         let req = q::PageRequest::new(1).unwrap().with_total();
-        let indexed = s.shared_opening_page(&query, &target, &req)?;
+        let (indexed, used_postings, examined) =
+            s.shared_opening_page_measured(&query, &target, &req)?;
+        assert!(used_postings);
+        assert_eq!(examined, 2);
         let replay = s.shared_opening_page_replay_control(&query, &target, &req)?;
         assert_eq!(indexed, replay);
         assert_eq!(indexed.total, 2);
