@@ -92,12 +92,12 @@ checksum = "34fb07aac3b9f547c7af8dc897dfe73c10847b6c71130c364bdd7891d979c816"
 
 [[package]]
 name = "cbvault"
-version = "0.4.0"
-source = "git+https://github.com/itshak/cbvault.git?rev=53cf6a942b778adf5f63550f8d44f273883e3869#53cf6a942b778adf5f63550f8d44f273883e3869"
+version = "0.5.0"
+source = "git+https://github.com/itshak/cbvault.git?rev=d7b132fd6b8c759bcfa88825af9735dde7edb05b#d7b132fd6b8c759bcfa88825af9735dde7edb05b"
 dependencies = [
  "cbvault-chess",
  "cbvault-format",
- "chessdb-core-poc",
+ "chessdb",
  "gigachess",
  "rayon",
  "unicode-normalization",
@@ -105,8 +105,8 @@ dependencies = [
 
 [[package]]
 name = "cbvault-chess"
-version = "0.4.0"
-source = "git+https://github.com/itshak/cbvault.git?rev=53cf6a942b778adf5f63550f8d44f273883e3869#53cf6a942b778adf5f63550f8d44f273883e3869"
+version = "0.5.0"
+source = "git+https://github.com/itshak/cbvault.git?rev=d7b132fd6b8c759bcfa88825af9735dde7edb05b#d7b132fd6b8c759bcfa88825af9735dde7edb05b"
 dependencies = [
  "cbvault-format",
  "gigachess",
@@ -114,8 +114,8 @@ dependencies = [
 
 [[package]]
 name = "cbvault-format"
-version = "0.4.0"
-source = "git+https://github.com/itshak/cbvault.git?rev=53cf6a942b778adf5f63550f8d44f273883e3869#53cf6a942b778adf5f63550f8d44f273883e3869"
+version = "0.5.0"
+source = "git+https://github.com/itshak/cbvault.git?rev=d7b132fd6b8c759bcfa88825af9735dde7edb05b#d7b132fd6b8c759bcfa88825af9735dde7edb05b"
 dependencies = [
  "memmap2",
 ]
@@ -146,9 +146,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
-name = "chessdb-core-poc"
-version = "0.0.0"
-source = "git+https://github.com/itshak/plybyte.git?rev=0d36b3067bfe9f429ba80cf29b4bb76607020c51#0d36b3067bfe9f429ba80cf29b4bb76607020c51"
+name = "chessdb"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5f8481ce37f8b6ff9641662d4ca5887442595475aa9542d66742be4c495f86d0"
 dependencies = [
  "gigachess",
  "unicode-normalization",
@@ -294,8 +295,9 @@ dependencies = [
 
 [[package]]
 name = "gigachess"
-version = "0.3.1"
-source = "git+https://github.com/itshak/gigachess-rs.git?rev=b1859ee7d03b0cc9b3e422fac6e1b2c2aa929ff4#b1859ee7d03b0cc9b3e422fac6e1b2c2aa929ff4"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9dd7cb25cd7a6c8478df4c503db1f05bde5679c2179effe28cfd28f8b5929624"
 dependencies = [
  "arrayvec",
  "rayon",
@@ -598,11 +600,11 @@ dependencies = [
 
 [[package]]
 name = "plybyte"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "cbvault",
  "cbvault-format",
- "chessdb-core-poc",
+ "chessdb",
  "gigachess",
  "plybyte-core",
  "plybyte-native",
@@ -612,7 +614,7 @@ dependencies = [
 
 [[package]]
 name = "plybyte-cli"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "plybyte",
  "serde",
@@ -621,7 +623,7 @@ dependencies = [
 
 [[package]]
 name = "plybyte-conformance"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "gigachess",
  "plybyte-core",
@@ -630,7 +632,7 @@ dependencies = [
 
 [[package]]
 name = "plybyte-core"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "gigachess",
  "serde",
@@ -638,9 +640,9 @@ dependencies = [
 
 [[package]]
 name = "plybyte-index-lab"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
- "chessdb-core-poc",
+ "chessdb",
  "gigachess",
  "heed3",
  "miniz_oxide",
@@ -655,10 +657,10 @@ dependencies = [
 
 [[package]]
 name = "plybyte-native"
-version = "0.1.0"
+version = "0.3.0"
 dependencies = [
  "bincode",
- "chessdb-core-poc",
+ "chessdb",
  "getrandom",
  "gigachess",
  "heed3",

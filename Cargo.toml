@@ -4,16 +4,16 @@ exclude = ["vendor/heed3", "vendor/lmdb-master3-sys"]
 members = ["crates/plybyte-core", "crates/plybyte", "crates/plybyte-cli", "crates/plybyte-conformance", "crates/plybyte-index-lab", "crates/plybyte-native"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.3.0"
 edition = "2021"
 license = "MIT"
 rust-version = "1.88"
 repository = "https://github.com/itshak/plybyte"
 
 [workspace.dependencies]
-gigachess = { git = "https://github.com/itshak/gigachess-rs.git", rev = "b1859ee7d03b0cc9b3e422fac6e1b2c2aa929ff4" }
-plybyte-core = { path = "crates/plybyte-core", version = "0.1.0" }
-plybyte = { path = "crates/plybyte", version = "0.1.0" }
+gigachess = "=0.4.0"
+plybyte-core = { path = "crates/plybyte-core", version = "0.3.0" }
+plybyte = { path = "crates/plybyte", version = "0.3.0" }
 plybyte-conformance = { path = "crates/plybyte-conformance" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

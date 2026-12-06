@@ -10,7 +10,7 @@ env:
   CARGO_INCREMENTAL: 0
   CB_BASE: 09326bbcd8232ac766ff0d5530d38267db956930
   CB_EXPERIMENT: 5f82829bff27e1f9eb2a9ea162160f7cf36ece22
-  CB_COMPAT: 53cf6a942b778adf5f63550f8d44f273883e3869
+  CB_COMPAT: d7b132fd6b8c759bcfa88825af9735dde7edb05b
   PB_BASE: a289b03439ba40f7846e9a75d4dae74e2f1e2f90
 jobs:
   compatibility:
@@ -42,9 +42,9 @@ jobs:
           cargo +1.97.1 test --locked --manifest-path "$RUNNER_TEMP/pb/Cargo.toml" -p plybyte-index-lab --features experiments --lib advanced 2>&1 | tee evidence/pb-tests.txt
           if [ "$track" = convergence ]; then
             test "$(git -C "$RUNNER_TEMP/cb" rev-parse HEAD)" = "$CB_COMPAT"
-            for features in "" active-lanes; do
-              cargo +1.97.1 test --locked --manifest-path "$RUNNER_TEMP/pb/research/shared-api-poc/Cargo.toml" --features "$features"
-            done
+            # ChessDB's standalone release qualification owns common tests.
+            # This harness checks actual native consumers instead.
+            cargo +1.97.1 test --locked --manifest-path "$RUNNER_TEMP/pb/research/shared-api-consumer/Cargo.toml" --test annotation_pair
             cargo +1.97.1 run --locked --manifest-path "$RUNNER_TEMP/pb/research/shared-api-consumer/Cargo.toml" --release 2>&1 | tee evidence/shared-consumer.txt
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

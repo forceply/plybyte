@@ -1,3 +1,13 @@
+# Historical shared-query prototype (frozen)
+
+The authoritative implementation is now https://github.com/itshak/chessdb,
+published as chessdb 0.1.0. Do not develop new predicates or consume this
+prototype as a live dependency. This directory is retained exclusively
+for reproducibility of historical experiments and archived benchmark
+receipts. Current native manifests use registry ChessDB 0.1.0.
+
+--- Original research documentation ---
+
 # Native shared type proof of concept (unpublished)
 
 This is an isolated experiment, not a wrapper library or a production

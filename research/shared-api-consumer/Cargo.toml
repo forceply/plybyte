@@ -7,7 +7,7 @@ default-run = "shared-api-consumer"
 [workspace]
 [dependencies]
 cbvault-material-reference = { package = "cbvault", git = "https://github.com/itshak/cbvault.git", rev = "252ea14d50392a7daf08a700238a60d17b584730" }
-cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "53cf6a942b778adf5f63550f8d44f273883e3869" }
+cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "d7b132fd6b8c759bcfa88825af9735dde7edb05b" }
 plybyte = { path = "../../crates/plybyte", default-features = false, features = ["native", "cbvault"] }
 plybyte-index-lab = { path = "../../crates/plybyte-index-lab", features = ["experiments"] }
 plybyte-core = { path = "../../crates/plybyte-core" }
@@ -16,7 +16,7 @@ plybyte-conformance = { path = "../../crates/plybyte-conformance" }
 serde_json = "1"
 sha2 = "=0.10.9"
 
-gigachess = { git = "https://github.com/itshak/gigachess-rs.git", rev = "b1859ee7d03b0cc9b3e422fac6e1b2c2aa929ff4" }
+gigachess = "=0.4.0"
 
 [dev-dependencies]
-cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "53cf6a942b778adf5f63550f8d44f273883e3869" }
+cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "d7b132fd6b8c759bcfa88825af9735dde7edb05b" }
