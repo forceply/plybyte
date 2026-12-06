@@ -828,6 +828,11 @@ impl ReadSnapshot<'_> {
     }
     /// Visit borrowed logical annotation evidence in this snapshot.
     /// This visits the stored record independently of search eligibility.
+    /// A successful true completeness flag describes only the stored logical
+    /// text/symbol inventory, including PGN-projected imported annotations.
+    /// It does not assert original-source completeness or preservation.
+    /// Missing native provenance cannot distinguish authored from imported
+    /// or edited text; unsupported kinds and decode failures remain distinct.
     pub fn visit_shared_annotations(
         &self,
         id: GameId,
