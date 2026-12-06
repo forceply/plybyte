@@ -1,0 +1,67 @@
+{
+  "conclusion": "success",
+  "headSha": "5b06824a8c2a045f855f704166191f3e61fc2aaa",
+  "jobs": [
+    {
+      "completedAt": "2026-12-06T16:50:41Z",
+      "conclusion": "success",
+      "databaseId": 146163771173,
+      "name": "conformance",
+      "startedAt": "2026-12-06T16:49:23Z",
+      "status": "completed",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 2,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy",
+          "number": 3,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.88.0 fmt --manifest-path research/tantivy-position/Cargo.toml --check",
+          "number": 4,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.88.0 clippy --manifest-path research/tantivy-position/Cargo.toml --all-targets --locked -- -D warnings",
+          "number": 5,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.88.0 test --manifest-path research/tantivy-position/Cargo.toml --locked",
+          "number": 6,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 12,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 13,
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/itshak/plybyte/actions/runs/47675356098/job/146163771173"
+    }
+  ],
+  "status": "completed",
+  "url": "https://github.com/itshak/plybyte/actions/runs/47675356098"
+}
