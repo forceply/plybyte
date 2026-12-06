@@ -725,6 +725,38 @@ impl ReadSnapshot<'_> {
             .0
             .into_statistics(&selection, target))
     }
+    /// Exact opening membership without ranking or aggregate construction.
+    pub fn shared_opening_count(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        target: &chessdb_core_poc::query::ExactPosition,
+    ) -> plybyte_core::Result<u64> {
+        use chessdb_core_poc::query as q;
+        let selection = query.clone().with_sort(q::Sort::Id);
+        Ok(self
+            .inner
+            .shared_opening_output(
+                &selection,
+                target,
+                &q::PageRequest::count_only(),
+                self.cancel,
+                true,
+                q::ExplorerOutput::Rows,
+            )?
+            .0
+            .total)
+    }
+    /// Exact query count, with no ranked IDs or witness allocation.
+    pub fn shared_query_count(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+    ) -> plybyte_core::Result<u64> {
+        use chessdb_core_poc::query as q;
+        let selection = query.clone().with_sort(q::Sort::Id);
+        self.shared_query_page(&selection, &q::PageRequest::count_only())?
+            .exact_total
+            .ok_or_else(|| crate::unified_api::shared_query_error(q::QueryError::Backend))
+    }
     /// Ranked rows only. Optional exact count is controlled by PageRequest.
     pub fn shared_opening_rows(
         &self,

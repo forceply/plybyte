@@ -879,6 +879,7 @@ fn main() {
             let mut split_stats_ms = Vec::new();
             let mut split_rows_ms = Vec::new();
             let mut split_next_ms = Vec::new();
+            let mut split_count_ms = Vec::new();
             if explorer_only {
                 let cb_stats = session
                     .opening_statistics(&query, &target, q::Cancellation::default())
@@ -888,6 +889,13 @@ fn main() {
                     .unwrap();
                 assert_eq!(cb_stats.continuations, a.continuations);
                 assert_eq!(cb_stats.total, a.total);
+                assert_eq!(
+                    session
+                        .opening_count(&query, &target, q::Cancellation::default())
+                        .unwrap(),
+                    a.total
+                );
+
                 assert_eq!(cb_rows.rows, a.rows);
                 assert_eq!(cb_rows.page, a.page);
                 db.read(&c, |s| {
@@ -897,6 +905,10 @@ fn main() {
                         split_stats_ms.push(t.elapsed().as_secs_f64() * 1000.);
                         assert_eq!(stats.continuations, b.continuations);
                         assert_eq!(stats.total, b.total);
+                        let t = Instant::now();
+                        assert_eq!(s.shared_opening_count(&query, &target)?, b.total);
+                        split_count_ms.push(t.elapsed().as_secs_f64() * 1000.);
+
                         assert!(stats.matches(
                             b.snapshot,
                             &query.clone().with_sort(q::Sort::DateDescending),
@@ -1062,7 +1074,7 @@ fn main() {
                     digest.update(n.to_be_bytes());
                 }
             }
-            explorer_reports.insert(name.into(),serde_json::json!({"total":b.total,"buckets":b.continuations.len(),"sha256":format!("{:x}",digest.finalize()),"cbvault_ms":cb_ms,"plybyte_ms":pb_ms,"used_postings":used_postings,"examined_headers":examined,"same_snapshot_auto_ms":auto_ms,"same_snapshot_replay_ms":replay_ms,"root_profile_ns":root_profile,"root_profile_stage_names":["record_facts","header_filter","move_body","start_board","continuation","aggregation","ranking","wall"],"next_combined_page_ms":next_page_ms,"split_statistics_ms":split_stats_ms,"split_rows_counted_ms":split_rows_ms,"split_next_count_free_ms":split_next_ms}));
+            explorer_reports.insert(name.into(),serde_json::json!({"total":b.total,"buckets":b.continuations.len(),"sha256":format!("{:x}",digest.finalize()),"cbvault_ms":cb_ms,"plybyte_ms":pb_ms,"used_postings":used_postings,"examined_headers":examined,"same_snapshot_auto_ms":auto_ms,"same_snapshot_replay_ms":replay_ms,"root_profile_ns":root_profile,"root_profile_stage_names":["record_facts","header_filter","move_body","start_board","continuation","aggregation","ranking","wall"],"next_combined_page_ms":next_page_ms,"split_statistics_ms":split_stats_ms,"split_rows_counted_ms":split_rows_ms,"split_next_count_free_ms":split_next_ms,"split_count_only_ms":split_count_ms}));
         }
     }
     assert_eq!(

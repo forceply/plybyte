@@ -2205,6 +2205,13 @@ fn shared_opening_explorer_first_mainline_terminal_and_ranked_snapshot() {
             assert_eq!(page.page.exact_total, Some(3));
             let statistics = s.shared_opening_statistics(&query, &target)?;
             assert_eq!(statistics.total, page.total);
+            assert_eq!(s.shared_opening_count(&query, &target)?, page.total);
+            assert_eq!(s.shared_query_count(&query)?, 3);
+            let counted = s.shared_query_page(&query, &q::PageRequest::count_only())?;
+            assert!(counted.ids.is_empty());
+            assert!(counted.next.is_none());
+            assert_eq!(counted.exact_total, Some(3));
+
             assert_eq!(statistics.continuations, page.continuations);
             assert!(statistics.matches(
                 page.snapshot,

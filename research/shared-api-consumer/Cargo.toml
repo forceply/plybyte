@@ -7,7 +7,7 @@ default-run = "shared-api-consumer"
 [workspace]
 [dependencies]
 cbvault-material-reference = { package = "cbvault", git = "https://github.com/itshak/cbvault.git", rev = "252ea14d50392a7daf08a700238a60d17b584730" }
-cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "e10bb72b04e82cd11c93f4811595cef80f13e704" }
+cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "79b6cbe5f8e9d3d3e7d51b32fe2938aa58204845" }
 plybyte = { path = "../../crates/plybyte", default-features = false, features = ["native", "cbvault"] }
 plybyte-index-lab = { path = "../../crates/plybyte-index-lab", features = ["experiments"] }
 plybyte-core = { path = "../../crates/plybyte-core" }

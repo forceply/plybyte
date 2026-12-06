@@ -677,11 +677,9 @@ impl Tables {
         };
         projected_record_kind(bytes)
     }
-    fn attributes(self, t: &RoTxn, id: GameId) -> Result<Option<RecordAttributes>> {
+    fn decode_attributes(bytes: Option<&[u8]>) -> Result<Option<RecordAttributes>> {
         use bincode::Options;
-        self.facts
-            .get(t, &key(id))
-            .map_err(io)?
+        bytes
             .map(|bytes| {
                 if bytes.len() > MAX_PAYLOAD {
                     return Err(bad("record facts limit"));
@@ -694,6 +692,9 @@ impl Tables {
                     .map_err(bad)
             })
             .transpose()
+    }
+    fn attributes(self, t: &RoTxn, id: GameId) -> Result<Option<RecordAttributes>> {
+        Self::decode_attributes(self.facts.get(t, &key(id)).map_err(io)?)
     }
     fn intern(self, t: &mut RwTxn, name: &str, digest: &mut [u8; 32]) -> Result<u32> {
         // Bidirectional dictionary; exact UTF-8 bytes are retained. Hash keys
@@ -3014,6 +3015,11 @@ impl Pinned<'_> {
         let mut scratch = String::new();
         let numeric = shared_numeric_header(query);
         let needs_attributes = shared_needs_attributes(query);
+        let standard_root = target.holds(&gigachess::Board::startpos());
+        // The measured root replay control deliberately retains the original
+        // two facts lookups and initial board construction.
+        let fast_root = use_postings && standard_root;
+        let reuse_facts = use_postings || !standard_root;
         let mut examined = 0u64;
         let records = self.count()?;
         let index = Lmdb {
@@ -3073,13 +3079,34 @@ impl Pinned<'_> {
             |id: GameId, bytes: &[u8], posting: Option<(u32, Option<u16>)>| -> Result<bool> {
                 c.check()?;
                 examined += 1;
-                if !query
-                    .eligibility()
-                    .accepts(shared_kind(self.tables.record_kind(self.tx, id)?))
-                {
+                let facts = if reuse_facts {
+                    self.tables.facts.get(self.tx, &key(id)).map_err(io)?
+                } else {
+                    None
+                };
+                let kind = if reuse_facts {
+                    facts
+                        .map(projected_record_kind)
+                        .transpose()?
+                        .unwrap_or(RecordKind::Game)
+                } else {
+                    self.tables.record_kind(self.tx, id)?
+                };
+                let load_attrs = || {
+                    if reuse_facts {
+                        Tables::decode_attributes(facts)
+                    } else {
+                        self.tables.attributes(self.tx, id)
+                    }
+                };
+                if !query.eligibility().accepts(shared_kind(kind)) {
                     return Ok(collector.ordered_id_complete());
                 }
-                let mut view = self.shared_header(id, bytes, numeric, needs_attributes)?;
+                let mut view = self.shared_header(id, bytes, numeric, false)?;
+                if needs_attributes {
+                    view.set_attrs(load_attrs()?);
+                }
+
                 if !collector
                     .matches_header(&view, &mut scratch)
                     .map_err(shared_query_error)?
@@ -3088,7 +3115,7 @@ impl Pinned<'_> {
                 }
                 if let Some((ply, next)) = posting {
                     if output.aggregates() && !needs_attributes {
-                        view.set_attrs(self.tables.attributes(self.tx, id)?);
+                        view.set_attrs(load_attrs()?);
                     }
                     collector
                         .push(chessdb_core_poc::GameId(id.0), ply, next, &view)
@@ -3098,6 +3125,19 @@ impl Pinned<'_> {
                 let (start, words) =
                     self.tables
                         .borrowed_moves(self.tx, id, view.id_and_plies().1)?;
+                // Standard root has an exact first occurrence at ply zero.
+                // Still validate the complete borrowed move payload length.
+                // Custom/FEN/Board96 starts retain full identity replay.
+                if fast_root && start == Start::Standard {
+                    let next = words.get(..2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+                    if output.aggregates() && !needs_attributes {
+                        view.set_attrs(load_attrs()?);
+                    }
+                    collector
+                        .push(chessdb_core_poc::GameId(id.0), 0, next, &view)
+                        .map_err(shared_query_error)?;
+                    return Ok(collector.ordered_id_complete());
+                }
                 let mut board = start.board()?;
                 let mut found = None;
                 for (ply, b) in words.chunks_exact(2).enumerate() {
@@ -3116,7 +3156,7 @@ impl Pinned<'_> {
                 }
                 if let Some((ply, next)) = found {
                     if output.aggregates() && !needs_attributes {
-                        view.set_attrs(self.tables.attributes(self.tx, id)?);
+                        view.set_attrs(load_attrs()?);
                     }
                     collector
                         .push(chessdb_core_poc::GameId(id.0), ply, next, &view)
