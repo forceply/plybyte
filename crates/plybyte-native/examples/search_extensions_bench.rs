@@ -276,6 +276,6 @@ fn main() -> Any<()> {
     )?;
     let report = json!({"complete":true,"annotations":annotation_bench(&db,&c)?,"temporal":temporal_bench(&c)?});
     db.close();
-    println!("{}", report);
+    println!("{report}");
     Ok(())
 }
