@@ -30,6 +30,7 @@
 //!   file, or not.
 //! - **Both wings / One wing**: there are pawns on files a-d and on e-h, or all
 //!   pawns stand on one half.
+//!
 //! Temporal windows and persistence belong to PositionSearch, not this board predicate.
 //!
 //! "Tablebases", "Blocked" and "Not blocked" are refused: what ChessBase finds
@@ -124,7 +125,7 @@ impl SideMaterial {
 /// The "Material" search predicate.
 ///
 /// Defaults: every box empty and unticked. Windows are separate.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MaterialCondition {
     /// White's boxes.
     pub white: SideMaterial,
@@ -158,29 +159,6 @@ pub struct MaterialCondition {
     pub both_wings: bool,
     /// "One wing".
     pub one_wing: bool,
-}
-
-impl Default for MaterialCondition {
-    fn default() -> MaterialCondition {
-        MaterialCondition {
-            white: SideMaterial::default(),
-            black: SideMaterial::default(),
-            ignore_colours: false,
-            difference: false,
-            total: false,
-            tablebases: false,
-            opposite_bishops: false,
-            even_bishops: false,
-            good_bishop: false,
-            bad_bishop: false,
-            blocked: false,
-            not_blocked: false,
-            symmetric: false,
-            not_symmetric: false,
-            both_wings: false,
-            one_wing: false,
-        }
-    }
 }
 
 impl MaterialCondition {
