@@ -288,9 +288,118 @@ impl FragmentCondition {
     }
 }
 /// Only existing, qualified pure role-count/exact-pawn primitives here.
+/// Exact chess-position identity, independent of halfmove/fullmove
+/// clocks, hashing and Board96 transport bytes. Active castling rights
+/// retain their rook squares (including Chess960). En passant is part of
+/// identity only if a legal pawn capture is available, matching the
+/// existing native PlyByte exact-key contract.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExactPosition {
+    pieces: [u64; 12],
+    black: bool,
+    chess960: bool,
+    rights: u8,
+    rooks: [u8; 4],
+    ep: u8,
+}
+impl ExactPosition {
+    /// The caller supplies a valid GigaChess board with live check caches.
+    pub fn from_board(b: &Board) -> Self {
+        let mut pieces = [0; 12];
+        for (c, color) in [Color::White, Color::Black].into_iter().enumerate() {
+            for (r, role) in [
+                Role::Pawn,
+                Role::Knight,
+                Role::Bishop,
+                Role::Rook,
+                Role::Queen,
+                Role::King,
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                pieces[c * 6 + r] = b.piece_bb(color, role);
+            }
+        }
+        let rights = b.castling_rights();
+        let mut rooks = [64; 4];
+        for (i, rook) in rooks.iter_mut().enumerate() {
+            if rights & (1 << i) != 0 {
+                *rook = b.castling_rook_square(i as u8).0;
+            }
+        }
+        Self {
+            pieces,
+            black: b.turn() == Color::Black,
+            chess960: b.is_chess960(),
+            rights,
+            rooks,
+            ep: Self::legal_ep(b),
+        }
+    }
+    fn legal_ep(b: &Board) -> u8 {
+        b.en_passant()
+            .filter(|&sq| {
+                b.legal_moves().iter().any(|m| {
+                    m.to() == sq && b.piece_at(m.from()).is_some_and(|p| p.role == Role::Pawn)
+                })
+            })
+            .map_or(64, |s| s.0)
+    }
+    /// Reversible exact identity, no hash collision and no heap allocation.
+    /// Layout matches the existing logical 104-byte native exact key;
+    /// this is not a new storage-format promise.
+    pub fn key(&self) -> [u8; 104] {
+        let mut key = [0; 104];
+        for (i, p) in self.pieces.iter().enumerate() {
+            key[i * 8..i * 8 + 8].copy_from_slice(&p.to_le_bytes());
+        }
+        key[96..100].copy_from_slice(&[
+            u8::from(self.black),
+            u8::from(self.chess960),
+            self.rights,
+            self.ep,
+        ]);
+        key[100..104].copy_from_slice(&self.rooks);
+        key
+    }
+    fn holds(&self, b: &Board) -> bool {
+        if self.black != (b.turn() == Color::Black)
+            || self.chess960 != b.is_chess960()
+            || self.rights != b.castling_rights()
+        {
+            return false;
+        }
+        for (c, color) in [Color::White, Color::Black].into_iter().enumerate() {
+            for (r, role) in [
+                Role::Pawn,
+                Role::Knight,
+                Role::Bishop,
+                Role::Rook,
+                Role::Queen,
+                Role::King,
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                if self.pieces[c * 6 + r] != b.piece_bb(color, role) {
+                    return false;
+                }
+            }
+        }
+        for (i, &rook) in self.rooks.iter().enumerate() {
+            if self.rights & (1 << i) != 0 && rook != b.castling_rook_square(i as u8).0 {
+                return false;
+            }
+        }
+        self.ep == Self::legal_ep(b)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum BoardAtom {
+    Exact(ExactPosition),
     Fragment(FragmentCondition),
     RoleCount {
         color: Color,
@@ -316,16 +425,22 @@ impl BoardAtom {
 }
 #[derive(Clone, Debug)]
 enum BoardOp {
+    Exact(ExactPosition),
     Fragment(matcher::Pattern),
     RoleCount(Color, Role, u8, u8),
     PawnMask(Color, u64),
 }
-pub struct CompiledBoard(Expr<BoardOp>);
+pub struct CompiledBoard(Expr<BoardOp>, bool);
 impl CompiledBoard {
     pub fn new(expr: &Expr<BoardAtom>) -> Result<Self> {
         expr.validate(BoardAtom::validate)?;
-        Ok(Self(expr.compile(&mut |a| {
+        let mut checkers = false;
+        let compiled = expr.compile(&mut |a| {
             Ok(match a {
+                BoardAtom::Exact(p) => {
+                    checkers = true;
+                    BoardOp::Exact(p.clone())
+                }
                 BoardAtom::Fragment(f) => BoardOp::Fragment(matcher::Pattern::new(&f.legacy())),
                 BoardAtom::RoleCount {
                     color,
@@ -335,12 +450,17 @@ impl CompiledBoard {
                 } => BoardOp::RoleCount(*color, *role, *min, *max),
                 BoardAtom::PawnMask { color, mask } => BoardOp::PawnMask(*color, *mask),
             })
-        })?))
+        })?;
+        Ok(Self(compiled, checkers))
+    }
+    pub fn needs_checkers(&self) -> bool {
+        self.1
     }
     pub fn holds(&self, board: &Board) -> bool {
         self.0
             .evaluate(&mut |a| {
                 Ok(Truth::known(match a {
+                    BoardOp::Exact(p) => p.holds(board),
                     BoardOp::Fragment(p) => p.holds(board),
                     BoardOp::RoleCount(c, r, min, max) => {
                         matcher::material_holds(board, *c, *r, *min, *max)
@@ -686,6 +806,7 @@ impl MoveLabels {
 enum ReplayOp {
     Metadata(MetadataOp),
     Exists(usize),
+    Terminal(crate::metadata::Ending),
 }
 struct Clause {
     board: CompiledBoard,
@@ -696,11 +817,13 @@ struct Clause {
 /// One compiled record expression and all its existential board clauses.
 /// Native backends drive one board traversal. The same-board conjunction
 /// is compiled as one board expression, not several existential lanes.
-/// This execution slice refuses terminal/sequence/cross-database criteria.
+/// Terminal classification uses the final mainline board only. Future
+/// sequence and cross-database criteria remain outside this slice.
 pub struct ReplayPlan {
     expression: Expr<ReplayOp>,
     clauses: Vec<Clause>,
     projection: Projection,
+    terminal: bool,
 }
 impl ReplayPlan {
     pub fn new(query: &Query, caps: &impl Capabilities, variations: bool) -> Result<Self> {
@@ -720,6 +843,7 @@ impl ReplayPlan {
             variations: bool,
             positive: bool,
             clauses: &mut Vec<Clause>,
+            terminal: &mut bool,
         ) -> Result<Expr<ReplayOp>> {
             Ok(match e {
                 Expr::True => Expr::True,
@@ -727,8 +851,9 @@ impl ReplayPlan {
                 Expr::Atom(RecordAtom::Metadata(m)) => {
                     Expr::Atom(ReplayOp::Metadata(MetadataOp::compile(m, caps)?))
                 }
-                Expr::Atom(RecordAtom::Terminal(_)) => {
-                    return Err(QueryError::Unsupported("terminal execution"));
+                Expr::Atom(RecordAtom::Terminal(e)) => {
+                    *terminal = true;
+                    Expr::Atom(ReplayOp::Terminal(*e))
                 }
                 Expr::Atom(RecordAtom::Exists(p)) => {
                     if clauses.len() >= 64 {
@@ -745,31 +870,48 @@ impl ReplayPlan {
                     });
                     Expr::Atom(ReplayOp::Exists(i))
                 }
-                Expr::Not(x) => {
-                    Expr::Not(Box::new(compile(x, caps, variations, !positive, clauses)?))
-                }
+                Expr::Not(x) => Expr::Not(Box::new(compile(
+                    x, caps, variations, !positive, clauses, terminal,
+                )?)),
                 Expr::All(v) => Expr::All(
                     v.iter()
-                        .map(|x| compile(x, caps, variations, positive, clauses))
+                        .map(|x| compile(x, caps, variations, positive, clauses, terminal))
                         .collect::<Result<_>>()?,
                 ),
                 Expr::Any(v) => Expr::Any(
                     v.iter()
-                        .map(|x| compile(x, caps, variations, positive, clauses))
+                        .map(|x| compile(x, caps, variations, positive, clauses, terminal))
                         .collect::<Result<_>>()?,
                 ),
             })
         }
         let mut clauses = Vec::new();
-        let expression = compile(&query.expression, caps, variations, true, &mut clauses)?;
+        let mut terminal = false;
+        let expression = compile(
+            &query.expression,
+            caps,
+            variations,
+            true,
+            &mut clauses,
+            &mut terminal,
+        )?;
         Ok(Self {
             expression,
             clauses,
             projection: query.projection,
+            terminal,
         })
     }
     pub fn needs_replay(&self) -> bool {
-        !self.clauses.is_empty()
+        self.terminal || !self.clauses.is_empty()
+    }
+    pub fn needs_checkers(&self) -> bool {
+        self.terminal || self.clauses.iter().any(|c| c.board.needs_checkers())
+    }
+    pub fn needs_variation_checkers(&self) -> bool {
+        self.clauses
+            .iter()
+            .any(|c| c.window.scope == VariationScope::AllVariations && c.board.needs_checkers())
     }
     pub fn needs_variations(&self) -> bool {
         self.clauses
@@ -783,6 +925,7 @@ impl ReplayPlan {
             runs: vec![Persistence::default(); self.clauses.len()],
             witnesses: Vec::new(),
             witness_bytes: 0,
+            ending: None,
         }
     }
 }
@@ -820,6 +963,7 @@ pub struct ReplayState<'a> {
     runs: Vec<Persistence>,
     witnesses: Vec<Witness>,
     witness_bytes: usize,
+    ending: Option<crate::metadata::Ending>,
 }
 impl ReplayState<'_> {
     pub fn reset(&mut self) {
@@ -827,11 +971,18 @@ impl ReplayState<'_> {
         self.runs.fill(Persistence::default());
         self.witnesses.clear();
         self.witness_bytes = 0;
+        self.ending = None;
     }
     /// True when no additional board can change any existential truth
     /// or requested evidence. Use only on a validated native stream.
     pub fn needs_variations(&self) -> bool {
         self.plan.needs_variations()
+    }
+    pub fn needs_checkers(&self) -> bool {
+        self.plan.needs_checkers()
+    }
+    pub fn needs_variation_checkers(&self) -> bool {
+        self.plan.needs_variation_checkers()
     }
     fn needs_more_witnesses(&self, i: usize) -> bool {
         let c = &self.plan.clauses[i];
@@ -841,10 +992,12 @@ impl ReplayState<'_> {
                     && c.window.scope == VariationScope::AllVariations))
     }
     pub fn decided(&self) -> bool {
-        self.found
-            .iter()
-            .enumerate()
-            .all(|(i, v)| *v && !self.needs_more_witnesses(i))
+        (!self.plan.terminal || self.ending.is_some())
+            && self
+                .found
+                .iter()
+                .enumerate()
+                .all(|(i, v)| *v && !self.needs_more_witnesses(i))
     }
     /// A backend may reuse its own branch stack and these buffers.
     pub fn save_prefix(&self, out: &mut Vec<Persistence>) {
@@ -866,6 +1019,15 @@ impl ReplayState<'_> {
     ) -> Result<()> {
         if !endpoint.well_formed() || endpoint.variation.len() > 256 {
             return Err(QueryError::Invalid("occurrence identity"));
+        }
+        if self.plan.terminal && endpoint.variation.is_empty() && endpoint.next.is_none() {
+            use crate::metadata::Ending;
+            self.ending = Some(match (board.in_check(), board.count_legal_moves() == 0) {
+                (true, true) => Ending::Mate,
+                (true, false) => Ending::Check,
+                (false, true) => Ending::Stalemate,
+                (false, false) => Ending::Other,
+            });
         }
         for i in 0..self.plan.clauses.len() {
             let clause = &self.plan.clauses[i];
@@ -965,6 +1127,10 @@ impl ReplayState<'_> {
         let value = self.plan.expression.evaluate(&mut |op| match op {
             ReplayOp::Metadata(m) => m.evaluate(view, scratch),
             ReplayOp::Exists(i) => Ok(Truth::known(self.found[*i])),
+            ReplayOp::Terminal(e) => self
+                .ending
+                .map(|v| Truth::known(v == *e))
+                .ok_or(QueryError::Backend),
         })?;
         if value == Truth::Yes {
             self.witnesses.sort_unstable_by(|a, b| {
@@ -1354,6 +1520,71 @@ mod tests {
         );
     }
 
+    #[test]
+    fn exact_positions_and_terminal_share_replay() {
+        let parse = |fen| gigachess::fen::parse_fen(fen).unwrap();
+        let a = parse("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 12");
+        let b = parse("4k3/8/8/3pP3/8/8/8/4K3 w - d6 4 19");
+        let c = parse("4k3/8/8/3pP3/8/8/8/4K3 w - - 0 12");
+        let exact = ExactPosition::from_board(&a);
+        assert_eq!(exact, ExactPosition::from_board(&b));
+        assert_ne!(exact, ExactPosition::from_board(&c));
+        let atom = Expr::atom(BoardAtom::Exact(exact));
+        let compiled = CompiledBoard::new(&atom).unwrap();
+        assert!(compiled.needs_checkers() && compiled.holds(&b) && !compiled.holds(&c));
+        let no_ep = parse("4k3/8/8/3p4/8/8/8/4K3 w - - 0 12");
+        let irrelevant = parse("4k3/8/8/3p4/8/8/8/4K3 w - d6 0 12");
+        assert_eq!(
+            ExactPosition::from_board(&no_ep),
+            ExactPosition::from_board(&irrelevant)
+        );
+        let query = Query::new(Expr::atom(RecordAtom::Terminal(
+            crate::metadata::Ending::Mate,
+        )));
+        let plan = ReplayPlan::new(&query, &Caps, true).unwrap();
+        let mut state = plan.state();
+        assert!(plan.needs_replay() && plan.needs_checkers() && !state.decided());
+        let mate = parse("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1");
+        let view = View {
+            event: Fact::Missing,
+            site: Fact::Missing,
+            year: Fact::Missing,
+        };
+        state
+            .observe(
+                &mate,
+                MoveLabels::new(&mate),
+                OccurrenceRef {
+                    game: GameId(1),
+                    variation: &[],
+                    ply: 0,
+                    next: None,
+                },
+            )
+            .unwrap();
+        assert!(state.decided());
+        assert_eq!(
+            state.finish(&view, &mut String::new()).unwrap().0,
+            Truth::Yes
+        );
+        state.reset();
+        state
+            .observe(
+                &no_ep,
+                MoveLabels::new(&no_ep),
+                OccurrenceRef {
+                    game: GameId(1),
+                    variation: &[],
+                    ply: 0,
+                    next: None,
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            state.finish(&view, &mut String::new()).unwrap().0,
+            Truth::No
+        );
+    }
     #[test]
     fn windows_and_branch_prefix_are_local() {
         let w = Window::new(
