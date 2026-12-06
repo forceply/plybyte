@@ -519,6 +519,102 @@ fn main() {
         }
         reports.insert(name.into(),serde_json::json!({"count":actual.len(),"membership_sha256":format!("{:x}",hash.finalize()),"cbvault_first_page_ms":times_cb,"plybyte_first_page_ms":times_pb,"diagnostics":diagnostics,"witness_count":witness_count,"witness_sha256":format!("{:x}",witness_hash.finalize())}));
     }
+    let mut explorer_reports = serde_json::Map::new();
+    if !scale {
+        let start = gigachess::Board::startpos();
+        let mut e4 = start;
+        let e4_move = start
+            .legal_moves()
+            .iter()
+            .find(|m| m.from().0 == 12 && m.to().0 == 28)
+            .copied()
+            .unwrap();
+        e4.play_checkered(e4_move).unwrap();
+        let rating = |f| number(f, Some(1800), Some(2300));
+        let either = rating(q::NumberField::WhiteElo).or(rating(q::NumberField::BlackElo));
+        let both = rating(q::NumberField::WhiteElo).and(rating(q::NumberField::BlackElo));
+        for (name, board, expr, sort) in [
+            ("start", start, q::Expr::True, q::Sort::Id),
+            ("e4-either", e4, either, q::Sort::WhiteEloDescending),
+            (
+                "e4-both-year",
+                e4,
+                both.and(number(q::NumberField::Year, Some(2015), Some(2026))),
+                q::Sort::YearDescending,
+            ),
+        ] {
+            let target = q::ExactPosition::from_board(&board);
+            let query = q::Query::new(expr).with_sort(sort);
+            let req = q::PageRequest::new(50).unwrap().with_total();
+            let t = Instant::now();
+            let a = session
+                .opening_page(&query, &target, &req, q::Cancellation::default())
+                .unwrap();
+            let cb_ms = t.elapsed().as_secs_f64() * 1000.;
+            let t = Instant::now();
+            let b = db
+                .read(&c, |s| s.shared_opening_page(&query, &target, &req))
+                .unwrap();
+            let pb_ms = t.elapsed().as_secs_f64() * 1000.;
+            assert_eq!(a.total, b.total, "{name} explorer total");
+            assert_eq!(
+                a.continuations, b.continuations,
+                "{name} complete continuation stats"
+            );
+            assert_eq!(a.page.exact_total, b.page.exact_total);
+            assert_eq!(
+                a.page.ids.iter().map(|id| id.0).collect::<Vec<_>>(),
+                b.page.ids.iter().map(|id| map[&id.0]).collect::<Vec<_>>()
+            );
+            assert_eq!(a.page.next.is_some(), b.page.next.is_some());
+            if let (Some(ac), Some(bc)) = (a.page.next, b.page.next) {
+                let an = session
+                    .opening_page(
+                        &query,
+                        &target,
+                        &q::PageRequest::new(50).unwrap().after(ac),
+                        q::Cancellation::default(),
+                    )
+                    .unwrap();
+                let bn = db
+                    .read(&c, |s| {
+                        s.shared_opening_page(
+                            &query,
+                            &target,
+                            &q::PageRequest::new(50).unwrap().after(bc),
+                        )
+                    })
+                    .unwrap();
+                assert_eq!(an.continuations, a.continuations);
+                assert_eq!(bn.continuations, b.continuations);
+                assert_eq!(
+                    an.page.ids.iter().map(|id| id.0).collect::<Vec<_>>(),
+                    bn.page.ids.iter().map(|id| map[&id.0]).collect::<Vec<_>>()
+                );
+            }
+            let mut digest = Sha256::new();
+            for (next, v) in &b.continuations {
+                digest.update([u8::from(next.is_some())]);
+                digest.update(next.unwrap_or_default().to_be_bytes());
+                for n in [
+                    v.count,
+                    v.white_wins,
+                    v.black_wins,
+                    v.draws,
+                    v.both_lost,
+                    v.unfinished,
+                    v.unscored,
+                    v.rating_sum[0],
+                    v.rating_sum[1],
+                    v.rating_count[0],
+                    v.rating_count[1],
+                ] {
+                    digest.update(n.to_be_bytes());
+                }
+            }
+            explorer_reports.insert(name.into(),serde_json::json!({"total":b.total,"buckets":b.continuations.len(),"sha256":format!("{:x}",digest.finalize()),"cbvault_ms":cb_ms,"plybyte_ms":pb_ms}));
+        }
+    }
     assert_eq!(
         db.read(&c, |s| s.verify()).unwrap() as u64,
         import.committed
@@ -526,6 +622,6 @@ fn main() {
     db.close();
     println!(
         "{}",
-        serde_json::json!({"complete":true,"records":import.committed,"queries":reports,"borrowed_variations":{"checked_records":checked_records,"records":branch_records,"lines":branch_count,"sha256":format!("{:x}",branch_hash.finalize())}})
+        serde_json::json!({"complete":true,"records":import.committed,"queries":reports,"explorer":explorer_reports,"borrowed_variations":{"checked_records":checked_records,"records":branch_records,"lines":branch_count,"sha256":format!("{:x}",branch_hash.finalize())}})
     );
 }

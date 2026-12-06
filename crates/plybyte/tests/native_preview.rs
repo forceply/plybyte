@@ -2154,3 +2154,127 @@ fn reference_id_pages_match_unindexed_rows_and_preserve_old_offset_cursors() {
     })
     .unwrap();
 }
+
+#[test]
+fn shared_opening_explorer_first_mainline_terminal_and_ranked_snapshot() {
+    use plybyte::native_query as q;
+    let root = scratch();
+    let db = NativeDatabase::create(
+        &root.0.join("shared-explorer"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
+    let c = Cancel::default();
+    let pgn = r#"[Event "Repeated"]
+[Date "2024.01.??"]
+[WhiteElo "2100"]
+[BlackElo "2000"]
+[Result "1-0"]
+
+1. Nf3 (1. e4 e5) Nf6 2. Ng1 Ng8 3. e4 1-0
+
+[Event "Quiet"]
+[Date "2024.02.??"]
+[WhiteElo "2200"]
+[Result "1/2-1/2"]
+
+1. e4 e5 1/2-1/2
+
+[Event "Terminal"]
+[Date "2024.03.??"]
+[BlackElo "2300"]
+[Result "*"]
+
+*
+"#;
+    db.import_pgn(Input::new(pgn), 3, &c).unwrap();
+    let board = gigachess::Board::startpos();
+    let target = q::ExactPosition::from_board(&board);
+    let query = q::Query::new(q::Expr::True).with_sort(q::Sort::WhiteEloDescending);
+    let req = q::PageRequest::new(1).unwrap().with_total();
+    let cursor = db
+        .read(&c, |s| {
+            let page = s.shared_opening_page(&query, &target, &req)?;
+            assert_eq!(page.total, 3);
+            assert_eq!(page.page.ids, vec![chessdb_core_poc::GameId(2)]);
+            assert_eq!(page.page.exact_total, Some(3));
+            let nf3 = s.header(GameId(1))?;
+            assert_eq!(nf3.white_elo, Some(2100));
+            let g1 = s.game(GameId(1))?;
+            let g2 = s.game(GameId(2))?;
+            let one = &page.continuations[&Some(g1.line.moves[0].word)];
+            let two = &page.continuations[&Some(g2.line.moves[0].word)];
+            assert_eq!(
+                (one.count, one.white_wins, one.rating_sum, one.rating_count),
+                (1, 1, [2100, 2000], [1, 1])
+            );
+            assert_eq!(
+                (two.count, two.draws, two.rating_sum, two.rating_count),
+                (1, 1, [2200, 0], [1, 0])
+            );
+            let term = &page.continuations[&None];
+            assert_eq!(
+                (
+                    term.count,
+                    term.unfinished,
+                    term.rating_sum,
+                    term.rating_count
+                ),
+                (1, 1, [0, 2300], [0, 1])
+            );
+            let cursor = page.page.next.clone().unwrap();
+            let next = s.shared_opening_page(
+                &query,
+                &target,
+                &q::PageRequest::new(1).unwrap().after(cursor.clone()),
+            )?;
+            assert_eq!(next.page.ids, vec![chessdb_core_poc::GameId(1)]);
+            assert_eq!(next.continuations, page.continuations);
+            let mut after_e4 = board;
+            after_e4
+                .play_checkered(gigachess::Move::from_word(g2.line.moves[0].word))
+                .unwrap();
+            let other = q::ExactPosition::from_board(&after_e4);
+            assert!(s
+                .shared_opening_page(
+                    &query,
+                    &other,
+                    &q::PageRequest::new(1).unwrap().after(cursor.clone())
+                )
+                .is_err());
+            let e4 = s.shared_opening_page(&query, &other, &req)?;
+            assert_eq!(e4.total, 2);
+            assert_eq!(e4.continuations[&None].white_wins, 1);
+            assert_eq!(e4.continuations[&Some(g2.line.moves[1].word)].draws, 1);
+            let rating = |field| {
+                q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Number {
+                    field,
+                    min: Some(2150),
+                    max: None,
+                }))
+            };
+            let either = q::Query::new(
+                rating(q::NumberField::WhiteElo).or(rating(q::NumberField::BlackElo)),
+            );
+            assert_eq!(s.shared_opening_page(&either, &target, &req)?.total, 2);
+            let both = q::Query::new(
+                rating(q::NumberField::WhiteElo).and(rating(q::NumberField::BlackElo)),
+            );
+            assert_eq!(s.shared_opening_page(&both, &target, &req)?.total, 0);
+            Ok(cursor)
+        })
+        .unwrap();
+    let sid = db.snapshot_id().unwrap();
+    db.commit(sid, vec![Mutation::Delete(GameId(3))], &c)
+        .unwrap();
+    assert!(matches!(
+        db.read(&c, |s| s.shared_opening_page(
+            &query,
+            &target,
+            &q::PageRequest::new(1).unwrap().after(cursor)
+        )),
+        Err(Error::StaleCursor)
+    ));
+    db.close();
+}
