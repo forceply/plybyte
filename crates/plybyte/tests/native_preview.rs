@@ -1495,3 +1495,130 @@ fn adaptive_opening_selection_preserves_exact_fallback_and_mutations() {
     assert_eq!(db.read(&c, |s| s.verify()).unwrap(), 2);
     db.close();
 }
+
+/// Explicit CI qualification against the frozen developer-preview CLI.
+/// The old process must finish before opening a new native handle.
+#[test]
+fn qualify_old_writer_preserves_native_receipts() {
+    let Some(old) = std::env::var_os("PLYBYTE_OLD_PREVIEW_CLI") else {
+        eprintln!("old CLI qualification requires PLYBYTE_OLD_PREVIEW_CLI");
+        return;
+    };
+    let old = PathBuf::from(old);
+    let root = scratch();
+    let path = root.0.join("old-writer.pb");
+    let c = Cancel::default();
+    let db = NativeDatabase::create(&path, IndexOptions::PERSONAL, opts()).unwrap();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    let expected = db.snapshot_id().unwrap();
+    let record = db.read(&c, |s| s.record(GameId(1))).unwrap();
+    let key = MutationKey([79; 16]);
+    let receipt = db
+        .commit_idempotent(
+            expected,
+            key,
+            vec![Mutation::InsertRecord(record.clone())],
+            &c,
+        )
+        .unwrap();
+    let cached = db
+        .configure_opening_cache(receipt.snapshot, &[Start::Standard], &c)
+        .unwrap();
+    db.close();
+
+    let command = |args: &[&std::ffi::OsStr]| {
+        let output = std::process::Command::new(&old)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "legacy command failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        output.stdout
+    };
+    fn os(s: &str) -> &std::ffi::OsStr {
+        std::ffi::OsStr::new(s)
+    }
+    // Use only supported old public operations. The old writer has no
+    // knowledge of receipt keys and must leave them untouched.
+    let _ = command(&[os("delete"), path.as_os_str(), os("2")]);
+    let _ = command(&[os("verify"), path.as_os_str()]);
+    let copy = root.0.join("old-compact.pb");
+    let _ = command(&[os("compact"), path.as_os_str(), copy.as_os_str()]);
+    for path in [&path, &copy] {
+        let db = NativeDatabase::open(path, opts()).unwrap();
+        let sid = db.snapshot_id().unwrap();
+        assert_eq!(sid.source, cached.source);
+        assert_eq!(sid.generation, cached.generation + 1);
+        assert_eq!(
+            db.read(&c, |s| s.mutation_receipt(key)).unwrap(),
+            Some(receipt.clone())
+        );
+        assert_eq!(db.read(&c, |s| s.verify()).unwrap(), 2);
+        assert_eq!(db.read(&c, |s| s.opening_cache_count()).unwrap(), 1);
+        assert_eq!(
+            db.commit_idempotent(
+                expected,
+                key,
+                vec![Mutation::InsertRecord(record.clone())],
+                &c
+            )
+            .unwrap(),
+            receipt
+        );
+        assert_eq!(db.snapshot_id().unwrap(), sid);
+        db.close();
+    }
+}
+
+/// Isolated hosted Linux volume, never the server root filesystem.
+/// The configured map is larger than the entire temporary filesystem.
+#[cfg(target_os = "linux")]
+#[test]
+fn qualify_filesystem_exhaustion_preserves_durable_prefix() {
+    let Some(volume) = std::env::var_os("PLYBYTE_FAULT_VOLUME") else {
+        eprintln!("filesystem qualification requires isolated PLYBYTE_FAULT_VOLUME");
+        return;
+    };
+    let volume = PathBuf::from(volume);
+    let path = volume.join("filesystem-full.pb");
+    assert!(!path.exists());
+    let c = Cancel::default();
+    let db = NativeDatabase::create(&path, IndexOptions::COMPACT, opts()).unwrap();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    let expected = db.snapshot_id().unwrap();
+    let template = db.read(&c, |s| s.record(GameId(1))).unwrap();
+    let mut large = template.clone();
+    large
+        .game
+        .line
+        .initial_comments
+        .push("x".repeat(1024 * 1024));
+    let key = MutationKey([80; 16]);
+    let changes = (0..12)
+        .map(|_| Mutation::InsertRecord(large.clone()))
+        .collect();
+    let error = db
+        .commit_idempotent(expected, key, changes, &c)
+        .unwrap_err();
+    eprintln!("filesystem exhaustion error: {error:?}");
+    assert!(
+        matches!(error, Error::Io(ref s) if s.contains("No space left on device") || s.contains("os error 28")),
+        "expected actual filesystem exhaustion, got {error:?}"
+    );
+    // Reopen after native failure; a failed commit need not leave the
+    // current environment usable. Previously committed data must survive.
+    db.close();
+    let db = NativeDatabase::open(&path, opts()).unwrap();
+    assert_eq!(db.snapshot_id().unwrap(), expected);
+    db.read(&c, |s| {
+        assert_eq!(s.verify()?, 2);
+        assert_eq!(s.mutation_receipt(key)?, None);
+        assert_eq!(s.record(GameId(1))?, template);
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}
