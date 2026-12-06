@@ -1895,6 +1895,31 @@ impl<'a> ExplorerCollector<'a> {
         view: &impl MetadataView,
     ) -> Result<()> {
         self.continuations.entry(next).or_default().observe(view)?;
+        self.push_rank(id, ply, next, view)
+    }
+    /// Diagnostic only: same aggregate and rank operations as push(),
+    /// measured separately. Per-record clock overhead is not removed.
+    pub fn push_profiled(
+        &mut self,
+        id: GameId,
+        ply: u32,
+        next: Option<u16>,
+        view: &impl MetadataView,
+    ) -> Result<[u64; 2]> {
+        let t = std::time::Instant::now();
+        self.continuations.entry(next).or_default().observe(view)?;
+        let aggregate = t.elapsed().as_nanos() as u64;
+        let t = std::time::Instant::now();
+        self.push_rank(id, ply, next, view)?;
+        Ok([aggregate, t.elapsed().as_nanos() as u64])
+    }
+    fn push_rank(
+        &mut self,
+        id: GameId,
+        ply: u32,
+        next: Option<u16>,
+        view: &impl MetadataView,
+    ) -> Result<()> {
         let key = self.page.query.sort.key(id, view)?;
         self.page.push(id, view)?;
         if self.page.keys.contains(&key) {
