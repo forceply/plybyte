@@ -241,9 +241,7 @@ fn parse_receipt(
     ))
 }
 const MAX_PAYLOAD: usize = 16 * 1024 * 1024;
-pub(crate) fn create_native_file(path: &Path, map_bytes: usize) -> Result<()> {
-    // The native C page-size API is necessary on hosts with 16 KiB OS
-    // pages. Never let a host default produce an incompatible database.
+fn require_official_runtime() -> Result<()> {
     if {
         let v = heed::lmdb_version();
         (v.major, v.minor, v.patch)
@@ -251,6 +249,12 @@ pub(crate) fn create_native_file(path: &Path, map_bytes: usize) -> Result<()> {
     {
         return Err(Error::Unsupported("official LMDB 1.0.3 required"));
     }
+    Ok(())
+}
+pub(crate) fn create_native_file(path: &Path, map_bytes: usize) -> Result<()> {
+    // The native C page-size API is necessary on hosts with 16 KiB OS
+    // pages. Never let a host default produce an incompatible database.
+    require_official_runtime()?;
     let p = std::ffi::CString::new(
         path.to_str()
             .ok_or_else(|| Error::Invalid("UTF-8 database path required".into()))?,
@@ -4339,6 +4343,7 @@ impl UnifiedLab {
         coverage_on_create: Option<IndexOptions>,
         max_read_age: Duration,
     ) -> Result<Self> {
+        require_official_runtime()?;
         if read_only && create.is_some() {
             return Err(Error::ReadOnly);
         }

@@ -122,10 +122,10 @@ fn canonicalize_path(path: &Path) -> io::Result<PathBuf> {
 #[cfg(windows)]
 fn canonicalize_path(path: &Path) -> io::Result<PathBuf> {
     let canonical = path.canonicalize()?;
-    let url = url::Url::from_file_path(&canonical)
-        .map_err(|_e| io::Error::new(io::ErrorKind::Other, "URL passing error"))?;
+    let url =
+        url::Url::from_file_path(&canonical).map_err(|_e| io::Error::other("URL passing error"))?;
     url.to_file_path()
-        .map_err(|_e| io::Error::new(io::ErrorKind::Other, "path canonicalization error"))
+        .map_err(|_e| io::Error::other("path canonicalization error"))
 }
 
 #[cfg(windows)]
@@ -136,7 +136,7 @@ trait OsStrExtLmdb {
 #[cfg(windows)]
 impl OsStrExtLmdb for OsStr {
     fn as_bytes(&self) -> &[u8] {
-        &self.to_str().unwrap().as_bytes()
+        self.to_str().unwrap().as_bytes()
     }
 }
 

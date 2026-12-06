@@ -1,0 +1,8 @@
+[package]
+name="p6-real-collision"
+version="0.0.0"
+edition="2021"
+[workspace]
+[dependencies]
+plybyte-lmdb-sys={path="../../vendor/lmdb-master3-sys"}
+lmdb-master-sys="=0.2.6"

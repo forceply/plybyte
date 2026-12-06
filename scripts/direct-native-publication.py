@@ -271,6 +271,17 @@ cc="1"
     (out/"link-conflict.txt").write_text(p.stderr)
     assert p.returncode and "links" in p.stderr and "lmdb" in p.stderr,p.stderr
     report["cargo_link_conflict_verified"]=True
+    # A real no-links competitor can pass Cargo resolution but interpose C symbols.
+    probe=ROOT/"tools/native-link-probe"
+    r=subprocess.run(["cargo","run","--locked","--manifest-path",str(probe/"Cargo.toml")],
+                     cwd=ROOT,env=env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+    (out/"real-link-collision.txt").write_text(r.stdout,encoding="utf-8")
+    if r.returncode:
+        assert any(x in r.stdout.lower() for x in ("multiple definition","duplicate symbol","lnk2005","already defined")),r.stdout
+        report["real_link_probe"]="linker rejected duplicate symbols"
+    else:
+        assert "PlyByte expected 1.0.3 actual" in r.stdout and "Other expected 0.9.70 actual" in r.stdout,r.stdout
+        report["real_link_probe"]=next(x for x in r.stdout.splitlines() if x.startswith("PlyByte expected"))+"; "+next(x for x in r.stdout.splitlines() if x.startswith("Other expected"))
     receipt.write_text(json.dumps(report,indent=2)+"\n")
     # CLI distribution contains all explicit notices and a dependency inventory.
     cli=out/"cli";(cli/"bin").mkdir(parents=True)

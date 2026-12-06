@@ -1,19 +1,5 @@
-name: P3 Tantivy candidate
+name: P3 Tantivy candidate (historical)
 on:
-  push:
-    paths:
-      - 'research/tantivy-position/**'
-      - 'crates/plybyte-index-lab/**'
-      - 'crates/plybyte-core/**'
-      - 'crates/plybyte-conformance/**'
-      - '.github/workflows/p3-tantivy.yml'
-  pull_request:
-    paths:
-      - 'research/tantivy-position/**'
-      - 'crates/plybyte-index-lab/**'
-      - 'crates/plybyte-core/**'
-      - 'crates/plybyte-conformance/**'
-      - '.github/workflows/p3-tantivy.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,6 +14,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          ref: c6b81c79c71e968053cf34b1842ca9092f38516b
       - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
       - run: cargo +1.88.0 fmt --manifest-path research/tantivy-position/Cargo.toml --check
       - run: cargo +1.88.0 clippy --manifest-path research/tantivy-position/Cargo.toml --all-targets --locked -- -D warnings
