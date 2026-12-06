@@ -195,3 +195,32 @@ Final public platform and combined gates remain required.
 Do not import the optional pawn sidecar, flat material adapter, or
 experimental manoeuvre/event contracts. Retain practical a289b03 and
 P7's pin; optimized private PR16 performance gate remains separate.
+
+## Final candidate ranking and explorer integration checkpoint
+
+Integrated cache+summary pair 47616472795 at f14212d passed all 76
+workload/corpus combinations, including complete material witnesses against
+uncached replay. Rich auto/control medians (ms): rook 378.45/1097.71,
+minor total 555.32/793.41, opposite bishops 883.14/1086.97, backward
+526.84/614.24, passed persistence 861.95/1010.31. Earlier opposite-bishop
+summary-only overhead did not recur. CBVault shared first-page/count versus
+specialized legacy full-ID search still shows 3--25% observed overhead
+across six rich material workloads; these are differing output workloads
+and the legacy sample is a single timing. Do not claim qualified legacy
+performance parity from these measurements.
+
+Extended strongest/black-rating/date rank and bounded first-occurrence
+rows implemented at 48acb3c, PB 40804a2, CB c583219. Paired runs
+47616871075 and 47617265796 passed both tiers; CB 47616805639 passed 6/6.
+Local 82b7de7 native preview 31/31. The prescribed 1.88 CI Clippy gate
+remains authoritative; broad local 1.97 Clippy flagged an unchanged PGN
+modulo expression, not a regression in the new source.
+
+Selective existing full-key posting path added at cfee318/82b7de7.
+0b24832 widens the provisional cutoff to 75%; 47617705404 smoke passed
+with e4-date 17.616 vs 82.457 ms same-snapshot replay, e4-Nf6 0.578 vs
+136.087 ms (364 candidates), broad root retained replay. Rich pending.
+No new physical schema. Exact candidate and application limitations are
+recorded in p0-shared-native-adoption-handoff.md. Superseded P0 CI runs
+were canceled only to prioritize the exact latest revision; no P3/PR16
+review or independent application work was canceled.
