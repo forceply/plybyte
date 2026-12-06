@@ -126,3 +126,45 @@ compares all four arms and both occurrence policies, then exact JSON
 against the independent reference. Test-only CLI case adapter is not a
 public grammar. Hosted qualification pending. Branch-local combined
 replay and optional new material-summary research remain separate.
+
+## Initial measured results and transition-aware follow-up
+
+47604604130 smoke passed all eight CBVault membership comparisons and
+both occurrence modes across four native arms. 47605043131 independent
+oracle passed 204 complete case/scope/occurrence vectors across all four
+native arms, including next moves2 words. Exact artifacts archived with
+expanded SHA256. At 25k, warm first-hit median ms (CBVault / native replay /
+native auto): rook ending 112.188/168.394/32.300; pawn ending
+113.969/172.085/18.821; backward pawn ending 120.367/174.720/21.206;
+combined total 92.565/132.621/42.649; difference 101.069/143.317/121.695;
+passed 102.924/143.630/148.705; strict early 6.873/16.464/31.146;
+symmetry 24.270/38.921/44.318. Pawn ending replays 1352 of 25000,
+94.592% eliminated, rook ending 2946. Passed and symmetry eliminate none;
+early eliminates only 998 and incurs extra early-mask decoding.
+Personal file 27938816 B, existing summary live pages 4829184 B,
+build 3.867 s on this runner. No added persistent bytes.
+
+Transition branch research/p3-material-transitions retains the original
+uncached replay and uncached full-summary controls. Cache exact compiled
+predicate and hopeless result between non-material-changing moves.
+Ordinary bishop moves preserve square colour; captures, promotions and
+diagonal pawn moves (including EP) invalidate, and any pawn move
+invalidates when pawn geometry is requested. No other piece placements
+are read by the pinned evaluator. Legal null and castling preserve
+counts/pawn geometry/bishop colours. Persistence still advances at each
+eligible endpoint. A pure-count query through move 1 on Start::Standard
+has invariant counts across the initial board and first two plies;
+test enumerates every legal GigaChess pair plus legal nulls. Exact
+prefix endpoints retain actual next words, no invented matches or
+implicit exclusion of custom starts. This prefix proof is not a
+general record integrity validator. Predicate evaluations and actual
+replayed moves are separately counted; compare their measured counts,
+not an inferred avoided-moves counter. Automatic planner skips summaries
+for last <=2 or start-eligible first-hit, small metadata set, or sample
+with >=56 of 64 possible candidates. These are provisional thresholds
+only; the sample does not reject any candidate. Six-arm 25k/rich CI and
+six-arm independent occurrence oracle pending. No changed persistent
+summary or new storage. Initial strict CI 47604607229 failed on
+collapsible_if, fixed in cbf43be; new validation and transition gates
+required. Broader combined branch-local native execution and optional
+material-specific summary/postings remain outstanding.
