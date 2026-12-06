@@ -665,6 +665,23 @@ impl ReadSnapshot<'_> {
     ) -> plybyte_core::Result<chessdb_core_poc::query::Page> {
         self.inner.shared_metadata_page(query, request, self.cancel)
     }
+    /// Experimental shared record query; native mainline replay and
+    /// metadata-only execution use the same typed expression model.
+    pub fn shared_query_page(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        request: &chessdb_core_poc::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb_core_poc::query::Page> {
+        self.inner.shared_query_page(query, request, self.cancel)
+    }
+    /// Verify one record and return clause-attributed occurrence evidence.
+    pub fn shared_record_witnesses(
+        &self,
+        id: GameId,
+        query: &chessdb_core_poc::query::Query,
+    ) -> plybyte_core::Result<Option<Vec<chessdb_core_poc::query::Witness>>> {
+        self.inner.shared_record_witnesses(id, query, self.cancel)
+    }
     pub fn shared_metadata_capabilities(&self) -> impl chessdb_core_poc::query::Capabilities {
         crate::unified_api::SharedMetadataCapabilities
     }

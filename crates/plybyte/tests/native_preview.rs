@@ -1790,3 +1790,107 @@ fn shared_native_metadata_pages_and_borrowed_access() {
     .unwrap();
     db.close();
 }
+
+#[test]
+fn shared_query_native_mainline_independent_and_simultaneous() {
+    use plybyte::native_query as q;
+    let root = scratch();
+    let db = NativeDatabase::create(
+        &root.0.join("shared-replay"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
+    let c = Cancel::default();
+    let pgn = r#"[Event "Independent"]
+[Result "*"]
+
+1. e4 d5 2. exd5 Qxd5 *
+
+[Event "Independent longer"]
+[Result "*"]
+
+1. e4 d5 2. exd5 Qxd5 3. c4 Qd8 *
+
+[Event "No capture"]
+[Result "*"]
+
+1. e4 e5 *
+"#;
+    db.import_pgn(Input::new(pgn), 3, &c).unwrap();
+    let w = q::Window::new(
+        1,
+        40,
+        1,
+        fragment::MoveNumbering::Relative,
+        q::VariationScope::Mainline,
+    )
+    .unwrap();
+    let e4 = q::Expr::atom(q::BoardAtom::Fragment(q::FragmentCondition::new(
+        metadata::parse_fragment("Pe4").unwrap(),
+    )));
+    let seven = q::Expr::atom(q::BoardAtom::RoleCount {
+        color: gigachess::Color::White,
+        role: gigachess::Role::Pawn,
+        min: 7,
+        max: 7,
+    })
+    .and(q::Expr::atom(q::BoardAtom::RoleCount {
+        color: gigachess::Color::Black,
+        role: gigachess::Role::Pawn,
+        min: 7,
+        max: 7,
+    }));
+    let exists = |expr| {
+        q::Expr::atom(q::RecordAtom::Exists(
+            q::PositionSearch::new(expr, w).unwrap(),
+        ))
+    };
+    let independent = q::Query::new(exists(e4.clone()).and(exists(seven.clone())));
+    let simultaneous = q::Query::new(exists(e4.and(seven.clone())));
+    let absence = q::Query::new(exists(seven.clone()).negate());
+    db.read(&c, |s| {
+        let req = q::PageRequest::new(10).unwrap().with_total();
+        let ids = |query: &q::Query| {
+            s.shared_query_page(query, &req)
+                .map(|p| p.ids.iter().map(|id| id.0).collect::<Vec<_>>())
+        };
+        assert_eq!(ids(&independent)?, vec![1, 2]);
+        assert!(ids(&simultaneous)?.is_empty());
+        assert_eq!(ids(&absence)?, vec![3]);
+        let projected = independent
+            .clone()
+            .with_projection(q::Projection::FirstWitnessPerClause);
+        let hits = s.shared_record_witnesses(GameId(1), &projected)?.unwrap();
+        assert_eq!(
+            hits.iter().map(|h| (h.clause, h.ply)).collect::<Vec<_>>(),
+            vec![(0, 1), (1, 4)]
+        );
+        assert!(hits.iter().all(|h| h.borrowed().well_formed()));
+        assert!(s
+            .shared_record_witnesses(GameId(1), &simultaneous)?
+            .is_none());
+        assert_eq!(
+            s.shared_record_witnesses(GameId(3), &absence)?,
+            Some(vec![])
+        );
+        let variant = q::Window::new(
+            1,
+            40,
+            1,
+            fragment::MoveNumbering::Relative,
+            q::VariationScope::AllVariations,
+        )
+        .unwrap();
+        let unsupported = q::Query::new(q::Expr::atom(q::RecordAtom::Exists(
+            q::PositionSearch::new(seven, variant).unwrap(),
+        )));
+        assert!(matches!(
+            s.shared_query_page(&unsupported, &req),
+            Err(Error::Unsupported(_))
+        ));
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}
