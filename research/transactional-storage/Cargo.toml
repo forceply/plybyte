@@ -22,7 +22,7 @@ integration-lab = ["dep:plybyte-sealed-experiment", "dep:plybyte-index-lab"]
 
 [dependencies]
 raw-lmdb-official = { package = "lmdb-master3-sys", path = "../../vendor/lmdb-master3-sys", features = ["bindgen"] }
-chessdb-core-poc = { git = "https://github.com/itshak/plybyte.git", rev = "28b60912021ae6656b916b4e528c73828bbe518c" }
+chessdb-core-poc = { git = "https://github.com/itshak/plybyte.git", rev = "49ef4fa479c58cf36bbf3cc828d6f69a109558b9" }
 plybyte-core = { path = "../../crates/plybyte-core" }
 plybyte-conformance = { path = "../../crates/plybyte-conformance" }
 gigachess = "=0.3.1"
@@ -66,8 +66,8 @@ name = "storage_probe"
 required-features = ["lmdb", "consolidation"]
 
 [dev-dependencies]
-cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "c58f9cff2975fd5a6ba3e169e043f12adb4c461f" }
-cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "c58f9cff2975fd5a6ba3e169e043f12adb4c461f" }
+cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "e38d012b9aca544b9ba06b2bed488f4dc4404dc1" }
+cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "e38d012b9aca544b9ba06b2bed488f4dc4404dc1" }
 plybyte = { path = "../../crates/plybyte", features = ["cbvault"] }
 
 [[example]]

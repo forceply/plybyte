@@ -1,0 +1,11 @@
+42250f7aeafe9e27eb0313016d28ad40346b9099
+rustc 1.97.1 (8bab26f4f 2026-07-14)
+binary: rustc
+commit-hash: 8bab26f4f68e0e26f0bb7960be334d5b520ea452
+commit-date: 2026-07-14
+host: x86_64-unknown-linux-gnu
+release: 1.97.1
+LLVM version: 22.1.6
+Linux runnervmdxvd2 7.0.0-1020-azure #21~24.04.2-Ubuntu SMP PREEMPT Tue Nov 10 01:36:36 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+ee8e40b5da8e17b600370ab191654d9b91cf6fa82de50427a4fe638576ff1064  /home/runner/work/_temp/baseline
+bb1568d91afd569f59e872dbc384bdab000881e80b1274ef0c8d68656d955864  /home/runner/work/_temp/fixed

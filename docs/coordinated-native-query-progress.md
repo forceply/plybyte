@@ -109,3 +109,48 @@ for every planner. Extended metadata pair 47609544000 at 4d6534a passed
 all 52 workload/corpus combinations, including typed date, score,
 annotator/source presence and rapid-control membership. Evidence
 retained under research/shared-api-poc/evidence/paired-native-*.
+
+## Material extraction and P7 explorer qualification
+
+Independent reviewer receipt CBVault 17cf289 records local-agent acceptance
+of corrected 97128f5 and public-qualified optimization 252ea14. It explicitly
+permits shared extraction, while retaining final optimized private equivalence
+and performance as a distinct gate. Source and original attribution from
+Tulio Vianna PR16 are retained in material.rs and its MIT license. Board-only
+MaterialCondition has no embedded dialog window; PositionSearch supplies
+numbering, inclusive bounds, persistence and scope. Blocked/Not blocked and
+Tablebases remain explicit Unsupported, not approximations. Native paths
+consume one compiled material implementation. The legacy CBVault implementation
+is retained at its independent reference revision, not copied into the
+experimental backend. The reference consumer separately pins 252ea14.
+
+Shared 28b6091 pure gate 47614093684 passed; CBVault c58f9cf CI
+47614185713 passed. Paired 1610360 run 47614322116 passed 25k and
+rich100k, six mainline material workloads compared to 252ea14 and one
+all-variation workload compared between native engines at each tier;
+complete memberships and canonical attributed occurrences agree. Material
+scale and final optimized private equivalence remain separate. Shared
+49ef4fa reuses promotion-safe hopelessness only for mainline-only plans;
+AND/OR proofs are conservative, negation and sibling scopes cannot inherit
+unsafe exclusions. PlyByte d32a642 selects the existing compact numeric
+header prefix when no text fields are referenced; full text projection
+remains available, and score attributes for explorer stats are loaded only
+for actual matches when not otherwise required. New combined CI gates these
+changes. The smoke material timings exhibit residual shared-execution
+overhead against specialized reference; P3 planner acceleration and paired
+performance qualification are still required.
+
+P7 Reference lazy pagination integrated at 8345f03; isolated ba7376e
+47607462501 and 47607462500 passed, combined 47612654283 and 47613166034
+passed all four jobs each. Second combined synthetic release run median
+first-page 77.293458 to 0.015533 ms; next 77.558643 to 0.025709 ms;
+filtered 64.110561 to 6.070091 ms, all six page/cursor digests identical.
+This is not an application latency claim. New shared explorer collector
+binds the target, query and snapshot to the cursor; first mainline occurrence
+per record; complete continuation statistics with per-color rating sums/counts,
+terminal and unscored outcomes; stable bounded ranked page. Shared 74da69b,
+PB 42250f7, CB 028c45c passed pure and full native gates, paired run
+47613165979 passed exact aggregate and first/next ranked page comparisons
+on both corpus tiers. No speculative frequency-selected cache usage.
+Numeric projection improvement targets observed full-header overhead, with
+new paired qualification required before adoption. No P7 pin change.
