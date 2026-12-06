@@ -1,0 +1,40 @@
+name: Shared metadata native paired conformance
+on:
+  push:
+    branches: [experiment/p0-consolidated-convergence]
+    paths:
+      - "research/shared-api-consumer/**"
+      - ".github/workflows/shared-native-metadata-pair.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich]
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: |
+          set -euo pipefail
+          mkdir evidence
+          { git rev-parse HEAD; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          cp research/shared-api-consumer/Cargo.lock evidence/Cargo.lock
+          cargo +1.97.1 build --locked --release --manifest-path research/shared-api-consumer/Cargo.toml --bin metadata_pair
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/corpus"
+          stem=$(python3 -c 'import json,sys; print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["stem"])' "${{ matrix.tier }}")
+          /usr/bin/time -v -o evidence/resources.txt research/shared-api-consumer/target/release/metadata_pair "$RUNNER_TEMP/corpus/native/$stem.2cbh" "$RUNNER_TEMP/paired.pb" > evidence/report.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: shared-metadata-${{ matrix.tier }}
+          path: evidence/

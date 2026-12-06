@@ -1,7 +1,7 @@
 ## Tasks
 - [x] Establish separate experimental change on existing convergence lineage; preserve practical baseline and release hold.
-- [ ] Qualify typed Boolean metadata expressions, event/site, missing/present, bounded validation, capability preflight, structured errors.
-- [ ] Qualify shared board expression and explicit temporal scopes, persistence and occurrence witness contracts.
+- [x] Implement and qualify shared Boolean metadata primitives, event/site, missing/present, bounded validation, capability preflight, structured errors (47604340812 3/3). Native cross-backend semantics remain a separate gate.
+- [x] Qualify initial pure board expression and branch-local persistence/window primitives (47604340812 3/3); integrated occurrence execution remains open.
 - [ ] Integrate compiled metadata with native pinned readers, shared ID/count pages, cancellation and snapshot consistency in both backends.
 - [ ] Reconcile borrowed record/variation interfaces and native plans; qualify actual result identities.
 - [ ] Receive qualified PR16 material source; extract once with provenance and independently test both native engines.

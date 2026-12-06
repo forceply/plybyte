@@ -10,7 +10,7 @@ env:
   CARGO_INCREMENTAL: 0
   CB_BASE: 09326bbcd8232ac766ff0d5530d38267db956930
   CB_EXPERIMENT: 5f82829bff27e1f9eb2a9ea162160f7cf36ece22
-  CB_COMPAT: 945c239e8eb67e1a54b71ccf50079902b9d5600b
+  CB_COMPAT: 740349931e753cd2aa6747fb46d516ef77b0b595
   PB_BASE: a289b03439ba40f7846e9a75d4dae74e2f1e2f90
 jobs:
   compatibility:
@@ -31,7 +31,7 @@ jobs:
           rustup toolchain install 1.97.1 --profile minimal
           track="${{ matrix.track }}"
           cbref=main; pbref="$PB_BASE"
-          if [ "$track" = convergence ]; then cbref=experiment/shared-chessdb-convergence; pbref="$GITHUB_SHA"; fi
+          if [ "$track" = convergence ]; then cbref="$CB_COMPAT"; pbref="$GITHUB_SHA"; fi
           git init "$RUNNER_TEMP/cb"
           git -C "$RUNNER_TEMP/cb" fetch --depth=1 https://github.com/itshak/cbvault.git "$cbref"
           git -C "$RUNNER_TEMP/cb" checkout --detach FETCH_HEAD
