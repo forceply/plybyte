@@ -1023,6 +1023,21 @@ impl Query {
 /// Semantic support is separate from acceleration and ownership. Backends
 /// implement this check before accessing records, including empty databases.
 pub trait Capabilities {
+    /// Inventory actually searched by supported annotation predicates.
+    fn annotation_inventory(&self) -> crate::annotation::Inventory {
+        crate::annotation::Inventory::Unspecified
+    }
+    /// Check both predicate semantics and the required source inventory.
+    /// Logical storage is not a proof about the original native source.
+    fn supports_annotation_inventory(
+        &self,
+        predicate: &crate::annotation::Predicate,
+        inventory: crate::annotation::Inventory,
+    ) -> bool {
+        inventory != crate::annotation::Inventory::Unspecified
+            && self.annotation_inventory() == inventory
+            && self.annotation(predicate)
+    }
     /// False until the backend qualifies this precise annotation predicate/scope.
     fn annotation(&self, _predicate: &crate::annotation::Predicate) -> bool {
         false

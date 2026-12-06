@@ -13,7 +13,7 @@ include = ["/src/**", "/Cargo.toml", "/Cargo.lock", "/LICENSE", "/README.md"]
 [workspace]
 
 [dependencies]
-gigachess = "=0.3.1"
+gigachess = { git = "https://github.com/itshak/gigachess-rs.git", rev = "0a4f6a461cea802c2d94444778c90dada3414506" }
 unicode-normalization = "=0.1.26"
 
 [features]

@@ -20,6 +20,22 @@ pub enum Kind {
     Clock,
     Evaluation,
 }
+/// The inventory a native annotation query actually observes. This is a
+/// capability of the reader, not a claim that every item is understood.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Inventory {
+    /// No qualified coverage claim.
+    #[default]
+    Unspecified,
+    /// The stored logical representation only. Original source annotations
+    /// may have been omitted or transformed by import/export.
+    StoredLogical,
+    /// The original native annotation inventory available in this snapshot.
+    /// Unknown kinds, unresolved attachments and corrupt data retain their
+    /// separate truth/error semantics.
+    NativeSource,
+}
 /// Scope applies to annotation attachment, not record eligibility.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
