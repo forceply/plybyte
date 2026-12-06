@@ -2977,20 +2977,40 @@ impl Pinned<'_> {
         c: &Cancel,
         use_postings: bool,
     ) -> Result<(chessdb_core_poc::query::ExplorerPage, bool, u64)> {
+        self.shared_opening_output(
+            query,
+            target,
+            request,
+            c,
+            use_postings,
+            chessdb_core_poc::query::ExplorerOutput::Combined,
+        )
+    }
+    pub fn shared_opening_output(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        target: &chessdb_core_poc::query::ExactPosition,
+        request: &chessdb_core_poc::query::PageRequest,
+        c: &Cancel,
+        use_postings: bool,
+        output: chessdb_core_poc::query::ExplorerOutput,
+    ) -> Result<(chessdb_core_poc::query::ExplorerPage, bool, u64)> {
         use chessdb_core_poc::query as q;
         c.check()?;
         let snapshot = q::Snapshot {
             source: self.sid.source,
             generation: self.sid.generation,
         };
-        let mut collector = q::ExplorerCollector::new(
+        let mut collector = q::ExplorerCollector::new_mode(
             snapshot,
             query,
             target,
             request,
             &SharedMetadataCapabilities,
+            output,
         )
         .map_err(shared_query_error)?;
+        let resume = collector.ordered_resume_after().map(|id| key(GameId(id.0)));
         let mut scratch = String::new();
         let numeric = shared_numeric_header(query);
         let needs_attributes = shared_needs_attributes(query);
@@ -3000,7 +3020,9 @@ impl Pinned<'_> {
             table: self.tables.index,
             tx: self.tx,
         };
-        let mut choose_postings = use_postings && self.coverage.exact_positions;
+        let mut choose_postings = use_postings
+            && self.coverage.exact_positions
+            && !(output == q::ExplorerOutput::Rows && query.sort() == q::Sort::Id);
         // Wide position postings lose to a sequential header scan when
         // almost no records pass metadata. Sample only to choose a plan.
         // Errors in sampled noncandidate headers never become query errors;
@@ -3048,30 +3070,30 @@ impl Pinned<'_> {
             }
         }
         let mut consume =
-            |id: GameId, bytes: &[u8], posting: Option<(u32, Option<u16>)>| -> Result<()> {
+            |id: GameId, bytes: &[u8], posting: Option<(u32, Option<u16>)>| -> Result<bool> {
                 c.check()?;
                 examined += 1;
                 if !query
                     .eligibility()
                     .accepts(shared_kind(self.tables.record_kind(self.tx, id)?))
                 {
-                    return Ok(());
+                    return Ok(collector.ordered_id_complete());
                 }
                 let mut view = self.shared_header(id, bytes, numeric, needs_attributes)?;
                 if !collector
                     .matches_header(&view, &mut scratch)
                     .map_err(shared_query_error)?
                 {
-                    return Ok(());
+                    return Ok(collector.ordered_id_complete());
                 }
                 if let Some((ply, next)) = posting {
-                    if !needs_attributes {
+                    if output.aggregates() && !needs_attributes {
                         view.set_attrs(self.tables.attributes(self.tx, id)?);
                     }
                     collector
                         .push(chessdb_core_poc::GameId(id.0), ply, next, &view)
                         .map_err(shared_query_error)?;
-                    return Ok(());
+                    return Ok(collector.ordered_id_complete());
                 }
                 let (start, words) =
                     self.tables
@@ -3093,14 +3115,14 @@ impl Pinned<'_> {
                     found = Some((view.id_and_plies().1, None));
                 }
                 if let Some((ply, next)) = found {
-                    if !needs_attributes {
+                    if output.aggregates() && !needs_attributes {
                         view.set_attrs(self.tables.attributes(self.tx, id)?);
                     }
                     collector
                         .push(chessdb_core_poc::GameId(id.0), ply, next, &view)
                         .map_err(shared_query_error)?;
                 }
-                Ok(())
+                Ok(collector.ordered_id_complete())
             };
         let indexed = if choose_postings {
             mutable::visit_shared_mainline_first(&index, self, target, records, c, |hit| {
@@ -3110,19 +3132,27 @@ impl Pinned<'_> {
                     .get(self.tx, &key(hit.game))
                     .map_err(io)?
                     .ok_or_else(|| bad("posting header missing"))?;
-                consume(hit.game, bytes, Some((hit.ply, hit.next)))
+                consume(hit.game, bytes, Some((hit.ply, hit.next))).map(|_| ())
             })?
         } else {
             false
         };
         if !indexed {
-            for row in self.tables.header.iter(self.tx).map_err(io)? {
+            let bounds = (
+                resume.as_ref().map_or(std::ops::Bound::Unbounded, |k| {
+                    std::ops::Bound::Excluded(k.as_slice())
+                }),
+                std::ops::Bound::Unbounded,
+            );
+            for row in self.tables.header.range(self.tx, &bounds).map_err(io)? {
                 let (k, bytes) = row.map_err(io)?;
-                consume(
+                if consume(
                     GameId(u64::from_be_bytes(k.try_into().map_err(bad)?)),
                     bytes,
                     None,
-                )?;
+                )? {
+                    break;
+                }
             }
         }
         c.check()?;

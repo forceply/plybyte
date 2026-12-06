@@ -876,6 +876,52 @@ fn main() {
                 })
                 .unwrap();
             let pb_ms = t.elapsed().as_secs_f64() * 1000.;
+            let mut split_stats_ms = Vec::new();
+            let mut split_rows_ms = Vec::new();
+            let mut split_next_ms = Vec::new();
+            if explorer_only {
+                let cb_stats = session
+                    .opening_statistics(&query, &target, q::Cancellation::default())
+                    .unwrap();
+                let cb_rows = session
+                    .opening_rows(&query, &target, &req, q::Cancellation::default())
+                    .unwrap();
+                assert_eq!(cb_stats.continuations, a.continuations);
+                assert_eq!(cb_stats.total, a.total);
+                assert_eq!(cb_rows.rows, a.rows);
+                assert_eq!(cb_rows.page, a.page);
+                db.read(&c, |s| {
+                    for _ in 0..3 {
+                        let t = Instant::now();
+                        let stats = s.shared_opening_statistics(&query, &target)?;
+                        split_stats_ms.push(t.elapsed().as_secs_f64() * 1000.);
+                        assert_eq!(stats.continuations, b.continuations);
+                        assert_eq!(stats.total, b.total);
+                        assert!(stats.matches(
+                            b.snapshot,
+                            &query.clone().with_sort(q::Sort::DateDescending),
+                            &target
+                        ));
+                        let t = Instant::now();
+                        let rows = s.shared_opening_rows(&query, &target, &req)?;
+                        split_rows_ms.push(t.elapsed().as_secs_f64() * 1000.);
+                        assert_eq!(rows.rows, b.rows);
+                        assert_eq!(rows.page, b.page);
+                        if let Some(cursor) = rows.page.next {
+                            let next = q::PageRequest::new(50).unwrap().after(cursor);
+                            let t = Instant::now();
+                            let split = s.shared_opening_rows(&query, &target, &next)?;
+                            split_next_ms.push(t.elapsed().as_secs_f64() * 1000.);
+                            let combined = s.shared_opening_page(&query, &target, &next)?;
+                            assert_eq!(split.rows, combined.rows);
+                            assert_eq!(split.page, combined.page);
+                            assert!(split.page.exact_total.is_none());
+                        }
+                    }
+                    Ok(())
+                })
+                .unwrap();
+            }
             let mut root_profile = Vec::new();
             let mut next_page_ms = Vec::new();
             if explorer_only && name.starts_with("start") {
@@ -1016,7 +1062,7 @@ fn main() {
                     digest.update(n.to_be_bytes());
                 }
             }
-            explorer_reports.insert(name.into(),serde_json::json!({"total":b.total,"buckets":b.continuations.len(),"sha256":format!("{:x}",digest.finalize()),"cbvault_ms":cb_ms,"plybyte_ms":pb_ms,"used_postings":used_postings,"examined_headers":examined,"same_snapshot_auto_ms":auto_ms,"same_snapshot_replay_ms":replay_ms,"root_profile_ns":root_profile,"root_profile_stage_names":["record_facts","header_filter","move_body","start_board","continuation","aggregation","ranking","wall"],"next_combined_page_ms":next_page_ms}));
+            explorer_reports.insert(name.into(),serde_json::json!({"total":b.total,"buckets":b.continuations.len(),"sha256":format!("{:x}",digest.finalize()),"cbvault_ms":cb_ms,"plybyte_ms":pb_ms,"used_postings":used_postings,"examined_headers":examined,"same_snapshot_auto_ms":auto_ms,"same_snapshot_replay_ms":replay_ms,"root_profile_ns":root_profile,"root_profile_stage_names":["record_facts","header_filter","move_body","start_board","continuation","aggregation","ranking","wall"],"next_combined_page_ms":next_page_ms,"split_statistics_ms":split_stats_ms,"split_rows_counted_ms":split_rows_ms,"split_next_count_free_ms":split_next_ms}));
         }
     }
     assert_eq!(

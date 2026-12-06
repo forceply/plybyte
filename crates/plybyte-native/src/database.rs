@@ -703,6 +703,48 @@ impl ReadSnapshot<'_> {
         self.inner
             .shared_opening_page(query, target, request, self.cancel)
     }
+    /// Exact statistics, independent of sort order and page cursors.
+    pub fn shared_opening_statistics(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        target: &chessdb_core_poc::query::ExactPosition,
+    ) -> plybyte_core::Result<chessdb_core_poc::query::OpeningStatistics> {
+        use chessdb_core_poc::query as q;
+        let selection = query.clone().with_sort(q::Sort::Id);
+        let req = q::PageRequest::new(1).map_err(crate::unified_api::shared_query_error)?;
+        Ok(self
+            .inner
+            .shared_opening_output(
+                &selection,
+                target,
+                &req,
+                self.cancel,
+                true,
+                q::ExplorerOutput::Statistics,
+            )?
+            .0
+            .into_statistics(&selection, target))
+    }
+    /// Ranked rows only. Optional exact count is controlled by PageRequest.
+    pub fn shared_opening_rows(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        target: &chessdb_core_poc::query::ExactPosition,
+        request: &chessdb_core_poc::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb_core_poc::query::OpeningRows> {
+        Ok(self
+            .inner
+            .shared_opening_output(
+                query,
+                target,
+                request,
+                self.cancel,
+                true,
+                chessdb_core_poc::query::ExplorerOutput::Rows,
+            )?
+            .0
+            .into_rows())
+    }
     #[doc(hidden)]
     pub fn shared_opening_page_replay_control(
         &self,
