@@ -42,11 +42,11 @@ def main():
         for container in [m, *m.get("target", {}).values()]:
             for section in ("dependencies", "build-dependencies"):
                 for key, dep in container.get(section, {}).items():
-                    if isinstance(dep, dict):
-                        assert not ({"path", "git", "workspace"} & dep.keys()), (name,key,dep)
-                        logical = dep.get("package", key)
-                        if logical in versions:
-                            assert dep["version"] == "=" + versions[logical], (name,key,dep)
+                    dep = {"version": dep} if isinstance(dep,str) else dep
+                    assert not ({"path", "git", "workspace"} & dep.keys()), (name,key,dep)
+                    logical = dep.get("package", key)
+                    if logical in versions:
+                        assert dep["version"] == "=" + versions[logical], (name,key,dep)
         assert (d / "README.md").is_file(), name
         assert any(f.name.startswith("LICENSE") for f in d.iterdir()), name
         packages.append({"name":name, "version":version,
@@ -62,12 +62,12 @@ def main():
     patches = "[patch.crates-io]\n" + "\n".join(
         name+"={path="+json.dumps(str(path))+"}" for name,path in paths.items()) + "\n"
     deps = "\n".join(name+"="+json.dumps("="+versions[name])
-                     for name in ("gigachess","chessdb-core","cbvault"))
+                     for name in ("gigachess","chessdb","cbvault"))
     (consumer / "Cargo.toml").write_text(
         '[package]\nname="coordinated-archive-consumer"\nversion="0.0.0"\nedition="2024"\n'
         '[dependencies]\n'+deps+'\nplybyte={version="='+versions["plybyte"]+'",features=["cbvault"]}\n'+patches)
     (consumer / "src/main.rs").write_text(r"""
-use chessdb_core::query as q;
+use chessdb::query as q;
 use plybyte::{Cancel, IndexOptions, NativeDatabase, NativeOptions};
 use std::io::Cursor as Input;
 fn main() {

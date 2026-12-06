@@ -1,21 +1,20 @@
 {
   "status": "unpublished-rehearsal-only",
   "pins": {
-    "plybyte": "07503cd44cb1e180d9be60b4be2f623a12f6568d",
+    "plybyte": "07f495caf7c8e94f4bbf5014679a9b9b44cd581c",
     "common": "0d36b3067bfe9f429ba80cf29b4bb76607020c51",
-    "cbvault": "53cf6a942b778adf5f63550f8d44f273883e3869",
+    "cbvault": "d7b132fd6b8c759bcfa88825af9735dde7edb05b",
     "gigachess_consumer": "b1859ee7d03b0cc9b3e422fac6e1b2c2aa929ff4",
-    "gigachess_package": "ad4d70bff2353e1bcab69f8e34681b4986f2a7ba"
+    "gigachess_package": "ad4d70bff2353e1bcab69f8e34681b4986f2a7ba",
+    "chessdb_release": "e3418bbd8be685f3ca430b448137b869c2f15928"
   },
   "versions": {
     "gigachess": "0.4.0",
-    "chessdb-core": "0.1.0",
     "cbvault": "0.5.0",
-    "plybyte": "0.3.0"
+    "plybyte": "0.3.0",
+    "chessdb": "0.1.0"
   },
   "cargo_order": [
-    "gigachess",
-    "chessdb-core",
     "cbvault-format",
     "cbvault-chess",
     "cbvault",
@@ -33,5 +32,14 @@
     "npm": "plybyte@0.3.0 (preview dist-tag)",
     "github_release": "six native CLI targets"
   },
-  "authorization": "No registry writes, merges, release tags or production dependency changes until explicit owner approval."
+  "authorization": "No registry writes, merges, release tags or production dependency changes until explicit owner approval.",
+  "published_dependencies": {
+    "chessdb": {
+      "version": "0.1.0",
+      "checksum": "5f8481ce37f8b6ff9641662d4ca5887442595475aa9542d66742be4c495f86d0"
+    },
+    "gigachess": {
+      "version": "0.4.0"
+    }
+  }
 }

@@ -2,7 +2,7 @@ name: Coordinated language distribution rehearsal
 on:
   workflow_dispatch:
   push:
-    branches: [release/0.3.0-preflight]
+    branches: [release/0.3.0-chessdb]
     paths:
       - "release/coordinated-language-*"
       - "scripts/stage-coordinated-language.py"
@@ -46,14 +46,12 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/coordinated"
           git init --bare "$RUNNER_TEMP/coordinated/cb.git"
-          git init --bare "$RUNNER_TEMP/coordinated/gc.git"
-          git -C "$RUNNER_TEMP/coordinated/cb.git" fetch --depth=1 https://github.com/itshak/cbvault.git 53cf6a942b778adf5f63550f8d44f273883e3869
-          git -C "$RUNNER_TEMP/coordinated/gc.git" fetch --depth=1 https://github.com/itshak/gigachess-rs.git b1859ee7d03b0cc9b3e422fac6e1b2c2aa929ff4 ad4d70bff2353e1bcab69f8e34681b4986f2a7ba
+          git -C "$RUNNER_TEMP/coordinated/cb.git" fetch --depth=1 https://github.com/itshak/cbvault.git d7b132fd6b8c759bcfa88825af9735dde7edb05b
       - name: Stage and build installed Python and N-API artifacts
         shell: bash
         run: |
           set -euo pipefail
-          python scripts/stage-coordinated-release.py "$RUNNER_TEMP/coordinated/stage" --cbvault "$RUNNER_TEMP/coordinated/cb.git" --gigachess "$RUNNER_TEMP/coordinated/gc.git"
+          python scripts/stage-coordinated-release.py "$RUNNER_TEMP/coordinated/stage" --cbvault "$RUNNER_TEMP/coordinated/cb.git"
           mkdir -p evidence
           python scripts/build-release-language.py evidence/language ${{ matrix.id }} "$RUNNER_TEMP/coordinated/stage"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

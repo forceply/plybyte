@@ -2,11 +2,12 @@
   "status": "registry-shaped source and lock resolution passed",
   "publication": false,
   "pins": {
-    "plybyte": "07503cd44cb1e180d9be60b4be2f623a12f6568d",
+    "plybyte": "07f495caf7c8e94f4bbf5014679a9b9b44cd581c",
     "common": "0d36b3067bfe9f429ba80cf29b4bb76607020c51",
-    "cbvault": "53cf6a942b778adf5f63550f8d44f273883e3869",
+    "cbvault": "d7b132fd6b8c759bcfa88825af9735dde7edb05b",
     "gigachess_consumer": "b1859ee7d03b0cc9b3e422fac6e1b2c2aa929ff4",
-    "gigachess_package": "ad4d70bff2353e1bcab69f8e34681b4986f2a7ba"
+    "gigachess_package": "ad4d70bff2353e1bcab69f8e34681b4986f2a7ba",
+    "chessdb_release": "e3418bbd8be685f3ca430b448137b869c2f15928"
   },
   "versions": {
     "plybyte-lmdb-sys": "0.3.0",
@@ -21,11 +22,9 @@
     "cbvault": "0.5.0",
     "cbvault-cli": "0.5.0",
     "gigachess": "0.4.0",
-    "chessdb-core": "0.1.0"
+    "chessdb": "0.1.0"
   },
   "order": [
-    "gigachess",
-    "chessdb-core",
     "cbvault-format",
     "cbvault-chess",
     "cbvault",
@@ -39,43 +38,29 @@
     "plybyte-cli"
   ],
   "runtime_dependency_graph": {
-    "gigachess": [],
-    "chessdb-core": [
-      "gigachess"
-    ],
     "cbvault-format": [],
     "cbvault-chess": [
-      "cbvault-format",
-      "gigachess"
+      "cbvault-format"
     ],
     "cbvault": [
       "cbvault-chess",
-      "cbvault-format",
-      "chessdb-core",
-      "gigachess"
+      "cbvault-format"
     ],
     "cbvault-cli": [
       "cbvault",
       "cbvault-chess",
-      "cbvault-format",
-      "gigachess"
+      "cbvault-format"
     ],
     "plybyte-lmdb-sys": [],
     "plybyte-heed3": [
       "plybyte-lmdb-sys"
     ],
-    "plybyte-core": [
-      "gigachess"
-    ],
+    "plybyte-core": [],
     "plybyte-index": [
-      "chessdb-core",
-      "gigachess",
       "plybyte-core",
       "plybyte-heed3"
     ],
     "plybyte-native": [
-      "chessdb-core",
-      "gigachess",
       "plybyte-core",
       "plybyte-heed3",
       "plybyte-index",
@@ -84,8 +69,6 @@
     "plybyte": [
       "cbvault",
       "cbvault-format",
-      "chessdb-core",
-      "gigachess",
       "plybyte-core",
       "plybyte-native"
     ],
@@ -95,18 +78,6 @@
   },
   "archives": [
     {
-      "name": "gigachess",
-      "version": "0.4.0",
-      "bytes": 905642,
-      "sha256": "92b31b97a25fd3d4d00da3abada1957a875d79e68e001d344aa1d55d9c1b6dc9"
-    },
-    {
-      "name": "chessdb-core",
-      "version": "0.1.0",
-      "bytes": 61961,
-      "sha256": "d4231e03a4510f0e4103d58686bd51c48853aad9762f5663e7e71c7d78f8673f"
-    },
-    {
       "name": "cbvault-format",
       "version": "0.5.0",
       "bytes": 171481,
@@ -115,20 +86,20 @@
     {
       "name": "cbvault-chess",
       "version": "0.5.0",
-      "bytes": 38862,
-      "sha256": "d134c049c989d89dc0566fa61fdb2d7a8ef15d9b177b7ebef28fa55440b9c2da"
+      "bytes": 38851,
+      "sha256": "a01639bf4cb1a779917dff71fd263110a643fe98f2444797024eed99ac8d620e"
     },
     {
       "name": "cbvault",
       "version": "0.5.0",
-      "bytes": 175697,
-      "sha256": "d0f6ea49649f47d20fc024a615dccff180151a78341fcc8429d06cab37beadce"
+      "bytes": 175683,
+      "sha256": "7470c7de927735f0a36fd9171f605b8cffdea70639b0debff2d5a26ce460f7a5"
     },
     {
       "name": "cbvault-cli",
       "version": "0.5.0",
-      "bytes": 22691,
-      "sha256": "47117a21b13d8dbfffab49b04c2626bf2b6ffbba15dc8db57f8dcdb6da5379b3"
+      "bytes": 22675,
+      "sha256": "1d2a96755db6de746822741bd982263383fadd6fa7390df02ed435bc13f80db4"
     },
     {
       "name": "plybyte-lmdb-sys",
@@ -145,32 +116,32 @@
     {
       "name": "plybyte-core",
       "version": "0.3.0",
-      "bytes": 13053,
-      "sha256": "765c716627e5eaea9765bca85898d6930c1284e89eedfe77c0297f0b23675556"
+      "bytes": 13037,
+      "sha256": "92cb807a9bd50c89bd783b0cf743c6616c49a2651cdf438b14f10a3c19363dc1"
     },
     {
       "name": "plybyte-index",
       "version": "0.3.0",
-      "bytes": 85411,
-      "sha256": "213357e3d2d2f64e6cfba8768c4b5c4130421ac1aeae9becd20e083e2d6410df"
+      "bytes": 85406,
+      "sha256": "028801a50d3c8643200453efeca3775786539aba322b835455105874e88b064b"
     },
     {
       "name": "plybyte-native",
       "version": "0.3.0",
-      "bytes": 83546,
-      "sha256": "77592cd1dacb91558ad34d12ae38e1271cb864a1b67bb0f92c6c38322503f959"
+      "bytes": 83538,
+      "sha256": "bb6396b2e89202e42adc0a2ad655b285f7889db2d1add1775c53e7d8d7857419"
     },
     {
       "name": "plybyte",
       "version": "0.3.0",
-      "bytes": 15111,
-      "sha256": "e9f521fb7f484a531b515c83a8ed6fa083173505abdbf3c3847b372b7c969700"
+      "bytes": 15095,
+      "sha256": "3b6546bdd8ee0ef96baf5450dd65d76058395999d51d75cccccbd225c6f09f40"
     },
     {
       "name": "plybyte-cli",
       "version": "0.3.0",
-      "bytes": 12949,
-      "sha256": "d1ac69979e3971c917a498e191d0fb9e5e1772bcfe8b7e0bfdac2e20aad863c9"
+      "bytes": 12937,
+      "sha256": "76d4be18fa667cbf53bb2e6d64803e1a7a71a50e9b8f9bf15d37474dfeda7773"
     }
   ],
   "normalized_manifests": true,

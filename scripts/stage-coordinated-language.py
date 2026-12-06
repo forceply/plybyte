@@ -45,7 +45,7 @@ def stage_binding(dest, stage, *, generate_lock=False):
     else:
         shutil.copyfile(lock,dest/"Cargo.lock")
     meta=json.loads(subprocess.check_output(["cargo","metadata","--locked","--features","python,node","--format-version","1","--manifest-path",str(dest/"Cargo.toml")]))
-    for name in ("gigachess","chessdb-core","cbvault","plybyte"):
+    for name in ("gigachess","chessdb","cbvault","plybyte"):
         matches=[p for p in meta["packages"] if p["name"]==name]
         assert len(matches)==1 and matches[0]["version"]==report["versions"][name]
     return dest

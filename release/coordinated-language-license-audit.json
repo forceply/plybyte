@@ -262,14 +262,18 @@
       ]
     },
     {
-      "name": "chessdb-core",
+      "name": "chessdb",
       "version": "0.1.0",
-      "source": null,
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
       "license": "MIT",
       "texts": [
         {
           "name": "LICENSE",
-          "sha256": "85aed1c9d6eca0b4982c68e57105c36c3750ea068989b91041dd5134eed63a80"
+          "sha256": "7769ee8acbc6c2e4ba104ad1cf7ddadde5d606324395f28d1ad4430bcd88383f"
+        },
+        {
+          "name": "NOTICE",
+          "sha256": "15d2a5c39c4158c1c602cba67e18f382831ae896473f2364c9054f9f6689fd31"
         }
       ]
     },
@@ -676,7 +680,7 @@
     {
       "name": "gigachess",
       "version": "0.4.0",
-      "source": null,
+      "source": "registry+https://github.com/rust-lang/crates.io-index",
       "license": "MIT",
       "texts": [
         {

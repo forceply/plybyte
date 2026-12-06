@@ -53,7 +53,7 @@ def normalize_deps(m, root, versions):
                     }
                 package = dep.get("package", key) if isinstance(dep, dict) else key
                 if package == "chessdb-core-poc":
-                    package = "chessdb-core"
+                    package = "chessdb"
                 if package in versions:
                     dep = dict(dep) if isinstance(dep, dict) else {}
                     for field in ("git", "rev", "tag", "branch", "registry"):
@@ -88,26 +88,6 @@ def stage_cb(source, dest, versions):
         stage.dump(dst / "Cargo.toml", m)
 
 
-def stage_common(source, dest, versions):
-    src = source / "research/shared-api-poc"
-    dst = dest / "chessdb-core"
-    dst.mkdir()
-    shutil.copytree(src / "src", dst / "src")
-    shutil.copyfile(src / "LICENSE", dst / "LICENSE")
-    shutil.copyfile(src / "README.md", dst / "README.md")
-    m = read_manifest(src / "Cargo.toml")
-    m["package"].update(name="chessdb-core", version=versions["chessdb-core"])
-    m["package"].pop("publish", None)
-    m.pop("workspace", None)
-    normalize_deps(m, {}, versions)
-    stage.dump(dst / "Cargo.toml", m)
-    with (dst / "README.md").open("a") as f:
-        f.write("\n## Coordinated preview\n\nPublic package: chessdb-core. "
-                "Use identical crate versions in both database consumers. "
-                "The API is experimental; backend capabilities and source inventory "
-                "requirements are explicit.\n")
-
-
 def verify_graph(dest, versions):
     graph = {}
     for name in ORDER:
@@ -139,7 +119,7 @@ def main():
     parser.add_argument("destination", type=pathlib.Path)
     parser.add_argument("--plybyte", type=pathlib.Path, default=ROOT)
     parser.add_argument("--cbvault", type=pathlib.Path, required=True)
-    parser.add_argument("--gigachess", type=pathlib.Path, required=True)
+    parser.add_argument("--gigachess", type=pathlib.Path, help="Deprecated; GigaChess is now a registry dependency")
     parser.add_argument("--generate-lock", action="store_true",
                         help="Create a candidate rehearsal lock; review before committing it.")
     args = parser.parse_args()
@@ -147,37 +127,20 @@ def main():
     assert not dest.exists(), dest
     versions = {n: VERSIONS["plybyte"] for n in ORDER if n.startswith("plybyte")}
     versions.update({n: VERSIONS["cbvault"] for n in ORDER if n.startswith("cbvault")})
-    versions.update({n: VERSIONS[n] for n in ("gigachess", "chessdb-core")})
+    versions.update({n: VERSIONS[n] for n in ("gigachess", "chessdb")})
+    stage_versions = {n: versions[n] for n in ORDER}
     with tempfile.TemporaryDirectory(prefix="coordinated-source-", dir=dest.parent) as td:
         tmp = pathlib.Path(td)
         archive(args.plybyte, PINS["plybyte"], tmp / "pb",
                 ["Cargo.toml", "Cargo.lock", "crates", "vendor", "LICENSE",
                  "benchmarks/lmdb-qualification/upstream/1.0.3"])
-        archive(args.plybyte, PINS["common"], tmp / "common",
-                ["research/shared-api-poc"])
         archive(args.cbvault, PINS["cbvault"], tmp / "cb",
                 ["Cargo.toml", "LICENSE", "crates"])
-        # Version-aligned package staging is source-identical to qualified
-        # consumer source. Refuse unnoticed chess runtime/test changes.
-        subprocess.run(["git", "-C", str(args.gigachess), "diff", "--quiet",
-                        PINS["gigachess_consumer"], PINS["gigachess_package"], "--",
-                        "src", "tests", "build.rs"], check=True)
         stage.ROOT = tmp / "pb"
         external = {n: (n, versions[n]) for n in
-                    ("gigachess", "cbvault", "cbvault-format", "cbvault-chess")}
-        external["chessdb-core-poc"] = ("chessdb-core", versions["chessdb-core"])
+                    ("cbvault", "cbvault-format", "cbvault-chess")}
         stage.stage(dest, version=VERSIONS["plybyte"], external=external, validate=False)
-        stage_common(tmp / "common", dest, versions)
-        stage_cb(tmp / "cb", dest, versions)
-        archive(args.gigachess, PINS["gigachess_package"], dest / "gigachess",
-                ["Cargo.toml", "Cargo.lock", "src", "tests", "benches", "examples",
-                 "scripts/own_magics.rs", "build.rs", "README.md",
-                 "docs/native-geometry-see.md", "CHANGELOG.md", "MIGRATION.md",
-                 "LICENSE", "assets/logo.png"])
-        # Cargo owns workspace profiles; native GigaChess runtime is unchanged.
-        m = read_manifest(dest / "gigachess/Cargo.toml")
-        m.pop("profile", None)
-        stage.dump(dest / "gigachess/Cargo.toml", m)
+        stage_cb(tmp / "cb", dest, stage_versions)
         stage.dump(dest / "Cargo.toml", {"workspace": {"resolver": "3", "members": ORDER}})
         graph = verify_graph(dest, versions)
         lock = ROOT / "release/coordinated-Cargo.lock"
@@ -190,10 +153,12 @@ def main():
         meta = json.loads(subprocess.check_output(["cargo", "metadata", "--locked",
                                                    "--format-version", "1", "--manifest-path",
                                                    str(dest / "Cargo.toml")]))
-        for name in ("gigachess", "chessdb-core", "cbvault"):
+        for name in ("gigachess", "chessdb", "cbvault"):
             pkgs = [p for p in meta["packages"] if p["name"] == name]
             assert len(pkgs) == 1, (name, [p["id"] for p in pkgs])
             assert pkgs[0]["version"] == versions[name]
+            if name in ("gigachess", "chessdb"):
+                assert pkgs[0]["source"] == "registry+https://github.com/rust-lang/crates.io-index"
         report = {"status": "registry-shaped source and lock resolution passed",
                   "publication": False, "pins": PINS, "versions": versions,
                   "order": ORDER, "runtime_dependency_graph": graph}
