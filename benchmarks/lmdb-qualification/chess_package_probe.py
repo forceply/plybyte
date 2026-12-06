@@ -122,13 +122,39 @@ preview=work/"public-preview.pbtest"
 def pv(lang,op,**kw):
     return execute(lang,preview,{"op":op,"preview":True,**kw})
 sid=pv("python","create",preset="compact")["snapshot"]
-sid=pv("node","import_pgn",pgn='[White "Alpha"]\n[Black "Beta"]\n[Result "*"]\n\n1. e4 {comment} e5 *\n')["snapshot"]
+sid=pv("node","import_pgn",pgn='[White "Alpha"]\n[Black "Beta"]\n[Result "*"]\n\n1. e4 {comment} (1. d4 d5 (1... Nf6)) e5 *\n')["snapshot"]
 q={"filter":"All","position":{"position":{"Exact":"Standard"},"scope":"Mainline","occurrences":"FirstPerGame"},"sort":"Id"}
 page={"limit":25,"after":None,"exact_total":True}
 before=pv("python","page",query=q,page=page)
 assert before["exact_total"]==1
 record=pv("node","record",id=1)
 assert "comment" in json.dumps(record)
+cap=pv("python","capabilities")
+assert cap==pv("node","capabilities")
+assert cap["writable"] and cap["line_projection"] and cap["ordered_headers"]
+assert not cap["borrowed_mainline"] and not cap["borrowed_variations"]
+assert cap["format_revision"]==6 and cap["runtime"]==[1,0,3]
+assert pv("node","capabilities",read_only=True)["writable"] is False
+headers=pv("node","headers",ids=[1,1,1])
+assert headers==[record["game"]["header"]]*3
+assert pv("python","headers",ids=[1]*1024)==[headers[0]]*1024
+assert pv("python","headers",ids=[])==[]
+execute("node",preview,{"preview":True,"op":"headers","ids":[999999]},True)
+execute("python",preview,{"preview":True,"op":"headers","ids":[1]*10001},True)
+lines=pv("node","lines",id=1,variations=True)
+assert lines==pv("python","lines",id=1,variations=True)
+def flatten(line,path=()):
+    result=[]
+    for i,move in enumerate(line["moves"]):
+        for j,alt in enumerate(move["alternatives"]):
+            p=path+(i,j)
+            result.append({"path":list(p),"moves":[n["word"] for n in alt["moves"]]})
+            result.extend(flatten(alt,p))
+    return result
+assert lines["start"]==record["game"]["start"]
+assert lines["moves"]==[n["word"] for n in record["game"]["line"]["moves"]]
+assert lines["variations"]==flatten(record["game"]["line"]) and len(lines["variations"])==2
+assert pv("python","lines",id=1)["variations"]==[]
 opening=pv("python","opening",query=q)
 frag=pv("node","fragment",look="Pe4")
 for preset in ("personal","reference","compact"):

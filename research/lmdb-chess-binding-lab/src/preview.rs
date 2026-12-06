@@ -149,6 +149,48 @@ pub fn execute(path: &str, request: &str) -> R<String> {
                 let x=s.indexes();
                 Ok(json!({"snapshot":s.id(),"records":s.count()?,"indexes":{"metadata":x.metadata,"exact_positions":x.exact_positions,"advanced_search":x.advanced_search},"opening_cache_positions":s.opening_cache_count()?,"tables":s.table_bytes()?,"allocated_bytes":db.allocated_bytes()}))
             }).map_err(Into::into),
+            "capabilities" => {
+                let x=db.capabilities(&c)?;
+                Ok(json!({
+                    "snapshot":x.snapshot,"format_revision":x.format_revision,
+                    "runtime":x.runtime,"writable":x.writable,
+                    "indexes":{"metadata":x.indexes.metadata,"exact_positions":x.indexes.exact_positions,"advanced_search":x.indexes.advanced_search},
+                    "opening_cache_positions":x.opening_cache_positions,
+                    "map_bytes":x.map_bytes,"max_read_age_ms":x.max_read_age.as_millis(),
+                    "max_local_readers":x.max_local_readers,"max_queued_writers":x.max_queued_writers,
+                    "retained_growth_limit":x.retained_growth_limit,
+                    "advanced_search":x.advanced_search,"online_map_resize":x.online_map_resize,
+                    // The native API borrows inside Rust; the JSON boundary
+                    // copies results. Do not advertise foreign mapped views.
+                    "borrowed_mainline":false,"borrowed_variations":false,
+                    "borrowed_annotations":false,"line_projection":true,
+                    "ordered_headers":true,"durable_import_progress":false
+                }))
+            }
+            "headers" => {
+                let ids:Vec<GameId>=serde_json::from_value(v["ids"].clone())?;
+                Ok(serde_json::to_value(db.read(&c,|s|s.headers(&ids))?)?)
+            }
+            "lines" => {
+                let id:GameId=serde_json::from_value(v["id"].clone())?;
+                let include_variations=value(&v,"variations",false)?;
+                db.read(&c,|s|{
+                    const MAX_WORDS:usize=1_000_000;
+                    const MAX_BRANCHES:usize=10_000;
+                    let main=s.mainline(id)?;
+                    let mut remaining=MAX_WORDS.checked_sub(main.len()).ok_or_else(||Error::Invalid("line projection word limit".into()))?;
+                    let mut branches=Vec::new();
+                    if include_variations {
+                        s.visit_variations(id,|path,branch|{
+                            remaining=remaining.checked_sub(branch.len()).ok_or_else(||Error::Invalid("line projection word limit".into()))?;
+                            if branches.len()>=MAX_BRANCHES{return Err(Error::Invalid("line projection branch limit".into()));}
+                            branches.push(json!({"path":path,"moves":branch.moves().collect::<Vec<_>>()}));
+                            Ok(())
+                        })?;
+                    }
+                    Ok(json!({"start":main.start(),"moves":main.moves().collect::<Vec<_>>(),"variations":branches}))
+                }).map_err(Into::into)
+            }
             "import_pgn" => {
                 let r = db.import_pgn(Input::new(v["pgn"].as_str().ok_or("PGN required")?), value(&v,"batch",128)?, &c)?;
                 Ok(json!({"committed":r.committed,"snapshot":r.snapshot}))

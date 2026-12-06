@@ -1,0 +1,8 @@
+{
+  "run": 47581863336,
+  "source_revision": "06a5090a0ae149de2e15acdac9e40ae89e618f89",
+  "verified_consumptions": 144,
+  "cross_version": 72,
+  "same_version": 72,
+  "scope": "read, logical export, opening/fragment query, edit, restore, verify, compact; no returned physical image test; fault and performance assessment separate"
+}

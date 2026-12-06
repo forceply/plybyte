@@ -1,0 +1,82 @@
+{
+  "runtime": "1.0.4",
+  "physical_sha256": "0bb7651adfb7e43ac7496fba7e84a502c15616643a4b7c2a5eb208fcd5fe3c7c",
+  "logical_sha256": "9563262fe9baeb279053239482471ade3258b6a4238c96ce7c08d815a3d246e6",
+  "opening": [
+    [
+      1739,
+      {
+        "count": 1,
+        "white_wins": 1,
+        "black_wins": 0,
+        "draws": 0,
+        "unfinished": 0,
+        "unknown": 0,
+        "rating_sum": 0,
+        "rating_count": 0
+      }
+    ],
+    [
+      1804,
+      {
+        "count": 1,
+        "white_wins": 0,
+        "black_wins": 0,
+        "draws": 0,
+        "unfinished": 1,
+        "unknown": 0,
+        "rating_sum": 0,
+        "rating_count": 0
+      }
+    ]
+  ],
+  "fragment_rows": [
+    {
+      "header": {
+        "id": 2,
+        "white": {
+          "id": null,
+          "name": "Gamma"
+        },
+        "black": {
+          "id": null,
+          "name": "Delta"
+        },
+        "event": {
+          "id": null,
+          "name": null
+        },
+        "site": {
+          "id": null,
+          "name": null
+        },
+        "date": {
+          "year": null,
+          "month": null,
+          "day": null
+        },
+        "white_elo": null,
+        "black_elo": null,
+        "result": "WhiteWin",
+        "eco": null,
+        "round": null,
+        "tags": {},
+        "mainline_plies": 2
+      },
+      "hits": [
+        {
+          "game": 2,
+          "variation": [],
+          "ply": 1,
+          "next": 2291
+        },
+        {
+          "game": 2,
+          "variation": [],
+          "ply": 2,
+          "next": null
+        }
+      ]
+    }
+  ]
+}

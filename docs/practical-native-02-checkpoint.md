@@ -29,3 +29,14 @@ These additions are intended for P7's application evaluation; no
 private application source or data in public CI. Synchronous per-commit
 progress can be dispatched on application workers. Language transport
 parity and asynchronous progress remain outstanding. No publication.
+
+## Language transport parity
+The same native implementation now backs JSON operations capabilities,
+headers (bounded ordered IDs, duplicates retained), and lines (mainline
+plus optional branch paths/words). Foreign language results are owned
+copies, not mapped views. The line projection caps total move words at
+one million and branches at ten thousand. Native capability reporting
+and transport capability reporting deliberately differ: the JSON API
+does not expose transaction-bound views or per-batch progress callbacks.
+The installed Python/Node tests compare nested branch paths against
+the complete owned record and verify limits, readonly mode and order.

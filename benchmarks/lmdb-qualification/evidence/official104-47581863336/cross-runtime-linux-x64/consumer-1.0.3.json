@@ -1,0 +1,74 @@
+[
+  {
+    "producer": "producer-linux-arm64",
+    "runtime": "1.0.3",
+    "consumer_runtime": "1.0.3",
+    "verified": true
+  },
+  {
+    "producer": "producer-linux-arm64",
+    "runtime": "1.0.4",
+    "consumer_runtime": "1.0.3",
+    "verified": true
+  },
+  {
+    "producer": "producer-linux-x64",
+    "runtime": "1.0.3",
+    "consumer_runtime": "1.0.3",
+    "verified": true
+  },
+  {
+    "producer": "producer-linux-x64",
+    "runtime": "1.0.4",
+    "consumer_runtime": "1.0.3",
+    "verified": true
+  },
+  {
+    "producer": "producer-mac-arm64",
+    "runtime": "1.0.3",
+    "consumer_runtime": "1.0.3",
+    "verified": true
+  },
+  {
+    "producer": "producer-mac-arm64",
+    "runtime": "1.0.4",
+    "consumer_runtime": "1.0.3",
+    "verified": true
+  },
+  {
+    "producer": "producer-mac-x64",
+    "runtime": "1.0.3",
+    "consumer_runtime": "1.0.3",
+    "verified": true
+  },
+  {
+    "producer": "producer-mac-x64",
+    "runtime": "1.0.4",
+    "consumer_runtime": "1.0.3",
+    "verified": true
+  },
+  {
+    "producer": "producer-win-arm64",
+    "runtime": "1.0.3",
+    "consumer_runtime": "1.0.3",
+    "verified": true
+  },
+  {
+    "producer": "producer-win-arm64",
+    "runtime": "1.0.4",
+    "consumer_runtime": "1.0.3",
+    "verified": true
+  },
+  {
+    "producer": "producer-win-x64",
+    "runtime": "1.0.3",
+    "consumer_runtime": "1.0.3",
+    "verified": true
+  },
+  {
+    "producer": "producer-win-x64",
+    "runtime": "1.0.4",
+    "consumer_runtime": "1.0.3",
+    "verified": true
+  }
+]
