@@ -93,6 +93,22 @@ def stage(dest, *, version=None, external=None, validate=True):
         else:shutil.copyfile(ROOT/"vendor/PROVENANCE.md",dst/"NATIVE-PROVENANCE.md")
         (dst/"README.md").write_text(f"# {name}\n\n{description}.\n\nExperimental pre-1.0 API and physical database format. Keep canonical JSONL backups. No physical backward compatibility promise. Official LMDB 1.0.3, Heed3 0.22.1 packaging snapshot. Support crates are implementation details. See https://github.com/itshak/plybyte for source and documentation.\n",encoding="utf-8")
     dump(dest/"Cargo.toml",{"workspace":{"resolver":"2","members":[n for _,n in ORDER]}})
+    if validate and version == "0.3.0":
+        # The coordinated eleven-crate rehearsal is deliberately separate.
+        # This path produces the final seven-crate publication bundle only
+        # after the original source manifests use the published CBVault.
+        for _,name in ORDER:
+            m=tomllib.loads((dest/name/"Cargo.toml").read_text())
+            for container in [m,*m.get("target",{}).values()]:
+                for kind in ("dependencies","build-dependencies"):
+                    for key,v in container.get(kind,{}).items():
+                        if isinstance(v,dict):
+                            assert not ({"git","rev","branch","tag"} & v.keys()), (name,key,"registry dependency required")
+                            if "path" in v:
+                                assert v["path"] in {"../"+n for _,n in ORDER}, (name,key,v)
+        for dep,expected in (("cbvault","=0.5.0"),("cbvault-format","=0.5.0")):
+            v=tomllib.loads((dest/"plybyte/Cargo.toml").read_text())["dependencies"][dep]
+            assert v["version"]==expected and "path" not in v,(dep,v)
     if validate:
         lock=(ROOT/"release/Cargo.lock").read_bytes()
         (dest/"Cargo.lock").write_bytes(lock)

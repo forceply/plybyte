@@ -17,6 +17,11 @@ CBVault Git pins with =0.5.0 and regenerate all affected locks. A final
 seven-crate PlyByte stage must resolve CBVault, ChessDB and GigaChess
 from crates.io, not from local patches. Verify the fresh package consumer,
 all six CLI bundles, wheels and npm installs on that final identity.
+After CBVault publishes, run scripts/stage-registry-release.py with a fresh
+output directory and --generate-locks to produce the final reviewed
+release/Cargo.lock and release/registry-language-Cargo.lock. The final
+release-prepare workflow now selects that registry-only stage for 0.3.0.
+It refuses unpublished prerequisites and Git runtime dependencies.
 The existing guarded publication workflow requires a matching tag,
 successful manual release-prepare run, explicit confirmation and
 PLYBYTE_PUBLICATION_ENABLED. Keep it disabled until the final verified

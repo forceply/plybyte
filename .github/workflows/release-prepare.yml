@@ -50,7 +50,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p evidence/cargo
-          python scripts/stage-release-rust.py "$RUNNER_TEMP/staged"
+          version=$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["workspace"]["package"]["version"])')
+          if [ "$version" = "0.3.0" ]; then
+            python scripts/stage-registry-release.py "$RUNNER_TEMP/staged"
+          else
+            python scripts/stage-release-rust.py "$RUNNER_TEMP/staged"
+          fi
           cargo package --workspace --locked --no-verify --allow-dirty --manifest-path "$RUNNER_TEMP/staged/Cargo.toml"
           python scripts/check-release-rust.py "$RUNNER_TEMP/staged" "$RUNNER_TEMP/external"
           cp "$RUNNER_TEMP/external/report.json" evidence/rust-report.json
@@ -63,14 +68,26 @@ jobs:
           mkdir -p cli/bin
           cp "$RUNNER_TEMP/external/installed/bin/"plybyte* cli/bin/
           python scripts/dependency-notices.py crates/plybyte-cli/Cargo.toml cli
-          cp release/README.md LICENSE vendor/PROVENANCE.md cli/
+          if [ -f "$RUNNER_TEMP/staged/preflight.json" ]; then
+            cp release/coordinated-language-README.md cli/README.md
+          else
+            cp release/README.md cli/
+          fi
+          cp LICENSE vendor/PROVENANCE.md cli/
           cp vendor/heed3/LICENSE cli/LICENSE-HEED
           cp vendor/lmdb-master3-sys/LICENSE-APACHE cli/LICENSE-SYS
           cp vendor/lmdb-master3-sys/lmdb/libraries/liblmdb/LICENSE cli/LICENSE-LMDB
           python -c 'import pathlib; d=pathlib.Path("vendor/lmdb-master3-sys/lmdb/libraries/liblmdb"); pathlib.Path("cli/NOTICE-LMDB").write_text("\\n\\n".join(n+"\\n"+(d/n).read_text().split("*/",1)[0]+"*/" for n in ("mdb.c","midl.c","module.c","lmdb.h","midl.h")),encoding="utf-8")'
           python -c 'import pathlib,shutil,tomllib; v=tomllib.loads(pathlib.Path("Cargo.toml").read_text())["workspace"]["package"]["version"]; shutil.make_archive("evidence/plybyte-cli-"+v+"-${{ matrix.id }}","zip",root_dir="cli")'
       - name: Real language distributions and installation
-        run: python scripts/build-release-language.py evidence/language ${{ matrix.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f "$RUNNER_TEMP/staged/preflight.json" ]; then
+            python scripts/build-release-language.py evidence/language ${{ matrix.id }} "$RUNNER_TEMP/staged"
+          else
+            python scripts/build-release-language.py evidence/language ${{ matrix.id }}
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

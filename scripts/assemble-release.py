@@ -11,7 +11,7 @@ npm=out/"npm-src";npm.mkdir()
 (npm/"package.json").write_text(json.dumps({"name":"plybyte","version":version,"description":"Experimental native chess database library","main":"index.cjs","license":"MIT AND Apache-2.0 AND OLDAP-2.8","repository":{"type":"git","url":"git+https://github.com/itshak/plybyte.git"},"engines":{"node":">=22.14.0"},"files":["index.cjs","node-integers.cjs","native","README.md","LICENSE"],"publishConfig":{"access":"public","tag":"preview"}},indent=2))
 (npm/"index.cjs").write_text('const path = require("node:path");\nconst supported = ["linux-x64","linux-arm64","darwin-x64","darwin-arm64","win32-x64","win32-arm64"];\nconst target = process.platform + "-" + process.arch;\nif (!supported.includes(target)) throw new Error("Unsupported PlyByte platform: " + target);\nconst native = require(path.join(__dirname,"native",target,"index.node"));\nconst {parseLossless,stringifyLossless} = require("./node-integers.cjs");\nmodule.exports = {...native,parseLossless,stringifyLossless,previewExecuteLossless:(path,request)=>parseLossless(native.previewExecute(path,stringifyLossless(request)))};\n')
 shutil.copyfile(ROOT/"release/node-integers.cjs",npm/"node-integers.cjs")
-shutil.copyfile(ROOT/("release/coordinated-language-README.md" if coordinated else "release/README.md"),npm/"README.md")
+shutil.copyfile(ROOT/("release/coordinated-language-README.md" if coordinated or version=="0.3.0" else "release/README.md"),npm/"README.md")
 shutil.copyfile(ROOT/"LICENSE",npm/"LICENSE")
 files=[]
 for target,nodeid in platforms.items():

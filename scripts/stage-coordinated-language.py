@@ -22,7 +22,8 @@ def stage_binding(dest, stage, *, generate_lock=False):
     assert version == coordinated.VERSIONS["plybyte"]
     with tempfile.TemporaryDirectory(prefix="binding-src-", dir=dest.parent) as td:
         source=pathlib.Path(td)/"tree"
-        coordinated.archive(ROOT,coordinated.PINS["plybyte"],source,
+        revision=report["source_revision"] if report.get("scope")=="final-registry" else coordinated.PINS["plybyte"]
+        coordinated.archive(ROOT,revision,source,
                             ["research/lmdb-chess-binding-lab"])
         shutil.copytree(source/"research/lmdb-chess-binding-lab",dest)
     m=tomllib.loads((dest/"Cargo.toml").read_text())
@@ -39,7 +40,7 @@ def stage_binding(dest, stage, *, generate_lock=False):
     s=s.replace('version="0.1.0"',f'version="{version}"')
     assert tomllib.loads(s)["project"]["version"]==version
     p.write_text(s)
-    lock=ROOT/"release/coordinated-language-Cargo.lock"
+    lock=ROOT/("release/registry-language-Cargo.lock" if report.get("scope")=="final-registry" else "release/coordinated-language-Cargo.lock")
     if generate_lock:
         subprocess.run(["cargo","update","--workspace","--manifest-path",str(dest/"Cargo.toml")],check=True)
     else:
