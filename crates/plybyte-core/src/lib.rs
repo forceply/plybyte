@@ -371,41 +371,32 @@ pub mod projection;
 /// FEN cannot always express the variant (e.g. no castling rights). The
 /// explicit Chess960 flag is authoritative in that case.
 pub fn fen_with_variant(fen: &str, chess960: bool) -> Result<Board> {
-    use gigachess::{Board96Fields, Color, Role};
-    let b = gigachess::fen::parse_fen(fen).map_err(|e| Error::Invalid(e.to_string()))?;
-    if b.is_chess960() == chess960 {
-        b.to_board96().map_err(|e| Error::Invalid(e.to_string()))?;
-        return Ok(b);
-    }
-    if !chess960 {
-        return Err(Error::Invalid("FEN variant mismatch".into()));
-    }
-    let roles = [
-        Role::Pawn,
-        Role::Knight,
-        Role::Bishop,
-        Role::Rook,
-        Role::Queen,
-        Role::King,
-    ];
-    let rights = b.castling_rights();
-    Board::from_board96_fields(Board96Fields {
-        roles: roles.map(|r| b.piece_bb(Color::Black, r) | b.piece_bb(Color::White, r)),
-        colors: [b.occ_color(Color::Black), b.occ_color(Color::White)],
-        kings: [b.king_square(Color::Black).0, b.king_square(Color::White).0],
-        castling_rooks: std::array::from_fn(|i| {
-            if rights & (1 << i) != 0 {
-                b.castling_rook_square(i as u8).0
-            } else {
-                0
-            }
-        }),
-        turn: b.turn(),
-        rights,
-        ep: b.en_passant().map_or(gigachess::types::NO_EP, |s| s.0),
-        halfmove: b.halfmove_clock(),
-        fullmove: b.fullmove_number(),
-        chess960,
-    })
+    gigachess::fen::parse_fen_with_variant(
+        fen,
+        if chess960 {
+            gigachess::Variant::Chess960
+        } else {
+            gigachess::Variant::Standard
+        },
+    )
     .map_err(|e| Error::Invalid(e.to_string()))
+}
+
+#[cfg(test)]
+mod explicit_variant_tests {
+    use super::*;
+    #[test]
+    fn explicit_variant_roundtrips_without_castling_rights() {
+        let fen = "4k3/8/8/8/8/8/8/4K3 w - - 0 1";
+        let a = fen_with_variant(fen, false).unwrap();
+        let b = fen_with_variant(fen, true).unwrap();
+        assert_eq!(a.to_fen(), b.to_fen());
+        assert!(!a.is_chess960());
+        assert!(b.is_chess960());
+        assert_ne!(a.to_board96().unwrap(), b.to_board96().unwrap());
+        assert!(Start::Board96(b.to_board96().unwrap().to_vec())
+            .board()
+            .unwrap()
+            .is_chess960());
+    }
 }

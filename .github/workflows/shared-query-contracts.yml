@@ -1,7 +1,7 @@
 name: Shared native query contract qualification
 on:
   push:
-    branches: [experiment/p0-consolidated-convergence, experiment/p0-annotation-foundation]
+    branches: [experiment/p0-consolidated-convergence, experiment/p0-annotation-foundation, experiment/p0-annotation-convergence]
     paths:
       - "research/shared-api-poc/**"
       - ".github/workflows/shared-query-contracts.yml"

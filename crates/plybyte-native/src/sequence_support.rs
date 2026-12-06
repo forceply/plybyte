@@ -8,82 +8,54 @@ use chessdb_core_poc::{
     query::Snapshot,
     GameId, OccurrenceRef,
 };
-use gigachess::{Board, Move, Role, Square};
+use gigachess::{Board, Move, Role};
 use plybyte_core::{Cancel, Error, Result};
 
 /// Derive effects from a move already successfully replayed by GigaChess.
 /// The caller must supply the matching before/after pair.
-pub fn move_effects(before: &Board, word: u16, after: &Board) -> Result<MoveEffects> {
+pub fn move_effects(before: &Board, word: u16, _after: &Board) -> Result<MoveEffects> {
+    use gigachess::move_event::{MoveAction, MoveEvent};
     let m = Move::from_word(word);
-    if m.is_null() {
-        return Ok(MoveEffects {
+    let event = MoveEvent::from_validated(before, m)
+        .ok_or_else(|| Error::Corrupt("validated native move event".into()))?;
+    Ok(match event.action {
+        MoveAction::Null => MoveEffects {
             mover: None,
             captured: None,
             promotion: None,
             en_passant: false,
             castling: None,
             null: true,
-        });
-    }
-    let piece = before
-        .piece_at(m.from())
-        .ok_or_else(|| Error::Corrupt("event source".into()))?;
-    if piece.color != before.turn() {
-        return Err(Error::Corrupt("event mover".into()));
-    }
-    let enemy = piece.color.other();
-    let captured = before.occ_color(enemy) & !after.occ_color(enemy);
-    if captured.count_ones() > 1 {
-        return Err(Error::Corrupt("event capture".into()));
-    }
-    let captured = if captured == 0 {
-        None
-    } else {
-        let square = captured.trailing_zeros() as u8;
-        let p = before
-            .piece_at(Square(square))
-            .ok_or_else(|| Error::Corrupt("event captured piece".into()))?;
-        Some(CapturedPiece {
-            piece: PieceRef {
-                color: p.color,
-                role: p.role,
-            },
-            square,
-        })
-    };
-    let castle = piece.role == Role::King
-        && before
-            .piece_at(m.to())
-            .is_some_and(|p| p.color == piece.color && p.role == Role::Rook);
-    let castling = if castle {
-        let rank = m.from().0 / 8 * 8;
-        let king_to = after.king_square(piece.color).0;
-        let rook_to = rank + if m.to().0 > m.from().0 { 5 } else { 3 };
-        if !after
-            .piece_at(Square(rook_to))
-            .is_some_and(|p| p.color == piece.color && p.role == Role::Rook)
-        {
-            return Err(Error::Corrupt("event castle endpoint".into()));
-        }
-        Some(CastleEffect {
-            king_from: m.from().0,
-            king_to,
-            rook_from: m.to().0,
-            rook_to,
-        })
-    } else {
-        None
-    };
-    Ok(MoveEffects {
-        mover: Some(PieceRef {
-            color: piece.color,
-            role: piece.role,
-        }),
-        captured,
-        promotion: m.promotion(),
-        en_passant: piece.role == Role::Pawn && captured.is_some_and(|p| p.square != m.to().0),
-        castling,
-        null: false,
+        },
+        MoveAction::Piece {
+            mover,
+            from,
+            to,
+            resulting_role,
+            captured,
+            castle_rook,
+        } => MoveEffects {
+            mover: Some(PieceRef {
+                color: mover.color,
+                role: mover.role,
+            }),
+            captured: captured.map(|c| CapturedPiece {
+                piece: PieceRef {
+                    color: c.piece.color,
+                    role: c.piece.role,
+                },
+                square: c.square.0,
+            }),
+            promotion: (resulting_role != mover.role).then_some(resulting_role),
+            en_passant: mover.role == Role::Pawn && captured.is_some_and(|c| c.square != to),
+            castling: castle_rook.map(|r| CastleEffect {
+                king_from: from.0,
+                king_to: to.0,
+                rook_from: r.from.0,
+                rook_to: r.to.0,
+            }),
+            null: false,
+        },
     })
 }
 pub const LIMITS: SequenceLimits = SequenceLimits {

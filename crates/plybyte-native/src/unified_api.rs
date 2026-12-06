@@ -1144,6 +1144,10 @@ pub(crate) fn shared_query_error(error: chessdb_core_poc::query::QueryError) -> 
 }
 pub struct SharedMetadataCapabilities;
 impl chessdb_core_poc::query::Capabilities for SharedMetadataCapabilities {
+    fn annotation_inventory(&self) -> chessdb_core_poc::annotation::Inventory {
+        chessdb_core_poc::annotation::Inventory::StoredLogical
+    }
+
     fn annotation(&self, p: &chessdb_core_poc::annotation::Predicate) -> bool {
         use chessdb_core_poc::annotation::{Criterion, Kind, Scope};
         matches!(

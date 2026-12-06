@@ -139,7 +139,7 @@ fn project_game(g: &GameRef<'_>, id: GameId) -> Result<Game> {
         name: (!s.is_empty()).then(|| s.to_owned()),
     };
     let start = if let Some(fen) = g.start_fen {
-        let b = gigachess::fen::parse_fen(fen).map_err(|e| Error::Invalid(e.to_string()))?;
+        let b = plybyte_core::fen_with_variant(fen, g.start_chess960)?;
         Start::Board96(
             b.to_board96()
                 .map_err(|e| Error::Invalid(e.to_string()))?
