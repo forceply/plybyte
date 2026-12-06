@@ -559,6 +559,23 @@ impl CompiledBoard {
     pub fn needs_checkers(&self) -> bool {
         self.1
     }
+    /// Conservative proof from a storage-provided overapproximation.
+    /// For OR every alternative must be impossible; NOT is not inferred.
+    pub fn material_impossible(&self, bounds: &crate::material::MaterialBounds) -> bool {
+        if !self.2 {
+            return false;
+        }
+        fn prove(e: &Expr<BoardOp>, b: &crate::material::MaterialBounds) -> bool {
+            match e {
+                Expr::False => true,
+                Expr::Atom(BoardOp::Material(m)) => !m.may_match_bounds(b),
+                Expr::All(v) => v.iter().any(|x| prove(x, b)),
+                Expr::Any(v) => v.iter().all(|x| prove(x, b)),
+                _ => false,
+            }
+        }
+        prove(&self.0, bounds)
+    }
     /// Sufficient, never necessary, proof that this board and every
     /// forward continuation cannot satisfy the expression. Negation never
     /// inherits a positive impossibility proof. The bound is valid only
@@ -1089,6 +1106,51 @@ impl ReplayPlan {
             _ => None,
         }
     }
+    pub fn has_material_bounds(&self) -> bool {
+        self.clauses.iter().any(|c| c.board.2)
+    }
+    /// Each bit proves that the corresponding existential cannot match
+    /// anywhere in its eligible scope. A covered early prefix may tighten
+    /// the full-game bounds only when the whole requested window fits.
+    pub fn material_exclusions(
+        &self,
+        full: &crate::material::MaterialBounds,
+        early: Option<(u16, &crate::material::MaterialBounds, u32)>,
+    ) -> u64 {
+        self.clauses.iter().enumerate().fold(0, |mask, (i, c)| {
+            let excluded = c.board.material_impossible(full)
+                || early.is_some_and(|(fen, b, labels)| {
+                    let start = if c.window.numbering == MoveNumbering::Relative {
+                        1
+                    } else {
+                        u32::from(fen)
+                    };
+                    u32::from(c.window.last) < start
+                        || (u32::from(c.window.last) < start + labels
+                            && c.board.material_impossible(b))
+                });
+            if excluded { mask | (1u64 << i) } else { mask }
+        })
+    }
+    /// Evaluate only definitive record-level results from an exclusion
+    /// proof. A proved false existential under record NOT can prove true;
+    /// a possible existential remains Unknown. No witnesses are invented.
+    pub fn summary_decision(
+        &self,
+        view: &impl MetadataView,
+        scratch: &mut String,
+        excluded: u64,
+    ) -> Option<bool> {
+        match self.expression.evaluate(&mut |op| match op {
+            ReplayOp::Metadata(m) => m.evaluate(view, scratch),
+            ReplayOp::Exists(i) if excluded & (1u64 << i) != 0 => Ok(Truth::No),
+            ReplayOp::Exists(_) | ReplayOp::Terminal(_) => Ok(Truth::Unknown),
+        }) {
+            Ok(Truth::Yes) => Some(true),
+            Ok(Truth::No) => Some(false),
+            _ => None,
+        }
+    }
     pub fn state(&self) -> ReplayState<'_> {
         ReplayState {
             plan: self,
@@ -1141,6 +1203,13 @@ pub struct ReplayState<'a> {
     ending: Option<crate::metadata::Ending>,
 }
 impl ReplayState<'_> {
+    /// Seed only globally proven false existential lanes after reset.
+    /// These bounds apply to all eligible branches, not a sibling checkpoint.
+    pub fn exclude_material(&mut self, excluded: u64) {
+        for (i, v) in self.impossible.iter_mut().enumerate() {
+            *v |= excluded & (1u64 << i) != 0;
+        }
+    }
     pub fn reset(&mut self) {
         self.found.fill(false);
         self.impossible.fill(false);
@@ -1408,6 +1477,10 @@ pub struct ExecutionDiagnostics {
     pub eligible_headers: u64,
     pub header_accepted: u64,
     pub header_rejected: u64,
+    pub summary_records: u64,
+    pub summary_decided: u64,
+    pub summary_sampled: u64,
+    pub summary_sample_possible: u64,
     pub replayed_records: u64,
     pub matches: u64,
 }

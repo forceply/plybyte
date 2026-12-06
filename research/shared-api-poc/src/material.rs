@@ -251,6 +251,33 @@ impl MaterialCondition {
     }
 }
 
+/// Conservative all-position count and square coverage. Never establishes membership.
+/// Necessary-condition proof ported from P3 ade6e0a.
+#[derive(Clone, Copy, Debug)]
+pub struct MaterialBounds {
+    pub min: [i16; 12],
+    pub max: [i16; 12],
+    pub ever: [u64; 12],
+    pub always: [u64; 12],
+}
+impl MaterialBounds {
+    pub fn intersect_early(&mut self, ever: [u64; 12]) {
+        for (i, e) in ever.into_iter().enumerate() {
+            self.ever[i] &= e;
+            self.max[i] = self.max[i].min(e.count_ones() as i16);
+        }
+    }
+    // Q,R,B,N,P,minor,non-pawn total. The king is one on every
+    // legal board; actual king bounds also retain conservative custom starts.
+    fn counts(&self, side: usize) -> ([i16; 7], [i16; 7]) {
+        let project = |v: [i16; 12]| {
+            let i = side * 6;
+            let (p, n, b, r, q, k) = (v[i], v[i + 1], v[i + 2], v[i + 3], v[i + 4], v[i + 5]);
+            [q, r, b, n, p, b + n, k + q + r + b + n]
+        };
+        (project(self.min), project(self.max))
+    }
+}
 const FILE_A: u64 = 0x0101_0101_0101_0101;
 const QUEEN_SIDE: u64 = 0x0f0f_0f0f_0f0f_0f0f;
 const KING_SIDE: u64 = !QUEEN_SIDE;
@@ -525,6 +552,104 @@ impl Material {
         self.structure(board)
     }
 
+    pub fn may_match_bounds(&self, b: &MaterialBounds) -> bool {
+        if b.min.iter().zip(b.max).any(|(l, h)| *l > h) {
+            return true;
+        }
+        let q = &self.query;
+        let overlap = |r: Option<Count>, lo: i16, hi: i16| {
+            r.is_none_or(|c| i16::from(c.min) <= hi && i16::from(c.max) >= lo)
+        };
+        let orientation = |us: usize| {
+            let (l, h) = b.counts(us);
+            let (tl, th) = b.counts(1 - us);
+            for i in 0..7 {
+                let w = self.white[i];
+                let black = self.black[i];
+                if q.total {
+                    if !overlap(w, l[i] + tl[i], h[i] + th[i]) {
+                        return false;
+                    }
+                } else {
+                    if !overlap(w, l[i], h[i]) {
+                        return false;
+                    }
+                    let (lo, hi) = if q.difference {
+                        (tl[i] - h[i], th[i] - l[i])
+                    } else {
+                        (tl[i], th[i])
+                    };
+                    if !overlap(black, lo, hi) {
+                        return false;
+                    }
+                }
+            }
+            // A positive pawn predicate implies at least one pawn;
+            // doubled/connected imply at least two. Nothing is inferred
+            // from an uncertain negative pawn property.
+            let pawns = |side: usize, f: PawnFlags| {
+                let need = if f.doubled == Some(true) || f.connected == Some(true) {
+                    2
+                } else if [f.passed, f.isolated, f.backward].contains(&Some(true)) {
+                    1
+                } else {
+                    0
+                };
+                b.max[side * 6] >= need
+            };
+            pawns(us, q.white.pawn_flags) && pawns(1 - us, q.black.pawn_flags)
+        };
+        if !(orientation(0) || q.ignore_colours && orientation(1)) {
+            return false;
+        }
+        if q.opposite_bishops || q.even_bishops {
+            for i in [2, 8] {
+                if b.min[i] > 1 || b.max[i] < 1 {
+                    return false;
+                }
+            }
+            const DARK: u64 = 0xaa55_aa55_aa55_aa55;
+            let w = b.ever[2];
+            let black = b.ever[8];
+            let dark = w & DARK != 0;
+            let light = w & !DARK != 0;
+            let bd = black & DARK != 0;
+            let bl = black & !DARK != 0;
+            if q.opposite_bishops && !(dark && bl || light && bd)
+                || q.even_bishops && !(dark && bd || light && bl)
+            {
+                return false;
+            }
+        }
+        if (q.good_bishop || q.bad_bishop)
+            && (b.max[0] == 0 || b.max[6] == 0 || b.max[2] + b.max[8] == 0)
+        {
+            return false;
+        }
+        let pawns = b.ever[0] | b.ever[6];
+        const LEFT: u64 = 0x0f0f_0f0f_0f0f_0f0f;
+        if q.both_wings && (pawns & LEFT == 0 || pawns & !LEFT == 0) {
+            return false;
+        }
+        if q.one_wing {
+            let a = b.always[0] | b.always[6];
+            if pawns == 0 || a & LEFT != 0 && a & !LEFT != 0 {
+                return false;
+            }
+        }
+        if q.symmetric {
+            const FILE: u64 = 0x0101_0101_0101_0101;
+            for f in 0..8 {
+                let col = FILE << f;
+                if (b.always[0] & col).count_ones() > (b.ever[6] & col).count_ones()
+                    || (b.always[6] & col).count_ones() > (b.ever[0] & col).count_ones()
+                {
+                    return false;
+                }
+            }
+        }
+        true
+    }
     /// Conservative forward impossibility; promotions are included.
     /// Never use this positive-leaf bound to reject a negated predicate.
     pub fn hopeless(&self, board: &Board) -> bool {
