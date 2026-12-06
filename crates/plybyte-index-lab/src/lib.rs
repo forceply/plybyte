@@ -1349,3 +1349,37 @@ pub fn replay_exact_candidates(
     cancel.check()?;
     Ok(rows)
 }
+
+#[cfg(test)]
+mod shared_exact_identity_tests {
+    use super::*;
+    #[test]
+    fn shared_exact_key_matches_existing_native_key() {
+        let starts = [
+            Start::Standard,
+            Start::Fen {
+                fen: "4k3/8/8/3pP3/8/8/8/4K3 w - d6 4 19".into(),
+                chess960: false,
+            },
+            Start::Fen {
+                fen: "4k3/8/8/3p4/8/8/8/4K3 w - d6 0 12".into(),
+                chess960: false,
+            },
+            Start::Fen {
+                fen: "4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1".into(),
+                chess960: false,
+            },
+            Start::Fen {
+                fen: "4k3/8/8/8/8/8/8/R1K4R w AH - 0 1".into(),
+                chess960: true,
+            },
+        ];
+        for start in starts {
+            let b = start.board().unwrap();
+            assert_eq!(
+                chessdb_core_poc::query::ExactPosition::from_board(&b).key(),
+                Key::of(&b).bytes()
+            );
+        }
+    }
+}

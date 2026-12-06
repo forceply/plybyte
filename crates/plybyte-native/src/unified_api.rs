@@ -1157,6 +1157,11 @@ impl<'data> SharedWalk<'data, '_, '_> {
         let children = self.branches.remove(path.as_slice()).unwrap_or_default();
         let mut children = children.into_iter().peekable();
         let mut checkpoint = Vec::new();
+        let checkers = if path.is_empty() {
+            self.state.needs_checkers()
+        } else {
+            self.state.needs_variation_checkers()
+        };
         let len = u32::try_from(words.len() / 2).map_err(bad)?;
         for local in 0..=len {
             self.c.check()?;
@@ -1206,9 +1211,13 @@ impl<'data> SharedWalk<'data, '_, '_> {
                     .map_err(shared_query_error)?;
             }
             if let Some(word) = next {
-                board
-                    .play_fast(gigachess::Move::from_word(word))
-                    .map_err(|_| bad("illegal shared moves2"))?;
+                let mv = gigachess::Move::from_word(word);
+                if checkers {
+                    board.play_checkered(mv)
+                } else {
+                    board.play_fast(mv)
+                }
+                .map_err(|_| bad("illegal shared moves2"))?;
             }
         }
         if children.next().is_some() {
@@ -2542,8 +2551,8 @@ impl Pinned<'_> {
         Ok(page.finish())
     }
     /// One compiled query, native borrowed move replay per eligible
-    /// record, and bounded page collection. Terminal expressions are
-    /// rejected until their native driver qualifies.
+    /// record, and bounded page collection, with final mainline terminal
+    /// classification and exact board identity when requested.
     pub fn shared_query_page(
         &self,
         query: &chessdb_core_poc::query::Query,

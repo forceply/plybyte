@@ -1963,3 +1963,53 @@ fn shared_query_native_variations_preserve_paths_and_persistence() {
     .unwrap();
     db.close();
 }
+
+#[test]
+fn shared_exact_and_terminal_native_replay() {
+    use plybyte::native_query as q;
+    let root = scratch();
+    let db = NativeDatabase::create(
+        &root.0.join("shared-exact-terminal"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
+    let c = Cancel::default();
+    let pgn = r#"[Event "Mate"]
+[Result "0-1"]
+
+1. f3 e5 2. g4 Qh4# 0-1
+
+[Event "Quiet"]
+[Result "*"]
+
+1. e4 e5 *
+"#;
+    db.import_pgn(Input::new(pgn), 2, &c).unwrap();
+    let initial = q::ExactPosition::from_board(&gigachess::Board::startpos());
+    let w = q::Window::new(
+        1,
+        1,
+        1,
+        fragment::MoveNumbering::Relative,
+        q::VariationScope::Mainline,
+    )
+    .unwrap();
+    let exact = q::Expr::atom(q::RecordAtom::Exists(
+        q::PositionSearch::new(q::Expr::atom(q::BoardAtom::Exact(initial)), w).unwrap(),
+    ));
+    let mate = q::Expr::atom(q::RecordAtom::Terminal(metadata::Ending::Mate));
+    db.read(&c, |s| {
+        let req = q::PageRequest::new(10).unwrap().with_total();
+        let ids = |expr| {
+            s.shared_query_page(&q::Query::new(expr), &req)
+                .map(|p| p.ids.iter().map(|i| i.0).collect::<Vec<_>>())
+        };
+        assert_eq!(ids(exact.clone())?, vec![1, 2]);
+        assert_eq!(ids(exact.clone().and(mate.clone()))?, vec![1]);
+        assert_eq!(ids(exact.and(mate.negate()))?, vec![2]);
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}
