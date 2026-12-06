@@ -3028,7 +3028,9 @@ impl Pinned<'_> {
         };
         let mut choose_postings = use_postings
             && self.coverage.exact_positions
-            && !(output == q::ExplorerOutput::Rows && query.sort() == q::Sort::Id);
+            && !(output == q::ExplorerOutput::Rows
+                && query.sort() == q::Sort::Id
+                && !request.wants_total());
         // Wide position postings lose to a sequential header scan when
         // almost no records pass metadata. Sample only to choose a plan.
         // Errors in sampled noncandidate headers never become query errors;

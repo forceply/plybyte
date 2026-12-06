@@ -719,6 +719,8 @@ fn main() {
             let Some(cursor) = p.next else {
                 break;
             };
+            let wire = cursor.encode().unwrap();
+            let cursor = q::Cursor::decode(&wire, session.snapshot(), common, None).unwrap();
             request = q::PageRequest::new(1000).unwrap().after(cursor);
         }
         assert_eq!(count, Some(expected.len() as u64));
@@ -736,6 +738,17 @@ fn main() {
                     let Some(cursor) = p.next else {
                         break;
                     };
+                    let sid = s.id();
+                    let cursor = q::Cursor::decode(
+                        &cursor.encode().unwrap(),
+                        q::Snapshot {
+                            source: sid.source,
+                            generation: sid.generation,
+                        },
+                        &query,
+                        None,
+                    )
+                    .unwrap();
                     request = q::PageRequest::new(1000).unwrap().after(cursor);
                 }
                 assert_eq!(total, Some(ids.len() as u64));
@@ -743,6 +756,19 @@ fn main() {
             })
             .unwrap();
         assert_eq!(actual, expected, "{name} complete ordered membership");
+        if !scale {
+            assert_eq!(
+                session.count(common, q::Cancellation::default()).unwrap(),
+                actual.len() as u64,
+                "{name} exact count-only CBVault"
+            );
+            assert_eq!(
+                db.read(&c, |s| s.shared_query_count(&query)).unwrap(),
+                actual.len() as u64,
+                "{name} exact count-only PlyByte"
+            );
+        }
+
         let legacy=material_cases.get(name).map(|m|{
             use cbvault_material_reference::query as r;
             let query=r::GameDataQuery{material:Some(m.clone()),..Default::default()};
@@ -1025,6 +1051,17 @@ fn main() {
             );
             assert_eq!(a.page.next.is_some(), b.page.next.is_some());
             if let (Some(ac), Some(bc)) = (a.page.next, b.page.next) {
+                let ac = q::Cursor::decode(
+                    &ac.encode().unwrap(),
+                    session.snapshot(),
+                    &query,
+                    Some(&target),
+                )
+                .unwrap();
+                let bc =
+                    q::Cursor::decode(&bc.encode().unwrap(), b.snapshot, &query, Some(&target))
+                        .unwrap();
+
                 let an = session
                     .opening_page(
                         &query,

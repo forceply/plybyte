@@ -2450,6 +2450,15 @@ fn shared_explorer_selective_postings_equal_native_replay() {
         let replay = s.shared_opening_page_replay_control(&query, &target, &req)?;
         assert_eq!(indexed, replay);
         assert_eq!(indexed.total, 2);
+        assert_eq!(s.shared_opening_count(&query, &target)?, 2);
+        let (_, used_postings, examined) = s.shared_opening_page_measured(
+            &query.clone().with_sort(q::Sort::Id),
+            &target,
+            &q::PageRequest::count_only(),
+        )?;
+        assert!(used_postings);
+        assert_eq!(examined, 2);
+
         assert_eq!(indexed.rows[0].id, chessdb_core_poc::GameId(2));
         assert_eq!(indexed.rows[0].ply, 1);
         assert_eq!(indexed.rows[0].next, None);
@@ -2525,5 +2534,92 @@ fn shared_explorer_adaptive_metadata_first_preserves_exact_results() {
         Ok(())
     })
     .unwrap();
+    db.close();
+}
+
+#[test]
+fn shared_root_fast_path_respects_custom_starts_and_wire_cursor() {
+    use plybyte::native_query as q;
+    let root = scratch();
+    let db = NativeDatabase::create(&root.0.join("custom-root"), IndexOptions::PERSONAL, opts())
+        .unwrap();
+    let c = Cancel::default();
+    let pgn = r#"[Event "Standard"]
+[Result "*"]
+
+1. e4 *
+
+[Event "Custom root"]
+[SetUp "1"]
+[FEN "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 20"]
+[Result "*"]
+
+20. d4 *
+
+[Event "Other start"]
+[SetUp "1"]
+[FEN "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"]
+[Result "*"]
+
+1... e5 *
+"#;
+    assert_eq!(db.import_pgn(Input::new(pgn), 3, &c).unwrap().committed, 3);
+    let target = q::ExactPosition::from_board(&gigachess::Board::startpos());
+    let query = q::Query::new(q::Expr::True);
+    let bytes = db
+        .read(&c, |s| {
+            assert_ne!(s.game(GameId(2))?.start, Start::Standard);
+            let req = q::PageRequest::new(1).unwrap().with_total();
+            let auto = s.shared_opening_page(&query, &target, &req)?;
+            assert_eq!(
+                auto,
+                s.shared_opening_page_replay_control(&query, &target, &req)?
+            );
+            assert_eq!(auto.total, 2);
+            assert_eq!(auto.rows[0].id, chessdb_core_poc::GameId(1));
+            assert_eq!(auto.rows[0].ply, 0);
+            assert_eq!(s.shared_opening_count(&query, &target)?, 2);
+            let bytes = auto.page.next.unwrap().encode().unwrap();
+            let sid = s.id();
+            let cursor = q::Cursor::decode(
+                &bytes,
+                q::Snapshot {
+                    source: sid.source,
+                    generation: sid.generation,
+                },
+                &query,
+                Some(&target),
+            )
+            .unwrap();
+            let next = s.shared_opening_rows(
+                &query,
+                &target,
+                &q::PageRequest::new(1).unwrap().after(cursor),
+            )?;
+            assert_eq!(next.rows[0].id, chessdb_core_poc::GameId(2));
+            assert_eq!(next.rows[0].ply, 0);
+            assert!(next.page.next.is_none());
+            Ok(bytes)
+        })
+        .unwrap();
+    db.commit(
+        db.snapshot_id().unwrap(),
+        vec![Mutation::Delete(GameId(3))],
+        &c,
+    )
+    .unwrap();
+    let sid = db.snapshot_id().unwrap();
+    assert_eq!(
+        q::Cursor::decode(
+            &bytes,
+            q::Snapshot {
+                source: sid.source,
+                generation: sid.generation
+            },
+            &query,
+            Some(&target)
+        ),
+        Err(q::QueryError::StaleCursor)
+    );
     db.close();
 }
