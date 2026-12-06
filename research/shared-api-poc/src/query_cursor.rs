@@ -324,6 +324,51 @@ impl Encoder {
     }
     fn record(&mut self, atom: &RecordAtom) -> Result<()> {
         match atom {
+            RecordAtom::Annotation(a) => {
+                use crate::annotation::{Criterion, Kind, Scope};
+                self.byte(3)?;
+                self.byte(match a.scope {
+                    Scope::Any => 0,
+                    Scope::Record => 1,
+                    Scope::Initial => 2,
+                    Scope::MainlineMove => 3,
+                    Scope::VariationMove => 4,
+                })?;
+                match &a.criterion {
+                    Criterion::Any => self.byte(0),
+                    Criterion::Kind(k) => {
+                        self.byte(1)?;
+                        self.byte(match k {
+                            Kind::Text => 0,
+                            Kind::Symbol => 1,
+                            Kind::ColoredSquare => 2,
+                            Kind::ColoredArrow => 3,
+                            Kind::Training => 4,
+                            Kind::Multimedia => 5,
+                            Kind::PawnStructure => 6,
+                            Kind::PiecePath => 7,
+                            Kind::CriticalPosition => 8,
+                            Kind::Medal => 9,
+                            Kind::Clock => 10,
+                            Kind::Evaluation => 11,
+                        })
+                    }
+                    Criterion::Text { value, mode } => {
+                        self.byte(2)?;
+                        self.byte(match mode {
+                            TextMatch::Prefix => 0,
+                            TextMatch::Contains => 1,
+                            TextMatch::Exact => 2,
+                        })?;
+                        self.len(value.len())?;
+                        self.put(value.as_bytes())
+                    }
+                    Criterion::Symbol(n) => {
+                        self.byte(3)?;
+                        self.u16(*n)
+                    }
+                }
+            }
             RecordAtom::Metadata(m) => {
                 self.byte(0)?;
                 self.metadata(m)

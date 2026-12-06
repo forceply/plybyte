@@ -313,6 +313,14 @@ fn date_matches(value: PartialDate, range: DateRange) -> Result<Truth> {
     })
 }
 pub trait MetadataView {
+    /// Lazy non-header fact; invoked only during complete expression evaluation.
+    fn annotation(
+        &self,
+        _predicate: &crate::annotation::Compiled,
+        _scratch: &mut String,
+    ) -> Result<Truth> {
+        Err(QueryError::Unsupported("annotation predicate"))
+    }
     fn text(&self, field: TextField) -> Fact<&str>;
     fn number(&self, field: NumberField) -> Fact<u32>;
     fn date(&self) -> Fact<PartialDate> {
@@ -818,6 +826,7 @@ impl PositionSearch {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum RecordAtom {
+    Annotation(crate::annotation::Predicate),
     Metadata(MetadataAtom),
     Exists(PositionSearch),
     Terminal(crate::metadata::Ending),
@@ -989,8 +998,20 @@ impl Query {
         }
         has(&self.expression, field)
     }
+    pub fn references_annotations(&self) -> bool {
+        fn has(e: &Expr<RecordAtom>) -> bool {
+            match e {
+                Expr::Atom(RecordAtom::Annotation(_)) => true,
+                Expr::All(v) | Expr::Any(v) => v.iter().any(has),
+                Expr::Not(x) => has(x),
+                _ => false,
+            }
+        }
+        has(&self.expression)
+    }
     pub fn validate(&self) -> Result<()> {
         self.expression.validate(|a| match a {
+            RecordAtom::Annotation(a) => a.validate(),
             RecordAtom::Metadata(m) => m.validate(),
             RecordAtom::Exists(p) => p.expression.validate(BoardAtom::validate),
             RecordAtom::Terminal(_) => Ok(()),
@@ -1001,6 +1022,10 @@ impl Query {
 /// Semantic support is separate from acceleration and ownership. Backends
 /// implement this check before accessing records, including empty databases.
 pub trait Capabilities {
+    /// False until the backend qualifies this precise annotation predicate/scope.
+    fn annotation(&self, _predicate: &crate::annotation::Predicate) -> bool {
+        false
+    }
     fn field(&self, field: Field) -> bool;
     fn eligibility(&self, scope: Eligibility) -> bool;
     fn sort(&self, sort: Sort) -> bool;
@@ -1206,6 +1231,7 @@ impl MoveLabels {
 
 #[derive(Clone, Debug)]
 enum ReplayOp {
+    Annotation(crate::annotation::Compiled),
     Metadata(MetadataOp),
     Exists(usize),
     Terminal(crate::metadata::Ending),
@@ -1247,6 +1273,12 @@ impl ReplayPlan {
             Ok(match e {
                 Expr::True => Expr::True,
                 Expr::False => Expr::False,
+                Expr::Atom(RecordAtom::Annotation(a)) => {
+                    if !caps.annotation(a) {
+                        return Err(QueryError::Unsupported("annotation predicate/scope"));
+                    }
+                    Expr::Atom(ReplayOp::Annotation(crate::annotation::Compiled::new(a)?))
+                }
                 Expr::Atom(RecordAtom::Metadata(m)) => {
                     Expr::Atom(ReplayOp::Metadata(MetadataOp::compile(m, caps)?))
                 }
@@ -1341,7 +1373,9 @@ impl ReplayPlan {
     pub fn header_decision(&self, view: &impl MetadataView, scratch: &mut String) -> Option<bool> {
         match self.expression.evaluate(&mut |op| match op {
             ReplayOp::Metadata(m) => m.evaluate(view, scratch),
-            ReplayOp::Exists(_) | ReplayOp::Terminal(_) => Ok(Truth::Unknown),
+            ReplayOp::Annotation(_) | ReplayOp::Exists(_) | ReplayOp::Terminal(_) => {
+                Ok(Truth::Unknown)
+            }
         }) {
             Ok(Truth::Yes) => Some(true),
             Ok(Truth::No) => Some(false),
@@ -1386,7 +1420,9 @@ impl ReplayPlan {
         match self.expression.evaluate(&mut |op| match op {
             ReplayOp::Metadata(m) => m.evaluate(view, scratch),
             ReplayOp::Exists(i) if excluded & (1u64 << i) != 0 => Ok(Truth::No),
-            ReplayOp::Exists(_) | ReplayOp::Terminal(_) => Ok(Truth::Unknown),
+            ReplayOp::Annotation(_) | ReplayOp::Exists(_) | ReplayOp::Terminal(_) => {
+                Ok(Truth::Unknown)
+            }
         }) {
             Ok(Truth::Yes) => Some(true),
             Ok(Truth::No) => Some(false),
@@ -1694,6 +1730,7 @@ impl ReplayState<'_> {
     ) -> Result<(Truth, &[Witness])> {
         let value = self.plan.expression.evaluate(&mut |op| match op {
             ReplayOp::Metadata(m) => m.evaluate(view, scratch),
+            ReplayOp::Annotation(a) => view.annotation(a, scratch),
             ReplayOp::Exists(i) => Ok(Truth::known(self.found[*i])),
             ReplayOp::Terminal(e) => self
                 .ending
