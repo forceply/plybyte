@@ -2965,6 +2965,16 @@ impl Pinned<'_> {
         request: &chessdb_core_poc::query::PageRequest,
         c: &Cancel,
     ) -> Result<chessdb_core_poc::query::ExplorerPage> {
+        self.shared_opening_page_mode(query, target, request, c, true)
+    }
+    pub fn shared_opening_page_mode(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        target: &chessdb_core_poc::query::ExactPosition,
+        request: &chessdb_core_poc::query::PageRequest,
+        c: &Cancel,
+        use_postings: bool,
+    ) -> Result<chessdb_core_poc::query::ExplorerPage> {
         use chessdb_core_poc::query as q;
         c.check()?;
         let snapshot = q::Snapshot {
@@ -2982,49 +2992,91 @@ impl Pinned<'_> {
         let mut scratch = String::new();
         let numeric = shared_numeric_header(query);
         let needs_attributes = shared_needs_attributes(query);
-        for row in self.tables.header.iter(self.tx).map_err(io)? {
-            c.check()?;
-            let (k, bytes) = row.map_err(io)?;
-            let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
-            if !query
-                .eligibility()
-                .accepts(shared_kind(self.tables.record_kind(self.tx, id)?))
-            {
-                continue;
-            }
-            let mut view = self.shared_header(id, bytes, numeric, needs_attributes)?;
-            if !collector
-                .matches_header(&view, &mut scratch)
-                .map_err(shared_query_error)?
-            {
-                continue;
-            }
-            let (start, words) = self
-                .tables
-                .borrowed_moves(self.tx, id, view.id_and_plies().1)?;
-            let mut board = start.board()?;
-            let mut found = None;
-            for (ply, b) in words.chunks_exact(2).enumerate() {
+        let mut consume =
+            |id: GameId, bytes: &[u8], posting: Option<(u32, Option<u16>)>| -> Result<()> {
                 c.check()?;
-                let word = u16::from_le_bytes([b[0], b[1]]);
-                if target.holds(&board) {
-                    found = Some((u32::try_from(ply).map_err(bad)?, Some(word)));
-                    break;
+                if !query
+                    .eligibility()
+                    .accepts(shared_kind(self.tables.record_kind(self.tx, id)?))
+                {
+                    return Ok(());
                 }
-                board
-                    .play_checkered(gigachess::Move::from_word(word))
-                    .map_err(|_| bad("illegal explorer moves2"))?;
-            }
-            if found.is_none() && target.holds(&board) {
-                found = Some((view.id_and_plies().1, None));
-            }
-            if let Some((ply, next)) = found {
-                if !needs_attributes {
-                    view.set_attrs(self.tables.attributes(self.tx, id)?);
+                let mut view = self.shared_header(id, bytes, numeric, needs_attributes)?;
+                if !collector
+                    .matches_header(&view, &mut scratch)
+                    .map_err(shared_query_error)?
+                {
+                    return Ok(());
                 }
-                collector
-                    .push(chessdb_core_poc::GameId(id.0), ply, next, &view)
-                    .map_err(shared_query_error)?;
+                if let Some((ply, next)) = posting {
+                    if !needs_attributes {
+                        view.set_attrs(self.tables.attributes(self.tx, id)?);
+                    }
+                    collector
+                        .push(chessdb_core_poc::GameId(id.0), ply, next, &view)
+                        .map_err(shared_query_error)?;
+                    return Ok(());
+                }
+                let (start, words) =
+                    self.tables
+                        .borrowed_moves(self.tx, id, view.id_and_plies().1)?;
+                let mut board = start.board()?;
+                let mut found = None;
+                for (ply, b) in words.chunks_exact(2).enumerate() {
+                    c.check()?;
+                    let word = u16::from_le_bytes([b[0], b[1]]);
+                    if target.holds(&board) {
+                        found = Some((u32::try_from(ply).map_err(bad)?, Some(word)));
+                        break;
+                    }
+                    board
+                        .play_checkered(gigachess::Move::from_word(word))
+                        .map_err(|_| bad("illegal explorer moves2"))?;
+                }
+                if found.is_none() && target.holds(&board) {
+                    found = Some((view.id_and_plies().1, None));
+                }
+                if let Some((ply, next)) = found {
+                    if !needs_attributes {
+                        view.set_attrs(self.tables.attributes(self.tx, id)?);
+                    }
+                    collector
+                        .push(chessdb_core_poc::GameId(id.0), ply, next, &view)
+                        .map_err(shared_query_error)?;
+                }
+                Ok(())
+            };
+        let indexed = if use_postings && self.coverage.exact_positions {
+            mutable::visit_shared_mainline_first(
+                &Lmdb {
+                    table: self.tables.index,
+                    tx: self.tx,
+                },
+                self,
+                target,
+                self.count()?,
+                c,
+                |hit| {
+                    let bytes = self
+                        .tables
+                        .header
+                        .get(self.tx, &key(hit.game))
+                        .map_err(io)?
+                        .ok_or_else(|| bad("posting header missing"))?;
+                    consume(hit.game, bytes, Some((hit.ply, hit.next)))
+                },
+            )?
+        } else {
+            false
+        };
+        if !indexed {
+            for row in self.tables.header.iter(self.tx).map_err(io)? {
+                let (k, bytes) = row.map_err(io)?;
+                consume(
+                    GameId(u64::from_be_bytes(k.try_into().map_err(bad)?)),
+                    bytes,
+                    None,
+                )?;
             }
         }
         c.check()?;

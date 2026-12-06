@@ -1008,8 +1008,10 @@ pub fn query_bits(
 /// Missing full-key headers mean a singleton or absent position, not a
 /// proven empty result. Never use this hint to reject candidate membership.
 pub fn position_game_count_hint(r: &impl DiskRead, start: &Start) -> Result<Option<u64>> {
-    let k = Key::of(&start.board()?);
-    let Some(v) = r.get(&hkey(&k), MAX_BLOCK + 8)? else {
+    key_game_count_hint(r, &Key::of(&start.board()?))
+}
+fn key_game_count_hint(r: &impl DiskRead, k: &Key) -> Result<Option<u64>> {
+    let Some(v) = r.get(&hkey(k), MAX_BLOCK + 8)? else {
         return Ok(None);
     };
     let n = u64_at(&v, 0)?;
@@ -1017,6 +1019,36 @@ pub fn position_game_count_hint(r: &impl DiskRead, start: &Start) -> Result<Opti
         return Err(err("mutable frequency header"));
     }
     Ok(Some(n))
+}
+/// A missing directory is not proof of absence: singleton positions
+/// can be routed by fingerprints. Only choose this path for an actual
+/// full-key directory of sufficiently selective postings.
+pub fn visit_shared_mainline_first(
+    r: &impl DiskRead,
+    source: &impl Source,
+    target: &chessdb_core_poc::query::ExactPosition,
+    records: u64,
+    c: &Cancel,
+    mut visit: impl FnMut(&Hit) -> Result<()>,
+) -> Result<bool> {
+    let k = Key::from_shared_position(target);
+    let Some(n) = key_game_count_hint(r, &k)? else {
+        return Ok(false);
+    };
+    if n.saturating_mul(2) > records {
+        return Ok(false);
+    }
+    visit_exact(r, &k, DEFAULT_BITS, source, c, None, |hits| {
+        if let Some(h) = hits
+            .iter()
+            .filter(|h| h.variation.is_empty())
+            .min_by_key(|h| h.ply)
+        {
+            visit(h)?;
+        }
+        Ok(())
+    })?;
+    Ok(true)
 }
 pub fn has_cached_aggregate(r: &impl DiskRead, q: &Query) -> Result<bool> {
     if q.filter != Filter::All {

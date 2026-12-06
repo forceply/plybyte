@@ -2354,3 +2354,74 @@ fn shared_material_independent_and_simultaneous_native() {
     .unwrap();
     db.close();
 }
+
+#[test]
+fn shared_explorer_selective_postings_equal_native_replay() {
+    use plybyte::native_query as q;
+    let root = scratch();
+    let db = NativeDatabase::create(
+        &root.0.join("shared-explorer-posting"),
+        IndexOptions::REFERENCE,
+        opts(),
+    )
+    .unwrap();
+    let c = Cancel::default();
+    let pgn = r#"[Event "Repeated"]
+[WhiteElo "2100"]
+[BlackElo "2000"]
+[Result "*"]
+
+1. e4 Nf6 2. Nf3 Ng8 3. Ng1 *
+
+[Event "Quiet"]
+[WhiteElo "2200"]
+[Result "*"]
+
+1. e4 *
+
+[Event "Other"]
+[Result "*"]
+
+1. d4 *
+
+[Event "Other"]
+[Result "*"]
+
+1. c4 *
+
+[Event "Other"]
+[Result "*"]
+
+1. Nf3 *
+"#;
+    db.import_pgn(Input::new(pgn), 5, &c).unwrap();
+    db.read(&c, |s| {
+        let g = s.game(GameId(1))?;
+        let mut b = gigachess::Board::startpos();
+        b.play_checkered(gigachess::Move::from_word(g.line.moves[0].word))
+            .unwrap();
+        let target = q::ExactPosition::from_board(&b);
+        let query = q::Query::new(q::Expr::True).with_sort(q::Sort::StrongestDescending);
+        let req = q::PageRequest::new(1).unwrap().with_total();
+        let indexed = s.shared_opening_page(&query, &target, &req)?;
+        let replay = s.shared_opening_page_replay_control(&query, &target, &req)?;
+        assert_eq!(indexed, replay);
+        assert_eq!(indexed.total, 2);
+        assert_eq!(indexed.rows[0].id, chessdb_core_poc::GameId(2));
+        assert_eq!(indexed.rows[0].ply, 1);
+        assert_eq!(indexed.rows[0].next, None);
+        let req = q::PageRequest::new(1)
+            .unwrap()
+            .after(indexed.page.next.unwrap());
+        let next = s.shared_opening_page(&query, &target, &req)?;
+        assert_eq!(
+            next,
+            s.shared_opening_page_replay_control(&query, &target, &req)?
+        );
+        assert_eq!(next.rows[0].ply, 1);
+        assert_eq!(next.rows[0].next, Some(g.line.moves[1].word));
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}

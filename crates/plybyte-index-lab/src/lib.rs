@@ -71,6 +71,21 @@ impl Key {
         bytes[36..40].copy_from_slice(&rooks);
         Self(bytes)
     }
+    #[cfg(feature = "native")]
+    fn from_shared_position(position: &chessdb_core_poc::query::ExactPosition) -> Self {
+        let full = position.key();
+        let mut bytes = [0u8; 40];
+        for i in 0..12 {
+            let mut bb = u64::from_le_bytes(full[i * 8..i * 8 + 8].try_into().unwrap());
+            while bb != 0 {
+                let sq = bb.trailing_zeros() as usize;
+                bytes[sq / 2] |= (i as u8 + 1) << ((sq % 2) * 4);
+                bb &= bb - 1;
+            }
+        }
+        bytes[32..].copy_from_slice(&full[96..]);
+        Self(bytes)
+    }
     fn pieces(&self) -> [u64; 12] {
         let mut out = [0; 12];
         for sq in 0..64 {
