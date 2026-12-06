@@ -1,0 +1,60 @@
+name: P3 annotation and bounded temporal extension qualification
+on:
+  push:
+    branches: [research/p3-extensible-search]
+    paths:
+      - "crates/plybyte-native/**"
+      - ".github/workflows/p3-search-extensions.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich]
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and check extension kernels
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          { git rev-parse HEAD; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          rustup toolchain install 1.97.1 --profile minimal
+          cargo test --locked -p plybyte-native --lib search_extensions
+          cargo test --locked -p plybyte-native --lib stored_annotation_projection_matches_owned_tree
+          cargo test --locked -p plybyte-native --lib native_repertoire_cross_snapshot_transposition
+          cargo build --locked --release -p plybyte --features cbvault --example preview_footprint
+          cargo build --locked --release -p plybyte-native --example search_extensions_bench
+          cp target/release/examples/preview_footprint "$RUNNER_TEMP/builder"
+          cp target/release/examples/search_extensions_bench "$RUNNER_TEMP/extensions"
+          rm -rf target
+      - name: Same-file annotation and sequence comparisons
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/corpus"
+          stem=$(python3 -c 'import json,sys;print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["stem"])' "${{ matrix.tier }}")
+          /usr/bin/time -v -o evidence/build.resources.txt "$RUNNER_TEMP/builder" "$RUNNER_TEMP/corpus/native/$stem.2cbh" "$RUNNER_TEMP/annotation.db" "$RUNNER_TEMP/annotation.compacted" personal fresh > evidence/build.json
+          rm -f "$RUNNER_TEMP/annotation.db" "$RUNNER_TEMP/annotation.db-lock"
+          /usr/bin/time -v -o evidence/search.resources.txt "$RUNNER_TEMP/extensions" "$RUNNER_TEMP/annotation.compacted" > evidence/report.json
+          python3 - <<'PY'
+          import json
+          d=json.load(open("evidence/report.json"))
+          assert d["complete"] and len(d["annotations"]["comparisons"])==2 and len(d["temporal"])==16
+          PY
+          rm -f "$RUNNER_TEMP/annotation.compacted" "$RUNNER_TEMP/annotation.compacted-lock"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: p3-search-extensions-${{ matrix.tier }}
+          path: evidence/
+          retention-days: 14
