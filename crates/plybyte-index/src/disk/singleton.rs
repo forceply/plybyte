@@ -155,11 +155,11 @@ pub(super) fn lookup(
 mod tests {
     use super::*;
     struct Mem {
-        id: SnapshotId,
+        id: Snapshot,
         games: BTreeMap<GameId, Game>,
     }
     impl Source for Mem {
-        fn id(&self) -> SnapshotId {
+        fn id(&self) -> Snapshot {
             self.id
         }
         fn game(&self, id: GameId, c: &Cancel) -> Result<Game> {
@@ -210,7 +210,7 @@ mod tests {
     #[test]
     fn singleton_pages_cover_all_fingerprints_and_large_collision_groups() {
         let c = Cancel::default();
-        let id = SnapshotId {
+        let id = Snapshot {
             source: [73; 16],
             generation: 1,
         };

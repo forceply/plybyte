@@ -97,7 +97,7 @@ pub fn standard_queries() -> Vec<Query> {
 /// Query surface as closures, not a new runtime trait. A storage snapshot and
 /// an index composed with the same snapshot can use this exact conformance.
 pub fn assert_query_path(
-    id: SnapshotId,
+    id: Snapshot,
     games: &[Game],
     q: &Query,
     page_size: u32,
@@ -194,7 +194,7 @@ pub fn assert_query_path(
     Ok(())
 }
 /// A full stored-record comparison independent of the query path.
-pub fn assert_records(snapshot: &dyn Snapshot, games: &[Game]) -> Result<()> {
+pub fn assert_records(snapshot: &dyn StorageSnapshot, games: &[Game]) -> Result<()> {
     let c = Cancel::default();
     let mut expected = games.iter().collect::<Vec<_>>();
     expected.sort_by_key(|g| g.header.id);

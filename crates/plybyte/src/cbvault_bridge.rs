@@ -482,11 +482,11 @@ pub fn read_playable_record(
 /// can separately use header_ref/record_kind for non-playable identities.
 pub fn stream_playable_records(
     path: &Path,
-    scope: records::RecordScope,
+    scope: records::Eligibility,
     cancel: &Cancel,
     mut visit: impl FnMut(records::PlayableRecord) -> Result<()>,
 ) -> Result<u64> {
-    if scope == records::RecordScope::GuidingTexts {
+    if scope == records::Eligibility::GuidingTexts {
         return Err(Error::Unsupported("guiding text has no playable body"));
     }
     let db = Database::open(path).map_err(|e| Error::Io(e.to_string()))?;

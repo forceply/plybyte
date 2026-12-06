@@ -28,7 +28,7 @@ fn main() -> Result<()> {
     let t = Instant::now();
     create_from_producer(
         dest,
-        SnapshotId {
+        Snapshot {
             source,
             generation: 1,
         },

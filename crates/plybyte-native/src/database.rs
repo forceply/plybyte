@@ -37,7 +37,7 @@ impl Default for NativeOptions {
 /// admission. They are not reservations or guarantees of free resources.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NativeCapabilities {
-    pub snapshot: SnapshotId,
+    pub snapshot: Snapshot,
     pub format_revision: u32,
     pub runtime: (i32, i32, i32),
     pub writable: bool,
@@ -60,7 +60,7 @@ pub struct NativeCapabilities {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ImportReport {
     pub committed: u64,
-    pub snapshot: SnapshotId,
+    pub snapshot: Snapshot,
 }
 #[derive(Debug)]
 pub struct ImportFailure {
@@ -195,7 +195,7 @@ impl NativeDatabase {
             })
         })
     }
-    pub fn snapshot_id(&self) -> plybyte_core::Result<SnapshotId> {
+    pub fn snapshot_id(&self) -> plybyte_core::Result<Snapshot> {
         self.read(&Cancel::default(), |s| Ok(s.id()))
     }
     /// Inspect capabilities, actual format revision and active index
@@ -229,10 +229,10 @@ impl NativeDatabase {
     /// invalid record, cancellation or map-full failure commits none.
     pub fn commit(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         mutations: Vec<Mutation>,
         c: &Cancel,
-    ) -> plybyte_core::Result<(SnapshotId, Vec<GameId>)> {
+    ) -> plybyte_core::Result<(Snapshot, Vec<GameId>)> {
         self.inner.apply(expected, mutations, c)
     }
     /// Commit a mutation and its durable receipt in the same LMDB transaction.
@@ -242,7 +242,7 @@ impl NativeDatabase {
     /// admission is busy or the handle is read-only.
     pub fn commit_idempotent(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         key: MutationKey,
         mutations: Vec<Mutation>,
         c: &Cancel,
@@ -251,20 +251,20 @@ impl NativeDatabase {
     }
     pub fn set_indexes(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         indexes: IndexOptions,
         c: &Cancel,
-    ) -> plybyte_core::Result<SnapshotId> {
+    ) -> plybyte_core::Result<Snapshot> {
         self.inner.set_indexes(expected, indexes, c)
     }
     /// Optional exact opening aggregate cache, independent of postings.
     /// Empty selection removes it; ordinary aggregate calls use it automatically.
     pub fn configure_opening_cache(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         starts: &[Start],
         c: &Cancel,
-    ) -> plybyte_core::Result<SnapshotId> {
+    ) -> plybyte_core::Result<Snapshot> {
         self.inner.configure_opening_cache(expected, starts, c)
     }
     /// Replace the selected opening positions, reusing exact aggregates
@@ -274,25 +274,25 @@ impl NativeDatabase {
     /// The caller chooses a bounded selection; this is not an LRU policy.
     pub fn update_opening_cache_selection(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         starts: &[Start],
         c: &Cancel,
-    ) -> plybyte_core::Result<SnapshotId> {
+    ) -> plybyte_core::Result<Snapshot> {
         self.inner
             .update_opening_cache_selection(expected, starts, c)
     }
     pub fn rebuild_indexes(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         c: &Cancel,
-    ) -> plybyte_core::Result<SnapshotId> {
+    ) -> plybyte_core::Result<Snapshot> {
         self.inner.rebuild_indexes(expected, c)
     }
     pub fn reclaim_dictionary(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         c: &Cancel,
-    ) -> plybyte_core::Result<(SnapshotId, DictionaryMaintenance)> {
+    ) -> plybyte_core::Result<(Snapshot, DictionaryMaintenance)> {
         self.inner.reclaim_dictionary(expected, c)
     }
     pub fn compact_copy(&self, path: &Path) -> plybyte_core::Result<u64> {
@@ -309,12 +309,12 @@ impl NativeDatabase {
     /// publication lock before adopting this candidate. Never replace a mapped file.
     pub fn prepare_indexed_copy(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         destination: &Path,
         indexes: IndexOptions,
         options: NativeOptions,
         c: &Cancel,
-    ) -> plybyte_core::Result<SnapshotId> {
+    ) -> plybyte_core::Result<Snapshot> {
         c.check()?;
         if self.snapshot_id()? != expected {
             return Err(Error::Conflict);
@@ -353,7 +353,7 @@ impl NativeDatabase {
     /// the committed prefix; never claim the entire import was atomic.
     pub fn import_batches(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         batch_size: usize,
         c: &Cancel,
         produce: impl FnOnce(
@@ -368,7 +368,7 @@ impl NativeDatabase {
     /// Do not perform a competing write in the callback.
     pub fn import_batches_with_progress(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         batch_size: usize,
         c: &Cancel,
         mut on_commit: impl FnMut(ImportReport) -> plybyte_core::Result<()>,
@@ -435,7 +435,7 @@ impl NativeDatabase {
         let expected = self.snapshot_id().map_err(|error| ImportFailure {
             progress: ImportReport {
                 committed: 0,
-                snapshot: SnapshotId {
+                snapshot: Snapshot {
                     source: [0; 16],
                     generation: 0,
                 },
@@ -467,7 +467,7 @@ impl NativeDatabase {
         let expected = self.snapshot_id().map_err(|error| ImportFailure {
             progress: ImportReport {
                 committed: 0,
-                snapshot: SnapshotId {
+                snapshot: Snapshot {
                     source: [0; 16],
                     generation: 0,
                 },
@@ -548,7 +548,7 @@ pub struct ReadSnapshot<'a> {
     cancel: &'a Cancel,
 }
 impl ReadSnapshot<'_> {
-    pub fn id(&self) -> SnapshotId {
+    pub fn id(&self) -> Snapshot {
         self.inner.id()
     }
     /// Recover a receipt visible in this snapshot. Receipts survive subsequent
@@ -655,40 +655,30 @@ impl ReadSnapshot<'_> {
         }
         self.inner.page(q, p, self.cancel)
     }
-    /// Experimental shared native metadata/fragment query. The same
-    /// nominal query type is accepted by the CBVault experiment; native
-    /// planning and occurrence identities are preserved.
-    pub fn shared_metadata_page(
-        &self,
-        query: &chessdb_core_poc::query::Query,
-        request: &chessdb_core_poc::query::PageRequest,
-    ) -> plybyte_core::Result<chessdb_core_poc::query::Page> {
-        self.inner.shared_metadata_page(query, request, self.cancel)
-    }
     /// Experimental shared record query; native mainline replay and
     /// metadata-only execution use the same typed expression model.
     pub fn shared_query_page(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        request: &chessdb_core_poc::query::PageRequest,
-    ) -> plybyte_core::Result<chessdb_core_poc::query::Page> {
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb::query::Page> {
         self.inner.shared_query_page(query, request, self.cancel)
     }
     /// Return observed execution counts for the shared native page.
     pub fn shared_query_page_measured(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        request: &chessdb_core_poc::query::PageRequest,
-    ) -> plybyte_core::Result<chessdb_core_poc::query::MeasuredPage> {
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb::query::MeasuredPage> {
         self.inner
             .shared_query_page_measured(query, request, self.cancel)
     }
     #[doc(hidden)]
     pub fn shared_query_page_replay_control(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        request: &chessdb_core_poc::query::PageRequest,
-    ) -> plybyte_core::Result<chessdb_core_poc::query::MeasuredPage> {
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb::query::MeasuredPage> {
         self.inner
             .shared_query_page_replay_control(query, request, self.cancel)
     }
@@ -696,20 +686,20 @@ impl ReadSnapshot<'_> {
     /// ranked page over the same snapshot and metadata selection.
     pub fn shared_opening_page(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        target: &chessdb_core_poc::query::ExactPosition,
-        request: &chessdb_core_poc::query::PageRequest,
-    ) -> plybyte_core::Result<chessdb_core_poc::query::ExplorerPage> {
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        request: &chessdb::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb::query::ExplorerPage> {
         self.inner
             .shared_opening_page(query, target, request, self.cancel)
     }
     /// Exact statistics, independent of sort order and page cursors.
     pub fn shared_opening_statistics(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        target: &chessdb_core_poc::query::ExactPosition,
-    ) -> plybyte_core::Result<chessdb_core_poc::query::OpeningStatistics> {
-        use chessdb_core_poc::query as q;
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+    ) -> plybyte_core::Result<chessdb::query::OpeningStatistics> {
+        use chessdb::query as q;
         let selection = query.clone().with_sort(q::Sort::Id);
         let req = q::PageRequest::new(1).map_err(crate::unified_api::shared_query_error)?;
         Ok(self
@@ -728,10 +718,10 @@ impl ReadSnapshot<'_> {
     /// Exact opening membership without ranking or aggregate construction.
     pub fn shared_opening_count(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        target: &chessdb_core_poc::query::ExactPosition,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
     ) -> plybyte_core::Result<u64> {
-        use chessdb_core_poc::query as q;
+        use chessdb::query as q;
         let selection = query.clone().with_sort(q::Sort::Id);
         Ok(self
             .inner
@@ -747,23 +737,24 @@ impl ReadSnapshot<'_> {
             .total)
     }
     /// Exact query count, with no ranked IDs or witness allocation.
-    pub fn shared_query_count(
-        &self,
-        query: &chessdb_core_poc::query::Query,
-    ) -> plybyte_core::Result<u64> {
-        use chessdb_core_poc::query as q;
+    pub fn shared_query_count(&self, query: &chessdb::query::Query) -> plybyte_core::Result<u64> {
+        use chessdb::query as q;
         let selection = query.clone().with_sort(q::Sort::Id);
         self.shared_query_page(&selection, &q::PageRequest::count_only())?
             .exact_total
-            .ok_or_else(|| crate::unified_api::shared_query_error(q::QueryError::Backend))
+            .ok_or_else(|| {
+                crate::unified_api::shared_query_error(q::QueryError::Backend(
+                    "missing exact query count",
+                ))
+            })
     }
     /// Ranked rows only. Optional exact count is controlled by PageRequest.
     pub fn shared_opening_rows(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        target: &chessdb_core_poc::query::ExactPosition,
-        request: &chessdb_core_poc::query::PageRequest,
-    ) -> plybyte_core::Result<chessdb_core_poc::query::OpeningRows> {
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        request: &chessdb::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb::query::OpeningRows> {
         Ok(self
             .inner
             .shared_opening_output(
@@ -772,7 +763,7 @@ impl ReadSnapshot<'_> {
                 request,
                 self.cancel,
                 true,
-                chessdb_core_poc::query::ExplorerOutput::Rows,
+                chessdb::query::ExplorerOutput::Rows,
             )?
             .0
             .into_rows())
@@ -780,10 +771,10 @@ impl ReadSnapshot<'_> {
     #[doc(hidden)]
     pub fn shared_opening_page_replay_control(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        target: &chessdb_core_poc::query::ExactPosition,
-        request: &chessdb_core_poc::query::PageRequest,
-    ) -> plybyte_core::Result<chessdb_core_poc::query::ExplorerPage> {
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        request: &chessdb::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb::query::ExplorerPage> {
         Ok(self
             .inner
             .shared_opening_page_mode(query, target, request, self.cancel, false)?
@@ -793,19 +784,19 @@ impl ReadSnapshot<'_> {
     #[doc(hidden)]
     pub fn shared_opening_page_measured(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        target: &chessdb_core_poc::query::ExactPosition,
-        request: &chessdb_core_poc::query::PageRequest,
-    ) -> plybyte_core::Result<(chessdb_core_poc::query::ExplorerPage, bool, u64)> {
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        request: &chessdb::query::PageRequest,
+    ) -> plybyte_core::Result<(chessdb::query::ExplorerPage, bool, u64)> {
         self.inner
             .shared_opening_page_mode(query, target, request, self.cancel, true)
     }
     #[doc(hidden)]
     pub fn shared_opening_root_profile(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        request: &chessdb_core_poc::query::PageRequest,
-    ) -> plybyte_core::Result<(chessdb_core_poc::query::ExplorerPage, [u64; 8])> {
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+    ) -> plybyte_core::Result<(chessdb::query::ExplorerPage, [u64; 8])> {
         self.inner
             .shared_opening_root_profile(query, request, self.cancel)
     }
@@ -813,16 +804,16 @@ impl ReadSnapshot<'_> {
     pub fn shared_record_witnesses(
         &self,
         id: GameId,
-        query: &chessdb_core_poc::query::Query,
-    ) -> plybyte_core::Result<Option<Vec<chessdb_core_poc::query::Witness>>> {
+        query: &chessdb::query::Query,
+    ) -> plybyte_core::Result<Option<Vec<chessdb::query::Witness>>> {
         self.inner.shared_record_witnesses(id, query, self.cancel)
     }
     #[doc(hidden)]
     pub fn shared_record_witnesses_replay_control(
         &self,
         id: GameId,
-        query: &chessdb_core_poc::query::Query,
-    ) -> plybyte_core::Result<Option<Vec<chessdb_core_poc::query::Witness>>> {
+        query: &chessdb::query::Query,
+    ) -> plybyte_core::Result<Option<Vec<chessdb::query::Witness>>> {
         self.inner
             .shared_record_witnesses_replay_control(id, query, self.cancel)
     }
@@ -836,25 +827,14 @@ impl ReadSnapshot<'_> {
     pub fn visit_shared_annotations(
         &self,
         id: GameId,
-        demand: chessdb_core_poc::annotation::Demand,
-        visit: impl FnMut(
-            chessdb_core_poc::annotation::AnnotationRef<'_>,
-        ) -> chessdb_core_poc::query::Result<()>,
+        demand: chessdb::annotation::Demand,
+        visit: impl FnMut(chessdb::annotation::AnnotationRef<'_>) -> chessdb::query::Result<()>,
     ) -> plybyte_core::Result<bool> {
         self.inner
             .visit_shared_annotations(id, demand, visit, self.cancel)
     }
-    pub fn shared_metadata_capabilities(&self) -> impl chessdb_core_poc::query::Capabilities {
-        crate::unified_api::SharedMetadataCapabilities
-    }
-    pub fn visit_shared_query(
-        &self,
-        q: &chessdb_core_poc::metadata::MetadataQuery,
-        occurrences: Occurrences,
-        visit: impl FnMut(GameId, Vec<Hit>) -> plybyte_core::Result<()>,
-    ) -> plybyte_core::Result<FragmentDiagnostics> {
-        self.inner
-            .visit_shared_query(q, occurrences, self.cancel, visit)
+    pub fn shared_metadata_capabilities(&self) -> impl chessdb::query::Capabilities {
+        crate::unified_api::NativeQueryCapabilities::page()
     }
     pub fn aggregate(
         &self,
@@ -955,7 +935,7 @@ impl ReadSnapshot<'_> {
         }
         let f = CompiledFragment::new(q.clone())?;
         let m = CompiledMetadata::new(metadata.clone())?;
-        if metadata.scope == plybyte_core::records::RecordScope::GuidingTexts {
+        if metadata.scope == plybyte_core::records::Eligibility::GuidingTexts {
             return Err(Error::Unsupported("guiding text import not implemented"));
         }
         let binding =
@@ -1074,7 +1054,47 @@ impl ReadSnapshot<'_> {
 }
 
 pub use crate::unified_api::{NativeHeaderRef, NativeRecordRef};
-impl chessdb_core_poc::BorrowedRecords for ReadSnapshot<'_> {
+impl chessdb::query::QuerySession for ReadSnapshot<'_> {
+    type Error = Error;
+    fn snapshot(&self) -> Snapshot {
+        self.id()
+    }
+    fn capabilities(&self) -> impl chessdb::query::Capabilities + '_ {
+        crate::unified_api::NativeQueryCapabilities::page()
+    }
+    fn witness_capabilities(&self) -> impl chessdb::query::Capabilities + '_ {
+        crate::unified_api::NativeQueryCapabilities::witnesses()
+    }
+    fn page(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+        cancel: chessdb::query::Cancellation<'_>,
+    ) -> plybyte_core::Result<chessdb::query::Page> {
+        let cancelled = || self.cancel.check().is_err() || cancel.check().is_err();
+        let scoped = chessdb::query::Cancellation(Some(&cancelled));
+        Ok(self
+            .inner
+            .execute_query_page(query, request, &scoped, true, true)?
+            .0
+            .page)
+    }
+    fn record_witnesses(
+        &self,
+        id: GameId,
+        query: &chessdb::query::Query,
+        cancel: chessdb::query::Cancellation<'_>,
+    ) -> plybyte_core::Result<Option<Vec<chessdb::query::Witness>>> {
+        let cancelled = || self.cancel.check().is_err() || cancel.check().is_err();
+        self.inner.shared_record_witnesses_mode(
+            id,
+            query,
+            &chessdb::query::Cancellation(Some(&cancelled)),
+            true,
+        )
+    }
+}
+impl chessdb::BorrowedRecords for ReadSnapshot<'_> {
     type Error = Error;
     type Scratch = ();
     type Header<'a>
@@ -1085,28 +1105,28 @@ impl chessdb_core_poc::BorrowedRecords for ReadSnapshot<'_> {
         = NativeRecordRef<'a>
     where
         Self: 'a;
-    fn header(&self, id: chessdb_core_poc::GameId) -> plybyte_core::Result<Self::Header<'_>> {
+    fn header(&self, id: chessdb::GameId) -> plybyte_core::Result<Self::Header<'_>> {
         self.cancel.check()?;
-        chessdb_core_poc::BorrowedRecords::header(self.inner, id)
+        chessdb::BorrowedRecords::header(self.inner, id)
     }
     fn record<'a>(
         &'a self,
-        id: chessdb_core_poc::GameId,
+        id: chessdb::GameId,
         scratch: &'a mut (),
     ) -> plybyte_core::Result<Self::Record<'a>> {
         self.cancel.check()?;
-        chessdb_core_poc::BorrowedRecords::record(self.inner, id, scratch)
+        chessdb::BorrowedRecords::record(self.inner, id, scratch)
     }
 }
-impl chessdb_core_poc::BorrowedVariations for ReadSnapshot<'_> {
+impl chessdb::BorrowedVariations for ReadSnapshot<'_> {
     fn visit_variations(
         &self,
-        id: chessdb_core_poc::GameId,
+        id: chessdb::GameId,
         _: &mut (),
-        mut visit: impl FnMut(&[u32], chessdb_core_poc::VariationLine<'_>) -> plybyte_core::Result<()>,
+        mut visit: impl FnMut(&[u32], chessdb::VariationLine<'_>) -> plybyte_core::Result<()>,
     ) -> plybyte_core::Result<()> {
         ReadSnapshot::visit_variations(self, GameId(id.0), |path, line| {
-            let view = chessdb_core_poc::VariationLine::from_le_bytes(line.words)
+            let view = chessdb::VariationLine::from_le_bytes(line.words)
                 .map_err(|_| Error::Corrupt("odd shared variation words".into()))?;
             visit(path, view)
         })

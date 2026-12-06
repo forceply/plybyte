@@ -291,7 +291,7 @@ fn import_cb(db: &NativeDatabase, p: &Path, c: &Cancel) -> R<ImportReport> {
     Ok(plybyte::native_import::import_chessbase(
         db,
         p,
-        records::RecordScope::GamesAndAnalysis,
+        records::Eligibility::GamesAndAnalysis,
         128,
         c,
     )?)

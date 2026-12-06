@@ -193,7 +193,7 @@ struct StartGroup {
     prefixes: BTreeMap<(Vec<MoveWord>, bool), Bitmap>,
 }
 pub struct PrefixCatalog {
-    id: SnapshotId,
+    id: Snapshot,
     plies: usize,
     max_groups: usize,
     groups: usize,
@@ -208,7 +208,7 @@ pub struct PrefixResolution {
     pub work: Work,
 }
 impl PrefixCatalog {
-    pub fn new(id: SnapshotId, plies: usize, max_groups: usize) -> Result<Self> {
+    pub fn new(id: Snapshot, plies: usize, max_groups: usize) -> Result<Self> {
         if plies > MAX_PREFIX_PLIES || max_groups == 0 {
             return Err(invalid("invalid prefix catalog limits"));
         }
@@ -221,7 +221,7 @@ impl PrefixCatalog {
             starts: BTreeMap::new(),
         })
     }
-    pub fn snapshot(&self) -> SnapshotId {
+    pub fn snapshot(&self) -> Snapshot {
         self.id
     }
     pub fn plies(&self) -> usize {

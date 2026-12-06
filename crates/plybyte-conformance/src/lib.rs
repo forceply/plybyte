@@ -265,7 +265,7 @@ pub fn aggregate(rows: &[Row]) -> BTreeMap<Option<MoveWord>, OpeningStats> {
 }
 /// Adapter-independent exact query, pagination, header/body and opening checks.
 pub fn assert_snapshot(
-    snapshot: &dyn Snapshot,
+    snapshot: &dyn StorageSnapshot,
     games: &[Game],
     q: &Query,
     page_size: u32,

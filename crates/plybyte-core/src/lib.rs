@@ -40,15 +40,9 @@ impl std::fmt::Display for Error {
 }
 impl std::error::Error for Error {}
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub struct GameId(pub u64);
+pub use chessdb::{query::Snapshot, GameId};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct EntityId(pub u64);
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct SnapshotId {
-    pub source: [u8; 16],
-    pub generation: u64,
-}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Start {
@@ -219,7 +213,7 @@ pub struct Query {
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Cursor {
-    pub snapshot: SnapshotId,
+    pub snapshot: Snapshot,
     pub opaque: Vec<u8>,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -318,8 +312,8 @@ pub struct VerifyReport {
     pub issues: Vec<String>,
 }
 
-pub trait Snapshot: Send + Sync {
-    fn id(&self) -> SnapshotId;
+pub trait StorageSnapshot: Send + Sync {
+    fn id(&self) -> Snapshot;
     fn header(&self, id: GameId) -> Result<Header>;
     fn game(&self, id: GameId, cancel: &Cancel) -> Result<Game>;
     fn query(&self, query: &Query, page: &PageRequest, cancel: &Cancel) -> Result<Page>;
@@ -343,16 +337,21 @@ pub trait Transaction {
         input: &mut dyn Read,
         cancel: &Cancel,
     ) -> Result<u64>;
-    fn commit(self: Box<Self>) -> Result<SnapshotId>;
+    fn commit(self: Box<Self>) -> Result<Snapshot>;
     fn rollback(self: Box<Self>) -> Result<()>;
 }
 pub trait Database: Send + Sync {
     fn capabilities(&self) -> Capabilities;
-    fn snapshot(&self) -> Result<Box<dyn Snapshot>>;
+    fn snapshot(&self) -> Result<Box<dyn StorageSnapshot>>;
     fn begin_write(&self) -> Result<Box<dyn Transaction + '_>> {
         Err(Error::ReadOnly)
     }
-    fn seal(&self, _snapshot: &dyn Snapshot, _destination: &Path, _cancel: &Cancel) -> Result<()> {
+    fn seal(
+        &self,
+        _snapshot: &dyn StorageSnapshot,
+        _destination: &Path,
+        _cancel: &Cancel,
+    ) -> Result<()> {
         Err(Error::Unsupported("seal"))
     }
 }

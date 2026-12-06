@@ -4,12 +4,12 @@ use plybyte_index::*;
 use std::{cell::Cell, collections::BTreeMap};
 
 struct Memory {
-    id: SnapshotId,
+    id: Snapshot,
     games: BTreeMap<GameId, Game>,
     reads: Cell<usize>,
 }
 impl Source for Memory {
-    fn id(&self) -> SnapshotId {
+    fn id(&self) -> Snapshot {
         self.id
     }
     fn game(&self, id: GameId, c: &Cancel) -> Result<Game> {
@@ -153,7 +153,7 @@ fn all_modes_against_oracle() {
     };
     filtered.sort = Sort::YearDescending;
     queries.push(filtered);
-    let id = SnapshotId {
+    let id = Snapshot {
         source: [42; 16],
         generation: 9,
     };
@@ -262,7 +262,7 @@ fn all_modes_against_oracle() {
 #[test]
 fn streaming_pages_cross_checkpoints_and_validate_cursor() {
     let c = Cancel::default();
-    let id = SnapshotId {
+    let id = Snapshot {
         source: [3; 16],
         generation: 1,
     };
@@ -357,7 +357,7 @@ fn streaming_pages_cross_checkpoints_and_validate_cursor() {
 #[test]
 fn immutable_generations_preserve_edits_deletes_and_old_readers() {
     let c = Cancel::default();
-    let id = SnapshotId {
+    let id = Snapshot {
         source: [4; 16],
         generation: 10,
     };
@@ -454,7 +454,7 @@ fn immutable_generations_preserve_edits_deletes_and_old_readers() {
 #[test]
 fn forced_fingerprint_collisions_verify_exact_board_and_variation() {
     let c = Cancel::default();
-    let id = SnapshotId {
+    let id = Snapshot {
         source: [6; 16],
         generation: 2,
     };
@@ -528,7 +528,7 @@ fn forced_fingerprint_collisions_verify_exact_board_and_variation() {
 #[test]
 fn metadata_bitmap_counts_and_boolean_semantics() {
     let c = Cancel::default();
-    let id = SnapshotId {
+    let id = Snapshot {
         source: [8; 16],
         generation: 2,
     };
@@ -629,7 +629,7 @@ fn metadata_bitmap_counts_and_boolean_semantics() {
 #[test]
 fn partitioned_hybrid_matches_oracle_and_cleans_scratch() {
     let c = Cancel::default();
-    let id = SnapshotId {
+    let id = Snapshot {
         source: [17; 16],
         generation: 3,
     };
@@ -738,7 +738,7 @@ fn partitioned_hybrid_matches_oracle_and_cleans_scratch() {
 #[test]
 fn reachability_is_conservative_for_material_pawns_and_variations() {
     let c = Cancel::default();
-    let id = SnapshotId {
+    let id = Snapshot {
         source: [19; 16],
         generation: 2,
     };
@@ -842,7 +842,7 @@ fn reachability_is_conservative_for_material_pawns_and_variations() {
 fn shared_rich_semantic_fixture_all_index_modes() {
     let c = Cancel::default();
     let games = plybyte_conformance::fixtures::semantic_games().unwrap();
-    let id = SnapshotId {
+    let id = Snapshot {
         source: [21; 16],
         generation: 1,
     };

@@ -1,7 +1,6 @@
 //! Proposed storage-independent metadata facts and typed predicates.
 //! Physical readers must supply facts or explicitly report unsupported capability.
 use super::*;
-pub use chessdb_core_poc::metadata::MetadataQuery;
 pub use plybyte_core::records::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bounds<T> {
@@ -115,7 +114,7 @@ impl EcoRange {
 // Latin expansions, Greek final sigma normalization, and NFC. Other scripts retain marks.
 fn fold(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
-    chessdb_core_poc::text::fold_into(text, &mut out);
+    chessdb::text::fold_into(text, &mut out);
     out
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -166,7 +165,7 @@ impl Player {
 }
 #[derive(Clone, Debug, Default)]
 pub struct Criteria {
-    pub scope: RecordScope,
+    pub scope: Eligibility,
     pub white: Player,
     pub black: Player,
     pub ignore_colours: bool,
@@ -193,161 +192,12 @@ pub struct CompiledMetadata {
     eco: Option<Bounds<u32>>,
 }
 impl CompiledMetadata {
-    /// Compile the portable query into native typed predicates. Native
-    /// extensions remain in Criteria; the source query is never copied.
-    /// A separately compiled position is required if q.position is present.
-    pub fn from_shared(q: &MetadataQuery) -> Result<Self> {
-        use chessdb_core_poc::metadata as m;
-        q.validate().map_err(|e| match e {
-            chessdb_core_poc::ValidationError::Invalid(s) => invalid(s),
-            chessdb_core_poc::ValidationError::Unsupported(s) => Error::Unsupported(s),
-        })?;
-        let mode = |x| match x {
-            m::TextMatch::Exact => TextMatch::Exact,
-            m::TextMatch::Prefix => TextMatch::Prefix,
-            m::TextMatch::Contains => TextMatch::Contains,
-        };
-        let needle = |text: &str, how: m::TextMatch| -> Result<Option<Needle>> {
-            if text.trim().is_empty() {
-                Ok(None)
-            } else {
-                Ok(Some(Needle::new(text, mode(how))?))
-            }
-        };
-        let player = |p: &m::PlayerName| -> Result<Player> {
-            Ok(Player {
-                id: None,
-                last: needle(&p.last, q.names_match)?,
-                first: needle(&p.first, q.names_match)?,
-            })
-        };
-        let text = |p: Option<&str>| -> Result<Option<Needle>> {
-            p.map(|s| needle(s, q.texts_match.0))
-                .transpose()
-                .map(Option::flatten)
-        };
-        let date_bound = |b: m::PartialDate| DateBound {
-            year: b.year,
-            month: b.month,
-            day: b.day,
-        };
-        let bounds16 = |b: m::Range| -> Result<Bounds<u16>> {
-            // No silent narrowing or altered result semantics. Full wide
-            // bounds remain a follow-up if a caller requires them.
-            let one = |x: i32| {
-                u16::try_from(x)
-                    .map_err(|_| Error::Unsupported("metadata bound outside native u16 range"))
-            };
-            Ok(Bounds {
-                min: b.from.map(one).transpose()?,
-                max: b.to.map(one).transpose()?,
-            })
-        };
-        let mut results = Vec::with_capacity(4);
-        for (set, score) in [
-            (q.results.white_wins, Score::WhiteWin),
-            (q.results.black_wins, Score::BlackWin),
-            (q.results.draw, Score::Draw),
-            (q.results.both_lost, Score::BothLost),
-        ] {
-            if set {
-                results.push(score);
-            }
-        }
-        let mut endings = Vec::with_capacity(3);
-        for (set, e) in [
-            (q.endings.mate, Ending::Mate),
-            (q.endings.stalemate, Ending::Stalemate),
-            (q.endings.check, Ending::Check),
-        ] {
-            if set {
-                endings.push(e);
-            }
-        }
-        Self::new(Criteria {
-            scope: if q.text_records {
-                RecordScope::GuidingTexts
-            } else {
-                match q.record_scope {
-                    m::RecordScope::Games => RecordScope::Games,
-                    m::RecordScope::Analysis => RecordScope::Analysis,
-                    m::RecordScope::GamesAndAnalysis => RecordScope::GamesAndAnalysis,
-                }
-            },
-            white: player(&q.white)?,
-            black: player(&q.black)?,
-            ignore_colours: q.ignore_colours,
-            wins_only: q.wins_only,
-            tournament: text(q.tournament.as_deref())?,
-            annotator: text(q.annotator.as_deref())?,
-            any_text: q
-                .any_text
-                .as_ref()
-                .map(|a| -> Result<_> {
-                    Ok((Needle::new(&a.text, mode(q.texts_match.0))?, a.negate))
-                })
-                .transpose()?,
-            date: if q.date.from.is_none() && q.date.to.is_none() {
-                None
-            } else {
-                Some(DateRange {
-                    min: q.date.from.map(date_bound),
-                    max: q.date.to.map(date_bound),
-                })
-            },
-            eco: q.eco.map(|e| EcoRange {
-                min: EcoBound {
-                    code: e.from.code,
-                    sub: e.from.sub,
-                },
-                max: EcoBound {
-                    code: e.to.code,
-                    sub: e.to.sub,
-                },
-            }),
-            elo: q
-                .elo
-                .map(|e| -> Result<_> {
-                    Ok(EloRange {
-                        range: bounds16(e.range)?,
-                        mode: match e.mode {
-                            m::EloMode::One => EloMode::One,
-                            m::EloMode::Both => EloMode::Both,
-                            m::EloMode::Average => EloMode::Average,
-                        },
-                    })
-                })
-                .transpose()?,
-            difference: q
-                .elo_difference
-                .map(|d| {
-                    bounds16(match d {
-                        m::EloDifference::AtMost(n) => m::Range::at_most(n),
-                        m::EloDifference::AtLeast(n) => m::Range::at_least(n),
-                    })
-                })
-                .transpose()?,
-            moves: q.moves.map(|b| Bounds {
-                min: b.from.map(|n| n as u32),
-                max: b.to.map(|n| n as u32),
-            }),
-            results,
-            endings,
-            time_control: q.time_control.map(|t| match t {
-                m::TimeControl::Classical => TimeControl::Classical,
-                m::TimeControl::Rapid => TimeControl::Rapid,
-                m::TimeControl::Blitz => TimeControl::Blitz,
-                m::TimeControl::Correspondence => TimeControl::Correspondence,
-            }),
-            ..Default::default()
-        })
-    }
     pub fn new(criteria: Criteria) -> Result<Self> {
         let q = &criteria;
         if q.wins_only && q.white.blank() {
             return Err(invalid("wins only requires White player selector"));
         }
-        if q.scope == RecordScope::GuidingTexts
+        if q.scope == Eligibility::GuidingTexts
             && (!q.white.blank()
                 || !q.black.blank()
                 || q.wins_only
@@ -399,7 +249,7 @@ impl CompiledMetadata {
         }) {
             return false;
         }
-        if q.scope == RecordScope::GuidingTexts {
+        if q.scope == Eligibility::GuidingTexts {
             return true;
         }
         let normal =
@@ -407,13 +257,9 @@ impl CompiledMetadata {
         let swap = q.ignore_colours
             && q.white.matches(&h.black, &r.names[1])
             && q.black.matches(&h.white, &r.names[0]);
-        if !chessdb_core_poc::metadata::players_match(
-            normal,
-            swap,
-            q.wins_only,
-            r.score == Score::WhiteWin,
-            r.score == Score::BlackWin,
-        ) {
+        if !(normal && (!q.wins_only || r.score == Score::WhiteWin)
+            || swap && (!q.wins_only || r.score == Score::BlackWin))
+        {
             return false;
         }
         if q.tournament.as_ref().is_some_and(|n| {
@@ -455,22 +301,22 @@ impl CompiledMetadata {
         let w = h.white_elo.filter(|&x| x > 0);
         let b = h.black_elo.filter(|&x| x > 0);
         if let Some(e) = q.elo {
-            use chessdb_core_poc::metadata as m;
-            let range = m::Range {
-                from: e.range.min.map(i32::from),
-                to: e.range.max.map(i32::from),
+            // Native research path; canonical public queries use the shared
+            // typed rating predicate and three-valued evaluation.
+            let matches = match e.mode {
+                EloMode::One => {
+                    w.is_some_and(|v| e.range.contains(v)) || b.is_some_and(|v| e.range.contains(v))
+                }
+                EloMode::Both => {
+                    w.is_some_and(|v| e.range.contains(v)) && b.is_some_and(|v| e.range.contains(v))
+                }
+                EloMode::Average => w.zip(b).is_some_and(|(w, b)| {
+                    let sum = u32::from(w) + u32::from(b);
+                    e.range.min.is_none_or(|n| sum >= 2 * u32::from(n))
+                        && e.range.max.is_none_or(|n| sum <= 2 * u32::from(n))
+                }),
             };
-            let mode = match e.mode {
-                EloMode::One => m::EloMode::One,
-                EloMode::Both => m::EloMode::Both,
-                EloMode::Average => m::EloMode::Average,
-            };
-            if !m::elo_matches(
-                Some(m::EloQuery { range, mode }),
-                None,
-                i32::from(w.unwrap_or(0)),
-                i32::from(b.unwrap_or(0)),
-            ) {
+            if !matches {
                 return false;
             }
         }
@@ -525,7 +371,7 @@ impl CompiledMetadata {
         }
         Ok(self.accepts_ending(classify_ending(g, c)?))
     }
-    pub fn scope(&self) -> RecordScope {
+    pub fn scope(&self) -> Eligibility {
         self.criteria.scope
     }
 }
@@ -560,45 +406,6 @@ pub trait RecordSource: Source {
 impl CompiledMetadata {
     pub fn criteria(&self) -> &Criteria {
         &self.criteria
-    }
-}
-#[cfg(test)]
-mod shared_query_tests {
-    use super::*;
-    use chessdb_core_poc::metadata as m;
-    #[test]
-    fn portable_metadata_missing_and_colour() {
-        let mut g = plybyte_conformance::sample_game();
-        g.header.white_elo = Some(2399);
-        g.header.black_elo = Some(2401);
-        g.header.result = GameResult::BlackWin;
-        let mut a = RecordAttributes::authored(&g).unwrap();
-        a.names[0].last = Some("González".into());
-        a.names[1].last = Some("Ljubojević".into());
-        let mut q = m::MetadataQuery {
-            white: m::PlayerName::parse("LJUBOJEVIC"),
-            black: m::PlayerName::parse("gonzalez"),
-            ignore_colours: true,
-            wins_only: true,
-            elo: Some(m::EloQuery {
-                range: m::Range::at_least(2400),
-                mode: m::EloMode::Average,
-            }),
-            ..Default::default()
-        };
-        let facts = a.facts(g.header.clone());
-        assert!(CompiledMetadata::from_shared(&q)
-            .unwrap()
-            .header_matches(&facts));
-        q.ignore_colours = false;
-        assert!(!CompiledMetadata::from_shared(&q)
-            .unwrap()
-            .header_matches(&facts));
-        q.ignore_colours = true;
-        g.header.white_elo = None;
-        assert!(!CompiledMetadata::from_shared(&q)
-            .unwrap()
-            .header_matches(&a.facts(g.header)));
     }
 }
 #[cfg(test)]
@@ -681,7 +488,7 @@ mod tests {
         assert!(CompiledMetadata::new(q.clone()).unwrap().header_matches(&r));
         r.kind = RecordKind::Analysis;
         assert!(!CompiledMetadata::new(q.clone()).unwrap().header_matches(&r));
-        q.scope = RecordScope::GamesAndAnalysis;
+        q.scope = Eligibility::GamesAndAnalysis;
         assert!(CompiledMetadata::new(q.clone()).unwrap().header_matches(&r));
         r.kind = RecordKind::Inactive;
         assert!(!CompiledMetadata::new(q).unwrap().header_matches(&r));

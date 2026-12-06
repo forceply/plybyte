@@ -276,14 +276,14 @@ pub fn apply_variations(l: &mut Line, mut b: &[u8]) -> Result<()> {
 pub(crate) fn visit_variations<'a>(
     mut bytes: &'a [u8],
     mainline_plies: usize,
-    cancel: &Cancel,
+    cancel: &impl crate::QueryCancel,
     mut visit: impl FnMut(&[u32], &'a [u8]) -> Result<()>,
 ) -> Result<()> {
     fn walk<'a>(
         b: &mut &'a [u8],
         plies: usize,
         path: &mut Vec<u32>,
-        cancel: &Cancel,
+        cancel: &impl crate::QueryCancel,
         visit: &mut impl FnMut(&[u32], &'a [u8]) -> Result<()>,
     ) -> Result<()> {
         cancel.check()?;
@@ -375,40 +375,38 @@ pub fn annotations(l: &Line) -> Result<Option<Vec<u8>>> {
 /// against a caller-provided native line-length lookup.
 pub fn visit_annotation_items(
     mut bytes: &[u8],
-    demand: chessdb_core_poc::annotation::Demand,
-    mut line_len: impl FnMut(&[u32]) -> chessdb_core_poc::query::Result<u32>,
-    mut visit: impl FnMut(
-        chessdb_core_poc::annotation::AnnotationRef<'_>,
-    ) -> chessdb_core_poc::query::Result<()>,
-    cancel: chessdb_core_poc::query::Cancellation<'_>,
-) -> chessdb_core_poc::query::Result<()> {
-    use chessdb_core_poc::{
+    demand: chessdb::annotation::Demand,
+    mut line_len: impl FnMut(&[u32]) -> chessdb::query::Result<u32>,
+    mut visit: impl FnMut(chessdb::annotation::AnnotationRef<'_>) -> chessdb::query::Result<()>,
+    cancel: chessdb::query::Cancellation<'_>,
+) -> chessdb::query::Result<()> {
+    use chessdb::{
         annotation::{AnnotationRef, Attachment, Kind, Placement, Value},
         query::QueryError as Q,
     };
-    fn scalar(b: &mut &[u8]) -> chessdb_core_poc::query::Result<u64> {
+    fn scalar(b: &mut &[u8]) -> chessdb::query::Result<u64> {
         opts()
             .deserialize_from(b)
             .map_err(|_| Q::Undecodable("annotation scalar"))
     }
-    fn scalar32(b: &mut &[u8]) -> chessdb_core_poc::query::Result<u32> {
+    fn scalar32(b: &mut &[u8]) -> chessdb::query::Result<u32> {
         opts()
             .deserialize_from(b)
             .map_err(|_| Q::Undecodable("annotation u32"))
     }
-    fn scalar16(b: &mut &[u8]) -> chessdb_core_poc::query::Result<u16> {
+    fn scalar16(b: &mut &[u8]) -> chessdb::query::Result<u16> {
         opts()
             .deserialize_from(b)
             .map_err(|_| Q::Undecodable("annotation u16"))
     }
-    fn len(b: &mut &[u8]) -> chessdb_core_poc::query::Result<usize> {
+    fn len(b: &mut &[u8]) -> chessdb::query::Result<usize> {
         let n = usize::try_from(scalar(b)?).map_err(|_| Q::ResourceLimit)?;
         if n > b.len() {
             return Err(Q::Undecodable("annotation length"));
         }
         Ok(n)
     }
-    fn text<'a>(b: &mut &'a [u8]) -> chessdb_core_poc::query::Result<&'a str> {
+    fn text<'a>(b: &mut &'a [u8]) -> chessdb::query::Result<&'a str> {
         let n = len(b)?;
         let (v, rest) = b.split_at(n);
         *b = rest;
@@ -443,9 +441,9 @@ pub fn visit_annotation_items(
         let initial = len(&mut bytes)?;
         for _ in 0..initial {
             cancel.check()?;
-            visit(AnnotationRef {
-                attachment: Attachment::Initial { path },
-                value: {
+            visit(AnnotationRef::new(
+                Attachment::Initial { path },
+                {
                     let t = text(&mut bytes)?;
                     if demand.text {
                         Value::Text(t)
@@ -453,8 +451,8 @@ pub fn visit_annotation_items(
                         Value::Kind(Kind::Text)
                     }
                 },
-                provenance: None,
-            })?;
+                None,
+            ))?;
         }
         let nodes = len(&mut bytes)?;
         let mut prev = None;
@@ -473,13 +471,13 @@ pub fn visit_annotation_items(
                 let texts = len(&mut bytes)?;
                 for _ in 0..texts {
                     cancel.check()?;
-                    visit(AnnotationRef {
-                        attachment: Attachment::Move {
+                    visit(AnnotationRef::new(
+                        Attachment::Move {
                             path,
                             ply,
                             placement,
                         },
-                        value: {
+                        {
                             let t = text(&mut bytes)?;
                             if demand.text {
                                 Value::Text(t)
@@ -487,8 +485,8 @@ pub fn visit_annotation_items(
                                 Value::Kind(Kind::Text)
                             }
                         },
-                        provenance: None,
-                    })?;
+                        None,
+                    ))?;
                 }
             }
             let nags = len(&mut bytes)?;
@@ -496,19 +494,19 @@ pub fn visit_annotation_items(
                 cancel.check()?;
                 let n = scalar16(&mut bytes)?;
                 if n != 0 {
-                    visit(AnnotationRef {
-                        attachment: Attachment::Move {
+                    visit(AnnotationRef::new(
+                        Attachment::Move {
                             path,
                             ply,
                             placement: Placement::Unspecified,
                         },
-                        value: if demand.symbols {
+                        if demand.symbols {
                             Value::Symbol(n)
                         } else {
                             Value::Kind(Kind::Symbol)
                         },
-                        provenance: None,
-                    })?;
+                        None,
+                    ))?;
                 }
             }
         }

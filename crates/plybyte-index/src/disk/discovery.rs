@@ -26,7 +26,7 @@ pub struct DiscoveredPosition {
 }
 #[derive(Clone, Debug)]
 pub struct HotPlan {
-    id: SnapshotId,
+    id: Snapshot,
     selected: Vec<DiscoveredPosition>,
     observations: u64,
     decrement_rounds: u64,
@@ -35,7 +35,7 @@ pub struct HotPlan {
     unselected_upper_bound: u64,
 }
 impl HotPlan {
-    pub fn snapshot(&self) -> SnapshotId {
+    pub fn snapshot(&self) -> Snapshot {
         self.id
     }
     pub fn selected(&self) -> &[DiscoveredPosition] {
@@ -67,7 +67,7 @@ impl HotPlan {
 /// Any untracked key has true_count <= decrement_rounds; unselected tracked keys
 /// may be hotter. No false match can be introduced by an approximate frequency.
 pub fn discover_hot_positions<'a>(
-    id: SnapshotId,
+    id: Snapshot,
     games: impl IntoIterator<Item = &'a Game>,
     options: DiscoveryOptions,
     cancel: &Cancel,
@@ -153,7 +153,7 @@ mod tests {
     #[test]
     fn bounded_discovery_guarantees_and_determinism() {
         let c = Cancel::default();
-        let id = SnapshotId {
+        let id = Snapshot {
             source: [61; 16],
             generation: 1,
         };
@@ -232,7 +232,7 @@ mod tests {
 #[test]
 fn discovered_build_rejects_mismatch_before_manifest() {
     let c = Cancel::default();
-    let id = SnapshotId {
+    let id = Snapshot {
         source: [71; 16],
         generation: 1,
     };

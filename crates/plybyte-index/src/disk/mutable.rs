@@ -1023,7 +1023,7 @@ fn key_game_count_hint(r: &impl DiskRead, k: &Key) -> Result<Option<u64>> {
 /// Exact-directory count only; a missing directory does not prove absence.
 pub fn shared_position_game_count_hint(
     r: &impl DiskRead,
-    target: &chessdb_core_poc::query::ExactPosition,
+    target: &chessdb::query::ExactPosition,
 ) -> Result<Option<u64>> {
     key_game_count_hint(r, &Key::from_shared_position(target))
 }
@@ -1033,7 +1033,7 @@ pub fn shared_position_game_count_hint(
 pub fn visit_shared_mainline_first(
     r: &impl DiskRead,
     source: &impl Source,
-    target: &chessdb_core_poc::query::ExactPosition,
+    target: &chessdb::query::ExactPosition,
     records: u64,
     c: &Cancel,
     visit: impl FnMut(&Hit) -> Result<()>,
@@ -1043,7 +1043,7 @@ pub fn visit_shared_mainline_first(
 pub fn visit_shared_mainline_first_allowed(
     r: &impl DiskRead,
     source: &impl Source,
-    target: &chessdb_core_poc::query::ExactPosition,
+    target: &chessdb::query::ExactPosition,
     records: u64,
     c: &Cancel,
     allowed: Option<&BTreeSet<GameId>>,
@@ -1192,8 +1192,8 @@ mod tests {
         }
     }
     impl Source for Mem {
-        fn id(&self) -> SnapshotId {
-            SnapshotId {
+        fn id(&self) -> Snapshot {
+            Snapshot {
                 source: [1; 16],
                 generation: 1,
             }
@@ -1213,7 +1213,7 @@ mod tests {
             reads: Cell<usize>,
         }
         impl Source for Measured<'_> {
-            fn id(&self) -> SnapshotId {
+            fn id(&self) -> Snapshot {
                 self.source.id()
             }
             fn header(&self, id: GameId) -> Result<Header> {

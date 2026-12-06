@@ -1281,7 +1281,7 @@ fn reference_opening_planner_preserves_rare_postings_and_common_root_replay() {
 
 #[test]
 fn scope_only_projection_keeps_imported_and_authored_record_eligibility() {
-    use plybyte::records::{RecordKind, RecordScope};
+    use plybyte::records::{Eligibility, RecordKind};
     let root = scratch();
     let c = Cancel::default();
     let db = NativeDatabase::create(
@@ -1306,9 +1306,9 @@ fn scope_only_projection_keeps_imported_and_authored_record_eligibility() {
     };
     db.read(&c, |s| {
         for (scope, expected) in [
-            (RecordScope::Games, vec![GameId(2)]),
-            (RecordScope::Analysis, vec![GameId(1)]),
-            (RecordScope::GamesAndAnalysis, vec![GameId(1), GameId(2)]),
+            (Eligibility::Games, vec![GameId(2)]),
+            (Eligibility::Analysis, vec![GameId(1)]),
+            (Eligibility::GamesAndAnalysis, vec![GameId(1), GameId(2)]),
         ] {
             let m = advanced::Criteria {
                 scope,
@@ -1642,44 +1642,238 @@ fn qualify_filesystem_exhaustion_preserves_durable_prefix() {
 }
 
 #[test]
-fn experimental_common_query_uses_public_pinned_reader() {
+fn canonical_session_identity_capabilities_and_scoped_cancellation() {
+    use chessdb::query as q;
+    use q::{Capabilities, QuerySession};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let root = scratch();
+    let c = Cancel::default();
+    let db =
+        NativeDatabase::create(&root.0.join("session"), IndexOptions::PERSONAL, opts()).unwrap();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    db.read(&c, |s| {
+        fn canonical_snapshot(session: &impl QuerySession) -> chessdb::query::Snapshot {
+            session.snapshot()
+        }
+        let shared_id: chessdb::GameId = GameId(1);
+        let native_id: GameId = shared_id;
+        assert_eq!(native_id, shared_id);
+        assert_eq!(canonical_snapshot(s), s.id());
+        assert!(QuerySession::capabilities(s).projection(q::Projection::Ids));
+        assert!(!QuerySession::capabilities(s).projection(q::Projection::AllWitnesses));
+        assert!(QuerySession::witness_capabilities(s).projection(q::Projection::AllWitnesses));
+
+        let query = q::Query::new(q::Expr::True);
+        let req = q::PageRequest::new(10).unwrap().with_total();
+        let page = QuerySession::page(s, &query, &req, q::Cancellation::default())?;
+        assert_eq!(page.ids, vec![GameId(1), GameId(2)]);
+        assert_eq!(page.exact_total, Some(2));
+
+        // The closure starts reporting cancellation after preflight, not
+        // just before the operation. Native scans must keep polling it.
+        let checks = AtomicUsize::new(0);
+        let cancelled = || checks.fetch_add(1, Ordering::Relaxed) >= 2;
+        assert!(matches!(
+            QuerySession::page(s, &query, &req, q::Cancellation(Some(&cancelled))),
+            Err(Error::Cancelled)
+        ));
+        assert!(checks.load(Ordering::Relaxed) > 2);
+
+        let window = q::Window::new(
+            1,
+            40,
+            1,
+            MoveNumbering::Fen,
+            q::VariationScope::AllVariations,
+        )
+        .unwrap();
+        let atom = q::BoardAtom::Fragment(q::FragmentCondition::new(
+            chessdb::parse::parse_fragment("Pe4").unwrap(),
+        ));
+        let witnesses = q::Query::new(q::Expr::atom(q::RecordAtom::Exists(
+            q::PositionSearch::new(q::Expr::atom(atom), window).unwrap(),
+        )))
+        .with_projection(q::Projection::AllWitnesses);
+        assert!(matches!(
+            QuerySession::page(s, &witnesses, &req, q::Cancellation::default()),
+            Err(Error::Unsupported(_))
+        ));
+        let evidence =
+            QuerySession::record_witnesses(s, shared_id, &witnesses, q::Cancellation::default())?
+                .unwrap();
+        assert!(!evidence.is_empty());
+        let checks = AtomicUsize::new(0);
+        let cancelled = || checks.fetch_add(1, Ordering::Relaxed) >= 2;
+        assert!(matches!(
+            QuerySession::record_witnesses(
+                s,
+                shared_id,
+                &witnesses,
+                q::Cancellation(Some(&cancelled))
+            ),
+            Err(Error::Cancelled)
+        ));
+        assert!(checks.load(Ordering::Relaxed) > 2);
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}
+
+#[test]
+fn canonical_metadata_pairs_eco_and_stored_name_parts() {
+    use chessdb::{annotation as ann, query as q};
+    use q::{Expr, MetadataAtom as M, RecordAtom as R};
+    let root = scratch();
+    let c = Cancel::default();
+    let db = NativeDatabase::create(
+        &root.0.join("portable-metadata"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    let (mut a, mut b) = db
+        .read(&c, |s| Ok((s.record(GameId(1))?, s.record(GameId(2))?)))
+        .unwrap();
+    a.game.header.white_elo = Some(2399);
+    a.game.header.black_elo = Some(2401);
+    a.game.header.eco = Some("B20".into());
+    a.attributes.eco = Some((120, 3));
+    a.attributes.moves = Some(2);
+    a.attributes.names[0].last = Some("González".into());
+    a.attributes.names[0].first = Some("Ana".into());
+    b.game.header.white_elo = None;
+    b.game.header.black_elo = Some(4800);
+    b.game.header.eco = Some("B20".into());
+    b.attributes.eco = None;
+    db.commit(
+        db.snapshot_id().unwrap(),
+        vec![Mutation::ReplaceRecord(a), Mutation::ReplaceRecord(b)],
+        &c,
+    )
+    .unwrap();
+    let meta = |m| Expr::atom(R::Metadata(m));
+    let mean = meta(M::RatingPair {
+        relation: q::RatingRelation::Mean,
+        range: q::Range::new(2400, 2400),
+    });
+    let gap = meta(M::RatingPair {
+        relation: q::RatingRelation::WhiteMinusBlack,
+        range: q::Range::new(-2, -2),
+    });
+    let absolute = meta(M::RatingPair {
+        relation: q::RatingRelation::AbsoluteDifference,
+        range: q::Range::new(2, 2),
+    });
+    let eco = |lo, hi| {
+        meta(M::EcoRange(q::EcoRange {
+            from: q::EcoCode { code: 120, sub: lo },
+            to: q::EcoCode { code: 120, sub: hi },
+        }))
+    };
+    let last = meta(M::Text {
+        field: q::TextField::WhiteLastName,
+        mode: chessdb::text::TextMatch::Exact,
+        value: "GONZALEZ".into(),
+    });
+    let first = meta(M::Text {
+        field: q::TextField::WhiteFirstName,
+        mode: chessdb::text::TextMatch::Exact,
+        value: "ANA".into(),
+    });
+    let reported = meta(M::Number {
+        field: q::NumberField::ReportedMainlineMoves,
+        min: Some(2),
+        max: Some(2),
+    });
+    let plies = meta(M::Number {
+        field: q::NumberField::MainlinePlies,
+        min: Some(4),
+        max: Some(4),
+    });
+    let note = Expr::atom(R::Annotation(ann::Predicate::new(
+        ann::Scope::Any,
+        ann::Criterion::Any,
+    )));
+    db.read(&c, |s| {
+        let eval = |e| {
+            Ok::<_, Error>(
+                s.shared_query_page(&q::Query::new(e), &q::PageRequest::new(10).unwrap())?
+                    .ids,
+            )
+        };
+        for expr in [
+            mean.clone(),
+            gap,
+            absolute,
+            last.and(first),
+            reported.and(plies),
+            eco(Some(3), Some(3)),
+            eco(Some(3), Some(3)).and(note),
+        ] {
+            assert_eq!(eval(expr)?, vec![GameId(1)]);
+        }
+        assert_eq!(eval(eco(None, None))?, vec![GameId(1), GameId(2)]);
+        assert!(eval(eco(Some(3), Some(3)).negate())?.is_empty());
+        assert!(eval(mean.negate())?.is_empty());
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}
+
+#[test]
+fn canonical_query_uses_public_pinned_reader() {
+    use plybyte::query as q;
     let root = scratch();
     let c = Cancel::default();
     let db =
         NativeDatabase::create(&root.0.join("shared"), IndexOptions::PERSONAL, opts()).unwrap();
     db.import_pgn(Input::new(PGN), 2, &c).unwrap();
-    let q = metadata::MetadataQuery {
-        position: Some(fragment::PositionQuery {
-            look_for: metadata::parse_fragment("Pe4").unwrap(),
-            include_variations: true,
-            ..Default::default()
-        }),
-        ..Default::default()
-    };
-    let ordinary = advanced::FragmentQuery {
-        look_for: advanced::parse_fragment("Pe4").unwrap(),
-        scope: Scope::AllVariations,
-        ..Default::default()
-    };
+    let window = q::Window::new(
+        1,
+        40,
+        1,
+        MoveNumbering::Fen,
+        q::VariationScope::AllVariations,
+    )
+    .unwrap();
+    let atom = q::BoardAtom::Fragment(q::FragmentCondition::new(
+        chessdb::parse::parse_fragment("Pe4").unwrap(),
+    ));
+    let query = q::Query::new(q::Expr::atom(q::RecordAtom::Exists(
+        q::PositionSearch::new(q::Expr::atom(atom), window).unwrap(),
+    )));
     db.read(&c, |s| {
-        let mut actual = Vec::new();
-        s.visit_shared_query(&q, Occurrences::All, |id, hits| {
-            actual.push((id, hits));
-            Ok(())
-        })?;
+        let page = s.shared_query_page(&query, &q::PageRequest::new(10).unwrap())?;
+        let ordinary = advanced::FragmentQuery {
+            look_for: advanced::parse_fragment("Pe4").unwrap(),
+            scope: Scope::AllVariations,
+            ..Default::default()
+        };
         let mut expected = Vec::new();
         s.fragment(
             &ordinary,
             &Filter::All,
             &advanced::Criteria::default(),
             Occurrences::All,
-            |id, hits| {
-                expected.push((id, hits));
+            |id, _| {
+                expected.push(id);
                 Ok(())
             },
         )?;
         assert!(!expected.is_empty());
-        assert_eq!(actual, expected);
+        assert_eq!(page.ids, expected);
+        for id in page.ids {
+            assert!(!s
+                .shared_record_witnesses(
+                    id,
+                    &query.clone().with_projection(q::Projection::AllWitnesses)
+                )?
+                .unwrap()
+                .is_empty());
+        }
         Ok(())
     })
     .unwrap();
@@ -1688,7 +1882,7 @@ fn experimental_common_query_uses_public_pinned_reader() {
 
 #[test]
 fn shared_native_metadata_pages_and_borrowed_access() {
-    use plybyte::native_query as q;
+    use plybyte::query as q;
     let root = scratch();
     let db = NativeDatabase::create(
         &root.0.join("shared-metadata"),
@@ -1708,7 +1902,7 @@ fn shared_native_metadata_pages_and_borrowed_access() {
     let text = |field, value: &str| {
         q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Text {
             field,
-            mode: metadata::TextMatch::Exact,
+            mode: chessdb::text::TextMatch::Exact,
             value: value.into(),
         }))
     };
@@ -1721,22 +1915,22 @@ fn shared_native_metadata_pages_and_borrowed_access() {
         .read(&c, |s| {
             let request = q::PageRequest::new(1).unwrap().with_total();
             let query = q::Query::new(event.clone().or(site.clone()));
-            let first = s.shared_metadata_page(&query, &request)?;
-            assert_eq!(first.ids, vec![chessdb_core_poc::GameId(1)]);
+            let first = s.shared_query_page(&query, &request)?;
+            assert_eq!(first.ids, vec![chessdb::GameId(1)]);
             assert_eq!(first.exact_total, Some(2));
             let next = first.next.clone().unwrap();
-            let second = s.shared_metadata_page(
+            let second = s.shared_query_page(
                 &query,
                 &q::PageRequest::new(1)
                     .unwrap()
                     .after(next.clone())
                     .with_total(),
             )?;
-            assert_eq!(second.ids, vec![chessdb_core_poc::GameId(2)]);
+            assert_eq!(second.ids, vec![chessdb::GameId(2)]);
             assert_eq!(second.exact_total, Some(2));
             assert!(second.next.is_none());
             assert!(matches!(
-                s.shared_metadata_page(
+                s.shared_query_page(
                     &q::Query::new(q::Expr::True),
                     &q::PageRequest::new(1).unwrap().after(next.clone())
                 ),
@@ -1744,17 +1938,17 @@ fn shared_native_metadata_pages_and_borrowed_access() {
             ));
             let find = q::Query::new(event.clone().and(missing));
             assert_eq!(
-                s.shared_metadata_page(&find, &request)?.ids,
-                vec![chessdb_core_poc::GameId(2)]
+                s.shared_query_page(&find, &request)?.ids,
+                vec![chessdb::GameId(2)]
             );
             let no = q::Query::new(site.clone().negate());
-            assert!(s.shared_metadata_page(&no, &request)?.ids.is_empty());
-            let header = BorrowedRecords::header(s, chessdb_core_poc::GameId(1))?;
+            assert!(s.shared_query_page(&no, &request)?.ids.is_empty());
+            let header = BorrowedRecords::header(s, chessdb::GameId(1))?;
             assert_eq!(header.names[2], Some("Test"));
             assert_eq!(header.names[3], Some("Site"));
             let mut scratch = ();
             {
-                let record = BorrowedRecords::record(s, chessdb_core_poc::GameId(1), &mut scratch)?;
+                let record = BorrowedRecords::record(s, chessdb::GameId(1), &mut scratch)?;
                 assert_eq!(
                     record.mainline().collect::<Vec<_>>(),
                     s.mainline(GameId(1))?.moves().collect::<Vec<_>>()
@@ -1763,7 +1957,7 @@ fn shared_native_metadata_pages_and_borrowed_access() {
             let mut variants = 0;
             BorrowedVariations::visit_variations(
                 s,
-                chessdb_core_poc::GameId(1),
+                chessdb::GameId(1),
                 &mut scratch,
                 |path, line| {
                     assert_eq!(path, &[0, 0]);
@@ -1782,7 +1976,7 @@ fn shared_native_metadata_pages_and_borrowed_access() {
     db.read(&c, |s| {
         let query = q::Query::new(event.or(site));
         assert_eq!(
-            s.shared_metadata_page(&query, &q::PageRequest::new(1).unwrap().after(first)),
+            s.shared_query_page(&query, &q::PageRequest::new(1).unwrap().after(first)),
             Err(Error::StaleCursor)
         );
         Ok(())
@@ -1793,7 +1987,7 @@ fn shared_native_metadata_pages_and_borrowed_access() {
 
 #[test]
 fn shared_query_native_mainline_independent_and_simultaneous() {
-    use plybyte::native_query as q;
+    use plybyte::query as q;
     let root = scratch();
     let db = NativeDatabase::create(
         &root.0.join("shared-replay"),
@@ -1822,12 +2016,12 @@ fn shared_query_native_mainline_independent_and_simultaneous() {
         1,
         40,
         1,
-        fragment::MoveNumbering::Relative,
+        MoveNumbering::Relative,
         q::VariationScope::Mainline,
     )
     .unwrap();
     let e4 = q::Expr::atom(q::BoardAtom::Fragment(q::FragmentCondition::new(
-        metadata::parse_fragment("Pe4").unwrap(),
+        chessdb::parse::parse_fragment("Pe4").unwrap(),
     )));
     let seven = q::Expr::atom(q::BoardAtom::RoleCount {
         color: gigachess::Color::White,
@@ -1878,7 +2072,7 @@ fn shared_query_native_mainline_independent_and_simultaneous() {
             1,
             40,
             1,
-            fragment::MoveNumbering::Relative,
+            MoveNumbering::Relative,
             q::VariationScope::AllVariations,
         )
         .unwrap();
@@ -1894,7 +2088,7 @@ fn shared_query_native_mainline_independent_and_simultaneous() {
 
 #[test]
 fn shared_query_native_variations_preserve_paths_and_persistence() {
-    use plybyte::native_query as q;
+    use plybyte::query as q;
     let root = scratch();
     let db = NativeDatabase::create(
         &root.0.join("shared-variation"),
@@ -1905,11 +2099,11 @@ fn shared_query_native_variations_preserve_paths_and_persistence() {
     let c = Cancel::default();
     db.import_pgn(Input::new(PGN), 2, &c).unwrap();
     let query = |piece, scope, length| {
-        let w = q::Window::new(1, 40, length, fragment::MoveNumbering::Relative, scope).unwrap();
+        let w = q::Window::new(1, 40, length, MoveNumbering::Relative, scope).unwrap();
         q::Query::new(q::Expr::atom(q::RecordAtom::Exists(
             q::PositionSearch::new(
                 q::Expr::atom(q::BoardAtom::Fragment(q::FragmentCondition::new(
-                    metadata::parse_fragment(piece).unwrap(),
+                    chessdb::parse::parse_fragment(piece).unwrap(),
                 ))),
                 w,
             )
@@ -1922,11 +2116,11 @@ fn shared_query_native_variations_preserve_paths_and_persistence() {
         let req = q::PageRequest::new(10).unwrap().with_total();
         assert_eq!(
             s.shared_query_page(&main, &req)?.ids,
-            vec![chessdb_core_poc::GameId(2)]
+            vec![chessdb::GameId(2)]
         );
         assert_eq!(
             s.shared_query_page(&all, &req)?.ids,
-            vec![chessdb_core_poc::GameId(1), chessdb_core_poc::GameId(2)]
+            vec![chessdb::GameId(1), chessdb::GameId(2)]
         );
         let all = all.with_projection(q::Projection::AllWitnesses);
         let hits = s.shared_record_witnesses(GameId(1), &all)?.unwrap();
@@ -1966,7 +2160,7 @@ fn shared_query_native_variations_preserve_paths_and_persistence() {
 
 #[test]
 fn shared_exact_and_terminal_native_replay() {
-    use plybyte::native_query as q;
+    use plybyte::query as q;
     let root = scratch();
     let db = NativeDatabase::create(
         &root.0.join("shared-exact-terminal"),
@@ -1991,14 +2185,14 @@ fn shared_exact_and_terminal_native_replay() {
         1,
         1,
         1,
-        fragment::MoveNumbering::Relative,
+        MoveNumbering::Relative,
         q::VariationScope::Mainline,
     )
     .unwrap();
     let exact = q::Expr::atom(q::RecordAtom::Exists(
         q::PositionSearch::new(q::Expr::atom(q::BoardAtom::Exact(initial)), w).unwrap(),
     ));
-    let mate = q::Expr::atom(q::RecordAtom::Terminal(metadata::Ending::Mate));
+    let mate = q::Expr::atom(q::RecordAtom::Terminal(chessdb::metadata::Ending::Mate));
     db.read(&c, |s| {
         let req = q::PageRequest::new(10).unwrap().with_total();
         let ids = |expr| {
@@ -2016,7 +2210,7 @@ fn shared_exact_and_terminal_native_replay() {
 
 #[test]
 fn shared_measured_resume_and_header_decision() {
-    use plybyte::native_query as q;
+    use plybyte::query as q;
     let root = scratch();
     let db = NativeDatabase::create(
         &root.0.join("shared-measured"),
@@ -2034,7 +2228,7 @@ fn shared_measured_resume_and_header_decision() {
             .unwrap()
             .after(first.page.next.unwrap());
         let second = s.shared_query_page_measured(&all, &req)?;
-        assert_eq!(second.page.ids, vec![chessdb_core_poc::GameId(2)]);
+        assert_eq!(second.page.ids, vec![chessdb::GameId(2)]);
         assert!(second.diagnostics.resumed_id_scan);
         assert_eq!(second.diagnostics.eligible_headers, 1);
         let counted = s.shared_query_page_measured(&all, &req.with_total())?;
@@ -2042,10 +2236,10 @@ fn shared_measured_resume_and_header_decision() {
         assert_eq!(counted.page.exact_total, Some(2));
         let event = q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Text {
             field: q::TextField::Event,
-            mode: metadata::TextMatch::Exact,
+            mode: chessdb::text::TextMatch::Exact,
             value: "never matches".into(),
         }));
-        let mate = q::Expr::atom(q::RecordAtom::Terminal(metadata::Ending::Mate));
+        let mate = q::Expr::atom(q::RecordAtom::Terminal(chessdb::metadata::Ending::Mate));
         let measured = s.shared_query_page_measured(
             &q::Query::new(event.and(mate)),
             &q::PageRequest::new(10).unwrap().with_total(),
@@ -2157,7 +2351,7 @@ fn reference_id_pages_match_unindexed_rows_and_preserve_old_offset_cursors() {
 
 #[test]
 fn shared_opening_explorer_first_mainline_terminal_and_ranked_snapshot() {
-    use plybyte::native_query as q;
+    use plybyte::query as q;
     let root = scratch();
     let db = NativeDatabase::create(
         &root.0.join("shared-explorer"),
@@ -2197,9 +2391,9 @@ fn shared_opening_explorer_first_mainline_terminal_and_ranked_snapshot() {
         .read(&c, |s| {
             let page = s.shared_opening_page(&query, &target, &req)?;
             assert_eq!(page.total, 3);
-            assert_eq!(page.page.ids, vec![chessdb_core_poc::GameId(2)]);
+            assert_eq!(page.page.ids, vec![chessdb::GameId(2)]);
             assert_eq!(page.rows.len(), 1);
-            assert_eq!(page.rows[0].id, chessdb_core_poc::GameId(2));
+            assert_eq!(page.rows[0].id, chessdb::GameId(2));
             assert_eq!(page.rows[0].ply, 0);
 
             assert_eq!(page.page.exact_total, Some(3));
@@ -2236,11 +2430,7 @@ fn shared_opening_explorer_first_mainline_terminal_and_ranked_snapshot() {
             }
             assert_eq!(
                 all,
-                vec![
-                    chessdb_core_poc::GameId(1),
-                    chessdb_core_poc::GameId(2),
-                    chessdb_core_poc::GameId(3)
-                ]
+                vec![chessdb::GameId(1), chessdb::GameId(2), chessdb::GameId(3)]
             );
 
             let nf3 = s.header(GameId(1))?;
@@ -2273,7 +2463,7 @@ fn shared_opening_explorer_first_mainline_terminal_and_ranked_snapshot() {
                 &target,
                 &q::PageRequest::new(1).unwrap().after(cursor.clone()),
             )?;
-            assert_eq!(next.page.ids, vec![chessdb_core_poc::GameId(1)]);
+            assert_eq!(next.page.ids, vec![chessdb::GameId(1)]);
             assert_eq!(next.continuations, page.continuations);
             let mut after_e4 = board;
             after_e4
@@ -2328,7 +2518,7 @@ fn shared_opening_explorer_first_mainline_terminal_and_ranked_snapshot() {
 
 #[test]
 fn shared_material_independent_and_simultaneous_native() {
-    use plybyte::native_query as q;
+    use plybyte::query as q;
     let root = scratch();
     let db = NativeDatabase::create(
         &root.0.join("shared-material"),
@@ -2348,7 +2538,7 @@ fn shared_material_independent_and_simultaneous_native() {
         ..Default::default()
     }));
     let position = q::Expr::atom(q::BoardAtom::Fragment(q::FragmentCondition::new(
-        metadata::parse_fragment("Pe4").unwrap(),
+        chessdb::parse::parse_fragment("Pe4").unwrap(),
     )));
     let exists = |expr| {
         q::Expr::atom(q::RecordAtom::Exists(
@@ -2358,7 +2548,7 @@ fn shared_material_independent_and_simultaneous_native() {
                     1,
                     40,
                     1,
-                    fragment::MoveNumbering::Relative,
+                    MoveNumbering::Relative,
                     q::VariationScope::Mainline,
                 )
                 .unwrap(),
@@ -2373,7 +2563,7 @@ fn shared_material_independent_and_simultaneous_native() {
         assert_eq!(
             s.shared_query_page(&q::Query::new(independent.clone()), &req)?
                 .ids,
-            vec![chessdb_core_poc::GameId(1)]
+            vec![chessdb::GameId(1)]
         );
         assert!(s
             .shared_query_page(&q::Query::new(simultaneous), &req)?
@@ -2397,7 +2587,7 @@ fn shared_material_independent_and_simultaneous_native() {
 
 #[test]
 fn shared_explorer_selective_postings_equal_native_replay() {
-    use plybyte::native_query as q;
+    use plybyte::query as q;
     let root = scratch();
     let db = NativeDatabase::create(
         &root.0.join("shared-explorer-posting"),
@@ -2459,7 +2649,7 @@ fn shared_explorer_selective_postings_equal_native_replay() {
         assert!(used_postings);
         assert_eq!(examined, 2);
 
-        assert_eq!(indexed.rows[0].id, chessdb_core_poc::GameId(2));
+        assert_eq!(indexed.rows[0].id, chessdb::GameId(2));
         assert_eq!(indexed.rows[0].ply, 1);
         assert_eq!(indexed.rows[0].next, None);
         let req = q::PageRequest::new(1)
@@ -2480,7 +2670,7 @@ fn shared_explorer_selective_postings_equal_native_replay() {
 
 #[test]
 fn shared_explorer_adaptive_metadata_first_preserves_exact_results() {
-    use plybyte::native_query as q;
+    use plybyte::query as q;
     let root = scratch();
     let db = NativeDatabase::create(
         &root.0.join("adaptive-explorer"),
@@ -2539,7 +2729,7 @@ fn shared_explorer_adaptive_metadata_first_preserves_exact_results() {
 
 #[test]
 fn shared_root_fast_path_respects_custom_starts_and_wire_cursor() {
-    use plybyte::native_query as q;
+    use plybyte::query as q;
     let root = scratch();
     let db = NativeDatabase::create(&root.0.join("custom-root"), IndexOptions::PERSONAL, opts())
         .unwrap();
@@ -2576,7 +2766,7 @@ fn shared_root_fast_path_respects_custom_starts_and_wire_cursor() {
                 s.shared_opening_page_replay_control(&query, &target, &req)?
             );
             assert_eq!(auto.total, 2);
-            assert_eq!(auto.rows[0].id, chessdb_core_poc::GameId(1));
+            assert_eq!(auto.rows[0].id, chessdb::GameId(1));
             assert_eq!(auto.rows[0].ply, 0);
             assert_eq!(s.shared_opening_count(&query, &target)?, 2);
             let bytes = auto.page.next.unwrap().encode().unwrap();
@@ -2596,7 +2786,7 @@ fn shared_root_fast_path_respects_custom_starts_and_wire_cursor() {
                 &target,
                 &q::PageRequest::new(1).unwrap().after(cursor),
             )?;
-            assert_eq!(next.rows[0].id, chessdb_core_poc::GameId(2));
+            assert_eq!(next.rows[0].id, chessdb::GameId(2));
             assert_eq!(next.rows[0].ply, 0);
             assert!(next.page.next.is_none());
             Ok(bytes)
@@ -2626,7 +2816,7 @@ fn shared_root_fast_path_respects_custom_starts_and_wire_cursor() {
 
 #[test]
 fn shared_annotation_scope_absence_and_combined_queries() {
-    use plybyte::native_query::{
+    use plybyte::query::{
         self as q,
         annotation::{Criterion, Kind, Predicate, Scope},
     };
@@ -2654,11 +2844,12 @@ fn shared_annotation_scope_absence_and_combined_queries() {
 1. e4 {another main note} e5 *
 "#;
     assert_eq!(db.import_pgn(Input::new(pgn), 3, &c).unwrap().committed, 3);
-    let atom =
-        |scope, criterion| q::Expr::atom(q::RecordAtom::Annotation(Predicate { scope, criterion }));
+    let atom = |scope, criterion| {
+        q::Expr::atom(q::RecordAtom::Annotation(Predicate::new(scope, criterion)))
+    };
     let text = |value: &str| Criterion::Text {
         value: value.into(),
-        mode: chessdb_core_poc::text::TextMatch::Contains,
+        mode: chessdb::text::TextMatch::Contains,
     };
     db.read(&c, |s| {
         let ids = |e| -> plybyte_core::Result<Vec<u64>> {
@@ -2723,7 +2914,7 @@ fn shared_annotation_scope_absence_and_combined_queries() {
         let combined = atom(Scope::Any, text("main note")).and(q::Expr::atom(
             q::RecordAtom::Metadata(q::MetadataAtom::Text {
                 field: q::TextField::Event,
-                mode: chessdb_core_poc::text::TextMatch::Exact,
+                mode: chessdb::text::TextMatch::Exact,
                 value: "Annotated".into(),
             }),
         ));
@@ -2731,7 +2922,7 @@ fn shared_annotation_scope_absence_and_combined_queries() {
             &q::Query::new(combined),
             &q::PageRequest::new(20).unwrap().with_total(),
         )?;
-        assert_eq!(measured.page.ids, vec![chessdb_core_poc::GameId(1)]);
+        assert_eq!(measured.page.ids, vec![chessdb::GameId(1)]);
         assert_eq!(measured.diagnostics.replayed_records, 0);
         assert!(!measured.diagnostics.header_only);
         let query = q::Query::new(atom(Scope::Any, text("main note")));
@@ -2746,7 +2937,7 @@ fn shared_annotation_scope_absence_and_combined_queries() {
         assert_eq!(
             s.shared_query_page(&query, &q::PageRequest::new(1).unwrap().after(cursor))?
                 .ids,
-            vec![chessdb_core_poc::GameId(3)]
+            vec![chessdb::GameId(3)]
         );
         assert!(matches!(
             s.shared_query_page(

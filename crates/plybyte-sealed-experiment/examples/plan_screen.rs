@@ -141,7 +141,7 @@ fn main() -> R<()> {
     let t = Instant::now();
     create_from_producer(
         &owned.0,
-        SnapshotId {
+        Snapshot {
             source,
             generation: 1,
         },

@@ -151,7 +151,7 @@ impl Default for DiskBuildOptions {
 /// Commit ONLY on Ok; on cancellation/error abort the entire transaction. Manifest emitted last.
 /// A failed build must not replace a prior published snapshot.
 pub fn build_disk(
-    id: SnapshotId,
+    id: Snapshot,
     games: impl IntoIterator<Item = Game>,
     scratch: &Path,
     limits: BuildLimits,
@@ -180,7 +180,7 @@ pub fn build_disk(
 }
 /// Persist numeric projection, hot membership bitmaps and opening caches in the same transaction.
 pub fn build_disk_hybrid(
-    id: SnapshotId,
+    id: Snapshot,
     games: impl IntoIterator<Item = Game>,
     scratch: &Path,
     limits: BuildLimits,
@@ -198,7 +198,7 @@ pub fn build_disk_hybrid(
     )
 }
 pub fn build_disk_hybrid_with_options(
-    id: SnapshotId,
+    id: Snapshot,
     games: impl IntoIterator<Item = Game>,
     scratch: &Path,
     limits: BuildLimits,
@@ -239,7 +239,7 @@ pub fn standard_opening_hot_starts() -> Result<Vec<Start>> {
     Ok(out)
 }
 pub fn build_disk_hybrid_ordered(
-    id: SnapshotId,
+    id: Snapshot,
     games: impl IntoIterator<Item = Game>,
     scratch: &Path,
     limits: BuildLimits,
@@ -265,7 +265,7 @@ pub fn build_disk_hybrid_ordered(
 /// Apply a discovery plan to the same immutable generation; no format change.
 /// Caller must supply the same ordered source, and abort the transaction on error.
 pub fn build_disk_hybrid_discovered(
-    id: SnapshotId,
+    id: Snapshot,
     games: impl IntoIterator<Item = Game>,
     scratch: &Path,
     limits: BuildLimits,
@@ -296,7 +296,7 @@ pub fn build_disk_hybrid_discovered(
 /// Bounded external sorting fallback for oversized partitions. Input may be unordered.
 /// Scratch cap covers original partition files and temporary merge runs simultaneously.
 pub fn build_disk_hybrid_external(
-    id: SnapshotId,
+    id: Snapshot,
     games: impl IntoIterator<Item = Game>,
     scratch: &Path,
     limits: BuildLimits,
@@ -317,7 +317,7 @@ pub fn build_disk_hybrid_external(
 /// Fallible, ordered streaming input with optional selected hot positions and
 /// external merge fallback. Source errors propagate before manifest emission.
 pub fn build_disk_hybrid_streamed(
-    id: SnapshotId,
+    id: Snapshot,
     games: impl IntoIterator<Item = Result<Game>>,
     scratch: &Path,
     limits: BuildLimits,
@@ -342,7 +342,7 @@ pub fn build_disk_hybrid_streamed(
 }
 type BuildConfig = (DiskBuildOptions, bool, Vec<Key>, Option<(u64, u64)>, bool);
 fn build_internal(
-    id: SnapshotId,
+    id: Snapshot,
     games: impl IntoIterator<Item = Result<Game>>,
     scratch: &Path,
     limits: BuildLimits,
@@ -579,7 +579,7 @@ fn build_internal(
 }
 pub struct DiskIndex<'a, R> {
     read: &'a R,
-    id: SnapshotId,
+    id: Snapshot,
     bits: u8,
     positions: u64,
     metadata: Option<metadata::Metadata>,
@@ -597,7 +597,7 @@ impl<R: DiskRead> DiskIndex<'_, R> {
     }
 }
 impl<'a, R: DiskRead> DiskIndex<'a, R> {
-    pub fn open(read: &'a R, expected: SnapshotId, cancel: &Cancel) -> Result<Self> {
+    pub fn open(read: &'a R, expected: Snapshot, cancel: &Cancel) -> Result<Self> {
         cancel.check()?;
         let v = read
             .get(MANIFEST, 122)?
@@ -606,7 +606,7 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
             return Err(err("disk manifest version/length"));
         }
         let seal = integrity::Seal::from_manifest(&v)?;
-        let id = SnapshotId {
+        let id = Snapshot {
             source: v[8..24].try_into().unwrap(),
             generation: u64_at(&v, 24)?,
         };
@@ -638,7 +638,7 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
     }
     /// Verify full committed contents before returning a reader. Keep the same
     /// pinned read transaction alive for every subsequent query.
-    pub fn open_verified(read: &'a R, expected: SnapshotId, cancel: &Cancel) -> Result<Self> {
+    pub fn open_verified(read: &'a R, expected: Snapshot, cancel: &Cancel) -> Result<Self> {
         let idx = Self::open(read, expected, cancel)?;
         idx.verify_seal(cancel)?;
         Ok(idx)

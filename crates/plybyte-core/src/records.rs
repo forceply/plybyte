@@ -1,34 +1,6 @@
 //! Typed record eligibility and metadata shared by import, search and storage.
 use super::*;
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum RecordKind {
-    Game,
-    Analysis,
-    GuidingText,
-    NonPlayable,
-    Inactive,
-}
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum RecordScope {
-    #[default]
-    Games,
-    Analysis,
-    GamesAndAnalysis,
-    GuidingTexts,
-}
-impl RecordScope {
-    pub fn accepts(self, kind: RecordKind) -> bool {
-        matches!(
-            (self, kind),
-            (Self::Games | Self::GamesAndAnalysis, RecordKind::Game)
-                | (
-                    Self::Analysis | Self::GamesAndAnalysis,
-                    RecordKind::Analysis
-                )
-                | (Self::GuidingTexts, RecordKind::GuidingText)
-        )
-    }
-}
+pub use chessdb::query::{Eligibility, RecordKind};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Score {
     WhiteWin,

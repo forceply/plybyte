@@ -84,7 +84,7 @@ impl Pattern {
             let bb = b.piece_bb(COLORS[m.color as usize], ROLES[m.role as usize]);
             bb & m.required == m.required && bb & m.forbidden == 0
         }) && self.material.iter().all(|m| {
-            chessdb_core_poc::matcher::material_holds(
+            chessdb::matcher::material_holds(
                 b,
                 COLORS[m.color as usize],
                 ROLES[m.role as usize],
@@ -95,7 +95,7 @@ impl Pattern {
             .pawns
             .iter()
             .enumerate()
-            .all(|(i, p)| chessdb_core_poc::matcher::pawns_hold(b, COLORS[i], *p))
+            .all(|(i, p)| chessdb::matcher::pawns_hold(b, COLORS[i], *p))
     }
     /// Borrow an exact-sized mainline moves2 stream. First/all endpoints are
     /// identical to the original key-based visitor; no full position key or

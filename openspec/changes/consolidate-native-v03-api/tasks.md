@@ -1,0 +1,12 @@
+## Integration
+- [x] Integrate P6 direct-publication workspace.
+- [x] Adopt common IDs, record-kind and eligibility.
+- [x] Remove obsolete shared-dialog, metadata-only and duplicate move-effect adapters.
+- [x] Implement QuerySession and scoped native cancellation.
+- [x] Expose and test portable stored metadata predicates.
+- [x] Local native preview and unit suites.
+- [ ] Exact public CI on integration source.
+- [ ] Remove remaining old public native query vocabulary and research controls.
+- [ ] Migrate CLI and paired native harnesses; preserve qualified performance.
+- [ ] Align final upstream candidate pins and qualify common identity.
+- [ ] Direct archives, six-platform CLI, independent review and owner authorization.

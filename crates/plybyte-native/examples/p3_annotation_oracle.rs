@@ -1,5 +1,5 @@
 //! Qualification of stored logical inventory only, not original ChessBase fidelity.
-use chessdb_core_poc::{
+use chessdb::{
     annotation::{
         Attachment, Criterion, Demand, Kind, Placement, Predicate, Scope, Value as AnnValue,
     },
@@ -9,7 +9,7 @@ use chessdb_core_poc::{
     MoveNumbering,
 };
 use gigachess::{Board, Color, Move, Role};
-use plybyte_core::{records::RecordScope, Cancel, Game, GameId, Line};
+use plybyte_core::{records::Eligibility, Cancel, Game, GameId, Line};
 use plybyte_index::Source;
 use plybyte_native::unified_api::UnifiedLab;
 use serde_json::{json, Value};
@@ -71,7 +71,7 @@ fn witnesses(
         if hit {
             out.push(q::Witness {
                 clause: 0,
-                game: chessdb_core_poc::GameId(g.header.id.0),
+                game: g.header.id,
                 variation: vec![],
                 ply,
                 next,
@@ -87,7 +87,7 @@ fn witnesses(
     }
     Ok(out)
 }
-fn digest_ids(ids: &[chessdb_core_poc::GameId]) -> String {
+fn digest_ids(ids: &[chessdb::GameId]) -> String {
     let mut h = Sha256::new();
     for id in ids {
         h.update(id.0.to_le_bytes());
@@ -102,8 +102,9 @@ fn main() -> Any<()> {
         16 * 1024 * 1024 * 1024usize,
     )?;
     let c = Cancel::default();
-    let ann =
-        |scope, criterion| q::Expr::atom(q::RecordAtom::Annotation(Predicate { scope, criterion }));
+    let ann = |scope, criterion| {
+        q::Expr::atom(q::RecordAtom::Annotation(Predicate::new(scope, criterion)))
+    };
     let any = ann(Scope::Any, Criterion::Any);
     let text = ann(Scope::Any, Criterion::Kind(Kind::Text));
     let symbol = ann(Scope::Any, Criterion::Symbol(1));
@@ -180,7 +181,7 @@ fn main() -> Any<()> {
             assert_eq!(s.id(), snapshot);
             for raw in first..=(first + 511).min(high) {
                 let r = s.playable_record(GameId(raw), c)?;
-                if !RecordScope::GamesAndAnalysis.accepts(r.attributes.kind) {
+                if !Eligibility::GamesAndAnalysis.accepts(r.attributes.kind) {
                     continue;
                 }
                 let g = &r.game;
@@ -286,7 +287,7 @@ fn main() -> Any<()> {
                 .enumerate()
                 {
                     if yes {
-                        expected[i].push(chessdb_core_poc::GameId(id.0));
+                        expected[i].push(id);
                     }
                 }
             }

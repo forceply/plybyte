@@ -76,7 +76,7 @@ fn main() -> Result<()> {
     let t = Instant::now();
     create(
         path,
-        SnapshotId {
+        Snapshot {
             source: [3; 16],
             generation: 1,
         },

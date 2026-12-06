@@ -7,9 +7,7 @@ pub use prefix::{
     MainlinePrefix, PrefixCatalog, PrefixFirst, PrefixResolution, PrefixVerdict, MAX_PREFIX_PLIES,
 };
 pub mod records;
-pub use chessdb_core_poc::{
-    Fragment as SharedFragment, Man, MoveNumbering, PositionQuery as SharedPositionQuery,
-};
+pub use chessdb::{Man, MoveNumbering};
 pub use compact::{EarlySummary, EARLY_LABELS};
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Fragment(pub Vec<(u8, Man)>);
@@ -147,32 +145,6 @@ impl CompiledFragment {
             },
         )
     }
-    /// Shared native input: no adapter object, no Vec cloning.
-    pub fn new_shared(q: &SharedPositionQuery) -> Result<Self> {
-        q.validate().map_err(|e| match e {
-            chessdb_core_poc::ValidationError::Invalid(s) => invalid(s),
-            chessdb_core_poc::ValidationError::Unsupported(s) => Error::Unsupported(s),
-        })?;
-        Self::compile_borrowed(
-            &q.look_for.men,
-            &q.or.men,
-            &q.exclude.men,
-            FragmentSettings {
-                first: q.first,
-                last: q.last,
-                length: q.length,
-                numbering: q.numbering,
-                scope: if q.include_variations {
-                    Scope::AllVariations
-                } else {
-                    Scope::Mainline
-                },
-                horizontal: q.mirror_horizontal,
-                vertical: q.mirror_vertical,
-                has_exclude: !q.exclude.is_empty(),
-            },
-        )
-    }
     fn compile_borrowed(
         look: &[(u8, Man)],
         either: &[(u8, Man)],
@@ -291,7 +263,7 @@ impl CompiledFragment {
     }
     pub fn holds(&self, b: &Board) -> bool {
         self.orientations.iter().any(|o| {
-            chessdb_core_poc::matcher::holds_lanes(
+            chessdb::matcher::holds_lanes(
                 b,
                 &o.required,
                 &o.alternatives,
@@ -515,7 +487,7 @@ impl CompiledFragment {
         }
         work.positions_tested += 1;
         work.predicate_checks += 1;
-        chessdb_core_poc::matcher::persistence(run, self.holds(b))
+        chessdb::matcher::persistence(run, self.holds(b))
     }
 
     /// Visit matching occurrence endpoints in canonical mainline-first order.
@@ -836,9 +808,9 @@ pub fn parse_fragment(text: &str) -> Result<Fragment> {
 }
 
 /// Borrow the native occurrence's existing branch path; no second vector.
-pub fn occurrence_ref(hit: &Hit) -> chessdb_core_poc::OccurrenceRef<'_> {
-    chessdb_core_poc::OccurrenceRef {
-        game: chessdb_core_poc::GameId(hit.game.0),
+pub fn occurrence_ref(hit: &Hit) -> chessdb::OccurrenceRef<'_> {
+    chessdb::OccurrenceRef {
+        game: hit.game,
         variation: &hit.variation,
         ply: hit.ply,
         next: hit.next,

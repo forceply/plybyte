@@ -4,11 +4,11 @@ use plybyte_index::*;
 use std::{collections::BTreeMap, hint::black_box, time::Instant};
 
 struct Memory {
-    snapshot: SnapshotId,
+    snapshot: Snapshot,
     games: BTreeMap<GameId, Game>,
 }
 impl Source for Memory {
-    fn id(&self) -> SnapshotId {
+    fn id(&self) -> Snapshot {
         self.snapshot
     }
     fn game(&self, id: GameId, c: &Cancel) -> Result<Game> {
@@ -238,7 +238,7 @@ fn main() {
         }
     }
     let source = Memory {
-        snapshot: SnapshotId {
+        snapshot: Snapshot {
             source: [7; 16],
             generation: 1,
         },

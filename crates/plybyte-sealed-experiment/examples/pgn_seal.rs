@@ -41,7 +41,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let t = Instant::now();
     create_pgn(
         dest,
-        SnapshotId {
+        Snapshot {
             source: [17; 16],
             generation: 1,
         },

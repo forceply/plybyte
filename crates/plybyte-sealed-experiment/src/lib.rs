@@ -62,7 +62,7 @@ struct Segment {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct Manifest {
     version: u32,
-    snapshot: SnapshotId,
+    snapshot: Snapshot,
     high_water: u64,
     segments: Vec<Segment>,
 }
@@ -637,7 +637,7 @@ fn publish(root: &Path, m: &Manifest) -> Result<()> {
 }
 /// Seal a streaming snapshot; caller must supply source-local monotonic IDs.
 /// Original source snapshot ID is preserved. No replacement of an existing target.
-pub fn seal(root: &Path, source: &dyn Snapshot, high_water: u64, cancel: &Cancel) -> Result<()> {
+pub fn seal(root: &Path, source: &dyn StorageSnapshot, high_water: u64, cancel: &Cancel) -> Result<()> {
     fs::create_dir_all(root).map_err(io)?;
     let _lock = Lock::acquire(root)?;
     if root.join("manifest.json").exists() {
@@ -667,7 +667,7 @@ pub fn seal(root: &Path, source: &dyn Snapshot, high_water: u64, cancel: &Cancel
 /// Stream initial records directly for fixture ingestion; same publication protocol.
 pub fn create(
     root: &Path,
-    snapshot: SnapshotId,
+    snapshot: Snapshot,
     high_water: u64,
     games: impl IntoIterator<Item = Result<Game>>,
     cancel: &Cancel,
@@ -682,7 +682,7 @@ pub fn create(
 /// Stream from a push-based decoder without materializing the collection.
 pub fn create_from_producer(
     root: &Path,
-    snapshot: SnapshotId,
+    snapshot: Snapshot,
     high_water: u64,
     cancel: &Cancel,
     produce: impl FnOnce(&mut dyn FnMut(Game) -> Result<()>) -> Result<()>,
@@ -717,7 +717,7 @@ pub fn create_from_producer(
 /// Caller supplies expected record count; malformed/cancelled input is never published.
 pub fn create_pgn(
     root: &Path,
-    snapshot: SnapshotId,
+    snapshot: Snapshot,
     expected_count: u64,
     input: impl std::io::BufRead,
     cancel: &Cancel,
@@ -734,10 +734,10 @@ pub fn create_pgn(
 /// Append only IDs above the persisted high-water mark. Existing readers remain pinned.
 pub fn append(
     root: &Path,
-    expected: SnapshotId,
+    expected: Snapshot,
     games: impl IntoIterator<Item = Result<Game>>,
     cancel: &Cancel,
-) -> Result<SnapshotId> {
+) -> Result<Snapshot> {
     let _lock = Lock::acquire(root)?;
     let mut m = Sealed::open(root)?.manifest.clone();
     if m.snapshot != expected {
@@ -769,7 +769,7 @@ pub fn append(
 }
 /// Rewrites active records in ID order without changing identities. Retains old
 /// segments for pinned readers; explicit lease-protected reclaim is separate.
-pub fn compact(root: &Path, expected: SnapshotId, cancel: &Cancel) -> Result<SnapshotId> {
+pub fn compact(root: &Path, expected: Snapshot, cancel: &Cancel) -> Result<Snapshot> {
     let _lock = Lock::acquire(root)?;
     let old = Sealed::open(root)?;
     if old.id() != expected {
@@ -798,7 +798,7 @@ pub struct ReclaimReport {
 }
 pub fn reclaim(
     root: &Path,
-    expected: SnapshotId,
+    expected: Snapshot,
     execute: bool,
     cancel: &Cancel,
 ) -> Result<ReclaimReport> {
@@ -949,8 +949,8 @@ fn sort_key(h: &Header, s: Sort) -> (bool, u64, u64) {
         ),
     }
 }
-impl Snapshot for Sealed {
-    fn id(&self) -> SnapshotId {
+impl StorageSnapshot for Sealed {
+    fn id(&self) -> Snapshot {
         self.manifest.snapshot
     }
     fn header(&self, id: GameId) -> Result<Header> {

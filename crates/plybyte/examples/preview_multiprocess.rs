@@ -109,7 +109,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
             serde_json::json!({"write_us":timings,"snapshot":sid,"allocated_before":before,"allocated_after":db.allocated_bytes(),"inserted":inserted.len(),"deleted":32})
         }
         "stale"=>{
-            let expected:SnapshotId=serde_json::from_slice(&std::fs::read(dir.join("held.json"))?)?;
+            let expected:Snapshot=serde_json::from_slice(&std::fs::read(dir.join("held.json"))?)?;
             assert!(matches!(db.commit(expected,vec![Mutation::Delete(GameId(1))],&c),Err(Error::Conflict)));
             serde_json::json!({"stale_writer_rejected":true})
         }

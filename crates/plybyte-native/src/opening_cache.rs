@@ -65,7 +65,7 @@ fn decode(bytes: &[u8]) -> Result<Four> {
     }
     Ok(v)
 }
-pub(super) fn seal(tables: Tables, t: &RoTxn, sid: SnapshotId) -> Result<Option<Seal>> {
+pub(super) fn seal(tables: Tables, t: &RoTxn, sid: Snapshot) -> Result<Option<Seal>> {
     let Some(v) = tables.meta.get(t, MANIFEST).map_err(io)? else {
         return Ok(None);
     };
@@ -93,25 +93,20 @@ fn write_seal(tables: Tables, t: &mut RwTxn, seal: Seal) -> Result<()> {
     v.extend(seal.digest);
     tables.meta.put(t, MANIFEST, &v).map_err(io)
 }
-pub(super) fn advance(
-    tables: Tables,
-    t: &mut RwTxn,
-    old: SnapshotId,
-    new: SnapshotId,
-) -> Result<()> {
+pub(super) fn advance(tables: Tables, t: &mut RwTxn, old: Snapshot, new: Snapshot) -> Result<()> {
     if let Some(mut s) = seal(tables, t, old)? {
         s.generation = new.generation;
         write_seal(tables, t, s)?;
     }
     Ok(())
 }
-pub(super) fn count(tables: Tables, t: &RoTxn, sid: SnapshotId) -> Result<usize> {
+pub(super) fn count(tables: Tables, t: &RoTxn, sid: Snapshot) -> Result<usize> {
     Ok(seal(tables, t, sid)?.map_or(0, |s| s.count))
 }
 pub(super) fn cached(
     tables: Tables,
     t: &RoTxn,
-    sid: SnapshotId,
+    sid: Snapshot,
     q: &Query,
     c: &Cancel,
 ) -> Result<Option<Stats>> {
@@ -207,7 +202,7 @@ pub(super) fn finish(
     tables: Tables,
     t: &mut RwTxn,
     seal: Option<Seal>,
-    sid: SnapshotId,
+    sid: Snapshot,
 ) -> Result<()> {
     if let Some(mut s) = seal {
         s.generation = sid.generation;
@@ -221,8 +216,8 @@ pub(super) fn configure(
     tables: Tables,
     t: &mut RwTxn,
     starts: &[Start],
-    previous: Option<SnapshotId>,
-    sid: SnapshotId,
+    previous: Option<Snapshot>,
+    sid: Snapshot,
     c: &Cancel,
 ) -> Result<()> {
     if starts.len() > MAX_KEYS {
@@ -346,7 +341,7 @@ pub(super) fn configure(
     }
     Ok(())
 }
-pub(super) fn verify(tables: Tables, t: &RoTxn, sid: SnapshotId, c: &Cancel) -> Result<()> {
+pub(super) fn verify(tables: Tables, t: &RoTxn, sid: Snapshot, c: &Cancel) -> Result<()> {
     let Some(s) = seal(tables, t, sid)? else {
         return Ok(());
     };

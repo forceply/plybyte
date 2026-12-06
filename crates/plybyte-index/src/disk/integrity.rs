@@ -122,7 +122,7 @@ mod tests {
     #[test]
     fn seal_detects_mutation_removal_insertion_and_manifest_damage() {
         let c = Cancel::default();
-        let id = SnapshotId {
+        let id = Snapshot {
             source: [8; 16],
             generation: 2,
         };

@@ -228,7 +228,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         let r = plybyte::native_import::import_chessbase(
             &db,
             source,
-            records::RecordScope::GamesAndAnalysis,
+            records::Eligibility::GamesAndAnalysis,
             128,
             &c,
         )?;

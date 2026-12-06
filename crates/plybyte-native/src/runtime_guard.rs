@@ -1,7 +1,7 @@
 //! Qualification-only admission policy for one native environment.
 //! This owns no transaction, pager or WAL. Native transactions are scoped by
 //! the caller, which MUST drop the lease when dropping its native transaction.
-use plybyte_core::{Cancel, SnapshotId};
+use plybyte_core::{Cancel, Snapshot};
 use std::{
     collections::{BTreeMap, VecDeque},
     sync::{Arc, Mutex},
@@ -54,7 +54,7 @@ pub struct Pressure {
 pub struct ReadLease {
     gate: Gate,
     id: u64,
-    pub snapshot: SnapshotId,
+    pub snapshot: Snapshot,
     cancel: Cancel,
 }
 pub struct WriteTicket {
@@ -77,7 +77,7 @@ impl Gate {
             state: Mutex::new(State::default()),
         })))
     }
-    pub fn read(&self, snapshot: SnapshotId, allocated: u64, now: Instant) -> Result<ReadLease> {
+    pub fn read(&self, snapshot: Snapshot, allocated: u64, now: Instant) -> Result<ReadLease> {
         let mut s = self.0.state.lock().unwrap();
         if s.resizing {
             return Err(AdmissionError::Busy);
@@ -232,8 +232,8 @@ mod tests {
         })
         .unwrap()
     }
-    fn snapshot() -> SnapshotId {
-        SnapshotId {
+    fn snapshot() -> Snapshot {
+        Snapshot {
             source: [7; 16],
             generation: 1,
         }
@@ -290,7 +290,7 @@ mod tests {
         drop(resize);
         let fresh = g
             .read(
-                SnapshotId {
+                Snapshot {
                     source: [7; 16],
                     generation: 2,
                 },

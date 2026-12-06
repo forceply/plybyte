@@ -1,6 +1,6 @@
 //! Independently generated P7-shaped numeric explorer workloads.
 //! Build once, open read-only under all three exact revisions.
-use chessdb_core_poc::query as q;
+use chessdb::query as q;
 use gigachess::{Board, Move};
 use plybyte_core::*;
 use plybyte_index::Source;

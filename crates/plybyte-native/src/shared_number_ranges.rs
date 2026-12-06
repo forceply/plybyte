@@ -3,9 +3,9 @@
 /// lowercasing index for shared folded text. Ignore OR and NOT completely.
 /// Every candidate must still pass the shared canonical evaluator.
 pub(crate) fn shared_required_number_ranges(
-    expression: &chessdb_core_poc::query::Expr<chessdb_core_poc::query::RecordAtom>,
+    expression: &chessdb::query::Expr<chessdb::query::RecordAtom>,
 ) -> Vec<(Vec<u8>, Vec<u8>)> {
-    use chessdb_core_poc::query::{Expr, MetadataAtom, NumberField, RecordAtom};
+    use chessdb::query::{Expr, MetadataAtom, NumberField, RecordAtom};
     fn visit(e: &Expr<RecordAtom>, out: &mut Vec<(u8, u16, u16)>) {
         match e {
             Expr::All(v) => {

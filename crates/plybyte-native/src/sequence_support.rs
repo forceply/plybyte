@@ -1,67 +1,14 @@
 //! Experimental bounded execution helpers for the shared event contract.
 //! These do not expose executable tactics, strategy, or manoeuvre predicates.
-use chessdb_core_poc::{
-    events::{
-        CapturedPiece, CastleEffect, MoveEffects, PieceRef, SequenceLimits, SequenceMode,
-        SequenceShape, SequenceWitnessRef, StepWitnessRef,
-    },
+use chessdb::{
+    events::{SequenceLimits, SequenceMode, SequenceShape, SequenceWitnessRef, StepWitnessRef},
     query::Snapshot,
     GameId, OccurrenceRef,
 };
-use gigachess::{Board, Move, Role};
+
 use plybyte_core::{Cancel, Error, Result};
 
-/// Derive effects from a move already successfully replayed by GigaChess.
-/// The caller must supply the matching before/after pair.
-pub fn move_effects(before: &Board, word: u16, _after: &Board) -> Result<MoveEffects> {
-    use gigachess::move_event::{MoveAction, MoveEvent};
-    let m = Move::from_word(word);
-    let event = MoveEvent::from_validated(before, m)
-        .ok_or_else(|| Error::Corrupt("validated native move event".into()))?;
-    Ok(match event.action {
-        MoveAction::Null => MoveEffects {
-            mover: None,
-            captured: None,
-            promotion: None,
-            en_passant: false,
-            castling: None,
-            null: true,
-        },
-        MoveAction::Piece {
-            mover,
-            from,
-            to,
-            resulting_role,
-            captured,
-            castle_rook,
-        } => MoveEffects {
-            mover: Some(PieceRef {
-                color: mover.color,
-                role: mover.role,
-            }),
-            captured: captured.map(|c| CapturedPiece {
-                piece: PieceRef {
-                    color: c.piece.color,
-                    role: c.piece.role,
-                },
-                square: c.square.0,
-            }),
-            promotion: (resulting_role != mover.role).then_some(resulting_role),
-            en_passant: mover.role == Role::Pawn && captured.is_some_and(|c| c.square != to),
-            castling: castle_rook.map(|r| CastleEffect {
-                king_from: from.0,
-                king_to: to.0,
-                rook_from: r.from.0,
-                rook_to: r.to.0,
-            }),
-            null: false,
-        },
-    })
-}
-pub const LIMITS: SequenceLimits = SequenceLimits {
-    max_steps: 16,
-    max_span_plies: 256,
-};
+pub const LIMITS: SequenceLimits = SequenceLimits::new(16, 256);
 
 /// One chronological, branch-compatible, already bounded window. A future
 /// sliding-window scheduler can invoke this with compiled per-event masks.
@@ -83,20 +30,12 @@ pub fn match_window<'a>(
     let mut masks = Vec::with_capacity(events.len());
     for (i, (endpoint, number, mask)) in events.iter().enumerate() {
         c.check()?;
-        let singleton = [StepWitnessRef {
-            step: 0,
-            endpoint: *endpoint,
-            move_number: *number,
-        }];
-        SequenceWitnessRef {
-            snapshot,
-            game,
-            clause: 0,
-            branch,
-            steps: &singleton,
-        }
-        .validate(SequenceShape { steps: 1, ..shape }, LIMITS)
-        .map_err(shared_query_error)?;
+        let singleton = [StepWitnessRef::new(0, *endpoint, *number)];
+        let mut one = shape;
+        one.steps = 1;
+        SequenceWitnessRef::new(snapshot, game, 0, branch, &singleton)
+            .validate(one, LIMITS)
+            .map_err(shared_query_error)?;
         if i > 0 && events[i - 1].0.ply >= endpoint.ply {
             return Err(Error::Invalid("nonchronological event window".into()));
         }
@@ -112,6 +51,7 @@ pub fn match_window<'a>(
         SequenceMode::UnorderedDistinctWitnesses => {
             distinct_witnesses(&masks, shape.steps as u8, c)?
         }
+        _ => return Err(Error::Unsupported("sequence mode")),
     };
     let Some(indices) = indices else {
         return Ok(None);
@@ -119,21 +59,11 @@ pub fn match_window<'a>(
     let steps: Vec<_> = indices
         .into_iter()
         .enumerate()
-        .map(|(i, j)| StepWitnessRef {
-            step: i as u16,
-            endpoint: events[j].0,
-            move_number: events[j].1,
-        })
+        .map(|(i, j)| StepWitnessRef::new(i as u16, events[j].0, events[j].1))
         .collect();
-    SequenceWitnessRef {
-        snapshot,
-        game,
-        clause: 0,
-        branch,
-        steps: &steps,
-    }
-    .validate(shape, LIMITS)
-    .map_err(shared_query_error)?;
+    SequenceWitnessRef::new(snapshot, game, 0, branch, &steps)
+        .validate(shape, LIMITS)
+        .map_err(shared_query_error)?;
     Ok(Some(steps))
 }
 
@@ -228,56 +158,7 @@ fn ordered_witnesses(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chessdb_core_poc::{query::VariationScope, MoveNumbering};
-    use gigachess::{fen::parse_fen, san::san_to_move};
-    #[test]
-    fn shared_effects_special_moves() {
-        let effects = |fen: &str, san: &str| {
-            let b = parse_fen(fen).unwrap();
-            let m = san_to_move(&b, san).unwrap();
-            let mut after = b;
-            after.play_checkered(m).unwrap();
-            move_effects(&b, m.word(), &after).unwrap()
-        };
-        let ep = effects("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 10", "exd6");
-        assert!(ep.en_passant);
-        assert_eq!(ep.captured.unwrap().square, 35);
-        let promotion = effects("1r2k3/P7/8/8/8/8/8/4K3 w - - 0 1", "axb8=N");
-        assert_eq!(promotion.promotion, Some(Role::Knight));
-        assert_eq!(promotion.captured.unwrap().piece.role, Role::Rook);
-        let castle = effects("4k3/8/8/8/8/8/8/4K2R w K - 0 1", "O-O")
-            .castling
-            .unwrap();
-        assert_eq!(
-            (
-                castle.king_from,
-                castle.king_to,
-                castle.rook_from,
-                castle.rook_to
-            ),
-            (4, 6, 7, 5)
-        );
-        let castle = effects("4k3/8/8/8/8/8/8/6KR w H - 0 1", "O-O")
-            .castling
-            .unwrap();
-        assert_eq!(
-            (
-                castle.king_from,
-                castle.king_to,
-                castle.rook_from,
-                castle.rook_to
-            ),
-            (6, 6, 7, 5)
-        );
-        let b = Board::startpos();
-        let mut after = b;
-        let m = Move::NULL;
-        assert!(m.is_null());
-        after.play_checkered(m).unwrap();
-        let null = move_effects(&b, m.word(), &after).unwrap();
-        assert!(null.null);
-        assert!(null.mover.is_none());
-    }
+    use chessdb::{query::VariationScope, MoveNumbering};
     #[test]
     fn shared_window_witnesses_and_branch_exclusion() {
         let c = Cancel::default();
@@ -299,15 +180,15 @@ mod tests {
                 mask,
             )
         };
-        let mut shape = SequenceShape {
-            mode: SequenceMode::OrderedSubsequence,
-            steps: 3,
-            first: 1,
-            last: 20,
-            max_span_plies: 10,
-            numbering: MoveNumbering::Relative,
-            scope: VariationScope::AllVariations,
-        };
+        let mut shape = SequenceShape::new(
+            SequenceMode::OrderedSubsequence,
+            3,
+            1,
+            20,
+            10,
+            MoveNumbering::Relative,
+            VariationScope::AllVariations,
+        );
         let events = [
             event(&[], 0, 1),
             event(&[], 1, 0),

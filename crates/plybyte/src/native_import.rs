@@ -4,7 +4,7 @@ use std::path::Path;
 pub fn import_chessbase(
     db: &NativeDatabase,
     path: &Path,
-    scope: records::RecordScope,
+    scope: records::Eligibility,
     batch: usize,
     c: &Cancel,
 ) -> std::result::Result<ImportReport, ImportFailure> {
@@ -14,7 +14,7 @@ pub fn import_chessbase(
 pub fn import_chessbase_with_progress(
     db: &NativeDatabase,
     path: &Path,
-    scope: records::RecordScope,
+    scope: records::Eligibility,
     batch: usize,
     c: &Cancel,
     on_commit: impl FnMut(ImportReport) -> Result<()>,
@@ -22,7 +22,7 @@ pub fn import_chessbase_with_progress(
     let expected = db.snapshot_id().map_err(|error| ImportFailure {
         progress: ImportReport {
             committed: 0,
-            snapshot: SnapshotId {
+            snapshot: Snapshot {
                 source: [0; 16],
                 generation: 0,
             },

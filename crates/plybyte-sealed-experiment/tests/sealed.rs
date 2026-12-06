@@ -40,8 +40,8 @@ fn game(id: u64) -> Game {
     );
     g
 }
-fn sid() -> SnapshotId {
-    SnapshotId {
+fn sid() -> Snapshot {
+    Snapshot {
         source: [7; 16],
         generation: 1,
     }

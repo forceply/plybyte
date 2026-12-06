@@ -12,7 +12,7 @@ use std::{
 
 #[derive(Clone)]
 struct State {
-    id: SnapshotId,
+    id: Snapshot,
     games: BTreeMap<GameId, Game>,
 }
 
@@ -24,7 +24,7 @@ impl MemoryReference {
     pub fn new(source: [u8; 16]) -> Self {
         Self {
             state: Mutex::new(State {
-                id: SnapshotId {
+                id: Snapshot {
                     source,
                     generation: 0,
                 },
@@ -49,7 +49,7 @@ impl Database for MemoryReference {
             partial_positions: true,
         }
     }
-    fn snapshot(&self) -> Result<Box<dyn Snapshot>> {
+    fn snapshot(&self) -> Result<Box<dyn StorageSnapshot>> {
         Ok(Box::new(self.lock()?.clone()))
     }
     fn begin_write(&self) -> Result<Box<dyn Transaction + '_>> {
@@ -62,8 +62,8 @@ impl Database for MemoryReference {
 fn validate(g: &Game, c: &Cancel) -> Result<()> {
     projection::validate_game(g, c)
 }
-impl Snapshot for State {
-    fn id(&self) -> SnapshotId {
+impl StorageSnapshot for State {
+    fn id(&self) -> Snapshot {
         self.id
     }
     fn header(&self, id: GameId) -> Result<Header> {
@@ -198,7 +198,7 @@ impl Transaction for Tx<'_> {
         }
         result
     }
-    fn commit(mut self: Box<Self>) -> Result<SnapshotId> {
+    fn commit(mut self: Box<Self>) -> Result<Snapshot> {
         let mut state = self.db.lock()?;
         if state.id != self.working.id {
             return Err(Error::Conflict);

@@ -63,7 +63,7 @@ fn games() -> Vec<Game> {
 fn prefix_proofs_match_exact_replay_and_capped_catalog_is_conservative() {
     let c = Cancel::default();
     let gs = games();
-    let id = SnapshotId {
+    let id = Snapshot {
         source: [71; 16],
         generation: 1,
     };
@@ -110,7 +110,7 @@ fn prefix_proofs_match_exact_replay_and_capped_catalog_is_conservative() {
 fn prefix_catalog_invalid_inputs_and_cancel() {
     let c = Cancel::default();
     let g = games().remove(0);
-    let id = SnapshotId {
+    let id = Snapshot {
         source: [9; 16],
         generation: 2,
     };

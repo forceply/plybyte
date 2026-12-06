@@ -11,7 +11,7 @@ rust-version.workspace = true
 repository.workspace = true
 
 [dependencies]
-chessdb-core-poc = { package = "chessdb", version = "=0.1.0" }
+chessdb.workspace = true
 raw-lmdb-official = { package = "plybyte-lmdb-sys", version = "=0.3.0", path = "../../vendor/lmdb-master3-sys" }
 plybyte-core.workspace = true
 plybyte-index = { path = "../plybyte-index", version = "=0.3.0" }

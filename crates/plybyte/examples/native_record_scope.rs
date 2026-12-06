@@ -1,6 +1,6 @@
 use plybyte::{
     cbvault_bridge::{record_kind, stream_playable_records},
-    records::{RecordKind, RecordScope},
+    records::{Eligibility, RecordKind},
     Cancel,
 };
 use std::path::Path;
@@ -23,9 +23,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ]
     );
     for (scope, want) in [
-        (RecordScope::Games, vec![1]),
-        (RecordScope::Analysis, vec![2]),
-        (RecordScope::GamesAndAnalysis, vec![1, 2]),
+        (Eligibility::Games, vec![1]),
+        (Eligibility::Analysis, vec![2]),
+        (Eligibility::GamesAndAnalysis, vec![1, 2]),
     ] {
         let mut ids = vec![];
         stream_playable_records(Path::new(&a), scope, &c, |r| {
@@ -42,7 +42,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 assert_eq!(r.game.header.white_elo, None);
                 assert_eq!(r.game.header.black_elo, None);
             }
-            if scope == RecordScope::GamesAndAnalysis {
+            if scope == Eligibility::GamesAndAnalysis {
                 records.push(r);
             }
             ids.push(id);

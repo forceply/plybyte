@@ -9,11 +9,11 @@ use std::{
     time::Instant,
 };
 struct Mem {
-    id: SnapshotId,
+    id: Snapshot,
     games: BTreeMap<GameId, Game>,
 }
 impl Source for Mem {
-    fn id(&self) -> SnapshotId {
+    fn id(&self) -> Snapshot {
         self.id
     }
     fn game(&self, id: GameId, c: &Cancel) -> Result<Game> {
@@ -48,7 +48,7 @@ struct Interrupt<'a> {
     signal: Cell<Option<Instant>>,
 }
 impl Source for Interrupt<'_> {
-    fn id(&self) -> SnapshotId {
+    fn id(&self) -> Snapshot {
         self.source.id()
     }
     fn game(&self, id: GameId, c: &Cancel) -> Result<Game> {
@@ -68,7 +68,7 @@ fn main() {
         .map(|v| v.parse::<u64>().unwrap())
         .unwrap_or(25000);
     assert!(n >= 1000);
-    let id = SnapshotId {
+    let id = Snapshot {
         source: [31; 16],
         generation: 1,
     };
@@ -89,7 +89,7 @@ fn main() {
     let t = Instant::now();
     let base = GenerationIndex::build(id, old.games.values().cloned(), &c).unwrap();
     let base_ns = t.elapsed().as_nanos() as u64;
-    let new_id = SnapshotId {
+    let new_id = Snapshot {
         generation: 2,
         ..id
     };

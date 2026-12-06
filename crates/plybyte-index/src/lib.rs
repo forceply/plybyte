@@ -72,7 +72,7 @@ impl Key {
         Self(bytes)
     }
 
-    fn from_shared_position(position: &chessdb_core_poc::query::ExactPosition) -> Self {
+    fn from_shared_position(position: &chessdb::query::ExactPosition) -> Self {
         let full = position.key();
         let mut bytes = [0u8; 40];
         for i in 0..12 {
@@ -504,14 +504,14 @@ fn key_at(g: &Game, h: &Hit, cancel: &Cancel) -> Result<Key> {
 }
 /// Source must return immutable records for its snapshot ID. No assumption about storage engine.
 pub trait Source {
-    fn id(&self) -> SnapshotId;
+    fn id(&self) -> Snapshot;
     fn game(&self, id: GameId, cancel: &Cancel) -> Result<Game>;
     fn header(&self, id: GameId) -> Result<Header>;
 }
 /// Adapter for P1/P2's existing storage-independent snapshot contract.
-pub struct SnapshotSource<'a>(pub &'a dyn Snapshot);
+pub struct SnapshotSource<'a>(pub &'a dyn StorageSnapshot);
 impl Source for SnapshotSource<'_> {
-    fn id(&self) -> SnapshotId {
+    fn id(&self) -> Snapshot {
         self.0.id()
     }
     fn game(&self, id: GameId, cancel: &Cancel) -> Result<Game> {
@@ -538,7 +538,7 @@ impl std::ops::Deref for Found<'_> {
     }
 }
 pub struct Index {
-    snapshot: SnapshotId,
+    snapshot: Snapshot,
     entries: BTreeMap<Key, Posting>,
     ids: Vec<GameId>,
     mode: Mode,
@@ -552,7 +552,7 @@ pub struct Index {
 }
 impl Index {
     pub fn build(
-        snapshot: SnapshotId,
+        snapshot: Snapshot,
         games: impl IntoIterator<Item = Game>,
         mode: Mode,
         cancel: &Cancel,
@@ -561,7 +561,7 @@ impl Index {
     }
     /// Reduced fingerprints are for adversarial collision conformance, not production configuration.
     pub fn build_with_fingerprint_bits(
-        snapshot: SnapshotId,
+        snapshot: Snapshot,
         games: impl IntoIterator<Item = Game>,
         mode: Mode,
         bits: u8,
@@ -571,7 +571,7 @@ impl Index {
     }
     /// Build with scratch limits and one partition's temporary groups resident at a time.
     pub fn build_partitioned(
-        snapshot: SnapshotId,
+        snapshot: Snapshot,
         games: impl IntoIterator<Item = Game>,
         mode: Mode,
         scratch: &std::path::Path,
@@ -588,7 +588,7 @@ impl Index {
         )
     }
     fn build_internal(
-        snapshot: SnapshotId,
+        snapshot: Snapshot,
         games: impl IntoIterator<Item = Game>,
         mode: Mode,
         bits: u8,
@@ -1391,7 +1391,7 @@ mod shared_exact_identity_tests {
         for start in starts {
             let b = start.board().unwrap();
             assert_eq!(
-                chessdb_core_poc::query::ExactPosition::from_board(&b).key(),
+                chessdb::query::ExactPosition::from_board(&b).key(),
                 Key::of(&b).bytes()
             );
         }

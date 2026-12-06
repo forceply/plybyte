@@ -18,7 +18,7 @@ impl Change {
 }
 #[derive(Clone)]
 pub struct GenerationIndex {
-    id: SnapshotId,
+    id: Snapshot,
     segments: Vec<Arc<Index>>,
     // latest segment owner per changed game; None is a tombstone.
     latest: BTreeMap<GameId, Option<usize>>,
@@ -27,10 +27,10 @@ pub struct GenerationIndex {
 }
 struct SegmentSource<'a, S> {
     source: &'a S,
-    id: SnapshotId,
+    id: Snapshot,
 }
 impl<S: Source> Source for SegmentSource<'_, S> {
-    fn id(&self) -> SnapshotId {
+    fn id(&self) -> Snapshot {
         self.id
     }
     fn header(&self, id: GameId) -> Result<Header> {
@@ -43,7 +43,7 @@ impl<S: Source> Source for SegmentSource<'_, S> {
 }
 impl GenerationIndex {
     pub fn build(
-        id: SnapshotId,
+        id: Snapshot,
         games: impl IntoIterator<Item = Game>,
         cancel: &Cancel,
     ) -> Result<Self> {
@@ -51,7 +51,7 @@ impl GenerationIndex {
     }
     /// Supply the allocator's high-water mark when starting from an existing database with deletions.
     pub fn build_with_high_water(
-        id: SnapshotId,
+        id: Snapshot,
         games: impl IntoIterator<Item = Game>,
         allocated_high_water: Option<GameId>,
         cancel: &Cancel,
@@ -67,7 +67,7 @@ impl GenerationIndex {
             high_water,
         })
     }
-    pub fn id(&self) -> SnapshotId {
+    pub fn id(&self) -> Snapshot {
         self.id
     }
     pub fn segment_count(&self) -> usize {
@@ -76,7 +76,7 @@ impl GenerationIndex {
     /// Caller provides the committed change set for exactly the next generation. No mutation of older readers.
     pub fn apply(
         &self,
-        id: SnapshotId,
+        id: Snapshot,
         changes: impl IntoIterator<Item = Change>,
         cancel: &Cancel,
     ) -> Result<Self> {

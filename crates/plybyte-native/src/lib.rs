@@ -1,4 +1,22 @@
 //! Native LMDB implementation, provisional developer-preview storage format.
+/// Internal static-dispatch polling contract: native resource leases and
+/// borrowed common-query cancellation are observed by the same replay.
+pub(crate) trait QueryCancel: Sync {
+    fn check(&self) -> plybyte_core::Result<()>;
+}
+impl QueryCancel for plybyte_core::Cancel {
+    fn check(&self) -> plybyte_core::Result<()> {
+        plybyte_core::Cancel::check(self)
+    }
+}
+impl QueryCancel for chessdb::query::Cancellation<'_> {
+    fn check(&self) -> plybyte_core::Result<()> {
+        (*self)
+            .check()
+            .map_err(crate::unified_api::shared_query_error)
+    }
+}
+
 mod codec_guard;
 mod metadata_index;
 pub mod runtime_guard;

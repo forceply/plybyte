@@ -13,7 +13,7 @@ use std::{
 
 type AnyResult<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 struct Memory {
-    id: SnapshotId,
+    id: Snapshot,
     games: Vec<Game>,
 }
 impl Memory {
@@ -25,7 +25,7 @@ impl Memory {
     }
 }
 impl Source for Memory {
-    fn id(&self) -> SnapshotId {
+    fn id(&self) -> Snapshot {
         self.id
     }
     fn game(&self, id: GameId, c: &Cancel) -> Result<Game> {
@@ -126,7 +126,7 @@ fn run() -> AnyResult<()> {
         return Err("record count".into());
     }
     let src = Memory {
-        id: SnapshotId {
+        id: Snapshot {
             source: ch[..16].try_into().unwrap(),
             generation: 1,
         },

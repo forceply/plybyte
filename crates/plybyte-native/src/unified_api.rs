@@ -4,12 +4,13 @@
 use crate::{
     encode,
     runtime_guard::{AdmissionError, Gate, Limits},
+    QueryCancel,
 };
 use heed::{
     types::Bytes, CompactionOption, Database as Kv, Env, EnvFlags, EnvOpenOptions, RoTxn, RwTxn,
 };
 use plybyte_core::records::{
-    PlayableRecord, RecordAttributes, RecordFacts, RecordKind, RecordScope,
+    Eligibility, PlayableRecord, RecordAttributes, RecordFacts, RecordKind,
 };
 use plybyte_core::*;
 use plybyte_index::{
@@ -138,7 +139,7 @@ pub struct MutationKey(pub [u8; 16]);
 /// Durable outcome of a successful mutation, including originally allocated IDs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommitReceipt {
-    pub snapshot: SnapshotId,
+    pub snapshot: Snapshot,
     pub inserted: Vec<GameId>,
 }
 
@@ -148,7 +149,7 @@ fn receipt_key(key: MutationKey) -> Vec<u8> {
     bytes
 }
 
-fn request_digest(expected: SnapshotId, changes: &[Mutation], cancel: &Cancel) -> Result<[u8; 32]> {
+fn request_digest(expected: Snapshot, changes: &[Mutation], cancel: &Cancel) -> Result<[u8; 32]> {
     // Stream the canonical request into the hash rather than serializing a
     // whole potentially large batch into a temporary allocation.
     struct HashWriter(Sha256);
@@ -195,7 +196,7 @@ fn request_digest(expected: SnapshotId, changes: &[Mutation], cancel: &Cancel) -
     Ok(writer.0.finalize().into())
 }
 
-fn receipt_bytes(digest: [u8; 32], snapshot: SnapshotId, inserted: &[GameId]) -> Vec<u8> {
+fn receipt_bytes(digest: [u8; 32], snapshot: Snapshot, inserted: &[GameId]) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(56 + inserted.len() * 8);
     bytes.extend(digest);
     bytes.extend(snapshot.source);
@@ -206,15 +207,11 @@ fn receipt_bytes(digest: [u8; 32], snapshot: SnapshotId, inserted: &[GameId]) ->
     bytes
 }
 
-fn parse_receipt(
-    bytes: &[u8],
-    current: SnapshotId,
-    next: u64,
-) -> Result<([u8; 32], CommitReceipt)> {
+fn parse_receipt(bytes: &[u8], current: Snapshot, next: u64) -> Result<([u8; 32], CommitReceipt)> {
     if bytes.len() < 56 || bytes.len() > 56 + MAX_BATCH * 8 || (bytes.len() - 56) % 8 != 0 {
         return Err(bad("mutation receipt size"));
     }
-    let snapshot = SnapshotId {
+    let snapshot = Snapshot {
         source: bytes[32..48].try_into().unwrap(),
         generation: u64::from_le_bytes(bytes[48..56].try_into().unwrap()),
     };
@@ -440,9 +437,9 @@ impl SummaryMode {
     fn shared_material_exclusions(
         self,
         b: &[u8],
-        plan: &chessdb_core_poc::query::ReplayPlan,
+        plan: &chessdb::query::ReplayPlan,
     ) -> Result<u64> {
-        use chessdb_core_poc::material::MaterialBounds;
+        use chessdb::material::MaterialBounds;
         let b = self.payload(b)?;
         if let Some(cap) = self.early_cap() {
             let (full, early) = EarlySummary::shared_material_bounds(b, cap)?;
@@ -539,7 +536,7 @@ fn bad(e: impl std::fmt::Display) -> Error {
 fn key(id: GameId) -> [u8; 8] {
     id.0.to_be_bytes()
 }
-fn meta_bytes(sid: SnapshotId, next: u64, digest: [u8; 32], index_digest: [u8; 32]) -> Vec<u8> {
+fn meta_bytes(sid: Snapshot, next: u64, digest: [u8; 32], index_digest: [u8; 32]) -> Vec<u8> {
     let mut b = SCHEMA.to_vec();
     b.extend(sid.source);
     b.extend(sid.generation.to_le_bytes());
@@ -548,7 +545,7 @@ fn meta_bytes(sid: SnapshotId, next: u64, digest: [u8; 32], index_digest: [u8; 3
     b.extend(index_digest);
     b
 }
-fn parse_meta(b: &[u8]) -> Result<(SnapshotId, u64, [u8; 32], [u8; 32])> {
+fn parse_meta(b: &[u8]) -> Result<(Snapshot, u64, [u8; 32], [u8; 32])> {
     if b.len() != SCHEMA.len() + 96 || !(b.starts_with(SCHEMA) || b.starts_with(LEGACY_SCHEMA)) {
         return Err(bad("schema/integrity mode"));
     }
@@ -558,7 +555,7 @@ fn parse_meta(b: &[u8]) -> Result<(SnapshotId, u64, [u8; 32], [u8; 32])> {
         return Err(bad("ID high water"));
     }
     Ok((
-        SnapshotId {
+        Snapshot {
             source: b[..16].try_into().unwrap(),
             generation: u64::from_le_bytes(b[16..24].try_into().unwrap()),
         },
@@ -629,7 +626,7 @@ impl Tables {
             facts: table("record-facts")?,
         })
     }
-    fn state(self, t: &RoTxn) -> Result<(SnapshotId, u64, [u8; 32], [u8; 32])> {
+    fn state(self, t: &RoTxn) -> Result<(Snapshot, u64, [u8; 32], [u8; 32])> {
         parse_meta(
             self.meta
                 .get(t, b"state")
@@ -986,7 +983,7 @@ impl FragmentDiagnostics {
 pub struct Pinned<'a> {
     tables: Tables,
     tx: &'a RoTxn<'a>,
-    sid: SnapshotId,
+    sid: Snapshot,
     coverage: IndexOptions,
     summaries: SummaryMode,
 }
@@ -1017,7 +1014,7 @@ impl NativeRecordRef<'_> {
         self.annotation_bytes.is_some()
     }
 }
-impl chessdb_core_poc::BorrowedRecords for Pinned<'_> {
+impl chessdb::BorrowedRecords for Pinned<'_> {
     type Error = Error;
     type Scratch = ();
     type Header<'a>
@@ -1028,7 +1025,7 @@ impl chessdb_core_poc::BorrowedRecords for Pinned<'_> {
         = NativeRecordRef<'a>
     where
         Self: 'a;
-    fn header(&self, id: chessdb_core_poc::GameId) -> Result<Self::Header<'_>> {
+    fn header(&self, id: chessdb::GameId) -> Result<Self::Header<'_>> {
         let local = GameId(id.0);
         let bytes = self
             .tables
@@ -1066,12 +1063,8 @@ impl chessdb_core_poc::BorrowedRecords for Pinned<'_> {
             names,
         })
     }
-    fn record<'a>(
-        &'a self,
-        id: chessdb_core_poc::GameId,
-        _: &'a mut (),
-    ) -> Result<Self::Record<'a>> {
-        let header = chessdb_core_poc::BorrowedRecords::header(self, id)?;
+    fn record<'a>(&'a self, id: chessdb::GameId, _: &'a mut ()) -> Result<Self::Record<'a>> {
+        let header = chessdb::BorrowedRecords::header(self, id)?;
         let (start, moves) =
             self.tables
                 .borrowed_moves(self.tx, header.id, header.mainline_plies)?;
@@ -1091,7 +1084,7 @@ impl chessdb_core_poc::BorrowedRecords for Pinned<'_> {
     }
 }
 impl Source for Pinned<'_> {
-    fn id(&self) -> SnapshotId {
+    fn id(&self) -> Snapshot {
         self.sid
     }
     fn game(&self, id: GameId, c: &Cancel) -> Result<Game> {
@@ -1107,7 +1100,7 @@ impl plybyte_index::advanced::records::RecordSource for Pinned<'_> {
         &self,
         criteria: &plybyte_index::advanced::records::Criteria,
     ) -> Result<()> {
-        if criteria.scope == RecordScope::GuidingTexts {
+        if criteria.scope == Eligibility::GuidingTexts {
             return Err(Error::Unsupported("guiding text import not implemented"));
         }
         // Native 2CBH flags can be present; classic and authored records
@@ -1132,8 +1125,8 @@ impl plybyte_index::advanced::records::RecordSource for Pinned<'_> {
         Ok(attributes.facts(header))
     }
 }
-pub(crate) fn shared_query_error(error: chessdb_core_poc::query::QueryError) -> Error {
-    use chessdb_core_poc::query::QueryError as Q;
+pub(crate) fn shared_query_error(error: chessdb::query::QueryError) -> Error {
+    use chessdb::query::QueryError as Q;
     match error {
         Q::Invalid(s) => Error::Invalid(s.into()),
         Q::Unsupported(s) => Error::Unsupported(s),
@@ -1143,17 +1136,59 @@ pub(crate) fn shared_query_error(error: chessdb_core_poc::query::QueryError) -> 
         Q::CursorQueryMismatch => Error::Invalid("cursor query mismatch".into()),
         Q::SnapshotConflict => Error::Conflict,
         Q::ResourceLimit => Error::Invalid("shared query resource limit".into()),
-        _ => Error::Io("shared query backend failure".into()),
+        Q::Backend(s) => Error::Io(s.into()),
+        _ => Error::Io(format!("shared query failure: {error}")),
     }
 }
-pub struct SharedMetadataCapabilities;
-impl chessdb_core_poc::query::Capabilities for SharedMetadataCapabilities {
-    fn annotation_inventory(&self) -> chessdb_core_poc::annotation::Inventory {
-        chessdb_core_poc::annotation::Inventory::StoredLogical
+pub struct NativeQueryCapabilities {
+    witnesses: bool,
+}
+impl NativeQueryCapabilities {
+    pub const fn page() -> Self {
+        Self { witnesses: false }
+    }
+    pub const fn witnesses() -> Self {
+        Self { witnesses: true }
+    }
+}
+impl chessdb::query::Capabilities for NativeQueryCapabilities {
+    fn variation_scope(&self, scope: chessdb::query::VariationScope) -> bool {
+        use chessdb::query::VariationScope as S;
+        matches!(scope, S::Mainline | S::AllVariations)
+    }
+    fn board_atom(&self, atom: &chessdb::query::BoardAtom) -> bool {
+        use chessdb::query::BoardAtom as A;
+        matches!(
+            atom,
+            A::Exact(_)
+                | A::Fragment(_)
+                | A::Material(_)
+                | A::RoleCount { .. }
+                | A::PawnMask { .. }
+        )
+    }
+    fn record_atom(&self, atom: &chessdb::query::RecordAtom) -> bool {
+        use chessdb::query::RecordAtom as A;
+        matches!(
+            atom,
+            A::Metadata(_) | A::Annotation(_) | A::Exists(_) | A::Terminal(_)
+        )
+    }
+    fn projection(&self, p: chessdb::query::Projection) -> bool {
+        use chessdb::query::Projection as P;
+        if self.witnesses {
+            matches!(p, P::Ids | P::FirstWitnessPerClause | P::AllWitnesses)
+        } else {
+            p == P::Ids
+        }
     }
 
-    fn annotation(&self, p: &chessdb_core_poc::annotation::Predicate) -> bool {
-        use chessdb_core_poc::annotation::{Criterion, Kind, Scope};
+    fn annotation_inventory(&self) -> chessdb::annotation::Inventory {
+        chessdb::annotation::Inventory::StoredLogical
+    }
+
+    fn annotation(&self, p: &chessdb::annotation::Predicate) -> bool {
+        use chessdb::annotation::{Criterion, Kind, Scope};
         matches!(
             p.scope,
             Scope::Any | Scope::Initial | Scope::MainlineMove | Scope::VariationMove
@@ -1167,8 +1202,8 @@ impl chessdb_core_poc::query::Capabilities for SharedMetadataCapabilities {
         }
     }
 
-    fn field(&self, field: chessdb_core_poc::query::Field) -> bool {
-        use chessdb_core_poc::query::{Field, NumberField, TextField};
+    fn field(&self, field: chessdb::query::Field) -> bool {
+        use chessdb::query::{Field, NumberField, TextField};
         matches!(
             field,
             Field::Text(
@@ -1180,22 +1215,28 @@ impl chessdb_core_poc::query::Capabilities for SharedMetadataCapabilities {
                     | TextField::Round
                     | TextField::Annotator
                     | TextField::Source
+                    | TextField::WhiteLastName
+                    | TextField::WhiteFirstName
+                    | TextField::BlackLastName
+                    | TextField::BlackFirstName
             ) | Field::Number(
                 NumberField::Year
                     | NumberField::WhiteElo
                     | NumberField::BlackElo
                     | NumberField::MainlinePlies
+                    | NumberField::ReportedMainlineMoves
             ) | Field::Date
                 | Field::Score
                 | Field::TimeControl
+                | Field::EcoCode
         )
     }
-    fn eligibility(&self, scope: chessdb_core_poc::query::Eligibility) -> bool {
-        use chessdb_core_poc::query::Eligibility as S;
+    fn eligibility(&self, scope: chessdb::query::Eligibility) -> bool {
+        use chessdb::query::Eligibility as S;
         matches!(scope, S::Games | S::Analysis | S::GamesAndAnalysis)
     }
-    fn sort(&self, sort: chessdb_core_poc::query::Sort) -> bool {
-        use chessdb_core_poc::query::Sort as S;
+    fn sort(&self, sort: chessdb::query::Sort) -> bool {
+        use chessdb::query::Sort as S;
         matches!(
             sort,
             S::Id
@@ -1213,16 +1254,16 @@ impl chessdb_core_poc::query::Capabilities for SharedMetadataCapabilities {
 // Mainline and alternatives are each replayed once, with one checkpoint
 // per active recursion level, not a materialized game or annotations.
 type SharedBranches<'a> = BTreeMap<Vec<u32>, Vec<(u32, u32, &'a [u8])>>;
-struct SharedWalk<'data, 'state, 'plan> {
-    id: chessdb_core_poc::GameId,
-    labels: chessdb_core_poc::query::MoveLabels,
-    state: &'state mut chessdb_core_poc::query::ReplayState<'plan>,
-    c: &'state Cancel,
+struct SharedWalk<'data, 'state, 'plan, C: QueryCancel> {
+    id: chessdb::GameId,
+    labels: chessdb::query::MoveLabels,
+    state: &'state mut chessdb::query::ReplayState<'plan>,
+    c: &'state C,
     branches: SharedBranches<'data>,
     reuse_material: bool,
     observed: u64,
 }
-impl<'data> SharedWalk<'data, '_, '_> {
+impl<'data, C: QueryCancel> SharedWalk<'data, '_, '_, C> {
     fn line(
         &mut self,
         mut board: gigachess::Board,
@@ -1230,7 +1271,7 @@ impl<'data> SharedWalk<'data, '_, '_> {
         base: u32,
         path: &mut Vec<u32>,
     ) -> Result<()> {
-        use chessdb_core_poc::OccurrenceRef;
+        use chessdb::OccurrenceRef;
         let children = self.branches.remove(path.as_slice()).unwrap_or_default();
         let mut children = children.into_iter().peekable();
         let mut checkpoint = Vec::new();
@@ -1311,16 +1352,6 @@ impl<'data> SharedWalk<'data, '_, '_> {
         Ok(())
     }
 }
-fn shared_kind(kind: RecordKind) -> chessdb_core_poc::query::RecordKind {
-    use chessdb_core_poc::query::RecordKind as K;
-    match kind {
-        RecordKind::Game => K::Game,
-        RecordKind::Analysis => K::Analysis,
-        RecordKind::GuidingText => K::GuidingText,
-        RecordKind::NonPlayable => K::NonPlayable,
-        RecordKind::Inactive => K::Inactive,
-    }
-}
 /// Native metadata projection. Numeric-only and position-only queries
 /// borrow the compact header prefix and never fetch dictionary names or
 /// decode tags. Full text fields retain the existing owned header path.
@@ -1331,19 +1362,25 @@ enum SharedHeader<'a> {
         Option<RecordAttributes>,
     ),
 }
-fn shared_needs_attributes(query: &chessdb_core_poc::query::Query) -> bool {
-    use chessdb_core_poc::query::{Field, TextField};
+fn shared_needs_attributes(query: &chessdb::query::Query) -> bool {
+    use chessdb::query::{Field, TextField};
     [
         Field::Text(TextField::Annotator),
         Field::Text(TextField::Source),
         Field::Score,
         Field::TimeControl,
+        Field::EcoCode,
+        Field::Number(chessdb::query::NumberField::ReportedMainlineMoves),
+        Field::Text(TextField::WhiteLastName),
+        Field::Text(TextField::WhiteFirstName),
+        Field::Text(TextField::BlackLastName),
+        Field::Text(TextField::BlackFirstName),
     ]
     .into_iter()
     .any(|f| query.references(f))
 }
-fn shared_numeric_header(query: &chessdb_core_poc::query::Query) -> bool {
-    use chessdb_core_poc::query::{Field, TextField as F};
+fn shared_numeric_header(query: &chessdb::query::Query) -> bool {
+    use chessdb::query::{Field, TextField as F};
     ![
         F::White,
         F::Black,
@@ -1353,6 +1390,10 @@ fn shared_numeric_header(query: &chessdb_core_poc::query::Query) -> bool {
         F::Round,
         F::Annotator,
         F::Source,
+        F::WhiteLastName,
+        F::WhiteFirstName,
+        F::BlackLastName,
+        F::BlackFirstName,
     ]
     .into_iter()
     .any(|f| query.references(Field::Text(f)))
@@ -1393,12 +1434,9 @@ impl SharedHeader<'_> {
         }
     }
 }
-impl chessdb_core_poc::query::MetadataView for SharedHeader<'_> {
-    fn text(
-        &self,
-        field: chessdb_core_poc::query::TextField,
-    ) -> chessdb_core_poc::query::Fact<&str> {
-        use chessdb_core_poc::query::{Fact, TextField as F};
+impl chessdb::query::MetadataView for SharedHeader<'_> {
+    fn text(&self, field: chessdb::query::TextField) -> chessdb::query::Fact<&str> {
+        use chessdb::query::{Fact, TextField as F};
         let Self::Full(h, attrs) = self else {
             return Fact::Unsupported;
         };
@@ -1411,16 +1449,41 @@ impl chessdb_core_poc::query::MetadataView for SharedHeader<'_> {
             F::Round => h.round.as_deref(),
             F::Annotator => attrs.as_ref().and_then(|a| a.annotator.as_deref()),
             F::Source => attrs.as_ref().and_then(|a| a.source.as_deref()),
+            F::WhiteLastName => attrs.as_ref().and_then(|a| a.names[0].last.as_deref()),
+            F::WhiteFirstName => attrs.as_ref().and_then(|a| a.names[0].first.as_deref()),
+            F::BlackLastName => attrs.as_ref().and_then(|a| a.names[1].last.as_deref()),
+            F::BlackFirstName => attrs.as_ref().and_then(|a| a.names[1].first.as_deref()),
             _ => return Fact::Unsupported,
         };
         s.map_or(Fact::Missing, Fact::Value)
     }
-    fn date(&self) -> chessdb_core_poc::query::Fact<chessdb_core_poc::query::PartialDate> {
-        let d = self.date_value();
-        chessdb_core_poc::query::date_fact(d.year, d.month, d.day)
+    fn eco_code(&self) -> chessdb::query::Fact<chessdb::query::EcoCode> {
+        use chessdb::query::{EcoCode, Fact};
+        if let Some((code, sub)) = self.attrs().and_then(|a| a.eco) {
+            Fact::Value(EcoCode {
+                code,
+                sub: Some(sub),
+            })
+        } else {
+            // PGN-authored records may have a known textual base ECO but
+            // no source-specific structured attributes. Do not invent a
+            // subcode. Only interpret the stored logical text.
+            let text = match self {
+                Self::Full(h, _) => h.eco.as_deref(),
+                Self::Numeric(h, _) => h.eco,
+            };
+            match text {
+                None => Fact::Missing,
+                Some(t) => t.parse::<EcoCode>().map_or(Fact::Undecodable, Fact::Value),
+            }
+        }
     }
-    fn score(&self) -> chessdb_core_poc::query::Fact<chessdb_core_poc::query::Score> {
-        use chessdb_core_poc::query::{Fact, Score as Q};
+    fn date(&self) -> chessdb::query::Fact<chessdb::query::PartialDate> {
+        let d = self.date_value();
+        chessdb::query::date_fact(d.year, d.month, d.day)
+    }
+    fn score(&self) -> chessdb::query::Fact<chessdb::query::Score> {
+        use chessdb::query::{Fact, Score as Q};
         use plybyte_core::records::Score as S;
         let v = self
             .attrs()
@@ -1440,22 +1503,20 @@ impl chessdb_core_poc::query::MetadataView for SharedHeader<'_> {
             }
         })
     }
-    fn time_control_flags(&self) -> chessdb_core_poc::query::Fact<u8> {
-        use chessdb_core_poc::query::Fact;
+    fn time_control_flags(&self) -> chessdb::query::Fact<u8> {
+        use chessdb::query::Fact;
         self.attrs()
             .and_then(|a| a.time_control_flags)
             .map_or(Fact::Missing, Fact::Value)
     }
-    fn number(
-        &self,
-        field: chessdb_core_poc::query::NumberField,
-    ) -> chessdb_core_poc::query::Fact<u32> {
-        use chessdb_core_poc::query::{Fact, NumberField as F};
+    fn number(&self, field: chessdb::query::NumberField) -> chessdb::query::Fact<u32> {
+        use chessdb::query::{Fact, NumberField as F};
         let n = match field {
             F::Year => self.date_value().year.map(u32::from),
-            F::WhiteElo => self.ratings()[0].map(u32::from),
-            F::BlackElo => self.ratings()[1].map(u32::from),
+            F::WhiteElo => self.ratings()[0].filter(|&r| r > 0).map(u32::from),
+            F::BlackElo => self.ratings()[1].filter(|&r| r > 0).map(u32::from),
             F::MainlinePlies => Some(self.id_and_plies().1),
+            F::ReportedMainlineMoves => self.attrs().and_then(|a| a.moves),
             _ => return Fact::Unsupported,
         };
         n.map_or(Fact::Missing, Fact::Value)
@@ -1463,10 +1524,8 @@ impl chessdb_core_poc::query::MetadataView for SharedHeader<'_> {
 }
 /// Only a necessary record-level annotation conjunct warrants an eager
 /// pre-replay read. Board OR annotation can resolve without touching notes.
-fn required_annotation_gate(
-    e: &chessdb_core_poc::query::Expr<chessdb_core_poc::query::RecordAtom>,
-) -> bool {
-    use chessdb_core_poc::query::{Expr, RecordAtom};
+fn required_annotation_gate(e: &chessdb::query::Expr<chessdb::query::RecordAtom>) -> bool {
+    use chessdb::query::{Expr, RecordAtom};
     match e {
         Expr::Atom(RecordAtom::Annotation(_)) => true,
         Expr::All(v) => v.iter().any(required_annotation_gate),
@@ -1521,40 +1580,40 @@ impl AnnotationExecutionStats {
 // Larger valid expressions fall back to one predicate at a time.
 const ANNOTATION_FANOUT: usize = 16;
 type AnnotationStats = std::cell::Cell<AnnotationExecutionStats>;
-struct AnnotationRecordView<'s, 'db, 'h> {
+struct AnnotationRecordView<'s, 'db, 'h, C: QueryCancel> {
     pinned: &'s Pinned<'db>,
     header: &'s SharedHeader<'h>,
-    cancel: &'s Cancel,
-    predicates: &'s [&'s chessdb_core_poc::annotation::Compiled],
-    cache: std::cell::Cell<Option<[chessdb_core_poc::query::Truth; ANNOTATION_FANOUT]>>,
+    cancel: &'s C,
+    predicates: &'s [&'s chessdb::annotation::Compiled],
+    cache: std::cell::Cell<Option<[chessdb::query::Truth; ANNOTATION_FANOUT]>>,
     stats: &'s AnnotationStats,
     optimize: bool,
 }
-impl chessdb_core_poc::query::MetadataView for AnnotationRecordView<'_, '_, '_> {
-    fn text(&self, f: chessdb_core_poc::query::TextField) -> chessdb_core_poc::query::Fact<&str> {
+impl<C: QueryCancel> chessdb::query::MetadataView for AnnotationRecordView<'_, '_, '_, C> {
+    fn text(&self, f: chessdb::query::TextField) -> chessdb::query::Fact<&str> {
         self.header.text(f)
     }
-    fn number(
-        &self,
-        f: chessdb_core_poc::query::NumberField,
-    ) -> chessdb_core_poc::query::Fact<u32> {
+    fn number(&self, f: chessdb::query::NumberField) -> chessdb::query::Fact<u32> {
         self.header.number(f)
     }
-    fn date(&self) -> chessdb_core_poc::query::Fact<chessdb_core_poc::query::PartialDate> {
+    fn eco_code(&self) -> chessdb::query::Fact<chessdb::query::EcoCode> {
+        self.header.eco_code()
+    }
+    fn date(&self) -> chessdb::query::Fact<chessdb::query::PartialDate> {
         self.header.date()
     }
-    fn score(&self) -> chessdb_core_poc::query::Fact<chessdb_core_poc::query::Score> {
+    fn score(&self) -> chessdb::query::Fact<chessdb::query::Score> {
         self.header.score()
     }
-    fn time_control_flags(&self) -> chessdb_core_poc::query::Fact<u8> {
+    fn time_control_flags(&self) -> chessdb::query::Fact<u8> {
         self.header.time_control_flags()
     }
     fn annotation(
         &self,
-        p: &chessdb_core_poc::annotation::Compiled,
+        p: &chessdb::annotation::Compiled,
         scratch: &mut String,
-    ) -> chessdb_core_poc::query::Result<chessdb_core_poc::query::Truth> {
-        use chessdb_core_poc::{annotation::BorrowedAnnotations, query as q};
+    ) -> chessdb::query::Result<chessdb::query::Truth> {
+        use chessdb::{annotation::BorrowedAnnotations, query as q};
         let cancelled = || self.cancel.check().is_err();
         let cancel = q::Cancellation(Some(&cancelled));
         cancel.check()?;
@@ -1579,7 +1638,7 @@ impl chessdb_core_poc::query::MetadataView for AnnotationRecordView<'_, '_, '_> 
             self.cache.set(Some(cached));
             return Ok(truth);
         }
-        use chessdb_core_poc::annotation::{Demand, Scan};
+        use chessdb::annotation::{Demand, Scan};
         let mut demand = Demand::default();
         let mut scans: [Option<Scan<'_>>; ANNOTATION_FANOUT] = std::array::from_fn(|i| {
             self.predicates.get(i).map(|p| {
@@ -1606,15 +1665,15 @@ impl chessdb_core_poc::query::MetadataView for AnnotationRecordView<'_, '_, '_> 
         Ok(result[i])
     }
 }
-impl chessdb_core_poc::annotation::BorrowedAnnotations for AnnotationRecordView<'_, '_, '_> {
+impl<C: QueryCancel> chessdb::annotation::BorrowedAnnotations
+    for AnnotationRecordView<'_, '_, '_, C>
+{
     fn visit_annotations(
         &self,
-        demand: chessdb_core_poc::annotation::Demand,
-        visit: impl FnMut(
-            chessdb_core_poc::annotation::AnnotationRef<'_>,
-        ) -> chessdb_core_poc::query::Result<()>,
-        cancel: chessdb_core_poc::query::Cancellation<'_>,
-    ) -> chessdb_core_poc::query::Result<bool> {
+        demand: chessdb::annotation::Demand,
+        visit: impl FnMut(chessdb::annotation::AnnotationRef<'_>) -> chessdb::query::Result<()>,
+        cancel: chessdb::query::Cancellation<'_>,
+    ) -> chessdb::query::Result<bool> {
         let (id, plies) = self.header.id_and_plies();
         self.pinned.visit_shared_annotation_items(
             id,
@@ -1631,13 +1690,11 @@ impl Pinned<'_> {
     pub fn visit_shared_annotations(
         &self,
         id: GameId,
-        demand: chessdb_core_poc::annotation::Demand,
-        visit: impl FnMut(
-            chessdb_core_poc::annotation::AnnotationRef<'_>,
-        ) -> chessdb_core_poc::query::Result<()>,
+        demand: chessdb::annotation::Demand,
+        visit: impl FnMut(chessdb::annotation::AnnotationRef<'_>) -> chessdb::query::Result<()>,
         c: &Cancel,
     ) -> Result<bool> {
-        use chessdb_core_poc::query as q;
+        use chessdb::query as q;
         c.check()?;
         let header = self
             .tables
@@ -1666,15 +1723,13 @@ impl Pinned<'_> {
         &self,
         id: GameId,
         plies: u32,
-        demand: chessdb_core_poc::annotation::Demand,
-        mut visit: impl FnMut(
-            chessdb_core_poc::annotation::AnnotationRef<'_>,
-        ) -> chessdb_core_poc::query::Result<()>,
-        c: &Cancel,
-        cancel: chessdb_core_poc::query::Cancellation<'_>,
+        demand: chessdb::annotation::Demand,
+        mut visit: impl FnMut(chessdb::annotation::AnnotationRef<'_>) -> chessdb::query::Result<()>,
+        c: &impl QueryCancel,
+        cancel: chessdb::query::Cancellation<'_>,
         stats: Option<&AnnotationStats>,
-    ) -> chessdb_core_poc::query::Result<bool> {
-        use chessdb_core_poc::query as q;
+    ) -> chessdb::query::Result<bool> {
+        use chessdb::query as q;
         cancel.check()?;
         if let Some(s) = stats {
             s.set(s.get().add(AnnotationExecutionStats {
@@ -1686,7 +1741,7 @@ impl Pinned<'_> {
             .tables
             .ann
             .get(self.tx, &key(id))
-            .map_err(|_| q::QueryError::Backend)?
+            .map_err(|_| q::QueryError::Backend("annotation column read"))?
         else {
             return Ok(true);
         };
@@ -1753,14 +1808,11 @@ impl Pinned<'_> {
     }
     fn finish_shared_record<'s>(
         &self,
-        state: &'s mut chessdb_core_poc::query::ReplayState<'_>,
+        state: &'s mut chessdb::query::ReplayState<'_>,
         view: &SharedHeader<'_>,
         scratch: &mut String,
-        annotations: Option<&AnnotationRecordView<'_, '_, '_>>,
-    ) -> chessdb_core_poc::query::Result<(
-        chessdb_core_poc::query::Truth,
-        &'s [chessdb_core_poc::query::Witness],
-    )> {
+        annotations: Option<&AnnotationRecordView<'_, '_, '_, impl QueryCancel>>,
+    ) -> chessdb::query::Result<(chessdb::query::Truth, &'s [chessdb::query::Witness])> {
         if let Some(annotations) = annotations {
             state.finish(annotations, scratch)
         } else {
@@ -1805,7 +1857,7 @@ impl Pinned<'_> {
     pub(crate) fn visit_borrowed_variations<'a>(
         &'a self,
         id: GameId,
-        c: &Cancel,
+        c: &impl QueryCancel,
         visit: impl FnMut(&[u32], &'a [u8]) -> Result<()>,
     ) -> Result<()> {
         c.check()?;
@@ -2102,103 +2154,6 @@ impl Pinned<'_> {
             c,
         )
     }
-    /// Portable query object accepted directly by the native pinned reader.
-    /// The native planner chooses indexed candidates and replay/summary path.
-    /// Output remains source-local and ordered by native ID.
-    pub fn visit_shared_query(
-        &self,
-        q: &chessdb_core_poc::metadata::MetadataQuery,
-        occurrences: Occurrences,
-        c: &Cancel,
-        mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
-    ) -> Result<FragmentDiagnostics> {
-        use chessdb_core_poc::metadata::EloMode;
-        use plybyte_index::advanced::records::RecordSource;
-        let metadata = CompiledMetadata::from_shared(q)?;
-        self.validate_metadata(metadata.criteria())?;
-        let mut filters = vec![];
-        if q.date.from.is_some() || q.date.to.is_some() {
-            filters.push(Filter::Year {
-                min: q.date.from.map_or(1, |d| d.year),
-                max: q.date.to.map_or(u16::MAX, |d| d.year),
-            });
-        }
-        if let Some(e) = q.elo {
-            if e.mode == EloMode::Both {
-                // from_shared validated native width. Zero is never a known rating.
-                filters.push(Filter::EloBoth {
-                    min: e.range.from.unwrap_or(1).max(1) as u16,
-                    max: e.range.to.unwrap_or(i32::from(u16::MAX)) as u16,
-                });
-            }
-        }
-        let filter = match filters.len() {
-            0 => Filter::All,
-            1 => filters.pop().unwrap(),
-            _ => Filter::And(filters),
-        };
-        if let Some(f) = &q.position {
-            return self.search_shared_fragment(f, &filter, &metadata, occurrences, c, visit);
-        }
-        let plan = Query {
-            filter,
-            position: None,
-            sort: Sort::Id,
-        };
-        let candidates = self.candidates(&plan, c)?;
-        let mut d = FragmentDiagnostics {
-            metadata_ranges: u64::from(candidates.is_some()),
-            ..Default::default()
-        };
-        let mut check = |id: GameId| -> Result<()> {
-            c.check()?;
-            d.candidates += 1;
-            let facts = self.facts(id)?;
-            d.headers += 1;
-            if !metadata.header_matches(&facts) {
-                return Ok(());
-            }
-            if metadata.needs_ending() {
-                let terminal = if self.summaries == SummaryMode::SparseEarlyTerminal {
-                    let v = self
-                        .tables
-                        .summary
-                        .get(self.tx, &key(id))
-                        .map_err(io)?
-                        .ok_or_else(|| bad("missing fragment summary"))?;
-                    d.summaries += 1;
-                    self.summaries.terminal(v)?
-                } else {
-                    None
-                };
-                if let Some(e) = terminal {
-                    if !metadata.accepts_ending(e) {
-                        return Ok(());
-                    }
-                } else {
-                    let g = self.tables.mainline(self.tx, facts.header)?;
-                    d.bodies += 1;
-                    if !metadata.ending_matches(&g, c)? {
-                        return Ok(());
-                    }
-                }
-            }
-            d.matches += 1;
-            visit(id, Vec::new())
-        };
-        if let Some(ids) = candidates {
-            for id in ids {
-                check(id)?;
-            }
-        } else {
-            for row in self.tables.header.iter(self.tx).map_err(io)? {
-                let (k, _) = row.map_err(io)?;
-                check(GameId(u64::from_be_bytes(k.try_into().map_err(bad)?)))?;
-            }
-        }
-        c.check()?;
-        Ok(d)
-    }
     /// Experimental native fragment path. Existing exact paths are untouched.
     /// This fixture source explicitly contains live games only. Other record
     /// kinds and native-only metadata require the typed record-aware importer.
@@ -2307,30 +2262,6 @@ impl Pinned<'_> {
                 visit(id, hits)?;
                 Ok(true)
             },
-        )
-    }
-    /// Production policy selects execution on the pinned generation. The
-    /// caller controls workers, result collection and cancellation.
-    #[allow(clippy::too_many_arguments)]
-    pub fn search_shared_fragment(
-        &self,
-        query: &plybyte_index::advanced::SharedPositionQuery,
-        filter: &Filter,
-        metadata: &CompiledMetadata,
-        occurrences: Occurrences,
-        c: &Cancel,
-        visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
-    ) -> Result<FragmentDiagnostics> {
-        let compiled = CompiledFragment::new_shared(query)?;
-        self.fragment_visit_auto(
-            &compiled,
-            filter,
-            metadata,
-            occurrences,
-            None,
-            c,
-            false,
-            visit,
         )
     }
     #[allow(clippy::too_many_arguments)]
@@ -3045,97 +2976,44 @@ impl Pinned<'_> {
     pub fn count(&self) -> Result<u64> {
         Ok(self.tables.header.stat(self.tx).map_err(io)?.entries as u64)
     }
-    /// Metadata-only shared expression execution on native header rows.
-    /// No game body, moves, annotations, or variation tree is decoded.
-    /// Native ID scans stop after a proved extra match for count-free pages;
-    /// other sorts retain only the bounded top-(limit+1) ID keys.
-    pub fn shared_metadata_page(
-        &self,
-        query: &chessdb_core_poc::query::Query,
-        request: &chessdb_core_poc::query::PageRequest,
-        c: &Cancel,
-    ) -> Result<chessdb_core_poc::query::Page> {
-        use chessdb_core_poc::query as q;
-        c.check()?;
-        let compiled = q::CompiledMetadata::new(query, &SharedMetadataCapabilities)
-            .map_err(shared_query_error)?;
-        let snap = q::Snapshot {
-            source: self.sid.source,
-            generation: self.sid.generation,
-        };
-        let mut page = q::PageCollector::new(snap, query, request).map_err(shared_query_error)?;
-        let mut scratch = String::new();
-        let needs_attributes = shared_needs_attributes(query);
-        let numeric = shared_numeric_header(query);
-        let resume = page.ordered_resume_after().map(|id| key(GameId(id.0)));
-        let bounds = (
-            resume.as_ref().map_or(std::ops::Bound::Unbounded, |k| {
-                std::ops::Bound::Excluded(k.as_slice())
-            }),
-            std::ops::Bound::Unbounded,
-        );
-        for row in self.tables.header.range(self.tx, &bounds).map_err(io)? {
-            c.check()?;
-            let (k, bytes) = row.map_err(io)?;
-            let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
-            let kind = shared_kind(self.tables.record_kind(self.tx, id)?);
-            if !query.eligibility().accepts(kind) {
-                continue;
-            }
-            let view = self.shared_header(id, bytes, numeric, needs_attributes)?;
-            if compiled
-                .evaluate(&view, &mut scratch)
-                .map_err(shared_query_error)?
-                == q::Truth::Yes
-            {
-                page.push(chessdb_core_poc::GameId(id.0), &view)
-                    .map_err(shared_query_error)?;
-                if page.ordered_id_complete() {
-                    break;
-                }
-            }
-        }
-        c.check()?;
-        Ok(page.finish())
-    }
     /// One compiled query, native borrowed move replay per eligible
     /// record, and bounded page collection, with final mainline terminal
     /// classification and exact board identity when requested.
     pub fn shared_query_page(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        request: &chessdb_core_poc::query::PageRequest,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
         c: &Cancel,
-    ) -> Result<chessdb_core_poc::query::Page> {
+    ) -> Result<chessdb::query::Page> {
         Ok(self.shared_query_page_measured(query, request, c)?.page)
     }
     /// Return observed execution facts alongside the same native query page.
     pub fn shared_query_page_measured(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        request: &chessdb_core_poc::query::PageRequest,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
         c: &Cancel,
-    ) -> Result<chessdb_core_poc::query::MeasuredPage> {
+    ) -> Result<chessdb::query::MeasuredPage> {
         self.shared_query_page_mode(query, request, c, true)
     }
     /// Experimental exact same-snapshot control for planner qualification.
     pub fn shared_query_page_replay_control(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        request: &chessdb_core_poc::query::PageRequest,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
         c: &Cancel,
-    ) -> Result<chessdb_core_poc::query::MeasuredPage> {
+    ) -> Result<chessdb::query::MeasuredPage> {
         self.shared_query_page_mode(query, request, c, false)
     }
     fn shared_query_page_mode(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        request: &chessdb_core_poc::query::PageRequest,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
         c: &Cancel,
         use_summary: bool,
-    ) -> Result<chessdb_core_poc::query::MeasuredPage> {
+    ) -> Result<chessdb::query::MeasuredPage> {
         Ok(self
-            .shared_query_page_annotation_profile(query, request, c, use_summary, true)?
+            .execute_query_page(query, request, c, use_summary, true)?
             .0)
     }
     /// Paired same-snapshot native annotation execution control. No format
@@ -3143,23 +3021,30 @@ impl Pinned<'_> {
     #[doc(hidden)]
     pub fn shared_query_page_annotation_profile(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        request: &chessdb_core_poc::query::PageRequest,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
         c: &Cancel,
         use_summary: bool,
         optimize: bool,
-    ) -> Result<(
-        chessdb_core_poc::query::MeasuredPage,
-        AnnotationExecutionStats,
-    )> {
-        use chessdb_core_poc::query as q;
+    ) -> Result<(chessdb::query::MeasuredPage, AnnotationExecutionStats)> {
+        self.execute_query_page(query, request, c, use_summary, optimize)
+    }
+    pub(crate) fn execute_query_page(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+        c: &impl QueryCancel,
+        use_summary: bool,
+        optimize: bool,
+    ) -> Result<(chessdb::query::MeasuredPage, AnnotationExecutionStats)> {
+        use chessdb::query as q;
         c.check()?;
         if query.projection() != q::Projection::Ids {
             return Err(Error::Unsupported(
                 "use shared record witnesses for evidence",
             ));
         }
-        let plan = q::ReplayPlan::new(query, &SharedMetadataCapabilities, true)
+        let plan = q::ReplayPlan::new(query, &NativeQueryCapabilities::page())
             .map_err(shared_query_error)?;
 
         let snap = q::Snapshot {
@@ -3181,11 +3066,13 @@ impl Pinned<'_> {
         };
         let stats = AnnotationStats::default();
         let resume = page.ordered_resume_after().map(|id| key(GameId(id.0)));
-        let mut diagnostics = q::ExecutionDiagnostics {
-            header_only: !plan.needs_replay() && !annotations,
-            resumed_id_scan: resume.is_some(),
-            ..Default::default()
-        };
+        let mut diagnostics = q::ExecutionDiagnostics::default();
+        diagnostics.header_only = !plan.needs_replay() && !annotations;
+        diagnostics.resumed_id_scan = resume.is_some();
+        if annotations {
+            diagnostics.annotation_payload_records = Some(0);
+            diagnostics.annotation_topology_records = Some(0);
+        }
         // Sampling selects only the execution path; it never selects
         // records. Avoid repeating the sample for resumed ID pages.
         let mut prune = use_summary
@@ -3216,12 +3103,13 @@ impl Pinned<'_> {
             let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
             if !query
                 .eligibility()
-                .accepts(shared_kind(self.tables.record_kind(self.tx, id)?))
+                .accepts(self.tables.record_kind(self.tx, id)?)
             {
                 continue;
             }
             let view = self.shared_header(id, bytes, numeric, needs_attributes)?;
             diagnostics.eligible_headers += 1;
+            let before_annotation = stats.get();
             let annotation_view = annotations.then(|| AnnotationRecordView {
                 pinned: self,
                 header: &view,
@@ -3308,6 +3196,14 @@ impl Pinned<'_> {
                     !annotations,
                 )
             };
+            if annotations {
+                let after = stats.get();
+                *diagnostics.annotation_payload_records.get_or_insert(0) +=
+                    u64::from(after.payload_bytes != before_annotation.payload_bytes);
+                *diagnostics.annotation_topology_records.get_or_insert(0) += u64::from(
+                    after.variation_descriptors != before_annotation.variation_descriptors,
+                );
+            }
             if header_only {
                 if matches {
                     diagnostics.header_accepted += 1;
@@ -3317,8 +3213,7 @@ impl Pinned<'_> {
             }
             if matches {
                 diagnostics.matches += 1;
-                page.push(chessdb_core_poc::GameId(id.0), &view)
-                    .map_err(shared_query_error)?;
+                page.push(id, &view).map_err(shared_query_error)?;
                 if page.ordered_id_complete() {
                     break;
                 }
@@ -3338,41 +3233,41 @@ impl Pinned<'_> {
     /// moves2, never the annotation or variation payload.
     pub fn shared_opening_page(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        target: &chessdb_core_poc::query::ExactPosition,
-        request: &chessdb_core_poc::query::PageRequest,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        request: &chessdb::query::PageRequest,
         c: &Cancel,
-    ) -> Result<chessdb_core_poc::query::ExplorerPage> {
+    ) -> Result<chessdb::query::ExplorerPage> {
         Ok(self
             .shared_opening_page_mode(query, target, request, c, true)?
             .0)
     }
     pub fn shared_opening_page_mode(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        target: &chessdb_core_poc::query::ExactPosition,
-        request: &chessdb_core_poc::query::PageRequest,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        request: &chessdb::query::PageRequest,
         c: &Cancel,
         use_postings: bool,
-    ) -> Result<(chessdb_core_poc::query::ExplorerPage, bool, u64)> {
+    ) -> Result<(chessdb::query::ExplorerPage, bool, u64)> {
         self.shared_opening_output(
             query,
             target,
             request,
             c,
             use_postings,
-            chessdb_core_poc::query::ExplorerOutput::Combined,
+            chessdb::query::ExplorerOutput::Combined,
         )
     }
     pub fn shared_opening_output(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        target: &chessdb_core_poc::query::ExactPosition,
-        request: &chessdb_core_poc::query::PageRequest,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        request: &chessdb::query::PageRequest,
         c: &Cancel,
         use_postings: bool,
-        output: chessdb_core_poc::query::ExplorerOutput,
-    ) -> Result<(chessdb_core_poc::query::ExplorerPage, bool, u64)> {
+        output: chessdb::query::ExplorerOutput,
+    ) -> Result<(chessdb::query::ExplorerPage, bool, u64)> {
         let (result, indexed, examined, _) = self.shared_opening_output_profile(
             query,
             target,
@@ -3390,21 +3285,21 @@ impl Pinned<'_> {
     #[doc(hidden)]
     pub fn shared_opening_output_profile(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        target: &chessdb_core_poc::query::ExactPosition,
-        request: &chessdb_core_poc::query::PageRequest,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        request: &chessdb::query::PageRequest,
         c: &Cancel,
         use_postings: bool,
-        output: chessdb_core_poc::query::ExplorerOutput,
+        output: chessdb::query::ExplorerOutput,
         use_candidates: bool,
         profile: bool,
     ) -> Result<(
-        chessdb_core_poc::query::ExplorerPage,
+        chessdb::query::ExplorerPage,
         bool,
         u64,
         ExplorerExecutionStats,
     )> {
-        use chessdb_core_poc::query as q;
+        use chessdb::query as q;
         c.check()?;
         let wall = profile.then(Instant::now);
         let mut diag = ExplorerExecutionStats::default();
@@ -3419,7 +3314,7 @@ impl Pinned<'_> {
             query,
             target,
             request,
-            &SharedMetadataCapabilities,
+            &NativeQueryCapabilities::page(),
             output,
         )
         .map_err(shared_query_error)?;
@@ -3533,7 +3428,7 @@ impl Pinned<'_> {
                     let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
                     if !query
                         .eligibility()
-                        .accepts(shared_kind(self.tables.record_kind(self.tx, id)?))
+                        .accepts(self.tables.record_kind(self.tx, id)?)
                     {
                         return Ok(false);
                     }
@@ -3580,7 +3475,7 @@ impl Pinned<'_> {
                     }
                 };
                 diag.facts_ns += elapsed(t);
-                if !query.eligibility().accepts(shared_kind(kind)) {
+                if !query.eligibility().accepts(kind) {
                     return Ok(collector.ordered_id_complete());
                 }
                 let t = clock();
@@ -3604,7 +3499,7 @@ impl Pinned<'_> {
                         view.set_attrs(load_attrs()?);
                     }
                     collector
-                        .push(chessdb_core_poc::GameId(id.0), ply, next, &view)
+                        .push(id, ply, next, &view)
                         .map_err(shared_query_error)?;
                     diag.rank_ns += elapsed(t);
                     return Ok(collector.ordered_id_complete());
@@ -3625,7 +3520,7 @@ impl Pinned<'_> {
                         view.set_attrs(load_attrs()?);
                     }
                     collector
-                        .push(chessdb_core_poc::GameId(id.0), 0, next, &view)
+                        .push(id, 0, next, &view)
                         .map_err(shared_query_error)?;
                     diag.rank_ns += elapsed(t);
                     return Ok(collector.ordered_id_complete());
@@ -3662,7 +3557,7 @@ impl Pinned<'_> {
                         view.set_attrs(load_attrs()?);
                     }
                     collector
-                        .push(chessdb_core_poc::GameId(id.0), ply, next, &view)
+                        .push(id, ply, next, &view)
                         .map_err(shared_query_error)?;
                     diag.rank_ns += elapsed(t);
                 }
@@ -3737,11 +3632,11 @@ impl Pinned<'_> {
     /// per-record clock overhead, preserving the combined result exactly.
     pub fn shared_opening_root_profile(
         &self,
-        query: &chessdb_core_poc::query::Query,
-        request: &chessdb_core_poc::query::PageRequest,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
         c: &Cancel,
-    ) -> Result<(chessdb_core_poc::query::ExplorerPage, [u64; 8])> {
-        use chessdb_core_poc::query as q;
+    ) -> Result<(chessdb::query::ExplorerPage, [u64; 8])> {
+        use chessdb::query as q;
         use std::time::Instant;
         c.check()?;
         let target = q::ExactPosition::from_board(&gigachess::Board::startpos());
@@ -3754,7 +3649,7 @@ impl Pinned<'_> {
             query,
             &target,
             request,
-            &SharedMetadataCapabilities,
+            &NativeQueryCapabilities::page(),
         )
         .map_err(shared_query_error)?;
         let mut scratch = String::new();
@@ -3771,7 +3666,7 @@ impl Pinned<'_> {
             let t = Instant::now();
             let kind = self.tables.record_kind(self.tx, id)?;
             ns[0] += t.elapsed().as_nanos() as u64;
-            if !query.eligibility().accepts(shared_kind(kind)) {
+            if !query.eligibility().accepts(kind) {
                 continue;
             }
             let t = Instant::now();
@@ -3822,7 +3717,7 @@ impl Pinned<'_> {
                     ns[0] += t.elapsed().as_nanos() as u64;
                 }
                 let stages = collector
-                    .push_profiled(chessdb_core_poc::GameId(id.0), ply, next, &view)
+                    .push_profiled(id, ply, next, &view)
                     .map_err(shared_query_error)?;
                 ns[5] += stages[0];
                 ns[6] += stages[1];
@@ -3839,29 +3734,29 @@ impl Pinned<'_> {
     pub fn shared_record_witnesses(
         &self,
         id: GameId,
-        query: &chessdb_core_poc::query::Query,
+        query: &chessdb::query::Query,
         c: &Cancel,
-    ) -> Result<Option<Vec<chessdb_core_poc::query::Witness>>> {
+    ) -> Result<Option<Vec<chessdb::query::Witness>>> {
         self.shared_record_witnesses_mode(id, query, c, true)
     }
     pub fn shared_record_witnesses_replay_control(
         &self,
         id: GameId,
-        query: &chessdb_core_poc::query::Query,
+        query: &chessdb::query::Query,
         c: &Cancel,
-    ) -> Result<Option<Vec<chessdb_core_poc::query::Witness>>> {
+    ) -> Result<Option<Vec<chessdb::query::Witness>>> {
         self.shared_record_witnesses_mode(id, query, c, false)
     }
-    fn shared_record_witnesses_mode(
+    pub(crate) fn shared_record_witnesses_mode(
         &self,
         id: GameId,
-        query: &chessdb_core_poc::query::Query,
-        c: &Cancel,
+        query: &chessdb::query::Query,
+        c: &impl QueryCancel,
         reuse_material: bool,
-    ) -> Result<Option<Vec<chessdb_core_poc::query::Witness>>> {
-        use chessdb_core_poc::query as q;
+    ) -> Result<Option<Vec<chessdb::query::Witness>>> {
+        use chessdb::query as q;
         c.check()?;
-        let plan = q::ReplayPlan::new(query, &SharedMetadataCapabilities, true)
+        let plan = q::ReplayPlan::new(query, &NativeQueryCapabilities::witnesses())
             .map_err(shared_query_error)?;
         let bytes = self
             .tables
@@ -3877,7 +3772,7 @@ impl Pinned<'_> {
         )?;
         if !query
             .eligibility()
-            .accepts(shared_kind(self.tables.record_kind(self.tx, id)?))
+            .accepts(self.tables.record_kind(self.tx, id)?)
         {
             return Ok(None);
         }
@@ -3913,11 +3808,11 @@ impl Pinned<'_> {
         &self,
         id: GameId,
         plies: u32,
-        state: &mut chessdb_core_poc::query::ReplayState<'_>,
-        c: &Cancel,
+        state: &mut chessdb::query::ReplayState<'_>,
+        c: &impl QueryCancel,
         reuse_material: bool,
     ) -> Result<u64> {
-        use chessdb_core_poc::query::MoveLabels;
+        use chessdb::query::MoveLabels;
         let (start, words) = self.tables.borrowed_moves(self.tx, id, plies)?;
         let board = start.board()?;
         let mut branches = SharedBranches::default();
@@ -3938,7 +3833,7 @@ impl Pinned<'_> {
             })?;
         }
         let mut walk = SharedWalk {
-            id: chessdb_core_poc::GameId(id.0),
+            id: id,
             labels: MoveLabels::new(&board),
             state,
             c,
@@ -4391,7 +4286,7 @@ impl UnifiedLab {
             }
             let mut t = env.write_txn().map_err(io)?;
             let tables = Tables::create(&env, &mut t)?;
-            let sid = SnapshotId {
+            let sid = Snapshot {
                 source,
                 generation: 0,
             };
@@ -4505,7 +4400,7 @@ impl UnifiedLab {
         let mut lease = self
             .gate
             .read(
-                SnapshotId {
+                Snapshot {
                     source: [0; 16],
                     generation: 0,
                 },
@@ -4536,25 +4431,25 @@ impl UnifiedLab {
     }
     pub fn apply(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         changes: Vec<Mutation>,
         cancel: &Cancel,
-    ) -> Result<(SnapshotId, Vec<GameId>)> {
+    ) -> Result<(Snapshot, Vec<GameId>)> {
         let (sid, ids, _) = self.apply_measured(expected, changes, cancel)?;
         Ok((sid, ids))
     }
     /// Counts actual changed logical records. Native page writes are separate.
     pub fn apply_measured(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         changes: Vec<Mutation>,
         cancel: &Cancel,
-    ) -> Result<(SnapshotId, Vec<GameId>, MutationStats)> {
+    ) -> Result<(Snapshot, Vec<GameId>, MutationStats)> {
         self.apply_inner(expected, changes, None, cancel)
     }
     pub fn apply_idempotent(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         key: MutationKey,
         changes: Vec<Mutation>,
         cancel: &Cancel,
@@ -4564,11 +4459,11 @@ impl UnifiedLab {
     }
     fn apply_inner(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         changes: Vec<Mutation>,
         request_key: Option<MutationKey>,
         cancel: &Cancel,
-    ) -> Result<(SnapshotId, Vec<GameId>, MutationStats)> {
+    ) -> Result<(Snapshot, Vec<GameId>, MutationStats)> {
         if self.read_only {
             return Err(Error::ReadOnly);
         }
@@ -4846,23 +4741,23 @@ impl UnifiedLab {
     /// map space. Cancellation/MapFull aborts the entire transaction.
     pub fn set_indexes(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         target: IndexOptions,
         c: &Cancel,
-    ) -> Result<SnapshotId> {
+    ) -> Result<Snapshot> {
         self.change_indexes(expected, target, false, c)
     }
-    pub fn rebuild_indexes(&self, expected: SnapshotId, c: &Cancel) -> Result<SnapshotId> {
+    pub fn rebuild_indexes(&self, expected: Snapshot, c: &Cancel) -> Result<Snapshot> {
         let current = self.read(|p, _| Ok(p.indexes()))?;
         self.change_indexes(expected, current, true, c)
     }
     fn change_indexes(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         target: IndexOptions,
         rebuild: bool,
         c: &Cancel,
-    ) -> Result<SnapshotId> {
+    ) -> Result<Snapshot> {
         if self.read_only {
             return Err(Error::ReadOnly);
         }
@@ -4994,27 +4889,27 @@ impl UnifiedLab {
     /// selection removes the accelerator. No game or exact posting changes.
     pub fn configure_opening_cache(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         starts: &[Start],
         c: &Cancel,
-    ) -> Result<SnapshotId> {
+    ) -> Result<Snapshot> {
         self.change_opening_cache(expected, starts, false, c)
     }
     pub fn update_opening_cache_selection(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         starts: &[Start],
         c: &Cancel,
-    ) -> Result<SnapshotId> {
+    ) -> Result<Snapshot> {
         self.change_opening_cache(expected, starts, true, c)
     }
     fn change_opening_cache(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         starts: &[Start],
         reuse: bool,
         c: &Cancel,
-    ) -> Result<SnapshotId> {
+    ) -> Result<Snapshot> {
         if self.read_only {
             return Err(Error::ReadOnly);
         }
@@ -5061,9 +4956,9 @@ impl UnifiedLab {
     /// back every rewrite. Compact and publish a separate verified copy next.
     pub fn reclaim_dictionary(
         &self,
-        expected: SnapshotId,
+        expected: Snapshot,
         c: &Cancel,
-    ) -> Result<(SnapshotId, DictionaryMaintenance)> {
+    ) -> Result<(Snapshot, DictionaryMaintenance)> {
         use std::collections::BTreeSet;
         use std::ops::Bound;
         if self.read_only {
@@ -5336,8 +5231,8 @@ mod tests {
     }
     #[test]
     fn annotation_fanout_and_early_replay_match_control() {
-        use chessdb_core_poc::text::TextMatch;
-        use chessdb_core_poc::{
+        use chessdb::text::TextMatch;
+        use chessdb::{
             annotation::{Criterion, Predicate, Scope},
             query as q,
         };
@@ -5384,7 +5279,7 @@ mod tests {
         )
         .unwrap();
         let ann = |scope, criterion| {
-            q::Expr::atom(q::RecordAtom::Annotation(Predicate { scope, criterion }))
+            q::Expr::atom(q::RecordAtom::Annotation(Predicate::new(scope, criterion)))
         };
         let text = ann(
             Scope::Any,
@@ -5403,7 +5298,7 @@ mod tests {
                     1,
                     20,
                     1,
-                    chessdb_core_poc::MoveNumbering::Relative,
+                    chessdb::MoveNumbering::Relative,
                     q::VariationScope::AllVariations,
                 )
                 .unwrap(),
@@ -5466,7 +5361,7 @@ mod tests {
     }
     #[test]
     fn shared_numeric_projection_matches_full_header_facts() {
-        use chessdb_core_poc::query::{MetadataView, NumberField};
+        use chessdb::query::{MetadataView, NumberField};
         let mut g = plybyte_conformance::sample_game();
         g.header.date = PartialDate {
             year: Some(2024),
@@ -5669,7 +5564,7 @@ mod tests {
     }
     #[test]
     fn shared_typed_metadata_native_facts() {
-        use chessdb_core_poc::query as q;
+        use chessdb::query as q;
         use q::{MetadataAtom as M, RecordAtom};
         let root =
             plybyte_index::create_scratch_dir(&std::env::temp_dir(), "shared-typed-facts").unwrap();
@@ -5733,7 +5628,7 @@ mod tests {
             assert_eq!(
                 page(M::Text {
                     field: q::TextField::Annotator,
-                    mode: chessdb_core_poc::text::TextMatch::Contains,
+                    mode: chessdb::text::TextMatch::Contains,
                     value: "kasparov".into()
                 })?,
                 vec![ids[0]]
@@ -5741,7 +5636,7 @@ mod tests {
             assert_eq!(
                 page(M::Text {
                     field: q::TextField::Source,
-                    mode: chessdb_core_poc::text::TextMatch::Exact,
+                    mode: chessdb::text::TextMatch::Exact,
                     value: "Archive".into()
                 })?,
                 vec![ids[0]]
@@ -5772,11 +5667,11 @@ mod tests {
         db.close();
     }
     #[test]
-    fn shared_native_query_accepts_borrowed_position() {
+    fn canonical_query_accepts_borrowed_position() {
+        use chessdb::{query as q, MoveNumbering};
         use gigachess::{Color, Role};
-        use plybyte_index::advanced::{Man, SharedFragment, SharedPositionQuery};
         let root =
-            plybyte_index::create_scratch_dir(&std::env::temp_dir(), "shared-native").unwrap();
+            plybyte_index::create_scratch_dir(&std::env::temp_dir(), "canonical-native").unwrap();
         struct Cleanup(PathBuf);
         impl Drop for Cleanup {
             fn drop(&mut self) {
@@ -5787,79 +5682,65 @@ mod tests {
         let db = UnifiedLab::open(&root.join("db"), &root, Some([91; 16])).unwrap();
         let c = Cancel::default();
         let g = plybyte_conformance::sample_game();
-        let (sid, _) = db
+        let (sid, ids) = db
             .apply(
                 db.read(|p, _| Ok(p.id())).unwrap(),
                 vec![Mutation::Insert(g)],
                 &c,
             )
             .unwrap();
-        let q = SharedPositionQuery {
-            look_for: SharedFragment {
-                men: vec![(28, Man::Piece(Color::White, Role::Pawn))],
-            },
-            include_variations: true,
-            ..Default::default()
-        };
+        let window = q::Window::new(
+            1,
+            40,
+            1,
+            MoveNumbering::Fen,
+            q::VariationScope::AllVariations,
+        )
+        .unwrap();
+        let atom = q::BoardAtom::Fragment(q::FragmentCondition::new(chessdb::Fragment {
+            men: vec![(28, chessdb::Man::Piece(Color::White, Role::Pawn))],
+        }));
+        let query = q::Query::new(q::Expr::atom(q::RecordAtom::Exists(
+            q::PositionSearch::new(q::Expr::atom(atom), window).unwrap(),
+        )));
         db.read(|p, c| {
             assert_eq!(p.id(), sid);
-            let m = CompiledMetadata::new(Default::default())?;
-            let mut hits = vec![];
-            p.search_shared_fragment(&q, &Filter::All, &m, Occurrences::All, c, |id, h| {
-                hits.push((id, h));
-                Ok(())
-            })?;
-            assert_eq!(hits.len(), 1);
-            assert!(!hits[0].1.is_empty());
-            let f = CompiledFragment::new_shared(&q)?;
-            let mut direct = vec![];
-            p.fragment_visit_scoped(&f, &Filter::All, &m, Occurrences::All, false, c, |id, h| {
-                direct.push((id, h));
-                Ok(())
-            })?;
-            assert_eq!(hits, direct);
-            let portable = chessdb_core_poc::metadata::MetadataQuery {
-                position: Some(q.clone()),
-                ..Default::default()
-            };
-            let mut shared = vec![];
-            p.visit_shared_query(&portable, Occurrences::All, c, |id, h| {
-                shared.push((id, h));
-                Ok(())
-            })?;
-            assert_eq!(shared, hits);
+            let request = q::PageRequest::new(10).unwrap();
+            assert_eq!(p.shared_query_page(&query, &request, c)?.ids, ids);
+            let witnesses = p
+                .shared_record_witnesses(
+                    ids[0],
+                    &query.clone().with_projection(q::Projection::AllWitnesses),
+                    c,
+                )?
+                .unwrap();
+            assert!(!witnesses.is_empty());
             let mut scratch = ();
-            let record = chessdb_core_poc::BorrowedRecords::record(
-                p,
-                chessdb_core_poc::GameId(hits[0].0 .0),
-                &mut scratch,
-            )?;
-            let game = p.game(hits[0].0, c)?;
+            let record = chessdb::BorrowedRecords::record(p, ids[0], &mut scratch)?;
+            let game = p.game(ids[0], c)?;
             assert_eq!(
                 record.mainline().collect::<Vec<_>>(),
                 game.line.moves.iter().map(|n| n.word).collect::<Vec<_>>()
             );
             assert_eq!(record.header.names[0], game.header.white.name.as_deref());
-            let mut metadata = chessdb_core_poc::metadata::MetadataQuery::default();
-            let mut found = vec![];
-            p.visit_shared_query(&metadata, Occurrences::FirstPerGame, c, |id, h| {
-                assert!(h.is_empty());
-                found.push(id);
-                Ok(())
-            })?;
-            assert_eq!(found, vec![hits[0].0]);
-            metadata.elo = Some(chessdb_core_poc::metadata::EloQuery {
-                range: chessdb_core_poc::metadata::Range::at_least(65535),
-                mode: chessdb_core_poc::metadata::EloMode::Both,
-            });
-            assert_eq!(
-                p.visit_shared_query(&metadata, Occurrences::FirstPerGame, c, |_, _| panic!(
-                    "unexpected rating match"
-                ))?
-                .matches,
-                0
-            );
-
+            let all = q::Query::new(q::Expr::True);
+            assert_eq!(p.shared_query_page(&all, &request, c)?.ids, ids);
+            let high = q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Number {
+                field: q::NumberField::WhiteElo,
+                min: Some(65535),
+                max: None,
+            }))
+            .and(q::Expr::atom(q::RecordAtom::Metadata(
+                q::MetadataAtom::Number {
+                    field: q::NumberField::BlackElo,
+                    min: Some(65535),
+                    max: None,
+                },
+            )));
+            assert!(p
+                .shared_query_page(&q::Query::new(high), &request, c)?
+                .ids
+                .is_empty());
             Ok(())
         })
         .unwrap();
@@ -6482,7 +6363,7 @@ mod tests {
         .unwrap();
         let read = |p: &Pinned<'_>,
                     c: &Cancel,
-                    scope: RecordScope,
+                    scope: Eligibility,
                     elo: bool,
                     prune: bool|
          -> Result<Vec<GameId>> {
@@ -6516,25 +6397,25 @@ mod tests {
         db.read(|p, c| {
             assert_eq!(p.playable_record(ids[1], c)?, record);
             let analysis_only = CompiledMetadata::new(Criteria {
-                scope: RecordScope::Analysis,
+                scope: Eligibility::Analysis,
                 ..Default::default()
             })?;
             assert!(!p.fragment_scope_empty(&analysis_only, c)?);
             for prune in [false, true] {
-                assert_eq!(read(p, c, RecordScope::Games, false, prune)?, vec![ids[0]]);
+                assert_eq!(read(p, c, Eligibility::Games, false, prune)?, vec![ids[0]]);
                 assert_eq!(
-                    read(p, c, RecordScope::Analysis, false, prune)?,
+                    read(p, c, Eligibility::Analysis, false, prune)?,
                     vec![ids[1]]
                 );
                 assert_eq!(
-                    read(p, c, RecordScope::GamesAndAnalysis, false, prune)?,
+                    read(p, c, Eligibility::GamesAndAnalysis, false, prune)?,
                     ids
                 );
                 assert_eq!(
-                    read(p, c, RecordScope::GamesAndAnalysis, true, prune)?,
+                    read(p, c, Eligibility::GamesAndAnalysis, true, prune)?,
                     vec![ids[0]]
                 );
-                assert!(read(p, c, RecordScope::GuidingTexts, false, prune).is_err());
+                assert!(read(p, c, Eligibility::GuidingTexts, false, prune).is_err());
             }
             assert_eq!(p.verify(c)?, 2);
             Ok(())
@@ -6580,7 +6461,7 @@ mod tests {
                 assert_eq!(p.id(), next);
                 assert_eq!(p.playable_record(ids[1], c)?, replacement);
                 assert_eq!(
-                    read(p, c, RecordScope::Analysis, false, true)?,
+                    read(p, c, Eligibility::Analysis, false, true)?,
                     vec![ids[1]]
                 );
                 assert_eq!(p.verify(c)?, 2);
@@ -6593,9 +6474,9 @@ mod tests {
             .unwrap();
         assert_eq!(stats.fact_writes, 1);
         db.read(|p, c| {
-            assert_eq!(read(p, c, RecordScope::Analysis, false, true)?, vec![]);
+            assert_eq!(read(p, c, Eligibility::Analysis, false, true)?, vec![]);
             let analysis_only = CompiledMetadata::new(Criteria {
-                scope: RecordScope::Analysis,
+                scope: Eligibility::Analysis,
                 ..Default::default()
             })?;
             assert!(p.fragment_scope_empty(&analysis_only, c)?);
@@ -6641,7 +6522,7 @@ mod tests {
             }),
             sort: Sort::Id,
         };
-        let check = |db: &UnifiedLab, games: &[Game], sid: SnapshotId| {
+        let check = |db: &UnifiedLab, games: &[Game], sid: Snapshot| {
             db.read(|p, c| {
                 assert_eq!(p.id(), sid);
                 let rows = plybyte_conformance::query(games, &q, c)?;

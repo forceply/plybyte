@@ -102,7 +102,7 @@ pub fn assert_transaction_lifecycle(db: &dyn Database) -> Result<()> {
 /// Recovery oracle for a fault-injected, reopened backend. A crash before acknowledgment may
 /// expose either complete state; an acknowledged durable commit MUST expose the new state.
 pub fn assert_recovery(
-    snapshot: &dyn Snapshot,
+    snapshot: &dyn StorageSnapshot,
     before: &[Game],
     after: &[Game],
     acknowledged: bool,
