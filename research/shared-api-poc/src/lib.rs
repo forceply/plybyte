@@ -232,18 +232,76 @@ pub mod parse;
 
 pub mod query;
 
-/// Backend-native variation access; each callback receives a transient
-/// branch path and a line view, never an owned annotated game. A backend
-/// may decode into its reusable Scratch type; path and line lifetimes
-/// must not escape the scoped reader.
+/// A line of canonical moves2 words, borrowed either from native mapped
+/// little-endian bytes or reusable decoded words. The callback lifetime
+/// is deliberately transient on both backends.
+#[derive(Clone, Copy, Debug)]
+pub struct VariationLine<'a>(LineWords<'a>);
+#[derive(Clone, Copy, Debug)]
+enum LineWords<'a> {
+    LittleEndian(&'a [u8]),
+    Native(&'a [u16]),
+}
+impl<'a> VariationLine<'a> {
+    pub fn from_le_bytes(words: &'a [u8]) -> Result<Self, ValidationError> {
+        if !words.len().is_multiple_of(2) {
+            return Err(ValidationError::Invalid("odd moves2 line"));
+        }
+        Ok(Self(LineWords::LittleEndian(words)))
+    }
+    pub fn from_words(words: &'a [u16]) -> Self {
+        Self(LineWords::Native(words))
+    }
+    pub fn len(self) -> usize {
+        match self.0 {
+            LineWords::LittleEndian(b) => b.len() / 2,
+            LineWords::Native(w) => w.len(),
+        }
+    }
+    pub fn is_empty(self) -> bool {
+        self.len() == 0
+    }
+    pub fn moves(self) -> impl ExactSizeIterator<Item = u16> + DoubleEndedIterator + 'a {
+        (0..self.len()).map(move |i| match self.0 {
+            LineWords::LittleEndian(b) => u16::from_le_bytes([b[i * 2], b[i * 2 + 1]]),
+            LineWords::Native(w) => w[i],
+        })
+    }
+}
+/// Backend-native variation access. Each callback receives a transient
+/// branch path and line view, never an owned annotated game. Native
+/// delivery order may differ; path identity is canonical, ordering is not
+/// promised. A visitor error stops delivery; an error from the underlying
+/// stream can follow an already delivered prefix.
 pub trait BorrowedVariations: BorrowedRecords {
-    type Variation<'a>
-    where
-        Self: 'a;
-    fn visit_variations<'a>(
-        &'a self,
+    fn visit_variations(
+        &self,
         id: GameId,
-        scratch: &'a mut Self::Scratch,
-        visit: impl FnMut(&[u32], Self::Variation<'a>) -> Result<(), Self::Error>,
+        scratch: &mut Self::Scratch,
+        visit: impl FnMut(&[u32], VariationLine<'_>) -> Result<(), Self::Error>,
     ) -> Result<(), Self::Error>;
+}
+#[cfg(test)]
+mod variation_view_tests {
+    use super::*;
+    #[test]
+    fn borrowed_native_and_mapped_words_are_identical() {
+        let words = [12, 0xffff, 257];
+        let bytes = [12, 0, 255, 255, 1, 1];
+        assert_eq!(
+            VariationLine::from_words(&words)
+                .moves()
+                .collect::<Vec<_>>(),
+            words
+        );
+        assert_eq!(
+            VariationLine::from_le_bytes(&bytes)
+                .unwrap()
+                .moves()
+                .rev()
+                .collect::<Vec<_>>(),
+            vec![257, 0xffff, 12]
+        );
+        assert!(VariationLine::from_le_bytes(&[1]).is_err());
+    }
 }
