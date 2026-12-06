@@ -385,6 +385,15 @@ impl Window {
             scope,
         })
     }
+    pub fn first(self) -> u16 {
+        self.first
+    }
+    pub fn last(self) -> u16 {
+        self.last
+    }
+    pub fn length(self) -> u16 {
+        self.length
+    }
     pub fn numbering(self) -> MoveNumbering {
         self.numbering
     }
@@ -539,6 +548,9 @@ impl Query {
     }
     pub fn sort(&self) -> Sort {
         self.sort
+    }
+    pub fn projection(&self) -> Projection {
+        self.projection
     }
     pub fn expression(&self) -> &Expr<RecordAtom> {
         &self.expression

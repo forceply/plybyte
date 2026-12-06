@@ -231,3 +231,19 @@ pub trait BorrowedRecords {
 pub mod parse;
 
 pub mod query;
+
+/// Backend-native variation access; each callback receives a transient
+/// branch path and a line view, never an owned annotated game. A backend
+/// may decode into its reusable Scratch type; path and line lifetimes
+/// must not escape the scoped reader.
+pub trait BorrowedVariations: BorrowedRecords {
+    type Variation<'a>
+    where
+        Self: 'a;
+    fn visit_variations<'a>(
+        &'a self,
+        id: GameId,
+        scratch: &'a mut Self::Scratch,
+        visit: impl FnMut(&[u32], Self::Variation<'a>) -> Result<(), Self::Error>,
+    ) -> Result<(), Self::Error>;
+}
