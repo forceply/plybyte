@@ -224,6 +224,7 @@ def main():
 name="plybyte-direct-consumer"
 version="0.0.0"
 edition="2021"
+[workspace]
 [dependencies]
 plybyte={{version="={VERSION}",features=["cbvault"]}}
 plybyte-lmdb-sys="={VERSION}"
@@ -247,6 +248,7 @@ cc="1"
     (out/"consumer-tree.txt").write_text(graph)
     assert "bindgen v" not in graph and "clang-sys v" not in graph and "redb v" not in graph
     cr("test","--locked","--","--nocapture")
+    shutil.copyfile(consumer/"Cargo.lock",out/"consumer-Cargo.lock")
     cr("install","--locked","--registry","crates-io","--version","="+VERSION,"--root",out/"installed","plybyte-cli")
     exe=out/"installed/bin/plybyte"
     if not exe.exists():exe=exe.with_suffix(".exe")
@@ -260,7 +262,7 @@ cc="1"
     (conflict/"other/src/lib.rs").write_text("")
     (conflict/"other/build.rs").write_text("fn main(){}\n")
     (conflict/"other/Cargo.toml").write_text('[package]\nname="another-lmdb"\nversion="0.0.0"\nedition="2021"\nlinks="lmdb"\n')
-    (conflict/"Cargo.toml").write_text(f'[package]\nname="conflict"\nversion="0.0.0"\nedition="2021"\n[dependencies]\nplybyte-lmdb-sys="={VERSION}"\nanother-lmdb={{path="other"}}\n')
+    (conflict/"Cargo.toml").write_text(f'[package]\nname="conflict"\nversion="0.0.0"\nedition="2021"\n[workspace]\n[dependencies]\nplybyte-lmdb-sys="={VERSION}"\nanother-lmdb={{path="other"}}\n')
     p=subprocess.run(["cargo","--config",str(cfg),"metadata","--format-version","1"],cwd=conflict,env=env,text=True,capture_output=True)
     (out/"link-conflict.txt").write_text(p.stderr)
     assert p.returncode and "links" in p.stderr and "lmdb" in p.stderr,p.stderr

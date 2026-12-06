@@ -56,7 +56,7 @@ def generate(consumer: Path, syscrate: Path):
         funcs.append(name)
     c.append("}")
     (consumer/"abi.c").write_text("\n".join(c)+"\n")
-    (consumer/"build.rs").write_text("fn main(){cc::Build::new().file(\"abi.c\").include("+repr(header.as_posix()).replace("'","\"")+").flag_if_supported(\"-Werror=incompatible-pointer-types\").flag_if_supported(\"/we4133\").compile(\"plybyte_abi_probe\");}\n")
+    (consumer/"build.rs").write_text("fn main(){cc::Build::new().file(\"abi.c\").include("+repr(header.as_posix()).replace("'","\"")+").flag_if_supported(\"-Werror=incompatible-pointer-types\").flag_if_supported(\"/we4133\").flag_if_supported(\"/we4113\").compile(\"plybyte_abi_probe\");}\n")
     rust=["use plybyte_lmdb_sys::*;","use std::mem::{size_of, align_of, offset_of};",
           "unsafe extern \"C\" { fn p6_abi_value(i: usize) -> u64; fn p6_signatures(); }",
           "#[test] fn check_native_abi() { unsafe { p6_signatures(); }"]
