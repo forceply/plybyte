@@ -23,6 +23,7 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install 1.97.1 --profile minimal
       - run: cargo test --locked -p plybyte-index-lab --features native
+      - run: cargo test --locked -p plybyte-index-lab --features persistent
       - run: cargo test --locked -p plybyte --test native_preview
       - run: cargo build --locked -p plybyte --example reference_page_probe
   paired:

@@ -66,3 +66,7 @@ required-features = ["native", "cbvault"]
 [[example]]
 name = "preview_header_batches"
 required-features = ["native"]
+
+[[example]]
+name = "reference_page_probe"
+required-features = ["native"]
