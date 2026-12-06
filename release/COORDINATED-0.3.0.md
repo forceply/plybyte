@@ -68,8 +68,13 @@ runs found harness defects (incorrect std::io::Cursor alias import,
 and CBVault top-level --help exits 2). Both corrected on the isolated
 preflight branch; use the final workflow receipt before accepting.
 The earlier 0.2 release workflow and lock cannot publish the coordinated
-0.3 dependency tree. Language release scripts still need the corresponding
-0.3 stage and separate six-platform bundle qualification.
+0.3 dependency tree. The corresponding 0.3 Python/N-API source stage and committed lock are
+now implemented; normal/build dependency notice inventory completed
+156 packages with 98 unique license texts and zero missing local texts.
+The six-platform wheel/add-on, strict PyPI metadata, assembled npm install
+and 64-bit lossless ID gates are separate [workflow 47680775371](https://github.com/itshak/plybyte/actions/runs/47680775371).
+Use actual completed results; staged dependencies alone do not imply binary
+qualification.
 
 ## Release gates and owner action
 
@@ -104,3 +109,21 @@ After each upload verify the registry index/version and independent
 fresh consumer (no patches/Git dependencies); then advance dependents
 in graph order. Never silently retry or skip ambiguous publish errors.
 No unrelated feature research or BlindBase production migration needed.
+
+
+## Isolated application receipt
+
+The newly pinned BlindBase owner passed 304 unit tests, 17 ChessBase
+integration tests, strict Clippy, all original frozen 100k Reference
+result/cursor oracles against both accepted owners, and a repeat of five
+alternating split-output runs. Either-player rows improved 678.61 to
+157.63 ms, both-player rows 536.80 to 128.40 ms. All 100k generated
+classic/2CBH common records and both native imported readbacks agreed;
+four explorer digests and source hashes matched. Exact local private
+acceptance checkpoint 16df6ff5 on
+experiment/p0-coordinated-annotation-adoption. Original a3cc8ac
+application and fallback unchanged. Root repeat overhead 1.6–3.4%,
+some e4 statistics/count/next measurements ~10–12% slower; no universal
+performance claim. Full desktop compile, physical accessibility and
+consolidated packaged application acceptance are separately tracked.
+No new GUI annotation capability enabled.
