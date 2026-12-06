@@ -10,6 +10,7 @@ use chessdb_core_poc::{
 };
 use gigachess::{Board, Color, Move, Role};
 use plybyte_core::{records::RecordScope, Cancel, Game, GameId, Line};
+use plybyte_index_lab::Source;
 use plybyte_native::unified_api::UnifiedLab;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -160,46 +161,139 @@ fn main() -> Any<()> {
         .iter()
         .map(|(_, e)| q::Query::new(e.clone()).with_eligibility(q::Eligibility::GamesAndAnalysis))
         .collect();
-    let (expected,table_bytes,inventory)=lab.read_with_cancel(&c,|s,c|{
-        let mut expected=vec![vec![];cases.len()];let mut h=Sha256::new();let mut records=0u64;let mut item_count=0u64;let mut witness_count=0u64;
-        s.visit_records(c,|r|{
-            if !RecordScope::GamesAndAnalysis.accepts(r.attributes.kind){return Ok(());}
-            let g=&r.game; let id=g.header.id;
-            let mut items=Vec::new();owned(&g.line,&mut vec![],0,&mut items);
-            let mut actual=Vec::new();
-            assert!(s.visit_shared_annotations(id,Demand::ALL,|a|{
-                assert!(a.provenance.is_none());
-                let (path,ply,tag)=match a.attachment {
-                    Attachment::Initial{path}=>(path,None,0),
-                    Attachment::Move{path,ply,placement}=>(path,Some(ply),match placement{Placement::Before=>1,Placement::After=>2,Placement::Unspecified=>3,_=>panic!("placement")}),
-                    _=>panic!("unexpected stored attachment")
+    let (snapshot, high, count, table_bytes) = lab.read_with_cancel(&c, |s, _| {
+        Ok((
+            s.id(),
+            s.high_water()?,
+            s.count()?,
+            s.physical_table_bytes()?,
+        ))
+    })?;
+    assert_eq!(high, count, "fresh compacted fixture must have dense IDs");
+    let mut expected = vec![vec![]; cases.len()];
+    let mut h = Sha256::new();
+    let mut records = 0u64;
+    let mut item_count = 0u64;
+    let mut witness_count = 0u64;
+    for first in (1..=high).step_by(512) {
+        lab.read_with_cancel(&c, |s, c| {
+            assert_eq!(s.id(), snapshot);
+            for raw in first..=(first + 511).min(high) {
+                let r = s.playable_record(GameId(raw), c)?;
+                if !RecordScope::GamesAndAnalysis.accepts(r.attributes.kind) {
+                    continue;
+                }
+                let g = &r.game;
+                let id = g.header.id;
+                let mut items = Vec::new();
+                owned(&g.line, &mut vec![], 0, &mut items);
+                let mut actual = Vec::new();
+                assert!(s.visit_shared_annotations(
+                    id,
+                    Demand::ALL,
+                    |a| {
+                        assert!(a.provenance.is_none());
+                        let (path, ply, tag) = match a.attachment {
+                            Attachment::Initial { path } => (path, None, 0),
+                            Attachment::Move {
+                                path,
+                                ply,
+                                placement,
+                            } => (
+                                path,
+                                Some(ply),
+                                match placement {
+                                    Placement::Before => 1,
+                                    Placement::After => 2,
+                                    Placement::Unspecified => 3,
+                                    _ => panic!("placement"),
+                                },
+                            ),
+                            _ => panic!("unexpected stored attachment"),
+                        };
+                        let (t, v) = match a.value {
+                            AnnValue::Text(t) => (t.to_owned(), 0),
+                            AnnValue::Symbol(v) => (String::new(), v),
+                            _ => panic!("unexpected stored value"),
+                        };
+                        actual.push((path.to_vec(), ply, tag, t, v));
+                        Ok(())
+                    },
+                    c
+                )?);
+                assert_eq!(items, actual, "record {}", id.0);
+                records += 1;
+                item_count += items.len() as u64;
+                h.update(id.0.to_le_bytes());
+                h.update(serde_json::to_vec(&items).unwrap());
+                let any = !items.is_empty();
+                let text = items.iter().any(|x| x.2 != 3);
+                let symbol = items.iter().any(|x| x.4 == 1);
+                let initial = items.iter().any(|x| x.2 == 0);
+                let variation = items
+                    .iter()
+                    .any(|x| !x.0.is_empty() && matches!(x.2, 1 | 2));
+                let contains = items.iter().any(|x| {
+                    let mut s = String::new();
+                    fold_into(&x.3, &mut s);
+                    s.contains("the")
+                });
+                let year = g.header.date.year.is_some_and(|v| v >= 2020);
+                let w1 = if symbol {
+                    witnesses(g, &target, false)?
+                } else {
+                    vec![]
                 };
-                let (t,v)=match a.value{AnnValue::Text(t)=>(t.to_owned(),0),AnnValue::Symbol(v)=>(String::new(),v),_=>panic!("unexpected stored value")};
-                actual.push((path.to_vec(),ply,tag,t,v));Ok(())
-            },c)?);
-            assert_eq!(items,actual,"record {}",id.0);
-            records+=1;item_count+=items.len() as u64;h.update(id.0.to_le_bytes());h.update(serde_json::to_vec(&items).unwrap());
-            let any=!items.is_empty();let text=items.iter().any(|x|x.2!=3);
-            let symbol=items.iter().any(|x|x.4==1);
-            let initial=items.iter().any(|x|x.2==0);
-            let variation=items.iter().any(|x|!x.0.is_empty()&&matches!(x.2,1|2));
-            let contains=items.iter().any(|x|{let mut s=String::new();fold_into(&x.3,&mut s);s.contains("the")});
-            let year=g.header.date.year.is_some_and(|v|v>=2020);
-            let w1=if symbol{witnesses(g,&target,false)?}else{vec![]};
-            let w2=if text{witnesses(g,&target,true)?}else{vec![]};
-            for (index,w) in [(9,&w1),(10,&w2)] {
-                if (index==9&&symbol)||(index==10&&text) {
-                    let query=queries[index].clone().with_projection(q::Projection::AllWitnesses);
-                    let got=s.shared_record_witnesses(GameId(id.0),&query,c)?;
-                    assert_eq!(got.as_deref(),if w.is_empty(){None}else{Some(w.as_slice())},"witness {} case {}",id.0,index);
-                    witness_count+=w.len() as u64;
+                let w2 = if text {
+                    witnesses(g, &target, true)?
+                } else {
+                    vec![]
+                };
+                for (index, w) in [(9, &w1), (10, &w2)] {
+                    if (index == 9 && symbol) || (index == 10 && text) {
+                        let query = queries[index]
+                            .clone()
+                            .with_projection(q::Projection::AllWitnesses);
+                        let got = s.shared_record_witnesses(GameId(id.0), &query, c)?;
+                        assert_eq!(
+                            got.as_deref(),
+                            if w.is_empty() {
+                                None
+                            } else {
+                                Some(w.as_slice())
+                            },
+                            "witness {} case {}",
+                            id.0,
+                            index
+                        );
+                        witness_count += w.len() as u64;
+                    }
+                }
+                for (i, yes) in [
+                    any,
+                    !any,
+                    text,
+                    symbol,
+                    initial,
+                    variation,
+                    contains,
+                    text && symbol,
+                    year && text,
+                    !w1.is_empty(),
+                    !w2.is_empty(),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    if yes {
+                        expected[i].push(chessdb_core_poc::GameId(id.0));
+                    }
                 }
             }
-            for (i,yes) in [any,!any,text,symbol,initial,variation,contains,text&&symbol,year&&text,!w1.is_empty(),!w2.is_empty()].into_iter().enumerate(){if yes{expected[i].push(chessdb_core_poc::GameId(id.0));}}
             Ok(())
         })?;
-        Ok((expected,s.physical_table_bytes()?,json!({"records":records,"items":item_count,"witnesses":witness_count,"sha256":format!("{:x}",h.finalize())})))
-    })?;
+    }
+    let inventory = json!({"records":records,"items":item_count,"witnesses":witness_count,"sha256":format!("{:x}",h.finalize())});
     let mut reports = Vec::new();
     for (i, (name, _)) in cases.iter().enumerate() {
         let query = &queries[i];
@@ -210,6 +304,7 @@ fn main() -> Any<()> {
             for arm in [round % 2, 1 - round % 2] {
                 let start = Instant::now();
                 let (p, a) = lab.read_with_cancel(&c, |s, c| {
+                    assert_eq!(s.id(), snapshot);
                     s.shared_query_page_annotation_profile(
                         query,
                         &q::PageRequest::new(1000).unwrap().with_total(),
@@ -233,6 +328,7 @@ fn main() -> Any<()> {
             let mut got = Vec::new();
             loop {
                 let (p, _) = lab.read_with_cancel(&c, |s, c| {
+                    assert_eq!(s.id(), snapshot);
                     s.shared_query_page_annotation_profile(query, &req, c, true, arm)
                 })?;
                 got.extend(p.page.ids);
