@@ -683,6 +683,15 @@ impl ReadSnapshot<'_> {
         self.inner
             .shared_query_page_measured(query, request, self.cancel)
     }
+    #[doc(hidden)]
+    pub fn shared_query_page_replay_control(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        request: &chessdb_core_poc::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb_core_poc::query::MeasuredPage> {
+        self.inner
+            .shared_query_page_replay_control(query, request, self.cancel)
+    }
     /// Full exact first-mainline explorer statistics and a bounded stable
     /// ranked page over the same snapshot and metadata selection.
     pub fn shared_opening_page(

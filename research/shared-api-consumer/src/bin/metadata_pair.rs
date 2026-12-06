@@ -425,6 +425,51 @@ fn main() {
         if !scale {
             let w = q::Window::new(
                 1,
+                4,
+                1,
+                plybyte::fragment::MoveNumbering::Relative,
+                q::VariationScope::Mainline,
+            )
+            .unwrap();
+            let early = |n| {
+                q::Expr::atom(q::BoardAtom::Material(q::MaterialCondition {
+                    white: q::SideMaterial {
+                        queens: Some(q::Count::exactly(n)),
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                }))
+            };
+            let exists = |expr| {
+                q::Expr::atom(q::RecordAtom::Exists(
+                    q::PositionSearch::new(expr, w).unwrap(),
+                ))
+            };
+            cases.extend([
+                (
+                    "material-negated-early",
+                    exists(early(3)).negate(),
+                    q::Sort::Id,
+                ),
+                (
+                    "material-board-or",
+                    exists(early(3).or(early(1))),
+                    q::Sort::Id,
+                ),
+                (
+                    "material-independent-and",
+                    exists(early(3)).and(exists(early(1))),
+                    q::Sort::Id,
+                ),
+                (
+                    "material-record-or",
+                    exists(early(3)).or(exists(early(1))),
+                    q::Sort::Id,
+                ),
+                ("material-board-not", exists(early(3).negate()), q::Sort::Id),
+            ]);
+            let w = q::Window::new(
+                1,
                 40,
                 3,
                 plybyte::fragment::MoveNumbering::Relative,
@@ -530,6 +575,7 @@ fn main() {
         let mut times_cb = Vec::new();
         let mut times_pb = Vec::new();
         let diagnostics;
+        let mut control_times = Vec::new();
         for round in 0..3 {
             let mut cb_first = None;
             let mut pb_first = None;
@@ -561,6 +607,39 @@ fn main() {
                 "{name} first-page order"
             );
         }
+        if name.starts_with("material-") {
+            db.read(&c, |s| {
+                for round in 0..3 {
+                    let mut auto = None;
+                    let mut control = None;
+                    for run_auto in if round % 2 == 0 {
+                        [false, true]
+                    } else {
+                        [true, false]
+                    } {
+                        let t = Instant::now();
+                        let measured = if run_auto {
+                            s.shared_query_page_measured(&query, &first)?
+                        } else {
+                            s.shared_query_page_replay_control(&query, &first)?
+                        };
+                        let ms = t.elapsed().as_secs_f64() * 1000.;
+                        if run_auto {
+                            auto = Some(measured)
+                        } else {
+                            control_times.push(ms);
+                            control = Some(measured);
+                        }
+                    }
+                    let (a, b) = (auto.unwrap(), control.unwrap());
+                    assert_eq!(a.page, b.page, "{name} same snapshot control");
+                    assert_eq!(a.diagnostics.matches, b.diagnostics.matches);
+                    assert!(a.diagnostics.replayed_records <= b.diagnostics.replayed_records);
+                }
+                Ok(())
+            })
+            .unwrap();
+        }
         {
             let a = session
                 .page_measured(common, &first, q::Cancellation::default())
@@ -572,10 +651,21 @@ fn main() {
                 serde_json::json!({
                     "header_only":d.header_only,"resumed_id_scan":d.resumed_id_scan,
                     "eligible_headers":d.eligible_headers,"header_accepted":d.header_accepted,
-                    "header_rejected":d.header_rejected,"replayed_records":d.replayed_records,"matches":d.matches
+                    "header_rejected":d.header_rejected,"replayed_records":d.replayed_records,"matches":d.matches,"summary_records":d.summary_records,"summary_decided":d.summary_decided,"summary_sampled":d.summary_sampled,"summary_sample_possible":d.summary_sample_possible
                 })
             };
-            assert_eq!(a.diagnostics, b.diagnostics, "{name} actual plan counts");
+            assert_eq!(
+                a.diagnostics.eligible_headers, b.diagnostics.eligible_headers,
+                "{name} eligibility"
+            );
+            assert_eq!(
+                a.diagnostics.matches, b.diagnostics.matches,
+                "{name} matches"
+            );
+            assert!(
+                b.diagnostics.replayed_records <= a.diagnostics.replayed_records,
+                "{name} replay count"
+            );
             diagnostics = serde_json::json!({"cbvault":counts(a.diagnostics),"plybyte":counts(b.diagnostics)});
             if name == "header-selective-position" {
                 assert_eq!(a.diagnostics.replayed_records, 0);
@@ -686,7 +776,7 @@ fn main() {
             })
             .unwrap();
         }
-        reports.insert(name.into(),serde_json::json!({"count":actual.len(),"membership_sha256":format!("{:x}",hash.finalize()),"cbvault_first_page_ms":times_cb,"plybyte_first_page_ms":times_pb,"diagnostics":diagnostics,"legacy_material_reference":legacy,"witness_count":witness_count,"witness_sha256":format!("{:x}",witness_hash.finalize())}));
+        reports.insert(name.into(),serde_json::json!({"count":actual.len(),"membership_sha256":format!("{:x}",hash.finalize()),"cbvault_first_page_ms":times_cb,"plybyte_first_page_ms":times_pb,"diagnostics":diagnostics,"legacy_material_reference":legacy,"plybyte_replay_control_ms":control_times,"witness_count":witness_count,"witness_sha256":format!("{:x}",witness_hash.finalize())}));
     }
     let mut explorer_reports = serde_json::Map::new();
     if !scale {

@@ -356,6 +356,57 @@ impl EarlySummary {
         };
         Ok(e.may_match(q).unwrap_or(true))
     }
+    /// Borrow the established sparse/early format, decode once, and expose
+    /// only conservative count and square facts to the shared planner.
+    pub fn shared_material_bounds(
+        bytes: &[u8],
+        cap: usize,
+    ) -> Result<(
+        chessdb_core_poc::material::MaterialBounds,
+        Option<(u16, chessdb_core_poc::material::MaterialBounds)>,
+    )> {
+        use chessdb_core_poc::material::MaterialBounds;
+        let (base, tail) = Self::sparse_early_parts(bytes, cap)?;
+        let (ever, always) = FragmentSummary::sparse_planes(base)?;
+        let counts = &base[base.len() - 25..];
+        if counts[24] == 0
+            || counts[24] > 3
+            || (0..12).any(|i| {
+                counts[i] > counts[i + 12]
+                    || u32::from(counts[i]) < always[i].count_ones()
+                    || u32::from(counts[i + 12]) > ever[i].count_ones()
+            })
+        {
+            return Err(Error::Corrupt("material summary bounds".into()));
+        }
+        let full = MaterialBounds {
+            min: std::array::from_fn(|i| i16::from(counts[i])),
+            max: std::array::from_fn(|i| i16::from(counts[i + 12])),
+            ever,
+            always,
+        };
+        let early = if tail.is_empty() {
+            None
+        } else {
+            let label = u16::from_le_bytes([tail[0], tail[1]]);
+            if label == 0 {
+                return Err(Error::Corrupt("zero FEN label".into()));
+            }
+            let e = if cap == 98 {
+                Self::decode(tail)?.ever
+            } else {
+                unpack_lower(ever, &tail[2..])?
+            };
+            if e.iter().zip(ever).any(|(a, b)| *a & !b != 0) {
+                return Err(Error::Corrupt("material early subset".into()));
+            }
+            let mut b = full;
+            b.intersect_early(e);
+            // Inconsistent tightened counts are uncertain, not a proof.
+            Some((label, b))
+        };
+        Ok((full, early))
+    }
     pub fn sparse_early_base(bytes: &[u8], cap: usize) -> Result<FragmentSummary> {
         FragmentSummary::decode_sparse(Self::sparse_early_parts(bytes, cap)?.0)
     }

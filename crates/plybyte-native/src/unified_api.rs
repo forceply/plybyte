@@ -433,6 +433,46 @@ impl SummaryMode {
             _ => return Err(bad("summary mode disabled")),
         })
     }
+    fn shared_material_exclusions(
+        self,
+        b: &[u8],
+        plan: &chessdb_core_poc::query::ReplayPlan,
+    ) -> Result<u64> {
+        use chessdb_core_poc::material::MaterialBounds;
+        let b = self.payload(b)?;
+        if let Some(cap) = self.early_cap() {
+            let (full, early) = EarlySummary::shared_material_bounds(b, cap)?;
+            return Ok(
+                plan.material_exclusions(&full, early.as_ref().map(|(label, b)| (*label, b, 10)))
+            );
+        }
+        let full = match self {
+            Self::Full => FragmentSummary::decode(b)?,
+            Self::Compact => FragmentSummary::decode_compact(b)?,
+            Self::Sparse => FragmentSummary::decode_sparse(b)?,
+            Self::Early => {
+                let n = b
+                    .len()
+                    .checked_sub(EarlySummary::BYTES)
+                    .ok_or_else(|| bad("early summary length"))?;
+                FragmentSummary::decode_compact(&b[..n])?
+            }
+            Self::Ever | Self::Off => return Ok(0),
+            _ => return Err(bad("shared material summary mode")),
+        }
+        .encode();
+        let bounds = MaterialBounds {
+            min: std::array::from_fn(|i| i16::from(full[192 + i])),
+            max: std::array::from_fn(|i| i16::from(full[204 + i])),
+            ever: std::array::from_fn(|i| {
+                u64::from_le_bytes(full[i * 8..i * 8 + 8].try_into().unwrap())
+            }),
+            always: std::array::from_fn(|i| {
+                u64::from_le_bytes(full[96 + i * 8..104 + i * 8].try_into().unwrap())
+            }),
+        };
+        Ok(plan.material_exclusions(&bounds, None))
+    }
     fn may_match_pattern(self, b: &[u8], q: &Pattern) -> Result<bool> {
         let b = self.payload(b)?;
         if let Some(cap) = self.early_cap() {
@@ -2734,6 +2774,24 @@ impl Pinned<'_> {
         request: &chessdb_core_poc::query::PageRequest,
         c: &Cancel,
     ) -> Result<chessdb_core_poc::query::MeasuredPage> {
+        self.shared_query_page_mode(query, request, c, true)
+    }
+    /// Experimental exact same-snapshot control for planner qualification.
+    pub fn shared_query_page_replay_control(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        request: &chessdb_core_poc::query::PageRequest,
+        c: &Cancel,
+    ) -> Result<chessdb_core_poc::query::MeasuredPage> {
+        self.shared_query_page_mode(query, request, c, false)
+    }
+    fn shared_query_page_mode(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        request: &chessdb_core_poc::query::PageRequest,
+        c: &Cancel,
+        use_summary: bool,
+    ) -> Result<chessdb_core_poc::query::MeasuredPage> {
         use chessdb_core_poc::query as q;
         c.check()?;
         if query.projection() != q::Projection::Ids {
@@ -2759,6 +2817,24 @@ impl Pinned<'_> {
             resumed_id_scan: resume.is_some(),
             ..Default::default()
         };
+        // Sampling selects only the execution path; it never selects
+        // records. Disable sampling for cheap count-free ID pages.
+        let mut prune = use_summary
+            && self.summaries.enabled()
+            && self.summaries != SummaryMode::Ever
+            && plan.has_material_bounds();
+        if prune && self.count()? >= 4096 && resume.is_none() {
+            for row in self.tables.summary.iter(self.tx).map_err(io)?.take(64) {
+                c.check()?;
+                let (_, bytes) = row.map_err(io)?;
+                diagnostics.summary_sampled += 1;
+                diagnostics.summary_sample_possible +=
+                    u64::from(self.summaries.shared_material_exclusions(bytes, &plan)? == 0);
+            }
+            if diagnostics.summary_sampled == 64 && diagnostics.summary_sample_possible >= 56 {
+                prune = false;
+            }
+        }
         let bounds = (
             resume.as_ref().map_or(std::ops::Bound::Unbounded, |k| {
                 std::ops::Bound::Excluded(k.as_slice())
@@ -2781,17 +2857,47 @@ impl Pinned<'_> {
                 if let Some(answer) = plan.header_decision(&view, &mut scratch) {
                     (answer, true)
                 } else {
-                    state.reset();
-                    diagnostics.replayed_records += 1;
-                    self.replay_shared_record(id, view.id_and_plies().1, &mut state, c)?;
-                    (
-                        state
-                            .finish(&view, &mut scratch)
-                            .map_err(shared_query_error)?
-                            .0
-                            == q::Truth::Yes,
-                        false,
-                    )
+                    let excluded = if prune {
+                        if let Some(bytes) = self.tables.summary.get(self.tx, k).map_err(io)? {
+                            diagnostics.summary_records += 1;
+                            self.summaries.shared_material_exclusions(bytes, &plan)?
+                        } else {
+                            0
+                        }
+                    } else {
+                        0
+                    };
+                    if excluded != 0 {
+                        if let Some(answer) = plan.summary_decision(&view, &mut scratch, excluded) {
+                            diagnostics.summary_decided += 1;
+                            (answer, false)
+                        } else {
+                            state.reset();
+                            state.exclude_material(excluded);
+                            diagnostics.replayed_records += 1;
+                            self.replay_shared_record(id, view.id_and_plies().1, &mut state, c)?;
+                            (
+                                state
+                                    .finish(&view, &mut scratch)
+                                    .map_err(shared_query_error)?
+                                    .0
+                                    == q::Truth::Yes,
+                                false,
+                            )
+                        }
+                    } else {
+                        state.reset();
+                        diagnostics.replayed_records += 1;
+                        self.replay_shared_record(id, view.id_and_plies().1, &mut state, c)?;
+                        (
+                            state
+                                .finish(&view, &mut scratch)
+                                .map_err(shared_query_error)?
+                                .0
+                                == q::Truth::Yes,
+                            false,
+                        )
+                    }
                 }
             } else {
                 state.reset();
