@@ -30,6 +30,57 @@ fn number(field: q::NumberField, min: Option<u32>, max: Option<u32>) -> q::Expr<
 fn missing(field: q::Field) -> q::Expr<q::RecordAtom> {
     q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Missing(field)))
 }
+/// Reference adapter for the *independent* reviewed legacy implementation.
+/// The common production backends consume the same nominal MaterialCondition;
+/// this conversion exists only in the comparison harness.
+fn legacy_material(
+    m: &q::MaterialCondition,
+    last: u16,
+    length: u16,
+) -> cbvault_material_reference::query::MaterialQuery {
+    use cbvault_material_reference::query as r;
+    let count = |c: q::Count| r::Count {
+        min: c.min,
+        max: c.max,
+    };
+    let side = |s: q::SideMaterial| r::SideMaterial {
+        queens: s.queens.map(count),
+        rooks: s.rooks.map(count),
+        bishops: s.bishops.map(count),
+        knights: s.knights.map(count),
+        pawns: s.pawns.map(count),
+        minors: s.minors.map(count),
+        total: s.total.map(count),
+        pawn_flags: r::PawnFlags {
+            doubled: s.pawn_flags.doubled,
+            passed: s.pawn_flags.passed,
+            connected: s.pawn_flags.connected,
+            isolated: s.pawn_flags.isolated,
+            backward: s.pawn_flags.backward,
+        },
+    };
+    r::MaterialQuery {
+        white: side(m.white),
+        black: side(m.black),
+        ignore_colours: m.ignore_colours,
+        difference: m.difference,
+        total: m.total,
+        tablebases: m.tablebases,
+        opposite_bishops: m.opposite_bishops,
+        even_bishops: m.even_bishops,
+        good_bishop: m.good_bishop,
+        bad_bishop: m.bad_bishop,
+        blocked: m.blocked,
+        not_blocked: m.not_blocked,
+        symmetric: m.symmetric,
+        not_symmetric: m.not_symmetric,
+        both_wings: m.both_wings,
+        one_wing: m.one_wing,
+        length,
+        last,
+        numbering: r::MoveNumbering::Relative,
+    }
+}
 fn main() {
     let a: Vec<_> = std::env::args_os().skip(1).collect();
     assert!(
@@ -285,6 +336,111 @@ fn main() {
             ),
         ]);
     }
+    let material_ref = cbvault_material_reference::bridge::Database::open(source).unwrap();
+    let mut material_cases = BTreeMap::new();
+    if temporal {
+        let side = q::SideMaterial {
+            queens: Some(q::Count::exactly(0)),
+            rooks: Some(q::Count::exactly(1)),
+            minors: Some(q::Count::exactly(0)),
+            ..Default::default()
+        };
+        let rook = q::MaterialCondition {
+            white: side,
+            black: side,
+            ..Default::default()
+        };
+        let passed = q::MaterialCondition {
+            white: q::SideMaterial {
+                pawn_flags: q::PawnFlags {
+                    passed: Some(true),
+                    doubled: Some(false),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let backward = q::MaterialCondition {
+            white: q::SideMaterial {
+                pawn_flags: q::PawnFlags {
+                    backward: Some(true),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            ignore_colours: true,
+            ..Default::default()
+        };
+        let difference = q::MaterialCondition {
+            black: q::SideMaterial {
+                pawns: Some(q::Count::exactly(-1)),
+                ..Default::default()
+            },
+            difference: true,
+            ignore_colours: true,
+            ..Default::default()
+        };
+        let total = q::MaterialCondition {
+            white: q::SideMaterial {
+                minors: Some(q::Count { min: 0, max: 1 }),
+                ..Default::default()
+            },
+            total: true,
+            ..Default::default()
+        };
+        let opposite = q::MaterialCondition {
+            opposite_bishops: true,
+            ..Default::default()
+        };
+        for (name, condition, last, length) in [
+            ("material-rook-ending", rook, 999, 1),
+            ("material-passed-length3", passed.clone(), 40, 3),
+            ("material-backward-swapped", backward, 999, 1),
+            ("material-difference", difference, 40, 1),
+            ("material-total-minors", total, 999, 1),
+            ("material-opposite-bishops", opposite, 999, 1),
+        ] {
+            if scale && !matches!(name, "material-rook-ending" | "material-passed-length3") {
+                continue;
+            }
+            material_cases.insert(name, legacy_material(&condition, last, length));
+            let w = q::Window::new(
+                1,
+                last,
+                length,
+                plybyte::fragment::MoveNumbering::Relative,
+                q::VariationScope::Mainline,
+            )
+            .unwrap();
+            cases.push((
+                name,
+                q::Expr::atom(q::RecordAtom::Exists(
+                    q::PositionSearch::new(q::Expr::atom(q::BoardAtom::Material(condition)), w)
+                        .unwrap(),
+                )),
+                q::Sort::Id,
+            ));
+        }
+        if !scale {
+            let w = q::Window::new(
+                1,
+                40,
+                3,
+                plybyte::fragment::MoveNumbering::Relative,
+                q::VariationScope::AllVariations,
+            )
+            .unwrap();
+            cases.push((
+                "material-variation-passed",
+                q::Expr::atom(q::RecordAtom::Exists(
+                    q::PositionSearch::new(q::Expr::atom(q::BoardAtom::Material(passed)), w)
+                        .unwrap(),
+                )),
+                q::Sort::Id,
+            ));
+        }
+    }
     if scale {
         cases.retain(|(name, _, _)| {
             matches!(
@@ -295,6 +451,8 @@ fn main() {
                     | "header-unknown-position"
                     | "variation-independent"
                     | "terminal-mate"
+                    | "material-rook-ending"
+                    | "material-passed-length3"
             )
         });
     }
@@ -467,13 +625,24 @@ fn main() {
             })
             .unwrap();
         assert_eq!(actual, expected, "{name} complete ordered membership");
+        let legacy=material_cases.get(name).map(|m|{
+            use cbvault_material_reference::query as r;
+            let query=r::GameDataQuery{material:Some(m.clone()),..Default::default()};
+            let start=Instant::now();
+            let found=r::search(&material_ref,&query,1).unwrap();
+            let elapsed=start.elapsed().as_secs_f64()*1000.;
+            assert!(found.complete&&found.failed==0,"{name} legacy reference complete");
+            assert_eq!(found.ids.iter().map(|&id|u64::from(id)).collect::<Vec<_>>(),actual,"{name} independent PR16 reference membership");
+            serde_json::json!({"count":found.ids.len(),"elapsed_ms":elapsed,"replayed":found.replayed,"records":found.records,"revision":"252ea14d50392a7daf08a700238a60d17b584730","workers":1})
+        });
+
         let mut hash = Sha256::new();
         for id in &actual {
             hash.update(id.to_be_bytes());
         }
         let mut witness_count = 0u64;
         let mut witness_hash = Sha256::new();
-        if temporal_names.contains(&name) {
+        if temporal_names.contains(&name) || name.starts_with("material-") {
             let projected = query.clone().with_projection(q::Projection::AllWitnesses);
             db.read(&c, |s| {
                 for &source in &actual {
@@ -517,7 +686,7 @@ fn main() {
             })
             .unwrap();
         }
-        reports.insert(name.into(),serde_json::json!({"count":actual.len(),"membership_sha256":format!("{:x}",hash.finalize()),"cbvault_first_page_ms":times_cb,"plybyte_first_page_ms":times_pb,"diagnostics":diagnostics,"witness_count":witness_count,"witness_sha256":format!("{:x}",witness_hash.finalize())}));
+        reports.insert(name.into(),serde_json::json!({"count":actual.len(),"membership_sha256":format!("{:x}",hash.finalize()),"cbvault_first_page_ms":times_cb,"plybyte_first_page_ms":times_pb,"diagnostics":diagnostics,"legacy_material_reference":legacy,"witness_count":witness_count,"witness_sha256":format!("{:x}",witness_hash.finalize())}));
     }
     let mut explorer_reports = serde_json::Map::new();
     if !scale {

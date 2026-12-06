@@ -2278,3 +2278,72 @@ fn shared_opening_explorer_first_mainline_terminal_and_ranked_snapshot() {
     ));
     db.close();
 }
+
+#[test]
+fn shared_material_independent_and_simultaneous_native() {
+    use plybyte::native_query as q;
+    let root = scratch();
+    let db = NativeDatabase::create(
+        &root.0.join("shared-material"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
+    let c = Cancel::default();
+    db.import_pgn(Input::new("[Event \"Captures\"]\n[Result \"*\"]\n\n1. e4 d5 2. exd5 Qxd5 *\n\n[Event \"Quiet\"]\n[Result \"*\"]\n\n1. e4 e5 *\n"),2,&c).unwrap();
+    let side = |n| q::SideMaterial {
+        pawns: Some(q::Count::exactly(n)),
+        ..Default::default()
+    };
+    let material = q::Expr::atom(q::BoardAtom::Material(q::MaterialCondition {
+        white: side(7),
+        black: side(7),
+        ..Default::default()
+    }));
+    let position = q::Expr::atom(q::BoardAtom::Fragment(q::FragmentCondition::new(
+        metadata::parse_fragment("Pe4").unwrap(),
+    )));
+    let exists = |expr| {
+        q::Expr::atom(q::RecordAtom::Exists(
+            q::PositionSearch::new(
+                expr,
+                q::Window::new(
+                    1,
+                    40,
+                    1,
+                    fragment::MoveNumbering::Relative,
+                    q::VariationScope::Mainline,
+                )
+                .unwrap(),
+            )
+            .unwrap(),
+        ))
+    };
+    let independent = exists(material.clone()).and(exists(position.clone()));
+    let simultaneous = exists(material.and(position));
+    db.read(&c, |s| {
+        let req = q::PageRequest::new(10).unwrap().with_total();
+        assert_eq!(
+            s.shared_query_page(&q::Query::new(independent.clone()), &req)?
+                .ids,
+            vec![chessdb_core_poc::GameId(1)]
+        );
+        assert!(s
+            .shared_query_page(&q::Query::new(simultaneous), &req)?
+            .ids
+            .is_empty());
+        let hits = s
+            .shared_record_witnesses(
+                GameId(1),
+                &q::Query::new(independent).with_projection(q::Projection::FirstWitnessPerClause),
+            )?
+            .unwrap();
+        assert_eq!(
+            hits.iter().map(|w| (w.clause, w.ply)).collect::<Vec<_>>(),
+            vec![(1, 1), (0, 4)]
+        );
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}
