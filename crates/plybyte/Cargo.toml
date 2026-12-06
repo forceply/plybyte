@@ -8,7 +8,7 @@ rust-version.workspace = true
 repository.workspace = true
 
 [dependencies]
-chessdb-core-poc = { git = "https://github.com/itshak/plybyte.git", rev = "48acb3c89a836d45ad837a50d68ad615d3a78baa" }
+chessdb-core-poc = { git = "https://github.com/itshak/plybyte.git", rev = "fcf17ab8619e6bffcf2a2a003bb5a359f226097a" }
 plybyte-core.workspace = true
 plybyte-native = { path = "../plybyte-native", optional = true }
 cbvault = { version = "=0.4.0", optional = true }

@@ -3128,6 +3128,106 @@ impl Pinned<'_> {
         c.check()?;
         Ok((collector.finish(), indexed, examined))
     }
+    /// Diagnostic unoptimized root scan. Measures stage wall time with
+    /// per-record clock overhead, preserving the combined result exactly.
+    pub fn shared_opening_root_profile(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        request: &chessdb_core_poc::query::PageRequest,
+        c: &Cancel,
+    ) -> Result<(chessdb_core_poc::query::ExplorerPage, [u64; 8])> {
+        use chessdb_core_poc::query as q;
+        use std::time::Instant;
+        c.check()?;
+        let target = q::ExactPosition::from_board(&gigachess::Board::startpos());
+        let snapshot = q::Snapshot {
+            source: self.sid.source,
+            generation: self.sid.generation,
+        };
+        let mut collector = q::ExplorerCollector::new(
+            snapshot,
+            query,
+            &target,
+            request,
+            &SharedMetadataCapabilities,
+        )
+        .map_err(shared_query_error)?;
+        let mut scratch = String::new();
+        let numeric = shared_numeric_header(query);
+        let needs_attributes = shared_needs_attributes(query);
+        // facts, header/filter, move access, board construction, matching,
+        // aggregation, ranking, entire wall time.
+        let mut ns = [0u64; 8];
+        let wall = Instant::now();
+        for row in self.tables.header.iter(self.tx).map_err(io)? {
+            c.check()?;
+            let (k, bytes) = row.map_err(io)?;
+            let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
+            let t = Instant::now();
+            let kind = self.tables.record_kind(self.tx, id)?;
+            ns[0] += t.elapsed().as_nanos() as u64;
+            if !query.eligibility().accepts(shared_kind(kind)) {
+                continue;
+            }
+            let t = Instant::now();
+            let mut view = self.shared_header(id, bytes, numeric, false)?;
+            ns[1] += t.elapsed().as_nanos() as u64;
+            if needs_attributes {
+                let t = Instant::now();
+                view.set_attrs(self.tables.attributes(self.tx, id)?);
+                ns[0] += t.elapsed().as_nanos() as u64;
+            }
+            let t = Instant::now();
+            let accepted = collector
+                .matches_header(&view, &mut scratch)
+                .map_err(shared_query_error)?;
+            ns[1] += t.elapsed().as_nanos() as u64;
+            if !accepted {
+                continue;
+            }
+            let t = Instant::now();
+            let (start, words) = self
+                .tables
+                .borrowed_moves(self.tx, id, view.id_and_plies().1)?;
+            ns[2] += t.elapsed().as_nanos() as u64;
+            let t = Instant::now();
+            let mut board = start.board()?;
+            ns[3] += t.elapsed().as_nanos() as u64;
+            let t = Instant::now();
+            let mut found = None;
+            for (ply, b) in words.chunks_exact(2).enumerate() {
+                c.check()?;
+                let word = u16::from_le_bytes([b[0], b[1]]);
+                if target.holds(&board) {
+                    found = Some((u32::try_from(ply).map_err(bad)?, Some(word)));
+                    break;
+                }
+                board
+                    .play_checkered(gigachess::Move::from_word(word))
+                    .map_err(|_| bad("illegal explorer moves2"))?;
+            }
+            if found.is_none() && target.holds(&board) {
+                found = Some((view.id_and_plies().1, None));
+            }
+            ns[4] += t.elapsed().as_nanos() as u64;
+            if let Some((ply, next)) = found {
+                if !needs_attributes {
+                    let t = Instant::now();
+                    view.set_attrs(self.tables.attributes(self.tx, id)?);
+                    ns[0] += t.elapsed().as_nanos() as u64;
+                }
+                let stages = collector
+                    .push_profiled(chessdb_core_poc::GameId(id.0), ply, next, &view)
+                    .map_err(shared_query_error)?;
+                ns[5] += stages[0];
+                ns[6] += stages[1];
+            }
+        }
+        c.check()?;
+        let result = collector.finish();
+        ns[7] = wall.elapsed().as_nanos() as u64;
+        Ok((result, ns))
+    }
     /// Return attributed witnesses for one selected record, with no arbitrary
     /// matching board for independent clauses. None is nonmembership;
     /// Some(empty) is a valid selected record with no positive evidence.

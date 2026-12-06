@@ -726,6 +726,15 @@ impl ReadSnapshot<'_> {
         self.inner
             .shared_opening_page_mode(query, target, request, self.cancel, true)
     }
+    #[doc(hidden)]
+    pub fn shared_opening_root_profile(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        request: &chessdb_core_poc::query::PageRequest,
+    ) -> plybyte_core::Result<(chessdb_core_poc::query::ExplorerPage, [u64; 8])> {
+        self.inner
+            .shared_opening_root_profile(query, request, self.cancel)
+    }
     /// Verify one record and return clause-attributed occurrence evidence.
     pub fn shared_record_witnesses(
         &self,

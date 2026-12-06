@@ -876,6 +876,26 @@ fn main() {
                 })
                 .unwrap();
             let pb_ms = t.elapsed().as_secs_f64() * 1000.;
+            let mut root_profile = Vec::new();
+            let mut next_page_ms = Vec::new();
+            if explorer_only && name.starts_with("start") {
+                db.read(&c, |s| {
+                    for _ in 0..3 {
+                        let (profile, ns) = s.shared_opening_root_profile(&query, &req)?;
+                        assert_eq!(profile, b, "profiled unoptimized root result");
+                        root_profile.push(ns);
+                        if let Some(cursor) = b.page.next.clone() {
+                            let request = q::PageRequest::new(50).unwrap().after(cursor);
+                            let t = Instant::now();
+                            let next = s.shared_opening_page(&query, &target, &request)?;
+                            next_page_ms.push(t.elapsed().as_secs_f64() * 1000.);
+                            assert_eq!(next.continuations, b.continuations);
+                        }
+                    }
+                    Ok(())
+                })
+                .unwrap();
+            }
             let mut replay_ms = Vec::new();
             let mut auto_ms = Vec::new();
             if explorer_only {
@@ -996,7 +1016,7 @@ fn main() {
                     digest.update(n.to_be_bytes());
                 }
             }
-            explorer_reports.insert(name.into(),serde_json::json!({"total":b.total,"buckets":b.continuations.len(),"sha256":format!("{:x}",digest.finalize()),"cbvault_ms":cb_ms,"plybyte_ms":pb_ms,"used_postings":used_postings,"examined_headers":examined,"same_snapshot_auto_ms":auto_ms,"same_snapshot_replay_ms":replay_ms}));
+            explorer_reports.insert(name.into(),serde_json::json!({"total":b.total,"buckets":b.continuations.len(),"sha256":format!("{:x}",digest.finalize()),"cbvault_ms":cb_ms,"plybyte_ms":pb_ms,"used_postings":used_postings,"examined_headers":examined,"same_snapshot_auto_ms":auto_ms,"same_snapshot_replay_ms":replay_ms,"root_profile_ns":root_profile,"root_profile_stage_names":["record_facts","header_filter","move_body","start_board","continuation","aggregation","ranking","wall"],"next_combined_page_ms":next_page_ms}));
         }
     }
     assert_eq!(
