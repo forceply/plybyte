@@ -224,3 +224,50 @@ No new physical schema. Exact candidate and application limitations are
 recorded in p0-shared-native-adoption-handoff.md. Superseded P0 CI runs
 were canceled only to prioritize the exact latest revision; no P3/PR16
 review or independent application work was canceled.
+
+## Equivalent material and independent explorer outputs
+
+Owner accepted df341fb and all seven workflows. The independent PR16
+reviewer committed f32b19d, accepting exact optimized source 252ea14
+after the designated local licensed test: 82/82 independent oracle
+checks, 72 paired configurations with exact membership/diagnostic
+parity, 12 full-database reproduction checks. Residual small timing
+differences documented by reviewer; no unexplained semantic discrepancy.
+No licensed raw records are transferred. P7 isolated df341fb evaluation
+explicitly authorized in issue #7 comment 7453534448; practical and
+application baselines unchanged.
+
+Equivalent complete ascending ID output, one worker, exact count from
+returned membership, no occurrences or pagination, one warmup and nine
+alternating repetitions: 47622028629 passed both public tiers. Rich
+shared/legacy ratios: total minors 1.330, signed difference 1.242,
+passed length3 1.199, backward 1.174, rook 1.086, opposite bishops 1.053.
+Static shared MaterialExistence state 1e340ce and CBVault native sink
+3bd58b6 use the existing validated material matcher, numbering,
+persistence and transition primitives only for a positive single mainline
+material existential with ID projection. Compound/variation/witness
+queries still use the generic executor. Equivalent run 47622627085
+passed 12 workload/corpus pairs with identical full membership and replay
+counts. Rich ratios respectively 1.038, .978, .993, 1.016, .843, .849;
+smoke worst 1.008. These are repeated same-run comparisons, not universal
+statistical bounds. Evidence archived; no duplicate predicate matcher.
+
+Unoptimized root profile 2485dd7, workflow 47622186512, measures per-record
+facts, header/filter, move body, initial board, continuation, aggregate,
+rank and wall time, with timer overhead. No root-specific micro-optimization
+adopted before these measurements. Independent output contracts 98f168b,
+CBVault e10bb72 and PlyByte 863708b expose OpeningStatistics (sort-normalized
+selection, exact target and snapshot identity, total and buckets) and
+OpeningRows (ranked rows and optional count). Stats-only skips ranking;
+rows-only skips aggregate/score reads unless a filter needs them. Count-free
+ID row pages resume from an exclusive validated cursor and stop after one
+extra match; non-ID sorts may still scan all candidates. No persistent
+aggregate cache, format change or implication that all sorted pages are
+constant-time. Caller can retain stats across sort changes and pages if
+OpeningStatistics::matches verifies the same selection/target/snapshot.
+Combined route remains unchanged. 870fa61 adds a local parity and full
+count-free pagination regression; local native preview 32/32. Public
+split explorer 47622855235, CBVault 47622746738 and final native gates
+remain pending. P3 3.41M 47614099308 still executing; three smaller tiers
+passed. Keep df341fb as accepted isolated application pin until final
+consolidated qualification.
