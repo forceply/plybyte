@@ -1495,3 +1495,127 @@ fn adaptive_opening_selection_preserves_exact_fallback_and_mutations() {
     assert_eq!(db.read(&c, |s| s.verify()).unwrap(), 2);
     db.close();
 }
+
+#[test]
+fn frequent_opening_cache_respects_depth_and_evicts_within_budget() {
+    let root = scratch();
+    let path = root.0.join("frequent");
+    let db = NativeDatabase::create(&path, IndexOptions::COMPACT, opts()).unwrap();
+    let c = Cancel::default();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    let initial = db.snapshot_id().unwrap();
+    let positions = [
+        Start::Standard,
+        Start::Fen {
+            fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1".into(),
+            chess960: false,
+        },
+        Start::Fen {
+            fen: "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1".into(),
+            chess960: false,
+        },
+        Start::Fen {
+            fen: "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2".into(),
+            chess960: false,
+        },
+    ];
+    let mut queries = Vec::new();
+    for position in &positions {
+        for scope in [Scope::Mainline, Scope::AllVariations] {
+            for occurrences in [Occurrences::FirstPerGame, Occurrences::All] {
+                let mut q = query();
+                q.position = Some(PositionQuery {
+                    position: Position::Exact(position.clone()),
+                    scope,
+                    occurrences,
+                });
+                queries.push(q);
+            }
+        }
+    }
+    let observations = |db: &NativeDatabase| {
+        db.read(&c, |s| {
+            queries
+                .iter()
+                .map(|q| s.aggregate(q))
+                .collect::<Result<Vec<_>>>()
+        })
+        .unwrap()
+    };
+    let original = observations(&db);
+    let policy = OpeningCachePolicy {
+        max_ply: 1,
+        max_positions: 3,
+        max_payload_bytes: 1024 * 1024,
+    };
+    let built = db
+        .configure_frequent_opening_cache(initial, policy, &c)
+        .unwrap();
+    assert_eq!(built.positions, 3);
+    assert!(built.payload_bytes > 0 && built.payload_bytes <= policy.max_payload_bytes);
+    assert_eq!(observations(&db), original);
+    db.read(&c, |s| {
+        assert_eq!(s.verify()?, 2);
+        for (i, q) in queries.iter().enumerate() {
+            assert_eq!(s.explain(q)?["independent_opening_cache"], i < 12);
+        }
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(
+        db.configure_frequent_opening_cache(initial, policy, &c),
+        Err(Error::Conflict)
+    );
+    let cancelled = Cancel::default();
+    cancelled.cancel();
+    assert_eq!(
+        db.configure_frequent_opening_cache(built.snapshot, policy, &cancelled),
+        Err(Error::Cancelled)
+    );
+    let tiny = OpeningCachePolicy {
+        max_ply: 0,
+        max_positions: 1,
+        ..policy
+    };
+    let one = db
+        .configure_frequent_opening_cache(built.snapshot, tiny, &c)
+        .unwrap();
+    assert_eq!(one.positions, 1);
+    let exact_budget = OpeningCachePolicy {
+        max_payload_bytes: one.payload_bytes,
+        ..tiny
+    };
+    let one = db
+        .configure_frequent_opening_cache(one.snapshot, exact_budget, &c)
+        .unwrap();
+    assert_eq!(one.positions, 1);
+    // A generation-changing maintenance operation must maintain the seal.
+    db.set_indexes(one.snapshot, IndexOptions::PERSONAL, &c)
+        .unwrap();
+    assert_eq!(db.read(&c, |s| s.opening_cache_count()).unwrap(), 1);
+    db.close();
+    let db = NativeDatabase::open(&path, opts()).unwrap();
+    assert_eq!(db.read(&c, |s| s.opening_cache_count()).unwrap(), 1);
+    // Introduce a new next move at the sole cached position. The cache
+    // may evict, but the authoritative durable insertion must succeed.
+    db.import_pgn(
+        Input::new(
+            r#"[White "New"]
+[Black "Other"]
+[Result "*"]
+
+1. Nf3 Nf6 *
+"#,
+        ),
+        1,
+        &c,
+    )
+    .unwrap();
+    assert_eq!(db.read(&c, |s| s.verify()).unwrap(), 3);
+    assert_eq!(db.read(&c, |s| s.opening_cache_count()).unwrap(), 0);
+    let changed = observations(&db);
+    db.configure_opening_cache(db.snapshot_id().unwrap(), &positions, &c)
+        .unwrap();
+    assert_eq!(observations(&db), changed);
+    db.close();
+}

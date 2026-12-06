@@ -768,6 +768,28 @@ impl Index {
     ) -> Result<()> {
         walk(game, scope, cancel, |key, hit| visitor(key.0, hit))
     }
+    /// Discover exact canonical positions in an inclusive mainline-relative
+    /// prefix. This is selection only: aggregates must traverse all occurrences.
+    pub fn visit_mainline_prefix_keys(
+        start: &Start,
+        words: &[u8],
+        max_ply: u32,
+        c: &Cancel,
+        mut visit: impl FnMut([u8; 40]) -> Result<()>,
+    ) -> Result<()> {
+        if !words.len().is_multiple_of(2) {
+            return Err(Error::Corrupt("prefix move framing".into()));
+        }
+        c.check()?;
+        let mut board = start.board()?;
+        visit(Key::of(&board).0)?;
+        for word in words.chunks_exact(2).take(max_ply as usize) {
+            c.check()?;
+            play(&mut board, u16::from_le_bytes([word[0], word[1]]))?;
+            visit(Key::of(&board).0)?;
+        }
+        c.check()
+    }
     /// Compact reversible exact key used by the in-memory dictionary.
     pub fn compact_key(start: &Start) -> Result<[u8; 40]> {
         Ok(Key::of(&start.board()?).0)

@@ -30,6 +30,7 @@ use std::{
 };
 #[path = "opening_cache.rs"]
 mod opening_cache;
+pub use opening_cache::{OpeningCacheBuild, OpeningCachePolicy};
 fn projected_record_kind(bytes: &[u8]) -> Result<RecordKind> {
     use bincode::Options;
     if bytes.len() < 4 || bytes.len() > MAX_PAYLOAD {
@@ -3137,6 +3138,16 @@ impl UnifiedLab {
     ) -> Result<SnapshotId> {
         self.change_opening_cache(expected, starts, true, c)
     }
+    pub fn configure_frequent_opening_cache(
+        &self,
+        expected: SnapshotId,
+        policy: OpeningCachePolicy,
+        c: &Cancel,
+    ) -> Result<OpeningCacheBuild> {
+        self.opening_cache_transaction(expected, c, |tables, t, sid| {
+            opening_cache::configure_frequent(tables, t, policy, sid, c)
+        })
+    }
     fn change_opening_cache(
         &self,
         expected: SnapshotId,
@@ -3144,6 +3155,17 @@ impl UnifiedLab {
         reuse: bool,
         c: &Cancel,
     ) -> Result<SnapshotId> {
+        self.opening_cache_transaction(expected, c, |tables, t, sid| {
+            opening_cache::configure(tables, t, starts, reuse.then_some(expected), sid, c)?;
+            Ok(sid)
+        })
+    }
+    fn opening_cache_transaction<T>(
+        &self,
+        expected: SnapshotId,
+        c: &Cancel,
+        build: impl FnOnce(Tables, &mut RwTxn, SnapshotId) -> Result<T>,
+    ) -> Result<T> {
         if self.read_only {
             return Err(Error::ReadOnly);
         }
@@ -3159,14 +3181,7 @@ impl UnifiedLab {
             .generation
             .checked_add(1)
             .ok_or_else(|| bad("generation exhaustion"))?;
-        opening_cache::configure(
-            self.tables,
-            &mut t,
-            starts,
-            reuse.then_some(expected),
-            sid,
-            c,
-        )?;
+        let result = build(self.tables, &mut t, sid)?;
         self.tables
             .meta
             .put(&mut t, b"index-coverage", &[coverage.flags()])
@@ -3181,7 +3196,7 @@ impl UnifiedLab {
             .map_err(io)?;
         c.check()?;
         t.commit().map_err(io)?;
-        Ok(sid)
+        Ok(result)
     }
     /// Explicit dictionary maintenance on a private writable generation.
     /// No per-record reference counts or ordinary-edit write amplification.

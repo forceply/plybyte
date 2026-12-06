@@ -149,4 +149,5 @@ pub mod database;
 pub use database::*;
 pub use unified_api::{
     CommitReceipt, DictionaryMaintenance, FragmentDiagnostics, IndexOptions, Mutation, MutationKey,
+    OpeningCacheBuild, OpeningCachePolicy,
 };

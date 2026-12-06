@@ -194,6 +194,104 @@ fn adaptive_report(db: &NativeDatabase, starts: &[Start], c: &Cancel) -> Result<
     Ok(serde_json::json!({"complete":true,"records":records,"cases":rows}))
 }
 
+fn exploration_starts() -> std::result::Result<Vec<Start>, Box<dyn std::error::Error>> {
+    use gigachess::{san::san_to_move, Board};
+    let mut starts = vec![Start::Standard];
+    for line in [
+        "e4 e5 Nf3 Nc6 Bb5 a6",
+        "e4 c5 Nf3 d6 d4 cxd4",
+        "d4 d5 c4 e6 Nc3 Nf6",
+        "c4 e5 Nc3 Nf6 g3 d5",
+    ] {
+        let mut board = Board::startpos();
+        for san in line.split_whitespace() {
+            let mv = san_to_move(&board, san).ok_or("opening trace move")?;
+            board.play(mv).map_err(|_| "opening trace legality")?;
+            starts.push(Start::Board96(
+                board
+                    .to_board96()
+                    .map_err(|e| format!("opening trace Board96: {e:?}"))?
+                    .to_vec(),
+            ));
+        }
+    }
+    Ok(starts)
+}
+fn frequency_report(db: &NativeDatabase, trace: &[Start], c: &Cancel) -> Result<serde_json::Value> {
+    let explicit = opening_starts().map_err(|e| Error::Io(e.to_string()))?;
+    let policy = OpeningCachePolicy {
+        max_ply: 12,
+        max_positions: 1024,
+        max_payload_bytes: 2 * 1024 * 1024,
+    };
+    let mut arms = serde_json::Map::new();
+    let mut reference = None;
+    for name in ["fallback", "explicit101", "frequent"] {
+        let t = Instant::now();
+        let mut payload_bytes = None;
+        if name == "explicit101" {
+            db.configure_opening_cache(db.snapshot_id()?, &explicit, c)?;
+        } else if name == "frequent" {
+            let built = db.configure_frequent_opening_cache(db.snapshot_id()?, policy, c)?;
+            assert!(built.payload_bytes <= policy.max_payload_bytes);
+            assert!(built.positions <= policy.max_positions);
+            payload_bytes = Some(built.payload_bytes);
+        }
+        let configure_ms = t.elapsed().as_secs_f64() * 1000.;
+        let mut hashes = Vec::new();
+        let mut rows = Vec::new();
+        for (i, position) in trace.iter().enumerate() {
+            for scope in [Scope::Mainline, Scope::AllVariations] {
+                for occurrences in [Occurrences::FirstPerGame, Occurrences::All] {
+                    let q = Query {
+                        filter: Filter::All,
+                        position: Some(PositionQuery {
+                            position: Position::Exact(position.clone()),
+                            scope,
+                            occurrences,
+                        }),
+                        sort: Sort::Id,
+                    };
+                    let mut times = Vec::new();
+                    let mut hash = String::new();
+                    for _ in 0..3 {
+                        let t = Instant::now();
+                        let stats = db.read(c, |s| s.aggregate(&q))?;
+                        times.push(t.elapsed().as_secs_f64() * 1000.);
+                        let digest = format!(
+                            "{:x}",
+                            Sha256::digest(
+                                serde_json::to_vec(&stats.into_iter().collect::<Vec<_>>())
+                                    .map_err(|e| Error::Io(e.to_string()))?
+                            )
+                        );
+                        if !hash.is_empty() {
+                            assert_eq!(hash, digest);
+                        }
+                        hash = digest;
+                    }
+                    let cached = db.read(c, |s| s.explain(&q))?["independent_opening_cache"]
+                        .as_bool()
+                        .unwrap_or(false);
+                    rows.push(serde_json::json!({"trace_position":i,"scope":scope,"occurrences":occurrences,"cached":cached,"samples_ms":times,"query_sha256":hash}));
+                    hashes.push(hash);
+                }
+            }
+        }
+        if let Some(expected) = &reference {
+            assert_eq!(expected, &hashes);
+        } else {
+            reference = Some(hashes);
+        }
+        let (positions, table_bytes) =
+            db.read(c, |s| Ok((s.opening_cache_count()?, s.table_bytes()?)))?;
+        arms.insert(name.into(),serde_json::json!({"configure_ms":configure_ms,"positions":positions,"payload_bytes":payload_bytes,"table_bytes":table_bytes,"queries":rows}));
+    }
+    Ok(
+        serde_json::json!({"complete":true,"records":db.read(c,|s|s.verify())?,"max_ply":policy.max_ply,"max_positions":policy.max_positions,"max_payload_bytes":policy.max_payload_bytes,"arms":arms}),
+    )
+}
+
 fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let a: Vec<_> = std::env::args_os().skip(1).collect();
     if a.len() != 5 {
@@ -204,7 +302,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let path = Path::new(&a[1]);
     let compact = Path::new(&a[2]);
     let indexes = match a[3].to_str() {
-        Some("compact" | "opening" | "adaptive") => IndexOptions::COMPACT,
+        Some("compact" | "opening" | "adaptive" | "frequency") => IndexOptions::COMPACT,
         Some("metadata") => IndexOptions {
             metadata: true,
             ..IndexOptions::COMPACT
@@ -242,6 +340,12 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         return Err("mode".into());
     };
     let index_or_import_ms = t.elapsed().as_millis();
+    if a[3] == "frequency" {
+        let result = frequency_report(&db, &exploration_starts()?, &c)?;
+        db.close();
+        println!("{result}");
+        return Ok(());
+    }
     if a[3] == "adaptive" {
         let result = adaptive_report(&db, &opening_starts()?, &c)?;
         db.close();

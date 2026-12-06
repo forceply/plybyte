@@ -1,7 +1,7 @@
 //! Native application API. No selectable summary codec or engine.
 use crate::unified_api::{
     CommitReceipt, DictionaryMaintenance, FragmentDiagnostics, IndexOptions, Mutation, MutationKey,
-    Pinned, UnifiedLab,
+    OpeningCacheBuild, OpeningCachePolicy, Pinned, UnifiedLab,
 };
 use plybyte_core::{records::PlayableRecord, *};
 use plybyte_index_lab::{
@@ -280,6 +280,20 @@ impl NativeDatabase {
     ) -> plybyte_core::Result<SnapshotId> {
         self.inner
             .update_opening_cache_selection(expected, starts, c)
+    }
+    /// Discover frequent exact positions from a bounded mainline prefix and
+    /// build full-occurrence aggregates under an encoded payload budget.
+    /// The ranking is heuristic, not a claim of exact top-K popularity.
+    /// Growing entries can be evicted atomically during normal mutations.
+    /// Explicit selection APIs replace this automatic selection policy.
+    pub fn configure_frequent_opening_cache(
+        &self,
+        expected: SnapshotId,
+        policy: OpeningCachePolicy,
+        c: &Cancel,
+    ) -> plybyte_core::Result<OpeningCacheBuild> {
+        self.inner
+            .configure_frequent_opening_cache(expected, policy, c)
     }
     pub fn rebuild_indexes(
         &self,

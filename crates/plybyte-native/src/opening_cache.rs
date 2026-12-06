@@ -15,12 +15,128 @@ const MANIFEST: &[u8] = b"opening-cache-v1-state";
 const MAX_KEYS: usize = 4096;
 const MAX_VALUE: usize = 1024 * 1024;
 const MAX_BUCKETS: usize = 200_000;
+const BUDGET: &[u8] = b"opening-cache-v1-budget";
+const MAX_BUDGET_BYTES: u64 = 64 * 1024 * 1024;
+
+/// Bound discovery work per record and persistent encoded key/value payload.
+/// Frequency ranking is a bounded heuristic; every stored aggregate is exact.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OpeningCachePolicy {
+    pub max_ply: u32,
+    pub max_positions: usize,
+    pub max_payload_bytes: u64,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OpeningCacheBuild {
+    pub snapshot: SnapshotId,
+    pub positions: usize,
+    pub payload_bytes: u64,
+}
+
+#[derive(Clone, Copy)]
+struct Budget {
+    limit: u64,
+    used: u64,
+}
+fn read_budget(tables: Tables, t: &RoTxn) -> Result<Option<(u64, Budget)>> {
+    let Some(b) = tables.meta.get(t, BUDGET).map_err(io)? else {
+        return Ok(None);
+    };
+    if b.len() != 24 {
+        return Err(bad("opening cache budget size"));
+    }
+    let generation = u64::from_le_bytes(b[..8].try_into().unwrap());
+    let limit = u64::from_le_bytes(b[8..16].try_into().unwrap());
+    let used = u64::from_le_bytes(b[16..].try_into().unwrap());
+    if limit == 0 || limit > MAX_BUDGET_BYTES || used == 0 || used > limit {
+        return Err(bad("opening cache budget"));
+    }
+    Ok(Some((generation, Budget { limit, used })))
+}
+
+// Space-Saving heavy-hitter selection, with deterministic tie order.
+// At most 4 * max_positions counters; no corpus-sized histogram.
+struct Ranking {
+    counts: BTreeMap<Key, u64>,
+    ordered: BTreeSet<(u64, Key)>,
+    capacity: usize,
+}
+impl Ranking {
+    fn new(capacity: usize) -> Self {
+        Self {
+            counts: BTreeMap::new(),
+            ordered: BTreeSet::new(),
+            capacity,
+        }
+    }
+    fn observe(&mut self, key: Key) -> Result<()> {
+        let prior = if let Some(count) = self.counts.get(&key).copied() {
+            self.ordered.remove(&(count, key));
+            count
+        } else if self.counts.len() == self.capacity {
+            let (count, victim) = self
+                .ordered
+                .pop_first()
+                .ok_or_else(|| bad("empty opening ranking"))?;
+            self.counts.remove(&victim);
+            count
+        } else {
+            0
+        };
+        let count = prior
+            .checked_add(1)
+            .ok_or_else(|| bad("opening ranking overflow"))?;
+        self.counts.insert(key, count);
+        self.ordered.insert((count, key));
+        Ok(())
+    }
+    fn top(self, limit: usize) -> Vec<Key> {
+        self.ordered
+            .into_iter()
+            .rev()
+            .take(limit)
+            .map(|(_, k)| k)
+            .collect()
+    }
+}
+fn discover(tables: Tables, t: &RoTxn, policy: OpeningCachePolicy, c: &Cancel) -> Result<Vec<Key>> {
+    if policy.max_ply > 64
+        || policy.max_positions == 0
+        || policy.max_positions > MAX_KEYS
+        || policy.max_payload_bytes == 0
+        || policy.max_payload_bytes > MAX_BUDGET_BYTES
+    {
+        return Err(Error::Invalid(
+            "opening cache policy limits: depth 0..64, positions 1..4096, payload 1..64 MiB".into(),
+        ));
+    }
+    let mut ranking = Ranking::new(policy.max_positions * 4);
+    for row in tables.header.iter(t).map_err(io)? {
+        c.check()?;
+        let (key, header) = row.map_err(io)?;
+        let id = GameId(u64::from_be_bytes(key.try_into().map_err(bad)?));
+        let (actual, plies) = compact_record::header_identity(header)?;
+        if actual != id {
+            return Err(bad("opening discovery header ID"));
+        }
+        let (start, words) = tables.borrowed_moves(t, id, plies)?;
+        let mut unique = BTreeSet::new();
+        Index::visit_mainline_prefix_keys(&start, words, policy.max_ply, c, |k| {
+            if unique.insert(k) {
+                ranking.observe(k)?;
+            }
+            Ok(())
+        })?;
+    }
+    Ok(ranking.top(policy.max_positions))
+}
 
 #[derive(Clone, Copy)]
 pub(super) struct Seal {
     generation: u64,
     count: usize,
     digest: [u8; 32],
+    budget: Option<Budget>,
 }
 fn key(k: &Key) -> Vec<u8> {
     let mut bytes = PREFIX.to_vec();
@@ -80,13 +196,33 @@ pub(super) fn seal(tables: Tables, t: &RoTxn, sid: SnapshotId) -> Result<Option<
     if generation != sid.generation {
         return Ok(None);
     }
+    let budget = match read_budget(tables, t)? {
+        Some((g, budget)) if g == generation => Some(budget),
+        // A previous writer cannot enforce this policy; do not trust the
+        // budgeted cache after it advances the authoritative generation.
+        Some(_) => return Ok(None),
+        None => None,
+    };
     Ok(Some(Seal {
         generation,
         count,
         digest: v[12..].try_into().unwrap(),
+        budget,
     }))
 }
 fn write_seal(tables: Tables, t: &mut RwTxn, seal: Seal) -> Result<()> {
+    if seal.count == 0 {
+        tables.meta.delete(t, MANIFEST).map_err(io)?;
+        tables.meta.delete(t, BUDGET).map_err(io)?;
+        return Ok(());
+    }
+    if let Some(budget) = seal.budget {
+        let mut bytes = Vec::with_capacity(24);
+        bytes.extend(seal.generation.to_le_bytes());
+        bytes.extend(budget.limit.to_le_bytes());
+        bytes.extend(budget.used.to_le_bytes());
+        tables.meta.put(t, BUDGET, &bytes).map_err(io)?;
+    }
     let mut v = Vec::with_capacity(44);
     v.extend(seal.generation.to_le_bytes());
     v.extend((seal.count as u32).to_le_bytes());
@@ -160,13 +296,15 @@ pub(super) fn update(
     new: Option<&Game>,
     c: &Cancel,
 ) -> Result<()> {
-    if old.zip(new).is_some_and(|(a, b)| {
-        a.start == b.start
-            && mutable::same_line(&a.line, &b.line)
-            && a.header.result == b.header.result
-            && a.header.white_elo == b.header.white_elo
-            && a.header.black_elo == b.header.black_elo
-    }) {
+    if seal.count == 0
+        || old.zip(new).is_some_and(|(a, b)| {
+            a.start == b.start
+                && mutable::same_line(&a.line, &b.line)
+                && a.header.result == b.header.result
+                && a.header.white_elo == b.header.white_elo
+                && a.header.black_elo == b.header.black_elo
+        })
+    {
         return Ok(());
     }
     let mut selected = |k: &Key| Ok(tables.meta.get(t, &key(k)).map_err(io)?.is_some());
@@ -196,6 +334,28 @@ pub(super) fn update(
         }
         let next = encode(&v)?;
         if prior != next.as_slice() {
+            if let Some(budget) = &mut seal.budget {
+                let prior_size = (dbkey.len() + prior.len()) as u64;
+                let remaining = budget
+                    .used
+                    .checked_sub(prior_size)
+                    .ok_or_else(|| bad("opening cache budget underflow"))?;
+                let next_used = remaining
+                    .checked_add((dbkey.len() + next.len()) as u64)
+                    .ok_or_else(|| bad("opening cache budget overflow"))?;
+                if next_used > budget.limit {
+                    // Evict only the growing key instead of failing a game
+                    // mutation. Its future exact query uses the normal fallback.
+                    xor_record(&mut seal.digest, 6, &dbkey, prior);
+                    if !tables.meta.delete(t, &dbkey).map_err(io)? {
+                        return Err(bad("opening cache eviction"));
+                    }
+                    seal.count -= 1;
+                    budget.used = remaining;
+                    continue;
+                }
+                budget.used = next_used;
+            }
             xor_record(&mut seal.digest, 6, &dbkey, prior);
             xor_record(&mut seal.digest, 6, &dbkey, &next);
             tables.meta.put(t, &dbkey, &next).map_err(io)?;
@@ -233,6 +393,45 @@ pub(super) fn configure(
         c.check()?;
         selected.insert(Index::compact_key(start)?);
     }
+    configure_keys(
+        tables,
+        t,
+        selected.into_iter().collect(),
+        previous,
+        sid,
+        None,
+        c,
+    )?;
+    Ok(())
+}
+pub(super) fn configure_frequent(
+    tables: Tables,
+    t: &mut RwTxn,
+    policy: OpeningCachePolicy,
+    sid: SnapshotId,
+    c: &Cancel,
+) -> Result<OpeningCacheBuild> {
+    let ranked = discover(tables, t, policy, c)?;
+    configure_keys(
+        tables,
+        t,
+        ranked,
+        None,
+        sid,
+        Some(policy.max_payload_bytes),
+        c,
+    )
+}
+fn configure_keys(
+    tables: Tables,
+    t: &mut RwTxn,
+    ranked: Vec<Key>,
+    previous: Option<SnapshotId>,
+    sid: SnapshotId,
+    limit: Option<u64>,
+    c: &Cancel,
+) -> Result<OpeningCacheBuild> {
+    let selected: BTreeSet<_> = ranked.iter().copied().collect();
     let active = previous
         .map(|old| seal(tables, t, old))
         .transpose()?
@@ -242,6 +441,7 @@ pub(super) fn configure(
     let mut old_digest = [0; 32];
     let mut digest = [0; 32];
     let mut buckets = 0usize;
+    let mut used = 0u64;
     // Keep only the requested, verified values of a current generation.
     // If the old writer did not maintain the seal, rebuild all selected keys.
     let mut old_count = 0;
@@ -258,6 +458,7 @@ pub(super) fn configure(
             xor_record(&mut old_digest, 6, k, v);
             if selected.contains(&k40) {
                 retained.insert(k40);
+                used += (k.len() + v.len()) as u64;
                 buckets += decoded.iter().map(BTreeMap::len).sum::<usize>();
                 xor_record(&mut digest, 6, k, v);
                 continue;
@@ -326,25 +527,43 @@ pub(super) fn configure(
         tables.meta.delete(t, &k).map_err(io)?;
     }
     tables.meta.delete(t, MANIFEST).map_err(io)?;
-    if !selected.is_empty() {
-        for (k, v) in cache {
-            c.check()?;
-            let k = key(&k);
-            let bytes = encode(&v)?;
-            xor_record(&mut digest, 6, &k, &bytes);
-            tables.meta.put(t, &k, &bytes).map_err(io)?;
+    tables.meta.delete(t, BUDGET).map_err(io)?;
+    let mut count = retained.len();
+    for k in ranked {
+        c.check()?;
+        let Some(v) = cache.remove(&k) else {
+            continue;
+        };
+        let k = key(&k);
+        let bytes = encode(&v)?;
+        let next_used = used
+            .checked_add((k.len() + bytes.len()) as u64)
+            .ok_or_else(|| bad("opening cache payload overflow"))?;
+        if limit.is_some_and(|max| next_used > max) {
+            continue;
         }
+        used = next_used;
+        count += 1;
+        xor_record(&mut digest, 6, &k, &bytes);
+        tables.meta.put(t, &k, &bytes).map_err(io)?;
+    }
+    if count != 0 {
         write_seal(
             tables,
             t,
             Seal {
                 generation: sid.generation,
-                count: selected.len(),
+                count,
                 digest,
+                budget: limit.map(|limit| Budget { limit, used }),
             },
         )?;
     }
-    Ok(())
+    Ok(OpeningCacheBuild {
+        snapshot: sid,
+        positions: count,
+        payload_bytes: used,
+    })
 }
 pub(super) fn verify(tables: Tables, t: &RoTxn, sid: SnapshotId, c: &Cancel) -> Result<()> {
     let Some(s) = seal(tables, t, sid)? else {
@@ -352,6 +571,7 @@ pub(super) fn verify(tables: Tables, t: &RoTxn, sid: SnapshotId, c: &Cancel) -> 
     };
     let mut digest = [0; 32];
     let mut n = 0;
+    let mut used = 0u64;
     for row in tables.meta.prefix_iter(t, PREFIX).map_err(io)? {
         c.check()?;
         let (k, v) = row.map_err(io)?;
@@ -360,9 +580,10 @@ pub(super) fn verify(tables: Tables, t: &RoTxn, sid: SnapshotId, c: &Cancel) -> 
         }
         decode(v)?;
         xor_record(&mut digest, 6, k, v);
+        used += (k.len() + v.len()) as u64;
         n += 1;
     }
-    if n != s.count || digest != s.digest {
+    if n != s.count || digest != s.digest || s.budget.is_some_and(|b| b.used != used) {
         return Err(bad("opening cache integrity mismatch"));
     }
     Ok(())
@@ -371,6 +592,17 @@ pub(super) fn verify(tables: Tables, t: &RoTxn, sid: SnapshotId, c: &Cancel) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn ranking_is_bounded_and_keeps_dominant_key() {
+        let mut rank = Ranking::new(4);
+        for i in 0..100u8 {
+            rank.observe([0; 40]).unwrap();
+            rank.observe([i + 1; 40]).unwrap();
+            assert!(rank.counts.len() <= 4);
+            assert_eq!(rank.counts.len(), rank.ordered.len());
+        }
+        assert_eq!(rank.top(1), vec![[0; 40]]);
+    }
     #[test]
     fn cache_value_roundtrip_rejects_bad_values() {
         let mut v: Four = Default::default();

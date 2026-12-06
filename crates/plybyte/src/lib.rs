@@ -10,7 +10,8 @@ pub mod cbvault_bridge;
 pub use plybyte_native::{
     advanced, CommitReceipt, DictionaryMaintenance, FragmentDiagnostics, ImportFailure,
     ImportReport, IndexOptions, MainlineView, Mutation, MutationKey, NativeCapabilities,
-    NativeDatabase, NativeOptions, ReadSnapshot, VariationView,
+    NativeDatabase, NativeOptions, OpeningCacheBuild, OpeningCachePolicy, ReadSnapshot,
+    VariationView,
 };
 #[cfg(all(feature = "native", feature = "cbvault"))]
 pub mod native_import;
