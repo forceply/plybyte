@@ -107,6 +107,8 @@ fn main() {
     manifest = consumer / "Cargo.toml"
     run("cargo","metadata","--format-version","1","--manifest-path",manifest)
     run("cargo","run","--locked","--manifest-path",manifest,"--",out/"test.plybyte")
+    result["external_archive_consumer_verified"]=True
+    (out / "report.json").write_text(json.dumps(result,indent=2)+"\n")
     # Independently install both real binary packages from their normalized
     # archives, with patches only to other unpublished archive contents.
     installed = out/"installed"
@@ -121,7 +123,7 @@ fn main() {
     def exe(name):
         p=installed/"bin"/name
         return p if p.exists() else p.with_suffix(".exe")
-    run(exe("cbvault"),"--help")
+    run(exe("cbvault"),"search","--help")
     run(__import__("sys").executable,ROOT/"scripts/native-preview-cli.py",exe("plybyte"))
     result["external_archive_consumer_verified"]=True
     result["both_cli_installs_verified"]=True
