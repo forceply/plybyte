@@ -1606,6 +1606,7 @@ impl Pinned<'_> {
             visit,
         )
     }
+    #[allow(clippy::too_many_arguments)]
     pub fn fragment_visit_auto(
         &self,
         fragment: &CompiledFragment,
