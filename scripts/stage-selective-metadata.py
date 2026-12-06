@@ -4,8 +4,8 @@ from pathlib import Path
 p = Path("crates/plybyte-native/src/unified_api.rs")
 s = p.read_text()
 for old, new in [("P0LAB06", "P0SEL06"), ("P0LAB05", "P0SEL05")]:
-    assert s.count(old) == 1
-    s = s.replace(old, new)
+    assert s.count('b"' + old) == 1
+    s = s.replace('b"' + old, 'b"' + new)
 p.write_text(s)
 p = Path("crates/plybyte-native/src/metadata_index.rs")
 s = p.read_text()
