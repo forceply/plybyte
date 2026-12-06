@@ -2623,3 +2623,122 @@ fn shared_root_fast_path_respects_custom_starts_and_wire_cursor() {
     );
     db.close();
 }
+
+#[test]
+fn shared_annotation_scope_absence_and_combined_queries() {
+    use plybyte::native_query::{
+        self as q,
+        annotation::{Criterion, Kind, Predicate, Scope},
+    };
+    let root = scratch();
+    let db = NativeDatabase::create(
+        &root.0.join("shared-annotations"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
+    let c = Cancel::default();
+    let pgn = r#"[Event "Annotated"]
+[Result "*"]
+
+{root note} 1. e4 $1 {main note} (1. d4 $2 {branch note} d5) e5 *
+
+[Event "Quiet"]
+[Result "*"]
+
+1. d4 d5 *
+
+[Event "Other"]
+[Result "*"]
+
+1. e4 {another main note} e5 *
+"#;
+    assert_eq!(db.import_pgn(Input::new(pgn), 3, &c).unwrap().committed, 3);
+    let atom =
+        |scope, criterion| q::Expr::atom(q::RecordAtom::Annotation(Predicate { scope, criterion }));
+    let text = |value: &str| Criterion::Text {
+        value: value.into(),
+        mode: chessdb_core_poc::text::TextMatch::Contains,
+    };
+    db.read(&c, |s| {
+        let ids = |e| -> plybyte_core::Result<Vec<u64>> {
+            Ok(s.shared_query_page(
+                &q::Query::new(e),
+                &q::PageRequest::new(20).unwrap().with_total(),
+            )?
+            .ids
+            .into_iter()
+            .map(|id| id.0)
+            .collect())
+        };
+        assert_eq!(ids(atom(Scope::Any, Criterion::Any))?, vec![1, 3]);
+        assert_eq!(ids(atom(Scope::Any, Criterion::Any).negate())?, vec![2]);
+        assert_eq!(
+            ids(atom(Scope::Any, Criterion::Kind(Kind::Text)))?,
+            vec![1, 3]
+        );
+        assert_eq!(
+            ids(atom(Scope::MainlineMove, Criterion::Symbol(1)))?,
+            vec![1]
+        );
+        assert_eq!(
+            ids(atom(Scope::VariationMove, Criterion::Symbol(2)))?,
+            vec![1]
+        );
+        assert_eq!(
+            ids(atom(Scope::Any, Criterion::Symbol(999)).negate())?,
+            vec![1, 2, 3]
+        );
+        assert_eq!(ids(atom(Scope::Initial, text("root note")))?, vec![1]);
+        assert_eq!(
+            ids(atom(Scope::VariationMove, text("branch note")))?,
+            vec![1]
+        );
+        assert!(ids(atom(Scope::MainlineMove, text("branch note")))?.is_empty());
+        let combined = atom(Scope::Any, text("main note")).and(q::Expr::atom(
+            q::RecordAtom::Metadata(q::MetadataAtom::Text {
+                field: q::TextField::Event,
+                mode: chessdb_core_poc::text::TextMatch::Exact,
+                value: "Annotated".into(),
+            }),
+        ));
+        let measured = s.shared_query_page_measured(
+            &q::Query::new(combined),
+            &q::PageRequest::new(20).unwrap().with_total(),
+        )?;
+        assert_eq!(measured.page.ids, vec![chessdb_core_poc::GameId(1)]);
+        assert_eq!(measured.diagnostics.replayed_records, 0);
+        assert!(!measured.diagnostics.header_only);
+        let query = q::Query::new(atom(Scope::Any, text("main note")));
+        let first = s.shared_query_page(&query, &q::PageRequest::new(1).unwrap().with_total())?;
+        assert_eq!(first.exact_total, Some(2));
+        let wire = first.next.unwrap().encode().unwrap();
+        let snapshot = q::Snapshot {
+            source: s.id().source,
+            generation: s.id().generation,
+        };
+        let cursor = q::Cursor::decode(&wire, snapshot, &query, None).unwrap();
+        assert_eq!(
+            s.shared_query_page(&query, &q::PageRequest::new(1).unwrap().after(cursor))?
+                .ids,
+            vec![chessdb_core_poc::GameId(3)]
+        );
+        assert!(matches!(
+            s.shared_query_page(
+                &q::Query::new(atom(Scope::Record, Criterion::Any)),
+                &q::PageRequest::new(1).unwrap()
+            ),
+            Err(plybyte_core::Error::Unsupported(_))
+        ));
+        assert!(matches!(
+            s.shared_query_page(
+                &q::Query::new(atom(Scope::Any, Criterion::Kind(Kind::Training))),
+                &q::PageRequest::new(1).unwrap()
+            ),
+            Err(plybyte_core::Error::Unsupported(_))
+        ));
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}

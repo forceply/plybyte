@@ -370,6 +370,128 @@ pub fn annotations(l: &Line) -> Result<Option<Vec<u8>>> {
         Ok(Some(opts().serialize(&out).map_err(bad)?))
     }
 }
+/// Stream the existing bincode annotation column without allocating or
+/// copying comment text. Verify attachment paths and local node indices
+/// against a caller-provided native line-length lookup.
+pub fn visit_annotation_items(
+    mut bytes: &[u8],
+    mut line_len: impl FnMut(&[u32]) -> chessdb_core_poc::query::Result<u32>,
+    mut visit: impl FnMut(
+        chessdb_core_poc::annotation::AnnotationRef<'_>,
+    ) -> chessdb_core_poc::query::Result<()>,
+    cancel: chessdb_core_poc::query::Cancellation<'_>,
+) -> chessdb_core_poc::query::Result<()> {
+    use chessdb_core_poc::{
+        annotation::{AnnotationRef, Attachment, Placement, Value},
+        query::QueryError as Q,
+    };
+    fn scalar(b: &mut &[u8]) -> chessdb_core_poc::query::Result<u64> {
+        opts()
+            .deserialize_from(b)
+            .map_err(|_| Q::Undecodable("annotation scalar"))
+    }
+    fn len(b: &mut &[u8]) -> chessdb_core_poc::query::Result<usize> {
+        let n = usize::try_from(scalar(b)?).map_err(|_| Q::ResourceLimit)?;
+        if n > b.len() {
+            return Err(Q::Undecodable("annotation length"));
+        }
+        Ok(n)
+    }
+    fn text<'a>(b: &mut &'a [u8]) -> chessdb_core_poc::query::Result<&'a str> {
+        let n = len(b)?;
+        let (v, rest) = b.split_at(n);
+        *b = rest;
+        std::str::from_utf8(v).map_err(|_| Q::Undecodable("annotation UTF-8"))
+    }
+    if bytes.len() > MAX_PAYLOAD {
+        return Err(Q::ResourceLimit);
+    }
+    let count = len(&mut bytes)?;
+    let mut previous = [0u32; 256];
+    let mut previous_len = None;
+    let mut path = [0u32; 256];
+    for _ in 0..count {
+        cancel.check()?;
+        let n = len(&mut bytes)?;
+        if n > 256 || n % 2 != 0 {
+            return Err(Q::Undecodable("annotation path"));
+        }
+        for p in &mut path[..n] {
+            *p = u32::try_from(scalar(&mut bytes)?)
+                .map_err(|_| Q::Undecodable("annotation path component"))?;
+        }
+        let path = &path[..n];
+        if previous_len.is_some_and(|p| &previous[..p] >= path) {
+            return Err(Q::Undecodable("annotation path order"));
+        }
+        previous[..n].copy_from_slice(path);
+        previous_len = Some(n);
+        let plies = line_len(path)?;
+        let base = path
+            .chunks_exact(2)
+            .try_fold(0u32, |n, p| n.checked_add(p[0]).ok_or(Q::ResourceLimit))?;
+        let initial = len(&mut bytes)?;
+        for _ in 0..initial {
+            cancel.check()?;
+            visit(AnnotationRef {
+                attachment: Attachment::Initial { path },
+                value: Value::Text(text(&mut bytes)?),
+                provenance: None,
+            })?;
+        }
+        let nodes = len(&mut bytes)?;
+        let mut prev = None;
+        for _ in 0..nodes {
+            cancel.check()?;
+            let i = u32::try_from(scalar(&mut bytes)?)
+                .map_err(|_| Q::Undecodable("annotation node index"))?;
+            if i >= plies || prev.is_some_and(|p| p >= i) {
+                return Err(Q::Undecodable("annotation node order or range"));
+            }
+            prev = Some(i);
+            let ply = base
+                .checked_add(i)
+                .and_then(|p| p.checked_add(1))
+                .ok_or(Q::ResourceLimit)?;
+            for placement in [Placement::Before, Placement::After] {
+                let texts = len(&mut bytes)?;
+                for _ in 0..texts {
+                    cancel.check()?;
+                    visit(AnnotationRef {
+                        attachment: Attachment::Move {
+                            path,
+                            ply,
+                            placement,
+                        },
+                        value: Value::Text(text(&mut bytes)?),
+                        provenance: None,
+                    })?;
+                }
+            }
+            let nags = len(&mut bytes)?;
+            for _ in 0..nags {
+                cancel.check()?;
+                let n = u16::try_from(scalar(&mut bytes)?)
+                    .map_err(|_| Q::Undecodable("annotation symbol"))?;
+                if n != 0 {
+                    visit(AnnotationRef {
+                        attachment: Attachment::Move {
+                            path,
+                            ply,
+                            placement: Placement::Unspecified,
+                        },
+                        value: Value::Symbol(n),
+                        provenance: None,
+                    })?;
+                }
+            }
+        }
+    }
+    if !bytes.is_empty() {
+        return Err(Q::Undecodable("annotation trailing bytes"));
+    }
+    cancel.check()
+}
 fn locate<'a>(l: &'a mut Line, path: &[u32]) -> Result<&'a mut Line> {
     if path.len() % 2 != 0 || path.len() > 256 {
         return Err(bad("annotation path"));

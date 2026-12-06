@@ -1144,6 +1144,18 @@ pub(crate) fn shared_query_error(error: chessdb_core_poc::query::QueryError) -> 
 }
 pub struct SharedMetadataCapabilities;
 impl chessdb_core_poc::query::Capabilities for SharedMetadataCapabilities {
+    fn annotation(&self, p: &chessdb_core_poc::annotation::Predicate) -> bool {
+        use chessdb_core_poc::annotation::{Criterion, Kind, Scope};
+        matches!(
+            p.scope,
+            Scope::Any | Scope::Initial | Scope::MainlineMove | Scope::VariationMove
+        ) && match &p.criterion {
+            Criterion::Any | Criterion::Text { .. } | Criterion::Symbol(_) => true,
+            Criterion::Kind(k) => matches!(k, Kind::Text | Kind::Symbol),
+            _ => false,
+        }
+    }
+
     fn field(&self, field: chessdb_core_poc::query::Field) -> bool {
         use chessdb_core_poc::query::{Field, NumberField, TextField};
         matches!(
@@ -1436,7 +1448,115 @@ impl chessdb_core_poc::query::MetadataView for SharedHeader<'_> {
         n.map_or(Fact::Missing, Fact::Value)
     }
 }
+/// The annotation source is attached only to complete annotation-query
+/// evaluation. Ordinary metadata and material queries keep their view.
+struct AnnotationRecordView<'s, 'db, 'h> {
+    pinned: &'s Pinned<'db>,
+    header: &'s SharedHeader<'h>,
+    cancel: &'s Cancel,
+}
+impl chessdb_core_poc::query::MetadataView for AnnotationRecordView<'_, '_, '_> {
+    fn text(&self, f: chessdb_core_poc::query::TextField) -> chessdb_core_poc::query::Fact<&str> {
+        self.header.text(f)
+    }
+    fn number(
+        &self,
+        f: chessdb_core_poc::query::NumberField,
+    ) -> chessdb_core_poc::query::Fact<u32> {
+        self.header.number(f)
+    }
+    fn date(&self) -> chessdb_core_poc::query::Fact<chessdb_core_poc::query::PartialDate> {
+        self.header.date()
+    }
+    fn score(&self) -> chessdb_core_poc::query::Fact<chessdb_core_poc::query::Score> {
+        self.header.score()
+    }
+    fn time_control_flags(&self) -> chessdb_core_poc::query::Fact<u8> {
+        self.header.time_control_flags()
+    }
+    fn annotation(
+        &self,
+        p: &chessdb_core_poc::annotation::Compiled,
+        scratch: &mut String,
+    ) -> chessdb_core_poc::query::Result<chessdb_core_poc::query::Truth> {
+        use chessdb_core_poc::query as q;
+        let (id, plies) = self.header.id_and_plies();
+        let cancelled = || self.cancel.check().is_err();
+        let cancel = q::Cancellation(Some(&cancelled));
+        cancel.check()?;
+        let mut scan = p.scan();
+        let Some(bytes) = self
+            .pinned
+            .tables
+            .ann
+            .get(self.pinned.tx, &key(id))
+            .map_err(|_| q::QueryError::Backend)?
+        else {
+            return Ok(scan.finish(true));
+        };
+        let mut lines = None;
+        compact_record::visit_annotation_items(
+            bytes,
+            |path| {
+                if path.is_empty() {
+                    return Ok(plies);
+                }
+                if lines.is_none() {
+                    let mut all = std::collections::BTreeMap::new();
+                    self.pinned
+                        .visit_borrowed_variations(id, self.cancel, |path, words| {
+                            if all.len() >= 100_000 {
+                                return Err(Error::Invalid(
+                                    "annotation variation descriptor limit".into(),
+                                ));
+                            }
+                            all.insert(path.to_vec(), u32::try_from(words.len() / 2).map_err(bad)?);
+                            Ok(())
+                        })
+                        .map_err(|e| match e {
+                            Error::Cancelled => q::QueryError::Cancelled,
+                            Error::Invalid(_) => q::QueryError::ResourceLimit,
+                            _ => q::QueryError::Undecodable("annotation variation topology"),
+                        })?;
+                    lines = Some(all);
+                }
+                lines
+                    .as_ref()
+                    .and_then(|all| all.get(path))
+                    .copied()
+                    .ok_or(q::QueryError::Undecodable("annotation variation path"))
+            },
+            |item| scan.observe(item, scratch, cancel),
+            cancel,
+        )?;
+        Ok(scan.finish(true))
+    }
+}
 impl Pinned<'_> {
+    fn finish_shared_record<'s>(
+        &self,
+        state: &'s mut chessdb_core_poc::query::ReplayState<'_>,
+        view: &SharedHeader<'_>,
+        scratch: &mut String,
+        c: &Cancel,
+        annotations: bool,
+    ) -> chessdb_core_poc::query::Result<(
+        chessdb_core_poc::query::Truth,
+        &'s [chessdb_core_poc::query::Witness],
+    )> {
+        if annotations {
+            state.finish(
+                &AnnotationRecordView {
+                    pinned: self,
+                    header: view,
+                    cancel: c,
+                },
+                scratch,
+            )
+        } else {
+            state.finish(view, scratch)
+        }
+    }
     fn shared_header<'a>(
         &self,
         id: GameId,
@@ -2823,9 +2943,10 @@ impl Pinned<'_> {
         let mut scratch = String::new();
         let needs_attributes = shared_needs_attributes(query);
         let numeric = shared_numeric_header(query);
+        let annotations = query.references_annotations();
         let resume = page.ordered_resume_after().map(|id| key(GameId(id.0)));
         let mut diagnostics = q::ExecutionDiagnostics {
-            header_only: !plan.needs_replay(),
+            header_only: !plan.needs_replay() && !annotations,
             resumed_id_scan: resume.is_some(),
             ..Default::default()
         };
@@ -2895,11 +3016,15 @@ impl Pinned<'_> {
                                 use_summary,
                             )?;
                             (
-                                state
-                                    .finish(&view, &mut scratch)
-                                    .map_err(shared_query_error)?
-                                    .0
-                                    == q::Truth::Yes,
+                                self.finish_shared_record(
+                                    &mut state,
+                                    &view,
+                                    &mut scratch,
+                                    c,
+                                    annotations,
+                                )
+                                .map_err(shared_query_error)?
+                                .0 == q::Truth::Yes,
                                 false,
                             )
                         }
@@ -2914,11 +3039,15 @@ impl Pinned<'_> {
                             use_summary,
                         )?;
                         (
-                            state
-                                .finish(&view, &mut scratch)
-                                .map_err(shared_query_error)?
-                                .0
-                                == q::Truth::Yes,
+                            self.finish_shared_record(
+                                &mut state,
+                                &view,
+                                &mut scratch,
+                                c,
+                                annotations,
+                            )
+                            .map_err(shared_query_error)?
+                            .0 == q::Truth::Yes,
                             false,
                         )
                     }
@@ -2926,12 +3055,11 @@ impl Pinned<'_> {
             } else {
                 state.reset();
                 (
-                    state
-                        .finish(&view, &mut scratch)
+                    self.finish_shared_record(&mut state, &view, &mut scratch, c, annotations)
                         .map_err(shared_query_error)?
                         .0
                         == q::Truth::Yes,
-                    true,
+                    !annotations,
                 )
             };
             if header_only {
@@ -3352,8 +3480,14 @@ impl Pinned<'_> {
         if plan.needs_replay() {
             self.replay_shared_record(id, view.id_and_plies().1, &mut state, c, reuse_material)?;
         }
-        let (truth, witnesses) = state
-            .finish(&view, &mut String::new())
+        let (truth, witnesses) = self
+            .finish_shared_record(
+                &mut state,
+                &view,
+                &mut String::new(),
+                c,
+                query.references_annotations(),
+            )
             .map_err(shared_query_error)?;
         c.check()?;
         Ok((truth == q::Truth::Yes).then(|| witnesses.to_vec()))
