@@ -1,0 +1,989 @@
+{
+  "baseline": {
+    "count": 100000,
+    "runtime": [
+      1,
+      0,
+      3
+    ],
+    "samples": [
+      {
+        "diagnostics": {
+          "aggregate_strategy": "metadata-or-replay",
+          "cached_aggregate": false,
+          "exact_postings": false,
+          "independent_opening_cache": false,
+          "metadata_candidates": null,
+          "planning_ns": 18881,
+          "strategy": "metadata-or-replay"
+        },
+        "digest": "5f435312e6a745b754e62c509248d5bbdffe54d4ab757bc86a0231cf8a6e0f3a",
+        "exact_total": null,
+        "median_ns": 895246895,
+        "query": {
+          "filter": "All",
+          "position": null,
+          "sort": "Id"
+        },
+        "request": {
+          "after": null,
+          "exact_total": false,
+          "limit": 20
+        },
+        "rows": 20,
+        "samples_ns": [
+          894661305,
+          884356842,
+          892974762,
+          895294836,
+          922493894,
+          898287556,
+          895246895
+        ],
+        "workload": "first_count_free"
+      },
+      {
+        "diagnostics": {
+          "aggregate_strategy": "metadata-or-replay",
+          "cached_aggregate": false,
+          "exact_postings": false,
+          "independent_opening_cache": false,
+          "metadata_candidates": null,
+          "planning_ns": 18102,
+          "strategy": "metadata-or-replay"
+        },
+        "digest": "51ebef7aef40f38f6fc580a9d52d327988cb91b002d8e3c4898bf78e53766a0c",
+        "exact_total": 100000,
+        "median_ns": 890647327,
+        "query": {
+          "filter": "All",
+          "position": null,
+          "sort": "Id"
+        },
+        "request": {
+          "after": null,
+          "exact_total": true,
+          "limit": 20
+        },
+        "rows": 20,
+        "samples_ns": [
+          907255330,
+          909230864,
+          890152107,
+          890647327,
+          885800469,
+          902678363,
+          887839799
+        ],
+        "workload": "first_counted"
+      },
+      {
+        "diagnostics": {
+          "aggregate_strategy": "metadata-or-replay",
+          "cached_aggregate": false,
+          "exact_postings": false,
+          "independent_opening_cache": false,
+          "metadata_candidates": null,
+          "planning_ns": 17531,
+          "strategy": "metadata-or-replay"
+        },
+        "digest": "ae101ea5870572eee8d733db4e01221f4c30c092d1d5e347a3f5f45c8f29c0e2",
+        "exact_total": null,
+        "median_ns": 893831081,
+        "query": {
+          "filter": "All",
+          "position": null,
+          "sort": "Id"
+        },
+        "request": {
+          "after": {
+            "opaque": [
+              77,
+              85,
+              84,
+              80,
+              65,
+              71,
+              69,
+              49,
+              226,
+              37,
+              214,
+              206,
+              57,
+              144,
+              127,
+              252,
+              227,
+              105,
+              94,
+              187,
+              181,
+              244,
+              36,
+              26,
+              144,
+              224,
+              140,
+              83,
+              219,
+              169,
+              81,
+              121,
+              119,
+              129,
+              72,
+              170,
+              44,
+              49,
+              69,
+              88,
+              20,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "snapshot": {
+              "generation": 392,
+              "source": [
+                213,
+                164,
+                89,
+                33,
+                8,
+                244,
+                206,
+                88,
+                179,
+                178,
+                229,
+                96,
+                67,
+                117,
+                0,
+                214
+              ]
+            }
+          },
+          "exact_total": false,
+          "limit": 20
+        },
+        "rows": 20,
+        "samples_ns": [
+          929591963,
+          939297636,
+          890928724,
+          905389313,
+          893831081,
+          888153530,
+          890146569
+        ],
+        "workload": "next_count_free"
+      },
+      {
+        "diagnostics": {
+          "aggregate_strategy": "cached-exact",
+          "cached_aggregate": true,
+          "exact_postings": true,
+          "independent_opening_cache": false,
+          "metadata_candidates": null,
+          "planning_ns": 21576,
+          "strategy": "exact-postings"
+        },
+        "digest": "d60780a4977ff021537ad4fde88bb3d362e0f96697f8bfc7e57b2cbbc87bf483",
+        "exact_total": null,
+        "median_ns": 361142,
+        "query": {
+          "filter": "All",
+          "position": {
+            "occurrences": "FirstPerGame",
+            "position": {
+              "Exact": "Standard"
+            },
+            "scope": "Mainline"
+          },
+          "sort": "Id"
+        },
+        "request": {
+          "after": null,
+          "exact_total": false,
+          "limit": 20
+        },
+        "rows": 20,
+        "samples_ns": [
+          375104,
+          360856,
+          361142,
+          361261,
+          360510,
+          361951,
+          360500
+        ],
+        "workload": "exact_count_free"
+      },
+      {
+        "diagnostics": {
+          "aggregate_strategy": "metadata-or-replay",
+          "cached_aggregate": false,
+          "exact_postings": false,
+          "independent_opening_cache": false,
+          "metadata_candidates": null,
+          "planning_ns": 18337,
+          "strategy": "metadata-or-replay"
+        },
+        "digest": "f0f6582b200c5d4ea3a6907737e561cd6143ac6fc3957ba76daaddaaf04a92e0",
+        "exact_total": null,
+        "median_ns": 1101095071,
+        "query": {
+          "filter": "All",
+          "position": null,
+          "sort": "YearDescending"
+        },
+        "request": {
+          "after": null,
+          "exact_total": false,
+          "limit": 20
+        },
+        "rows": 20,
+        "samples_ns": [
+          1112040687,
+          1104420011,
+          1101095071,
+          1099038160,
+          1088914791,
+          1100151111,
+          1104842640
+        ],
+        "workload": "sorted_count_free"
+      },
+      {
+        "diagnostics": {
+          "aggregate_strategy": "metadata-or-replay",
+          "cached_aggregate": false,
+          "exact_postings": false,
+          "independent_opening_cache": false,
+          "metadata_candidates": null,
+          "planning_ns": 13456,
+          "strategy": "metadata-or-replay"
+        },
+        "digest": "bd5dd04964ed45c1480d7ef560f6f02d17ee4b1ffa7b9a9a5d048be3d28370a7",
+        "exact_total": null,
+        "median_ns": 990849455,
+        "query": {
+          "filter": {
+            "Text": {
+              "field": "EitherPlayer",
+              "mode": "Contains",
+              "value": "Player0000"
+            }
+          },
+          "position": null,
+          "sort": "Id"
+        },
+        "request": {
+          "after": null,
+          "exact_total": false,
+          "limit": 20
+        },
+        "rows": 20,
+        "samples_ns": [
+          990849455,
+          985779168,
+          978933846,
+          1007003350,
+          1001711652,
+          1016693532,
+          988509606
+        ],
+        "workload": "filtered_count_free"
+      }
+    ],
+    "snapshot": {
+      "generation": 392,
+      "source": [
+        213,
+        164,
+        89,
+        33,
+        8,
+        244,
+        206,
+        88,
+        179,
+        178,
+        229,
+        96,
+        67,
+        117,
+        0,
+        214
+      ]
+    }
+  },
+  "first_fix_repeat": {
+    "count": 100000,
+    "runtime": [
+      1,
+      0,
+      3
+    ],
+    "samples": [
+      {
+        "diagnostics": {
+          "aggregate_strategy": "metadata-or-replay",
+          "cached_aggregate": false,
+          "exact_postings": false,
+          "independent_opening_cache": false,
+          "metadata_candidates": null,
+          "page_strategy": "ordered-scan-page",
+          "planning_ns": 14046,
+          "strategy": "metadata-or-replay"
+        },
+        "digest": "5f435312e6a745b754e62c509248d5bbdffe54d4ab757bc86a0231cf8a6e0f3a",
+        "exact_total": null,
+        "median_ns": 13040355,
+        "query": {
+          "filter": "All",
+          "position": null,
+          "sort": "Id"
+        },
+        "request": {
+          "after": null,
+          "exact_total": false,
+          "limit": 20
+        },
+        "rows": 20,
+        "samples_ns": [
+          13427100,
+          13107435,
+          12995443,
+          13037530,
+          13040355,
+          12992855,
+          13987300
+        ],
+        "workload": "first_count_free"
+      },
+      {
+        "diagnostics": {
+          "aggregate_strategy": "metadata-or-replay",
+          "cached_aggregate": false,
+          "exact_postings": false,
+          "independent_opening_cache": false,
+          "metadata_candidates": null,
+          "page_strategy": "ordered-scan-page",
+          "planning_ns": 14255,
+          "strategy": "metadata-or-replay"
+        },
+        "digest": "51ebef7aef40f38f6fc580a9d52d327988cb91b002d8e3c4898bf78e53766a0c",
+        "exact_total": 100000,
+        "median_ns": 897740153,
+        "query": {
+          "filter": "All",
+          "position": null,
+          "sort": "Id"
+        },
+        "request": {
+          "after": null,
+          "exact_total": true,
+          "limit": 20
+        },
+        "rows": 20,
+        "samples_ns": [
+          889949263,
+          899930510,
+          897974065,
+          903278416,
+          894513440,
+          897384614,
+          897740153
+        ],
+        "workload": "first_counted"
+      },
+      {
+        "diagnostics": {
+          "aggregate_strategy": "metadata-or-replay",
+          "cached_aggregate": false,
+          "exact_postings": false,
+          "independent_opening_cache": false,
+          "metadata_candidates": null,
+          "page_strategy": "ordered-scan-page",
+          "planning_ns": 11113,
+          "strategy": "metadata-or-replay"
+        },
+        "digest": "ae101ea5870572eee8d733db4e01221f4c30c092d1d5e347a3f5f45c8f29c0e2",
+        "exact_total": null,
+        "median_ns": 13167482,
+        "query": {
+          "filter": "All",
+          "position": null,
+          "sort": "Id"
+        },
+        "request": {
+          "after": {
+            "opaque": [
+              77,
+              85,
+              84,
+              80,
+              65,
+              71,
+              69,
+              49,
+              226,
+              37,
+              214,
+              206,
+              57,
+              144,
+              127,
+              252,
+              227,
+              105,
+              94,
+              187,
+              181,
+              244,
+              36,
+              26,
+              144,
+              224,
+              140,
+              83,
+              219,
+              169,
+              81,
+              121,
+              119,
+              129,
+              72,
+              170,
+              44,
+              49,
+              69,
+              88,
+              20,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "snapshot": {
+              "generation": 392,
+              "source": [
+                213,
+                164,
+                89,
+                33,
+                8,
+                244,
+                206,
+                88,
+                179,
+                178,
+                229,
+                96,
+                67,
+                117,
+                0,
+                214
+              ]
+            }
+          },
+          "exact_total": false,
+          "limit": 20
+        },
+        "rows": 20,
+        "samples_ns": [
+          12990338,
+          12980844,
+          13321853,
+          13724502,
+          13097217,
+          13427785,
+          13167482
+        ],
+        "workload": "next_count_free"
+      },
+      {
+        "diagnostics": {
+          "aggregate_strategy": "cached-exact",
+          "cached_aggregate": true,
+          "exact_postings": true,
+          "independent_opening_cache": false,
+          "metadata_candidates": null,
+          "page_strategy": "exact-posting-page",
+          "planning_ns": 21554,
+          "strategy": "exact-postings"
+        },
+        "digest": "d60780a4977ff021537ad4fde88bb3d362e0f96697f8bfc7e57b2cbbc87bf483",
+        "exact_total": null,
+        "median_ns": 357162,
+        "query": {
+          "filter": "All",
+          "position": {
+            "occurrences": "FirstPerGame",
+            "position": {
+              "Exact": "Standard"
+            },
+            "scope": "Mainline"
+          },
+          "sort": "Id"
+        },
+        "request": {
+          "after": null,
+          "exact_total": false,
+          "limit": 20
+        },
+        "rows": 20,
+        "samples_ns": [
+          355975,
+          356979,
+          369403,
+          357027,
+          357162,
+          359705,
+          357697
+        ],
+        "workload": "exact_count_free"
+      },
+      {
+        "diagnostics": {
+          "aggregate_strategy": "metadata-or-replay",
+          "cached_aggregate": false,
+          "exact_postings": false,
+          "independent_opening_cache": false,
+          "metadata_candidates": null,
+          "page_strategy": "full-sorted-result",
+          "planning_ns": 21089,
+          "strategy": "metadata-or-replay"
+        },
+        "digest": "f0f6582b200c5d4ea3a6907737e561cd6143ac6fc3957ba76daaddaaf04a92e0",
+        "exact_total": null,
+        "median_ns": 1115717691,
+        "query": {
+          "filter": "All",
+          "position": null,
+          "sort": "YearDescending"
+        },
+        "request": {
+          "after": null,
+          "exact_total": false,
+          "limit": 20
+        },
+        "rows": 20,
+        "samples_ns": [
+          1115717691,
+          1093645162,
+          1121943357,
+          1119202933,
+          1112472934,
+          1113140103,
+          1158342336
+        ],
+        "workload": "sorted_count_free"
+      },
+      {
+        "diagnostics": {
+          "aggregate_strategy": "metadata-or-replay",
+          "cached_aggregate": false,
+          "exact_postings": false,
+          "independent_opening_cache": false,
+          "metadata_candidates": null,
+          "page_strategy": "ordered-scan-page",
+          "planning_ns": 13824,
+          "strategy": "metadata-or-replay"
+        },
+        "digest": "bd5dd04964ed45c1480d7ef560f6f02d17ee4b1ffa7b9a9a5d048be3d28370a7",
+        "exact_total": null,
+        "median_ns": 107095863,
+        "query": {
+          "filter": {
+            "Text": {
+              "field": "EitherPlayer",
+              "mode": "Contains",
+              "value": "Player0000"
+            }
+          },
+          "position": null,
+          "sort": "Id"
+        },
+        "request": {
+          "after": null,
+          "exact_total": false,
+          "limit": 20
+        },
+        "rows": 20,
+        "samples_ns": [
+          126692593,
+          107024304,
+          108764816,
+          107095863,
+          107222051,
+          106924648,
+          107089854
+        ],
+        "workload": "filtered_count_free"
+      }
+    ],
+    "snapshot": {
+      "generation": 392,
+      "source": [
+        213,
+        164,
+        89,
+        33,
+        8,
+        244,
+        206,
+        88,
+        179,
+        178,
+        229,
+        96,
+        67,
+        117,
+        0,
+        214
+      ]
+    }
+  },
+  "final_lazy": {
+    "count": 100000,
+    "runtime": [
+      1,
+      0,
+      3
+    ],
+    "samples": [
+      {
+        "diagnostics": {
+          "aggregate_strategy": "metadata-or-replay",
+          "cached_aggregate": false,
+          "exact_postings": false,
+          "independent_opening_cache": false,
+          "metadata_candidates": null,
+          "page_strategy": "ordered-scan-page",
+          "planning_ns": 12862,
+          "strategy": "metadata-or-replay"
+        },
+        "digest": "5f435312e6a745b754e62c509248d5bbdffe54d4ab757bc86a0231cf8a6e0f3a",
+        "exact_total": null,
+        "median_ns": 208541,
+        "query": {
+          "filter": "All",
+          "position": null,
+          "sort": "Id"
+        },
+        "request": {
+          "after": null,
+          "exact_total": false,
+          "limit": 20
+        },
+        "rows": 20,
+        "samples_ns": [
+          216859,
+          213371,
+          208977,
+          208541,
+          207516,
+          208064,
+          208540
+        ],
+        "workload": "first_count_free"
+      },
+      {
+        "diagnostics": {
+          "aggregate_strategy": "metadata-or-replay",
+          "cached_aggregate": false,
+          "exact_postings": false,
+          "independent_opening_cache": false,
+          "metadata_candidates": null,
+          "page_strategy": "ordered-scan-page",
+          "planning_ns": 15244,
+          "strategy": "metadata-or-replay"
+        },
+        "digest": "51ebef7aef40f38f6fc580a9d52d327988cb91b002d8e3c4898bf78e53766a0c",
+        "exact_total": 100000,
+        "median_ns": 847795812,
+        "query": {
+          "filter": "All",
+          "position": null,
+          "sort": "Id"
+        },
+        "request": {
+          "after": null,
+          "exact_total": true,
+          "limit": 20
+        },
+        "rows": 20,
+        "samples_ns": [
+          836571426,
+          848337604,
+          851079941,
+          847795812,
+          862504888,
+          838377582,
+          832966500
+        ],
+        "workload": "first_counted"
+      },
+      {
+        "diagnostics": {
+          "aggregate_strategy": "metadata-or-replay",
+          "cached_aggregate": false,
+          "exact_postings": false,
+          "independent_opening_cache": false,
+          "metadata_candidates": null,
+          "page_strategy": "ordered-scan-page",
+          "planning_ns": 8505,
+          "strategy": "metadata-or-replay"
+        },
+        "digest": "ae101ea5870572eee8d733db4e01221f4c30c092d1d5e347a3f5f45c8f29c0e2",
+        "exact_total": null,
+        "median_ns": 380004,
+        "query": {
+          "filter": "All",
+          "position": null,
+          "sort": "Id"
+        },
+        "request": {
+          "after": {
+            "opaque": [
+              77,
+              85,
+              84,
+              80,
+              65,
+              71,
+              69,
+              49,
+              226,
+              37,
+              214,
+              206,
+              57,
+              144,
+              127,
+              252,
+              227,
+              105,
+              94,
+              187,
+              181,
+              244,
+              36,
+              26,
+              144,
+              224,
+              140,
+              83,
+              219,
+              169,
+              81,
+              121,
+              119,
+              129,
+              72,
+              170,
+              44,
+              49,
+              69,
+              88,
+              20,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "snapshot": {
+              "generation": 392,
+              "source": [
+                213,
+                164,
+                89,
+                33,
+                8,
+                244,
+                206,
+                88,
+                179,
+                178,
+                229,
+                96,
+                67,
+                117,
+                0,
+                214
+              ]
+            }
+          },
+          "exact_total": false,
+          "limit": 20
+        },
+        "rows": 20,
+        "samples_ns": [
+          377298,
+          397316,
+          382298,
+          380004,
+          380091,
+          378417,
+          376646
+        ],
+        "workload": "next_count_free"
+      },
+      {
+        "diagnostics": {
+          "aggregate_strategy": "cached-exact",
+          "cached_aggregate": true,
+          "exact_postings": true,
+          "independent_opening_cache": false,
+          "metadata_candidates": null,
+          "page_strategy": "exact-posting-page",
+          "planning_ns": 19917,
+          "strategy": "exact-postings"
+        },
+        "digest": "d60780a4977ff021537ad4fde88bb3d362e0f96697f8bfc7e57b2cbbc87bf483",
+        "exact_total": null,
+        "median_ns": 345639,
+        "query": {
+          "filter": "All",
+          "position": {
+            "occurrences": "FirstPerGame",
+            "position": {
+              "Exact": "Standard"
+            },
+            "scope": "Mainline"
+          },
+          "sort": "Id"
+        },
+        "request": {
+          "after": null,
+          "exact_total": false,
+          "limit": 20
+        },
+        "rows": 20,
+        "samples_ns": [
+          344516,
+          345639,
+          357002,
+          343937,
+          343769,
+          346490,
+          346117
+        ],
+        "workload": "exact_count_free"
+      },
+      {
+        "diagnostics": {
+          "aggregate_strategy": "metadata-or-replay",
+          "cached_aggregate": false,
+          "exact_postings": false,
+          "independent_opening_cache": false,
+          "metadata_candidates": null,
+          "page_strategy": "full-sorted-result",
+          "planning_ns": 17645,
+          "strategy": "metadata-or-replay"
+        },
+        "digest": "f0f6582b200c5d4ea3a6907737e561cd6143ac6fc3957ba76daaddaaf04a92e0",
+        "exact_total": null,
+        "median_ns": 1035443249,
+        "query": {
+          "filter": "All",
+          "position": null,
+          "sort": "YearDescending"
+        },
+        "request": {
+          "after": null,
+          "exact_total": false,
+          "limit": 20
+        },
+        "rows": 20,
+        "samples_ns": [
+          1038323388,
+          1034767115,
+          1037844091,
+          1030769038,
+          1034056582,
+          1035443249,
+          1037778711
+        ],
+        "workload": "sorted_count_free"
+      },
+      {
+        "diagnostics": {
+          "aggregate_strategy": "metadata-or-replay",
+          "cached_aggregate": false,
+          "exact_postings": false,
+          "independent_opening_cache": false,
+          "metadata_candidates": null,
+          "page_strategy": "ordered-scan-page",
+          "planning_ns": 13083,
+          "strategy": "metadata-or-replay"
+        },
+        "digest": "bd5dd04964ed45c1480d7ef560f6f02d17ee4b1ffa7b9a9a5d048be3d28370a7",
+        "exact_total": null,
+        "median_ns": 94610647,
+        "query": {
+          "filter": {
+            "Text": {
+              "field": "EitherPlayer",
+              "mode": "Contains",
+              "value": "Player0000"
+            }
+          },
+          "position": null,
+          "sort": "Id"
+        },
+        "request": {
+          "after": null,
+          "exact_total": false,
+          "limit": 20
+        },
+        "rows": 20,
+        "samples_ns": [
+          95144599,
+          96547935,
+          94610647,
+          96652480,
+          94242502,
+          94063971,
+          94438900
+        ],
+        "workload": "filtered_count_free"
+      }
+    ],
+    "snapshot": {
+      "generation": 392,
+      "source": [
+        213,
+        164,
+        89,
+        33,
+        8,
+        244,
+        206,
+        88,
+        179,
+        178,
+        229,
+        96,
+        67,
+        117,
+        0,
+        214
+      ]
+    }
+  }
+}

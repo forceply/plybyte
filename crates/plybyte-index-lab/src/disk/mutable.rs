@@ -768,7 +768,7 @@ pub fn page_bits(
 fn scan_visit(
     source: &impl Source,
     q: &Query,
-    ids: impl IntoIterator<Item = GameId>,
+    ids: impl IntoIterator<Item = Result<GameId>>,
     c: &Cancel,
     mut visit: impl FnMut(Row) -> Result<bool>,
 ) -> Result<()> {
@@ -788,6 +788,7 @@ fn scan_visit(
     };
     for id in ids {
         c.check()?;
+        let id = id?;
         let header = source.header(id)?;
         if !filter(&header, &q.filter) {
             continue;
@@ -822,7 +823,7 @@ pub fn scan_query(
     c: &Cancel,
 ) -> Result<Vec<Row>> {
     let mut rows = vec![];
-    scan_visit(source, q, ids, c, |row| {
+    scan_visit(source, q, ids.into_iter().map(Ok), c, |row| {
         rows.push(row);
         Ok(true)
     })?;
@@ -834,6 +835,17 @@ pub fn scan_page(
     q: &Query,
     p: &PageRequest,
     ids: impl IntoIterator<Item = GameId>,
+    c: &Cancel,
+) -> Result<Page> {
+    scan_page_fallible(source, q, p, ids.into_iter().map(Ok), c)
+}
+/// Ordered native ID cursor input, with storage errors propagated. The
+/// iterator is consumed only as far as necessary to satisfy the page.
+pub fn scan_page_fallible(
+    source: &impl Source,
+    q: &Query,
+    p: &PageRequest,
+    ids: impl IntoIterator<Item = Result<GameId>>,
     c: &Cancel,
 ) -> Result<Page> {
     if p.limit == 0 || p.limit > 10000 {
@@ -869,7 +881,12 @@ pub fn scan_page(
     }
     // Existing stable sorting semantics. Non-ID pages still materialize
     // matching rows; explicitly bounded in the application layer later.
-    let rows = scan_query(source, q, ids, c)?;
+    let mut rows = vec![];
+    scan_visit(source, q, ids, c, |row| {
+        rows.push(row);
+        Ok(true)
+    })?;
+    sort_rows(&mut rows, q.sort);
     let total = rows.len();
     if offset > total {
         return Err(Error::Invalid("cursor offset".into()));
@@ -888,7 +905,7 @@ pub fn scan_aggregate(
     c: &Cancel,
 ) -> Result<Stats> {
     let mut stats = Stats::new();
-    scan_visit(source, q, ids, c, |row| {
+    scan_visit(source, q, ids.into_iter().map(Ok), c, |row| {
         for h in row.hits {
             c.check()?;
             accumulate(&mut stats, h.next, &row.header);
@@ -1216,6 +1233,62 @@ mod tests {
             vec![GameId(3), GameId(50)]
         );
         assert!(selected.next.is_some());
+    }
+    #[test]
+    fn ordered_page_consumes_only_needed_ids_and_propagates_cursor_errors() {
+        use std::cell::Cell;
+        let mut m = Mem::default();
+        for i in 1..=30 {
+            let mut g = plybyte_conformance::sample_game();
+            g.header.id = GameId(i);
+            m.games.insert(g.header.id, g);
+        }
+        let q = Query {
+            filter: Filter::All,
+            position: None,
+            sort: Sort::Id,
+        };
+        let c = Cancel::default();
+        let request = PageRequest {
+            limit: 20,
+            after: None,
+            exact_total: false,
+        };
+        let calls = Cell::new(0);
+        let ids = || {
+            (1..=30).map(|i| {
+                calls.set(calls.get() + 1);
+                if i == 22 {
+                    Err(Error::Io("test cursor error".into()))
+                } else {
+                    Ok(GameId(i))
+                }
+            })
+        };
+        let first = scan_page_fallible(&m, &q, &request, ids(), &c).unwrap();
+        assert_eq!(calls.get(), 21);
+        assert_eq!(first.rows.len(), 20);
+        assert!(first.next.is_some());
+        let counted = PageRequest {
+            exact_total: true,
+            ..request.clone()
+        };
+        calls.set(0);
+        assert!(matches!(
+            scan_page_fallible(&m, &q, &counted, ids(), &c),
+            Err(Error::Io(_))
+        ));
+        assert_eq!(calls.get(), 22);
+        let next = PageRequest {
+            after: first.next,
+            ..request
+        };
+        calls.set(0);
+        assert!(matches!(
+            scan_page_fallible(&m, &q, &next, ids(), &c),
+            Err(Error::Io(_))
+        ));
+        assert_eq!(calls.get(), 22);
     }
     fn replace(m: &mut Mem, bits: u8, id: GameId, new: Option<Game>, c: &Cancel) {
         let old = m.games.remove(&id);

@@ -1229,12 +1229,24 @@ impl Pinned<'_> {
     }
     pub fn page(&self, q: &Query, p: &PageRequest, c: &Cancel) -> Result<Page> {
         let allowed = self.candidates(q, c)?;
-        let ids = self.scan_ids(q, allowed.as_ref())?;
         // Exact postings are useful only for an exact-position predicate.
         // For metadata and partial-position ID pages, the existing ordered
         // scanner stops after the lookahead match unless a count is requested.
         // Both scan and previous materialization fallback use the same
         // query-bound offset cursor encoding; no format/API change.
+        if self.use_ordered_scan_page(q) && q.sort == Sort::Id && !p.exact_total {
+            if let Some(allowed) = &allowed {
+                return mutable::scan_page_fallible(self, q, p, allowed.iter().copied().map(Ok), c);
+            }
+            // Iterate the primary key cursor lazily. In particular, the
+            // unfiltered first page must not enumerate every game ID.
+            let ids = self.tables.header.iter(self.tx).map_err(io)?.map(|row| {
+                let (k, _) = row.map_err(io)?;
+                Ok(GameId(u64::from_be_bytes(k.try_into().map_err(bad)?)))
+            });
+            return mutable::scan_page_fallible(self, q, p, ids, c);
+        }
+        let ids = self.scan_ids(q, allowed.as_ref())?;
         if self.use_ordered_scan_page(q) {
             return mutable::scan_page(self, q, p, ids, c);
         }

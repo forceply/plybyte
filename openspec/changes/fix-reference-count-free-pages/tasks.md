@@ -4,3 +4,6 @@
 - [x] Complete paired native benchmark on the exact generated 100k application corpus.
 - [ ] Qualify public branch CI and coordinate acceptance with P0/P7 before updating any dependency.
 - [ ] Independently assess selective candidate/posting costs and standard explorer projection; no storage-engine or breaking shared API change in this patch.
+
+- [x] Eliminate primary-ID prepass on count-free ID-order pages and qualify exact same-snapshot results and fallible traversal locally.
+- [ ] Complete final lazy-candidate public CI and coordinate adoption without changing P7 pin.

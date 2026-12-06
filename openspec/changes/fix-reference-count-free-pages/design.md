@@ -33,9 +33,11 @@ replace exact postings traversal or non-ID sorting.
 
 ## Remaining independent work
 
-The ID vector is still enumerated before scan_page; a fallible streaming
-primary-key cursor could remove that O(N) prepass, while preserving prior
-offset cursors. Counted all-record metadata queries may benefit from
+The follow-up removes the primary-ID vector prepass from count-free ID
+pages via a fallible lazy cursor. Indexed metadata candidate sets are
+still materialized; counted and sorted paths retain the original traversal.
+Errors encountered during the requested scan propagate; unread rows are
+not claimed validated. Prior offset cursors remain valid. Counted all-record metadata queries may benefit from
 snapshot table counts after verifying eligibility semantics. Deep offset
 pages and non-ID sorted pages need separate evidence for a bounded
 rank-window or seek approach. Metadata index candidate sets are still
