@@ -363,3 +363,93 @@ fn standard_first_move_pair_never_changes_material_counts() {
     }
     assert!(n > 400);
 }
+
+#[test]
+fn borrowed_combined_branch_endpoints_match_independent_walks() {
+    use plybyte_index_lab::{
+        advanced::{parse_fragment, records::classify_ending, CompiledFragment, FragmentQuery},
+        material_experiment::events::*,
+    };
+    let c = Cancel::default();
+    let mut games = vec![];
+    pgn::read_pgn(
+        &b"1. e4 (1. d4 d5 2. e4 (2. c4 dxc4) dxe4) e5 (1... d5 2. exd5 Qxd5) 2. Nf3 Nc6 *"[..],
+        &c,
+        |g| {
+            games.push(g);
+            Ok(())
+        },
+    )
+    .unwrap();
+    let g = &games[0];
+    fn words(l: &Line) -> Vec<u8> {
+        l.moves.iter().flat_map(|n| n.word.to_le_bytes()).collect()
+    }
+    fn collect(l: &Line, path: &mut Vec<u32>, out: &mut Vec<(Vec<u32>, Vec<u8>)>) {
+        for (i, n) in l.moves.iter().enumerate() {
+            for (j, a) in n.alternatives.iter().enumerate() {
+                path.extend([i as u32, j as u32]);
+                out.push((path.clone(), words(a)));
+                collect(a, path, out);
+                path.truncate(path.len() - 2);
+            }
+        }
+    }
+    let main = words(&g.line);
+    let mut lines = vec![];
+    collect(&g.line, &mut vec![], &mut lines);
+    let mut lanes = BranchLanes::default();
+    for (path, w) in &lines {
+        lanes.insert(path, w).unwrap();
+    }
+    let m = CompiledMaterial::new(MaterialQuery {
+        white: SideMaterial {
+            pawns: Some(Count::exactly(7)),
+            ..Default::default()
+        },
+        ..Default::default()
+    })
+    .unwrap();
+    for length in [1, 2, 3] {
+        for last in [1, 2, 40] {
+            for scope in [Scope::Mainline, Scope::AllVariations] {
+                let p = FragmentQuery {
+                    look_for: parse_fragment("Pe4").unwrap(),
+                    length,
+                    last,
+                    scope,
+                    ..Default::default()
+                };
+                let compiled = CompiledFragment::new(p.clone()).unwrap();
+                let mut want = vec![];
+                compiled
+                    .visit_hits(g, Occurrences::All, &c, &mut Work::default(), |h| {
+                        want.push(h);
+                        Ok(())
+                    })
+                    .unwrap();
+                let (got, end) = combined_borrowed(
+                    g.header.id,
+                    &g.start,
+                    &main,
+                    &lanes,
+                    &m,
+                    &p,
+                    &compiled,
+                    1,
+                    true,
+                    &c,
+                    &mut Work::default(),
+                )
+                .unwrap();
+                assert_eq!(got.position, want);
+                assert!(
+                    got.material.is_empty(),
+                    "variation-only pawn loss must not satisfy Material"
+                );
+                assert!(got.simultaneous.is_empty());
+                assert_eq!(end, Some(classify_ending(g, &c).unwrap()));
+            }
+        }
+    }
+}

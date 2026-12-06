@@ -287,7 +287,6 @@ impl CompiledMaterial {
             if recalc {
                 work.predicate_checks += 1;
                 holds = self.holds(&b);
-                dirty = false;
             }
             run = if holds { run.saturating_add(1) } else { 0 };
             let word = words

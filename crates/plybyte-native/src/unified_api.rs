@@ -1941,7 +1941,128 @@ impl Pinned<'_> {
         plan: plybyte_index_lab::material_experiment::Plan,
         profile: bool,
         c: &Cancel,
-        mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+        visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+    ) -> Result<FragmentDiagnostics> {
+        use plybyte_index_lab::material_experiment::Plan;
+        self.material_scan(
+            q,
+            filter,
+            scope,
+            occ,
+            plan,
+            profile,
+            c,
+            None,
+            None,
+            |id, start, words, _, work| {
+                let mut hits = vec![];
+                let mut emit = |h| {
+                    hits.push(h);
+                    Ok(())
+                };
+                if matches!(plan, Plan::UncachedReplay | Plan::UncachedSummary) {
+                    q.visit_mainline_uncached((id, start, words), occ, c, work, &mut emit)?;
+                } else {
+                    q.visit_mainline((id, start, words), occ, c, work, &mut emit)?;
+                }
+                Ok((!hits.is_empty()).then_some(hits))
+            },
+            visit,
+        )
+    }
+
+    /// Experimental independent record-level page conjunction. The emitted
+    /// lists retain their own endpoint identities; simultaneous is an
+    /// explicitly separate mainline experiment, never a membership condition.
+    #[doc(hidden)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn combined_material_visit_experimental(
+        &self,
+        q: &plybyte_index_lab::material_experiment::CompiledMaterial,
+        position: &plybyte_index_lab::advanced::FragmentQuery,
+        ending: Option<plybyte_index_lab::advanced::records::Ending>,
+        filter: &Filter,
+        scope: RecordScope,
+        plan: plybyte_index_lab::material_experiment::Plan,
+        simultaneous_length: u16,
+        profile: bool,
+        c: &Cancel,
+        visit: impl FnMut(
+            GameId,
+            plybyte_index_lab::material_experiment::events::CombinedEndpoints,
+        ) -> Result<()>,
+    ) -> Result<FragmentDiagnostics> {
+        use plybyte_index_lab::material_experiment::events::{combined_borrowed, BranchLanes};
+        if position.numbering != q.query().numbering || simultaneous_length == 0 {
+            return Err(Error::Invalid("experimental combined window".into()));
+        }
+        let compiled = CompiledFragment::new(position.clone())?;
+        self.material_scan(
+            q,
+            filter,
+            scope,
+            Occurrences::All,
+            plan,
+            profile,
+            c,
+            Some(&compiled),
+            ending,
+            |id, start, words, known_ending, work| {
+                let mut lanes = BranchLanes::default();
+                if position.scope == Scope::AllVariations {
+                    if let Some(bytes) =
+                        self.tables.variations.get(self.tx, &key(id)).map_err(io)?
+                    {
+                        compact_record::visit_variations(
+                            bytes,
+                            words.len() / 2,
+                            c,
+                            |path, lane| lanes.insert(path, lane),
+                        )?;
+                    }
+                }
+                let (hits, actual) = combined_borrowed(
+                    id,
+                    start,
+                    words,
+                    &lanes,
+                    q,
+                    position,
+                    &compiled,
+                    simultaneous_length,
+                    ending.is_some() && known_ending.is_none(),
+                    c,
+                    work,
+                )?;
+                Ok((!hits.material.is_empty()
+                    && !hits.position.is_empty()
+                    && (ending.is_none() || known_ending.or(actual) == ending))
+                    .then_some(hits))
+            },
+            visit,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn material_scan<T>(
+        &self,
+        q: &plybyte_index_lab::material_experiment::CompiledMaterial,
+        filter: &Filter,
+        scope: RecordScope,
+        occ: Occurrences,
+        plan: plybyte_index_lab::material_experiment::Plan,
+        profile: bool,
+        c: &Cancel,
+        position: Option<&CompiledFragment>,
+        ending: Option<plybyte_index_lab::advanced::records::Ending>,
+        mut replay: impl FnMut(
+            GameId,
+            &Start,
+            &[u8],
+            Option<plybyte_index_lab::advanced::records::Ending>,
+            &mut Work,
+        ) -> Result<Option<T>>,
+        mut visit: impl FnMut(GameId, T) -> Result<()>,
     ) -> Result<FragmentDiagnostics> {
         use plybyte_core::records::RecordScope;
         use plybyte_index_lab::material_experiment::Plan;
@@ -1970,6 +2091,22 @@ impl Pinned<'_> {
             }
         };
         let early = matches!(plan, Plan::Early | Plan::Auto);
+        let possible_summary = |s: &[u8]| -> Result<bool> {
+            if !self.summaries.may_match_material(s, q, early)? {
+                return Ok(false);
+            }
+            if let Some(p) = position {
+                if !self.summaries.may_match(s, p)? {
+                    return Ok(false);
+                }
+            }
+            if let (Some(want), Some(actual)) = (ending, self.summaries.terminal(s)?) {
+                if want != actual {
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        };
         let mut sampled = 0u64;
         let mut possible = 0u64;
         let planning = profile.then(Instant::now);
@@ -1983,7 +2120,7 @@ impl Pinned<'_> {
                 c.check()?;
                 let (_, s) = row.map_err(io)?;
                 sampled += 1;
-                possible += u64::from(self.summaries.may_match_material(s, q, early)?);
+                possible += u64::from(possible_summary(s)?);
             }
             if sampled == 64 && possible >= 56 {
                 prune = false;
@@ -2006,7 +2143,7 @@ impl Pinned<'_> {
             if let Some(s) = summary {
                 d.summaries += 1;
                 let t = profile.then(Instant::now);
-                let possible = self.summaries.may_match_material(s, q, early)?;
+                let possible = possible_summary(s)?;
                 if let Some(t) = t {
                     d.summary_filter_ns += t.elapsed().as_nanos() as u64;
                 }
@@ -2047,20 +2184,19 @@ impl Pinned<'_> {
                 d.body_ns += t.elapsed().as_nanos() as u64;
             }
             let t = profile.then(Instant::now);
-            let mut hits = vec![];
-            let mut emit = |h| {
-                hits.push(h);
-                Ok(())
-            };
-            if matches!(plan, Plan::UncachedReplay | Plan::UncachedSummary) {
-                q.visit_mainline_uncached((id, &start, words), occ, c, &mut d.work, &mut emit)?;
+            let known = if ending.is_some() {
+                summary
+                    .map(|s| self.summaries.terminal(s))
+                    .transpose()?
+                    .flatten()
             } else {
-                q.visit_mainline((id, &start, words), occ, c, &mut d.work, &mut emit)?;
-            }
+                None
+            };
+            let hits = replay(id, &start, words, known, &mut d.work)?;
             if let Some(t) = t {
                 d.replay_ns += t.elapsed().as_nanos() as u64;
             }
-            if !hits.is_empty() {
+            if let Some(hits) = hits {
                 let t = profile.then(Instant::now);
                 d.matches += 1;
                 visit(id, hits)?;

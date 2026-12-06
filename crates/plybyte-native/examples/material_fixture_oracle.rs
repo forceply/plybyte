@@ -160,10 +160,102 @@ fn main() -> Any<()> {
             }
         }
     }
+    verify_combined(&lab, &c)?;
     lab.close();
     println!(
         "{}",
         json!({"rows":rows,"imported":imported.committed,"analysis":[2],"deleted":[3]})
     );
+    Ok(())
+}
+
+/// Compare the fused native scanner with independent owned replay controls.
+/// This runs in the fixture gate; it does not change the external oracle JSON.
+fn verify_combined(lab: &UnifiedLab, c: &Cancel) -> Any<()> {
+    use plybyte_index_lab::advanced::{
+        parse_fragment,
+        records::{classify_ending, Ending},
+        CompiledFragment, FragmentQuery, Work,
+    };
+    let games = lab.read_with_cancel(c, |s, c| s.games(c))?;
+    for pawns in [1, 7, 8] {
+        let m = CompiledMaterial::new(MaterialQuery {
+            white: SideMaterial {
+                pawns: Some(Count::exactly(pawns)),
+                ..Default::default()
+            },
+            ..Default::default()
+        })?;
+        for text in ["Pe4", "Pd4", "Ka1", "Ke1"] {
+            for scope in [Scope::Mainline, Scope::AllVariations] {
+                let f = FragmentQuery {
+                    look_for: parse_fragment(text)?,
+                    scope,
+                    length: 2,
+                    ..Default::default()
+                };
+                let p = CompiledFragment::new(f.clone())?;
+                for ending in [None, Some(Ending::Other), Some(Ending::Mate)] {
+                    let mut expected = vec![];
+                    for g in &games {
+                        if let Some(want) = ending {
+                            if classify_ending(g, c)? != want {
+                                continue;
+                            }
+                        }
+                        let words: Vec<_> = g
+                            .line
+                            .moves
+                            .iter()
+                            .flat_map(|n| n.word.to_le_bytes())
+                            .collect();
+                        let mut mh = vec![];
+                        let mut ph = vec![];
+                        m.visit_mainline_uncached(
+                            (g.header.id, &g.start, &words),
+                            Occurrences::All,
+                            c,
+                            &mut Work::default(),
+                            |h| {
+                                mh.push(h);
+                                Ok(())
+                            },
+                        )?;
+                        p.visit_hits(g, Occurrences::All, c, &mut Work::default(), |h| {
+                            ph.push(h);
+                            Ok(())
+                        })?;
+                        if !mh.is_empty() && !ph.is_empty() {
+                            expected.push((g.header.id, mh, ph));
+                        }
+                    }
+                    for plan in [Plan::Replay, Plan::Summary, Plan::Auto] {
+                        let mut got = vec![];
+                        lab.read_with_cancel(c, |s, c| {
+                            s.combined_material_visit_experimental(
+                                &m,
+                                &f,
+                                ending,
+                                &Filter::All,
+                                records::RecordScope::GamesAndAnalysis,
+                                plan,
+                                1,
+                                false,
+                                c,
+                                |id, h| {
+                                    got.push((id, h.material, h.position));
+                                    Ok(())
+                                },
+                            )
+                        })?;
+                        assert_eq!(
+                            got, expected,
+                            "combined {text} {pawns} {scope:?} {ending:?} {plan:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
     Ok(())
 }
