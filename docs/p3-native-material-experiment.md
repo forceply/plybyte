@@ -215,3 +215,80 @@ nominal query type, or disk-format change. Added nested branch parity test
 and native fixture comparison against independently executed material,
 position and terminal controls. Pending hosted correctness and combined
 oracle 47606101323. Combined performance has not yet been measured.
+
+## Final benchmark repair and combined qualification
+
+Initial final run 47613303363 stopped at a benchmark JSON macro syntax
+error; strict run 47613303195 likewise stopped before the full test suite.
+b654513 fixes the harness expression and redundant Copy clone, adds a
+14-record preflight that executes all four combined cases, all five pawn
+possibility checks and ten durable mutation cycles before corpus builds.
+All five focused local regressions passed and strict scoped Clippy passed
+(with only inherited newer-compiler modulo lint allowed). Corrected
+hosted correctness 47614099105 passed all eight jobs. Final smoke/rich
+jobs in 47614099308 passed; exact reports and resource receipts retained
+losslessly in evidence/p3-material-final-47614099308.
+
+Median warm combined query milliseconds, separate automatic / fused
+direct replay / fused automatic, all ordered endpoint digests equal:
+
+| Case | 25k | Rich 100k |
+|---|---|---|
+| Rook ending + Nf3 | 108.711 / 159.951 / 33.149 | 517.075 / 657.546 / 207.911 |
+| Metadata + ending + rook | 1.989 / 2.533 / 0.558 | 0.0699 / 0.0382 / 0.0371 |
+| Short position persistence | 1.970 / 2.350 / 1.848 | 0.0446 / 0.0369 / 0.0346 |
+| Variation + rook | 2.545 / 2.550 / 0.692 | 0.0893 / 0.0617 / 0.0587 |
+
+The rich selective metadata cases have only two candidate records;
+short persistence returns no matches, so their timings are not a
+representative annotation-heavy combined workload. The unfiltered rook
+case has 5640 matched records, 135340 Material endpoints and 97043
+Position endpoints; automatic fused executes 18475 bodies and 1868701
+moves versus separate 108715 bodies and 5532091 moves. Fused direct
+replay alone is slower for the broad workload. Keep conservative
+automatic summary selection.
+
+Optional mainline pawn possibility sidecar is not persisted. Logical
+100k bytes 400000; actual Vec capacity 2097152 bytes (ID, mask, padding).
+Construction 467.269 ms on rich 100k (114.959 ms at 25k), scans
+0.45–1.02 ms for 100k in-memory entries. Possible versus actual rich
+matches: passed/no doubled 53907/42590, backward 67098/58063,
+not isolated 100000/100000, doubled 68158/33832, not connected
+21123/19346. No false negatives against full direct replay. This
+establishes a conservative proof and potential selective index, not
+end-to-end acceleration by a persisted index. Do not make it mandatory
+or build material postings from these marginal selectivity figures
+alone. Actual persistence overhead and optional-index maintenance are
+unmeasured. No format change.
+
+Ten durable mutation cycles on each compacted native file, medians
+in microseconds (insert/metadata/annotation/body replacement/delete):
+25k 161.974/153.720/108.936/200.136/182.018; rich 100k
+167.717/132.886/111.365/202.013/204.076. Actual native mutation operations
+were checked; no new material index exists to maintain. These are
+existing-summary costs, not a comparative claim about an optional
+sidecar. Physical file size unchanged at 27938816/220680192 bytes.
+Optimized 1M and 3.41M qualification remains running.
+
+## Shared material convergence
+
+P0 shared evaluator 28b60912021ae6656b916b4e528c73828bbe518c is now
+the explicit locked git dependency on research/p3-material-shared.
+Remove duplicate board matcher and validation code. Reuse the actual
+nominal MaterialCondition, Material, Count, SideMaterial and PawnFlags;
+a temporary flat native qualification adapter only maps the shared
+condition to existing inclusive window arguments. CompiledMaterial
+accepts the shared condition directly. Existing native conservative
+bounds, transition reuse, metadata projection and temporal events are
+unchanged. The optional mask now uses ten shared predicates compiled
+once, not copied private geometry; its build-cost timing must be
+requalified separately. Contributor MIT notice retained. Eight native
+adapter semantic tests and five replay/temporal tests passed locally,
+scoped strict Clippy and complete native preflight passed. Shared
+coordinate-level test retained in the authoritative shared package and
+run explicitly by the new independent oracle workflow. Additional 25k
+six-arm matched benchmark and independent full occurrence oracle
+submitted on the shared branch; existing four-tier performance jobs
+remain untouched. No final public window or manoeuvre language
+introduced. P0 must reconcile its currently pinned dependency version
+and shared expression API at adoption.
