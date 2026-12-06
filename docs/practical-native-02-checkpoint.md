@@ -64,3 +64,16 @@ across future experimental versions is not yet guaranteed. No receipt
 pruning or foreign-language transport is claimed. Cross-version and
 process-kill qualification remain outstanding. Do not change P7's accepted
 dependency pin before coordination and qualification.
+
+The independent process-termination regression now launches the Rust
+integration-test executable as a separate writer, waits for a marker
+that contains no receipt data, terminates the writer after the native
+commit and before normal handle close, then checks receipt recovery,
+record integrity and duplicate-free retry from fresh handles. This
+tests process death after commit, not machine power loss or process
+death inside the transaction. CI qualification is still required.
+
+Publication rehearsal at 8e3c8ee (47586877584) passed all 13 jobs:
+six platform package builds and external installs, assembly, and six
+final npm tarball installations. The release remains owner-gated;
+repeat package qualification on the final selected source revision.

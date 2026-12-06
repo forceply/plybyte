@@ -775,3 +775,102 @@ fn durable_mutation_receipts_recover_original_outcome() {
     assert_eq!(ro.read(&c, |s| s.verify()).unwrap(), 3);
     ro.close();
 }
+
+// The same test executable is used as an independent native process. No
+// private APIs, shared environment handle or application receipt file.
+#[test]
+fn receipt_crash_worker() {
+    let Some(root) = std::env::var_os("PLYBYTE_RECEIPT_CRASH_FIXTURE") else {
+        return;
+    };
+    let root = PathBuf::from(root);
+    let db = NativeDatabase::open(&root.join("db"), opts()).unwrap();
+    let c = Cancel::default();
+    let expected = db.snapshot_id().unwrap();
+    let template = db.read(&c, |s| s.record(GameId(1))).unwrap();
+    db.commit_idempotent(
+        expected,
+        MutationKey([42; 16]),
+        vec![Mutation::InsertRecord(template)],
+        &c,
+    )
+    .unwrap();
+    // This marker deliberately contains no outcome or allocated ID.
+    // The parent kills this process while its database handle is still open.
+    std::fs::write(root.join("committed"), b"").unwrap();
+    std::thread::sleep(std::time::Duration::from_secs(60));
+    panic!("parent did not terminate committed worker");
+}
+
+#[test]
+fn durable_receipt_survives_process_death_before_acknowledgment() {
+    use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant};
+
+    struct Worker(std::process::Child);
+    impl Drop for Worker {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    let root = scratch();
+    let path = root.0.join("db");
+    let c = Cancel::default();
+    let db = NativeDatabase::create(&path, IndexOptions::REFERENCE, opts()).unwrap();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    let expected = db.snapshot_id().unwrap();
+    let template = db.read(&c, |s| s.record(GameId(1))).unwrap();
+    db.close();
+
+    let mut worker = Worker(
+        Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "receipt_crash_worker", "--nocapture"])
+            .env("PLYBYTE_RECEIPT_CRASH_FIXTURE", &root.0)
+            .stdin(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    let start = Instant::now();
+    while !root.0.join("committed").exists() {
+        assert!(
+            worker.0.try_wait().unwrap().is_none(),
+            "worker exited before commit"
+        );
+        assert!(
+            start.elapsed() < Duration::from_secs(20),
+            "worker commit deadline"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    worker.0.kill().unwrap();
+    assert!(!worker.0.wait().unwrap().success());
+    drop(worker);
+
+    let key = MutationKey([42; 16]);
+    let ro = NativeDatabase::open_read_only(&path, opts()).unwrap();
+    let receipt = ro
+        .read(&c, |s| {
+            assert_eq!(s.count()?, 3);
+            assert_eq!(s.verify()?, 3);
+            let receipt = s.mutation_receipt(key)?.expect("durable receipt");
+            assert_eq!(receipt.snapshot, s.id());
+            assert_eq!(s.record(GameId(3))?.game.line, template.game.line);
+            Ok(receipt)
+        })
+        .unwrap();
+    assert_eq!(receipt.inserted, vec![GameId(3)]);
+    assert_eq!(receipt.snapshot.generation, expected.generation + 1);
+    ro.close();
+
+    let db = NativeDatabase::open(&path, opts()).unwrap();
+    assert_eq!(
+        db.commit_idempotent(expected, key, vec![Mutation::InsertRecord(template)], &c)
+            .unwrap(),
+        receipt
+    );
+    assert_eq!(db.snapshot_id().unwrap(), receipt.snapshot);
+    assert_eq!(db.read(&c, |s| s.count()).unwrap(), 3);
+    db.close();
+}
