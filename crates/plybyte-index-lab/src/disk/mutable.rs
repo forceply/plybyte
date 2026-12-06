@@ -1136,6 +1136,87 @@ mod tests {
             Write::game(self, id, c)
         }
     }
+    #[test]
+    fn ordered_scan_stops_after_one_lookahead_and_preserves_cursor() {
+        use std::cell::Cell;
+        struct Measured<'a> {
+            source: &'a Mem,
+            reads: Cell<usize>,
+        }
+        impl Source for Measured<'_> {
+            fn id(&self) -> SnapshotId {
+                self.source.id()
+            }
+            fn header(&self, id: GameId) -> Result<Header> {
+                self.reads.set(self.reads.get() + 1);
+                Source::header(self.source, id)
+            }
+            fn game(&self, _: GameId, _: &Cancel) -> Result<Game> {
+                panic!("metadata-only page must not replay games")
+            }
+        }
+        let mut m = Mem::default();
+        for i in 1..=1000 {
+            let mut g = plybyte_conformance::sample_game();
+            g.header.id = GameId(i);
+            m.games.insert(g.header.id, g);
+        }
+        let source = Measured {
+            source: &m,
+            reads: Cell::new(0),
+        };
+        let q = Query {
+            filter: Filter::All,
+            position: None,
+            sort: Sort::Id,
+        };
+        let c = Cancel::default();
+        let mut p = PageRequest {
+            limit: 20,
+            after: None,
+            exact_total: false,
+        };
+        let ids = || m.games.keys().copied();
+        let first = scan_page(&source, &q, &p, ids(), &c).unwrap();
+        assert_eq!(source.reads.get(), 21);
+        assert_eq!(first.exact_total, None);
+        assert_eq!(first.rows.len(), 20);
+        let baseline = scan_page(&m, &q, &p, ids(), &c).unwrap();
+        assert_eq!(first, baseline);
+        p.after = first.next;
+        source.reads.set(0);
+        let second = scan_page(&source, &q, &p, ids(), &c).unwrap();
+        assert_eq!(source.reads.get(), 41);
+        assert_eq!(second.rows[0].header.id, GameId(21));
+        p.exact_total = true;
+        source.reads.set(0);
+        let counted = scan_page(&source, &q, &p, ids(), &c).unwrap();
+        assert_eq!(source.reads.get(), 1000);
+        assert_eq!(counted.rows, second.rows);
+        assert_eq!(counted.next, second.next);
+        assert_eq!(counted.exact_total, Some(1000));
+        let allowed = [GameId(3), GameId(50), GameId(999)]
+            .into_iter()
+            .collect::<BTreeSet<_>>();
+        let p = PageRequest {
+            limit: 2,
+            after: None,
+            exact_total: false,
+        };
+        source.reads.set(0);
+        let selected =
+            scan_page(&source, &q, &p, ids().filter(|id| allowed.contains(id)), &c).unwrap();
+        assert_eq!(source.reads.get(), 3);
+        assert_eq!(
+            selected
+                .rows
+                .iter()
+                .map(|r| r.header.id)
+                .collect::<Vec<_>>(),
+            vec![GameId(3), GameId(50)]
+        );
+        assert!(selected.next.is_some());
+    }
     fn replace(m: &mut Mem, bits: u8, id: GameId, new: Option<Game>, c: &Cancel) {
         let old = m.games.remove(&id);
         if let Some(g) = &new {

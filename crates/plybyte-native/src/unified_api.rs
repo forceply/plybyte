@@ -1193,6 +1193,7 @@ impl Pinned<'_> {
         Ok(serde_json::json!({
             "strategy":if exact{"exact-postings"}else{"metadata-or-replay"},
             "exact_postings":exact,
+            "page_strategy":if q.sort != Sort::Id {"full-sorted-result"} else if self.use_ordered_scan_page(q) {"ordered-scan-page"} else {"exact-posting-page"},
             "metadata_candidates":allowed.as_ref().map(|v|v.len()),
             "cached_aggregate":cached||opening_cached,
             "aggregate_strategy":if opening_cached{"opening-cache"}else if cached{"cached-exact"}else if self.use_borrowed_opening(q,allowed.as_ref())?{"borrowed-mainline-aggregate"}else if exact{"exact-postings"}else{"metadata-or-replay"},
@@ -1218,10 +1219,23 @@ impl Pinned<'_> {
             c,
         )
     }
+    fn use_ordered_scan_page(&self, q: &Query) -> bool {
+        !self.coverage.exact_positions
+            || (q.sort == Sort::Id
+                && !matches!(
+                    q.position.as_ref().map(|p| &p.position),
+                    Some(Position::Exact(_))
+                ))
+    }
     pub fn page(&self, q: &Query, p: &PageRequest, c: &Cancel) -> Result<Page> {
         let allowed = self.candidates(q, c)?;
         let ids = self.scan_ids(q, allowed.as_ref())?;
-        if !self.coverage.exact_positions {
+        // Exact postings are useful only for an exact-position predicate.
+        // For metadata and partial-position ID pages, the existing ordered
+        // scanner stops after the lookahead match unless a count is requested.
+        // Both scan and previous materialization fallback use the same
+        // query-bound offset cursor encoding; no format/API change.
+        if self.use_ordered_scan_page(q) {
             return mutable::scan_page(self, q, p, ids, c);
         }
         mutable::page_bits(

@@ -1,0 +1,83 @@
+name: Reference count-free pagination qualification
+on:
+  push:
+    branches: [research/p7-reference-page-fix]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      RUSTUP_TOOLCHAIN: 1.97.1
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: cargo test --locked -p plybyte-index-lab --features native
+      - run: cargo test --locked -p plybyte --test native_preview
+      - run: cargo build --locked -p plybyte --example reference_page_probe
+  paired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: 1.97.1
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Independent synthetic corpus, paired native binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("evidence/synthetic.pgn")
+          with p.open("w",encoding="utf-8") as f:
+              for i in range(100000):
+                  f.write(f'[Event "Fixture"]\n[Site "Test"]\n[Date "{2000+i%25}.01.01"]\n[White "Player{i%1000:04d}"]\n[Black "Player{(i+17)%1000:04d}"]\n[Result "*"]\n\n')
+                  f.write(("1. e4 e5 2. Nf3 Nc6 *" if i%2==0 else "1. d4 d5 2. c4 e6 *")+"\n\n")
+          PY
+          sha256sum evidence/synthetic.pgn > evidence/corpus.sha256
+          cargo build --release --locked -p plybyte --example reference_page_probe
+          cp target/release/examples/reference_page_probe "$RUNNER_TEMP/fixed"
+          source=crates/plybyte-native/src/unified_api.rs
+          cp "$source" "$RUNNER_TEMP/fixed.rs"
+          git show a289b03439ba40f7846e9a75d4dae74e2f1e2f90:"$source" > "$source"
+          cargo build --release --locked -p plybyte --example reference_page_probe
+          cp target/release/examples/reference_page_probe "$RUNNER_TEMP/baseline"
+          cp "$RUNNER_TEMP/fixed.rs" "$source"
+          "$RUNNER_TEMP/fixed" create "$RUNNER_TEMP/reference.plybyte" evidence/synthetic.pgn > evidence/create.json
+          "$RUNNER_TEMP/baseline" measure "$RUNNER_TEMP/reference.plybyte" > evidence/baseline.json
+          "$RUNNER_TEMP/fixed" measure "$RUNNER_TEMP/reference.plybyte" > evidence/fixed.json
+          python3 - <<'PY' | tee evidence/comparison.txt
+          import json
+          a=json.load(open("evidence/baseline.json")); b=json.load(open("evidence/fixed.json"))
+          assert a["count"]==b["count"]==100000 and a["snapshot"]==b["snapshot"]
+          assert len(a["samples"])==len(b["samples"])==6
+          for x,y in zip(a["samples"],b["samples"]):
+              assert x["workload"]==y["workload"] and x["digest"]==y["digest"]
+              print(x["workload"], x["median_ns"]/1e6, y["median_ns"]/1e6, x["median_ns"]/y["median_ns"])
+          assert b["samples"][0]["diagnostics"]["page_strategy"]=="ordered-scan-page"
+          PY
+          rm evidence/synthetic.pgn
+          { git rev-parse HEAD; rustc -vV; uname -a; sha256sum "$RUNNER_TEMP/baseline" "$RUNNER_TEMP/fixed"; } > evidence/environment.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: reference-page-paired
+          path: evidence/
+          retention-days: 14
