@@ -771,6 +771,11 @@ impl ReplayPlan {
     pub fn needs_replay(&self) -> bool {
         !self.clauses.is_empty()
     }
+    pub fn needs_variations(&self) -> bool {
+        self.clauses
+            .iter()
+            .any(|c| c.window.scope == VariationScope::AllVariations)
+    }
     pub fn state(&self) -> ReplayState<'_> {
         ReplayState {
             plan: self,
@@ -825,10 +830,21 @@ impl ReplayState<'_> {
     }
     /// True when no additional board can change any existential truth
     /// or requested evidence. Use only on a validated native stream.
+    pub fn needs_variations(&self) -> bool {
+        self.plan.needs_variations()
+    }
+    fn needs_more_witnesses(&self, i: usize) -> bool {
+        let c = &self.plan.clauses[i];
+        c.positive
+            && (self.plan.projection == Projection::AllWitnesses
+                || (self.plan.projection == Projection::FirstWitnessPerClause
+                    && c.window.scope == VariationScope::AllVariations))
+    }
     pub fn decided(&self) -> bool {
-        self.found.iter().all(|v| *v)
-            && !(self.plan.projection == Projection::AllWitnesses
-                && self.plan.clauses.iter().any(|c| c.positive))
+        self.found
+            .iter()
+            .enumerate()
+            .all(|(i, v)| *v && !self.needs_more_witnesses(i))
     }
     /// A backend may reuse its own branch stack and these buffers.
     pub fn save_prefix(&self, out: &mut Vec<Persistence>) {
@@ -856,9 +872,7 @@ impl ReplayState<'_> {
             if !endpoint.variation.is_empty() && clause.window.scope == VariationScope::Mainline {
                 continue;
             }
-            if self.found[i]
-                && !(clause.positive && self.plan.projection == Projection::AllWitnesses)
-            {
+            if self.found[i] && !self.needs_more_witnesses(i) {
                 continue;
             }
             let label = labels.at(endpoint.ply, clause.window.numbering);
@@ -895,10 +909,23 @@ impl ReplayState<'_> {
     }
     fn hit(&mut self, i: usize, endpoint: OccurrenceRef<'_>, start: u32) -> Result<()> {
         let positive = self.plan.clauses[i].positive;
+        let old = if positive
+            && self.plan.projection == Projection::FirstWitnessPerClause
+            && self.found[i]
+        {
+            self.witnesses.iter().position(|w| w.clause == i as u32)
+        } else {
+            None
+        };
+        let replace = old.filter(|&index| {
+            let w = &self.witnesses[index];
+            (endpoint.variation, endpoint.ply, endpoint.next)
+                < (w.variation.as_slice(), w.ply, w.next)
+        });
         let save = positive
             && match self.plan.projection {
                 Projection::Ids => false,
-                Projection::FirstWitnessPerClause => !self.found[i],
+                Projection::FirstWitnessPerClause => !self.found[i] || replace.is_some(),
                 Projection::AllWitnesses => true,
             };
         if save {
@@ -909,6 +936,10 @@ impl ReplayState<'_> {
                 .ok_or(QueryError::ResourceLimit)?;
             if self.witness_bytes > 16 * 1024 * 1024 {
                 return Err(QueryError::ResourceLimit);
+            }
+            if let Some(index) = replace {
+                let old = self.witnesses.swap_remove(index);
+                self.witness_bytes -= std::mem::size_of::<Witness>() + old.variation.len() * 4;
             }
             self.witnesses.push(Witness {
                 clause: i as u32,
@@ -927,7 +958,7 @@ impl ReplayState<'_> {
     /// polarity existential leaves have witnesses; negative conclusions do
     /// not. All matching positive leaves are reported, not a minimal proof.
     pub fn finish(
-        &self,
+        &mut self,
         view: &impl MetadataView,
         scratch: &mut String,
     ) -> Result<(Truth, &[Witness])> {
@@ -935,6 +966,16 @@ impl ReplayState<'_> {
             ReplayOp::Metadata(m) => m.evaluate(view, scratch),
             ReplayOp::Exists(i) => Ok(Truth::known(self.found[*i])),
         })?;
+        if value == Truth::Yes {
+            self.witnesses.sort_unstable_by(|a, b| {
+                (&a.variation, a.ply, a.next, a.clause).cmp(&(
+                    &b.variation,
+                    b.ply,
+                    b.next,
+                    b.clause,
+                ))
+            });
+        }
         Ok((
             value,
             if value == Truth::Yes {
