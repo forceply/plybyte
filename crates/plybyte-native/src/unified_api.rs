@@ -433,6 +433,31 @@ impl SummaryMode {
             _ => return Err(bad("summary mode disabled")),
         })
     }
+    fn may_match_material(
+        self,
+        b: &[u8],
+        q: &plybyte_index_lab::material_experiment::CompiledMaterial,
+        early: bool,
+    ) -> Result<bool> {
+        let b = self.payload(b)?;
+        if let Some(cap) = self.early_cap() {
+            return EarlySummary::sparse_material_possible(b, cap, q, early);
+        }
+        Ok(match self {
+            Self::Full => FragmentSummary::decode(b)?.may_match_material(q),
+            Self::Compact => FragmentSummary::decode_compact(b)?.may_match_material(q),
+            Self::Sparse => FragmentSummary::decode_sparse(b)?.may_match_material(q),
+            Self::Early => {
+                let n = b
+                    .len()
+                    .checked_sub(EarlySummary::BYTES)
+                    .ok_or_else(|| bad("early summary length"))?;
+                FragmentSummary::decode_compact(&b[..n])?.may_match_material(q)
+            }
+            Self::Ever if b.len() == 96 => true,
+            _ => return Err(bad("material summary mode")),
+        })
+    }
     fn may_match_pattern(self, b: &[u8], q: &Pattern) -> Result<bool> {
         let b = self.payload(b)?;
         if let Some(cap) = self.early_cap() {
@@ -1898,6 +1923,176 @@ impl Pinned<'_> {
                     self.tables.header.iter(self.tx).map_err(io)?,
                     self.tables.summary.iter(self.tx).map_err(io)?
                 );
+            }
+        }
+        c.check()?;
+        Ok(d)
+    }
+    /// Qualification-only native material path. Public contracts and
+    /// cross-page composition remain coordinated with P0.
+    #[doc(hidden)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn material_visit_experimental(
+        &self,
+        q: &plybyte_index_lab::material_experiment::CompiledMaterial,
+        filter: &Filter,
+        scope: plybyte_core::records::RecordScope,
+        occ: Occurrences,
+        plan: plybyte_index_lab::material_experiment::Plan,
+        profile: bool,
+        c: &Cancel,
+        mut visit: impl FnMut(GameId, Vec<Hit>) -> Result<()>,
+    ) -> Result<FragmentDiagnostics> {
+        use plybyte_core::records::RecordScope;
+        use plybyte_index_lab::material_experiment::Plan;
+        c.check()?;
+        if scope == RecordScope::GuidingTexts {
+            return Err(Error::Unsupported("guiding text material"));
+        }
+        let allowed = self.candidates(
+            &Query {
+                filter: filter.clone(),
+                position: None,
+                sort: Sort::Id,
+            },
+            c,
+        )?;
+        let prune = match plan {
+            Plan::Replay => false,
+            Plan::Summary | Plan::Early => self.summaries.enabled(),
+            Plan::Auto => {
+                self.summaries.enabled()
+                    && !(occ == Occurrences::FirstPerGame
+                        && q.query().length == 1
+                        && q.standard_start())
+                    && allowed.as_ref().is_none_or(|ids| ids.len() >= 128)
+            }
+        };
+        let early = matches!(plan, Plan::Early | Plan::Auto);
+        let mut d = FragmentDiagnostics {
+            direct_ranges: u64::from(!prune),
+            summary_ranges: u64::from(prune),
+            metadata_ranges: u64::from(allowed.is_some()),
+            ..Default::default()
+        };
+        let has_facts = self.tables.facts.stat(self.tx).map_err(io)?.entries != 0;
+        let f = OpeningFilter::compile(filter);
+        let mut scan = |id: GameId, h: &[u8], summary: Option<&[u8]>| -> Result<()> {
+            c.check()?;
+            d.candidates += 1;
+            if let Some(s) = summary {
+                d.summaries += 1;
+                let t = profile.then(Instant::now);
+                let possible = self.summaries.may_match_material(s, q, early)?;
+                if let Some(t) = t {
+                    d.summary_filter_ns += t.elapsed().as_nanos() as u64;
+                }
+                if !possible {
+                    return Ok(());
+                }
+            }
+            let t = profile.then(Instant::now);
+            let kind = if has_facts {
+                self.tables.record_kind(self.tx, id)?
+            } else {
+                RecordKind::Game
+            };
+            if !scope.accepts(kind) {
+                return Ok(());
+            }
+            if !matches!(filter, Filter::All) {
+                let p = compact_record::opening_projection(h)?;
+                if p.id != id {
+                    return Err(bad("header ID"));
+                }
+                if !f.matches(&p, &mut |n| self.tables.borrowed_name(self.tx, n))? {
+                    return Ok(());
+                }
+            }
+            let (actual, plies) = compact_record::header_identity(h)?;
+            if actual != id {
+                return Err(bad("header ID"));
+            }
+            d.header_projections += 1;
+            if let Some(t) = t {
+                d.header_ns += t.elapsed().as_nanos() as u64;
+            }
+            let t = profile.then(Instant::now);
+            let (start, words) = self.tables.borrowed_moves(self.tx, id, plies)?;
+            d.bodies += 1;
+            if let Some(t) = t {
+                d.body_ns += t.elapsed().as_nanos() as u64;
+            }
+            let t = profile.then(Instant::now);
+            let mut hits = vec![];
+            q.visit_mainline((id, &start, words), occ, c, &mut d.work, |h| {
+                hits.push(h);
+                Ok(())
+            })?;
+            if let Some(t) = t {
+                d.replay_ns += t.elapsed().as_nanos() as u64;
+            }
+            if !hits.is_empty() {
+                let t = profile.then(Instant::now);
+                d.matches += 1;
+                visit(id, hits)?;
+                if let Some(t) = t {
+                    d.result_ns += t.elapsed().as_nanos() as u64;
+                }
+            }
+            Ok(())
+        };
+        if let Some(ids) = allowed {
+            for id in ids {
+                c.check()?;
+                let h = self
+                    .tables
+                    .header
+                    .get(self.tx, &key(id))
+                    .map_err(io)?
+                    .ok_or(Error::NotFound)?;
+                let s = if prune {
+                    Some(
+                        self.tables
+                            .summary
+                            .get(self.tx, &key(id))
+                            .map_err(io)?
+                            .ok_or_else(|| bad("missing material summary"))?,
+                    )
+                } else {
+                    None
+                };
+                scan(id, h, s)?;
+            }
+        } else {
+            let mut summaries = if prune {
+                Some(self.tables.summary.iter(self.tx).map_err(io)?)
+            } else {
+                None
+            };
+            for row in self.tables.header.iter(self.tx).map_err(io)? {
+                c.check()?;
+                let (k, h) = row.map_err(io)?;
+                let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
+                let s = if let Some(rows) = &mut summaries {
+                    let (sk, s) = rows
+                        .next()
+                        .transpose()
+                        .map_err(io)?
+                        .ok_or_else(|| bad("missing material summary"))?;
+                    if sk != k {
+                        return Err(bad("material summary coverage"));
+                    }
+                    Some(s)
+                } else {
+                    None
+                };
+                scan(id, h, s)?;
+            }
+            if let Some(mut rows) = summaries {
+                if rows.next().transpose().map_err(io)?.is_some() {
+                    return Err(bad("orphan material summary"));
+                }
             }
         }
         c.check()?;
