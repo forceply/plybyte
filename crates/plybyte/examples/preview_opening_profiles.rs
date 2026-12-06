@@ -125,6 +125,75 @@ fn opening_starts() -> std::result::Result<Vec<Start>, Box<dyn std::error::Error
     Ok(starts)
 }
 
+// Time only configuration, not seed restoration or verification. The
+// full-rebuild control uses the same source and exact cache codec.
+fn adaptive_report(db: &NativeDatabase, starts: &[Start], c: &Cancel) -> Result<serde_json::Value> {
+    let mut rows = serde_json::Map::new();
+    for (label, initial, desired) in [
+        ("retain", &starts[..81], &starts[..81]),
+        ("drop", &starts[..], &starts[..81]),
+        ("add", &starts[..81], &starts[..]),
+        ("replace", &starts[..81], &starts[20..]),
+    ] {
+        let mut samples = Vec::new();
+        for repeat in 0..3 {
+            let mut pair = serde_json::Map::new();
+            let mut expected = None;
+            for reuse in if repeat % 2 == 0 {
+                [false, true]
+            } else {
+                [true, false]
+            } {
+                db.configure_opening_cache(db.snapshot_id()?, initial, c)?;
+                let start = Instant::now();
+                let sid = db.snapshot_id()?;
+                if reuse {
+                    db.update_opening_cache_selection(sid, desired, c)?;
+                } else {
+                    db.configure_opening_cache(sid, desired, c)?;
+                }
+                let elapsed = start.elapsed().as_secs_f64() * 1000.;
+                let (digest, table_bytes) = db.read(c, |s| {
+                    assert_eq!(s.opening_cache_count()?, desired.len());
+                    let mut hash = Sha256::new();
+                    for position in desired {
+                        for scope in [Scope::Mainline, Scope::AllVariations] {
+                            for occurrences in [Occurrences::FirstPerGame, Occurrences::All] {
+                                let q = Query {
+                                    filter: Filter::All,
+                                    position: Some(PositionQuery {
+                                        position: Position::Exact(position.clone()),
+                                        scope,
+                                        occurrences,
+                                    }),
+                                    sort: Sort::Id,
+                                };
+                                assert_eq!(s.explain(&q)?["independent_opening_cache"], true);
+                                let stats = s.aggregate(&q)?.into_iter().collect::<Vec<_>>();
+                                hash.update(
+                                    serde_json::to_vec(&stats)
+                                        .map_err(|e| Error::Io(e.to_string()))?,
+                                );
+                            }
+                        }
+                    }
+                    Ok((format!("{:x}", hash.finalize()), s.table_bytes()?))
+                })?;
+                if let Some(prior) = &expected {
+                    assert_eq!(prior, &digest);
+                }
+                expected = Some(digest.clone());
+                pair.insert(if reuse { "reuse" } else { "rebuild" }.into(),
+                    serde_json::json!({"elapsed_ms":elapsed,"query_sha256":digest,"table_bytes":table_bytes}));
+            }
+            samples.push(serde_json::Value::Object(pair));
+        }
+        rows.insert(label.into(),serde_json::json!({"initial_keys":initial.len(),"desired_keys":desired.len(),"samples":samples}));
+    }
+    let records = db.read(c, |s| s.verify())?;
+    Ok(serde_json::json!({"complete":true,"records":records,"cases":rows}))
+}
+
 fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let a: Vec<_> = std::env::args_os().skip(1).collect();
     if a.len() != 5 {
@@ -135,7 +204,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let path = Path::new(&a[1]);
     let compact = Path::new(&a[2]);
     let indexes = match a[3].to_str() {
-        Some("compact" | "opening") => IndexOptions::COMPACT,
+        Some("compact" | "opening" | "adaptive") => IndexOptions::COMPACT,
         Some("metadata") => IndexOptions {
             metadata: true,
             ..IndexOptions::COMPACT
@@ -173,6 +242,12 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         return Err("mode".into());
     };
     let index_or_import_ms = t.elapsed().as_millis();
+    if a[3] == "adaptive" {
+        let result = adaptive_report(&db, &opening_starts()?, &c)?;
+        db.close();
+        println!("{result}");
+        return Ok(());
+    }
     let cache_started = Instant::now();
     let starts = if a[3] == "opening" {
         opening_starts()?

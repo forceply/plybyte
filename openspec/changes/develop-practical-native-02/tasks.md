@@ -5,7 +5,7 @@
 - [x] Qualify initial batch/progress/mainline API tests, six native consumers, and paired header retrieval (47581863083, 47581863174).
 - [x] Qualify revised 1024 threshold, borrowed variation traversal and snapshot-consistent capability report (47585777183, 47585777248). Historical lab compatibility fixed in 90951ba; language projections passed 47586877595 (19/19), combined correctness passed 47588949676 (8/8).
 - [ ] Coordinate P7 borrowed variation/header views, durable progress and resource/capability needs through practical workflows.
-- [ ] Qualify sorted append selectively and profile exact index construction stages.
+- [x] Qualify sorted append selectively and profile exact index construction stages (aa89baa; correctness 47589583173 and paired 47589583252 passed; retain experimental branch, marginal benefit does not justify adoption).
 - [ ] Coordinate broader opening cache and bounded lifecycle with P3; measure secondary-index footprint and semantics.
 - [ ] Continue experimental shared native convergence; keep breaking changes unmerged.
 - [ ] Complete 0.2.x acceptance on six platforms; no publication without owner approval.

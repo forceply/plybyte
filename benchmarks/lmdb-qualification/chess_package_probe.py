@@ -134,6 +134,8 @@ assert cap==pv("node","capabilities")
 assert cap["writable"] and cap["line_projection"] and cap["ordered_headers"]
 assert not cap["borrowed_mainline"] and not cap["borrowed_variations"]
 assert cap["format_revision"]==6 and cap["runtime"]==[1,0,3]
+assert cap["durable_mutation_receipts"] and cap["adaptive_opening_selection"]
+assert cap["independent_process_sharing"] == (sys.platform != "win32")
 assert pv("node","capabilities",read_only=True)["writable"] is False
 headers=pv("node","headers",ids=[1,1,1])
 assert headers==[record["game"]["header"]]*3
@@ -188,6 +190,24 @@ assert pv("node","stats")["records"]==2
 sid=pv("node","commit",expected=ins["snapshot"],changes=[{"delete":id2}])["snapshot"]
 execute("python",preview,{"preview":True,"op":"delete","expected":ins["snapshot"],"id":1},True)
 assert pv("node","stats")["records"]==1
+# Recover the same persisted native outcome across installed language APIs.
+key=[19]*16
+request={"expected":sid,"key":key,"changes":[{"insert":record}]}
+assert pv("python","mutation_receipt",key=key,read_only=True) is None
+receipt=pv("node","commit_idempotent",**request)
+assert pv("python","commit_idempotent",**request)==receipt
+assert pv("python","mutation_receipt",key=key,read_only=True)==receipt
+assert pv("node","stats")["records"]==2
+execute("node",preview,{"preview":True,"op":"commit_idempotent","expected":sid,"key":key,"changes":[{"delete":1}]},True)
+execute("python",preview,{"preview":True,"op":"commit_idempotent","key":key,"changes":[{"insert":record}]},True)
+sid=pv("python","delete",expected=receipt["snapshot"],id=receipt["inserted"][0])["snapshot"]
+assert pv("node","commit_idempotent",**request)==receipt
+assert pv("node","snapshot")["snapshot"]==sid
+assert pv("python","stats")["records"]==1
+assert pv("node","update_opening_cache_selection",starts=["Standard"])["positions"]==1
+assert pv("python","opening",query=q)==cached
+assert pv("python","update_opening_cache_selection",starts=[])["positions"]==0
+sid=pv("node","snapshot")["snapshot"]
 execute("node",preview,{"preview":True,"op":"fragment","look":"Pe4","cancelled":True},True)
 dst=work/"public-export.jsonl"
 assert pv("python","export_file",destination=str(dst))["bytes"]==dst.stat().st_size

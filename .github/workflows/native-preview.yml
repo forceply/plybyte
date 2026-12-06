@@ -1,7 +1,7 @@
 name: Native developer preview consumers
 on:
   push:
-    branches: [integration/p0-lmdb-qualification]
+    branches: [integration/p0-lmdb-qualification, research/p0-consolidated-native-02]
     paths:
       - ".github/workflows/native-preview.yml"
       - "scripts/native-preview-cli.py"

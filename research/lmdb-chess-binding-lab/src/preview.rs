@@ -165,7 +165,8 @@ pub fn execute(path: &str, request: &str) -> R<String> {
                     // copies results. Do not advertise foreign mapped views.
                     "borrowed_mainline":false,"borrowed_variations":false,
                     "borrowed_annotations":false,"line_projection":true,
-                    "ordered_headers":true,"durable_import_progress":false
+                    "ordered_headers":true,"durable_import_progress":false,
+                    "durable_mutation_receipts":true,"adaptive_opening_selection":true
                 }))
             }
             "headers" => {
@@ -232,8 +233,22 @@ pub fn execute(path: &str, request: &str) -> R<String> {
                 let q=serde_json::from_value(v["query"].clone())?;
                 Ok(db.read(&c,|s|s.explain(&q))?)
             }
-            "insert" | "replace" | "delete" | "commit" => {
-                let sid=expected(&db,&v)?;
+            "mutation_receipt" => {
+                let key=MutationKey(serde_json::from_value(v["key"].clone())?);
+                let receipt=db.read(&c,|s|s.mutation_receipt(key))?;
+                Ok(match receipt {
+                    Some(r)=>json!({"snapshot":r.snapshot,"inserted":r.inserted}),
+                    None=>Value::Null,
+                })
+            }
+            "insert" | "replace" | "delete" | "commit" | "commit_idempotent" => {
+                // A retry must supply the original expected generation;
+                // defaulting to the live generation would change its identity.
+                let sid=if op=="commit_idempotent" {
+                    serde_json::from_value(v["expected"].clone())?
+                } else {
+                    expected(&db,&v)?
+                };
                 let changes=match op{
                     "insert"=>vec![Mutation::InsertRecord(serde_json::from_value(v["record"].clone())?)],
                     "replace"=>vec![Mutation::ReplaceRecord(serde_json::from_value(v["record"].clone())?)],
@@ -253,8 +268,14 @@ pub fn execute(path: &str, request: &str) -> R<String> {
                         out
                     }
                 };
-                let (snapshot,inserted)=db.commit(sid,changes,&c)?;
-                Ok(json!({"snapshot":snapshot,"inserted":inserted}))
+                if op=="commit_idempotent" {
+                    let key=MutationKey(serde_json::from_value(v["key"].clone())?);
+                    let receipt=db.commit_idempotent(sid,key,changes,&c)?;
+                    Ok(json!({"snapshot":receipt.snapshot,"inserted":receipt.inserted}))
+                } else {
+                    let (snapshot,inserted)=db.commit(sid,changes,&c)?;
+                    Ok(json!({"snapshot":snapshot,"inserted":inserted}))
+                }
             }
             "indexes" => Ok(json!({"snapshot":db.set_indexes(expected(&db,&v)?,coverage(&v["preset"])?,&c)?})),
             "rebuild_indexes" => Ok(json!({"snapshot":db.rebuild_indexes(expected(&db,&v)?,&c)?})),
@@ -262,9 +283,13 @@ pub fn execute(path: &str, request: &str) -> R<String> {
                 let (sid,m)=db.reclaim_dictionary(expected(&db,&v)?,&c)?;
                 Ok(json!({"snapshot":sid,"before":m.before,"after":m.after,"headers_rewritten":m.headers_rewritten}))
             }
-            "opening_cache" => {
+            "opening_cache" | "update_opening_cache_selection" => {
                 let starts: Vec<Start> = serde_json::from_value(v["starts"].clone())?;
-                let sid = db.configure_opening_cache(expected(&db,&v)?, &starts, &c)?;
+                let sid = if op=="update_opening_cache_selection" {
+                    db.update_opening_cache_selection(expected(&db,&v)?, &starts, &c)?
+                } else {
+                    db.configure_opening_cache(expected(&db,&v)?, &starts, &c)?
+                };
                 Ok(json!({"snapshot":sid,"positions":db.read(&c,|s|s.opening_cache_count())?}))
             }
             "prepare_indexed_copy" => {

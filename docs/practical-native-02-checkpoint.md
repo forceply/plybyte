@@ -108,3 +108,23 @@ multiprocess safety is not established by this result. A separate
 control matrix tests both same-version pairs and both mixed directions,
 retaining every result without masking failures. Sequential physical
 interchange is a different qualification. See retained failure evidence.
+
+## Consolidation and adoption evidence
+P3 search source 84e6964 merged in d1c4b18; correctness 47590562736 passed
+8/8. Adaptive opening selection b901a5d independently passed correctness
+47589860702, merged in 6418f40. Native ownership guard e5116c2 is a
+containment candidate, not a runtime correction. The same-version
+Windows controls (47590251345) failed all eight platform/pair combinations.
+Keep 1.0.3; do not claim Windows live multiprocess support. The public
+Windows guard cannot coordinate older or raw LMDB binaries; applications
+must route all access through the qualified single owner.
+
+The staged-index experiment aa89baa passed correctness 47589583173 and
+paired benchmark 47589583252 on both corpora. The 25k summary/exact/metadata/
+reference speedups were 1.008/1.002/1.011/1.004; the 100k rich speedups were
+1.048/1.004/0.992/1.040. Summary compacted size fell from 15,286,272 to
+15,065,088 bytes and from 168,398,848 to 167,616,512 bytes respectively.
+Exact-only footprint was unchanged. This is one paired sample per stage,
+not a stable distribution. The exact-index speedup is negligible, and the
+combined benefit is small. Retain the experiment without adopting it into
+the consolidated candidate; no stronger claim from these measurements.

@@ -1,0 +1,41 @@
+name: Paired adaptive opening cache lifecycle
+on:
+  push:
+    branches: [research/p0-consolidated-native-02]
+    paths:
+      - ".github/workflows/p0-adaptive-opening-qualification.yml"
+      - "crates/plybyte/examples/preview_opening_profiles.rs"
+      - "crates/plybyte-native/src/opening_cache.rs"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich]
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: |
+          set -euo pipefail
+          mkdir evidence
+          { git rev-parse HEAD; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          cargo build --locked --release -p plybyte --features cbvault --example preview_opening_profiles
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/corpus"
+          stem=$(python3 -c 'import json,sys; print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["stem"])' "${{ matrix.tier }}")
+          /usr/bin/time -v -o evidence/resources.txt target/release/examples/preview_opening_profiles "$RUNNER_TEMP/corpus/native/$stem.2cbh" "$RUNNER_TEMP/adaptive.pb" "$RUNNER_TEMP/unused.pb" adaptive fresh > evidence/report.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: adaptive-opening-${{ matrix.tier }}
+          path: evidence/
