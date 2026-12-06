@@ -1189,7 +1189,11 @@ impl<'data> SharedWalk<'data, '_, '_> {
                     .observe(&board, self.labels, endpoint)
                     .map_err(shared_query_error)?;
             }
-            if self.state.decided() {
+            if self.state.decided()
+                || self
+                    .state
+                    .line_exhausted(self.labels, ply, !path.is_empty())
+            {
                 return Ok(());
             }
             if children.peek().is_some_and(|x| x.0 == local) {
@@ -2593,14 +2597,18 @@ impl Pinned<'_> {
                 return Err(bad("shared metadata header ID"));
             }
             let view = SharedHeader(&header);
-            state.reset();
-            self.replay_shared_record(&header, &mut state, c)?;
-            if state
-                .finish(&view, &mut scratch)
-                .map_err(shared_query_error)?
-                .0
-                == q::Truth::Yes
-            {
+            let matches = if let Some(answer) = plan.header_decision(&view, &mut scratch) {
+                answer
+            } else {
+                state.reset();
+                self.replay_shared_record(&header, &mut state, c)?;
+                state
+                    .finish(&view, &mut scratch)
+                    .map_err(shared_query_error)?
+                    .0
+                    == q::Truth::Yes
+            };
+            if matches {
                 page.push(chessdb_core_poc::GameId(id.0), &view)
                     .map_err(shared_query_error)?;
                 if page.ordered_id_complete() {

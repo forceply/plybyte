@@ -127,6 +127,9 @@ fn main() {
         "persistent-early",
         "variation-persistent",
         "variation-independent",
+        "exact-start",
+        "terminal-mate",
+        "header-selective-position",
     ];
     if temporal {
         let w = q::Window::new(
@@ -194,6 +197,31 @@ fn main() {
             (
                 temporal_names[5],
                 exists(e4, variation).and(exists(board("Pd4"), variation)),
+                q::Sort::Id,
+            ),
+            (
+                temporal_names[6],
+                exists(
+                    q::Expr::atom(q::BoardAtom::Exact(q::ExactPosition::from_board(
+                        &gigachess::Board::startpos(),
+                    ))),
+                    w,
+                ),
+                q::Sort::Id,
+            ),
+            (
+                temporal_names[7],
+                q::Expr::atom(q::RecordAtom::Terminal(cbvault::query::Ending::Mate)),
+                q::Sort::Id,
+            ),
+            (
+                temporal_names[8],
+                text(
+                    q::TextField::White,
+                    "unlikely_name_never_matches",
+                    plybyte::metadata::TextMatch::Exact,
+                )
+                .and(exists(board("Pe4"), w)),
                 q::Sort::Id,
             ),
         ]);
