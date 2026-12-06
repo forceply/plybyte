@@ -1,0 +1,66 @@
+name: Native explorer projection qualification
+on:
+  push:
+    branches: [research/p7-opening-header-projection]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  RUSTUP_TOOLCHAIN: 1.97.1
+  CARGO_BUILD_JOBS: 2
+  CARGO_INCREMENTAL: 0
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: cargo test --locked -p plybyte --test native_preview
+      - run: cargo test --locked -p plybyte-index-lab --features native --lib
+  paired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Exact same-snapshot owned versus projected traversal
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("evidence/synthetic.pgn")
+          with p.open("w",encoding="utf-8") as f:
+              for i in range(100000):
+                  f.write(f'[Event "Fixture"]\n[Site "Test"]\n[Date "{2000+i%25}.01.01"]\n[White "Player{i%1000:04d}"]\n[Black "Player{(i+17)%1000:04d}"]\n[Result "*"]\n\n')
+                  f.write(("1. e4 e5 2. Nf3 Nc6 *" if i%2==0 else "1. d4 d5 2. c4 e6 *")+"\n\n")
+          PY
+          sha256sum evidence/synthetic.pgn > evidence/corpus.sha256
+          cargo build --release --locked -p plybyte --example reference_page_probe --example opening_projection_probe
+          target/release/examples/reference_page_probe create "$RUNNER_TEMP/reference.plybyte" evidence/synthetic.pgn > evidence/create.json
+          target/release/examples/opening_projection_probe "$RUNNER_TEMP/reference.plybyte" > evidence/projection.json
+          python3 - <<'PY' | tee evidence/comparison.txt
+          import json
+          d=json.load(open("evidence/projection.json"))
+          assert d["count"]==100000 and len(d["samples"])==4
+          for s in d["samples"]:
+              print(s["position"],s["filtered"],s["matches"],s["owned_ms"],s["projected_ms"],s["owned_ms"]/s["projected_ms"])
+          PY
+          rm evidence/synthetic.pgn
+          { git rev-parse HEAD; rustc -vV; uname -a; } > evidence/environment.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: opening-projection-paired
+          path: evidence/
+          retention-days: 14

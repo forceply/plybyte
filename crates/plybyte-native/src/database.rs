@@ -497,6 +497,21 @@ impl NativeDatabase {
         })
     }
 }
+/// Cheap record eligibility and ranking facts from one pinned generation.
+/// No names, tags, moves, variations or annotations are decoded. Call
+/// header(id) only for selected output rows, and mainline(id) for candidates.
+/// This projection is not a substitute for validating complete records.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecordHeaderProjection {
+    pub id: GameId,
+    pub kind: records::RecordKind,
+    pub mainline_plies: u32,
+    pub date: PartialDate,
+    pub white_elo: Option<u16>,
+    pub black_elo: Option<u16>,
+    pub result: GameResult,
+}
+
 /// A transaction-bound mainline. Only the small start descriptor is owned;
 /// move words are read directly from the pinned native record. No annotation
 /// or variation materialization, alignment assumption, or native pointer
@@ -519,6 +534,37 @@ impl MainlineView<'_> {
         self.words
             .chunks_exact(2)
             .map(|w| u16::from_le_bytes([w[0], w[1]]))
+    }
+}
+
+/// Prepared exact mainline predicate. Uses the same canonical position
+/// identity as native exact search, including variant, castling rook squares
+/// and legal en passant, but ignoring move clocks.
+pub struct MainlineMatcher(plybyte_index_lab::MainlineExact);
+impl MainlineMatcher {
+    pub fn new(target: &Start) -> plybyte_core::Result<Self> {
+        Ok(Self(plybyte_index_lab::MainlineExact::new(target)?))
+    }
+    /// First record-relative match. Some((ply, None)) is a terminal hit,
+    /// whereas None means no matching position. The caller selects record
+    /// eligibility and may use the next move for exact numeric aggregation.
+    pub fn first(
+        &self,
+        line: &MainlineView<'_>,
+        cancel: &Cancel,
+    ) -> plybyte_core::Result<Option<(u32, Option<MoveWord>)>> {
+        let mut result = None;
+        self.0.visit_occurrences(
+            line.start(),
+            line.words,
+            Occurrences::FirstPerGame,
+            cancel,
+            |ply, next| {
+                result = Some((ply, next));
+                Ok(())
+            },
+        )?;
+        Ok(result)
     }
 }
 
@@ -619,10 +665,29 @@ impl ReadSnapshot<'_> {
         })?;
         Ok(out)
     }
+    /// Visit all record headers in stable ID order on this snapshot.
+    /// Projection avoids owned entity strings, tags and annotation decoding.
+    /// Visitor failure and cancellation stop immediately. Eligibility and
+    /// ranking policies remain the caller's responsibility.
+    pub fn visit_record_headers(
+        &self,
+        visit: impl FnMut(RecordHeaderProjection) -> plybyte_core::Result<()>,
+    ) -> plybyte_core::Result<()> {
+        self.inner.visit_record_headers(self.cancel, visit)
+    }
     pub fn mainline(&self, id: GameId) -> plybyte_core::Result<MainlineView<'_>> {
         self.cancel.check()?;
         let (start, words) = self.inner.borrowed_mainline(id)?;
         Ok(MainlineView { start, words })
+    }
+    /// Exact first mainline occurrence on this snapshot, with linked
+    /// resource and caller cancellation. No annotation decoding.
+    pub fn first_mainline_occurrence(
+        &self,
+        id: GameId,
+        matcher: &MainlineMatcher,
+    ) -> plybyte_core::Result<Option<(u32, Option<MoveWord>)>> {
+        matcher.first(&self.mainline(id)?, self.cancel)
     }
     /// Visit each alternative line in depth-first preorder, borrowing
     /// move words for the lifetime of this snapshot. The path itself is

@@ -6,4 +6,4 @@
 - [ ] Independently assess selective candidate/posting costs and standard explorer projection; no storage-engine or breaking shared API change in this patch.
 
 - [x] Eliminate primary-ID prepass on count-free ID-order pages and qualify exact same-snapshot results and fallible traversal locally.
-- [ ] Complete final lazy-candidate public CI and coordinate adoption without changing P7 pin.
+- [x] Complete final lazy-candidate public CI and coordinate adoption without changing P7 pin (P0 integration 8345f03; final runs 47607462501, 47607462500).

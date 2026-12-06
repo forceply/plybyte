@@ -1736,3 +1736,142 @@ fn reference_id_pages_match_unindexed_rows_and_preserve_old_offset_cursors() {
     })
     .unwrap();
 }
+
+#[test]
+fn projected_record_headers_match_owned_records_and_stop_on_cancel() {
+    use records::RecordKind;
+    let root = scratch();
+    let c = Cancel::default();
+    let db = NativeDatabase::create(&root.0.join("projection.db"), IndexOptions::COMPACT, opts())
+        .unwrap();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    let mut analysis = db.read(&c, |s| s.record(GameId(1))).unwrap();
+    analysis.attributes.kind = RecordKind::Analysis;
+    db.commit(
+        db.snapshot_id().unwrap(),
+        vec![Mutation::InsertRecord(analysis)],
+        &c,
+    )
+    .unwrap();
+    for profile in [
+        IndexOptions::COMPACT,
+        IndexOptions::PERSONAL,
+        IndexOptions::REFERENCE,
+    ] {
+        db.set_indexes(db.snapshot_id().unwrap(), profile, &c)
+            .unwrap();
+        db.read(&c, |s| {
+            let mut expected = Vec::new();
+            s.visit(|r| {
+                let h = r.game.header;
+                expected.push(RecordHeaderProjection {
+                    id: h.id,
+                    kind: r.attributes.kind,
+                    mainline_plies: h.mainline_plies,
+                    date: h.date,
+                    white_elo: h.white_elo,
+                    black_elo: h.black_elo,
+                    result: h.result,
+                });
+                Ok(())
+            })?;
+            let mut got = Vec::new();
+            s.visit_record_headers(|h| {
+                assert_eq!(s.mainline(h.id)?.len(), h.mainline_plies as usize);
+                got.push(h);
+                Ok(())
+            })?;
+            assert_eq!(got, expected);
+            assert_eq!(got.len(), 3);
+            assert_eq!(got[2].kind, RecordKind::Analysis);
+            let mut seen = 0;
+            let result = s.visit_record_headers(|_| {
+                seen += 1;
+                Err(Error::Invalid("visitor stopped".into()))
+            });
+            assert!(matches!(result, Err(Error::Invalid(_))));
+            assert_eq!(seen, 1);
+            Ok(())
+        })
+        .unwrap();
+    }
+    let cancel = Cancel::default();
+    let mut seen = 0;
+    let result = db.read(&cancel, |s| {
+        s.visit_record_headers(|_| {
+            seen += 1;
+            cancel.cancel();
+            Ok(())
+        })
+    });
+    assert!(matches!(result, Err(Error::Cancelled)));
+    assert_eq!(seen, 1);
+}
+
+#[test]
+fn projected_first_mainline_matches_exact_page_hits() {
+    let root = scratch();
+    let c = Cancel::default();
+    let db =
+        NativeDatabase::create(&root.0.join("match.db"), IndexOptions::COMPACT, opts()).unwrap();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    // Include initial, after e4, terminal, and an absent target; distinguish
+    // no hit from a terminal hit. Verify against the independent indexed path.
+    let targets = [
+        Start::Standard,
+        Start::Fen {
+            fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1".into(),
+            chess960: false,
+        },
+        Start::Fen {
+            fen: "rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq - 0 2".into(),
+            chess960: false,
+        },
+        Start::Fen {
+            fen: "8/8/8/8/8/8/4k3/K7 w - - 0 1".into(),
+            chess960: false,
+        },
+    ];
+    db.set_indexes(db.snapshot_id().unwrap(), IndexOptions::REFERENCE, &c)
+        .unwrap();
+    db.read(&c, |s| {
+        let mut terminal = false;
+        for target in targets {
+            let matcher = MainlineMatcher::new(&target)?;
+            let q = Query {
+                filter: Filter::All,
+                position: Some(PositionQuery {
+                    position: Position::Exact(target),
+                    scope: Scope::Mainline,
+                    occurrences: Occurrences::FirstPerGame,
+                }),
+                sort: Sort::Id,
+            };
+            let page = s.page(
+                &q,
+                &PageRequest {
+                    limit: 20,
+                    after: None,
+                    exact_total: true,
+                },
+            )?;
+            let mut projected = Vec::new();
+            s.visit_record_headers(|h| {
+                if let Some((ply, next)) = s.first_mainline_occurrence(h.id, &matcher)? {
+                    terminal |= next.is_none();
+                    projected.push((h.id, ply, next));
+                }
+                Ok(())
+            })?;
+            let expected = page
+                .rows
+                .iter()
+                .map(|r| (r.header.id, r.hits[0].ply, r.hits[0].next))
+                .collect::<Vec<_>>();
+            assert_eq!(projected, expected);
+        }
+        assert!(terminal);
+        Ok(())
+    })
+    .unwrap();
+}

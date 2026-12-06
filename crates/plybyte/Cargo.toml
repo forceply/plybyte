@@ -70,3 +70,7 @@ required-features = ["native"]
 [[example]]
 name = "reference_page_probe"
 required-features = ["native"]
+
+[[example]]
+name = "opening_projection_probe"
+required-features = ["native"]

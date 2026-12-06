@@ -1,0 +1,106 @@
+{
+  "count": 100000,
+  "samples": [
+    {
+      "digest": "4e415ff07fbc81d610657893c8bc8973500b5ea21e4ed581dc1cfc9c6f9b39b9",
+      "filtered": false,
+      "matches": 100000,
+      "owned_ms": 3270.9512985,
+      "owned_samples_ns": [
+        3308666798,
+        3215556354,
+        3248169755,
+        3293732842
+      ],
+      "position": "root",
+      "projected_ms": 1219.0388535,
+      "projected_samples_ns": [
+        1249138383,
+        1236275911,
+        1186089389,
+        1201801796
+      ]
+    },
+    {
+      "digest": "f82a477f8e453ca952e1214e2bdbf8c1968795f7d69cd124d8dbf43fb4595546",
+      "filtered": true,
+      "matches": 15625,
+      "owned_ms": 2679.3567395,
+      "owned_samples_ns": [
+        2436958932,
+        2972893865,
+        2609394510,
+        2749318969
+      ],
+      "position": "root",
+      "projected_ms": 590.8090395,
+      "projected_samples_ns": [
+        489757824,
+        562799561,
+        618818518,
+        627375135
+      ]
+    },
+    {
+      "digest": "be8647f0987bd75831f6b3ec36467ed2b565af62e298141ca4d041acd08fd67c",
+      "filtered": false,
+      "matches": 25000,
+      "owned_ms": 4049.2891225,
+      "owned_samples_ns": [
+        5856088617,
+        3980135032,
+        3792564421,
+        4118443213
+      ],
+      "position": "e4",
+      "projected_ms": 1934.683768,
+      "projected_samples_ns": [
+        2322458859,
+        2068145681,
+        1742758262,
+        1801221855
+      ]
+    },
+    {
+      "digest": "64a131235371a7570dec691d82bea85884ed83b5f25355532d68e389696298eb",
+      "filtered": true,
+      "matches": 3875,
+      "owned_ms": 3016.484863,
+      "owned_samples_ns": [
+        2682664275,
+        3983034639,
+        3350305451,
+        2572609113
+      ],
+      "position": "e4",
+      "projected_ms": 753.4797095,
+      "projected_samples_ns": [
+        1198098152,
+        843689056,
+        663270363,
+        585323541
+      ]
+    }
+  ],
+  "snapshot": {
+    "generation": 392,
+    "source": [
+      213,
+      164,
+      89,
+      33,
+      8,
+      244,
+      206,
+      88,
+      179,
+      178,
+      229,
+      96,
+      67,
+      117,
+      0,
+      214
+    ]
+  }
+}

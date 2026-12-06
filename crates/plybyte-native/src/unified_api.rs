@@ -2106,6 +2106,32 @@ impl Pinned<'_> {
     pub fn count(&self) -> Result<u64> {
         Ok(self.tables.header.stat(self.tx).map_err(io)?.entries as u64)
     }
+    pub(crate) fn visit_record_headers(
+        &self,
+        c: &Cancel,
+        mut visit: impl FnMut(crate::RecordHeaderProjection) -> Result<()>,
+    ) -> Result<()> {
+        c.check()?;
+        for row in self.tables.header.iter(self.tx).map_err(io)? {
+            c.check()?;
+            let (k, bytes) = row.map_err(io)?;
+            let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
+            let p = compact_record::opening_projection(bytes)?;
+            if p.id != id {
+                return Err(bad("header ID"));
+            }
+            visit(crate::RecordHeaderProjection {
+                id,
+                kind: self.tables.record_kind(self.tx, id)?,
+                mainline_plies: p.plies,
+                date: p.date,
+                white_elo: p.ratings[0],
+                black_elo: p.ratings[1],
+                result: p.result,
+            })?;
+        }
+        c.check()
+    }
     pub fn visit_records(
         &self,
         c: &Cancel,

@@ -46,3 +46,18 @@ fixture measured 88.170 -> 0.986 ms first-page latency, 88.072 -> 0.975 ms
 next-page latency, and 74.674 -> 8.346 ms filtered first-page latency, with
 all six digests equal (run 47606395206). This is evidence for the first
 fix, not the new lazy candidate. The final candidate requires its own CI.
+
+## Final public CI
+
+Qualified ba7376e3cde682872482d46da3418f7e0c31952d: paired benchmark and Linux/macOS/Windows lab and native tests (47607462501), all eight correctness/feature jobs (47607462500), Tantivy candidate (47607462555) passed. Independent generated 100k fixture release profile; all six page digests equal.
+
+| Workload | Original ms | Final ms | Speedup |
+|---|---:|---:|---:|
+| first_count_free | 124.196139 | 0.028894 | 4298.34 |
+| first_counted | 123.766637 | 98.200040 | 1.26 |
+| next_count_free | 124.056347 | 0.042369 | 2928.00 |
+| exact_count_free | 0.032692 | 0.031750 | 1.03 |
+| sorted_count_free | 162.158724 | 160.992643 | 1.01 |
+| filtered_count_free | 105.341948 | 10.271326 | 10.26 |
+
+P0 integrated the pagination changes into the separate convergence branch in 8345f03. Practical application adoption remains coordinated and the qualified dependency is unchanged.

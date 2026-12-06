@@ -173,16 +173,27 @@ impl MainlineExact {
         c: &Cancel,
         mut visit: impl FnMut(Option<MoveWord>) -> Result<()>,
     ) -> Result<()> {
+        self.visit_occurrences(start, words, occurrences, c, |_, next| visit(next))
+    }
+    /// Record-relative mainline ply and continuation, including terminal hits.
+    pub fn visit_occurrences(
+        &self,
+        start: &Start,
+        words: &[u8],
+        occurrences: Occurrences,
+        c: &Cancel,
+        mut visit: impl FnMut(u32, Option<MoveWord>) -> Result<()>,
+    ) -> Result<()> {
         c.check()?;
         if !words.len().is_multiple_of(2) || words.len() / 2 > u32::MAX as usize {
             return Err(Error::Invalid("exact mainline frame".into()));
         }
         let mut b = start.board()?;
-        for word in words.chunks_exact(2) {
+        for (ply, word) in words.chunks_exact(2).enumerate() {
             c.check()?;
             let word = u16::from_le_bytes([word[0], word[1]]);
             if self.matches(&b) {
-                visit(Some(word))?;
+                visit(ply as u32, Some(word))?;
                 if occurrences == Occurrences::FirstPerGame {
                     return c.check();
                 }
@@ -192,7 +203,7 @@ impl MainlineExact {
                 .map_err(|_| Error::Corrupt("illegal exact mainline move".into()))?;
         }
         if self.matches(&b) {
-            visit(None)?;
+            visit((words.len() / 2) as u32, None)?;
         }
         c.check()
     }
