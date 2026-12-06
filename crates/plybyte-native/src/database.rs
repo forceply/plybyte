@@ -946,16 +946,16 @@ impl chessdb_core_poc::BorrowedRecords for ReadSnapshot<'_> {
     }
 }
 impl chessdb_core_poc::BorrowedVariations for ReadSnapshot<'_> {
-    type Variation<'a>
-        = VariationView<'a>
-    where
-        Self: 'a;
-    fn visit_variations<'a>(
-        &'a self,
+    fn visit_variations(
+        &self,
         id: chessdb_core_poc::GameId,
-        _: &'a mut (),
-        visit: impl FnMut(&[u32], Self::Variation<'a>) -> plybyte_core::Result<()>,
+        _: &mut (),
+        mut visit: impl FnMut(&[u32], chessdb_core_poc::VariationLine<'_>) -> plybyte_core::Result<()>,
     ) -> plybyte_core::Result<()> {
-        ReadSnapshot::visit_variations(self, GameId(id.0), visit)
+        ReadSnapshot::visit_variations(self, GameId(id.0), |path, line| {
+            let view = chessdb_core_poc::VariationLine::from_le_bytes(line.words)
+                .map_err(|_| Error::Corrupt("odd shared variation words".into()))?;
+            visit(path, view)
+        })
     }
 }

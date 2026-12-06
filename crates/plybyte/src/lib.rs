@@ -28,4 +28,4 @@ pub mod metadata {
 pub use chessdb_core_poc::{BorrowedRecords, OccurrenceRef};
 
 /// Coordinated expression API, experimental; legacy APIs are adapters.
-pub use chessdb_core_poc::{query as native_query, BorrowedVariations};
+pub use chessdb_core_poc::{query as native_query, BorrowedVariations, VariationLine};

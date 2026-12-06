@@ -36,7 +36,7 @@ fn main() {
         a.len() == 2 || a.len() == 3,
         "source.2cbh native.pb [smoke|rich]"
     );
-    let temporal = a.get(2).is_some_and(|v| v == "smoke");
+    let temporal = a.get(2).is_some_and(|v| v == "smoke" || v == "rich");
     let source = Path::new(&a[0]);
     let cb = Database::open(source).unwrap();
     let session = MetadataSession::new(&cb).unwrap();
@@ -226,6 +226,62 @@ fn main() {
             ),
         ]);
     }
+    // Independent common borrowed-line consumer: neither backend's
+    // occurrence matcher is involved in this comparison.
+    let mut branch_records = 0u64;
+    let mut branch_count = 0u64;
+    let mut branch_hash = Sha256::new();
+    let mut cb_scratch = cbvault::bridge::GameBuf::new();
+    db.read(&c, |s| {
+        for (&local, &source) in &map {
+            let mut cb_lines = BTreeMap::new();
+            let mut pb_lines = BTreeMap::new();
+            plybyte::BorrowedVariations::visit_variations(
+                &cb,
+                cbvault::query::GameId(source),
+                &mut cb_scratch,
+                |path, line| {
+                    assert!(cb_lines
+                        .insert(path.to_vec(), line.moves().collect::<Vec<_>>())
+                        .is_none());
+                    Ok(())
+                },
+            )
+            .unwrap();
+            plybyte::BorrowedVariations::visit_variations(
+                s,
+                cbvault::query::GameId(local),
+                &mut (),
+                |path, line| {
+                    assert!(pb_lines
+                        .insert(path.to_vec(), line.moves().collect::<Vec<_>>())
+                        .is_none());
+                    Ok(())
+                },
+            )?;
+            assert_eq!(
+                cb_lines, pb_lines,
+                "borrowed variation lines, record {source}"
+            );
+            if !pb_lines.is_empty() {
+                branch_records += 1;
+            }
+            for (path, words) in pb_lines {
+                branch_count += 1;
+                branch_hash.update(source.to_be_bytes());
+                branch_hash.update((path.len() as u32).to_be_bytes());
+                for v in path {
+                    branch_hash.update(v.to_be_bytes());
+                }
+                branch_hash.update((words.len() as u32).to_be_bytes());
+                for w in words {
+                    branch_hash.update(w.to_be_bytes());
+                }
+            }
+        }
+        Ok(())
+    })
+    .unwrap();
     let reverse: BTreeMap<_, _> = map
         .iter()
         .map(|(&local, &source)| (source, local))
@@ -387,6 +443,6 @@ fn main() {
     db.close();
     println!(
         "{}",
-        serde_json::json!({"complete":true,"records":import.committed,"queries":reports})
+        serde_json::json!({"complete":true,"records":import.committed,"queries":reports,"borrowed_variations":{"records":branch_records,"lines":branch_count,"sha256":format!("{:x}",branch_hash.finalize())}})
     );
 }
