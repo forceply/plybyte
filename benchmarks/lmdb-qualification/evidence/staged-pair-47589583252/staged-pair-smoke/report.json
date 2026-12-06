@@ -1,0 +1,35 @@
+{
+  "tier": "smoke",
+  "games": 25000,
+  "complete": true,
+  "results": {
+    "summary-only": {
+      "baseline_ms": 1014,
+      "candidate_ms": 1006,
+      "speedup": 1.0079522862823063,
+      "baseline_bytes": 15286272,
+      "candidate_bytes": 15065088
+    },
+    "exact-only": {
+      "baseline_ms": 6797,
+      "candidate_ms": 6785,
+      "speedup": 1.0017686072218128,
+      "baseline_bytes": 86925312,
+      "candidate_bytes": 86925312
+    },
+    "metadata-only": {
+      "baseline_ms": 270,
+      "candidate_ms": 267,
+      "speedup": 1.0112359550561798,
+      "baseline_bytes": 23109632,
+      "candidate_bytes": 23109632
+    },
+    "reference": {
+      "baseline_ms": 8302,
+      "candidate_ms": 8265,
+      "speedup": 1.0044767090139142,
+      "baseline_bytes": 104407040,
+      "candidate_bytes": 104185856
+    }
+  }
+}

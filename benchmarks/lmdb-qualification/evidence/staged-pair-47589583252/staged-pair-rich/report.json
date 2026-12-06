@@ -1,0 +1,35 @@
+{
+  "tier": "rich",
+  "games": 100000,
+  "complete": true,
+  "results": {
+    "summary-only": {
+      "baseline_ms": 10454,
+      "candidate_ms": 9976,
+      "speedup": 1.0479149959903769,
+      "baseline_bytes": 168398848,
+      "candidate_bytes": 167616512
+    },
+    "exact-only": {
+      "baseline_ms": 102848,
+      "candidate_ms": 102478,
+      "speedup": 1.0036105310408088,
+      "baseline_bytes": 1012441088,
+      "candidate_bytes": 1012441088
+    },
+    "metadata-only": {
+      "baseline_ms": 3112,
+      "candidate_ms": 3136,
+      "speedup": 0.9923469387755102,
+      "baseline_bytes": 202272768,
+      "candidate_bytes": 202272768
+    },
+    "reference": {
+      "baseline_ms": 124782,
+      "candidate_ms": 120004,
+      "speedup": 1.0398153394886838,
+      "baseline_bytes": 1083129856,
+      "candidate_bytes": 1082347520
+    }
+  }
+}

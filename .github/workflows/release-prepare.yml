@@ -2,7 +2,7 @@ name: Publication package rehearsal
 on:
   workflow_dispatch:
   push:
-    branches: [integration/p0-lmdb-qualification]
+    branches: [integration/p0-lmdb-qualification, research/p0-consolidated-native-02]
     paths:
       - "release/**"
       - "scripts/*release*.py"
@@ -16,6 +16,16 @@ env:
   CARGO_INCREMENTAL: 0
   PYTHONUTF8: 1
 jobs:
+  node-integer-contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.14.0'
+      - run: node release/node-integers.test.cjs
   platform:
     strategy:
       fail-fast: false
@@ -68,7 +78,7 @@ jobs:
           path: evidence/
           retention-days: 30
   bundle:
-    needs: platform
+    needs: [platform, node-integer-contract]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -98,6 +108,9 @@ jobs:
         os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025, windows-11-arm]
     runs-on: ${{ matrix.os }}
     steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: release-bundle
@@ -106,4 +119,4 @@ jobs:
         run: |
           set -euo pipefail
           npm install --ignore-scripts --no-audit --no-fund bundle/npm/*.tgz
-          node -e 'const p=require("plybyte"); if(p.nativeVersion()!=="1.0.3") throw Error("runtime"); const fs=require("fs"),os=require("os"),path=require("path");const d=fs.mkdtempSync(path.join(os.tmpdir(),"plybyte-"));const db=path.join(d,"test.pb");const q=r=>JSON.parse(p.previewExecute(db,JSON.stringify(r)));q({op:"create",preset:"compact"});if(q({op:"verify"}).count!==0)throw Error("verify");fs.rmSync(d,{recursive:true,force:true})'
+          node release/node-package-probe.cjs

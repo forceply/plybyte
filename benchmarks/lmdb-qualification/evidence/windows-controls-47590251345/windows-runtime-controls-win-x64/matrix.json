@@ -1,0 +1,26 @@
+[
+  {
+    "reader": "1.0.3",
+    "writer": "1.0.3",
+    "complete": false,
+    "returncode": 1
+  },
+  {
+    "reader": "1.0.4",
+    "writer": "1.0.4",
+    "complete": false,
+    "returncode": 1
+  },
+  {
+    "reader": "1.0.3",
+    "writer": "1.0.4",
+    "complete": false,
+    "returncode": 1
+  },
+  {
+    "reader": "1.0.4",
+    "writer": "1.0.3",
+    "complete": false,
+    "returncode": 1
+  }
+]

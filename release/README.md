@@ -44,10 +44,18 @@ Python example (run in a fresh directory):
 JavaScript:
 
     const pb = require("plybyte");
-    const call = (op, kw={}) => JSON.parse(pb.previewExecute(
-      "games.pb", JSON.stringify({op, ...kw})));
+    const call = (op, kw={}) => pb.previewExecuteLossless(
+      "games.pb", {op, ...kw});
     call("create", {preset:"compact"});
     console.log(call("verify"));
+
+The final npm package additionally exposes previewExecuteLossless,
+parseLossless and stringifyLossless. Integer lexemes outside JavaScript's
+safe Number range become BigInt, and BigInt requests are emitted as exact
+JSON integers. Unsafe integral Number inputs are rejected. Safe integers
+remain Numbers; for arithmetic on IDs normalize explicitly with BigInt(id).
+The raw previewExecute string API is retained. Plain JSON.parse is not
+lossless for arbitrary native 64-bit IDs, counts or generations.
 
 The Rust API and synchronous language transport are experimental. Keep
 native database access on application workers; use canonical JSONL for

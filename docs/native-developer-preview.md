@@ -297,8 +297,12 @@ and page. Material/pawn pattern and richer typed metadata are available
 in Rust; this transport is not the final full shared typed API.
 Use deadline_ms or cancelled for cooperative request cancellation.
 Defaults use native 16 GiB address-space bound (not file preallocation);
-map_bytes may be set explicitly. JavaScript numeric IDs must remain
-within the safe integer range for this provisional JSON transport.
+map_bytes may be set explicitly. The raw JSON transport requires a
+lossless parser for large integer fields; ordinary JSON.parse rounds
+integers outside the safe Number range. The final npm package exposes
+previewExecuteLossless (BigInt outside the safe range), with matching
+lossless parse/stringify helpers and explicit unsafe-number rejection.
+This package surface requires its own installed-tarball qualification.
 Native Rust u64 IDs remain source-local. Native calls are synchronous;
 a GUI should dispatch them on a worker rather than block the UI thread.
 No stable language API, crates.io publishing, or production migration

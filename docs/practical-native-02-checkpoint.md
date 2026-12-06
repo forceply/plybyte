@@ -128,3 +128,31 @@ Exact-only footprint was unchanged. This is one paired sample per stage,
 not a stable distribution. The exact-index speedup is negligible, and the
 combined benefit is small. Retain the experiment without adopting it into
 the consolidated candidate; no stronger claim from these measurements.
+
+## Qualified consolidated practical improvements
+Correctness 47592717282 passed 8/8 at 475896f; native consumers
+47592462989 passed all six at 58cc8cd; the subsequent native source is
+identical (benchmark lint correction only). Installed language bindings
+47592462992 passed, including durable receipts and adaptive selection.
+Sequential legacy compatibility and filesystem exhaustion passed
+47592843895; no power-loss or arbitrary-version fingerprint claim.
+
+Adaptive cache 47592462990: 25k median full rebuild -> reuse (ms),
+retain 734.807 -> 0.832, drop 734.115 -> 0.881, add 733.497 -> 679.287,
+replace 702.127 -> 678.136. 100k: retain 8144.397 -> 1.557,
+drop 8139.391 -> 1.797, add 8143.086 -> 7649.976,
+replace 7866.752 -> 7620.800. Three paired samples per case; every
+selected position and scope/occurrence aggregate hash matched.
+These are reconfiguration times, not ordinary query latency speedups.
+
+Official 1.0.4 remains rejected for adoption pending a genuinely safe
+runtime qualification; no additional native defect investigation or
+upstream patches are within this assignment. Sequential interchange
+previously qualified, but Windows same-version controls invalidate a
+live independent-process guarantee for either version. Single owner
+per Windows public database path is the conservative 0.2 boundary.
+
+Frequency-selected opening depth and encoded byte budget remain
+separate at 14c6e10; no adoption without source-specific correctness
+and measured real-trace results. npm lossless helper is additive, not a
+stable language ABI; owner-gated package rehearsal required.
