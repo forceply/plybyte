@@ -1,0 +1,80 @@
+name: Native receipt legacy and filesystem qualification
+on:
+  push:
+    branches: [research/p0-remaining-durability]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  legacy:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: mac-arm64}
+          - {os: macos-15-intel, id: mac-x64}
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: f3b60721e205c79c06a03563a09ba67d297d1cfd
+          path: old-preview
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Sequential legacy writer and new receipt reader
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git rev-parse HEAD > evidence/candidate.txt
+          git -C old-preview rev-parse HEAD > evidence/legacy.txt
+          cargo build --locked --release --manifest-path old-preview/Cargo.toml -p plybyte-cli
+          exe="$PWD/old-preview/target/release/plybyte"
+          if [ -f "$exe.exe" ]; then exe="$exe.exe"; fi
+          if [ "$RUNNER_OS" = Windows ]; then exe=$(cygpath -w "$exe"); fi
+          PLYBYTE_OLD_PREVIEW_CLI="$exe" cargo test --locked -p plybyte --test native_preview qualify_old_writer_preserves_native_receipts -- --exact --nocapture 2>&1 | tee evidence/test.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: legacy-receipts-${{ matrix.id }}
+          path: evidence/
+  filesystem:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Isolated bounded filesystem failure and reopening
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          volume="$RUNNER_TEMP/plybyte-fault-volume"
+          mkdir "$volume"
+          sudo mount -t tmpfs -o size=8m,mode=0700,uid="$(id -u)",gid="$(id -g)" tmpfs "$volume"
+          trap 'sudo umount "$volume"; rmdir "$volume"' EXIT
+          df -h "$volume" > evidence/volume.txt
+          PLYBYTE_FAULT_VOLUME="$volume" cargo test --locked -p plybyte --test native_preview qualify_filesystem_exhaustion_preserves_durable_prefix -- --exact --nocapture 2>&1 | tee evidence/test.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: filesystem-exhaustion
+          path: evidence/
