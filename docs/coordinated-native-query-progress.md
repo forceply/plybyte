@@ -97,3 +97,15 @@ These changes do not extract PR16 material predicates. Reviewer handoff
 P3 should build pruning and acceleration against the same compiled
 plan/state, not duplicate semantics. Existing practical preview a289b03
 and P7 dependency remain unchanged. No production merge or publication.
+
+Scale run 47609095109 at 90a0c5d passed all six selected workloads:
+1,000,000 exact total and complete ID pagination, 216,182 independent
+variation records with 1,830,091 exact witnesses, 251,900 terminal mate
+records, two missing ratings, zero definitive-header replays, two
+Unknown-header conservative replays, and 3,816 identical borrowed
+variation lines in a deterministic 10,000-record sample. This is not an
+exhaustive million-game borrowed-line comparison or a regression claim
+for every planner. Extended metadata pair 47609544000 at 4d6534a passed
+all 52 workload/corpus combinations, including typed date, score,
+annotator/source presence and rapid-control membership. Evidence
+retained under research/shared-api-poc/evidence/paired-native-*.
