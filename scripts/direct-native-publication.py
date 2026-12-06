@@ -233,6 +233,7 @@ cbvault="={cbver}"
 chessdb="={cdver}"
 gigachess="={gcver}"
 serde_json="1"
+sha2="=0.10.9"
 [build-dependencies]
 cc="1"
 ''')
@@ -247,7 +248,10 @@ cc="1"
     graph=cr("tree","--locked",capture=True)
     (out/"consumer-tree.txt").write_text(graph)
     assert "bindgen v" not in graph and "clang-sys v" not in graph and "redb v" not in graph
-    cr("test","--locked","--","--nocapture")
+    cr("test","--locked","--test","abi","--","--nocapture")
+    report["abi_verified"]=True
+    receipt.write_text(json.dumps(report,indent=2)+"\n")
+    cr("test","--locked","--test","native","--","--nocapture")
     shutil.copyfile(consumer/"Cargo.lock",out/"consumer-Cargo.lock")
     cr("install","--locked","--registry","crates-io","--version","="+VERSION,"--root",out/"installed","plybyte-cli")
     exe=out/"installed/bin/plybyte"
@@ -270,7 +274,7 @@ cc="1"
     receipt.write_text(json.dumps(report,indent=2)+"\n")
     # CLI distribution contains all explicit notices and a dependency inventory.
     cli=out/"cli";(cli/"bin").mkdir(parents=True)
-    shutil.copyfile(exe,cli/"bin"/exe.name)
+    shutil.copy2(exe,cli/"bin"/exe.name)
     for name,p in [("LICENSE",ROOT/"LICENSE"),("LICENSE-HEED",paths["plybyte-heed3"]/"LICENSE"),
                    ("LICENSE-SYS",sys/"LICENSE-APACHE"),("LICENSE-LMDB",sys/"LICENSE-LMDB"),
                    ("NATIVE-PROVENANCE.md",sys/"NATIVE-PROVENANCE.md"),
@@ -281,6 +285,8 @@ cc="1"
                                                for n in ("mdb.c","midl.c","module.c","lmdb.h","midl.h")))
     run([python_runtime.executable,ROOT/"scripts/dependency-notices.py",ROOT/"crates/plybyte-cli/Cargo.toml",cli])
     shutil.make_archive(str(out/"plybyte-cli"),"zip",root_dir=cli)
+    report["cli_sha256"]=hashlib.sha256((out/"plybyte-cli.zip").read_bytes()).hexdigest()
+    receipt.write_text(json.dumps(report,indent=2)+"\n")
     print(json.dumps(report,indent=2))
 
 

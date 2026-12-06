@@ -17,6 +17,7 @@ for platform in platforms:
         f=p/"cargo"/f'{a["name"]}-{version}.crate'
         assert hashlib.sha256(f.read_bytes()).hexdigest()==a["sha256"]
         if platform=="linux-x64":shutil.copyfile(f,out/"cargo"/f.name)
+    assert hashlib.sha256((p/"plybyte-cli.zip").read_bytes()).hexdigest()==r["cli_sha256"]
     shutil.copyfile(p/"plybyte-cli.zip",out/"github"/f"plybyte-cli-{version}-{platform}.zip")
     shutil.copyfile(p/"report.json",out/"receipts"/f"{platform}.json")
 files=[{"path":f.relative_to(out).as_posix(),"sha256":hashlib.sha256(f.read_bytes()).hexdigest(),"bytes":f.stat().st_size} for f in sorted(out.rglob("*")) if f.is_file()]

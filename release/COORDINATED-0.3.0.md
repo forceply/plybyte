@@ -1,3 +1,5 @@
+> Historical coordinated rehearsal record. Superseded for the initial Rust/CLI release by the direct workspace procedure in [README.md](README.md). Language packages are not approved release targets.
+
 # Coordinated release train — published common dependency
 
 GigaChess 0.4.0 and ChessDB 0.1.0 are now published. The new exact

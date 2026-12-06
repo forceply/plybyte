@@ -43,4 +43,5 @@ jobs:
             ${{ runner.temp }}/direct-publication/cargo/
             ${{ runner.temp }}/direct-publication/*.zip
             ${{ runner.temp }}/direct-publication/*.txt
+            ${{ runner.temp }}/direct-publication/consumer-Cargo.lock
           if-no-files-found: warn
