@@ -144,6 +144,11 @@ impl Gate {
             retained_growth: growth,
         }
     }
+    /// Configuration used by the shared native API in consolidation builds.
+    #[cfg(all(feature = "lmdb", feature = "consolidation"))]
+    pub(crate) fn limits(&self) -> Limits {
+        self.0.limits
+    }
     /// Poll while serving queries and before every write batch. Cancellation is
     /// cooperative; a native read transaction must actually be released.
     pub fn pressure(&self, allocated: u64, now: Instant) -> Pressure {

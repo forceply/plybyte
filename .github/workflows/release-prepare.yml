@@ -80,8 +80,11 @@ jobs:
           path: platforms
       - run: python scripts/assemble-release.py platforms bundle "$GITHUB_RUN_ID"
       - run: |
-          python -m pip install twine==6.2.0
-          python -m twine check --strict bundle/pypi/*.whl
+          # Packaging 24.0 (preinstalled on Ubuntu) predates PEP 639.
+          # Validate the actual metadata 2.4 fields, not downgrade the wheel.
+          python -m venv "$RUNNER_TEMP/release-validation"
+          "$RUNNER_TEMP/release-validation/bin/python" -m pip install packaging==25.0 twine==6.2.0
+          "$RUNNER_TEMP/release-validation/bin/python" -m twine check --strict bundle/pypi/*.whl
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: release-bundle
