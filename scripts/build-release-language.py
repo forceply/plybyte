@@ -2,26 +2,34 @@
 """Build/test the actual registry-facing language artifacts on one target.
 No registry write. The same qualified native Rust transport is reused.
 """
-import json,os,pathlib,shutil,subprocess,sys,tempfile,tomllib,zipfile,hashlib
+import json,os,pathlib,shutil,subprocess,sys,tempfile,tomllib,zipfile,hashlib,importlib.util
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 OUT=pathlib.Path(sys.argv[1]).resolve();OUT.mkdir(parents=True,exist_ok=False)
 PLATFORM=sys.argv[2]
-VERSION=tomllib.loads((ROOT/"Cargo.toml").read_text())["workspace"]["package"]["version"]
+COORDINATED=pathlib.Path(sys.argv[3]).resolve() if len(sys.argv)==4 else None
+VERSION=(json.loads((COORDINATED/"preflight.json").read_text())["versions"]["plybyte"]
+         if COORDINATED else tomllib.loads((ROOT/"Cargo.toml").read_text())["workspace"]["package"]["version"])
 def run(*args,cwd=None):
     cmd=list(map(str,args))
     if cmd[0]=="npm" and os.name=="nt":cmd[0]=shutil.which("npm.cmd")
     subprocess.run(cmd,cwd=cwd,check=True)
 with tempfile.TemporaryDirectory(prefix="release-language-") as tmp:
     tree=pathlib.Path(tmp)/"tree";tree.mkdir()
-    # Exact committed source; no private or untracked files.
-    import tarfile
-    archive=pathlib.Path(tmp)/"source.tar"
-    with archive.open("wb") as f:subprocess.run(["git","archive","HEAD"],cwd=ROOT,stdout=f,check=True)
-    with tarfile.open(archive) as t:t.extractall(tree,filter="data")
-    src=tree/"research/lmdb-chess-binding-lab"
+    if COORDINATED:
+        spec=importlib.util.spec_from_file_location("binding_stage",ROOT/"scripts/stage-coordinated-language.py")
+        binding_stage=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(binding_stage)
+        src=binding_stage.stage_binding(tree/"binding",COORDINATED)
+    else:
+        # Exact committed source; no private or untracked files.
+        import tarfile
+        archive=pathlib.Path(tmp)/"source.tar"
+        with archive.open("wb") as f:subprocess.run(["git","archive","HEAD"],cwd=ROOT,stdout=f,check=True)
+        with tarfile.open(archive) as t:t.extractall(tree,filter="data")
+        src=tree/"research/lmdb-chess-binding-lab"
     manifest=src/"Cargo.toml"
     assert tomllib.loads(manifest.read_text())["package"]["version"]==VERSION
-    for source,name in [(ROOT/"LICENSE","LICENSE"),(ROOT/"vendor/heed3/LICENSE","LICENSE-HEED"),(ROOT/"vendor/lmdb-master3-sys/LICENSE-APACHE","LICENSE-SYS"),(ROOT/"vendor/lmdb-master3-sys/lmdb/libraries/liblmdb/LICENSE","LICENSE-LMDB"),(ROOT/"release/README.md","README.md")]:
+    for source,name in [(ROOT/"LICENSE","LICENSE"),(ROOT/"vendor/heed3/LICENSE","LICENSE-HEED"),(ROOT/"vendor/lmdb-master3-sys/LICENSE-APACHE","LICENSE-SYS"),(ROOT/"vendor/lmdb-master3-sys/lmdb/libraries/liblmdb/LICENSE","LICENSE-LMDB"),(ROOT/("release/coordinated-language-README.md" if COORDINATED else "release/README.md"),"README.md")]:
         shutil.copyfile(source,src/name)
     native=ROOT/"vendor/lmdb-master3-sys/lmdb/libraries/liblmdb"
     notices=[]
