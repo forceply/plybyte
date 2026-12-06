@@ -230,6 +230,7 @@ pub trait BorrowedRecords {
 
 pub mod parse;
 
+pub mod material;
 pub mod query;
 
 /// A line of canonical moves2 words, borrowed either from native mapped

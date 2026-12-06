@@ -1,6 +1,7 @@
 //! Experimental typed native query contracts. No database layout or replay
 //! engine here. Legacy dialog adapters remain separate migration surfaces.
 use crate::matcher;
+pub use crate::material::{Count, MaterialCondition, PawnFlags, SideMaterial};
 pub use crate::metadata::{DateRange, PartialDate, TimeControl};
 use crate::text::{Needle, TextMatch, fold_into};
 use crate::{Fragment, GameId, MoveNumbering, OccurrenceRef, PositionQuery, ValidationError};
@@ -494,6 +495,7 @@ impl ExactPosition {
 #[non_exhaustive]
 pub enum BoardAtom {
     Exact(ExactPosition),
+    Material(MaterialCondition),
     Fragment(FragmentCondition),
     RoleCount {
         color: Color,
@@ -510,6 +512,7 @@ impl BoardAtom {
     fn validate(&self) -> Result<()> {
         match self {
             Self::Fragment(f) => f.legacy().validate().map_err(Into::into),
+            Self::Material(m) => m.validate(),
             Self::RoleCount { min, max, .. } if min > max || *max > 64 => {
                 Err(QueryError::Invalid("role count bounds"))
             }
@@ -520,6 +523,7 @@ impl BoardAtom {
 #[derive(Clone, Debug)]
 enum BoardOp {
     Exact(ExactPosition),
+    Material(Box<crate::material::Material>),
     Fragment(matcher::Pattern),
     RoleCount(Color, Role, u8, u8),
     PawnMask(Color, u64),
@@ -536,6 +540,9 @@ impl CompiledBoard {
                     BoardOp::Exact(p.clone())
                 }
                 BoardAtom::Fragment(f) => BoardOp::Fragment(matcher::Pattern::new(&f.legacy())),
+                BoardAtom::Material(m) => {
+                    BoardOp::Material(Box::new(crate::material::Material::new(m)?))
+                }
                 BoardAtom::RoleCount {
                     color,
                     role,
@@ -555,6 +562,7 @@ impl CompiledBoard {
             .evaluate(&mut |a| {
                 Ok(Truth::known(match a {
                     BoardOp::Exact(p) => p.holds(board),
+                    BoardOp::Material(m) => m.holds(board),
                     BoardOp::Fragment(p) => p.holds(board),
                     BoardOp::RoleCount(c, r, min, max) => {
                         matcher::material_holds(board, *c, *r, *min, *max)
