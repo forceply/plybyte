@@ -154,3 +154,44 @@ PB 42250f7, CB 028c45c passed pure and full native gates, paired run
 on both corpus tiers. No speculative frequency-selected cache usage.
 Numeric projection improvement targets observed full-header overhead, with
 new paired qualification required before adoption. No P7 pin change.
+
+## P3 handoff integration
+
+P3 handoff 6f6079c and implementation ade6e0a were reviewed on the
+experimental branch; no competing MaterialQuery or executor imported.
+Shared 404fe08 ports P3 count/mask necessary-condition proofs with
+Boolean-safe AND/OR/NOT handling. Native 1d5acd0 decodes existing summary
+formats and early coverage, chooses summary or replay via provisional
+64-record sampling, and propagates only globally proved false existential
+lanes. No format or index-schema change. Missing summaries/early data
+remain conservative. Rejected or negated records are resolved by the
+shared record expression, not an unconditional candidate drop.
+
+P3 correctness 47614678123 is now 8/8. P3 optimized standard/scale jobs
+47614099308 were still running at the handoff review; smoke/rich passed.
+P0 pre-summary 1M gate 47614322123 passed: rook 66,050 records / 1,442,915
+witnesses; passed length3 373,084 / 6,160,673; legacy reference membership
+agrees. P0 compact-header combined correctness 47614906280 8/8 and paired
+47614906295 passed. P0 summary-only same-snapshot run 47615808704 passed
+25k/rich100k with exact memberships and full native occurrence parity.
+Rich rook median auto 312.36 vs replay-control 763.52 ms, 20,191 replays;
+total minors 424.14 vs 570.56 ms, 51,322 replays; negative early
+105.79 vs 151.03 ms, 24 replays; independent conjunction 107.14 vs
+152.17 ms, 24 replays. Opposite bishops 746.74 vs 723.66 ms despite
+15,224 avoided replays: provisional selector threshold needs remeasurement
+after transition reuse. Broad backward/passed bypass summaries. Same-file
+control for this run disabled summaries only.
+
+Shared ed18fc4 ports P3 transition reuse per compiled material leaf.
+Count and pawn-geometry epochs invalidate on captures, promotions,
+en passant and relevant pawn moves; never cache mixed expressions as
+a whole. Native mainline traversal uses reuse; variation plans retain
+uncached semantics. 3dd8a70 adds targeted cache/uncached special-transition
+parity; local pure tests 35/35 and strict Clippy passed. The final
+qualification control disables both summary and transition reuse, and
+compares complete cached/uncached material witnesses on 25k/rich100k.
+Final public platform and combined gates remain required.
+
+Do not import the optional pawn sidecar, flat material adapter, or
+experimental manoeuvre/event contracts. Retain practical a289b03 and
+P7's pin; optimized private PR16 performance gate remains separate.
