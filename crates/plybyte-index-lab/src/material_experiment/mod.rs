@@ -136,10 +136,10 @@ impl CompiledMaterial {
                 return false;
             }
         }
-        if q.good_bishop || q.bad_bishop {
-            if b.max[0] == 0 || b.max[6] == 0 || b.max[2] + b.max[8] == 0 {
-                return false;
-            }
+        if (q.good_bishop || q.bad_bishop)
+            && (b.max[0] == 0 || b.max[6] == 0 || b.max[2] + b.max[8] == 0)
+        {
+            return false;
         }
         let pawns = b.ever[0] | b.ever[6];
         const LEFT: u64 = 0x0f0f_0f0f_0f0f_0f0f;
