@@ -848,36 +848,82 @@ pub enum Sort {
     YearAscending,
     YearDescending,
     WhiteEloDescending,
+    BlackEloDescending,
+    StrongestDescending,
+    DateAscending,
+    DateDescending,
 }
 impl Sort {
-    fn field(self) -> Option<NumberField> {
+    fn fields(self) -> &'static [Field] {
+        use NumberField as N;
         match self {
-            Self::Id => None,
-            Self::YearAscending | Self::YearDescending => Some(NumberField::Year),
-            Self::WhiteEloDescending => Some(NumberField::WhiteElo),
+            Self::Id => &[],
+            Self::YearAscending | Self::YearDescending => &[Field::Number(N::Year)],
+            Self::WhiteEloDescending => &[Field::Number(N::WhiteElo)],
+            Self::BlackEloDescending => &[Field::Number(N::BlackElo)],
+            Self::StrongestDescending => &[Field::Number(N::WhiteElo), Field::Number(N::BlackElo)],
+            Self::DateAscending | Self::DateDescending => &[Field::Date],
         }
     }
-    /// Missing sort keys last in either direction, ascending ID tie break.
+    /// Missing values last in either direction. Strongest uses twice the
+    /// exact average of available positive ratings, then strongest player.
+    /// Partial dates compare known components, absent month/day as zero.
     pub fn key(self, id: GameId, view: &impl MetadataView) -> Result<SortKey> {
-        let value = if let Some(f) = self.field() {
-            match view.number(f) {
-                Fact::Value(n) => Some(n),
-                Fact::Missing => None,
-                Fact::Undecodable => return Err(QueryError::Undecodable("sort field")),
-                Fact::Unsupported => return Err(QueryError::Unsupported("sort field")),
+        fn optional<T>(f: Fact<T>) -> Result<Option<T>> {
+            match f {
+                Fact::Value(n) => Ok(Some(n)),
+                Fact::Missing => Ok(None),
+                Fact::Undecodable => Err(QueryError::Undecodable("sort field")),
+                Fact::Unsupported => Err(QueryError::Unsupported("sort field")),
             }
-        } else {
-            Some(0)
+        }
+        let rating =
+            |f| Ok::<_, QueryError>(optional(view.number(f))?.filter(|n| *n > 0).map(u64::from));
+        let (value, tie) = match self {
+            Self::Id => (Some(0), 0),
+            Self::YearAscending | Self::YearDescending => {
+                (optional(view.number(NumberField::Year))?.map(u64::from), 0)
+            }
+            Self::WhiteEloDescending => (rating(NumberField::WhiteElo)?, 0),
+            Self::BlackEloDescending => (rating(NumberField::BlackElo)?, 0),
+            Self::StrongestDescending => {
+                let w = rating(NumberField::WhiteElo)?;
+                let b = rating(NumberField::BlackElo)?;
+                (
+                    match (w, b) {
+                        (Some(w), Some(b)) => Some(w + b),
+                        (Some(n), None) | (None, Some(n)) => Some(n * 2),
+                        (None, None) => None,
+                    },
+                    w.max(b).unwrap_or(0),
+                )
+            }
+            Self::DateAscending | Self::DateDescending => {
+                let date = optional(view.date())?;
+                if date.is_some_and(|d| !d.valid()) {
+                    return Err(QueryError::Undecodable("sort date"));
+                }
+                (
+                    date.map(|d| {
+                        crate::metadata::date_key(d.year, d.month.unwrap_or(0), d.day.unwrap_or(0))
+                            as u64
+                    }),
+                    0,
+                )
+            }
         };
+        let descending = matches!(
+            self,
+            Self::YearDescending
+                | Self::WhiteEloDescending
+                | Self::BlackEloDescending
+                | Self::StrongestDescending
+                | Self::DateDescending
+        );
         Ok(SortKey {
             missing: value.is_none(),
-            value: value.map_or(0, |n| {
-                if matches!(self, Self::YearDescending | Self::WhiteEloDescending) {
-                    u32::MAX - n
-                } else {
-                    n
-                }
-            }),
+            value: value.map_or(0, |n| if descending { u64::MAX - n } else { n }),
+            tie: if descending { u64::MAX - tie } else { tie },
             id,
         })
     }
@@ -986,10 +1032,7 @@ impl CompiledMetadata {
         if !caps.eligibility(query.eligibility)
             || !caps.sort(query.sort)
             || query.projection != Projection::Ids
-            || query
-                .sort
-                .field()
-                .is_some_and(|f| !caps.field(Field::Number(f)))
+            || query.sort.fields().iter().any(|f| !caps.field(*f))
         {
             return Err(QueryError::Unsupported("query output/scope/sort"));
         }
@@ -1111,10 +1154,7 @@ impl ReplayPlan {
         query.validate()?;
         if !caps.eligibility(query.eligibility)
             || !caps.sort(query.sort)
-            || query
-                .sort
-                .field()
-                .is_some_and(|f| !caps.field(Field::Number(f)))
+            || query.sort.fields().iter().any(|f| !caps.field(*f))
         {
             return Err(QueryError::Unsupported("query scope/sort"));
         }
@@ -1593,7 +1633,8 @@ pub struct Snapshot {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct SortKey {
     missing: bool,
-    value: u32,
+    value: u64,
+    tie: u64,
     id: GameId,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1797,7 +1838,14 @@ impl ExplorerStats {
 /// ranked ID page over the same matching records. Pagination never changes
 /// the aggregate or its total. Cursor binds target, metadata query and snapshot.
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExplorerRow {
+    pub id: GameId,
+    pub ply: u32,
+    pub next: Option<u16>,
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExplorerPage {
+    pub rows: Vec<ExplorerRow>,
     pub snapshot: Snapshot,
     pub continuations: BTreeMap<Option<u16>, ExplorerStats>,
     pub total: u64,
@@ -1806,6 +1854,7 @@ pub struct ExplorerPage {
 pub struct ExplorerCollector<'a> {
     metadata: CompiledMetadata,
     page: PageCollector<'a>,
+    rows: BTreeMap<SortKey, ExplorerRow>,
     continuations: BTreeMap<Option<u16>, ExplorerStats>,
 }
 impl<'a> ExplorerCollector<'a> {
@@ -1829,6 +1878,7 @@ impl<'a> ExplorerCollector<'a> {
         Ok(Self {
             metadata,
             page: PageCollector::new_bound(snapshot, query, request, Some(target))?,
+            rows: BTreeMap::new(),
             continuations: BTreeMap::new(),
         })
     }
@@ -1837,14 +1887,33 @@ impl<'a> ExplorerCollector<'a> {
     }
     /// Native adapter calls this exactly once for a qualifying record's
     /// first mainline occurrence. No partial result is delivered on error.
-    pub fn push(&mut self, id: GameId, next: Option<u16>, view: &impl MetadataView) -> Result<()> {
+    pub fn push(
+        &mut self,
+        id: GameId,
+        ply: u32,
+        next: Option<u16>,
+        view: &impl MetadataView,
+    ) -> Result<()> {
         self.continuations.entry(next).or_default().observe(view)?;
-        self.page.push(id, view)
+        let key = self.page.query.sort.key(id, view)?;
+        self.page.push(id, view)?;
+        if self.page.keys.contains(&key) {
+            self.rows.insert(key, ExplorerRow { id, ply, next });
+            if self.rows.len() > self.page.request.limit + 1 {
+                self.rows.pop_last();
+            }
+        }
+        Ok(())
     }
-    pub fn finish(self) -> ExplorerPage {
+    pub fn finish(mut self) -> ExplorerPage {
         let snapshot = self.page.snapshot;
         let total = self.page.total;
+        if self.rows.len() > self.page.request.limit {
+            self.rows.pop_last();
+        }
+        let rows = self.rows.into_values().collect();
         ExplorerPage {
+            rows,
             snapshot,
             total,
             continuations: self.continuations,
@@ -2107,17 +2176,19 @@ mod tests {
         let mut e = ExplorerCollector::new(snap, &q, &target, &req, &Caps).unwrap();
         e.push(
             GameId(1),
+            0,
             Some(12),
             &Facts(Some(Score::BothLost), Some(2000), None),
         )
         .unwrap();
         e.push(
             GameId(2),
+            0,
             Some(12),
             &Facts(Some(Score::WhiteWin), Some(2100), Some(2200)),
         )
         .unwrap();
-        e.push(GameId(3), None, &Facts(None, None, Some(2300)))
+        e.push(GameId(3), 0, None, &Facts(None, None, Some(2300)))
             .unwrap();
         let p = e.finish();
         assert_eq!(p.total, 3);
@@ -2160,17 +2231,19 @@ mod tests {
         let mut next = ExplorerCollector::new(snap, &q, &target, &req, &Caps).unwrap();
         next.push(
             GameId(1),
+            0,
             Some(12),
             &Facts(Some(Score::BothLost), Some(2000), None),
         )
         .unwrap();
         next.push(
             GameId(2),
+            0,
             Some(12),
             &Facts(Some(Score::WhiteWin), Some(2100), Some(2200)),
         )
         .unwrap();
-        next.push(GameId(3), None, &Facts(None, None, Some(2300)))
+        next.push(GameId(3), 0, None, &Facts(None, None, Some(2300)))
             .unwrap();
         let next = next.finish();
         assert_eq!(next.page.ids, vec![GameId(1)]);
