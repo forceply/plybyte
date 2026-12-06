@@ -1,0 +1,110 @@
+name: Final paired runtime and cross-revision receipt controls
+on:
+  push:
+    branches: [research/p0-final-runtime-receipt-controls]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  revision-receipts:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: mac-arm64}
+          - {os: macos-15-intel, id: mac-x64}
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 967f667746e335a1f0795c40956bdfb95b5ac47c
+          path: old-preview
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Both directions, independently built binaries and sequential ownership
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git rev-parse HEAD > evidence/current.txt
+          git -C old-preview rev-parse HEAD > evidence/old.txt
+          cp crates/plybyte/examples/preview_receipt_interchange.rs old-preview/crates/plybyte/examples/
+          cargo build --release --locked --manifest-path old-preview/Cargo.toml -p plybyte --example preview_receipt_interchange
+          cargo build --release --locked -p plybyte --example preview_receipt_interchange
+          old=old-preview/target/release/examples/preview_receipt_interchange
+          new=target/release/examples/preview_receipt_interchange
+          if [ -f "$old.exe" ]; then old="$old.exe"; new="$new.exe"; fi
+          "$old" produce "$RUNNER_TEMP/old.pb" evidence/old-request.json | tee evidence/old-produce.json
+          "$new" retry "$RUNNER_TEMP/old.pb" evidence/old-request.json | tee evidence/new-retry.json
+          "$new" produce "$RUNNER_TEMP/new.pb" evidence/new-request.json | tee evidence/new-produce.json
+          "$old" retry "$RUNNER_TEMP/new.pb" evidence/new-request.json | tee evidence/old-retry.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: receipt-revision-${{ matrix.id }}
+          path: evidence/
+  runtime-pair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Paired application performance and isolated filesystem fault
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          { git rev-parse HEAD; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          cp Cargo.lock evidence/Cargo.lock
+          cargo build --release --locked -p plybyte --features cbvault --example preview_footprint
+          cp target/release/examples/preview_footprint "$RUNNER_TEMP/1.0.3"
+          python3 scripts/qualify-lmdb104.py stage > evidence/provenance.json
+          sed -i 's/(1, 0, 3)/(1, 0, 4)/' crates/plybyte/examples/preview_footprint.rs
+          cargo build --release --locked -p plybyte --features cbvault --example preview_footprint
+          cp target/release/examples/preview_footprint "$RUNNER_TEMP/1.0.4"
+          cmp Cargo.lock evidence/Cargo.lock
+          python3 scripts/verify-corpus.py smoke "$RUNNER_TEMP/corpus"
+          source="$RUNNER_TEMP/corpus/native/realistic-25000.2cbh"
+          for round in 0 1; do
+            if [ "$round" = 0 ]; then order="1.0.3 1.0.4"; else order="1.0.4 1.0.3"; fi
+            for version in $order; do
+              /usr/bin/time -v -o "evidence/$round-$version.resources.txt" "$RUNNER_TEMP/$version" "$source" "$RUNNER_TEMP/$round-$version.pb" "$RUNNER_TEMP/$round-$version-copy.pb" reference fresh > "evidence/$round-$version.json"
+            done
+          done
+          python3 - <<'PYTEST'
+          import json
+          from pathlib import Path
+          arms=[json.loads(p.read_text())["measurement"] for p in sorted(Path("evidence").glob("[01]-1.0.*.json"))]
+          assert len(arms)==4
+          for a in arms:
+              assert a["records"]==25000 and a["logical_sha256"]==arms[0]["logical_sha256"]
+              assert {q["query_sha256"] for q in a["queries"].values()}=={q["query_sha256"] for q in arms[0]["queries"].values()}
+          PYTEST
+          volume="$RUNNER_TEMP/fault-volume"
+          mkdir "$volume"
+          sudo mount -t tmpfs -o size=8m,mode=0700,uid="$(id -u)",gid="$(id -g)" tmpfs "$volume"
+          trap 'sudo umount "$volume"; rmdir "$volume"' EXIT
+          PLYBYTE_FAULT_VOLUME="$volume" cargo test --locked -p plybyte --test native_preview qualify_filesystem_exhaustion_preserves_durable_prefix -- --exact --nocapture 2>&1 | tee evidence/1.0.4-filesystem.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: runtime-pair-1.0.3-1.0.4
+          path: evidence/
