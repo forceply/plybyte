@@ -90,7 +90,7 @@ impl PieceTracks {
 /// Branch-local bounded-distance start-event history. Caller chooses event
 /// meaning; this is not a manoeuvre query. Distances are plies, inclusive;
 /// same-ply pairs are possible only if min is zero. Never grows beyond one
-/// recorded start per ply in the active maximum-distance window.
+/// recorded start per ply in the active maximum-distance window (256 plies).
 #[derive(Clone, Debug)]
 pub struct BoundedEvents {
     min: u32,
@@ -100,7 +100,7 @@ pub struct BoundedEvents {
 }
 impl BoundedEvents {
     pub fn new(min: u32, max: u32) -> Result<Self> {
-        if min > max {
+        if min > max || max > 256 {
             return Err(Error::Invalid("temporal distance bounds".into()));
         }
         Ok(Self {
@@ -190,6 +190,7 @@ mod tests {
             let b = g.start.board().unwrap();
             walk(b, &g.line, PieceTracks::new(&b));
         }
+        assert!(BoundedEvents::new(0, 257).is_err());
         let mut h = BoundedEvents::new(2, 4).unwrap();
         h.advance(1, true).unwrap();
         h.advance(2, true).unwrap();

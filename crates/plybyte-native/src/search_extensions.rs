@@ -21,14 +21,20 @@ pub struct AnnotationFacts {
     pub medals: Fact<u16>,
 }
 impl AnnotationFacts {
-    /// A positive stored witness proves presence. A negative result about
-    /// the original source requires declared complete source coverage.
-    /// Unknown must survive NOT under the shared three-valued evaluator.
-    pub fn source_text_truth(self) -> Truth {
+    /// Stored logical data and the original source are separate domains.
+    pub fn stored_text_truth(self) -> Truth {
         match self.stored {
-            Fact::Value(p) if p.text => Truth::Yes,
-            Fact::Value(_) if self.source_complete => Truth::No,
+            Fact::Value(p) => Truth::known(p.text),
             _ => Truth::Unknown,
+        }
+    }
+    /// Until provenance is established, neither a positive nor a negative
+    /// stored result is evidence of the original source (edits may differ).
+    pub fn source_text_truth(self) -> Truth {
+        if self.source_complete {
+            self.stored_text_truth()
+        } else {
+            Truth::Unknown
         }
     }
 }
@@ -409,6 +415,16 @@ mod tests {
             medals: Fact::Unsupported,
         };
         assert_eq!(f.source_text_truth().negate(), Truth::Unknown);
+        assert_eq!(f.stored_text_truth().negate(), Truth::Yes);
+        let edited = AnnotationFacts {
+            stored: Fact::Value(AnnotationPresence {
+                text: true,
+                ..Default::default()
+            }),
+            ..f
+        };
+        assert_eq!(edited.stored_text_truth(), Truth::Yes);
+        assert_eq!(edited.source_text_truth(), Truth::Unknown);
         assert_eq!(
             AnnotationFacts {
                 source_complete: true,
