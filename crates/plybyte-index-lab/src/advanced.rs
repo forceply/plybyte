@@ -7,20 +7,12 @@ pub use prefix::{
     MainlinePrefix, PrefixCatalog, PrefixFirst, PrefixResolution, PrefixVerdict, MAX_PREFIX_PLIES,
 };
 pub mod records;
+pub use chessdb_core_poc::{
+    Fragment as SharedFragment, Man, MoveNumbering, PositionQuery as SharedPositionQuery,
+};
 pub use compact::{EarlySummary, EARLY_LABELS};
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Man {
-    Piece(Color, Role),
-    Any(Color),
-}
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Fragment(pub Vec<(u8, Man)>);
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum MoveNumbering {
-    #[default]
-    Fen,
-    Relative,
-}
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FragmentQuery {
     pub look_for: Fragment,
@@ -63,9 +55,9 @@ fn man_lane(m: Man) -> usize {
         Man::Piece(_, role) => 6 * c + ROLES.iter().position(|&r| r == role).unwrap(),
     }
 }
-fn masks(f: &Fragment, h: bool, v: bool) -> [u64; 14] {
+fn masks(f: &[(u8, Man)], h: bool, v: bool) -> [u64; 14] {
     let mut a = [0; 14];
-    for &(sq, man) in &f.0 {
+    for &(sq, man) in f {
         let m = if h {
             match man {
                 Man::Piece(c, r) => Man::Piece(c.other(), r),
@@ -109,9 +101,20 @@ fn lanes(pieces: [u64; 12]) -> [u64; 14] {
     }
     a
 }
+#[derive(Clone, Copy, Debug)]
+struct FragmentSettings {
+    first: u16,
+    last: u16,
+    length: u16,
+    numbering: MoveNumbering,
+    scope: Scope,
+    horizontal: bool,
+    vertical: bool,
+    has_exclude: bool,
+}
 #[derive(Clone, Debug)]
 pub struct CompiledFragment {
-    query: FragmentQuery,
+    query: FragmentSettings,
     orientations: Vec<Orientation>,
     touches: [u64; 64],
 }
@@ -128,23 +131,68 @@ pub struct Work {
 }
 impl CompiledFragment {
     pub fn new(q: FragmentQuery) -> Result<Self> {
+        Self::compile_borrowed(
+            &q.look_for.0,
+            &q.either.0,
+            &q.exclude.0,
+            FragmentSettings {
+                first: q.first,
+                last: q.last,
+                length: q.length,
+                numbering: q.numbering,
+                scope: q.scope,
+                horizontal: q.horizontal,
+                vertical: q.vertical,
+                has_exclude: !q.exclude.0.is_empty(),
+            },
+        )
+    }
+    /// Shared native input: no adapter object, no Vec cloning.
+    pub fn new_shared(q: &SharedPositionQuery) -> Result<Self> {
+        q.validate().map_err(|e| match e {
+            chessdb_core_poc::ValidationError::Invalid(s) => invalid(s),
+            chessdb_core_poc::ValidationError::Unsupported(s) => Error::Unsupported(s),
+        })?;
+        Self::compile_borrowed(
+            &q.look_for.men,
+            &q.or.men,
+            &q.exclude.men,
+            FragmentSettings {
+                first: q.first,
+                last: q.last,
+                length: q.length,
+                numbering: q.numbering,
+                scope: if q.include_variations {
+                    Scope::AllVariations
+                } else {
+                    Scope::Mainline
+                },
+                horizontal: q.mirror_horizontal,
+                vertical: q.mirror_vertical,
+                has_exclude: !q.exclude.is_empty(),
+            },
+        )
+    }
+    fn compile_borrowed(
+        look: &[(u8, Man)],
+        either: &[(u8, Man)],
+        exclude: &[(u8, Man)],
+        q: FragmentSettings,
+    ) -> Result<Self> {
         if q.first == 0 || q.first > q.last || q.length == 0 {
             return Err(invalid("invalid inclusive fragment window or persistence"));
         }
-        if [&q.look_for, &q.either, &q.exclude]
-            .iter()
-            .all(|f| f.0.is_empty())
-        {
+        if [look, either, exclude].iter().all(|f| f.is_empty()) {
             return Err(invalid("empty fragment"));
         }
-        if [&q.look_for, &q.either, &q.exclude]
+        if [look, either, exclude]
             .iter()
-            .any(|f| f.0.iter().any(|(s, _)| *s >= 64))
+            .any(|f| f.iter().any(|(s, _)| *s >= 64))
         {
             return Err(invalid("fragment square outside board"));
         }
         let mut seen = 0u64;
-        for &(s, _) in &q.look_for.0 {
+        for &(s, _) in look {
             let bit = 1u64 << s;
             if seen & bit != 0 {
                 return Err(invalid("multiple required men on one square"));
@@ -157,10 +205,10 @@ impl CompiledFragment {
                 continue;
             }
             let mut o = Orientation {
-                required: masks(&q.look_for, h, v),
-                alternatives: masks(&q.either, h, v),
-                forbidden: masks(&q.exclude, h, v),
-                has_or: !q.either.0.is_empty(),
+                required: masks(look, h, v),
+                alternatives: masks(either, h, v),
+                forbidden: masks(exclude, h, v),
+                has_or: !either.is_empty(),
                 active: vec![],
             };
             o.active = (0..14)
@@ -243,19 +291,14 @@ impl CompiledFragment {
     }
     pub fn holds(&self, b: &Board) -> bool {
         self.orientations.iter().any(|o| {
-            let mut or_match = !o.has_or;
-            for &i in &o.active {
-                let have = if i < 12 {
-                    b.piece_bb(COLORS[i / 6], ROLES[i % 6])
-                } else {
-                    b.occ_color(COLORS[i - 12])
-                };
-                if have & o.required[i] != o.required[i] || have & o.forbidden[i] != 0 {
-                    return false;
-                }
-                or_match |= have & o.alternatives[i] != 0;
-            }
-            or_match
+            chessdb_core_poc::matcher::holds_lanes(
+                b,
+                &o.required,
+                &o.alternatives,
+                &o.forbidden,
+                &o.active,
+                o.has_or,
+            )
         })
     }
     /// Mainline-only visitor on an exact-sized borrowed moves2 byte stream.
@@ -472,11 +515,7 @@ impl CompiledFragment {
         }
         work.positions_tested += 1;
         work.predicate_checks += 1;
-        if self.holds(b) {
-            run.saturating_add(1)
-        } else {
-            0
-        }
+        chessdb_core_poc::matcher::persistence(run, self.holds(b))
     }
 
     /// Visit matching occurrence endpoints in canonical mainline-first order.
@@ -794,6 +833,16 @@ pub fn parse_fragment(text: &str) -> Result<Fragment> {
         }
     }
     Ok(Fragment(men))
+}
+
+/// Borrow the native occurrence's existing branch path; no second vector.
+pub fn occurrence_ref(hit: &Hit) -> chessdb_core_poc::OccurrenceRef<'_> {
+    chessdb_core_poc::OccurrenceRef {
+        game: chessdb_core_poc::GameId(hit.game.0),
+        variation: &hit.variation,
+        ply: hit.ply,
+        next: hit.next,
+    }
 }
 
 #[cfg(test)]

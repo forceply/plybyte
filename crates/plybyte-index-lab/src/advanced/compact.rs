@@ -105,7 +105,7 @@ impl FragmentSummary {
         if !q.possible(ever, [0; 12]) {
             return Ok(false);
         }
-        if q.query.exclude.0.is_empty() {
+        if !q.query.has_exclude {
             return Ok(true);
         }
         let lower = unpack_lower(ever, &bytes[96..end])?;

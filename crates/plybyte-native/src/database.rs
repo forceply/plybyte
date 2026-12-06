@@ -655,6 +655,18 @@ impl ReadSnapshot<'_> {
         }
         self.inner.page(q, p, self.cancel)
     }
+    /// Experimental shared native metadata/fragment query. The same
+    /// nominal query type is accepted by the CBVault experiment; native
+    /// planning and occurrence identities are preserved.
+    pub fn visit_shared_query(
+        &self,
+        q: &chessdb_core_poc::metadata::MetadataQuery,
+        occurrences: Occurrences,
+        visit: impl FnMut(GameId, Vec<Hit>) -> plybyte_core::Result<()>,
+    ) -> plybyte_core::Result<FragmentDiagnostics> {
+        self.inner
+            .visit_shared_query(q, occurrences, self.cancel, visit)
+    }
     pub fn aggregate(
         &self,
         q: &Query,

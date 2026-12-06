@@ -1640,3 +1640,48 @@ fn qualify_filesystem_exhaustion_preserves_durable_prefix() {
     .unwrap();
     db.close();
 }
+
+#[test]
+fn experimental_common_query_uses_public_pinned_reader() {
+    let root = scratch();
+    let c = Cancel::default();
+    let db =
+        NativeDatabase::create(&root.0.join("shared"), IndexOptions::PERSONAL, opts()).unwrap();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    let q = metadata::MetadataQuery {
+        position: Some(fragment::PositionQuery {
+            look_for: metadata::parse_fragment("Pe4").unwrap(),
+            include_variations: true,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let ordinary = advanced::FragmentQuery {
+        look_for: advanced::parse_fragment("Pe4").unwrap(),
+        scope: Scope::AllVariations,
+        ..Default::default()
+    };
+    db.read(&c, |s| {
+        let mut actual = Vec::new();
+        s.visit_shared_query(&q, Occurrences::All, |id, hits| {
+            actual.push((id, hits));
+            Ok(())
+        })?;
+        let mut expected = Vec::new();
+        s.fragment(
+            &ordinary,
+            &Filter::All,
+            &advanced::Criteria::default(),
+            Occurrences::All,
+            |id, hits| {
+                expected.push((id, hits));
+                Ok(())
+            },
+        )?;
+        assert!(!expected.is_empty());
+        assert_eq!(actual, expected);
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}

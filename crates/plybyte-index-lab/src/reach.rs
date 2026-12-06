@@ -84,15 +84,18 @@ impl Pattern {
             let bb = b.piece_bb(COLORS[m.color as usize], ROLES[m.role as usize]);
             bb & m.required == m.required && bb & m.forbidden == 0
         }) && self.material.iter().all(|m| {
-            let n = b
-                .piece_bb(COLORS[m.color as usize], ROLES[m.role as usize])
-                .count_ones();
-            n >= u32::from(m.min) && n <= u32::from(m.max)
+            chessdb_core_poc::matcher::material_holds(
+                b,
+                COLORS[m.color as usize],
+                ROLES[m.role as usize],
+                m.min,
+                m.max,
+            )
         }) && self
             .pawns
             .iter()
             .enumerate()
-            .all(|(i, p)| p.is_none_or(|p| p == b.piece_bb(COLORS[i], Role::Pawn)))
+            .all(|(i, p)| chessdb_core_poc::matcher::pawns_hold(b, COLORS[i], *p))
     }
     /// Borrow an exact-sized mainline moves2 stream. First/all endpoints are
     /// identical to the original key-based visitor; no full position key or
