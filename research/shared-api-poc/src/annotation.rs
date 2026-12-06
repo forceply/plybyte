@@ -59,6 +59,8 @@ pub enum Value<'a> {
     Kind(Kind),
     /// The native item is present, but its logical type is unknown.
     Opaque,
+    /// A verified kind outside the current logical vocabulary.
+    OtherKnown,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NativeProvenance<'a> {
@@ -172,6 +174,7 @@ impl Scan<'_> {
         let value = match (&self.compiled.predicate.criterion, item.value) {
             (Criterion::Any, _) => Truth::Yes,
             (_, Value::Opaque) => Truth::Unknown,
+            (_, Value::OtherKnown) => Truth::No,
             (Criterion::Text { .. }, Value::Text(t)) => {
                 fold_into(t, scratch);
                 if self
@@ -194,7 +197,7 @@ impl Scan<'_> {
                     Value::Text(_) => Kind::Text,
                     Value::Symbol(_) => Kind::Symbol,
                     Value::Kind(k) => k,
-                    Value::Opaque => unreachable!(),
+                    Value::Opaque | Value::OtherKnown => unreachable!(),
                 };
                 if *k == kind { Truth::Yes } else { Truth::No }
             }

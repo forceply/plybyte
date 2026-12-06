@@ -1,5 +1,6 @@
 //! Experimental typed native query contracts. No database layout or replay
 //! engine here. Legacy dialog adapters remain separate migration surfaces.
+pub use crate::annotation;
 use crate::matcher;
 pub use crate::material::{Count, MaterialCondition, PawnFlags, SideMaterial};
 pub use crate::metadata::{DateRange, PartialDate, TimeControl};
