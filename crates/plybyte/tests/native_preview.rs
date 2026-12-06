@@ -972,3 +972,90 @@ fn durable_receipt_visibility_follows_pinned_snapshot() {
     .unwrap();
     db.close();
 }
+
+#[test]
+fn adaptive_opening_selection_preserves_exact_fallback_and_mutations() {
+    let root = scratch();
+    let db =
+        NativeDatabase::create(&root.0.join("adaptive"), IndexOptions::COMPACT, opts()).unwrap();
+    let c = Cancel::default();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    let e4 = Start::Fen {
+        fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1".into(),
+        chess960: false,
+    };
+    let d4 = Start::Fen {
+        fen: "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1".into(),
+        chess960: false,
+    };
+    let starts = [Start::Standard, e4.clone(), d4.clone()];
+    let mut queries = Vec::new();
+    for start in &starts {
+        for scope in [Scope::Mainline, Scope::AllVariations] {
+            for occurrences in [Occurrences::FirstPerGame, Occurrences::All] {
+                let mut q = query();
+                q.position = Some(PositionQuery {
+                    position: Position::Exact(start.clone()),
+                    scope,
+                    occurrences,
+                });
+                queries.push(q);
+            }
+        }
+    }
+    let results = |db: &NativeDatabase| {
+        db.read(&c, |s| {
+            queries
+                .iter()
+                .map(|q| s.aggregate(q))
+                .collect::<Result<Vec<_>>>()
+        })
+        .unwrap()
+    };
+    let baseline = results(&db);
+    let sid = db
+        .configure_opening_cache(db.snapshot_id().unwrap(), &starts[..2], &c)
+        .unwrap();
+    let next = db
+        .update_opening_cache_selection(sid, &[e4.clone(), d4.clone(), d4.clone()], &c)
+        .unwrap();
+    assert_eq!(results(&db), baseline);
+    db.read(&c, |s| {
+        assert_eq!(s.opening_cache_count()?, 2);
+        assert_eq!(s.verify()?, 2);
+        assert_eq!(s.explain(&queries[0])?["independent_opening_cache"], false);
+        assert_eq!(s.explain(&queries[4])?["independent_opening_cache"], true);
+        assert_eq!(s.explain(&queries[8])?["independent_opening_cache"], true);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(
+        db.update_opening_cache_selection(sid, &starts, &c),
+        Err(Error::Conflict)
+    );
+    let cancelled = Cancel::default();
+    cancelled.cancel();
+    assert_eq!(
+        db.update_opening_cache_selection(next, &starts, &cancelled),
+        Err(Error::Cancelled)
+    );
+    assert_eq!(db.snapshot_id().unwrap(), next);
+    let mut record = db.read(&c, |s| s.record(GameId(1))).unwrap();
+    record.game.header.white_elo = Some(2450);
+    let (next, _) = db
+        .commit(next, vec![Mutation::ReplaceRecord(record)], &c)
+        .unwrap();
+    let changed = results(&db);
+    let next = db.update_opening_cache_selection(next, &[d4], &c).unwrap();
+    assert_eq!(results(&db), changed);
+    assert_eq!(db.read(&c, |s| s.opening_cache_count()).unwrap(), 1);
+    let next = db.update_opening_cache_selection(next, &[], &c).unwrap();
+    assert_eq!(results(&db), changed);
+    assert_eq!(db.read(&c, |s| s.opening_cache_count()).unwrap(), 0);
+    let _ = db
+        .update_opening_cache_selection(next, &starts, &c)
+        .unwrap();
+    assert_eq!(results(&db), changed);
+    assert_eq!(db.read(&c, |s| s.verify()).unwrap(), 2);
+    db.close();
+}

@@ -2768,6 +2768,23 @@ impl UnifiedLab {
         starts: &[Start],
         c: &Cancel,
     ) -> Result<SnapshotId> {
+        self.change_opening_cache(expected, starts, false, c)
+    }
+    pub fn update_opening_cache_selection(
+        &self,
+        expected: SnapshotId,
+        starts: &[Start],
+        c: &Cancel,
+    ) -> Result<SnapshotId> {
+        self.change_opening_cache(expected, starts, true, c)
+    }
+    fn change_opening_cache(
+        &self,
+        expected: SnapshotId,
+        starts: &[Start],
+        reuse: bool,
+        c: &Cancel,
+    ) -> Result<SnapshotId> {
         if self.read_only {
             return Err(Error::ReadOnly);
         }
@@ -2783,7 +2800,14 @@ impl UnifiedLab {
             .generation
             .checked_add(1)
             .ok_or_else(|| bad("generation exhaustion"))?;
-        opening_cache::configure(self.tables, &mut t, starts, sid, c)?;
+        opening_cache::configure(
+            self.tables,
+            &mut t,
+            starts,
+            reuse.then_some(expected),
+            sid,
+            c,
+        )?;
         self.tables
             .meta
             .put(&mut t, b"index-coverage", &[coverage.flags()])

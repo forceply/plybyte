@@ -215,68 +215,134 @@ pub(super) fn finish(
     }
     Ok(())
 }
+/// Replace the selected positions. With reuse enabled, only newly selected
+/// keys need a full replay; the old seal must describe the current snapshot.
 pub(super) fn configure(
     tables: Tables,
     t: &mut RwTxn,
     starts: &[Start],
+    previous: Option<SnapshotId>,
     sid: SnapshotId,
     c: &Cancel,
 ) -> Result<()> {
     if starts.len() > MAX_KEYS {
         return Err(Error::Invalid("opening cache key limit (4096)".into()));
     }
-    let mut cache: BTreeMap<Key, Four> = BTreeMap::new();
+    let mut selected = BTreeSet::new();
     for start in starts {
-        cache.entry(Index::compact_key(start)?).or_default();
+        c.check()?;
+        selected.insert(Index::compact_key(start)?);
     }
-    // Bounded in-memory aggregate construction, never keep all occurrences.
+    let active = previous
+        .map(|old| seal(tables, t, old))
+        .transpose()?
+        .flatten();
+    let mut retained = BTreeSet::new();
+    let mut obsolete = Vec::new();
+    let mut old_digest = [0; 32];
+    let mut digest = [0; 32];
     let mut buckets = 0usize;
+    // Keep only the requested, verified values of a current generation.
+    // If the old writer did not maintain the seal, rebuild all selected keys.
+    let mut old_count = 0;
+    for row in tables.meta.prefix_iter(t, PREFIX).map_err(io)? {
+        c.check()?;
+        let (k, v) = row.map_err(io)?;
+        old_count += 1;
+        if old_count > MAX_KEYS || k.len() != PREFIX.len() + 40 {
+            return Err(bad("opening cache key bound"));
+        }
+        let k40: Key = k[PREFIX.len()..].try_into().unwrap();
+        if active.is_some() {
+            let decoded = decode(v)?;
+            xor_record(&mut old_digest, 6, k, v);
+            if selected.contains(&k40) {
+                retained.insert(k40);
+                buckets += decoded.iter().map(BTreeMap::len).sum::<usize>();
+                xor_record(&mut digest, 6, k, v);
+                continue;
+            }
+        }
+        obsolete.push(k.to_vec());
+    }
+    if let Some(active) = active {
+        if active.count != old_count || active.digest != old_digest {
+            return Err(bad("opening cache integrity mismatch"));
+        }
+    }
+    if buckets > MAX_BUCKETS {
+        return Err(Error::Invalid("opening cache build memory bound".into()));
+    }
+    let mut cache: BTreeMap<Key, Four> = selected
+        .difference(&retained)
+        .map(|k| (*k, Four::default()))
+        .collect();
+    // Full-game traversal, including late repetitions and all variations.
+    // Text annotations are irrelevant to occurrence and opening statistics.
     if !cache.is_empty() {
-        for id in tables.ids(t)? {
+        use std::ops::Bound;
+        let mut last: Option<[u8; 8]> = None;
+        loop {
             c.check()?;
-            let g = tables.game(t, id)?;
-            for (k, hits) in groups(&g, c, |k| Ok(cache.contains_key(k)))? {
-                let v = cache.get_mut(&k).unwrap();
-                let before = v.iter().map(BTreeMap::len).sum::<usize>();
-                mutable::opening_contribution(v, &hits, &g.header, true)?;
-                buckets += v.iter().map(BTreeMap::len).sum::<usize>() - before;
-                if buckets > MAX_BUCKETS {
-                    return Err(Error::Invalid("opening cache build memory bound".into()));
+            let batch = {
+                let lo = last
+                    .as_ref()
+                    .map_or(Bound::Unbounded, |v| Bound::Excluded(v.as_slice()));
+                let mut ids = Vec::with_capacity(256);
+                for row in tables
+                    .header
+                    .range(t, &(lo, Bound::Unbounded))
+                    .map_err(io)?
+                    .take(256)
+                {
+                    let (k, _) = row.map_err(io)?;
+                    ids.push(<[u8; 8]>::try_from(k).map_err(bad)?);
+                }
+                ids
+            };
+            if batch.is_empty() {
+                break;
+            }
+            for k in batch {
+                c.check()?;
+                last = Some(k);
+                let id = GameId(u64::from_be_bytes(k));
+                let g = tables.game_moves(t, tables.header(t, id)?)?;
+                for (k, hits) in groups(&g, c, |k| Ok(cache.contains_key(k)))? {
+                    let v = cache.get_mut(&k).unwrap();
+                    let before = v.iter().map(BTreeMap::len).sum::<usize>();
+                    mutable::opening_contribution(v, &hits, &g.header, true)?;
+                    buckets += v.iter().map(BTreeMap::len).sum::<usize>() - before;
+                    if buckets > MAX_BUCKETS {
+                        return Err(Error::Invalid("opening cache build memory bound".into()));
+                    }
                 }
             }
         }
     }
-    // Clear stale or active prior coverage in the same transaction.
-    let keys = {
-        let mut keys = Vec::new();
-        for row in tables.meta.prefix_iter(t, PREFIX).map_err(io)? {
-            c.check()?;
-            let (k, _) = row.map_err(io)?;
-            if keys.len() >= MAX_KEYS || k.len() != PREFIX.len() + 40 {
-                return Err(bad("opening cache key bound"));
-            }
-            keys.push(k.to_vec());
-        }
-        keys
-    };
-    for k in keys {
+    // Retained keys are not rewritten; selection and seal publish atomically.
+    for k in obsolete {
+        c.check()?;
         tables.meta.delete(t, &k).map_err(io)?;
     }
     tables.meta.delete(t, MANIFEST).map_err(io)?;
-    if !cache.is_empty() {
-        let mut s = Seal {
-            generation: sid.generation,
-            count: cache.len(),
-            digest: [0; 32],
-        };
+    if !selected.is_empty() {
         for (k, v) in cache {
             c.check()?;
             let k = key(&k);
             let bytes = encode(&v)?;
-            xor_record(&mut s.digest, 6, &k, &bytes);
+            xor_record(&mut digest, 6, &k, &bytes);
             tables.meta.put(t, &k, &bytes).map_err(io)?;
         }
-        write_seal(tables, t, s)?;
+        write_seal(
+            tables,
+            t,
+            Seal {
+                generation: sid.generation,
+                count: selected.len(),
+                digest,
+            },
+        )?;
     }
     Ok(())
 }

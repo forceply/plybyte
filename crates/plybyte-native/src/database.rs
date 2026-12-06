@@ -210,6 +210,20 @@ impl NativeDatabase {
     ) -> plybyte_core::Result<SnapshotId> {
         self.inner.configure_opening_cache(expected, starts, c)
     }
+    /// Replace the selected opening positions, reusing exact aggregates
+    /// for retained keys in the current generation. Newly selected keys
+    /// are built from complete occurrences, not just an opening window.
+    /// Removing keys requires no game replay. Stale cache coverage is rebuilt.
+    /// The caller chooses a bounded selection; this is not an LRU policy.
+    pub fn update_opening_cache_selection(
+        &self,
+        expected: SnapshotId,
+        starts: &[Start],
+        c: &Cancel,
+    ) -> plybyte_core::Result<SnapshotId> {
+        self.inner
+            .update_opening_cache_selection(expected, starts, c)
+    }
     pub fn rebuild_indexes(
         &self,
         expected: SnapshotId,
