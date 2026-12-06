@@ -103,3 +103,26 @@ numbering. 3.41M, explicit material transition summaries, richer pawn
 possibility summaries, selective postings, native combined replay/ending,
 full branch-local temporal execution, and acceptance of shared nominal
 query types remain outstanding. Do not promote this branch before gates.
+
+## Independent occurrence follow-up
+
+Local focused tests at ff88ed3: 9/9 reused contributor semantic tests
+(including coordinate pawn geometry) and 2/2 new checked replay and
+combined endpoint tests passed. No native corpus timings claimed.
+Dedicated target cleaned (112.1 MiB reclaimed). Independent fixture
+branch research/p3-material-oracle does not restart the three-tier
+performance workflow. Fourteen authored PGN records include empty
+games, FEN-relative starts, both-color underpromotion, all promotion
+alternatives, en passant, Chess960 castling, null move, branch-only pawn
+loss, bishop/pawn structures and ordinary moves. Reclassify ID 2 to
+Analysis and delete ID 3 after durable native import; compare Games,
+Analysis and GamesAndAnalysis separately. Reuse the exact pinned
+CBVault independent Python-chess coordinate oracle for every supported
+standalone case plus all ten negative side-specific pawn flags, late
+FEN boundary, null persistence and empty predicate. Compute every
+endpoint including canonical next moves2 (king-to-rook castling,
+promotion nibble and null), not just first witness. Native fixture
+compares all four arms and both occurrence policies, then exact JSON
+against the independent reference. Test-only CLI case adapter is not a
+public grammar. Hosted qualification pending. Branch-local combined
+replay and optional new material-summary research remain separate.

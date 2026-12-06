@@ -1,0 +1,48 @@
+name: P3 independent native material occurrence oracle
+on:
+  push:
+    branches: [research/p3-material-oracle]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  oracle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Independent coordinate and PGN occurrence reference
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git init "$RUNNER_TEMP/reference"
+          git -C "$RUNNER_TEMP/reference" fetch --depth=1 https://github.com/itshak/cbvault.git 252ea14d50392a7daf08a700238a60d17b584730
+          git -C "$RUNNER_TEMP/reference" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/reference" rev-parse HEAD)" = 252ea14d50392a7daf08a700238a60d17b584730
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install chess==1.11.2
+          "$RUNNER_TEMP/venv/bin/python" benchmarks/lmdb-qualification/material_fixture_oracle.py "$RUNNER_TEMP/reference" benchmarks/lmdb-qualification/material-fixture.pgn evidence
+      - name: Native fixture and complete ordered identities
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.97.1 --profile minimal
+          cargo run --locked -p plybyte-native --example material_fixture_oracle -- benchmarks/lmdb-qualification/material-fixture.pgn evidence/cases.json "$RUNNER_TEMP/material.db" > evidence/native.json
+          python3 - <<'PY'
+          import json,pathlib
+          p=pathlib.Path("evidence")
+          a=json.loads((p/"expected.json").read_text());b=json.loads((p/"native.json").read_text())
+          assert a==b,[(x["case"],x["scope"],x["occurrences"]) for x,y in zip(a["rows"],b["rows"]) if x!=y]
+          (p/"result.json").write_text(json.dumps({"passed":True,"compared":len(a["rows"]),"native_arms":4,"fixture_sha256":__import__("hashlib").sha256(pathlib.Path("benchmarks/lmdb-qualification/material-fixture.pgn").read_bytes()).hexdigest()},indent=2)+"\n")
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: independent-material-occurrences
+          path: evidence/
+          retention-days: 14
