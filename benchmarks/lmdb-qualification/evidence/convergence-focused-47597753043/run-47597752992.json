@@ -1,0 +1,456 @@
+{
+  "conclusion": "success",
+  "headSha": "137c59aaf1c69fe0e6e5593af213a2e6a724ce61",
+  "jobs": [
+    {
+      "completedAt": "2026-12-06T02:31:55Z",
+      "conclusion": "success",
+      "databaseId": 145918629523,
+      "name": "correctness (ubuntu-24.04)",
+      "startedAt": "2026-12-06T02:29:35Z",
+      "status": "completed",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 2,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy",
+          "number": 3,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run rustc +1.88.0 -vV",
+          "number": 4,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.88.0 fmt --all --check",
+          "number": 5,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.88.0 clippy --workspace --all-targets --all-features --locked -- -D warnings",
+          "number": 6,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.88.0 test --workspace --all-features --locked",
+          "number": 7,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 14,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 15,
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/itshak/plybyte/actions/runs/47597752992/job/145918629523"
+    },
+    {
+      "completedAt": "2026-12-06T02:24:13Z",
+      "conclusion": "success",
+      "databaseId": 145918629656,
+      "name": "correctness (ubuntu-24.04-arm)",
+      "startedAt": "2026-12-06T02:22:06Z",
+      "status": "completed",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 2,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy",
+          "number": 3,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run rustc +1.88.0 -vV",
+          "number": 4,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.88.0 fmt --all --check",
+          "number": 5,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.88.0 clippy --workspace --all-targets --all-features --locked -- -D warnings",
+          "number": 6,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.88.0 test --workspace --all-features --locked",
+          "number": 7,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 14,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 15,
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/itshak/plybyte/actions/runs/47597752992/job/145918629656"
+    },
+    {
+      "completedAt": "2026-12-06T02:33:51Z",
+      "conclusion": "success",
+      "databaseId": 145918629684,
+      "name": "correctness (windows-latest)",
+      "startedAt": "2026-12-06T02:28:50Z",
+      "status": "completed",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 2,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy",
+          "number": 3,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run rustc +1.88.0 -vV",
+          "number": 4,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.88.0 fmt --all --check",
+          "number": 5,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.88.0 clippy --workspace --all-targets --all-features --locked -- -D warnings",
+          "number": 6,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.88.0 test --workspace --all-features --locked",
+          "number": 7,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 14,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 15,
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/itshak/plybyte/actions/runs/47597752992/job/145918629684"
+    },
+    {
+      "completedAt": "2026-12-06T02:32:52Z",
+      "conclusion": "success",
+      "databaseId": 145918629716,
+      "name": "feature-boundaries (cbvault)",
+      "startedAt": "2026-12-06T02:32:22Z",
+      "status": "completed",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 2,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run rustup toolchain install 1.88.0 --profile minimal",
+          "number": 3,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.88.0 test -p plybyte --no-default-features --features cbvault --locked",
+          "number": 4,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 8,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 9,
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/itshak/plybyte/actions/runs/47597752992/job/145918629716"
+    },
+    {
+      "completedAt": "2026-12-06T02:36:46Z",
+      "conclusion": "success",
+      "databaseId": 145918629747,
+      "name": "feature-boundaries (transactional)",
+      "startedAt": "2026-12-06T02:35:51Z",
+      "status": "completed",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 2,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run rustup toolchain install 1.88.0 --profile minimal",
+          "number": 3,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.88.0 test -p plybyte --no-default-features --features transactional --locked",
+          "number": 4,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 8,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 9,
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/itshak/plybyte/actions/runs/47597752992/job/145918629747"
+    },
+    {
+      "completedAt": "2026-12-06T02:24:07Z",
+      "conclusion": "success",
+      "databaseId": 145918629772,
+      "name": "correctness (macos-latest)",
+      "startedAt": "2026-12-06T02:21:31Z",
+      "status": "completed",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 2,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy",
+          "number": 3,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run rustc +1.88.0 -vV",
+          "number": 4,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.88.0 fmt --all --check",
+          "number": 5,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.88.0 clippy --workspace --all-targets --all-features --locked -- -D warnings",
+          "number": 6,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.88.0 test --workspace --all-features --locked",
+          "number": 7,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 14,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 15,
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/itshak/plybyte/actions/runs/47597752992/job/145918629772"
+    },
+    {
+      "completedAt": "2026-12-06T02:37:40Z",
+      "conclusion": "success",
+      "databaseId": 145918629798,
+      "name": "feature-boundaries (indexes)",
+      "startedAt": "2026-12-06T02:36:48Z",
+      "status": "completed",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 2,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run rustup toolchain install 1.88.0 --profile minimal",
+          "number": 3,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.88.0 test -p plybyte --no-default-features --features indexes --locked",
+          "number": 4,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 8,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 9,
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/itshak/plybyte/actions/runs/47597752992/job/145918629798"
+    },
+    {
+      "completedAt": "2026-12-06T02:36:29Z",
+      "conclusion": "success",
+      "databaseId": 145918629805,
+      "name": "feature-boundaries (immutable)",
+      "startedAt": "2026-12-06T02:35:34Z",
+      "status": "completed",
+      "steps": [
+        {
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 2,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run rustup toolchain install 1.88.0 --profile minimal",
+          "number": 3,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Run cargo +1.88.0 test -p plybyte --no-default-features --features immutable --locked",
+          "number": 4,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "number": 8,
+          "status": "completed"
+        },
+        {
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 9,
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/itshak/plybyte/actions/runs/47597752992/job/145918629805"
+    }
+  ],
+  "status": "completed",
+  "url": "https://github.com/itshak/plybyte/actions/runs/47597752992"
+}

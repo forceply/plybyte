@@ -254,3 +254,42 @@ a289b03. P0 practical implementation/qualification is complete;
 downstream P7 application acceptance and public release authorization
 are separate. Shared convergence remains experimental and frequency
 selection remains unadopted.
+
+## Focused shared-native convergence regression closure
+
+Experimental source 137c59aaf1c69fe0e6e5593af213a2e6a724ce61:
+correctness 47597752992 passed 8/8; convergence 47597753043 passed
+5/5. Eight prior slow/control cases, two result sizes, one/four
+workers, 21 alternated samples per configuration, independent
+membership/occurrence identities and equal replay counters. All
+32 configuration medians are within 10% of baseline or faster.
+The 10% criterion is a descriptive engineering screening threshold,
+not a statistical guarantee or permanent API acceptance contract.
+
+| Worker count | Median candidate/base | Worst candidate/base |
+|---:|---:|---:|
+| 1 | 0.9939 | 1.0751 (metadata-result, counted page) |
+| 4 | 0.9720 | 1.0465 (metadata-selective, full IDs) |
+
+Empty analysis-only counted page (no typed fact rows, exact negative
+eligibility proof): one worker 99.6 -> 11.5 us; four workers
+290.9 -> 12.7 us. All original independent occurrence identities
+match; cancellation and positive typed-analysis fixtures qualified.
+Earlier 1.641x outlier is not reproduced. Nonempty previously slow
+cases show at most 7.5% median slowdown in this focused screen.
+CBVault independent same-corpus screen (10 rows, 21 samples each):
+shared after median ratio 1.0059, worst 1.0140; shared active-lane
+median 0.9240, worst 0.9470. This evidence covers the exact pinned
+experimental CBVault revisions, not current main or arbitrary datasets.
+
+This closes the measured meaningful regressions targeted in the
+owner's practical-native follow-up. Keep shared native convergence
+separate for 0.3 review; do not claim universal no-regression,
+production adoption or stable common query ABI. Preserve the earlier
+full 40-row-per-worker matrix, and repeat the broader corpus/feature
+coverage at the planned adoption gate, including rich annotated
+and nonempty typed analysis workloads. No additional work on
+storage-engine selection. Frequency-selected opening acceleration
+remains experimentally qualified but unadopted. P0's accepted
+practical source and qualified 21-file distribution remain a289b03.
+Evidence: convergence-focused-47597753043.

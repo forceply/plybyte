@@ -1,0 +1,82 @@
+{
+  "1": {
+    "rows": 16,
+    "median_ratio": 0.9938555936387937,
+    "worst_ratio": [
+      1.0750848315648605,
+      "metadata-result",
+      25
+    ],
+    "empty_scope": [
+      {
+        "id": "analysis-only",
+        "limit": 0,
+        "matches": 0,
+        "median_ns": {
+          "before": 95335,
+          "after": 11402
+        },
+        "empty_scope_proof": true
+      },
+      {
+        "id": "analysis-only",
+        "limit": 25,
+        "matches": 0,
+        "median_ns": {
+          "before": 99567,
+          "after": 11484
+        },
+        "empty_scope_proof": true
+      }
+    ]
+  },
+  "4": {
+    "rows": 16,
+    "median_ratio": 0.97199686940698,
+    "worst_ratio": [
+      1.0464212433766764,
+      "metadata-selective",
+      0
+    ],
+    "empty_scope": [
+      {
+        "id": "analysis-only",
+        "limit": 0,
+        "matches": 0,
+        "median_ns": {
+          "before": 274183,
+          "after": 12472
+        },
+        "empty_scope_proof": true
+      },
+      {
+        "id": "analysis-only",
+        "limit": 25,
+        "matches": 0,
+        "median_ns": {
+          "before": 290890,
+          "after": 12747
+        },
+        "empty_scope_proof": true
+      }
+    ]
+  },
+  "cbvault": {
+    "after": {
+      "median_ratio": 1.005933143757059,
+      "worst_ratio": 1.013961191426559
+    },
+    "static": {
+      "median_ratio": 1.007048515594303,
+      "worst_ratio": 1.0139091950395978
+    },
+    "active": {
+      "median_ratio": 0.9239545104466969,
+      "worst_ratio": 0.9469947981893023
+    },
+    "active_static": {
+      "median_ratio": 0.9306934264187634,
+      "worst_ratio": 0.9491420779296138
+    }
+  }
+}

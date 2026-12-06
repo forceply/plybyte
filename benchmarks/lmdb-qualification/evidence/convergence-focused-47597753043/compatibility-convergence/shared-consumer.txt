@@ -1,0 +1,56 @@
+    Updating git repository `https://github.com/itshak/cbvault.git`
+ Downloading crates ...
+  Downloaded libc v0.2.191
+  Downloaded memmap2 v0.9.12
+   Compiling crossbeam-utils v0.8.23
+   Compiling crossbeam-epoch v0.9.21
+   Compiling crossbeam-deque v0.8.8
+   Compiling rayon-core v1.13.0
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling either v1.19.0
+   Compiling gigachess v0.3.1
+   Compiling unicode-ident v1.0.27
+   Compiling rayon v1.12.0
+   Compiling serde_core v1.0.229
+   Compiling arrayvec v0.7.9
+   Compiling syn v3.0.10
+   Compiling libc v0.2.191
+   Compiling serde v1.0.229
+   Compiling serde_derive v1.0.229
+   Compiling zmij v1.0.23
+   Compiling tinyvec v1.13.3
+   Compiling unicode-normalization v0.1.26
+   Compiling serde_json v1.0.154
+   Compiling memmap2 v0.9.12
+   Compiling plybyte-core v0.1.0 (/home/runner/work/_temp/pb/crates/plybyte-core)
+   Compiling chessdb-core-poc v0.0.0 (https://github.com/itshak/plybyte.git?rev=5b80e3ef89a59d7a1b8f15993cd9f2d40bafc2c2#5b80e3ef)
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.3
+   Compiling cbvault-format v0.4.0 (https://github.com/itshak/cbvault.git?rev=945c239e8eb67e1a54b71ccf50079902b9d5600b#945c239e)
+   Compiling bytemuck v1.25.2
+   Compiling adler2 v2.0.1
+   Compiling byteorder v1.5.1
+   Compiling roaring v0.10.12
+   Compiling miniz_oxide v0.8.9
+   Compiling cbvault-chess v0.4.0 (https://github.com/itshak/cbvault.git?rev=945c239e8eb67e1a54b71ccf50079902b9d5600b#945c239e)
+   Compiling plybyte-index-lab v0.1.0 (/home/runner/work/_temp/pb/crates/plybyte-index-lab)
+warning: method `candidate` is never used
+   --> /home/runner/work/_temp/pb/crates/plybyte-index-lab/src/metadata.rs:111:12
+    |
+ 38 | impl Metadata {
+    | ------------- method in this implementation
+...
+111 |     pub fn candidate(&self, f: &Filter, cancel: &Cancel) -> Result<Option<Bitmap>> {
+    |            ^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling cbvault v0.4.0 (https://github.com/itshak/cbvault.git?rev=945c239e8eb67e1a54b71ccf50079902b9d5600b#945c239e)
+warning: `plybyte-index-lab` (lib) generated 1 warning
+   Compiling plybyte-conformance v0.1.0 (/home/runner/work/_temp/pb/crates/plybyte-conformance)
+   Compiling plybyte v0.1.0 (/home/runner/work/_temp/pb/crates/plybyte)
+   Compiling shared-api-consumer v0.0.0 (/home/runner/work/_temp/pb/research/shared-api-consumer)
+    Finished `release` profile [optimized] target(s) in 39.79s
+     Running `/home/runner/work/_temp/pb/research/shared-api-consumer/target/release/shared-api-consumer`
+identical native query type, same borrowed object, 1 matching occurrence(s)
