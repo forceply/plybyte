@@ -356,6 +356,62 @@ impl EarlySummary {
         };
         Ok(e.may_match(q).unwrap_or(true))
     }
+    /// Experimental material bounds from the already stored sparse/early
+    /// record. Missing early extension is a conservative full-game fallback.
+    pub fn sparse_material_possible(
+        bytes: &[u8],
+        cap: usize,
+        q: &crate::material_experiment::CompiledMaterial,
+        early: bool,
+    ) -> Result<bool> {
+        let (base, tail) = Self::sparse_early_parts(bytes, cap)?;
+        let (ever, always) = FragmentSummary::sparse_planes(base)?;
+        let counts = &base[base.len() - 25..];
+        if counts[24] == 0
+            || counts[24] > 3
+            || (0..12).any(|i| {
+                counts[i] > counts[12 + i]
+                    || u32::from(counts[i]) < always[i].count_ones()
+                    || u32::from(counts[12 + i]) > ever[i].count_ones()
+            })
+        {
+            return Err(Error::Corrupt("material summary bounds".into()));
+        }
+        let mut b = crate::material_experiment::Bounds {
+            min: std::array::from_fn(|i| i16::from(counts[i])),
+            max: std::array::from_fn(|i| i16::from(counts[i + 12])),
+            ever,
+            always,
+        };
+        if !q.may_match(&b) {
+            return Ok(false);
+        }
+        if !early || tail.is_empty() {
+            return Ok(true);
+        }
+        let label = u16::from_le_bytes([tail[0], tail[1]]);
+        if label == 0 {
+            return Err(Error::Corrupt("zero FEN label".into()));
+        }
+        let start = match q.query().numbering {
+            MoveNumbering::Fen => u32::from(label),
+            MoveNumbering::Relative => 1,
+        };
+        let last = u32::from(q.query().last);
+        if last < start {
+            return Ok(false);
+        }
+        if last >= start + EARLY_LABELS {
+            return Ok(true);
+        }
+        let e = if cap == 98 {
+            Self::decode(tail)?.ever
+        } else {
+            unpack_lower(ever, &tail[2..])?
+        };
+        b.intersect_early(e);
+        Ok(q.may_match(&b))
+    }
     pub fn sparse_early_base(bytes: &[u8], cap: usize) -> Result<FragmentSummary> {
         FragmentSummary::decode_sparse(Self::sparse_early_parts(bytes, cap)?.0)
     }

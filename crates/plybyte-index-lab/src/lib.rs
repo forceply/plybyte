@@ -10,6 +10,8 @@ pub mod disk;
 #[cfg(feature = "native")]
 pub mod disk_readers;
 mod generation;
+#[doc(hidden)]
+pub mod material_experiment;
 mod metadata;
 mod reach;
 mod spill;

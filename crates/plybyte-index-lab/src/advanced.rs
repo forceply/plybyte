@@ -703,6 +703,10 @@ impl FragmentSummary {
     pub fn decode(bytes: &[u8]) -> Result<Self> {
         Ok(Self(reach::Reach::decode(bytes)?))
     }
+    #[doc(hidden)]
+    pub fn may_match_material(&self, q: &crate::material_experiment::CompiledMaterial) -> bool {
+        q.may_match(&crate::material_experiment::Bounds::from_full(self))
+    }
     pub fn may_match(&self, fragment: &CompiledFragment) -> bool {
         self.0.fragment_possible(fragment)
     }
