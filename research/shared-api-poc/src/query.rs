@@ -1,6 +1,7 @@
 //! Experimental typed native query contracts. No database layout or replay
 //! engine here. Legacy dialog adapters remain separate migration surfaces.
 use crate::matcher;
+pub use crate::metadata::{DateRange, PartialDate, TimeControl};
 use crate::text::{Needle, TextMatch, fold_into};
 use crate::{Fragment, GameId, MoveNumbering, OccurrenceRef, PositionQuery, ValidationError};
 use gigachess::{Board, Color, Role};
@@ -169,6 +170,8 @@ pub enum TextField {
     Site,
     Eco,
     Round,
+    Annotator,
+    Source,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -183,6 +186,19 @@ pub enum NumberField {
 pub enum Field {
     Text(TextField),
     Number(NumberField),
+    Date,
+    Score,
+    TimeControl,
+}
+/// A decoded outcome, with forfeits mapped to their actual result.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Score {
+    WhiteWin,
+    BlackWin,
+    Draw,
+    BothLost,
+    Unfinished,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -197,14 +213,20 @@ pub enum MetadataAtom {
         min: Option<u32>,
         max: Option<u32>,
     },
+    Date(DateRange),
+    Score(Score),
+    TimeControl(TimeControl),
     Missing(Field),
     Present(Field),
 }
 impl MetadataAtom {
-    fn field(&self) -> Field {
+    pub fn field(&self) -> Field {
         match self {
             Self::Text { field, .. } => Field::Text(*field),
             Self::Number { field, .. } => Field::Number(*field),
+            Self::Date(_) => Field::Date,
+            Self::Score(_) => Field::Score,
+            Self::TimeControl(_) => Field::TimeControl,
             Self::Missing(f) | Self::Present(f) => *f,
         }
     }
@@ -220,13 +242,84 @@ impl MetadataAtom {
             {
                 Err(QueryError::Invalid("invalid numeric bounds"))
             }
+            Self::Date(r) if r.from.is_none() && r.to.is_none() => {
+                Err(QueryError::Invalid("empty date range"))
+            }
+            Self::Date(r)
+                if [r.from, r.to].into_iter().flatten().any(|d| !d.valid())
+                    || r.from
+                        .zip(r.to)
+                        .is_some_and(|(a, b)| date_interval(a).0 > date_interval(b).1) =>
+            {
+                Err(QueryError::Invalid("invalid or reversed date range"))
+            }
             _ => Ok(()),
         }
     }
 }
+/// Inclusive real-calendar interval for a valid partial date.
+fn date_interval(d: PartialDate) -> (i32, i32) {
+    let month = d.month.unwrap_or(12);
+    let last = match month {
+        2 if d.year.is_multiple_of(4)
+            && (!d.year.is_multiple_of(100) || d.year.is_multiple_of(400)) =>
+        {
+            29
+        }
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    };
+    (
+        crate::metadata::date_key(d.year, d.month.unwrap_or(1), d.day.unwrap_or(1)),
+        crate::metadata::date_key(d.year, month, d.day.unwrap_or(last)),
+    )
+}
+/// Validate a decoded date. Entirely absent dates stay absent; contradictory
+/// components are undecodable. Native import adapters normalize the same way.
+pub fn date_fact(year: Option<u16>, month: Option<u8>, day: Option<u8>) -> Fact<PartialDate> {
+    match year {
+        None if month.is_none() && day.is_none() => Fact::Missing,
+        None => Fact::Undecodable,
+        Some(year) => {
+            let d = PartialDate { year, month, day };
+            if d.valid() {
+                Fact::Value(d)
+            } else {
+                Fact::Undecodable
+            }
+        }
+    }
+}
+fn date_matches(value: PartialDate, range: DateRange) -> Result<Truth> {
+    if !value.valid() {
+        return Err(QueryError::Undecodable("date"));
+    }
+    let (lo, hi) = date_interval(value);
+    let from = range.from.map_or(i32::MIN, |d| date_interval(d).0);
+    let to = range.to.map_or(i32::MAX, |d| date_interval(d).1);
+    // Partial overlap is uncertain, including under NOT.
+    Ok(if lo >= from && hi <= to {
+        Truth::Yes
+    } else if hi < from || lo > to {
+        Truth::No
+    } else {
+        Truth::Unknown
+    })
+}
 pub trait MetadataView {
     fn text(&self, field: TextField) -> Fact<&str>;
     fn number(&self, field: NumberField) -> Fact<u32>;
+    fn date(&self) -> Fact<PartialDate> {
+        Fact::Unsupported
+    }
+    fn score(&self) -> Fact<Score> {
+        Fact::Unsupported
+    }
+    /// Native-normalized tournament flags: bit 5 blitz, 6 rapid, 7 correspondence.
+    fn time_control_flags(&self) -> Fact<u8> {
+        Fact::Unsupported
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -676,6 +769,19 @@ impl Query {
     pub fn expression(&self) -> &Expr<RecordAtom> {
         &self.expression
     }
+    /// Inspect referenced fields after validation, allowing adapters to
+    /// load optional native attributes only when needed.
+    pub fn references(&self, field: Field) -> bool {
+        fn has(e: &Expr<RecordAtom>, field: Field) -> bool {
+            match e {
+                Expr::Atom(RecordAtom::Metadata(m)) => m.field() == field,
+                Expr::All(v) | Expr::Any(v) => v.iter().any(|e| has(e, field)),
+                Expr::Not(e) => has(e, field),
+                _ => false,
+            }
+        }
+        has(&self.expression, field)
+    }
     pub fn validate(&self) -> Result<()> {
         self.expression.validate(|a| match a {
             RecordAtom::Metadata(m) => m.validate(),
@@ -696,6 +802,9 @@ pub trait Capabilities {
 enum MetadataOp {
     Text(TextField, Needle),
     Number(NumberField, Option<u32>, Option<u32>),
+    Date(DateRange),
+    Score(Score),
+    TimeControl(TimeControl),
     Presence(Field, bool),
 }
 pub struct CompiledMetadata(Expr<MetadataOp>);
@@ -753,6 +862,9 @@ impl MetadataOp {
                 Self::Text(*field, Needle::new(value, *mode).expect("validated needle"))
             }
             MetadataAtom::Number { field, min, max } => Self::Number(*field, *min, *max),
+            MetadataAtom::Date(r) => Self::Date(*r),
+            MetadataAtom::Score(s) => Self::Score(*s),
+            MetadataAtom::TimeControl(t) => Self::TimeControl(*t),
             MetadataAtom::Missing(f) => Self::Presence(*f, false),
             MetadataAtom::Present(f) => Self::Presence(*f, true),
         })
@@ -767,6 +879,22 @@ impl MetadataOp {
             Self::Number(f, min, max) => fact(view.number(*f), |v| {
                 min.is_none_or(|n| v >= n) && max.is_none_or(|n| v <= n)
             }),
+            Self::Date(r) => match view.date() {
+                Fact::Value(d) => date_matches(d, *r),
+                Fact::Missing => Ok(Truth::Unknown),
+                Fact::Undecodable => Err(QueryError::Undecodable("date")),
+                Fact::Unsupported => Err(QueryError::Unsupported("date")),
+            },
+            Self::Score(s) => fact(view.score(), |v| v == *s),
+            Self::TimeControl(t) => fact(view.time_control_flags(), |v| match t {
+                TimeControl::Classical => v & 0xe0 == 0,
+                TimeControl::Rapid => v & 0x40 != 0,
+                TimeControl::Blitz => v & 0x20 != 0,
+                TimeControl::Correspondence => v & 0x80 != 0,
+            }),
+            Self::Presence(Field::Date, p) => presence(view.date(), *p),
+            Self::Presence(Field::Score, p) => presence(view.score(), *p),
+            Self::Presence(Field::TimeControl, p) => presence(view.time_control_flags(), *p),
             Self::Presence(Field::Text(f), p) => presence(view.text(*f), *p),
             Self::Presence(Field::Number(f), p) => presence(view.number(*f), *p),
         }
@@ -1380,6 +1508,58 @@ mod tests {
     }
     fn missing(f: Field) -> Expr<RecordAtom> {
         Expr::atom(RecordAtom::Metadata(MetadataAtom::Missing(f)))
+    }
+    #[test]
+    fn typed_dates_and_scores() {
+        let d = |y, m, day| PartialDate {
+            year: y,
+            month: m,
+            day,
+        };
+        let feb = DateRange {
+            from: Some(d(2024, Some(2), Some(1))),
+            to: Some(d(2024, Some(2), Some(29))),
+        };
+        assert_eq!(date_matches(d(2024, Some(2), None), feb), Ok(Truth::Yes));
+        assert_eq!(date_matches(d(2024, None, None), feb), Ok(Truth::Unknown));
+        assert_eq!(date_matches(d(2024, Some(3), None), feb), Ok(Truth::No));
+        assert_eq!(date_fact(Some(2023), Some(2), Some(29)), Fact::Undecodable);
+        assert_eq!(date_fact(None, None, None), Fact::Missing);
+        assert!(MetadataAtom::Date(DateRange::default()).validate().is_err());
+        struct Typed;
+        impl MetadataView for Typed {
+            fn text(&self, _: TextField) -> Fact<&str> {
+                Fact::Missing
+            }
+            fn number(&self, _: NumberField) -> Fact<u32> {
+                Fact::Missing
+            }
+            fn score(&self) -> Fact<Score> {
+                Fact::Value(Score::BothLost)
+            }
+            fn time_control_flags(&self) -> Fact<u8> {
+                Fact::Value(0x60)
+            }
+        }
+        let test = |m| {
+            CompiledMetadata::new(&Query::new(Expr::atom(RecordAtom::Metadata(m))), &Caps)
+                .unwrap()
+                .evaluate(&Typed, &mut String::new())
+        };
+        assert_eq!(test(MetadataAtom::Score(Score::BothLost)), Ok(Truth::Yes));
+        assert_eq!(test(MetadataAtom::Score(Score::Draw)), Ok(Truth::No));
+        assert_eq!(
+            test(MetadataAtom::TimeControl(TimeControl::Rapid)),
+            Ok(Truth::Yes)
+        );
+        assert_eq!(
+            test(MetadataAtom::TimeControl(TimeControl::Blitz)),
+            Ok(Truth::Yes)
+        );
+        assert_eq!(
+            test(MetadataAtom::TimeControl(TimeControl::Classical)),
+            Ok(Truth::No)
+        );
     }
     #[test]
     fn metadata_boolean_missing_and_preflight() {
