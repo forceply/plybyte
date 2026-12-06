@@ -275,3 +275,6 @@ pub fn duplicates(db: &dyn Store, record: &[u8]) -> Result<Vec<GameId>> {
     }
     Ok(ids)
 }
+
+#[cfg(feature = "consolidation")]
+include!("../../../crates/plybyte-native/src/shared_number_ranges.rs");
