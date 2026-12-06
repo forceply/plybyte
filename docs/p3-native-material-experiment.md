@@ -168,3 +168,50 @@ summary or new storage. Initial strict CI 47604607229 failed on
 collapsible_if, fixed in cbf43be; new validation and transition gates
 required. Broader combined branch-local native execution and optional
 material-specific summary/postings remain outstanding.
+
+## Transition and planner experiment — follow-up
+
+Transition-aware material reuse and adaptive summary selection passed the
+six-arm exact identity comparison in both the 25k and annotation-rich 100k
+corpora (run 47605486024). The independent coordinate/PGN oracle passed all
+204 complete query/scope/occurrence vectors across six native arms (run
+47605486117). On the 100k corpus, same-run first-per-game medians in ms:
+
+| Query | CBVault corrected | Native uncached replay | Native auto |
+|---|---:|---:|---:|
+| Rook ending | 489.39 | 687.63 | 169.43 |
+| Pawn ending | 498.87 | 706.32 | 107.59 |
+| Backward pawns in pawn endings | 526.67 | 722.75 | 122.81 |
+| Passed pawns with persistence | 448.67 | 586.16 | 494.81 |
+| Signed difference | 443.70 | 570.94 | 436.01 |
+| Combined total | 409.13 | 540.41 | 220.42 |
+| Early window | 30.61 | 66.85 | 42.45 |
+| Symmetry | 107.48 | 159.55 | 140.40 |
+
+Rook ending: 20,191 bodies, 458,721 full predicate evaluations versus
+6,469,557 uncached replay. Pawn ending: 10,208 bodies, 257,193 predicate
+evaluations versus 6,695,589. The planner bypassed summaries for passed-pawn,
+early-window and symmetry cases. No additional persistent bytes. Personal
+100k compacted file 220,680,192 bytes, existing fragment-summary live pages
+18,407,424 bytes, import/build 38.953 seconds on the transition runner.
+Build times across separate runners are not a controlled import-speed
+comparison; the unchanged logical hash and physical size agree.
+
+The first transition strict correctness run 47605485942 rejected an unused
+assignment under -D warnings; the redundant assignment was removed in the
+combined branch 219adda. No claim of strict qualification for that branch
+until 47606101262 completes.
+
+## Combined/temporal prototype
+
+219adda (research/p3-material-combined) refactors the native material scan
+into a shared candidate/metadata/summary pipeline and adds a private fused
+Material + Position + optional ending visitor. It preserves independent
+membership witnesses, emits separate mainline simultaneous endpoints,
+borrows variation lanes through the existing native variation decoder,
+and clones temporal state at each fork. The ordinary mainline/variation
+ordering and inherited occurrence edges are explicit. No public DSL,
+nominal query type, or disk-format change. Added nested branch parity test
+and native fixture comparison against independently executed material,
+position and terminal controls. Pending hosted correctness and combined
+oracle 47606101323. Combined performance has not yet been measured.
