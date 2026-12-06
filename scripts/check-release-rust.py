@@ -18,9 +18,16 @@ for name in names:
     d=unpacked/f"{name}-{version}"
     m=tomllib.loads((d/"Cargo.toml").read_text())
     assert m["package"]["name"]==name and m["package"]["version"]==version
-    for section in ("dependencies","build-dependencies"):
-        for v in m.get(section,{}).values():
-            if isinstance(v,dict):assert "path" not in v and "git" not in v
+    assert m["package"]["repository"]=="https://github.com/itshak/plybyte"
+    assert m["package"]["license"]==("Apache-2.0 AND OLDAP-2.8" if name=="plybyte-lmdb-sys" else "MIT")
+    for container in [m,*m.get("target",{}).values()]:
+        for section in ("dependencies","build-dependencies"):
+            for key,v in container.get(section,{}).items():
+                if isinstance(v,dict):
+                    assert "path" not in v and "git" not in v
+                    dep=v.get("package",key)
+                    if dep in names:
+                        assert v.get("version")=="="+version and names.index(dep)<names.index(name),(name,dep,v)
     assert (d/"README.md").is_file()
     assert any(x.name.startswith("LICENSE") for x in d.iterdir())
     report.append({"name":name,"archive":p.name,"sha256":hashlib.sha256(p.read_bytes()).hexdigest(),"bytes":p.stat().st_size})
@@ -43,5 +50,6 @@ run("cargo","metadata","--config",config/"config.toml","--format-version","1","-
 run("cargo","install","--locked","--config",config/"config.toml","--path",cli,"--root",out/"installed")
 exe=out/"installed/bin/plybyte"
 if not exe.exists():exe=exe.with_suffix(".exe")
+assert subprocess.check_output([str(exe),"--version"],text=True).strip()=="plybyte "+version
 run(sys.executable,ROOT/"scripts/native-preview-cli.py",exe)
 (out/"report.json").write_text(json.dumps({"version":version,"packages":report,"external_archive_install_verified":True,"registry_only_resolution":"requires authorized initial publication"},indent=2)+"\n")

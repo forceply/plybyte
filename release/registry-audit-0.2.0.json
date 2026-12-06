@@ -1,0 +1,61 @@
+{
+  "checked_at": "2026-12-06T02:55:35.661185+00:00",
+  "version": "0.2.0",
+  "note": "Public API observations only; not reservation or proof of account eligibility. Recheck before publication.",
+  "results": [
+    {
+      "registry": "crates.io",
+      "name": "plybyte-lmdb-sys",
+      "url": "https://crates.io/api/v1/crates/plybyte-lmdb-sys",
+      "status": 404
+    },
+    {
+      "registry": "crates.io",
+      "name": "plybyte-heed3",
+      "url": "https://crates.io/api/v1/crates/plybyte-heed3",
+      "status": 404
+    },
+    {
+      "registry": "crates.io",
+      "name": "plybyte-core",
+      "url": "https://crates.io/api/v1/crates/plybyte-core",
+      "status": 404
+    },
+    {
+      "registry": "crates.io",
+      "name": "plybyte-index",
+      "url": "https://crates.io/api/v1/crates/plybyte-index",
+      "status": 404
+    },
+    {
+      "registry": "crates.io",
+      "name": "plybyte-native",
+      "url": "https://crates.io/api/v1/crates/plybyte-native",
+      "status": 404
+    },
+    {
+      "registry": "crates.io",
+      "name": "plybyte",
+      "url": "https://crates.io/api/v1/crates/plybyte",
+      "status": 404
+    },
+    {
+      "registry": "crates.io",
+      "name": "plybyte-cli",
+      "url": "https://crates.io/api/v1/crates/plybyte-cli",
+      "status": 404
+    },
+    {
+      "registry": "PyPI",
+      "name": "plybyte",
+      "url": "https://pypi.org/pypi/plybyte/json",
+      "status": 404
+    },
+    {
+      "registry": "npm",
+      "name": "plybyte",
+      "url": "https://registry.npmjs.org/plybyte",
+      "status": 404
+    }
+  ]
+}

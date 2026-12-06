@@ -1,26 +1,25 @@
 # Final publication approval checklist
 
-Owner accepted development checkpoints df0364b and a289b03. This is
-NOT authorization to publish. The actual qualified bundle's version is
-0.1.0 for every crate, wheel and npm package, not 0.2.0. Recommend
-0.2.0 for the first practical public preview, subject to owner approval.
-Changing that version requires synchronized manifests/release lock,
-a new exact source pin and a new manual six-platform tag rehearsal.
-Do not publish the current 0.1.0 archive merely to reserve names.
+Owner accepted development checkpoints df0364b and a289b03, and
+approved 0.2.0 as the intended first public developer preview.
+This is NOT authorization to publish. The prior qualified distribution
+was 0.1.0; preserve it. This release branch aligns 0.2.0 manifests and
+the release lock and requires a new exact-source six-platform rehearsal.
+Do not publish any archive merely to reserve names.
 
 ## Exact package inventory, from verified .crate archives
 
-| Dependency order | Rehearsed version | Internal dependencies (exact =0.1.0) | License |
+| Dependency order | Release target version | Internal dependencies (exact =0.2.0) | License |
 |---|---|---|---|
-| plybyte-lmdb-sys | 0.1.0 | None | Apache-2.0 AND OLDAP-2.8 |
-| plybyte-heed3 | 0.1.0 | plybyte-lmdb-sys | MIT |
-| plybyte-core | 0.1.0 | None | MIT |
-| plybyte-index | 0.1.0 | plybyte-core, plybyte-heed3 | MIT |
-| plybyte-native | 0.1.0 | plybyte-core, plybyte-heed3, plybyte-index, plybyte-lmdb-sys | MIT |
-| plybyte | 0.1.0 | plybyte-core, plybyte-native | MIT |
-| plybyte-cli | 0.1.0 | plybyte | MIT |
+| plybyte-lmdb-sys | 0.2.0 | None | Apache-2.0 AND OLDAP-2.8 |
+| plybyte-heed3 | 0.2.0 | plybyte-lmdb-sys | MIT |
+| plybyte-core | 0.2.0 | None | MIT |
+| plybyte-index | 0.2.0 | plybyte-core, plybyte-heed3 | MIT |
+| plybyte-native | 0.2.0 | plybyte-core, plybyte-heed3, plybyte-index, plybyte-lmdb-sys | MIT |
+| plybyte | 0.2.0 | plybyte-core, plybyte-native | MIT |
+| plybyte-cli | 0.2.0 | plybyte | MIT |
 
-All seven names were unclaimed at the December 5 registry audit;
+All seven Cargo names plus both language package names returned HTTP 404 in the version-aligned registry audit (registry-audit-0.2.0.json);
 this is not a reservation. Recheck every name and intended version
 before approval. No chessdb-core-poc, plybyte-conformance,
 plybyte-index-lab, sealed/alternative engines or probe packages.
@@ -42,7 +41,7 @@ Windows x64/arm64, plus checksum manifest. No musl/32-bit promise.
 
 - [x] Source a289b03 passed 8/8 correctness, 6/6 native external consumers,
   14/14 publication rehearsal; 21 distribution files backed up and verified.
-- [ ] Owner approves public package names, version (proposed 0.2.0),
+- [ ] Owner reviews public package names, approved version 0.2.0,
   distribution-only support crates, exact source and compatibility notices.
 - [ ] Recheck registry availability and version; review all licenses and
   version-aligned lock. No unapproved credential or registry operations.

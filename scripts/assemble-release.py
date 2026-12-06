@@ -36,6 +36,10 @@ shutil.rmtree(npm)
 tgz,=(out/"npm").glob("*.tgz")
 with tarfile.open(tgz) as t:
     names=set(t.getnames())
+    package=json.load(t.extractfile("package/package.json"))
+    assert package["name"]=="plybyte" and package["version"]==version
+    assert package["repository"]["url"]=="git+https://github.com/itshak/plybyte.git"
+    assert package["license"]=="MIT AND Apache-2.0 AND OLDAP-2.8"
     assert "package/node-integers.cjs" in names
     for platform in platforms.values():
         for name in ("index.node","LICENSE","LICENSE-LMDB","NOTICE-LMDB","LICENSE-HEED","LICENSE-SYS","THIRD-PARTY-LICENSES.txt"):

@@ -1,10 +1,11 @@
 # PlyByte publication runbook
 
-Status: proposed release infrastructure, no registry publication authorization.
-The 0.1.0 internal candidate is accepted; ongoing development is for 0.2.x.
-The workflow version is read from the committed workspace manifest. The owner
-must approve the actual version, distribution names and source revision before
-creating a release tag. Never publish a placeholder version to reserve a name.
+Status: owner-approved 0.2.0 version alignment, no registry publication authorization.
+The practical baseline a289b03 is accepted and preserved. This candidate changes
+package versions and release metadata/checks, not the native implementation.
+The workflow version is read from the committed workspace manifest. Review
+the exact qualified release source before creating the final tag.
+Never publish a placeholder version to reserve a name.
 
 ## Distribution and installation
 
@@ -178,12 +179,12 @@ Official documentation:
 - https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/
 - https://docs.npmjs.com/trusted-publishers/
 
-## Rehearsal checkpoint
+## Historical rehearsal checkpoint (0.1.0)
 All six target builds at 7f2ecfb passed archive installation and wheel
 notice checks. The bundle job failed because preinstalled packaging 24.0
 could not validate PEP 639 fields in metadata version 2.4. All six
 unchanged hash-verified wheels passed strict Twine 6.2.0 with packaging
 25.0 in an isolated validation environment. The workflow now uses that
-pinned validator. Final assembled npm installation and the new source
-revision's complete release bundle are still required; no publication
-authorization is implied.
+pinned validator. The 0.1.0 practical candidate a289b03 subsequently passed all 14 jobs
+in 47594286514. Version-aligned 0.2.0 artifacts require a fresh
+six-platform rehearsal; see the version-specific approval record.

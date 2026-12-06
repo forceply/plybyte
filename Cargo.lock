@@ -592,7 +592,7 @@ dependencies = [
 
 [[package]]
 name = "plybyte"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cbvault",
  "cbvault-format",
@@ -605,7 +605,7 @@ dependencies = [
 
 [[package]]
 name = "plybyte-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "plybyte",
  "serde",
@@ -614,7 +614,7 @@ dependencies = [
 
 [[package]]
 name = "plybyte-conformance"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gigachess",
  "plybyte-core",
@@ -623,7 +623,7 @@ dependencies = [
 
 [[package]]
 name = "plybyte-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gigachess",
  "serde",
@@ -631,7 +631,7 @@ dependencies = [
 
 [[package]]
 name = "plybyte-index-lab"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gigachess",
  "heed3",
@@ -647,7 +647,7 @@ dependencies = [
 
 [[package]]
 name = "plybyte-native"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bincode",
  "getrandom",

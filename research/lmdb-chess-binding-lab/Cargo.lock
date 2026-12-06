@@ -814,7 +814,7 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "plybyte"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "cbvault",
  "cbvault-format",
@@ -825,7 +825,7 @@ dependencies = [
 
 [[package]]
 name = "plybyte-chess-probe"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "lmdb-master3-sys",
  "napi",
@@ -843,7 +843,7 @@ dependencies = [
 
 [[package]]
 name = "plybyte-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gigachess",
  "serde",
@@ -851,7 +851,7 @@ dependencies = [
 
 [[package]]
 name = "plybyte-index-lab"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gigachess",
  "heed3",
@@ -865,7 +865,7 @@ dependencies = [
 
 [[package]]
 name = "plybyte-native"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bincode",
  "getrandom",

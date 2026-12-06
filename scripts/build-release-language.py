@@ -21,6 +21,7 @@ with tempfile.TemporaryDirectory(prefix="release-language-") as tmp:
     src=tree/"research/lmdb-chess-binding-lab"
     manifest=src/"Cargo.toml"
     assert tomllib.loads(manifest.read_text())["package"]["version"]==VERSION
+    assert tomllib.loads((src/"pyproject.toml").read_text())["project"]["version"]==VERSION
     for source,name in [(ROOT/"LICENSE","LICENSE"),(ROOT/"vendor/heed3/LICENSE","LICENSE-HEED"),(ROOT/"vendor/lmdb-master3-sys/LICENSE-APACHE","LICENSE-SYS"),(ROOT/"vendor/lmdb-master3-sys/lmdb/libraries/liblmdb/LICENSE","LICENSE-LMDB"),(ROOT/"release/README.md","README.md")]:
         shutil.copyfile(source,src/name)
     native=ROOT/"vendor/lmdb-master3-sys/lmdb/libraries/liblmdb"
@@ -49,6 +50,7 @@ with tempfile.TemporaryDirectory(prefix="release-language-") as tmp:
     venv=pathlib.Path(tmp)/"venv";run(sys.executable,"-m","venv",venv)
     python=venv/("Scripts/python.exe" if os.name=="nt" else "bin/python")
     run(python,"-m","pip","install","--no-deps",wheel)
+    run(python,"-c","import importlib.metadata as m,sys; assert m.version(\"plybyte\")==sys.argv[1]",VERSION)
     # Native node add-on (no remote downloads at package installation).
     run("cargo","build","--locked","--release","--manifest-path",manifest,"--features","node")
     target=src/"target/release"

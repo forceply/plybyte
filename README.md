@@ -1,18 +1,19 @@
 # PlyByte
 
-PlyByte is an independent Rust chess database engine under development. Its goal is one semantic API for durable writable databases and highly optimized immutable reference collections. Physical formats are deliberately undecided.
+A native Rust chess database engine for durable editable databases and large reference collections. Uses GigaChess, direct binary moves2 records and official LMDB 1.0.3 through Heed3, with 4 KiB pages.
 
-## Status
+**0.2.0 developer preview candidate — not yet published.** The Rust API, language bindings and physical database format are experimental. Preserve canonical JSONL backups and verified native compacted copies.
 
-Pre-release foundation, contract v1. No production storage backend, performance claim or published package yet. GigaChess 0.3.0 is the sole chess computation dependency.
+- Transactional record editing, durable batch import progress and idempotent mutation receipts.
+- Exact and advanced fragment search, variation-aware matching, metadata filters and optional position indexes.
+- Automatic query planning, bounded count-free pagination and exact opening statistics with explicit cache selection.
+- Borrowed mainline/variation access and ordered header retrieval.
+- Rust library and CLI, Python and Node bindings; qualification targets Linux, macOS and Windows, x64 and ARM64.
 
-- `plybyte-core`: logical model and backend contracts
-- `plybyte`: public facade
-- `plybyte-conformance`: slow reference and shared test infrastructure
-- `plybyte-cli`: development CLI
+## Developer preview
 
-See [contract](docs/contract-v1.md), [workloads](benchmarks/workloads.json), [integration roadmap](docs/integration.md) and [provenance](PROVENANCE.md).
+Read [native API and operating limits](docs/native-developer-preview.md), [practical comparison](docs/practical-native-02-comparison.md), [migration guidance](docs/experimental-native-migration.md) and [publication runbook](release/README.md). Use a Git revision or verified rehearsal artifact until publication is authorized. Windows requires a single owning public native handle per live database; no mixed live native runtimes. Frequency-selected opening acceleration and shared CBVault API convergence remain experimental and are excluded from this preview.
 
-The conformance crate includes an ephemeral non-durable memory adapter and lifecycle checks. The optional `cbvault` feature exposes a borrowed direct moves2 mainline projection with optional Polyglot keys, not a lossless annotated-game importer. See [agent handoff](docs/parallel-handoff.md) and [proposed selection gates](docs/selection-gates.md).
+## License
 
-Phase II adds bounded annotated PGN interchange and a shared canonical corpus/read workload generator. See [integrated benchmark protocol](benchmarks/integrated-protocol-v1.md).
+MIT for PlyByte source, with third-party native code under its own licenses. See [LICENSE](LICENSE), [provenance](vendor/PROVENANCE.md) and distribution notices.

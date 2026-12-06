@@ -1,6 +1,8 @@
 "use strict";
 const assert = require("node:assert/strict");
 const p = require("plybyte");
+const expected = process.argv[2];
+if (expected) assert.equal(require("plybyte/package.json").version, expected);
 const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
 assert.equal(p.nativeVersion(), "1.0.3");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "plybyte-"));

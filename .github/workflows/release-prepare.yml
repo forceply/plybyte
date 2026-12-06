@@ -2,7 +2,7 @@ name: Publication package rehearsal
 on:
   workflow_dispatch:
   push:
-    branches: [integration/p0-lmdb-qualification, research/p0-consolidated-native-02]
+    branches: [integration/p0-lmdb-qualification, research/p0-consolidated-native-02, release/0.2.0-candidate]
     paths:
       - "release/**"
       - "scripts/*release*.py"
@@ -119,4 +119,4 @@ jobs:
         run: |
           set -euo pipefail
           npm install --ignore-scripts --no-audit --no-fund bundle/npm/*.tgz
-          node release/node-package-probe.cjs
+          node release/node-package-probe.cjs "$(python -c 'import json; print(json.load(open("bundle/manifest.json"))["version"])')"
