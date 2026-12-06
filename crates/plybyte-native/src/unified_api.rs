@@ -4374,6 +4374,111 @@ mod tests {
         }
     }
     #[test]
+    fn shared_typed_metadata_native_facts() {
+        use chessdb_core_poc::query as q;
+        use q::{MetadataAtom as M, RecordAtom};
+        let root =
+            plybyte_index_lab::create_scratch_dir(&std::env::temp_dir(), "shared-typed-facts")
+                .unwrap();
+        struct Cleanup(PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(root.clone());
+        let db = UnifiedLab::open(&root.join("db"), &root, Some([73; 16])).unwrap();
+        let mut game = plybyte_conformance::sample_game();
+        game.header.result = GameResult::Unknown;
+        game.header.date = PartialDate {
+            year: Some(2024),
+            month: Some(2),
+            day: None,
+        };
+        let mut attrs = RecordAttributes::authored(&game).unwrap();
+        attrs.annotator = Some("Kasparov, Garry".into());
+        attrs.source = Some("Archive".into());
+        attrs.score = plybyte_core::records::Score::BothLost;
+        attrs.native_result_code = Some(7);
+        attrs.time_control_flags = Some(0x40);
+        let mut plain = game.clone();
+        plain.header.result = GameResult::Draw;
+        plain.header.date = PartialDate {
+            year: Some(2024),
+            month: None,
+            day: None,
+        };
+        let (_, ids, _) = db
+            .apply_measured(
+                db.read(|p, _| Ok(p.id())).unwrap(),
+                vec![
+                    Mutation::InsertRecord(PlayableRecord {
+                        game,
+                        attributes: attrs,
+                    }),
+                    Mutation::Insert(plain),
+                ],
+                &Cancel::default(),
+            )
+            .unwrap();
+        db.read(|p, c| {
+            let page = |atom| {
+                p.shared_query_page(
+                    &q::Query::new(q::Expr::atom(RecordAtom::Metadata(atom))),
+                    &q::PageRequest::new(10).unwrap().with_total(),
+                    c,
+                )
+                .map(|page| {
+                    page.ids
+                        .into_iter()
+                        .map(|id| GameId(id.0))
+                        .collect::<Vec<_>>()
+                })
+            };
+            assert_eq!(page(M::Score(q::Score::BothLost))?, vec![ids[0]]);
+            assert_eq!(page(M::Score(q::Score::Draw))?, vec![ids[1]]);
+            assert_eq!(
+                page(M::Text {
+                    field: q::TextField::Annotator,
+                    mode: chessdb_core_poc::text::TextMatch::Contains,
+                    value: "kasparov".into()
+                })?,
+                vec![ids[0]]
+            );
+            assert_eq!(
+                page(M::Text {
+                    field: q::TextField::Source,
+                    mode: chessdb_core_poc::text::TextMatch::Exact,
+                    value: "Archive".into()
+                })?,
+                vec![ids[0]]
+            );
+            assert_eq!(page(M::TimeControl(q::TimeControl::Rapid))?, vec![ids[0]]);
+            assert_eq!(page(M::Missing(q::Field::TimeControl))?, vec![ids[1]]);
+            let feb = q::DateRange {
+                from: Some(q::PartialDate {
+                    year: 2024,
+                    month: Some(2),
+                    day: Some(1),
+                }),
+                to: Some(q::PartialDate {
+                    year: 2024,
+                    month: Some(2),
+                    day: Some(29),
+                }),
+            };
+            assert_eq!(page(M::Date(feb))?, vec![ids[0]]);
+            let negated = q::Query::new(q::Expr::atom(RecordAtom::Metadata(M::Date(feb))).negate());
+            assert!(p
+                .shared_query_page(&negated, &q::PageRequest::new(10).unwrap(), c)?
+                .ids
+                .is_empty());
+            Ok(())
+        })
+        .unwrap();
+        db.close();
+    }
+    #[test]
     fn shared_native_query_accepts_borrowed_position() {
         use gigachess::{Color, Role};
         use plybyte_index_lab::advanced::{Man, SharedFragment, SharedPositionQuery};
