@@ -711,6 +711,15 @@ impl ReadSnapshot<'_> {
     ) -> plybyte_core::Result<Option<Vec<chessdb_core_poc::query::Witness>>> {
         self.inner.shared_record_witnesses(id, query, self.cancel)
     }
+    #[doc(hidden)]
+    pub fn shared_record_witnesses_replay_control(
+        &self,
+        id: GameId,
+        query: &chessdb_core_poc::query::Query,
+    ) -> plybyte_core::Result<Option<Vec<chessdb_core_poc::query::Witness>>> {
+        self.inner
+            .shared_record_witnesses_replay_control(id, query, self.cancel)
+    }
     pub fn shared_metadata_capabilities(&self) -> impl chessdb_core_poc::query::Capabilities {
         crate::unified_api::SharedMetadataCapabilities
     }

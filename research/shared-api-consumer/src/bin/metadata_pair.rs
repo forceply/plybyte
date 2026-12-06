@@ -747,6 +747,16 @@ fn main() {
                     let mut pb_hits = s
                         .shared_record_witnesses(plybyte::GameId(reverse[&source]), &projected)?
                         .expect("selected PlyByte record");
+                    if name.starts_with("material-") && !scale {
+                        assert_eq!(
+                            Some(pb_hits.clone()),
+                            s.shared_record_witnesses_replay_control(
+                                plybyte::GameId(reverse[&source]),
+                                &projected
+                            )?,
+                            "{name} cached/uncached complete witnesses {source}"
+                        );
+                    }
                     // Source-local identity mapping is explicit. Sort by exact
                     // canonical occurrence identity, not backend traversal order.
                     for h in &mut pb_hits {

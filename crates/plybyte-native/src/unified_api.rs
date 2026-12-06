@@ -1188,6 +1188,7 @@ struct SharedWalk<'data, 'state, 'plan> {
     state: &'state mut chessdb_core_poc::query::ReplayState<'plan>,
     c: &'state Cancel,
     branches: SharedBranches<'data>,
+    reuse_material: bool,
 }
 impl<'data> SharedWalk<'data, '_, '_> {
     fn line(
@@ -1229,9 +1230,12 @@ impl<'data> SharedWalk<'data, '_, '_> {
                     .branch_root(endpoint)
                     .map_err(shared_query_error)?;
             } else {
-                self.state
-                    .observe_native(&board, self.labels, endpoint)
-                    .map_err(shared_query_error)?;
+                let result = if self.reuse_material {
+                    self.state.observe_native(&board, self.labels, endpoint)
+                } else {
+                    self.state.observe(&board, self.labels, endpoint)
+                };
+                result.map_err(shared_query_error)?;
             }
             if self.state.decided()
                 || self
@@ -2818,7 +2822,7 @@ impl Pinned<'_> {
             ..Default::default()
         };
         // Sampling selects only the execution path; it never selects
-        // records. Disable sampling for cheap count-free ID pages.
+        // records. Avoid repeating the sample for resumed ID pages.
         let mut prune = use_summary
             && self.summaries.enabled()
             && self.summaries != SummaryMode::Ever
@@ -2875,7 +2879,13 @@ impl Pinned<'_> {
                             state.reset();
                             state.exclude_material(excluded);
                             diagnostics.replayed_records += 1;
-                            self.replay_shared_record(id, view.id_and_plies().1, &mut state, c)?;
+                            self.replay_shared_record(
+                                id,
+                                view.id_and_plies().1,
+                                &mut state,
+                                c,
+                                use_summary,
+                            )?;
                             (
                                 state
                                     .finish(&view, &mut scratch)
@@ -2888,7 +2898,13 @@ impl Pinned<'_> {
                     } else {
                         state.reset();
                         diagnostics.replayed_records += 1;
-                        self.replay_shared_record(id, view.id_and_plies().1, &mut state, c)?;
+                        self.replay_shared_record(
+                            id,
+                            view.id_and_plies().1,
+                            &mut state,
+                            c,
+                            use_summary,
+                        )?;
                         (
                             state
                                 .finish(&view, &mut scratch)
@@ -3016,6 +3032,23 @@ impl Pinned<'_> {
         query: &chessdb_core_poc::query::Query,
         c: &Cancel,
     ) -> Result<Option<Vec<chessdb_core_poc::query::Witness>>> {
+        self.shared_record_witnesses_mode(id, query, c, true)
+    }
+    pub fn shared_record_witnesses_replay_control(
+        &self,
+        id: GameId,
+        query: &chessdb_core_poc::query::Query,
+        c: &Cancel,
+    ) -> Result<Option<Vec<chessdb_core_poc::query::Witness>>> {
+        self.shared_record_witnesses_mode(id, query, c, false)
+    }
+    fn shared_record_witnesses_mode(
+        &self,
+        id: GameId,
+        query: &chessdb_core_poc::query::Query,
+        c: &Cancel,
+        reuse_material: bool,
+    ) -> Result<Option<Vec<chessdb_core_poc::query::Witness>>> {
         use chessdb_core_poc::query as q;
         c.check()?;
         let plan = q::ReplayPlan::new(query, &SharedMetadataCapabilities, true)
@@ -3040,7 +3073,7 @@ impl Pinned<'_> {
         }
         let mut state = plan.state();
         if plan.needs_replay() {
-            self.replay_shared_record(id, view.id_and_plies().1, &mut state, c)?;
+            self.replay_shared_record(id, view.id_and_plies().1, &mut state, c, reuse_material)?;
         }
         let (truth, witnesses) = state
             .finish(&view, &mut String::new())
@@ -3054,6 +3087,7 @@ impl Pinned<'_> {
         plies: u32,
         state: &mut chessdb_core_poc::query::ReplayState<'_>,
         c: &Cancel,
+        reuse_material: bool,
     ) -> Result<()> {
         use chessdb_core_poc::query::MoveLabels;
         let (start, words) = self.tables.borrowed_moves(self.tx, id, plies)?;
@@ -3081,6 +3115,7 @@ impl Pinned<'_> {
             state,
             c,
             branches,
+            reuse_material,
         };
         walk.line(board, words, 0, &mut Vec::new())?;
         c.check()
