@@ -26,10 +26,12 @@ def literal(x):
     return json.dumps(x,ensure_ascii=False)
 def dump(p,d):
     p.write_text("\n".join(json.dumps(k)+" = "+literal(v) for k,v in d.items())+"\n",encoding="utf-8")
-def stage(dest):
+def stage(dest, *, version=None, external=None, validate=True):
+    """Stage the original preview, or a coordinated registry-shaped workspace."""
+    external = external or {}
     dest.mkdir(parents=True,exist_ok=False)
     root=tomllib.loads((ROOT/"Cargo.toml").read_text())["workspace"]
-    version=root["package"]["version"]
+    version=version or root["package"]["version"]
     names={tomllib.loads((ROOT/p/"Cargo.toml").read_text())["package"]["name"]:n for p,n in ORDER}
     for (path,name),description in zip(ORDER,DESCRIPTIONS):
         src=ROOT/path;dst=dest/name;dst.mkdir()
@@ -57,6 +59,17 @@ def stage(dest):
                         dep=names[v.get("package",key)]
                         v=dict(v);v["path"]="../"+dep;v["version"]="="+version
                         if dep!=key:v["package"]=dep
+                    # Coordinated release rehearsal: all native public dependencies
+                    # resolve to the same versioned sibling crates, not Git pins.
+                    dep_key = v.get("package", key) if isinstance(v, dict) else key
+                    if dep_key in external:
+                        dep, dep_version = external[dep_key]
+                        v = dict(v) if isinstance(v, dict) else {}
+                        for field in ("git", "rev", "branch", "tag", "registry"):
+                            v.pop(field, None)
+                        v.update(path="../"+dep, version="="+dep_version)
+                        if dep != key:
+                            v["package"] = dep
                     if isinstance(v,dict) and "path" in v:assert "version" in v,(name,key,v)
                     container[kind][key]=v
         deps(m)
@@ -80,9 +93,10 @@ def stage(dest):
         else:shutil.copyfile(ROOT/"vendor/PROVENANCE.md",dst/"NATIVE-PROVENANCE.md")
         (dst/"README.md").write_text(f"# {name}\n\n{description}.\n\nExperimental pre-1.0 API and physical database format. Keep canonical JSONL backups. No physical backward compatibility promise. Official LMDB 1.0.3, Heed3 0.22.1 packaging snapshot. Support crates are implementation details. See https://github.com/itshak/plybyte for source and documentation.\n",encoding="utf-8")
     dump(dest/"Cargo.toml",{"workspace":{"resolver":"2","members":[n for _,n in ORDER]}})
-    lock=(ROOT/"release/Cargo.lock").read_bytes()
-    (dest/"Cargo.lock").write_bytes(lock)
-    subprocess.run(["cargo","metadata","--locked","--format-version","1","--manifest-path",str(dest/"Cargo.toml")],stdout=subprocess.DEVNULL,check=True)
+    if validate:
+        lock=(ROOT/"release/Cargo.lock").read_bytes()
+        (dest/"Cargo.lock").write_bytes(lock)
+        subprocess.run(["cargo","metadata","--locked","--format-version","1","--manifest-path",str(dest/"Cargo.toml")],stdout=subprocess.DEVNULL,check=True)
     print("staged",version,[n for _,n in ORDER])
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("destination",type=pathlib.Path)

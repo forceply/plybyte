@@ -1,0 +1,67 @@
+name: Coordinated release archive rehearsal
+on:
+  workflow_dispatch:
+  push:
+    branches: [release/0.3.0-preflight]
+    paths:
+      - "release/coordinated-*"
+      - "scripts/stage-coordinated-release.py"
+      - "scripts/check-coordinated-archives.py"
+      - "scripts/stage-release-rust.py"
+      - ".github/workflows/coordinated-release-preflight.yml"
+permissions:
+  contents: read
+env:
+  RUSTUP_TOOLCHAIN: 1.97.1
+  CARGO_BUILD_JOBS: 2
+  CARGO_INCREMENTAL: 0
+  PYTHONUTF8: 1
+jobs:
+  archives:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: mac-arm64}
+          - {os: macos-15-intel, id: mac-x64}
+          - {os: windows-2025, id: win-x64}
+          - {os: windows-11-arm, id: win-arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Fetch immutable public source objects without full historical checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/coordinated"
+          git init --bare "$RUNNER_TEMP/coordinated/cb.git"
+          git init --bare "$RUNNER_TEMP/coordinated/gc.git"
+          git -C "$RUNNER_TEMP/coordinated/cb.git" fetch --depth=1 https://github.com/itshak/cbvault.git 53cf6a942b778adf5f63550f8d44f273883e3869
+          git -C "$RUNNER_TEMP/coordinated/gc.git" fetch --depth=1 https://github.com/itshak/gigachess-rs.git b1859ee7d03b0cc9b3e422fac6e1b2c2aa929ff4 ad4d70bff2353e1bcab69f8e34681b4986f2a7ba
+      - name: Stage and package all thirteen normalized Rust distributions
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/stage-coordinated-release.py "$RUNNER_TEMP/coordinated/stage" --cbvault "$RUNNER_TEMP/coordinated/cb.git" --gigachess "$RUNNER_TEMP/coordinated/gc.git"
+          cargo package --workspace --locked --no-verify --allow-dirty --manifest-path "$RUNNER_TEMP/coordinated/stage/Cargo.toml"
+      - name: Verify external archive consumer and CLI installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/coordinated/target"
+          python scripts/check-coordinated-archives.py "$RUNNER_TEMP/coordinated/stage" "$RUNNER_TEMP/coordinated/check"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: coordinated-archives-${{ matrix.id }}
+          path: |
+            ${{ runner.temp }}/coordinated/stage/preflight.json
+            ${{ runner.temp }}/coordinated/stage/target/package/*.crate
+            ${{ runner.temp }}/coordinated/check/report.json
