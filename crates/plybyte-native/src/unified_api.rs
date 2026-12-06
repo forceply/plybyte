@@ -1244,7 +1244,16 @@ fn shared_kind(kind: RecordKind) -> chessdb_core_poc::query::RecordKind {
         RecordKind::Inactive => K::Inactive,
     }
 }
-struct SharedHeader<'a>(&'a Header, Option<RecordAttributes>);
+/// Native metadata projection. Numeric-only and position-only queries
+/// borrow the compact header prefix and never fetch dictionary names or
+/// decode tags. Full text fields retain the existing owned header path.
+enum SharedHeader<'a> {
+    Full(Header, Option<RecordAttributes>),
+    Numeric(
+        compact_record::OpeningProjection<'a>,
+        Option<RecordAttributes>,
+    ),
+}
 fn shared_needs_attributes(query: &chessdb_core_poc::query::Query) -> bool {
     use chessdb_core_poc::query::{Field, TextField};
     [
@@ -1256,13 +1265,66 @@ fn shared_needs_attributes(query: &chessdb_core_poc::query::Query) -> bool {
     .into_iter()
     .any(|f| query.references(f))
 }
+fn shared_numeric_header(query: &chessdb_core_poc::query::Query) -> bool {
+    use chessdb_core_poc::query::{Field, TextField as F};
+    ![
+        F::White,
+        F::Black,
+        F::Event,
+        F::Site,
+        F::Eco,
+        F::Round,
+        F::Annotator,
+        F::Source,
+    ]
+    .into_iter()
+    .any(|f| query.references(Field::Text(f)))
+}
+impl SharedHeader<'_> {
+    fn id_and_plies(&self) -> (GameId, u32) {
+        match self {
+            Self::Full(h, _) => (h.id, h.mainline_plies),
+            Self::Numeric(p, _) => (p.id, p.plies),
+        }
+    }
+    fn attrs(&self) -> Option<&RecordAttributes> {
+        match self {
+            Self::Full(_, a) | Self::Numeric(_, a) => a.as_ref(),
+        }
+    }
+    fn set_attrs(&mut self, attrs: Option<RecordAttributes>) {
+        match self {
+            Self::Full(_, a) | Self::Numeric(_, a) => *a = attrs,
+        }
+    }
+    fn date_value(&self) -> PartialDate {
+        match self {
+            Self::Full(h, _) => h.date.clone(),
+            Self::Numeric(p, _) => p.date.clone(),
+        }
+    }
+    fn result_value(&self) -> GameResult {
+        match self {
+            Self::Full(h, _) => h.result,
+            Self::Numeric(p, _) => p.result,
+        }
+    }
+    fn ratings(&self) -> [Option<u16>; 2] {
+        match self {
+            Self::Full(h, _) => [h.white_elo, h.black_elo],
+            Self::Numeric(p, _) => p.ratings,
+        }
+    }
+}
 impl chessdb_core_poc::query::MetadataView for SharedHeader<'_> {
     fn text(
         &self,
         field: chessdb_core_poc::query::TextField,
     ) -> chessdb_core_poc::query::Fact<&str> {
         use chessdb_core_poc::query::{Fact, TextField as F};
-        let h = self.0;
+        let Self::Full(h, attrs) = self else {
+            return Fact::Unsupported;
+        };
         let s = match field {
             F::White => h.white.name.as_deref(),
             F::Black => h.black.name.as_deref(),
@@ -1270,23 +1332,22 @@ impl chessdb_core_poc::query::MetadataView for SharedHeader<'_> {
             F::Site => h.site.name.as_deref(),
             F::Eco => h.eco.as_deref(),
             F::Round => h.round.as_deref(),
-            F::Annotator => self.1.as_ref().and_then(|a| a.annotator.as_deref()),
-            F::Source => self.1.as_ref().and_then(|a| a.source.as_deref()),
+            F::Annotator => attrs.as_ref().and_then(|a| a.annotator.as_deref()),
+            F::Source => attrs.as_ref().and_then(|a| a.source.as_deref()),
             _ => return Fact::Unsupported,
         };
         s.map_or(Fact::Missing, Fact::Value)
     }
     fn date(&self) -> chessdb_core_poc::query::Fact<chessdb_core_poc::query::PartialDate> {
-        let d = &self.0.date;
+        let d = self.date_value();
         chessdb_core_poc::query::date_fact(d.year, d.month, d.day)
     }
     fn score(&self) -> chessdb_core_poc::query::Fact<chessdb_core_poc::query::Score> {
         use chessdb_core_poc::query::{Fact, Score as Q};
         use plybyte_core::records::Score as S;
         let v = self
-            .1
-            .as_ref()
-            .map_or_else(|| self.0.result.into(), |a| a.score);
+            .attrs()
+            .map_or_else(|| self.result_value().into(), |a| a.score);
         Fact::Value(match v {
             S::WhiteWin => Q::WhiteWin,
             S::BlackWin => Q::BlackWin,
@@ -1294,11 +1355,7 @@ impl chessdb_core_poc::query::MetadataView for SharedHeader<'_> {
             S::BothLost => Q::BothLost,
             S::Unfinished => Q::Unfinished,
             S::Unknown => {
-                return if self
-                    .1
-                    .as_ref()
-                    .is_some_and(|a| a.native_result_code.is_some())
-                {
+                return if self.attrs().is_some_and(|a| a.native_result_code.is_some()) {
                     Fact::Undecodable
                 } else {
                     Fact::Missing
@@ -1308,8 +1365,7 @@ impl chessdb_core_poc::query::MetadataView for SharedHeader<'_> {
     }
     fn time_control_flags(&self) -> chessdb_core_poc::query::Fact<u8> {
         use chessdb_core_poc::query::Fact;
-        self.1
-            .as_ref()
+        self.attrs()
             .and_then(|a| a.time_control_flags)
             .map_or(Fact::Missing, Fact::Value)
     }
@@ -1318,18 +1374,39 @@ impl chessdb_core_poc::query::MetadataView for SharedHeader<'_> {
         field: chessdb_core_poc::query::NumberField,
     ) -> chessdb_core_poc::query::Fact<u32> {
         use chessdb_core_poc::query::{Fact, NumberField as F};
-        let h = self.0;
         let n = match field {
-            F::Year => h.date.year.map(u32::from),
-            F::WhiteElo => h.white_elo.map(u32::from),
-            F::BlackElo => h.black_elo.map(u32::from),
-            F::MainlinePlies => Some(h.mainline_plies),
+            F::Year => self.date_value().year.map(u32::from),
+            F::WhiteElo => self.ratings()[0].map(u32::from),
+            F::BlackElo => self.ratings()[1].map(u32::from),
+            F::MainlinePlies => Some(self.id_and_plies().1),
             _ => return Fact::Unsupported,
         };
         n.map_or(Fact::Missing, Fact::Value)
     }
 }
 impl Pinned<'_> {
+    fn shared_header<'a>(
+        &self,
+        id: GameId,
+        bytes: &'a [u8],
+        numeric: bool,
+        attrs: bool,
+    ) -> Result<SharedHeader<'a>> {
+        let a = if attrs {
+            self.tables.attributes(self.tx, id)?
+        } else {
+            None
+        };
+        let view = if numeric {
+            SharedHeader::Numeric(compact_record::opening_projection(bytes)?, a)
+        } else {
+            SharedHeader::Full(self.tables.decode_header(self.tx, bytes)?, a)
+        };
+        if view.id_and_plies().0 != id {
+            return Err(bad("shared header identity"));
+        }
+        Ok(view)
+    }
     pub(crate) fn borrowed_mainline(&self, id: GameId) -> Result<(Start, &[u8])> {
         let bytes = self
             .tables
@@ -2607,6 +2684,7 @@ impl Pinned<'_> {
         let mut page = q::PageCollector::new(snap, query, request).map_err(shared_query_error)?;
         let mut scratch = String::new();
         let needs_attributes = shared_needs_attributes(query);
+        let numeric = shared_numeric_header(query);
         let resume = page.ordered_resume_after().map(|id| key(GameId(id.0)));
         let bounds = (
             resume.as_ref().map_or(std::ops::Bound::Unbounded, |k| {
@@ -2622,18 +2700,7 @@ impl Pinned<'_> {
             if !query.eligibility().accepts(kind) {
                 continue;
             }
-            let header = self.tables.decode_header(self.tx, bytes)?;
-            if header.id != id {
-                return Err(bad("shared metadata header ID"));
-            }
-            let view = SharedHeader(
-                &header,
-                if needs_attributes {
-                    self.tables.attributes(self.tx, id)?
-                } else {
-                    None
-                },
-            );
+            let view = self.shared_header(id, bytes, numeric, needs_attributes)?;
             if compiled
                 .evaluate(&view, &mut scratch)
                 .map_err(shared_query_error)?
@@ -2685,6 +2752,7 @@ impl Pinned<'_> {
         let mut state = plan.state();
         let mut scratch = String::new();
         let needs_attributes = shared_needs_attributes(query);
+        let numeric = shared_numeric_header(query);
         let resume = page.ordered_resume_after().map(|id| key(GameId(id.0)));
         let mut diagnostics = q::ExecutionDiagnostics {
             header_only: !plan.needs_replay(),
@@ -2707,18 +2775,7 @@ impl Pinned<'_> {
             {
                 continue;
             }
-            let header = self.tables.decode_header(self.tx, bytes)?;
-            if header.id != id {
-                return Err(bad("shared metadata header ID"));
-            }
-            let view = SharedHeader(
-                &header,
-                if needs_attributes {
-                    self.tables.attributes(self.tx, id)?
-                } else {
-                    None
-                },
-            );
+            let view = self.shared_header(id, bytes, numeric, needs_attributes)?;
             diagnostics.eligible_headers += 1;
             let (matches, header_only) = if plan.needs_replay() {
                 if let Some(answer) = plan.header_decision(&view, &mut scratch) {
@@ -2726,7 +2783,7 @@ impl Pinned<'_> {
                 } else {
                     state.reset();
                     diagnostics.replayed_records += 1;
-                    self.replay_shared_record(&header, &mut state, c)?;
+                    self.replay_shared_record(id, view.id_and_plies().1, &mut state, c)?;
                     (
                         state
                             .finish(&view, &mut scratch)
@@ -2794,6 +2851,8 @@ impl Pinned<'_> {
         )
         .map_err(shared_query_error)?;
         let mut scratch = String::new();
+        let numeric = shared_numeric_header(query);
+        let needs_attributes = shared_needs_attributes(query);
         for row in self.tables.header.iter(self.tx).map_err(io)? {
             c.check()?;
             let (k, bytes) = row.map_err(io)?;
@@ -2804,11 +2863,7 @@ impl Pinned<'_> {
             {
                 continue;
             }
-            let header = self.tables.decode_header(self.tx, bytes)?;
-            if header.id != id {
-                return Err(bad("explorer header identity"));
-            }
-            let view = SharedHeader(&header, self.tables.attributes(self.tx, id)?);
+            let mut view = self.shared_header(id, bytes, numeric, needs_attributes)?;
             if !collector
                 .matches_header(&view, &mut scratch)
                 .map_err(shared_query_error)?
@@ -2817,26 +2872,29 @@ impl Pinned<'_> {
             }
             let (start, words) = self
                 .tables
-                .borrowed_moves(self.tx, id, header.mainline_plies)?;
+                .borrowed_moves(self.tx, id, view.id_and_plies().1)?;
             let mut board = start.board()?;
-            let mut found = false;
+            let mut found = None;
             for b in words.chunks_exact(2) {
                 c.check()?;
                 let word = u16::from_le_bytes([b[0], b[1]]);
                 if target.holds(&board) {
-                    collector
-                        .push(chessdb_core_poc::GameId(id.0), Some(word), &view)
-                        .map_err(shared_query_error)?;
-                    found = true;
+                    found = Some(Some(word));
                     break;
                 }
                 board
                     .play_checkered(gigachess::Move::from_word(word))
                     .map_err(|_| bad("illegal explorer moves2"))?;
             }
-            if !found && target.holds(&board) {
+            if found.is_none() && target.holds(&board) {
+                found = Some(None);
+            }
+            if let Some(next) = found {
+                if !needs_attributes {
+                    view.set_attrs(self.tables.attributes(self.tx, id)?);
+                }
                 collector
-                    .push(chessdb_core_poc::GameId(id.0), None, &view)
+                    .push(chessdb_core_poc::GameId(id.0), next, &view)
                     .map_err(shared_query_error)?;
             }
         }
@@ -2856,7 +2914,18 @@ impl Pinned<'_> {
         c.check()?;
         let plan = q::ReplayPlan::new(query, &SharedMetadataCapabilities, true)
             .map_err(shared_query_error)?;
-        let header = self.tables.header(self.tx, id)?;
+        let bytes = self
+            .tables
+            .header
+            .get(self.tx, &key(id))
+            .map_err(io)?
+            .ok_or(Error::NotFound)?;
+        let view = self.shared_header(
+            id,
+            bytes,
+            shared_numeric_header(query),
+            shared_needs_attributes(query),
+        )?;
         if !query
             .eligibility()
             .accepts(shared_kind(self.tables.record_kind(self.tx, id)?))
@@ -2865,39 +2934,28 @@ impl Pinned<'_> {
         }
         let mut state = plan.state();
         if plan.needs_replay() {
-            self.replay_shared_record(&header, &mut state, c)?;
+            self.replay_shared_record(id, view.id_and_plies().1, &mut state, c)?;
         }
         let (truth, witnesses) = state
-            .finish(
-                &SharedHeader(
-                    &header,
-                    if shared_needs_attributes(query) {
-                        self.tables.attributes(self.tx, id)?
-                    } else {
-                        None
-                    },
-                ),
-                &mut String::new(),
-            )
+            .finish(&view, &mut String::new())
             .map_err(shared_query_error)?;
         c.check()?;
         Ok((truth == q::Truth::Yes).then(|| witnesses.to_vec()))
     }
     fn replay_shared_record(
         &self,
-        header: &Header,
+        id: GameId,
+        plies: u32,
         state: &mut chessdb_core_poc::query::ReplayState<'_>,
         c: &Cancel,
     ) -> Result<()> {
         use chessdb_core_poc::query::MoveLabels;
-        let (start, words) =
-            self.tables
-                .borrowed_moves(self.tx, header.id, header.mainline_plies)?;
+        let (start, words) = self.tables.borrowed_moves(self.tx, id, plies)?;
         let board = start.board()?;
         let mut branches = SharedBranches::default();
         if state.needs_variations() {
             let mut count = 0usize;
-            self.visit_borrowed_variations(header.id, c, |path, words| {
+            self.visit_borrowed_variations(id, c, |path, words| {
                 count += 1;
                 if count > 100_000 {
                     return Err(Error::Invalid("shared variation descriptor limit".into()));
@@ -2912,7 +2970,7 @@ impl Pinned<'_> {
             })?;
         }
         let mut walk = SharedWalk {
-            id: chessdb_core_poc::GameId(header.id.0),
+            id: chessdb_core_poc::GameId(id.0),
             labels: MoveLabels::new(&board),
             state,
             c,
@@ -4303,6 +4361,41 @@ mod tests {
             ))
             .unwrap());
         assert!(compact_record::opening_projection(&bytes[..28]).is_err());
+    }
+    #[test]
+    fn shared_numeric_projection_matches_full_header_facts() {
+        use chessdb_core_poc::query::{MetadataView, NumberField};
+        let mut g = plybyte_conformance::sample_game();
+        g.header.date = PartialDate {
+            year: Some(2024),
+            month: Some(2),
+            day: None,
+        };
+        g.header.white_elo = Some(2100);
+        g.header.black_elo = None;
+        g.header.result = GameResult::Unknown;
+        let mut attrs = RecordAttributes::authored(&g).unwrap();
+        attrs.score = plybyte_core::records::Score::BothLost;
+        attrs.native_result_code = Some(7);
+        attrs.time_control_flags = Some(0x60);
+        let bytes = compact_record::header(&g.header, |_| Ok(1)).unwrap();
+        let projected = SharedHeader::Numeric(
+            compact_record::opening_projection(&bytes).unwrap(),
+            Some(attrs.clone()),
+        );
+        let full = SharedHeader::Full(g.header, Some(attrs));
+        assert_eq!(projected.id_and_plies(), full.id_and_plies());
+        assert_eq!(projected.date(), full.date());
+        assert_eq!(projected.score(), full.score());
+        assert_eq!(projected.time_control_flags(), full.time_control_flags());
+        for field in [
+            NumberField::Year,
+            NumberField::WhiteElo,
+            NumberField::BlackElo,
+            NumberField::MainlinePlies,
+        ] {
+            assert_eq!(projected.number(field), full.number(field));
+        }
     }
     #[test]
     fn record_kind_projection_matches_full_attributes() {
