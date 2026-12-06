@@ -1097,6 +1097,76 @@ impl MetadataOp {
     }
 }
 
+/// Specialized mainline ID-only execution of one positive material
+/// existential. All matching, numbering and persistence primitives are
+/// shared with ReplayState. This is not a second query contract.
+pub struct MaterialExistence<'a> {
+    material: &'a crate::material::Material,
+    window: Window,
+}
+impl<'a> MaterialExistence<'a> {
+    pub fn state(&self, start: &Board) -> MaterialExistenceState<'a> {
+        MaterialExistenceState {
+            material: self.material,
+            window: self.window,
+            labels: MoveLabels::new(start),
+            cache: MaterialCache::default(),
+            epochs: MaterialEpochs::default(),
+            persistence: Persistence::default(),
+            found: false,
+            done: false,
+        }
+    }
+}
+pub struct MaterialExistenceState<'a> {
+    material: &'a crate::material::Material,
+    window: Window,
+    labels: MoveLabels,
+    cache: MaterialCache,
+    epochs: MaterialEpochs,
+    persistence: Persistence,
+    found: bool,
+    done: bool,
+}
+impl MaterialExistenceState<'_> {
+    pub fn found(&self) -> bool {
+        self.found
+    }
+    pub fn done(&self) -> bool {
+        self.done
+    }
+    /// Native contiguous replay, including the initial and terminal board.
+    #[inline]
+    pub fn observe(&mut self, b: &Board, ply: u32, next: Option<u16>) {
+        if self.done {
+            return;
+        }
+        let label = self.labels.at(ply, self.window.numbering);
+        if label > u32::from(self.window.last) {
+            self.done = true;
+            return;
+        }
+        let matched = label >= u32::from(self.window.first)
+            && self.cache.holds(self.material, b, self.epochs);
+        if self
+            .persistence
+            .observe(self.window, ply, label, matched)
+            .is_some()
+        {
+            self.found = true;
+            self.done = true;
+            return;
+        }
+        if !matched && self.cache.hopeless(self.material, b, self.epochs) {
+            self.done = true;
+            return;
+        }
+        if let Some(word) = next {
+            self.epochs.advance(b, word);
+        }
+    }
+}
+
 /// Shared endpoint move labels derived from the record start, not from
 /// mutable post-move board caches. Null moves consume a ply normally.
 #[derive(Clone, Copy, Debug)]
@@ -1221,6 +1291,24 @@ impl ReplayPlan {
             clauses,
             projection: query.projection,
             terminal,
+        })
+    }
+    pub fn material_existence(&self) -> Option<MaterialExistence<'_>> {
+        if self.projection != Projection::Ids
+            || !matches!(self.expression, Expr::Atom(ReplayOp::Exists(0)))
+        {
+            return None;
+        }
+        let c = self.clauses.first()?;
+        if c.window.scope != VariationScope::Mainline {
+            return None;
+        }
+        let Expr::Atom(BoardOp::Material(m, _)) = &c.board.0 else {
+            return None;
+        };
+        Some(MaterialExistence {
+            material: m,
+            window: c.window,
         })
     }
     pub fn needs_replay(&self) -> bool {
