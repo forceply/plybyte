@@ -1212,6 +1212,7 @@ struct SharedWalk<'data, 'state, 'plan> {
     c: &'state Cancel,
     branches: SharedBranches<'data>,
     reuse_material: bool,
+    observed: u64,
 }
 impl<'data> SharedWalk<'data, '_, '_> {
     fn line(
@@ -1233,6 +1234,7 @@ impl<'data> SharedWalk<'data, '_, '_> {
         let len = u32::try_from(words.len() / 2).map_err(bad)?;
         for local in 0..=len {
             self.c.check()?;
+            self.observed += 1;
             let ply = base
                 .checked_add(local)
                 .ok_or_else(|| bad("shared ply overflow"))?;
@@ -1492,6 +1494,7 @@ pub struct AnnotationExecutionStats {
     pub variation_descriptors: u64,
     pub cache_hits: u64,
     pub replay_avoided: u64,
+    pub replayed_positions: u64,
 }
 impl AnnotationExecutionStats {
     fn add(&self, other: Self) -> Self {
@@ -1502,6 +1505,7 @@ impl AnnotationExecutionStats {
             variation_descriptors: self.variation_descriptors + other.variation_descriptors,
             cache_hits: self.cache_hits + other.cache_hits,
             replay_avoided: self.replay_avoided + other.replay_avoided,
+            replayed_positions: self.replayed_positions + other.replayed_positions,
         }
     }
 }
@@ -3254,13 +3258,19 @@ impl Pinned<'_> {
                         state.reset();
                         state.exclude_material(excluded);
                         diagnostics.replayed_records += 1;
-                        self.replay_shared_record(
+                        let observed = self.replay_shared_record(
                             id,
                             view.id_and_plies().1,
                             &mut state,
                             c,
                             use_summary,
                         )?;
+                        if annotations {
+                            stats.set(stats.get().add(AnnotationExecutionStats {
+                                replayed_positions: observed,
+                                ..Default::default()
+                            }));
+                        }
                         (
                             self.finish_shared_record(
                                 &mut state,
@@ -3898,7 +3908,7 @@ impl Pinned<'_> {
         state: &mut chessdb_core_poc::query::ReplayState<'_>,
         c: &Cancel,
         reuse_material: bool,
-    ) -> Result<()> {
+    ) -> Result<u64> {
         use chessdb_core_poc::query::MoveLabels;
         let (start, words) = self.tables.borrowed_moves(self.tx, id, plies)?;
         let board = start.board()?;
@@ -3926,9 +3936,11 @@ impl Pinned<'_> {
             c,
             branches,
             reuse_material,
+            observed: 0,
         };
         walk.line(board, words, 0, &mut Vec::new())?;
-        c.check()
+        c.check()?;
+        Ok(walk.observed)
     }
     pub fn visit_records(
         &self,
