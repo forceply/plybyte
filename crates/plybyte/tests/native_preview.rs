@@ -2013,3 +2013,48 @@ fn shared_exact_and_terminal_native_replay() {
     .unwrap();
     db.close();
 }
+
+#[test]
+fn shared_measured_resume_and_header_decision() {
+    use plybyte::native_query as q;
+    let root = scratch();
+    let db = NativeDatabase::create(
+        &root.0.join("shared-measured"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
+    let c = Cancel::default();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    db.read(&c, |s| {
+        let all = q::Query::new(q::Expr::True);
+        let first = s.shared_query_page_measured(&all, &q::PageRequest::new(1).unwrap())?;
+        assert_eq!(first.diagnostics.eligible_headers, 2);
+        let req = q::PageRequest::new(1)
+            .unwrap()
+            .after(first.page.next.unwrap());
+        let second = s.shared_query_page_measured(&all, &req)?;
+        assert_eq!(second.page.ids, vec![chessdb_core_poc::GameId(2)]);
+        assert!(second.diagnostics.resumed_id_scan);
+        assert_eq!(second.diagnostics.eligible_headers, 1);
+        let counted = s.shared_query_page_measured(&all, &req.with_total())?;
+        assert!(!counted.diagnostics.resumed_id_scan);
+        assert_eq!(counted.page.exact_total, Some(2));
+        let event = q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Text {
+            field: q::TextField::Event,
+            mode: metadata::TextMatch::Exact,
+            value: "never matches".into(),
+        }));
+        let mate = q::Expr::atom(q::RecordAtom::Terminal(metadata::Ending::Mate));
+        let measured = s.shared_query_page_measured(
+            &q::Query::new(event.and(mate)),
+            &q::PageRequest::new(10).unwrap().with_total(),
+        )?;
+        assert_eq!(measured.page.exact_total, Some(0));
+        assert_eq!(measured.diagnostics.header_rejected, 2);
+        assert_eq!(measured.diagnostics.replayed_records, 0);
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}

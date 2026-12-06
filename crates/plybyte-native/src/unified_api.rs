@@ -2526,7 +2526,14 @@ impl Pinned<'_> {
         };
         let mut page = q::PageCollector::new(snap, query, request).map_err(shared_query_error)?;
         let mut scratch = String::new();
-        for row in self.tables.header.iter(self.tx).map_err(io)? {
+        let resume = page.ordered_resume_after().map(|id| key(GameId(id.0)));
+        let bounds = (
+            resume.as_ref().map_or(std::ops::Bound::Unbounded, |k| {
+                std::ops::Bound::Excluded(k.as_slice())
+            }),
+            std::ops::Bound::Unbounded,
+        );
+        for row in self.tables.header.range(self.tx, &bounds).map_err(io)? {
             c.check()?;
             let (k, bytes) = row.map_err(io)?;
             let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
@@ -2563,6 +2570,15 @@ impl Pinned<'_> {
         request: &chessdb_core_poc::query::PageRequest,
         c: &Cancel,
     ) -> Result<chessdb_core_poc::query::Page> {
+        Ok(self.shared_query_page_measured(query, request, c)?.page)
+    }
+    /// Return observed execution facts alongside the same native query page.
+    pub fn shared_query_page_measured(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        request: &chessdb_core_poc::query::PageRequest,
+        c: &Cancel,
+    ) -> Result<chessdb_core_poc::query::MeasuredPage> {
         use chessdb_core_poc::query as q;
         c.check()?;
         if query.projection() != q::Projection::Ids {
@@ -2572,9 +2588,7 @@ impl Pinned<'_> {
         }
         let plan = q::ReplayPlan::new(query, &SharedMetadataCapabilities, true)
             .map_err(shared_query_error)?;
-        if !plan.needs_replay() {
-            return self.shared_metadata_page(query, request, c);
-        }
+
         let snap = q::Snapshot {
             source: self.sid.source,
             generation: self.sid.generation,
@@ -2582,7 +2596,19 @@ impl Pinned<'_> {
         let mut page = q::PageCollector::new(snap, query, request).map_err(shared_query_error)?;
         let mut state = plan.state();
         let mut scratch = String::new();
-        for row in self.tables.header.iter(self.tx).map_err(io)? {
+        let resume = page.ordered_resume_after().map(|id| key(GameId(id.0)));
+        let mut diagnostics = q::ExecutionDiagnostics {
+            header_only: !plan.needs_replay(),
+            resumed_id_scan: resume.is_some(),
+            ..Default::default()
+        };
+        let bounds = (
+            resume.as_ref().map_or(std::ops::Bound::Unbounded, |k| {
+                std::ops::Bound::Excluded(k.as_slice())
+            }),
+            std::ops::Bound::Unbounded,
+        );
+        for row in self.tables.header.range(self.tx, &bounds).map_err(io)? {
             c.check()?;
             let (k, bytes) = row.map_err(io)?;
             let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
@@ -2597,18 +2623,43 @@ impl Pinned<'_> {
                 return Err(bad("shared metadata header ID"));
             }
             let view = SharedHeader(&header);
-            let matches = if let Some(answer) = plan.header_decision(&view, &mut scratch) {
-                answer
+            diagnostics.eligible_headers += 1;
+            let (matches, header_only) = if plan.needs_replay() {
+                if let Some(answer) = plan.header_decision(&view, &mut scratch) {
+                    (answer, true)
+                } else {
+                    state.reset();
+                    diagnostics.replayed_records += 1;
+                    self.replay_shared_record(&header, &mut state, c)?;
+                    (
+                        state
+                            .finish(&view, &mut scratch)
+                            .map_err(shared_query_error)?
+                            .0
+                            == q::Truth::Yes,
+                        false,
+                    )
+                }
             } else {
                 state.reset();
-                self.replay_shared_record(&header, &mut state, c)?;
-                state
-                    .finish(&view, &mut scratch)
-                    .map_err(shared_query_error)?
-                    .0
-                    == q::Truth::Yes
+                (
+                    state
+                        .finish(&view, &mut scratch)
+                        .map_err(shared_query_error)?
+                        .0
+                        == q::Truth::Yes,
+                    true,
+                )
             };
+            if header_only {
+                if matches {
+                    diagnostics.header_accepted += 1;
+                } else {
+                    diagnostics.header_rejected += 1;
+                }
+            }
             if matches {
+                diagnostics.matches += 1;
                 page.push(chessdb_core_poc::GameId(id.0), &view)
                     .map_err(shared_query_error)?;
                 if page.ordered_id_complete() {
@@ -2617,7 +2668,10 @@ impl Pinned<'_> {
             }
         }
         c.check()?;
-        Ok(page.finish())
+        Ok(q::MeasuredPage {
+            page: page.finish(),
+            diagnostics,
+        })
     }
     /// Return attributed witnesses for one selected record, with no arbitrary
     /// matching board for independent clauses. None is nonmembership;

@@ -674,6 +674,15 @@ impl ReadSnapshot<'_> {
     ) -> plybyte_core::Result<chessdb_core_poc::query::Page> {
         self.inner.shared_query_page(query, request, self.cancel)
     }
+    /// Return observed execution counts for the shared native page.
+    pub fn shared_query_page_measured(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        request: &chessdb_core_poc::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb_core_poc::query::MeasuredPage> {
+        self.inner
+            .shared_query_page_measured(query, request, self.cancel)
+    }
     /// Verify one record and return clause-attributed occurrence evidence.
     pub fn shared_record_witnesses(
         &self,

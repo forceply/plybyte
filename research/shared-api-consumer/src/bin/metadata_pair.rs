@@ -238,6 +238,7 @@ fn main() {
         let first = q::PageRequest::new(50).unwrap().with_total();
         let mut times_cb = Vec::new();
         let mut times_pb = Vec::new();
+        let diagnostics;
         for round in 0..3 {
             let mut cb_first = None;
             let mut pb_first = None;
@@ -268,6 +269,26 @@ fn main() {
                 b.ids.iter().map(|id| map[&id.0]).collect::<Vec<_>>(),
                 "{name} first-page order"
             );
+        }
+        {
+            let a = session
+                .page_measured(common, &first, q::Cancellation::default())
+                .unwrap();
+            let b = db
+                .read(&c, |s| s.shared_query_page_measured(&query, &first))
+                .unwrap();
+            let counts = |d: q::ExecutionDiagnostics| {
+                serde_json::json!({
+                    "header_only":d.header_only,"resumed_id_scan":d.resumed_id_scan,
+                    "eligible_headers":d.eligible_headers,"header_accepted":d.header_accepted,
+                    "header_rejected":d.header_rejected,"replayed_records":d.replayed_records,"matches":d.matches
+                })
+            };
+            assert_eq!(a.diagnostics, b.diagnostics, "{name} actual plan counts");
+            diagnostics = serde_json::json!({"cbvault":counts(a.diagnostics),"plybyte":counts(b.diagnostics)});
+            if name == "header-selective-position" {
+                assert_eq!(a.diagnostics.replayed_records, 0);
+            }
         }
         let mut expected = Vec::new();
         let mut request = q::PageRequest::new(1000).unwrap().with_total();
@@ -357,7 +378,7 @@ fn main() {
             })
             .unwrap();
         }
-        reports.insert(name.into(),serde_json::json!({"count":actual.len(),"membership_sha256":format!("{:x}",hash.finalize()),"cbvault_first_page_ms":times_cb,"plybyte_first_page_ms":times_pb,"witness_count":witness_count,"witness_sha256":format!("{:x}",witness_hash.finalize())}));
+        reports.insert(name.into(),serde_json::json!({"count":actual.len(),"membership_sha256":format!("{:x}",hash.finalize()),"cbvault_first_page_ms":times_cb,"plybyte_first_page_ms":times_pb,"diagnostics":diagnostics,"witness_count":witness_count,"witness_sha256":format!("{:x}",witness_hash.finalize())}));
     }
     assert_eq!(
         db.read(&c, |s| s.verify()).unwrap() as u64,
