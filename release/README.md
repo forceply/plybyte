@@ -12,7 +12,8 @@ The public Rust entry point is plybyte; plybyte-cli installs the plybyte binary.
 The Python distribution/import is plybyte (native extension kept private).
 The npm package is plybyte and bundles six platform-specific N-API binaries,
 selected at runtime, with no install-time download. Each platform's notices
-are included. Linux wheels currently target the manylinux tag reported by
+are included. Linux wheels from rehearsal 47584895669 require glibc 2.38+ (manylinux_2_38);
+older Linux distributions are not yet supported. The current tag is reported by
 the build; the native CLI and npm binary require a compatible glibc. No musl,
 32-bit or unsupported architecture claim. Python ABI3 is 3.9+; Node >=22.14.
 Rust build requires C compiler, libclang and the qualified Rust toolchain
@@ -168,3 +169,13 @@ Official documentation:
 - https://github.com/rust-lang/crates-io-auth-action
 - https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/
 - https://docs.npmjs.com/trusted-publishers/
+
+## Rehearsal checkpoint
+All six target builds at 7f2ecfb passed archive installation and wheel
+notice checks. The bundle job failed because preinstalled packaging 24.0
+could not validate PEP 639 fields in metadata version 2.4. All six
+unchanged hash-verified wheels passed strict Twine 6.2.0 with packaging
+25.0 in an isolated validation environment. The workflow now uses that
+pinned validator. Final assembled npm installation and the new source
+revision's complete release bundle are still required; no publication
+authorization is implied.

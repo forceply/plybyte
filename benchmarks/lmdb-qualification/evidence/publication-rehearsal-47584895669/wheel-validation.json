@@ -1,0 +1,44 @@
+{
+  "run": 47584895669,
+  "source_revision": "7f2ecfb0b77bb396d91c7227886f7323fa112d13",
+  "validation": "aisi server isolated Python venv, packaging 25.0, twine 6.2.0; checked original hash-verified wheels without modification",
+  "original_bundle_failure": "Ubuntu packaging 24.0 rejected metadata 2.4 License-Expression and License-File; isolated modern validator passed",
+  "wheels": [
+    {
+      "name": "plybyte-0.1.0-cp39-abi3-macosx_10_12_x86_64.whl",
+      "sha256": "189d8adf8a258a5773cdb5b210267f214dd8d9ede8c69f92368f329f65d74d3c",
+      "bytes": 1646815,
+      "twine_check_strict": "passed"
+    },
+    {
+      "name": "plybyte-0.1.0-cp39-abi3-macosx_11_0_arm64.whl",
+      "sha256": "485b1f32f630a04490f9be55c6e40a84f5af0800efae821acabc762e9afeee22",
+      "bytes": 1563653,
+      "twine_check_strict": "passed"
+    },
+    {
+      "name": "plybyte-0.1.0-cp39-abi3-manylinux_2_38_aarch64.whl",
+      "sha256": "aafa40d89a62d51b959d42c0d39af1f279fb5ed6b976b1a7fc08878a81026cbc",
+      "bytes": 1678039,
+      "twine_check_strict": "passed"
+    },
+    {
+      "name": "plybyte-0.1.0-cp39-abi3-manylinux_2_38_x86_64.whl",
+      "sha256": "a08d8ab768f7ea19de6b99e5eacb7d96bb2bd5b16ffb870696fa1b1bf5a3b995",
+      "bytes": 1755921,
+      "twine_check_strict": "passed"
+    },
+    {
+      "name": "plybyte-0.1.0-cp39-abi3-win_amd64.whl",
+      "sha256": "eb8e9387eed0d3b6536005476b48909150b6b4f54208afeed4775513106295b7",
+      "bytes": 1574677,
+      "twine_check_strict": "passed"
+    },
+    {
+      "name": "plybyte-0.1.0-cp39-abi3-win_arm64.whl",
+      "sha256": "dafbb7bec54132a942d2b953d596d55da7ff01683b553c01b891955cbedfd077",
+      "bytes": 1474801,
+      "twine_check_strict": "passed"
+    }
+  ]
+}
