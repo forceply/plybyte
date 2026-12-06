@@ -6,7 +6,7 @@ publish = false
 default-run = "shared-api-consumer"
 [workspace]
 [dependencies]
-cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "740349931e753cd2aa6747fb46d516ef77b0b595" }
+cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "1f82a7d4275de15affee53a75a146be0752797f1" }
 plybyte = { path = "../../crates/plybyte", default-features = false, features = ["native", "cbvault"] }
 plybyte-index-lab = { path = "../../crates/plybyte-index-lab", features = ["experiments"] }
 plybyte-core = { path = "../../crates/plybyte-core" }

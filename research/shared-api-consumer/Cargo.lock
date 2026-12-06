@@ -106,10 +106,10 @@ dependencies = [
 [[package]]
 name = "cbvault"
 version = "0.4.0"
-source = "git+https://github.com/itshak/cbvault.git?rev=740349931e753cd2aa6747fb46d516ef77b0b595#740349931e753cd2aa6747fb46d516ef77b0b595"
+source = "git+https://github.com/itshak/cbvault.git?rev=1f82a7d4275de15affee53a75a146be0752797f1#1f82a7d4275de15affee53a75a146be0752797f1"
 dependencies = [
- "cbvault-chess 0.4.0 (git+https://github.com/itshak/cbvault.git?rev=740349931e753cd2aa6747fb46d516ef77b0b595)",
- "cbvault-format 0.4.0 (git+https://github.com/itshak/cbvault.git?rev=740349931e753cd2aa6747fb46d516ef77b0b595)",
+ "cbvault-chess 0.4.0 (git+https://github.com/itshak/cbvault.git?rev=1f82a7d4275de15affee53a75a146be0752797f1)",
+ "cbvault-format 0.4.0 (git+https://github.com/itshak/cbvault.git?rev=1f82a7d4275de15affee53a75a146be0752797f1)",
  "chessdb-core-poc",
  "gigachess",
  "rayon",
@@ -129,9 +129,9 @@ dependencies = [
 [[package]]
 name = "cbvault-chess"
 version = "0.4.0"
-source = "git+https://github.com/itshak/cbvault.git?rev=740349931e753cd2aa6747fb46d516ef77b0b595#740349931e753cd2aa6747fb46d516ef77b0b595"
+source = "git+https://github.com/itshak/cbvault.git?rev=1f82a7d4275de15affee53a75a146be0752797f1#1f82a7d4275de15affee53a75a146be0752797f1"
 dependencies = [
- "cbvault-format 0.4.0 (git+https://github.com/itshak/cbvault.git?rev=740349931e753cd2aa6747fb46d516ef77b0b595)",
+ "cbvault-format 0.4.0 (git+https://github.com/itshak/cbvault.git?rev=1f82a7d4275de15affee53a75a146be0752797f1)",
  "gigachess",
 ]
 
@@ -147,7 +147,7 @@ dependencies = [
 [[package]]
 name = "cbvault-format"
 version = "0.4.0"
-source = "git+https://github.com/itshak/cbvault.git?rev=740349931e753cd2aa6747fb46d516ef77b0b595#740349931e753cd2aa6747fb46d516ef77b0b595"
+source = "git+https://github.com/itshak/cbvault.git?rev=1f82a7d4275de15affee53a75a146be0752797f1#1f82a7d4275de15affee53a75a146be0752797f1"
 dependencies = [
  "memmap2",
 ]
@@ -860,7 +860,7 @@ dependencies = [
 name = "shared-api-consumer"
 version = "0.0.0"
 dependencies = [
- "cbvault 0.4.0 (git+https://github.com/itshak/cbvault.git?rev=740349931e753cd2aa6747fb46d516ef77b0b595)",
+ "cbvault 0.4.0 (git+https://github.com/itshak/cbvault.git?rev=1f82a7d4275de15affee53a75a146be0752797f1)",
  "plybyte",
  "plybyte-conformance",
  "plybyte-core",
