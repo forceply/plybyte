@@ -1685,3 +1685,108 @@ fn experimental_common_query_uses_public_pinned_reader() {
     .unwrap();
     db.close();
 }
+
+#[test]
+fn shared_native_metadata_pages_and_borrowed_access() {
+    use plybyte::native_query as q;
+    let root = scratch();
+    let db = NativeDatabase::create(
+        &root.0.join("shared-metadata"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
+    let c = Cancel::default();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    // Set a genuine missing Site rather than relying on PGN defaults.
+    let sid = db.snapshot_id().unwrap();
+    let mut record = db.read(&c, |s| s.record(GameId(2))).unwrap();
+    record.game.header.site.name = None;
+    record.game.header.event.name = Some("Site".into());
+    db.commit(sid, vec![Mutation::ReplaceRecord(record)], &c)
+        .unwrap();
+    let text = |field, value: &str| {
+        q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Text {
+            field,
+            mode: metadata::TextMatch::Exact,
+            value: value.into(),
+        }))
+    };
+    let event = text(q::TextField::Event, "Site");
+    let site = text(q::TextField::Site, "Site");
+    let missing = q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Missing(
+        q::Field::Text(q::TextField::Site),
+    )));
+    let first = db
+        .read(&c, |s| {
+            let request = q::PageRequest::new(1).unwrap().with_total();
+            let query = q::Query::new(event.clone().or(site.clone()));
+            let first = s.shared_metadata_page(&query, &request)?;
+            assert_eq!(first.ids, vec![chessdb_core_poc::GameId(1)]);
+            assert_eq!(first.exact_total, Some(2));
+            let next = first.next.clone().unwrap();
+            let second = s.shared_metadata_page(
+                &query,
+                &q::PageRequest::new(1)
+                    .unwrap()
+                    .after(next.clone())
+                    .with_total(),
+            )?;
+            assert_eq!(second.ids, vec![chessdb_core_poc::GameId(2)]);
+            assert_eq!(second.exact_total, Some(2));
+            assert!(second.next.is_none());
+            assert!(matches!(
+                s.shared_metadata_page(
+                    &q::Query::new(q::Expr::True),
+                    &q::PageRequest::new(1).unwrap().after(next.clone())
+                ),
+                Err(Error::Invalid(_))
+            ));
+            let find = q::Query::new(event.clone().and(missing));
+            assert_eq!(
+                s.shared_metadata_page(&find, &request)?.ids,
+                vec![chessdb_core_poc::GameId(2)]
+            );
+            let no = q::Query::new(site.clone().negate());
+            assert!(s.shared_metadata_page(&no, &request)?.ids.is_empty());
+            let header = BorrowedRecords::header(s, chessdb_core_poc::GameId(1))?;
+            assert_eq!(header.names[2], Some("Test"));
+            assert_eq!(header.names[3], Some("Site"));
+            let mut scratch = ();
+            {
+                let record = BorrowedRecords::record(s, chessdb_core_poc::GameId(1), &mut scratch)?;
+                assert_eq!(
+                    record.mainline().collect::<Vec<_>>(),
+                    s.mainline(GameId(1))?.moves().collect::<Vec<_>>()
+                );
+            }
+            let mut variants = 0;
+            BorrowedVariations::visit_variations(
+                s,
+                chessdb_core_poc::GameId(1),
+                &mut scratch,
+                |path, line| {
+                    assert_eq!(path, &[0, 0]);
+                    assert_eq!(line.moves().count(), 2);
+                    variants += 1;
+                    Ok(())
+                },
+            )?;
+            assert_eq!(variants, 1);
+            Ok(next)
+        })
+        .unwrap();
+    let sid = db.snapshot_id().unwrap();
+    db.commit(sid, vec![Mutation::Delete(GameId(2))], &c)
+        .unwrap();
+    db.read(&c, |s| {
+        let query = q::Query::new(event.or(site));
+        assert_eq!(
+            s.shared_metadata_page(&query, &q::PageRequest::new(1).unwrap().after(first)),
+            Err(Error::StaleCursor)
+        );
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}

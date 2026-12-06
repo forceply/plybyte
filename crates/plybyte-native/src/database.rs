@@ -658,6 +658,16 @@ impl ReadSnapshot<'_> {
     /// Experimental shared native metadata/fragment query. The same
     /// nominal query type is accepted by the CBVault experiment; native
     /// planning and occurrence identities are preserved.
+    pub fn shared_metadata_page(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        request: &chessdb_core_poc::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb_core_poc::query::Page> {
+        self.inner.shared_metadata_page(query, request, self.cancel)
+    }
+    pub fn shared_metadata_capabilities(&self) -> impl chessdb_core_poc::query::Capabilities {
+        crate::unified_api::SharedMetadataCapabilities
+    }
     pub fn visit_shared_query(
         &self,
         q: &chessdb_core_poc::metadata::MetadataQuery,
@@ -881,5 +891,45 @@ impl ReadSnapshot<'_> {
             }
             pgn::write_pgn(&r.game, &mut out, self.cancel)
         })
+    }
+}
+
+pub use crate::unified_api::{NativeHeaderRef, NativeRecordRef};
+impl chessdb_core_poc::BorrowedRecords for ReadSnapshot<'_> {
+    type Error = Error;
+    type Scratch = ();
+    type Header<'a>
+        = NativeHeaderRef<'a>
+    where
+        Self: 'a;
+    type Record<'a>
+        = NativeRecordRef<'a>
+    where
+        Self: 'a;
+    fn header(&self, id: chessdb_core_poc::GameId) -> plybyte_core::Result<Self::Header<'_>> {
+        self.cancel.check()?;
+        chessdb_core_poc::BorrowedRecords::header(self.inner, id)
+    }
+    fn record<'a>(
+        &'a self,
+        id: chessdb_core_poc::GameId,
+        scratch: &'a mut (),
+    ) -> plybyte_core::Result<Self::Record<'a>> {
+        self.cancel.check()?;
+        chessdb_core_poc::BorrowedRecords::record(self.inner, id, scratch)
+    }
+}
+impl chessdb_core_poc::BorrowedVariations for ReadSnapshot<'_> {
+    type Variation<'a>
+        = VariationView<'a>
+    where
+        Self: 'a;
+    fn visit_variations<'a>(
+        &'a self,
+        id: chessdb_core_poc::GameId,
+        _: &'a mut (),
+        visit: impl FnMut(&[u32], Self::Variation<'a>) -> plybyte_core::Result<()>,
+    ) -> plybyte_core::Result<()> {
+        ReadSnapshot::visit_variations(self, GameId(id.0), visit)
     }
 }

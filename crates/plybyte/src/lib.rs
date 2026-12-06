@@ -26,3 +26,6 @@ pub mod metadata {
     pub use chessdb_core_poc::parse::{parse_fragment, parse_range};
 }
 pub use chessdb_core_poc::{BorrowedRecords, OccurrenceRef};
+
+/// Coordinated expression API, experimental; legacy APIs are adapters.
+pub use chessdb_core_poc::{query as native_query, BorrowedVariations};

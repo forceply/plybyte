@@ -10,3 +10,9 @@ plybyte = { path = "../../crates/plybyte", default-features = false }
 plybyte-index-lab = { path = "../../crates/plybyte-index-lab", features = ["experiments"] }
 plybyte-core = { path = "../../crates/plybyte-core" }
 plybyte-conformance = { path = "../../crates/plybyte-conformance" }
+
+# This consumer compiles the existing CBVault draft against the exact
+# updated shared foundation used by PlyByte. Neither production repo is
+# changed; the patch is scoped to this experimental independent consumer.
+[patch."https://github.com/itshak/plybyte.git"]
+chessdb-core-poc = { path = "../shared-api-poc" }

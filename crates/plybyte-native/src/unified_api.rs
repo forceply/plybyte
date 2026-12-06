@@ -1087,6 +1087,88 @@ impl plybyte_index_lab::advanced::records::RecordSource for Pinned<'_> {
         Ok(attributes.facts(header))
     }
 }
+pub(crate) fn shared_query_error(error: chessdb_core_poc::query::QueryError) -> Error {
+    use chessdb_core_poc::query::QueryError as Q;
+    match error {
+        Q::Invalid(s) => Error::Invalid(s.into()),
+        Q::Unsupported(s) => Error::Unsupported(s),
+        Q::Undecodable(s) => Error::Corrupt(s.into()),
+        Q::Cancelled => Error::Cancelled,
+        Q::StaleCursor => Error::StaleCursor,
+        Q::CursorQueryMismatch => Error::Invalid("cursor query mismatch".into()),
+        Q::SnapshotConflict => Error::Conflict,
+        Q::ResourceLimit => Error::Invalid("shared query resource limit".into()),
+        _ => Error::Io("shared query backend failure".into()),
+    }
+}
+pub struct SharedMetadataCapabilities;
+impl chessdb_core_poc::query::Capabilities for SharedMetadataCapabilities {
+    fn field(&self, field: chessdb_core_poc::query::Field) -> bool {
+        use chessdb_core_poc::query::{Field, NumberField, TextField};
+        matches!(
+            field,
+            Field::Text(
+                TextField::White
+                    | TextField::Black
+                    | TextField::Event
+                    | TextField::Site
+                    | TextField::Eco
+                    | TextField::Round
+            ) | Field::Number(
+                NumberField::Year
+                    | NumberField::WhiteElo
+                    | NumberField::BlackElo
+                    | NumberField::MainlinePlies
+            )
+        )
+    }
+    fn eligibility(&self, scope: chessdb_core_poc::query::Eligibility) -> bool {
+        use chessdb_core_poc::query::Eligibility as S;
+        matches!(scope, S::Games | S::Analysis | S::GamesAndAnalysis)
+    }
+    fn sort(&self, sort: chessdb_core_poc::query::Sort) -> bool {
+        use chessdb_core_poc::query::Sort as S;
+        matches!(
+            sort,
+            S::Id | S::YearAscending | S::YearDescending | S::WhiteEloDescending
+        )
+    }
+}
+struct SharedHeader<'a>(&'a Header);
+impl chessdb_core_poc::query::MetadataView for SharedHeader<'_> {
+    fn text(
+        &self,
+        field: chessdb_core_poc::query::TextField,
+    ) -> chessdb_core_poc::query::Fact<&str> {
+        use chessdb_core_poc::query::{Fact, TextField as F};
+        let h = self.0;
+        let s = match field {
+            F::White => h.white.name.as_deref(),
+            F::Black => h.black.name.as_deref(),
+            F::Event => h.event.name.as_deref(),
+            F::Site => h.site.name.as_deref(),
+            F::Eco => h.eco.as_deref(),
+            F::Round => h.round.as_deref(),
+            _ => return Fact::Unsupported,
+        };
+        s.map_or(Fact::Missing, Fact::Value)
+    }
+    fn number(
+        &self,
+        field: chessdb_core_poc::query::NumberField,
+    ) -> chessdb_core_poc::query::Fact<u32> {
+        use chessdb_core_poc::query::{Fact, NumberField as F};
+        let h = self.0;
+        let n = match field {
+            F::Year => h.date.year.map(u32::from),
+            F::WhiteElo => h.white_elo.map(u32::from),
+            F::BlackElo => h.black_elo.map(u32::from),
+            F::MainlinePlies => Some(h.mainline_plies),
+            _ => return Fact::Unsupported,
+        };
+        n.map_or(Fact::Missing, Fact::Value)
+    }
+}
 impl Pinned<'_> {
     pub(crate) fn borrowed_mainline(&self, id: GameId) -> Result<(Start, &[u8])> {
         let bytes = self
@@ -2317,6 +2399,60 @@ impl Pinned<'_> {
     }
     pub fn count(&self) -> Result<u64> {
         Ok(self.tables.header.stat(self.tx).map_err(io)?.entries as u64)
+    }
+    /// Metadata-only shared expression execution on native header rows.
+    /// No game body, moves, annotations, or variation tree is decoded.
+    /// Native ID scans stop after a proved extra match for count-free pages;
+    /// other sorts retain only the bounded top-(limit+1) ID keys.
+    pub fn shared_metadata_page(
+        &self,
+        query: &chessdb_core_poc::query::Query,
+        request: &chessdb_core_poc::query::PageRequest,
+        c: &Cancel,
+    ) -> Result<chessdb_core_poc::query::Page> {
+        use chessdb_core_poc::query as q;
+        c.check()?;
+        let compiled = q::CompiledMetadata::new(query, &SharedMetadataCapabilities)
+            .map_err(shared_query_error)?;
+        let snap = q::Snapshot {
+            source: self.sid.source,
+            generation: self.sid.generation,
+        };
+        let mut page = q::PageCollector::new(snap, query, request).map_err(shared_query_error)?;
+        let mut scratch = String::new();
+        for row in self.tables.header.iter(self.tx).map_err(io)? {
+            c.check()?;
+            let (k, bytes) = row.map_err(io)?;
+            let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
+            let kind = match self.tables.record_kind(self.tx, id)? {
+                RecordKind::Game => q::RecordKind::Game,
+                RecordKind::Analysis => q::RecordKind::Analysis,
+                RecordKind::GuidingText => q::RecordKind::GuidingText,
+                RecordKind::NonPlayable => q::RecordKind::NonPlayable,
+                RecordKind::Inactive => q::RecordKind::Inactive,
+            };
+            if !query.eligibility().accepts(kind) {
+                continue;
+            }
+            let header = self.tables.decode_header(self.tx, bytes)?;
+            if header.id != id {
+                return Err(bad("shared metadata header ID"));
+            }
+            let view = SharedHeader(&header);
+            if compiled
+                .evaluate(&view, &mut scratch)
+                .map_err(shared_query_error)?
+                == q::Truth::Yes
+            {
+                page.push(chessdb_core_poc::GameId(id.0), &view)
+                    .map_err(shared_query_error)?;
+                if page.ordered_id_complete() {
+                    break;
+                }
+            }
+        }
+        c.check()?;
+        Ok(page.finish())
     }
     pub fn visit_records(
         &self,

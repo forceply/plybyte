@@ -59,7 +59,6 @@ dependencies = [
 [[package]]
 name = "chessdb-core-poc"
 version = "0.0.0"
-source = "git+https://github.com/itshak/plybyte.git?rev=5b80e3ef89a59d7a1b8f15993cd9f2d40bafc2c2#5b80e3ef89a59d7a1b8f15993cd9f2d40bafc2c2"
 dependencies = [
  "gigachess",
  "unicode-normalization",
