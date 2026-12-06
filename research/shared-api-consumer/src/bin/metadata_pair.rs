@@ -133,6 +133,7 @@ fn main() {
         "exact-start",
         "terminal-mate",
         "header-selective-position",
+        "header-unknown-position",
     ];
     if temporal {
         let w = q::Window::new(
@@ -219,6 +220,19 @@ fn main() {
             ),
             (
                 temporal_names[8],
+                q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Present(
+                    q::Field::Text(q::TextField::White),
+                )))
+                .and(text(
+                    q::TextField::White,
+                    "unlikely_name_never_matches",
+                    plybyte::metadata::TextMatch::Exact,
+                ))
+                .and(exists(board("Pe4"), w)),
+                q::Sort::Id,
+            ),
+            (
+                temporal_names[9],
                 text(
                     q::TextField::White,
                     "unlikely_name_never_matches",
@@ -236,6 +250,7 @@ fn main() {
                 "all"
                     | "missing-rating"
                     | "header-selective-position"
+                    | "header-unknown-position"
                     | "variation-independent"
                     | "terminal-mate"
             )
@@ -364,6 +379,12 @@ fn main() {
             diagnostics = serde_json::json!({"cbvault":counts(a.diagnostics),"plybyte":counts(b.diagnostics)});
             if name == "header-selective-position" {
                 assert_eq!(a.diagnostics.replayed_records, 0);
+                assert_eq!(a.page.exact_total, Some(0));
+            }
+            if name == "header-unknown-position" {
+                // Missing white names are Unknown, not False. Replaying them
+                // conservatively is permitted, but none can be a match.
+                assert_eq!(a.page.exact_total, Some(0));
             }
         }
         let mut expected = Vec::new();

@@ -2,7 +2,7 @@ name: Shared native million-game selected qualification
 on:
   push:
     branches: [experiment/p0-consolidated-convergence]
-    paths: [".github/workflows/shared-native-scale.yml"]
+    paths: [".github/workflows/shared-native-scale.yml", "research/shared-api-consumer/src/bin/metadata_pair.rs"]
   workflow_dispatch:
 permissions:
   contents: read
