@@ -217,7 +217,7 @@ impl NativeDatabase {
                 retained_growth_limit: limits.max_retained_growth,
                 borrowed_mainline: true,
                 borrowed_variations: true,
-                borrowed_annotations: false,
+                borrowed_annotations: true,
                 durable_import_progress: !read_only,
                 advanced_search: true,
                 online_map_resize: false,

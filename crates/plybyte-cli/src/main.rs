@@ -7,7 +7,7 @@ use std::{
 
 fn help() {
     println!(
-        "PlyByte 0.1 native developer preview (experimental format)\n\
+        "PlyByte {} native developer preview (experimental format)\n\
     create DB [compact|personal|reference]\n\
     import DB INPUT.pgn|INPUT.jsonl|INPUT.cbh|INPUT.2cbh\n\
     get DB ID                  complete annotated record (JSON)\n\
@@ -25,7 +25,8 @@ fn help() {
     compact DB DESTINATION\n\
     export DB DESTINATION.pgn|DESTINATION.jsonl\n\
     stats DB\n\
-    contract | --version | native-summary PATH"
+    contract | --version | native-summary PATH",
+        env!("CARGO_PKG_VERSION")
     );
 }
 type R<T> = std::result::Result<T, Box<dyn std::error::Error>>;

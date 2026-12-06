@@ -660,7 +660,7 @@ fn native_capabilities_distinguish_mode_and_coverage() {
     let db = NativeDatabase::create(&path, IndexOptions::COMPACT, opts()).unwrap();
     let a = db.capabilities(&c).unwrap();
     assert!(a.writable && a.advanced_search && a.borrowed_mainline && a.borrowed_variations);
-    assert!(!a.borrowed_annotations && !a.online_map_resize);
+    assert!(a.borrowed_annotations && !a.online_map_resize);
     assert_eq!(a.independent_process_sharing, !cfg!(windows));
     assert!(a.durable_import_progress);
     assert_eq!(a.format_revision, 6);
