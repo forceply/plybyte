@@ -160,6 +160,7 @@ pub fn execute(path: &str, request: &str) -> R<String> {
                     "max_local_readers":x.max_local_readers,"max_queued_writers":x.max_queued_writers,
                     "retained_growth_limit":x.retained_growth_limit,
                     "advanced_search":x.advanced_search,"online_map_resize":x.online_map_resize,
+                    "independent_process_sharing":x.independent_process_sharing,
                     // The native API borrows inside Rust; the JSON boundary
                     // copies results. Do not advertise foreign mapped views.
                     "borrowed_mainline":false,"borrowed_variations":false,

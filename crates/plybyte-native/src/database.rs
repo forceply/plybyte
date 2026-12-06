@@ -54,6 +54,8 @@ pub struct NativeCapabilities {
     pub durable_import_progress: bool,
     pub advanced_search: bool,
     pub online_map_resize: bool,
+    /// Windows currently requires exclusive ownership by one public native handle.
+    pub independent_process_sharing: bool,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ImportReport {
@@ -81,7 +83,48 @@ fn io(e: impl std::fmt::Display) -> Error {
 /// A native handle. Use scoped snapshots rather than retaining mapped records
 /// across threads or across transaction boundaries.
 pub struct NativeDatabase {
+    // Field order keeps the ownership handle alive until the native
+    // environment is dropped. Explicit close also waits for native shutdown.
     inner: UnifiedLab,
+    #[cfg(windows)]
+    _owner: std::fs::File,
+}
+
+// Temporary public API admission boundary for the observed Windows
+// multiprocess reliability failures. Do not change LMDB or its lock file.
+#[cfg(windows)]
+fn acquire_windows_owner(path: &Path) -> plybyte_core::Result<std::fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    let full = match path.canonicalize() {
+        Ok(path) => path,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            let parent = path
+                .parent()
+                .filter(|p| !p.as_os_str().is_empty())
+                .unwrap_or_else(|| Path::new("."));
+            parent.canonicalize().map_err(io)?.join(
+                path.file_name()
+                    .ok_or_else(|| Error::Invalid("database filename required".into()))?,
+            )
+        }
+        Err(e) => return Err(io(e)),
+    };
+    let mut name = full.into_os_string();
+    name.push(".plybyte-owner");
+    // No truncation, deletion, payload or PID protocol. Windows releases
+    // this exclusive open when the owning process exits, including crashes.
+    // Keep the sidecar in place to avoid races with deletion/recreation.
+    std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .share_mode(0)
+        .open(Path::new(&name))
+        .map_err(|e| match e.raw_os_error() {
+            Some(32 | 33) => Error::Busy,
+            _ => io(e),
+        })
 }
 impl NativeDatabase {
     pub fn create(
@@ -89,6 +132,8 @@ impl NativeDatabase {
         indexes: IndexOptions,
         options: NativeOptions,
     ) -> plybyte_core::Result<Self> {
+        #[cfg(windows)]
+        let owner = acquire_windows_owner(path)?;
         let mut source = [0; 16];
         getrandom::fill(&mut source).map_err(io)?;
         crate::unified_api::create_native_file(path, options.map_bytes)?;
@@ -100,9 +145,13 @@ impl NativeDatabase {
                 options.map_bytes,
                 options.max_read_age,
             )?,
+            #[cfg(windows)]
+            _owner: owner,
         })
     }
     pub fn open(path: &Path, options: NativeOptions) -> plybyte_core::Result<Self> {
+        #[cfg(windows)]
+        let owner = acquire_windows_owner(path)?;
         Ok(Self {
             inner: UnifiedLab::open_configured(
                 path,
@@ -111,9 +160,13 @@ impl NativeDatabase {
                 options.map_bytes,
                 options.max_read_age,
             )?,
+            #[cfg(windows)]
+            _owner: owner,
         })
     }
     pub fn open_read_only(path: &Path, options: NativeOptions) -> plybyte_core::Result<Self> {
+        #[cfg(windows)]
+        let owner = acquire_windows_owner(path)?;
         Ok(Self {
             inner: UnifiedLab::open_configured(
                 path,
@@ -122,6 +175,8 @@ impl NativeDatabase {
                 options.map_bytes,
                 options.max_read_age,
             )?,
+            #[cfg(windows)]
+            _owner: owner,
         })
     }
     pub fn runtime_version() -> (i32, i32, i32) {
@@ -166,6 +221,7 @@ impl NativeDatabase {
                 durable_import_progress: !read_only,
                 advanced_search: true,
                 online_map_resize: false,
+                independent_process_sharing: !cfg!(windows),
             })
         })
     }
@@ -226,6 +282,8 @@ impl NativeDatabase {
         self.inner.reclaim_dictionary(expected, c)
     }
     pub fn compact_copy(&self, path: &Path) -> plybyte_core::Result<u64> {
+        #[cfg(windows)]
+        let _destination_owner = acquire_windows_owner(path)?;
         self.inner.compact_copy(path)
     }
     /// Prepare and verify a separate native generation with new index coverage.

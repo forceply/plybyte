@@ -188,6 +188,27 @@ improved, but single-worker 2CBH opening 30.858 -> 35.317 ms (+14.5%)
 and initial 4.737 -> 4.842 ms (+2.2%) regressed. Keep the draft unmerged.
 Run 47542204550, archived in the qualification directory.
 
+## Windows live access boundary (0.2 candidate)
+
+Windows x86-64 and ARM64 failed all four independent process runtime
+combinations in 47590251345, including official 1.0.3 with itself.
+This is not established as a 1.0.4-specific regression. Until the cause
+is independently resolved, the public native API requires one owner
+handle per Windows database path, for reads and writes alike. Share the
+handle inside the application, including tandem GUI/MCP ownership.
+Competing public opens return Busy before opening LMDB. Ownership uses
+an exclusive Windows open of the persistent sibling .plybyte-owner
+sidecar; no new database or LMDB lock-file format. Keep the sidecar and
+directory writable; the OS releases ownership after normal close or
+process death. Never delete or rename an active sidecar or mapped file.
+Do not access the same physical database by hard links, alternate
+network/share names, older binaries, raw LMDB or lab interfaces that do
+not enforce the public admission boundary. This is an experimental
+containment measure, not a native concurrency fix. Independent Linux
+and macOS processes are unaffected; the existing local resource limits
+still apply. Sequential Windows interchange remains distinct from live
+multiprocess access. See NativeCapabilities.independent_process_sharing.
+
 ## Developer-preview acceptance evidence
 
 The current engineering baseline uses the official unmodified LMDB

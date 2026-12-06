@@ -661,6 +661,7 @@ fn native_capabilities_distinguish_mode_and_coverage() {
     let a = db.capabilities(&c).unwrap();
     assert!(a.writable && a.advanced_search && a.borrowed_mainline && a.borrowed_variations);
     assert!(!a.borrowed_annotations && !a.online_map_resize);
+    assert_eq!(a.independent_process_sharing, !cfg!(windows));
     assert!(a.durable_import_progress);
     assert_eq!(a.format_revision, 6);
     assert_eq!(a.map_bytes, opts().map_bytes);
@@ -843,6 +844,17 @@ fn durable_receipt_survives_process_death_before_acknowledgment() {
             "worker commit deadline"
         );
         std::thread::sleep(Duration::from_millis(10));
+    }
+    #[cfg(windows)]
+    {
+        assert!(matches!(
+            NativeDatabase::open(&path, opts()),
+            Err(Error::Busy)
+        ));
+        assert!(matches!(
+            NativeDatabase::open_read_only(&path, opts()),
+            Err(Error::Busy)
+        ));
     }
     worker.0.kill().unwrap();
     assert!(!worker.0.wait().unwrap().success());
@@ -1366,4 +1378,33 @@ fn projected_variation_search_keeps_branch_identity_and_scope() {
     })
     .unwrap();
     db.close();
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_public_handle_refuses_second_owner_and_releases_on_drop() {
+    let root = scratch();
+    let path = root.0.join("exclusive");
+    let db = NativeDatabase::create(&path, IndexOptions::COMPACT, opts()).unwrap();
+    assert!(matches!(
+        NativeDatabase::open(&path, opts()),
+        Err(Error::Busy)
+    ));
+    assert!(matches!(
+        NativeDatabase::open_read_only(&path, opts()),
+        Err(Error::Busy)
+    ));
+    let alias = root.0.join(".").join("exclusive");
+    assert!(matches!(
+        NativeDatabase::open(&alias, opts()),
+        Err(Error::Busy)
+    ));
+    drop(db);
+    let ro = NativeDatabase::open_read_only(&path, opts()).unwrap();
+    assert!(matches!(
+        NativeDatabase::open(&path, opts()),
+        Err(Error::Busy)
+    ));
+    ro.close();
+    NativeDatabase::open(&path, opts()).unwrap().close();
 }
