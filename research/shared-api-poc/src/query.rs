@@ -1913,6 +1913,80 @@ mod tests {
         Expr::atom(RecordAtom::Metadata(MetadataAtom::Missing(f)))
     }
     #[test]
+    fn cached_material_leaves_match_uncached_special_transitions() {
+        let m = |condition| Expr::atom(BoardAtom::Material(condition));
+        let count = m(MaterialCondition {
+            white: SideMaterial {
+                pawns: Some(Count::exactly(1)),
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let shape = m(MaterialCondition {
+            white: SideMaterial {
+                pawn_flags: PawnFlags {
+                    passed: Some(true),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        let cases = [
+            ("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1", vec![(36, 43)]),
+            ("4k3/P7/8/8/8/8/8/4K3 w - - 0 1", vec![(48, 56)]),
+            (
+                "4k3/8/8/8/8/8/P7/4K2R w K - 0 1",
+                vec![(8, 16), (60, 52), (4, 7)],
+            ),
+            (
+                "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+                vec![
+                    (6, 21),
+                    (62, 45),
+                    (21, 6),
+                    (45, 62),
+                    (12, 28),
+                    (51, 35),
+                    (28, 35),
+                ],
+            ),
+        ];
+        for (fen, line) in cases {
+            let mut b = gigachess::fen::parse_fen(fen).unwrap();
+            // Include a changing ordinary board leaf to catch accidental
+            // reuse of a complete mixed Boolean expression.
+            let fragment = Expr::atom(BoardAtom::Exact(ExactPosition::from_board(&b)));
+            let e = count.clone().and(fragment).or(shape.clone().negate());
+            let compiled = CompiledBoard::new(&e).unwrap();
+            let mut cache = vec![MaterialCache::default(); compiled.3];
+            let mut epochs = MaterialEpochs::default();
+            for (from, to) in line {
+                assert_eq!(
+                    compiled.holds_cached(&b, &mut cache, epochs),
+                    compiled.holds(&b)
+                );
+                assert_eq!(
+                    compiled.future_impossible_cached(&b, &mut cache, epochs),
+                    compiled.future_impossible(&b)
+                );
+                let mv = b
+                    .legal_moves()
+                    .iter()
+                    .find(|m| m.from().0 == from && m.to().0 == to)
+                    .copied()
+                    .unwrap();
+                epochs.advance(&b, mv.word());
+                b.play_checkered(mv).unwrap();
+            }
+            assert_eq!(
+                compiled.holds_cached(&b, &mut cache, epochs),
+                compiled.holds(&b)
+            );
+        }
+    }
+
+    #[test]
     fn material_pruning_is_conservative_under_boolean_and_promotion() {
         let b = gigachess::fen::parse_fen("4k3/P7/8/8/8/8/8/4K3 w - - 0 1").unwrap();
         let m = |n| {
