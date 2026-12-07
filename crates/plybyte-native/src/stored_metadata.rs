@@ -38,6 +38,17 @@ pub(crate) type WireRef<'a> = Wire<&'a [NameParts; 2], &'a Option<String>, &'a O
 const NAMESPACE: &str = "io.github.itshak.cbvault";
 const SCHEMA: &str = "record-facts";
 static PROVENANCE_SCHEMA: ProvenanceSchema = ProvenanceSchema::new(NAMESPACE, SCHEMA, 1);
+// Exceptional historical rows need the exact independently stored ECO tuple,
+// not a reconstructed ChessBase value. This schema makes no claim about the
+// original source driver. Both representations use the unchanged old row.
+const LEGACY_NAMESPACE: &str = "io.github.forceply.plybyte";
+const LEGACY_SCHEMA: &str = "legacy-record-facts";
+static LEGACY_PROVENANCE: ProvenanceSchema =
+    ProvenanceSchema::new(LEGACY_NAMESPACE, LEGACY_SCHEMA, 1);
+fn decoded_eco(raw: Option<u16>) -> Option<(u16, u8)> {
+    raw.filter(|n| (128..=64127).contains(n))
+        .map(|n| (n / 128 - 1, (n % 128) as u8))
+}
 #[derive(Default)]
 struct Evidence {
     source_record: Option<GameId>,
@@ -45,21 +56,36 @@ struct Evidence {
     result: Option<u8>,
     eco: Option<u16>,
     flags: Option<u8>,
+    exact_eco: Option<Option<(u16, u8)>>,
 }
 impl Evidence {
     fn decode(p: Option<&SourceProvenance>) -> Result<Self, Error> {
         let Some(p) = p else {
             return Ok(Self::default());
         };
-        if !p.matches(NAMESPACE, SCHEMA, 1) {
+        let legacy = p.matches(LEGACY_NAMESPACE, LEGACY_SCHEMA, 1);
+        if !legacy && !p.matches(NAMESPACE, SCHEMA, 1) {
             return Err(Error::Unsupported(
                 "provenance schema in existing PlyByte format",
             ));
         }
-        let b: &[u8; 13] = p
-            .bytes()
-            .try_into()
-            .map_err(|_| Error::Invalid("CBVault provenance length".into()))?;
+        let bytes = p.bytes();
+        if bytes.len() != if legacy { 17 } else { 13 } {
+            return Err(Error::Invalid("record provenance length".into()));
+        }
+        let b = &bytes[..13];
+        let exact_eco = if legacy {
+            match bytes[13] {
+                0 if bytes[14..17] == [0, 0, 0] => Some(None),
+                1 => Some(Some((
+                    u16::from_le_bytes([bytes[14], bytes[15]]),
+                    bytes[16],
+                ))),
+                _ => return Err(Error::Invalid("legacy ECO tuple evidence".into())),
+            }
+        } else {
+            None
+        };
         let mask = b[0];
         if mask & !15 != 0
             || mask & 1 == 0 && b[1..9].iter().any(|&x| x != 0)
@@ -76,10 +102,11 @@ impl Evidence {
             result: (mask & 2 != 0).then_some(b[9]),
             eco: (mask & 4 != 0).then(|| u16::from_le_bytes(b[10..12].try_into().unwrap())),
             flags: (mask & 8 != 0).then_some(b[12]),
+            exact_eco,
         })
     }
     fn encode(self) -> Result<Option<SourceProvenance>, Error> {
-        let mut b = [0u8; 13];
+        let mut b = [0u8; 17];
         if let Some(n) = self.source_game_id {
             b[0] |= 1;
             b[1..9].copy_from_slice(&n.to_le_bytes());
@@ -96,10 +123,19 @@ impl Evidence {
             b[0] |= 8;
             b[12] = n;
         }
+        if let Some(exact) = self.exact_eco {
+            if let Some((code, sub)) = exact {
+                b[13] = 1;
+                b[14..16].copy_from_slice(&code.to_le_bytes());
+                b[16] = sub;
+            }
+            return SourceProvenance::from_static(&LEGACY_PROVENANCE, self.source_record, &b)
+                .map(Some);
+        }
         if b[0] == 0 && self.source_record.is_none() {
             return Ok(None);
         }
-        SourceProvenance::from_static(&PROVENANCE_SCHEMA, self.source_record, &b).map(Some)
+        SourceProvenance::from_static(&PROVENANCE_SCHEMA, self.source_record, &b[..13]).map(Some)
     }
 }
 
@@ -154,19 +190,21 @@ pub(crate) fn wire_ref(a: &RecordAttributes) -> Result<WireRef<'_>, Error> {
             "semantic fact in existing PlyByte format",
         ));
     }
-    let eco = match a.eco {
-        Fact::Value(EcoCode {
-            code,
-            sub: Some(sub),
-        }) => Some((code, sub)),
-        Fact::Missing | Fact::Undecodable => {
-            // Older CBVault imports retained the structured value even for
-            // analysis records; keep those bytes when reconstructing.
-            p.eco
-                .filter(|n| (128..=64127).contains(n))
-                .map(|n| (n / 128 - 1, (n % 128) as u8))
+    let eco = if let Some(exact) = p.exact_eco {
+        exact
+    } else {
+        match a.eco {
+            Fact::Value(EcoCode {
+                code,
+                sub: Some(sub),
+            }) => Some((code, sub)),
+            Fact::Missing | Fact::Undecodable => {
+                // Older CBVault imports retained the structured value even for
+                // analysis records; keep those bytes when reconstructing.
+                decoded_eco(p.eco)
+            }
+            _ => return Err(Error::Unsupported("ECO in existing PlyByte format")),
         }
-        _ => return Err(Error::Unsupported("ECO in existing PlyByte format")),
     };
     if eco_fact(a.kind, eco, p.eco) != a.eco {
         return Err(Error::Unsupported("ECO fact in existing PlyByte format"));
@@ -240,16 +278,24 @@ impl StoredAttributes {
         })
     }
     pub fn into_logical(self) -> Result<RecordAttributes, Error> {
+        let eco = eco_fact(self.kind, self.eco, self.native_eco_code);
+        let reconstructed = match eco {
+            Fact::Value(EcoCode {
+                code,
+                sub: Some(sub),
+            }) => Some((code, sub)),
+            _ => decoded_eco(self.native_eco_code),
+        };
         let provenance = Evidence {
             source_record: self.source_record,
             source_game_id: self.source_game_id,
             result: self.native_result_code,
             eco: self.native_eco_code,
             flags: self.time_control_flags,
+            exact_eco: (reconstructed != self.eco).then_some(self.eco),
         }
         .encode()?;
         let score = score_fact(self.score, self.native_result_code);
-        let eco = eco_fact(self.kind, self.eco, self.native_eco_code);
         let time_controls = time_fact(self.time_control_flags);
         Ok(RecordAttributes {
             kind: self.kind,
@@ -329,6 +375,25 @@ mod tests {
             bincode::serialize(&StoredAttributes::from_logical(a).unwrap()).unwrap(),
             bytes
         );
+    }
+    #[test]
+    fn legacy_eco_columns_roundtrip_independently() {
+        let original: StoredAttributes =
+            bincode::deserialize(include_bytes!("testdata/facts.bin")).unwrap();
+        for kind in [RecordKind::Game, RecordKind::Analysis] {
+            for raw in [None, Some(0), Some(129), Some(64128), Some(64576)] {
+                for tuple in [None, Some((0, 1)), Some((120, 3))] {
+                    let mut old = original.clone();
+                    old.kind = kind;
+                    old.native_eco_code = raw;
+                    old.eco = tuple;
+                    let expected = bincode::serialize(&old).unwrap();
+                    let logical = old.into_logical().unwrap();
+                    let actual = bincode::serialize(&wire_ref(&logical).unwrap()).unwrap();
+                    assert_eq!(actual, expected);
+                }
+            }
+        }
     }
     #[test]
     fn unsupported_source_evidence_is_not_silently_discarded() {

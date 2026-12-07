@@ -116,7 +116,13 @@ fn direct_nested_tree_coverage_and_committed_prefix() {
     for fixture in fixtures() {
         let original = files(fixture.dir());
         for mode in [ReadMode::MappedPreferred, ReadMode::Positioned] {
-            let db = Database::open_with_mode(fixture.base(), mode).unwrap();
+            let db = chessdb::read::DatabaseDriver::open(
+                &cbvault::query::DatabaseFactory,
+                fixture.base().to_path_buf(),
+                mode,
+                &Cancel::default(),
+            )
+            .unwrap();
             let mut reader = NativeRecordReader::new(&db);
             let native = reader.read(plybyte::GameId(1), &Cancel::default()).unwrap();
             let g = &native.record.game;
@@ -156,7 +162,12 @@ fn direct_nested_tree_coverage_and_committed_prefix() {
             assert_eq!(c.symbol_roles_not_stored, 1);
             assert!(c.metadata_coverage_incomplete);
             assert_eq!(
-                native.record.attributes.provenance.as_ref().and_then(|p| p.source_record()),
+                native
+                    .record
+                    .attributes
+                    .provenance
+                    .as_ref()
+                    .and_then(|p| p.source_record()),
                 Some(plybyte::GameId(1))
             );
             let clean = reader.read(plybyte::GameId(2), &Cancel::default()).unwrap();
@@ -310,4 +321,27 @@ fn custom_board96_and_null_moves_are_not_text_roundtripped() {
         );
         assert_eq!(decoded[0].line, r.record.game.line);
     }
+}
+
+#[test]
+fn typed_plybyte_factory_reopens_existing_database() {
+    use chessdb::read::DatabaseDriver;
+    let tmp = TempDb::create("typed-plybyte-factory");
+    let path = tmp.dir().join("typed.plybyte");
+    let options = NativeOptions::default();
+    let db = NativeDatabase::create(&path, IndexOptions::COMPACT, options).unwrap();
+    let snapshot = db.snapshot_id().unwrap();
+    drop(db);
+    let reopened = plybyte::DatabaseFactory
+        .open(
+            path,
+            plybyte::OpenOptions {
+                native: options,
+                read_only: true,
+            },
+            &Cancel::default(),
+        )
+        .unwrap();
+    assert_eq!(reopened.snapshot_id().unwrap(), snapshot);
+    assert!(chessdb::read::ReadDatabase::write_profiles(&reopened).is_empty());
 }

@@ -1,7 +1,7 @@
 name: Universal API paired opening performance
 on:
   push:
-    branches: [implementation/universal-review-candidate]
+    branches: [implementation/universal-review-candidate, implementation/universal-metadata]
     paths: [".github/workflows/universal-api-paired-opening.yml"]
   workflow_dispatch:
 permissions:
@@ -32,11 +32,17 @@ jobs:
           set -euo pipefail
           mkdir evidence "$RUNNER_TEMP/bins"
           { rustc -vV; uname -a; lscpu; free -m; git rev-parse HEAD; } > evidence/environment.txt
-          baseline=e5188aabbff40aedabf433ac7ce674420f8540d3
+          baseline=66aa8144ade60860671e813484295282f6f03874
           git fetch --no-tags --depth=1 origin "$baseline"
           git worktree add --detach "$RUNNER_TEMP/base" "$baseline"
           git -C "$RUNNER_TEMP/base" rev-parse HEAD >> evidence/environment.txt
-          cmp crates/plybyte-native/examples/p3_ranked_explorer.rs "$RUNNER_TEMP/base/crates/plybyte-native/examples/p3_ranked_explorer.rs"
+          # Exact fixture equivalence: only the date constructor migration
+          # and lint-equivalent divisibility checks may differ.
+          sed -e 's/g.header.date.year = Some(year);/g.header.date.year = year;/' \
+              -e 's/group % 8 == 0/group.is_multiple_of(8)/' \
+              -e 's/group % 2 == 0/group.is_multiple_of(2)/' \
+              "$RUNNER_TEMP/base/crates/plybyte-native/examples/p3_ranked_explorer.rs" > "$RUNNER_TEMP/normalized-base.rs"
+          cmp crates/plybyte-native/examples/p3_ranked_explorer.rs "$RUNNER_TEMP/normalized-base.rs"
           for arm in baseline candidate; do
             work="$GITHUB_WORKSPACE"; [[ "$arm" == baseline ]] && work="$RUNNER_TEMP/base"
             cp "$work/Cargo.lock" "evidence/$arm.lock"
