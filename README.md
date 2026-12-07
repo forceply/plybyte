@@ -1,18 +1,91 @@
 # PlyByte
 
-PlyByte is an independent Rust chess database engine under development. Its goal is one semantic API for durable writable databases and highly optimized immutable reference collections. Physical formats are deliberately undecided.
+**Native chess database engine for Rust — a ForcePly project.**
 
-## Status
+PlyByte provides transactional game editing and optimized reference-database
+search through one typed API. It uses official LMDB 1.0.3, Heed3 and compact
+native chess representations from GigaChess. Search contracts are shared with
+CBVault through ChessDB; the default public facade does not require a database
+adapter or a separate query language.
 
-Pre-release foundation, contract v1. No production storage backend, performance claim or published package yet. GigaChess 0.3.0 is the sole chess computation dependency.
+> **Developer preview 0.3:** The API and physical database format are
+> experimental. Keep canonical JSONL backups of important data. Before 1.0,
+> breaking changes may be made without compatibility layers.
 
-- `plybyte-core`: logical model and backend contracts
-- `plybyte`: public facade
-- `plybyte-conformance`: slow reference and shared test infrastructure
-- `plybyte-cli`: development CLI
+## Features
 
-See [contract](docs/contract-v1.md), [workloads](benchmarks/workloads.json), [integration roadmap](docs/integration.md) and [provenance](PROVENANCE.md).
+- Durable transactions and snapshot-scoped reads; compact, personal and
+  reference index configurations.
+- Typed metadata, exact-position, fragment, Material, annotation and
+  variation-aware search with explicit backend capabilities.
+- Inclusive move windows, persistence, cancellation, count-optional pagination
+  and separately collected occurrence witnesses.
+- Annotated PGN and canonical JSONL import/export; optional native ChessBase
+  CBH and 2CBH import through CBVault.
+- Opening continuation statistics, index maintenance, verification and
+  compacted copies.
 
-The conformance crate includes an ephemeral non-durable memory adapter and lifecycle checks. The optional `cbvault` feature exposes a borrowed direct moves2 mainline projection with optional Polyglot keys, not a lossless annotated-game importer. See [agent handoff](docs/parallel-handoff.md) and [proposed selection gates](docs/selection-gates.md).
+## Getting started
 
-Phase II adds bounded annotated PGN interchange and a shared canonical corpus/read workload generator. See [integrated benchmark protocol](benchmarks/integrated-protocol-v1.md).
+Once 0.3.0 is published, install the native CLI (ChessBase import enabled):
+
+```sh
+cargo install plybyte-cli --version 0.3.0 --locked
+plybyte --help
+plybyte create games.plybyte personal
+plybyte import games.plybyte games.pgn
+plybyte search games.plybyte --player Alpha --limit 25 --count
+plybyte fragment games.plybyte Pe4 1 40 25
+plybyte opening games.plybyte
+plybyte export games.plybyte backup.jsonl
+```
+
+For Rust applications:
+
+```toml
+[dependencies]
+plybyte = "0.3.0"
+# Optional ChessBase import:
+# plybyte = { version = "0.3.0", features = ["cbvault"] }
+```
+
+Use `plybyte::query` and `QuerySession` with a scoped native read snapshot.
+The canonical typed model supports richer search than the CLI options.
+See the [native facade documentation](crates/plybyte/README.md) and
+[canonical session tests](crates/plybyte/tests/canonical_native.rs) for
+concrete usage.
+
+## Packages
+
+| Crate | Responsibility |
+| --- | --- |
+| plybyte | Public Rust facade |
+| plybyte-cli | Native command-line tool |
+| plybyte-core | Logical records and interchange |
+| plybyte-native | LMDB-backed execution |
+| plybyte-index | Native indexes and search primitives |
+| plybyte-heed3 | Native LMDB integration |
+| plybyte-lmdb-sys | Qualified native LMDB bindings |
+
+The last five crates are implementation components; ordinary applications
+should depend on the public facade. The non-default research feature exposes
+qualification controls, not a supported consumer query API. Python and npm
+bindings are not part of this release.
+
+## Related projects
+
+- [GigaChess](https://github.com/itshak/gigachess-rs): chess rules, Board96 and moves2.
+- [ChessDB](https://github.com/itshak/chessdb): shared native query contracts.
+- [CBVault](https://github.com/itshak/cbvault): native ChessBase access.
+
+See [integration evidence](docs/canonical-native-v03-integration.md),
+[release preparation](release/README.md), and the
+[ForcePly repository](https://github.com/forceply/plybyte).
+The supported distribution targets are Linux, macOS and Windows on x64
+and ARM64; final release receipts establish the exact qualified packages.
+Historical research documents retain their original context.
+
+## License
+
+MIT for PlyByte-owned code; native dependencies retain their respective
+upstream license and copyright notices.
