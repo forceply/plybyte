@@ -20,7 +20,8 @@ serde_json = "1"
 
 # Temporary coordinated source override; remove after upstream publication.
 [patch.crates-io]
+gigachess = { git = "https://github.com/itshak/gigachess-rs.git", rev = "12217a72a3b01edacddb2513dcebc4ffa0e34003" }
 chessdb = { git = "https://github.com/itshak/chessdb.git", rev = "06b34e0605ed675696d503db1a7aa21e497fbc6e" }
-cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "d7b132fd6b8c759bcfa88825af9735dde7edb05b" }
-cbvault-format = { git = "https://github.com/itshak/cbvault.git", rev = "d7b132fd6b8c759bcfa88825af9735dde7edb05b" }
-cbvault-chess = { git = "https://github.com/itshak/cbvault.git", rev = "d7b132fd6b8c759bcfa88825af9735dde7edb05b" }
+cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "fdb778f4fcb5f70c36a2b241f5f21710de17860f" }
+cbvault-format = { git = "https://github.com/itshak/cbvault.git", rev = "fdb778f4fcb5f70c36a2b241f5f21710de17860f" }
+cbvault-chess = { git = "https://github.com/itshak/cbvault.git", rev = "fdb778f4fcb5f70c36a2b241f5f21710de17860f" }

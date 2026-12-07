@@ -3833,7 +3833,7 @@ impl Pinned<'_> {
             })?;
         }
         let mut walk = SharedWalk {
-            id: id,
+            id,
             labels: MoveLabels::new(&board),
             state,
             c,

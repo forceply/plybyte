@@ -34,3 +34,15 @@ manual-is-multiple-of lint in untouched PGN code.
 The earlier release candidate and all package tags are untouched. Do not
 publish the development Git dependencies or infer cross-backend identity
 from successful importer compilation.
+
+## Coordinated dependency and CLI checkpoint
+
+Aligned the optional CBVault importer to fdb778f4fcb5f70c36a2b241f5f21710de17860f,
+with the same ChessDB 06b34e0 and GigaChess 12217a72 as the native reader.
+Resolved all-feature metadata contains exactly one of each common crate.
+The previous correctness workflow failed on one redundant struct field
+initializer; corrected it. CLI search, fragment and opening now construct
+canonical queries rather than parsing the obsolete query DTO. Added
+process-level CLI tests and a compile-time cross-backend session identity
+test. Latest CI qualification remains required. Development Git pins
+are temporary and cannot be published.
