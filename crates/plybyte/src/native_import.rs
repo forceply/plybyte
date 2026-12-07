@@ -15,7 +15,7 @@ pub struct ChessBaseImportReport {
 }
 #[derive(Debug)]
 pub struct ChessBaseImportFailure {
-    pub progress: ChessBaseImportReport,
+    pub progress: Box<ChessBaseImportReport>,
     pub error: Error,
 }
 impl std::fmt::Display for ChessBaseImportFailure {
@@ -47,7 +47,7 @@ pub fn import_chessbase_with_progress(
     mut on_commit: impl FnMut(&ChessBaseImportReport) -> Result<()>,
 ) -> std::result::Result<ChessBaseImportReport, ChessBaseImportFailure> {
     let expected = db.snapshot_id().map_err(|error| ChessBaseImportFailure {
-        progress: ChessBaseImportReport {
+        progress: Box::new(ChessBaseImportReport {
             committed: 0,
             snapshot: Snapshot {
                 source: [0; 16],
@@ -55,7 +55,7 @@ pub fn import_chessbase_with_progress(
             },
             coverage: NativeCoverage::default(),
             catalogue: None,
-        },
+        }),
         error,
     })?;
     let catalogue = RefCell::new(None);
@@ -94,12 +94,12 @@ pub fn import_chessbase_with_progress(
             catalogue: catalogue.into_inner(),
         }),
         Err(e) => Err(ChessBaseImportFailure {
-            progress: ChessBaseImportReport {
+            progress: Box::new(ChessBaseImportReport {
                 committed: e.progress.committed,
                 snapshot: e.progress.snapshot,
                 coverage,
                 catalogue: None,
-            },
+            }),
             error: e.error,
         }),
     }
