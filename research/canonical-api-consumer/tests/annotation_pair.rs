@@ -72,6 +72,18 @@ fn coordinated_plain_annotations_and_explicit_inventory() {
     assert_eq!(imported.committed, 3);
     let (source_records, source_inventory) = browse_generic(&cb, &c).unwrap();
     let (stored_records, stored_inventory) = browse_generic(&db, &c).unwrap();
+    // The selection is made once at the operation boundary. Both arms call
+    // the same statically dispatched consumer; native errors stay classified.
+    for selected in [Selected::ChessBase(&cb), Selected::PlyByte(&db)] {
+        assert_eq!(selected.browse(&c).unwrap().0, source_records);
+    }
+    assert!(chessdb::read::ReadDatabase::write_profiles(&cb).is_empty());
+    assert!(chessdb::profile::supports(
+        chessdb::read::ReadDatabase::write_profiles(&db),
+        chessdb::profile::SupportedProfile::experimental(
+            chessdb::profile::Profile::DurableBatchWriter
+        )
+    ));
     assert_eq!(source_records, stored_records);
     assert_eq!(source_inventory, Inventory::NativeSource);
     assert_eq!(stored_inventory, Inventory::StoredLogical);
@@ -218,6 +230,20 @@ fn canonical_query_identity() {
     let _ = chessdb::query::ExactPosition::from_board(&board);
 }
 
+enum Selected<'a> {
+    ChessBase(&'a Database),
+    PlyByte(&'a NativeDatabase),
+}
+impl Selected<'_> {
+    fn browse(&self, cancel: &Cancel) -> Result<BrowseResult, chessdb::read::ErrorKind> {
+        use chessdb::read::ClassifiedError;
+        match self {
+            Self::ChessBase(db) => browse_generic(*db, cancel).map_err(|e| e.kind()),
+            Self::PlyByte(db) => browse_generic(*db, cancel).map_err(|e| e.kind()),
+        }
+    }
+}
+
 type BrowseResult = (Vec<(chessdb::GameId, Vec<u16>)>, Inventory);
 fn browse_generic<D: chessdb::read::ReadDatabase>(
     db: &D,
@@ -225,6 +251,17 @@ fn browse_generic<D: chessdb::read::ReadDatabase>(
 ) -> Result<BrowseResult, D::Error> {
     use chessdb::read::{ProjectionCoverage, ReadSession};
     db.read(cancel, |s| {
+        use chessdb::profile::{supports, Profile as P, SupportedProfile as S};
+        for profile in [
+            P::Read,
+            P::QueryPages,
+            P::QueryWitnesses,
+            P::QueryCount,
+            P::OpeningExplorer,
+            P::RecordStream,
+        ] {
+            assert!(supports(s.profiles(), S::experimental(profile)));
+        }
         let mut records = Vec::new();
         let mut inventory = None;
         let mut scratch = <D::Session<'_> as ReadSession>::Scratch::default();

@@ -1133,6 +1133,18 @@ impl chessdb::BorrowedVariations for ReadSnapshot<'_> {
 impl chessdb::read::ReadDatabase for NativeDatabase {
     type Error = Error;
     type Session<'a> = ReadSnapshot<'a>;
+    fn write_profiles(&self) -> &[chessdb::profile::SupportedProfile] {
+        use chessdb::profile::{Profile as P, SupportedProfile as S};
+        const PROFILES: &[S] = &[
+            S::experimental(P::DurableBatchWriter),
+            S::experimental(P::IdempotentBatchWriter),
+        ];
+        if self.inner.handle_configuration().0 {
+            &[]
+        } else {
+            PROFILES
+        }
+    }
     fn read<T>(
         &self,
         cancel: &Cancel,
@@ -1146,6 +1158,20 @@ impl chessdb::read::ReadSession for ReadSnapshot<'_> {
     type Error = Error;
     type Scratch = ();
     type Coverage = chessdb::read::StoredLogicalCoverage;
+    fn profiles(&self) -> &[chessdb::profile::SupportedProfile] {
+        use chessdb::profile::{Profile as P, SupportedProfile as S};
+        const PROFILES: &[S] = &[
+            S::experimental(P::Read),
+            S::experimental(P::QueryPages),
+            S::experimental(P::QueryWitnesses),
+            S::experimental(P::QueryCount),
+            S::experimental(P::OpeningExplorer),
+            S::experimental(P::RecordStream),
+            S::experimental(P::BorrowedRecords),
+            S::experimental(P::BorrowedVariations),
+        ];
+        PROFILES
+    }
     fn driver(&self) -> chessdb::read::DriverDescriptor {
         chessdb::read::DriverDescriptor::new("io.github.forceply.plybyte", "PlyByte")
     }
