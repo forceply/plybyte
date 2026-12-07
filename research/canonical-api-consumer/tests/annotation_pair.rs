@@ -13,6 +13,13 @@ use std::time::Duration;
 fn atom(scope: Scope, criterion: Criterion) -> q::Expr<q::RecordAtom> {
     q::Expr::atom(q::RecordAtom::Annotation(Predicate::new(scope, criterion)))
 }
+// In the native format, zero is a reference to entity 0, not absence.
+// This fixture has no entity records, so all eight game entity references
+// must be -1. Do not weaken CBVault's malformed-reference validation.
+fn no_entities(record: &mut [u8; 192]) {
+    record[0x18..0x58].fill(0xff);
+}
+
 #[test]
 fn coordinated_plain_annotations_and_explicit_inventory() {
     let temp = TempDb::create("coordinated-annotations");
@@ -26,7 +33,7 @@ fn coordinated_plain_annotations_and_explicit_inventory() {
             twocbh::symbols_annotation(3, 0, 0),
         ],
     )]));
-    builder.annotated_game(e4, a);
+    no_entities(builder.annotated_game(e4, a));
     let a = builder.annotations(&twocbh::annotations(&[(
         0,
         vec![
@@ -34,8 +41,8 @@ fn coordinated_plain_annotations_and_explicit_inventory() {
             twocbh::symbols_annotation(5, 0, 0),
         ],
     )]));
-    builder.annotated_game(d4, a);
-    builder.game(e4);
+    no_entities(builder.annotated_game(d4, a));
+    no_entities(builder.game(e4));
     builder.write_to(&temp);
     let source = temp.base();
     let cb = Database::open(&source).unwrap();
