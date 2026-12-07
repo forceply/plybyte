@@ -1148,3 +1148,84 @@ impl chessdb::BorrowedVariations for ReadSnapshot<'_> {
         })
     }
 }
+
+impl chessdb::read::ReadDatabase for NativeDatabase {
+    type Error = Error;
+    type Session<'a> = ReadSnapshot<'a>;
+    fn read<T>(
+        &self,
+        cancel: &Cancel,
+        operation: impl FnOnce(&Self::Session<'_>) -> plybyte_core::Result<T>,
+    ) -> plybyte_core::Result<T> {
+        NativeDatabase::read(self, cancel, operation)
+    }
+}
+
+impl chessdb::read::ReadSession for ReadSnapshot<'_> {
+    type Error = Error;
+    type Scratch = ();
+    type Coverage = chessdb::read::StoredLogicalCoverage;
+    fn driver(&self) -> chessdb::read::DriverDescriptor {
+        chessdb::read::DriverDescriptor::new("io.github.forceply.plybyte", "PlyByte")
+    }
+    fn snapshot(&self) -> Snapshot {
+        self.id()
+    }
+    fn consistency(&self) -> chessdb::read::Consistency {
+        chessdb::read::Consistency::Transactional
+    }
+    fn supports_eligibility(&self, scope: chessdb::query::Eligibility) -> bool {
+        chessdb::query::Capabilities::eligibility(&self.shared_metadata_capabilities(), scope)
+    }
+    fn browse(
+        &self,
+        scope: chessdb::query::Eligibility,
+        request: &chessdb::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb::query::Page> {
+        self.shared_query_page(
+            &chessdb::query::Query::new(chessdb::query::Expr::True).with_eligibility(scope),
+            request,
+        )
+    }
+    fn read_record(
+        &self,
+        id: GameId,
+        _: &mut (),
+    ) -> plybyte_core::Result<chessdb::read::ReadRecord<Self::Coverage>> {
+        Ok(chessdb::read::ReadRecord {
+            record: self.record(id)?,
+            coverage: chessdb::read::StoredLogicalCoverage,
+        })
+    }
+}
+
+impl chessdb::read::SearchCount for ReadSnapshot<'_> {
+    fn query_count(&self, query: &chessdb::query::Query) -> plybyte_core::Result<u64> {
+        self.shared_query_count(query)
+    }
+}
+
+impl chessdb::read::OpeningExplorer for ReadSnapshot<'_> {
+    fn opening_statistics(
+        &self,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+    ) -> plybyte_core::Result<chessdb::query::OpeningStatistics> {
+        self.shared_opening_statistics(query, target)
+    }
+    fn opening_rows(
+        &self,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        request: &chessdb::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb::query::OpeningRows> {
+        self.shared_opening_rows(query, target, request)
+    }
+    fn opening_count(
+        &self,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+    ) -> plybyte_core::Result<u64> {
+        self.shared_opening_count(query, target)
+    }
+}

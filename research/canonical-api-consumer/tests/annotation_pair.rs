@@ -70,6 +70,21 @@ fn coordinated_plain_annotations_and_explicit_inventory() {
     )
     .unwrap();
     assert_eq!(imported.committed, 3);
+    let (source_records, source_inventory) = browse_generic(&cb, &c).unwrap();
+    let (stored_records, stored_inventory) = browse_generic(&db, &c).unwrap();
+    assert_eq!(source_records, stored_records);
+    assert_eq!(source_inventory, Inventory::NativeSource);
+    assert_eq!(stored_inventory, Inventory::StoredLogical);
+    assert_eq!(
+        source_records
+            .iter()
+            .map(|(id, _)| id.0)
+            .collect::<Vec<_>>(),
+        [1, 2, 3]
+    );
+    chessdb::read::ReadDatabase::read(&cb, &c, |s| check_opening(s)).unwrap();
+    chessdb::read::ReadDatabase::read(&db, &c, |s| check_opening(s)).unwrap();
+
     let any = atom(Scope::Any, Criterion::Any);
     let alpha = atom(Scope::MainlineMove, Criterion::WholeWord("alpha".into()));
     let symbol = atom(Scope::Any, Criterion::Symbol(3));
@@ -192,4 +207,67 @@ fn canonical_query_identity() {
     let _: &plybyte::query::Query = &query;
     let board = gigachess::Board::startpos();
     let _ = chessdb::query::ExactPosition::from_board(&board);
+}
+
+type BrowseResult = (Vec<(chessdb::GameId, Vec<u16>)>, Inventory);
+fn browse_generic<D: chessdb::read::ReadDatabase>(
+    db: &D,
+    cancel: &Cancel,
+) -> Result<BrowseResult, D::Error> {
+    use chessdb::read::{ProjectionCoverage, ReadSession};
+    db.read(cancel, |s| {
+        let mut records = Vec::new();
+        let mut inventory = None;
+        let mut scratch = <D::Session<'_> as ReadSession>::Scratch::default();
+        let mut request = q::PageRequest::new(1).unwrap();
+        loop {
+            let page = s.browse(q::Eligibility::Games, &request)?;
+            assert_eq!(page.exact_total, None);
+            for id in page.ids {
+                let value = s.read_record(id, &mut scratch)?;
+                assert_eq!(value.record.game.header.id, id);
+                let observed = value.coverage.summary().inventory();
+                assert!(inventory.is_none_or(|old| old == observed));
+                inventory = Some(observed);
+                records.push((
+                    id,
+                    value
+                        .record
+                        .game
+                        .line
+                        .moves
+                        .iter()
+                        .map(|m| m.word)
+                        .collect(),
+                ));
+            }
+            match page.next {
+                Some(cursor) => request = q::PageRequest::new(1).unwrap().after(cursor),
+                None => break,
+            }
+        }
+        assert_eq!(
+            s.browse(q::Eligibility::Games, &q::PageRequest::count_only())?
+                .exact_total,
+            Some(3)
+        );
+        Ok((records, inventory.expect("fixture has games")))
+    })
+}
+
+fn check_opening<
+    S: chessdb::read::ReadSession + chessdb::read::OpeningExplorer + chessdb::read::SearchCount,
+>(
+    s: &S,
+) -> Result<(), S::Error> {
+    let query = q::Query::new(q::Expr::True);
+    let target = q::ExactPosition::from_board(&Board::startpos());
+    let stats = s.opening_statistics(&query, &target)?;
+    assert_eq!(stats.total, 3);
+    assert_eq!(s.opening_count(&query, &target)?, 3);
+    assert_eq!(s.query_count(&query)?, 3);
+    let rows = s.opening_rows(&query, &target, &q::PageRequest::new(1).unwrap())?;
+    assert_eq!(rows.page.ids, [chessdb::GameId(1)]);
+    assert_eq!(rows.page.exact_total, None);
+    Ok(())
 }

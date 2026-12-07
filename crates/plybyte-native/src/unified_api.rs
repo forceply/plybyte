@@ -1126,19 +1126,7 @@ impl plybyte_index::advanced::records::RecordSource for Pinned<'_> {
     }
 }
 pub(crate) fn shared_query_error(error: chessdb::query::QueryError) -> Error {
-    use chessdb::query::QueryError as Q;
-    match error {
-        Q::Invalid(s) => Error::Invalid(s.into()),
-        Q::Unsupported(s) => Error::Unsupported(s),
-        Q::Undecodable(s) => Error::Corrupt(s.into()),
-        Q::Cancelled => Error::Cancelled,
-        Q::StaleCursor => Error::StaleCursor,
-        Q::CursorQueryMismatch => Error::Invalid("cursor query mismatch".into()),
-        Q::SnapshotConflict => Error::Conflict,
-        Q::ResourceLimit => Error::Invalid("shared query resource limit".into()),
-        Q::Backend(s) => Error::Io(s.into()),
-        _ => Error::Io(format!("shared query failure: {error}")),
-    }
+    error.into()
 }
 pub struct NativeQueryCapabilities {
     witnesses: bool,
