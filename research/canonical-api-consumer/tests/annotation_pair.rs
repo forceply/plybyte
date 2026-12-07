@@ -347,12 +347,12 @@ fn check_stream<S: chessdb::read::RecordStream>(
         Ok(())
     })?;
     assert_eq!(delivered, expected.len());
-    assert_eq!(catalogue.games, expected.len() as u64);
+    assert_eq!(catalogue.active.games, expected.len() as u64);
     assert_eq!(catalogue.selected, expected.len() as u64);
     let analyses = session.stream_records(q::Eligibility::Analysis, |_| {
         panic!("game delivered as analysis")
     })?;
-    assert_eq!(analyses.games, expected.len() as u64);
+    assert_eq!(analyses.active.games, expected.len() as u64);
     assert_eq!(analyses.selected, 0);
     assert!(
         matches!(session.stream_records(q::Eligibility::GuidingTexts, |_| panic!("unsupported scope delivered")), Err(e) if e.kind() == ErrorKind::Unsupported)

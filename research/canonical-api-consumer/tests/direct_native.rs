@@ -181,8 +181,11 @@ fn direct_nested_tree_coverage_and_committed_prefix() {
         )
         .unwrap();
         assert_eq!(catalogue.selected, 2);
-        assert_eq!(catalogue.games, 2);
-        assert_eq!(catalogue.guiding_texts + catalogue.inactive, 1);
+        assert_eq!(catalogue.active.games, 2);
+        assert_eq!(
+            u128::from(catalogue.active.guiding_texts) + catalogue.marked_deleted.total(),
+            1
+        );
         assert_eq!(count, 2);
         let out = TempDb::create("direct-native-output");
         let db = NativeDatabase::create(

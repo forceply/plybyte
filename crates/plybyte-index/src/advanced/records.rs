@@ -492,7 +492,7 @@ mod tests {
         assert!(!CompiledMetadata::new(q.clone()).unwrap().header_matches(&r));
         q.scope = Eligibility::GamesAndAnalysis;
         assert!(CompiledMetadata::new(q.clone()).unwrap().header_matches(&r));
-        r.kind = RecordKind::Inactive;
+        r.kind = RecordKind::NonPlayable;
         assert!(!CompiledMetadata::new(q).unwrap().header_matches(&r));
         assert_eq!(fold("GONZA\u{301}LEZ"), fold("González"));
         assert_eq!(fold("И\u{306}"), fold("Й"));

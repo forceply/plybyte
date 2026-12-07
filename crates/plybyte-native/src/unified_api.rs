@@ -5469,7 +5469,6 @@ mod tests {
             RecordKind::Analysis,
             RecordKind::GuidingText,
             RecordKind::NonPlayable,
-            RecordKind::Inactive,
         ] {
             let mut attrs = RecordAttributes::authored(&g).unwrap();
             attrs.kind = kind;

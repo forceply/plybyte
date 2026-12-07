@@ -18,7 +18,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         vec![
             RecordKind::Game,
             RecordKind::Analysis,
-            RecordKind::Inactive,
+            RecordKind::Game,
             RecordKind::GuidingText
         ]
     );
