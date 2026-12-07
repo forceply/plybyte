@@ -85,6 +85,15 @@ fn coordinated_plain_annotations_and_explicit_inventory() {
     chessdb::read::ReadDatabase::read(&cb, &c, |s| check_opening(s)).unwrap();
     chessdb::read::ReadDatabase::read(&db, &c, |s| check_opening(s)).unwrap();
 
+    chessdb::read::ReadDatabase::read(&cb, &c, |s| {
+        check_stream(s, &source_records, source_inventory)
+    })
+    .unwrap();
+    chessdb::read::ReadDatabase::read(&db, &c, |s| {
+        check_stream(s, &stored_records, stored_inventory)
+    })
+    .unwrap();
+
     let any = atom(Scope::Any, Criterion::Any);
     let alpha = atom(Scope::MainlineMove, Criterion::WholeWord("alpha".into()));
     let symbol = atom(Scope::Any, Criterion::Symbol(3));
@@ -269,5 +278,48 @@ fn check_opening<
     let rows = s.opening_rows(&query, &target, &q::PageRequest::new(1).unwrap())?;
     assert_eq!(rows.page.ids, [chessdb::GameId(1)]);
     assert_eq!(rows.page.exact_total, None);
+    Ok(())
+}
+
+fn check_stream<S: chessdb::read::RecordStream>(
+    session: &S,
+    expected: &[(chessdb::GameId, Vec<u16>)],
+    inventory: Inventory,
+) -> Result<(), S::Error> {
+    use chessdb::read::{ClassifiedError, ErrorKind, ProjectionCoverage};
+    let mut delivered = 0;
+    let catalogue = session.stream_records(q::Eligibility::GamesAndAnalysis, |r| {
+        assert_eq!(r.record.game.header.id, expected[delivered].0);
+        assert_eq!(
+            r.record
+                .game
+                .line
+                .moves
+                .iter()
+                .map(|n| n.word)
+                .collect::<Vec<_>>(),
+            expected[delivered].1
+        );
+        assert_eq!(r.coverage.summary().inventory(), inventory);
+        delivered += 1;
+        Ok(())
+    })?;
+    assert_eq!(delivered, expected.len());
+    assert_eq!(catalogue.games, expected.len() as u64);
+    assert_eq!(catalogue.selected, expected.len() as u64);
+    let analyses = session.stream_records(q::Eligibility::Analysis, |_| {
+        panic!("game delivered as analysis")
+    })?;
+    assert_eq!(analyses.games, expected.len() as u64);
+    assert_eq!(analyses.selected, 0);
+    assert!(
+        matches!(session.stream_records(q::Eligibility::GuidingTexts, |_| panic!("unsupported scope delivered")), Err(e) if e.kind() == ErrorKind::Unsupported)
+    );
+    let mut prefix = 0;
+    assert!(matches!(session.stream_records(q::Eligibility::Games, |_| {
+        prefix += 1;
+        Err(chessdb::record::Error::Cancelled)
+    }), Err(e) if e.kind() == ErrorKind::Cancelled));
+    assert_eq!(prefix, 1);
     Ok(())
 }
