@@ -109,7 +109,7 @@ The earlier 0.2 release workflow and lock cannot publish the coordinated
 now implemented; normal/build dependency notice inventory completed
 156 packages with 98 unique license texts and zero missing local texts.
 The six-platform wheel/add-on, strict PyPI metadata, assembled npm install
-and 64-bit lossless ID gates are separate [workflow 47680775371](https://github.com/itshak/plybyte/actions/runs/47680775371).
+and 64-bit lossless ID gates are separate [workflow 47680775371](https://github.com/forceply/plybyte/actions/runs/47680775371).
 Use actual completed results; staged dependencies alone do not imply binary
 qualification.
 
@@ -167,4 +167,4 @@ No new GUI annotation capability enabled.
 
 ## Completed Rust archive rehearsal
 
-[Workflow 47680244047](https://github.com/itshak/plybyte/actions/runs/47680244047) passed all six platforms (Linux, Windows and macOS, each x64 and ARM64). All thirteen normalized archives, external consumer identity/operation checks, and both CLI installations passed. Exact per-platform receipts are under coordinated-receipts/47680244047. This is an unpublished archive rehearsal; registry-only resolution is a post-publication gate. No tags or registry uploads were made.
+[Workflow 47680244047](https://github.com/forceply/plybyte/actions/runs/47680244047) passed all six platforms (Linux, Windows and macOS, each x64 and ARM64). All thirteen normalized archives, external consumer identity/operation checks, and both CLI installations passed. Exact per-platform receipts are under coordinated-receipts/47680244047. This is an unpublished archive rehearsal; registry-only resolution is a post-publication gate. No tags or registry uploads were made.

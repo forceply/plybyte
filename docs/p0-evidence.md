@@ -7,4 +7,4 @@
 - Benchmark laboratory run 47188872428 passed: CBVault release smoke archive and all companion hashes verified; both CBH/2CBH yielded 25,000 games, 1,648,722 plies, identical projection SHA-256 d7b2bebad945cbe15f8d5c5eb98c38c1b34abe3491391bfee3253f79307576d2 (moves, keys, setup, names/event/site).
 - Correctness PR run 47188884418: Linux x86-64, Linux ARM64, Windows and feature boundary jobs passed at inspection; macOS queued. Do not treat queued status as pass.
 
-The harness self-comparison uses the same oracle executable on both sides and is not storage performance evidence. No physical backend selected, no durable crash tests on actual candidate engines yet, no full annotated corpus import. Public draft PR #1 tracks integration. All CI references are in https://github.com/itshak/plybyte/actions.
+The harness self-comparison uses the same oracle executable on both sides and is not storage performance evidence. No physical backend selected, no durable crash tests on actual candidate engines yet, no full annotated corpus import. Public draft PR #1 tracks integration. All CI references are in https://github.com/forceply/plybyte/actions.

@@ -75,3 +75,13 @@ oracle/benchmark controls. The independent canonical-api-consumer workspace
 reuses the freely redistributable paired annotation and attachment fixture
 with the actual new APIs and explicit inventory rejection. Public CI
 includes this gate. No registry-only qualification is claimed yet.
+
+## ForcePly registry release
+
+The repository moved to https://github.com/forceply/plybyte. All shipped
+upstream dependencies resolve published GigaChess 0.4.1, ChessDB 0.2.0
+and CBVault 0.5.0 archives; no development Git overrides remain in the
+release workspace. Registry-only correctness passed at 4edbec7. The
+separately qualified PGN indicator fix d97f754 is included, and the
+ForcePly source must pass fresh correctness and direct-distribution gates.
+Historical receipts retain their original identities.

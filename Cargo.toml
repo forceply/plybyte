@@ -7,7 +7,7 @@ version = "0.3.0"
 edition = "2021"
 license = "MIT"
 rust-version = "1.88"
-repository = "https://github.com/itshak/plybyte"
+repository = "https://github.com/forceply/plybyte"
 
 [workspace.dependencies]
 gigachess = "0.4.1"

@@ -51,7 +51,7 @@ jobs:
           set -euo pipefail
           root="$RUNNER_TEMP/external-preview"
           mkdir -p "$root/tests" "$root/src"
-          printf '[package]\nname="preview-consumer"\nversion="0.0.0"\nedition="2021"\n[dependencies]\nplybyte={git="https://github.com/itshak/plybyte.git",rev="%s",features=["cbvault"]}\n[dev-dependencies]\nserde_json="1"\nchessdb="0.2"\ngigachess="0.4"\n' "$GITHUB_SHA" > "$root/Cargo.toml"
+          printf '[package]\nname="preview-consumer"\nversion="0.0.0"\nedition="2021"\n[dependencies]\nplybyte={git="https://github.com/forceply/plybyte.git",rev="%s",features=["cbvault"]}\n[dev-dependencies]\nserde_json="1"\nchessdb="0.2"\ngigachess="0.4"\n' "$GITHUB_SHA" > "$root/Cargo.toml"
           # The test uses the canonical public exports, not a second local core.
           sed '/^#!\[cfg(feature = "native")\]/d' crates/plybyte/tests/canonical_native.rs | sed 's/plybyte_core::/plybyte::/g' > "$root/tests/workflow.rs"
           printf 'fn main() {}\n' > "$root/src/main.rs"

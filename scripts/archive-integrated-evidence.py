@@ -16,7 +16,7 @@ s=json.loads((src/"integrated/matrix-summary.json").read_text())
 if identity["source_revision"]!=a.revision or identity["canonical_sha256"]!=s["corpus_sha256"] or s["plan_sha256"]!=plan_sha:
     raise SystemExit("artifact revision, corpus or workload identity differs")
 if not s["pairs"]:raise SystemExit("empty matrix")
-lines=[f"# Verified {identity['tier']} integration evidence","",f"Source: `{a.revision}`",f"CI: https://github.com/itshak/plybyte/actions/runs/{a.run}",
+lines=[f"# Verified {identity['tier']} integration evidence","",f"Source: `{a.revision}`",f"CI: https://github.com/forceply/plybyte/actions/runs/{a.run}",
        f"Corpus: {identity['record_count']:,} games, {identity['mainline_plies']:,} mainline plies; canonical SHA-256 `{s['corpus_sha256']}`.",
        "", "| Pair | Baseline median (µs) | Candidate median (µs) | Median paired speedup |","|---|---:|---:|---:|"]
 runs=0;samples=0

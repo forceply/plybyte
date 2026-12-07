@@ -8,11 +8,11 @@ assert os.environ["GITHUB_REF"]=="refs/tags/"+tag
 assert os.environ["CONFIRMATION"]=="publish "+tag
 rid=os.environ["RUN_ID"];assert re.fullmatch(r"[0-9]+",rid)
 sha=subprocess.check_output(["git","rev-parse","HEAD"],text=True,cwd=root).strip()
-run=json.loads(subprocess.check_output(["gh","api",f"repos/itshak/plybyte/actions/runs/{rid}"]))
+run=json.loads(subprocess.check_output(["gh","api",f"repos/forceply/plybyte/actions/runs/{rid}"]))
 assert run["path"].split("@")[0]==".github/workflows/release-prepare.yml"
 assert run["event"]=="workflow_dispatch" and run["conclusion"]=="success"
-assert run["head_sha"]==sha and run["head_repository"]["full_name"]=="itshak/plybyte"
-subprocess.run(["gh","run","download",rid,"--repo","itshak/plybyte","--name","release-bundle","--dir","bundle"],check=True)
+assert run["head_sha"]==sha and run["head_repository"]["full_name"].lower()=="forceply/plybyte"
+subprocess.run(["gh","run","download",rid,"--repo","forceply/plybyte","--name","release-bundle","--dir","bundle"],check=True)
 d=pathlib.Path("bundle");m=json.loads((d/"manifest.json").read_text())
 assert m["source_revision"]==sha and m["version"]==version and m["run_id"]==rid
 expected=set()

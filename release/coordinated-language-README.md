@@ -12,6 +12,6 @@ Use the lossless interface for arbitrary 64-bit IDs and generations.
 
 Official LMDB 1.0.3, 4 KiB pages. No production database-format or API
 stability guarantee in this pre-1.0 preview. Keep canonical exports and
-verified backups. See https://github.com/itshak/plybyte for qualified
+verified backups. See https://github.com/forceply/plybyte for qualified
 capabilities and current limitations. Original native annotation coverage
 must not be inferred from imported stored logical text and symbols.

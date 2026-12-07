@@ -14,7 +14,7 @@ assert not any(p.get("source","").startswith("git+") for p in tomllib.loads((roo
 names=["plybyte-lmdb-sys","plybyte-heed3","plybyte-core","plybyte-index","plybyte-native","plybyte","plybyte-cli"]
 def registry_version(name):
     req=urllib.request.Request(f"https://crates.io/api/v1/crates/{name}/{version}",
-        headers={"User-Agent":"PlyByte publication (https://github.com/itshak/plybyte)"})
+        headers={"User-Agent":"PlyByte publication (https://github.com/forceply/plybyte)"})
     try:
         with urllib.request.urlopen(req,timeout=20) as response:
             return json.load(response)["version"]

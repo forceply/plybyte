@@ -11,7 +11,7 @@ branch. At this checkpoint the six-platform verified native
 revision is f3b60721e205c79c06a03563a09ba67d297d1cfd.
 
     [dependencies]
-    plybyte = { git = "https://github.com/itshak/plybyte.git", rev = "f3b60721e205c79c06a03563a09ba67d297d1cfd", features = ["cbvault"] }
+    plybyte = { git = "https://github.com/forceply/plybyte.git", rev = "f3b60721e205c79c06a03563a09ba67d297d1cfd", features = ["cbvault"] }
 
 Commit the consumer lockfile. Use Rust 1.97.1, C compiler and libclang.
 Official LMDB 1.0.3, GigaChess 0.3.1 and optional CBVault 0.4.0.

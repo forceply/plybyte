@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory(prefix="release-language-") as tmp:
     # Publish one natural Python distribution with an explicitly provisional
     # API, leaving the compiled module's original PyInit symbol unchanged.
     p=src/"pyproject.toml";s=p.read_text().replace('name="plybyte-chess-probe"','name="plybyte"')
-    s=s.replace('requires-python=">=3.9"','requires-python=">=3.9"\ndescription="Experimental native chess database library"\nlicense="MIT AND Apache-2.0 AND OLDAP-2.8"\n[project.urls]\nRepository="https://github.com/itshak/plybyte"')
+    s=s.replace('requires-python=">=3.9"','requires-python=">=3.9"\ndescription="Experimental native chess database library"\nlicense="MIT AND Apache-2.0 AND OLDAP-2.8"\n[project.urls]\nRepository="https://github.com/forceply/plybyte"')
     s=s.replace('[tool.maturin]','[tool.maturin]\npython-source="python"\nmodule-name="plybyte.plybyte_chess_probe"')
     p.write_text(s,encoding="utf-8")
     pkg=src/"python/plybyte";pkg.mkdir(parents=True)

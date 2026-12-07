@@ -193,20 +193,20 @@ actual source hashes, not relabeled as tests of 07503cd.
 
 | Gate | Run |
 |---|---|
-| Shared contracts (3 platforms) | [47675178869](https://github.com/itshak/plybyte/actions/runs/47675178869) |
+| Shared contracts (3 platforms) | [47675178869](https://github.com/forceply/plybyte/actions/runs/47675178869) |
 | CBVault correctness (6 jobs) | [47675215628](https://github.com/itshak/cbvault/actions/runs/47675215628) |
 | CBVault annotation (2 tiers) | [47675215656](https://github.com/itshak/cbvault/actions/runs/47675215656) |
-| Original integrated correctness (8 jobs) | [47675445990](https://github.com/itshak/plybyte/actions/runs/47675445990) |
-| Native annotation (2 tiers) | [47675448632](https://github.com/itshak/plybyte/actions/runs/47675448632) |
-| Metadata paired (2 tiers; generated cross-backend fixture) | [47675445374](https://github.com/itshak/plybyte/actions/runs/47675445374) |
-| Ranked explorer (3 fixtures) | [47675451900](https://github.com/itshak/plybyte/actions/runs/47675451900) |
-| Indexed explorer (2 tiers) | [47675454846](https://github.com/itshak/plybyte/actions/runs/47675454846) |
-| Equivalent Material (2 tiers) | [47675458060](https://github.com/itshak/plybyte/actions/runs/47675458060) |
-| Reference page (4 jobs) | [47675467657](https://github.com/itshak/plybyte/actions/runs/47675467657) |
-| Tantivy | [47675356098](https://github.com/itshak/plybyte/actions/runs/47675356098) |
-| Million-game selected | [47675461634](https://github.com/itshak/plybyte/actions/runs/47675461634) |
-| Corrected platform | [47676369043](https://github.com/itshak/plybyte/actions/runs/47676369043) |
-| Corrected convergence | [47676384825](https://github.com/itshak/plybyte/actions/runs/47676384825) |
+| Original integrated correctness (8 jobs) | [47675445990](https://github.com/forceply/plybyte/actions/runs/47675445990) |
+| Native annotation (2 tiers) | [47675448632](https://github.com/forceply/plybyte/actions/runs/47675448632) |
+| Metadata paired (2 tiers; generated cross-backend fixture) | [47675445374](https://github.com/forceply/plybyte/actions/runs/47675445374) |
+| Ranked explorer (3 fixtures) | [47675451900](https://github.com/forceply/plybyte/actions/runs/47675451900) |
+| Indexed explorer (2 tiers) | [47675454846](https://github.com/forceply/plybyte/actions/runs/47675454846) |
+| Equivalent Material (2 tiers) | [47675458060](https://github.com/forceply/plybyte/actions/runs/47675458060) |
+| Reference page (4 jobs) | [47675467657](https://github.com/forceply/plybyte/actions/runs/47675467657) |
+| Tantivy | [47675356098](https://github.com/forceply/plybyte/actions/runs/47675356098) |
+| Million-game selected | [47675461634](https://github.com/forceply/plybyte/actions/runs/47675461634) |
+| Corrected platform | [47676369043](https://github.com/forceply/plybyte/actions/runs/47676369043) |
+| Corrected convergence | [47676384825](https://github.com/forceply/plybyte/actions/runs/47676384825) |
 
 Equivalent Material at 1aacbae: all twelve workload/tier median ratios
 were 0.801–0.983 (shared versus legacy, identical membership), i.e.
@@ -217,7 +217,7 @@ fixture either-player rows improved from 27.803 to 16.850 ms; both-player
 rows improved from 22.193 to 2.723 ms. Exact output identity was checked.
 The 25k unfiltered e4 rows median fluctuated from 3.261 ms at a3cc8ac
 and 3.526 ms control to 4.647 ms optimized; retain this result, not a
-claim of uniform acceleration. A repeat ranked run on 07503cd is [47676727520](https://github.com/itshak/plybyte/actions/runs/47676727520). These are public native timings, not the authenticated
+claim of uniform acceleration. A repeat ranked run on 07503cd is [47676727520](https://github.com/forceply/plybyte/actions/runs/47676727520). These are public native timings, not the authenticated
 BlindBase frozen-fixture benchmark. The latter remains a distinct
 consumer gate.
 

@@ -31,7 +31,7 @@ categories = [
     "external-ffi-bindings",
 ]
 license = "Apache-2.0 AND OLDAP-2.8"
-repository = "https://github.com/itshak/plybyte"
+repository = "https://github.com/forceply/plybyte"
 
 [features]
 asan = []
