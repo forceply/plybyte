@@ -155,23 +155,52 @@ def main():
     sources={p["name"]:p["source"] for p in meta["packages"] if p["name"] in CB_ORDER+["chessdb","gigachess"]}
     lockfiles=[ROOT/"Cargo.lock"]
     if a.mode=="coordinated":
-        # Archive the exact source selected by the committed lock, without touching another worktree.
-        cb=next(p for p in meta["packages"] if p["name"]=="cbvault")
-        assert cb["source"].startswith("git+")
-        upstream=Path(cb["manifest_path"]).parents[2]
-        cbroot=out/"cbvault"; cbroot.mkdir()
-        revision=run(["git","rev-parse","HEAD"],upstream,capture=True).strip()
-        assert cb["source"].endswith("#"+revision)
-        with subprocess.Popen(["git","-C",str(upstream),"archive",revision],stdout=subprocess.PIPE) as proc:
-            with tarfile.open(fileobj=proc.stdout,mode="r|") as t:
-                t.extractall(cbroot,filter="data")
-            assert proc.wait()==0
-        run(["cargo","fetch","--locked"],cbroot)
-        lockfiles.append(cbroot/"Cargo.lock")
-        cbarchives=package(cbroot,out/"cb-target",CB_ORDER)
-        for n in CB_ORDER:
-            archive,=cbarchives.glob(n+"-0.5.0.crate")
-            register_archive(archive,registry)
+        # Rehearse the *real* package archives of any not-yet-published
+        # coordinated dependencies in topological order. Use only the
+        # sources selected by the committed development lock.
+        upstream_roots = {}
+        for name in ("gigachess", "chessdb", "cbvault"):
+            pkg = next(p for p in meta["packages"] if p["name"] == name)
+            if pkg["source"] == REGISTRY:
+                continue
+            assert pkg["source"].startswith("git+"), pkg
+            source = Path(pkg["manifest_path"]).parent
+            if name == "cbvault":
+                source = source.parents[1]
+            revision = run(["git","rev-parse","HEAD"],source,capture=True).strip()
+            assert pkg["source"].endswith("#"+revision), (name,revision)
+            dest = out / ("source-" + name)
+            dest.mkdir()
+            # GigaChess retains large historical benchmark evidence outside
+            # its published include list. Select committed package-relevant
+            # top-level files, not the unrelated archive of old experiments.
+            paths = []
+            if name == "gigachess":
+                top = set(run(["git","ls-tree","--name-only",revision],source,capture=True).splitlines())
+                paths = sorted(top & {"Cargo.toml","Cargo.lock","src","tests","examples",
+                    "benches","scripts","build.rs","README.md","docs","CHANGELOG.md",
+                    "MIGRATION.md","LICENSE","assets"})
+                assert {"Cargo.toml","Cargo.lock","src"}.issubset(paths)
+            with subprocess.Popen(["git","-C",str(source),"archive",revision,*paths],stdout=subprocess.PIPE) as proc:
+                with tarfile.open(fileobj=proc.stdout,mode="r|") as t:
+                    t.extractall(dest,filter="data")
+                assert proc.wait()==0
+            run(["cargo","fetch","--locked"],dest)
+            lockfiles.append(dest/"Cargo.lock")
+            upstream_roots[name] = (dest,pkg["version"])
+        mirror_locked(lockfiles,registry)
+        upstream_reports = []
+        for name in ("gigachess","chessdb","cbvault"):
+            if name not in upstream_roots:
+                continue
+            source,version = upstream_roots[name]
+            names = CB_ORDER if name == "cbvault" else [name]
+            for crate in names:
+                archives = package(source,out/("target-"+name),[crate],cfg)
+                archive = archives/f"{crate}-{version}.crate"
+                register_archive(archive,registry)
+                upstream_reports.append({"name":crate,"version":version,
+                    "sha256":hashlib.sha256(archive.read_bytes()).hexdigest()})
     else:
         # Deliberately fail closed if the coordinated development override remains.
         rootm=tomllib.loads((ROOT/"Cargo.toml").read_text())
@@ -180,7 +209,8 @@ def main():
         assert all(s==REGISTRY for s in sources.values()),sources
         # P0 owns final upstream version selection. Do not accept old public contracts.
         assert next(p["version"] for p in meta["packages"] if p["name"]=="chessdb").startswith("0.2.")
-    mirror_locked(lockfiles,registry)
+    if a.mode=="registry":
+        mirror_locked(lockfiles,registry)
     if a.mode=="registry":
         archives=package(ROOT,out/"target",ORDER)
         for n in ORDER:
@@ -207,7 +237,8 @@ def main():
         assert (sys/"lmdb/libraries/liblmdb"/f).read_bytes()==(ROOT/"benchmarks/lmdb-qualification/upstream/1.0.3"/f).read_bytes(),f
     report={"mode":a.mode,"source_revision":run(["git","rev-parse","HEAD"],capture=True).strip(),
             "upstream_sources":sources,"version":VERSION,"packages":reports,
-            "archive_builds":False,"publication":False}
+            "archive_builds":False,"publication":False,
+            "development_upstream_archives":upstream_reports if a.mode=="coordinated" else []}
     receipt=out/"report.json"
     receipt.write_text(json.dumps(report,indent=2)+"\n")
     if a.archive_only:return

@@ -2,7 +2,7 @@ name: Coordinated direct native qualification
 on:
   workflow_dispatch:
   push:
-    branches: [experiment/p6-direct-native-publication]
+    branches: [experiment/p6-direct-native-publication, experiment/p0-canonical-native-v03]
 permissions:
   contents: read
 jobs:
@@ -27,6 +27,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.97.1
+      - name: Short Windows Git checkout root
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+          "CARGO_HOME=C:\c" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "CARGO_NET_GIT_FETCH_WITH_CLI=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - run: rustup toolchain install 1.88.0 --profile minimal
       - uses: actions/setup-python@v5
         with:
