@@ -138,7 +138,10 @@ fn canonical_metadata_pairs_eco_and_stored_name_parts() {
     a.game.header.eco = Some("B20".into());
     a.attributes.eco = chessdb::metadata::Fact::Value(chessdb::metadata::EcoCode {
         code: 120,
-        sub: Some(3),
+        extension: Some(q::EcoExtension {
+            scheme: q::EcoScheme::ChessBase,
+            subdivision: 3,
+        }),
     });
     a.attributes.moves = Some(2);
     a.attributes.names[0].last = Some("González".into());
@@ -166,10 +169,22 @@ fn canonical_metadata_pairs_eco_and_stored_name_parts() {
         relation: q::RatingRelation::AbsoluteDifference,
         range: q::Range::new(2, 2),
     });
-    let eco = |lo, hi| {
+    let eco = |lo: Option<u8>, hi: Option<u8>| {
         meta(M::EcoRange(q::EcoRange {
-            from: q::EcoCode { code: 120, sub: lo },
-            to: q::EcoCode { code: 120, sub: hi },
+            from: q::EcoCode {
+                code: 120,
+                extension: lo.map(|subdivision| q::EcoExtension {
+                    scheme: q::EcoScheme::ChessBase,
+                    subdivision,
+                }),
+            },
+            to: q::EcoCode {
+                code: 120,
+                extension: hi.map(|subdivision| q::EcoExtension {
+                    scheme: q::EcoScheme::ChessBase,
+                    subdivision,
+                }),
+            },
         }))
     };
     let last = meta(M::Text {

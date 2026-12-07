@@ -1185,7 +1185,13 @@ impl chessdb::query::Capabilities for NativeQueryCapabilities {
         }
     }
 
+    fn eco_scheme(&self, scheme: chessdb::metadata::EcoScheme) -> bool {
+        scheme == chessdb::metadata::EcoScheme::ChessBase
+    }
     fn field(&self, field: chessdb::query::Field) -> bool {
+        if let chessdb::query::Field::Rating(_, kind) = field {
+            return kind == chessdb::metadata::RatingKind::ELO;
+        }
         use chessdb::query::{Field, NumberField, TextField};
         matches!(
             field,
@@ -1445,7 +1451,10 @@ impl chessdb::query::MetadataView for SharedHeader<'_> {
         if let Some((code, sub)) = self.attrs().and_then(|a| a.eco) {
             Fact::Value(EcoCode {
                 code,
-                sub: Some(sub),
+                extension: Some(chessdb::metadata::EcoExtension {
+                    scheme: chessdb::metadata::EcoScheme::ChessBase,
+                    subdivision: sub,
+                }),
             })
         } else {
             // PGN-authored records may have a known textual base ECO but

@@ -2,7 +2,10 @@
 //! ordinals and kind prefix remain unchanged. The public logical metadata
 //! contract does not contain these format-specific fields.
 use chessdb::{
-    metadata::{EcoCode, Fact, ProvenanceSchema, Score, SourceProvenance, TimeControls},
+    metadata::{
+        EcoCode, EcoExtension, EcoScheme, Fact, ProvenanceSchema, Score, SourceProvenance,
+        TimeControls,
+    },
     record::{
         records::{NameParts, RecordAttributes, RecordKind},
         Error, Game, Header,
@@ -155,7 +158,10 @@ fn eco_fact(kind: RecordKind, value: Option<(u16, u8)>, raw: Option<u16>) -> Fac
     if let Some((code, sub)) = value {
         return Fact::Value(EcoCode {
             code,
-            sub: Some(sub),
+            extension: Some(EcoExtension {
+                scheme: EcoScheme::ChessBase,
+                subdivision: sub,
+            }),
         });
     }
     // The original CBVault ECO encoding: 0 absent, 128..64127 code,
@@ -174,7 +180,16 @@ fn time_fact(flags: Option<u8>) -> Fact<TimeControls> {
 /// Borrowed old-wire projection for exact idempotent request digests.
 /// Reject a value the old row cannot represent rather than silently lose it.
 pub(crate) fn wire_ref(a: &RecordAttributes) -> Result<WireRef<'_>, Error> {
-    if matches!(a.eco, Fact::Value(e) if e.code > 499 || e.sub.is_some_and(|n| n > 127))
+    if a.additional.is_some()
+        || a.provenance
+            .as_ref()
+            .is_some_and(|p| p.view().origin.is_some())
+    {
+        return Err(Error::Unsupported(
+            "additional metadata in existing PlyByte format",
+        ));
+    }
+    if matches!(a.eco, Fact::Value(e) if e.code > 499 || e.extension.is_some_and(|n| !n.valid()))
         || matches!(a.time_controls, Fact::Value(t) if !t.valid())
     {
         return Err(Error::Invalid("invalid semantic metadata".into()));
@@ -196,7 +211,11 @@ pub(crate) fn wire_ref(a: &RecordAttributes) -> Result<WireRef<'_>, Error> {
         match a.eco {
             Fact::Value(EcoCode {
                 code,
-                sub: Some(sub),
+                extension:
+                    Some(EcoExtension {
+                        scheme: EcoScheme::ChessBase,
+                        subdivision: sub,
+                    }),
             }) => Some((code, sub)),
             Fact::Missing | Fact::Undecodable => {
                 // Older CBVault imports retained the structured value even for
@@ -282,7 +301,11 @@ impl StoredAttributes {
         let reconstructed = match eco {
             Fact::Value(EcoCode {
                 code,
-                sub: Some(sub),
+                extension:
+                    Some(EcoExtension {
+                        scheme: EcoScheme::ChessBase,
+                        subdivision: sub,
+                    }),
             }) => Some((code, sub)),
             _ => decoded_eco(self.native_eco_code),
         };
@@ -311,6 +334,7 @@ impl StoredAttributes {
             subround: self.subround,
             time_controls,
             provenance,
+            additional: None,
         })
     }
     pub fn authored(g: &Game) -> Result<Self, Error> {
@@ -362,7 +386,10 @@ mod tests {
             a.eco,
             Fact::Value(EcoCode {
                 code: 120,
-                sub: Some(3)
+                extension: Some(EcoExtension {
+                    scheme: EcoScheme::ChessBase,
+                    subdivision: 3
+                })
             })
         );
         assert_eq!(a.time_controls, Fact::Value(stored_time_controls(0x60)));
