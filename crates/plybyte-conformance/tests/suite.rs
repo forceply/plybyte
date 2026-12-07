@@ -7,7 +7,7 @@ fn shared_suite_memory_and_pgn() {
     let mut games = vec![];
     for i in 0..4 {
         let mut g = sample_game();
-        g.header.date.year = (i != 0).then_some(2020).unwrap_or(0);
+        g.header.date.year = if i != 0 { 2020 } else { 0 };
         g.header.white_elo = (i != 1).then_some(2400);
         g.header.id = tx.insert(g.clone()).unwrap();
         games.push(g);
