@@ -1162,6 +1162,7 @@ impl chessdb::read::ReadSession for ReadSnapshot<'_> {
         use chessdb::profile::{Profile as P, SupportedProfile as S};
         const PROFILES: &[S] = &[
             S::experimental(P::Read),
+            S::experimental(P::HeaderProjection),
             S::experimental(P::QueryPages),
             S::experimental(P::QueryWitnesses),
             S::experimental(P::QueryCount),
@@ -1182,6 +1183,9 @@ impl chessdb::read::ReadSession for ReadSnapshot<'_> {
     }
     fn consistency(&self) -> chessdb::read::Consistency {
         chessdb::read::Consistency::Transactional
+    }
+    fn supports_browse_count(&self, scope: chessdb::query::Eligibility) -> bool {
+        self.supports_eligibility(scope)
     }
     fn supports_eligibility(&self, scope: chessdb::query::Eligibility) -> bool {
         chessdb::query::Capabilities::eligibility(&self.shared_metadata_capabilities(), scope)
@@ -1204,6 +1208,7 @@ impl chessdb::read::ReadSession for ReadSnapshot<'_> {
         Ok(chessdb::read::ReadRecord {
             record: self.record(id)?,
             coverage: chessdb::read::StoredLogicalCoverage,
+            state: chessdb::lifecycle::RecordState::Active,
         })
     }
 }
@@ -1283,5 +1288,55 @@ impl chessdb::write::IdempotentBatchWriter for NativeDatabase {
         cancel: &Cancel,
     ) -> plybyte_core::Result<CommitReceipt> {
         NativeDatabase::commit_idempotent(self, expected, key, mutations, cancel)
+    }
+}
+
+impl chessdb::read::QueryPages for ReadSnapshot<'_> {
+    fn query_capabilities(&self) -> impl chessdb::query::Capabilities + '_ {
+        chessdb::query::QuerySession::capabilities(self)
+    }
+    fn query_page(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb::query::Page> {
+        self.shared_query_page(query, request)
+    }
+}
+impl chessdb::read::QueryWitnesses for ReadSnapshot<'_> {
+    fn witness_capabilities(&self) -> impl chessdb::query::Capabilities + '_ {
+        chessdb::query::QuerySession::witness_capabilities(self)
+    }
+    fn query_witnesses(
+        &self,
+        id: GameId,
+        query: &chessdb::query::Query,
+    ) -> plybyte_core::Result<Option<Vec<chessdb::query::Witness>>> {
+        chessdb::query::QuerySession::record_witnesses(
+            self,
+            id,
+            query,
+            chessdb::query::Cancellation::default(),
+        )
+    }
+}
+impl chessdb::header::HeaderReader for ReadSnapshot<'_> {
+    fn field_origin(&self, field: chessdb::query::Field) -> Option<chessdb::header::Origin> {
+        chessdb::query::Capabilities::field(&self.shared_metadata_capabilities(), field)
+            .then_some(chessdb::header::Origin::Indexed)
+    }
+    fn max_header_batch(&self) -> std::num::NonZeroUsize {
+        std::num::NonZeroUsize::new(10_000).unwrap()
+    }
+    fn visit_headers(
+        &self,
+        ids: &[GameId],
+        fields: &[chessdb::query::Field],
+        visitor: &mut impl chessdb::header::Visitor,
+    ) -> plybyte_core::Result<()> {
+        self.cancel.check()?;
+        chessdb::header::validate_request(self, ids, fields)?;
+        self.inner
+            .visit_shared_headers(ids, fields, self.cancel, visitor)
     }
 }

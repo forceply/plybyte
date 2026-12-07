@@ -1799,6 +1799,39 @@ impl Pinned<'_> {
             state.finish(view, scratch)
         }
     }
+    pub(crate) fn visit_shared_headers(
+        &self,
+        ids: &[GameId],
+        fields: &[chessdb::query::Field],
+        cancel: &Cancel,
+        visitor: &mut impl chessdb::header::Visitor,
+    ) -> Result<()> {
+        use chessdb::query::{Expr, Field, MetadataAtom, Query, RecordAtom};
+        let query = Query::new(if fields.is_empty() {
+            Expr::True
+        } else {
+            Expr::All(
+                fields
+                    .iter()
+                    .map(|f: &Field| Expr::atom(RecordAtom::Metadata(MetadataAtom::Present(*f))))
+                    .collect(),
+            )
+        });
+        let numeric = shared_numeric_header(&query);
+        let attrs = shared_needs_attributes(&query);
+        for &id in ids {
+            cancel.check()?;
+            let bytes = self
+                .tables
+                .header
+                .get(self.tx, &key(id))
+                .map_err(io)?
+                .ok_or(Error::NotFound)?;
+            let view = self.shared_header(id, bytes, numeric, attrs)?;
+            visitor.header(id, chessdb::header::Projection::new(fields, &view))?;
+        }
+        Ok(())
+    }
     fn shared_header<'a>(
         &self,
         id: GameId,
@@ -3867,6 +3900,7 @@ impl Pinned<'_> {
                 visit(ReadRecord {
                     record,
                     coverage: StoredLogicalCoverage,
+                    state: chessdb::lifecycle::RecordState::Active,
                 })?;
                 catalogue.delivered()
             })?;
@@ -3885,6 +3919,7 @@ impl Pinned<'_> {
                     visit(ReadRecord {
                         record: self.playable_record(id, c)?,
                         coverage: StoredLogicalCoverage,
+                        state: chessdb::lifecycle::RecordState::Active,
                     })?;
                     catalogue.delivered()?;
                 }
