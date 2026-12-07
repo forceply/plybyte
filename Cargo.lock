@@ -170,7 +170,7 @@ dependencies = [
 [[package]]
 name = "chessdb"
 version = "0.2.1"
-source = "git+https://github.com/itshak/chessdb.git?rev=863c00cf65ca1a2727bdbe702080c1860fb06288#863c00cf65ca1a2727bdbe702080c1860fb06288"
+source = "git+https://github.com/itshak/chessdb.git?rev=af1f68ac34f311d2bacae991a995c9aac1c1e8f8#af1f68ac34f311d2bacae991a995c9aac1c1e8f8"
 dependencies = [
  "gigachess",
  "serde",
