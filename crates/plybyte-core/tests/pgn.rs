@@ -63,3 +63,29 @@ fn multiple_records_and_unknown_values() {
     assert_eq!(g[0].header.white.name, None);
     assert_eq!(g[0].header.date, PartialDate::default());
 }
+
+#[test]
+fn explicit_move_indicators_are_branch_local_and_validated() {
+    for valid in [
+        "1.e4 1...e5 2. Nf3 *",
+        "1. e4 -- 2. Nf3 *",
+        "1. e4 (1. d4 1... Nf6 (1... d5)) 1... e5 *",
+        "[SetUp \"1\"]\n[FEN \"4k3/8/8/8/8/8/4P3/4K3 b - - 0 42\"]\n42... Kf7 43. e4 *",
+    ] {
+        assert!(parse(valid).is_ok(), "{valid}");
+    }
+    for invalid in [
+        "99... e4 *",
+        "1... e4 *",
+        "1.. e4 *",
+        "1.... e4 *",
+        "2. e4 *",
+        "1. 1. e4 *",
+        "1. e4 2... e5 *",
+        "1. e4 (2. d4) e5 *",
+        "1. e4 -- 3. Nf3 *",
+        "999999999999999999999999. e4 *",
+    ] {
+        assert!(parse(invalid).is_err(), "{invalid}");
+    }
+}
