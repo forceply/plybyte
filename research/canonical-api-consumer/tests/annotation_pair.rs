@@ -257,7 +257,9 @@ fn browse_generic<D: chessdb::read::ReadDatabase>(
             P::QueryPages,
             P::QueryWitnesses,
             P::QueryCount,
-            P::OpeningExplorer,
+            P::OpeningStatistics,
+            P::OpeningRows,
+            P::OpeningCount,
             P::RecordStream,
         ] {
             assert!(supports(s.profiles(), S::experimental(profile)));

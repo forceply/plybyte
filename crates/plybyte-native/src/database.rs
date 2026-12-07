@@ -1165,7 +1165,9 @@ impl chessdb::read::ReadSession for ReadSnapshot<'_> {
             S::experimental(P::QueryPages),
             S::experimental(P::QueryWitnesses),
             S::experimental(P::QueryCount),
-            S::experimental(P::OpeningExplorer),
+            S::experimental(P::OpeningStatistics),
+            S::experimental(P::OpeningRows),
+            S::experimental(P::OpeningCount),
             S::experimental(P::RecordStream),
             S::experimental(P::BorrowedRecords),
             S::experimental(P::BorrowedVariations),
@@ -1212,7 +1214,7 @@ impl chessdb::read::SearchCount for ReadSnapshot<'_> {
     }
 }
 
-impl chessdb::read::OpeningExplorer for ReadSnapshot<'_> {
+impl chessdb::read::OpeningStatistics for ReadSnapshot<'_> {
     fn opening_statistics(
         &self,
         query: &chessdb::query::Query,
@@ -1220,6 +1222,8 @@ impl chessdb::read::OpeningExplorer for ReadSnapshot<'_> {
     ) -> plybyte_core::Result<chessdb::query::OpeningStatistics> {
         self.shared_opening_statistics(query, target)
     }
+}
+impl chessdb::read::OpeningRows for ReadSnapshot<'_> {
     fn opening_rows(
         &self,
         query: &chessdb::query::Query,
@@ -1228,6 +1232,8 @@ impl chessdb::read::OpeningExplorer for ReadSnapshot<'_> {
     ) -> plybyte_core::Result<chessdb::query::OpeningRows> {
         self.shared_opening_rows(query, target, request)
     }
+}
+impl chessdb::read::OpeningCount for ReadSnapshot<'_> {
     fn opening_count(
         &self,
         query: &chessdb::query::Query,

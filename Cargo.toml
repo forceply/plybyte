@@ -19,8 +19,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Temporary development overrides; registry-only publication requires CBVault 0.5.1.
 [patch.crates-io]
-cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "7934311f4249e058b1d2a0f1dae7caa4b86102ae" }
-cbvault-format = { git = "https://github.com/itshak/cbvault.git", rev = "7934311f4249e058b1d2a0f1dae7caa4b86102ae" }
-cbvault-chess = { git = "https://github.com/itshak/cbvault.git", rev = "7934311f4249e058b1d2a0f1dae7caa4b86102ae" }
+cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "600b8f6407d0a03ecc3939c5683e072a1b4e8002" }
+cbvault-format = { git = "https://github.com/itshak/cbvault.git", rev = "600b8f6407d0a03ecc3939c5683e072a1b4e8002" }
+cbvault-chess = { git = "https://github.com/itshak/cbvault.git", rev = "600b8f6407d0a03ecc3939c5683e072a1b4e8002" }
 
-chessdb = { git = "https://github.com/itshak/chessdb.git", rev = "6585e13795940107b1fe2a909398cf10e8bc9a00" }
+chessdb = { git = "https://github.com/itshak/chessdb.git", rev = "442324895c5bb654ad77b505a49ec9cbacad1ed3" }
