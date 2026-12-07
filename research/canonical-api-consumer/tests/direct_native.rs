@@ -118,7 +118,7 @@ fn direct_nested_tree_coverage_and_committed_prefix() {
         for mode in [ReadMode::MappedPreferred, ReadMode::Positioned] {
             let db = Database::open_with_mode(fixture.base(), mode).unwrap();
             let mut reader = NativeRecordReader::new(&db);
-            let native = reader.read(1, &Cancel::default()).unwrap();
+            let native = reader.read(plybyte::GameId(1), &Cancel::default()).unwrap();
             let g = &native.record.game;
             assert_eq!(
                 g.start.board().unwrap().to_board96().unwrap(),
@@ -159,12 +159,15 @@ fn direct_nested_tree_coverage_and_committed_prefix() {
                 native.record.attributes.source_record,
                 Some(plybyte::GameId(1))
             );
-            let clean = reader.read(2, &Cancel::default()).unwrap();
+            let clean = reader.read(plybyte::GameId(2), &Cancel::default()).unwrap();
             assert_eq!(clean.coverage.source_items, 0);
             assert!(clean.record.game.line.initial_comments.is_empty());
             let c = Cancel::default();
             c.cancel();
-            assert!(matches!(reader.read(1, &c), Err(Error::Cancelled)));
+            assert!(matches!(
+                reader.read(plybyte::GameId(1), &c),
+                Err(Error::Cancelled)
+            ));
         }
         let mut count = 0;
         let catalogue = stream_playable_records(
@@ -210,7 +213,8 @@ fn direct_nested_tree_coverage_and_committed_prefix() {
         db.read(&Cancel::default(), |s| {
             assert_eq!(s.count()?, 1);
             let source = Database::open(fixture.base()).unwrap();
-            let expected = NativeRecordReader::new(&source).read(1, &Cancel::default())?;
+            let expected =
+                NativeRecordReader::new(&source).read(plybyte::GameId(1), &Cancel::default())?;
             assert_eq!(s.record(plybyte::GameId(1))?, expected.record);
             Ok(())
         })
@@ -277,7 +281,7 @@ fn custom_board96_and_null_moves_are_not_text_roundtripped() {
     for f in [classic, modern] {
         let db = Database::open(f.base()).unwrap();
         let r = NativeRecordReader::new(&db)
-            .read(1, &Cancel::default())
+            .read(plybyte::GameId(1), &Cancel::default())
             .unwrap();
         assert_eq!(
             r.record.game.start.board().unwrap().to_board96().unwrap(),
