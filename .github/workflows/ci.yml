@@ -61,5 +61,5 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.88.0 --profile minimal
-      - run: cargo +1.88.0 test --locked --manifest-path research/canonical-api-consumer/Cargo.toml --test annotation_pair
+      - run: cargo +1.88.0 test --locked --manifest-path research/canonical-api-consumer/Cargo.toml --test annotation_pair --test direct_native
       - run: cargo +1.88.0 test --locked -p plybyte --no-default-features --features native --test canonical_native

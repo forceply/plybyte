@@ -24,4 +24,12 @@ The reference memory adapter is non-durable and test-only. Its CanonicalV1 JSON 
 
 ## Native annotated compatibility projection
 
-The optional CBVault bridge exposes stream_annotated_pgn_projection as a separate import path. It uses CBVault annotated PGN export and P0 PGN parsing per native game, verifies every mainline moves2 word and Board96 setup against direct native decoding, preserves parsed variations/comments/NAGs and direct normalized metadata. The path is intentionally not used for the mainline performance corpus or claimed to preserve raw native annotation types, deleted records, guiding texts, analysis records or proprietary GUI metadata. Errors identify native source slots and cancellation remains typed; transactional consumers must stage partial delivery. CI checks both native generations against the original corpus all-ply count.
+The optional CBVault bridge directly constructs logical records from native
+mainline and variation words, an original Board96 start, typed metadata and
+resolved annotation payloads. NativeRecordReader and stream_playable_records
+return explicit coverage rather than using an intermediate PGN. Physical
+catalogue counts and committed-prefix receipts remain separate. Text before
+and after moves and numeric symbols are projected directly; record-level text
+is relocated to initial comments, language labels and symbol roles are not
+stored, and unsupported or unresolved native payloads are counted. This is
+not a lossless ChessBase codec. See docs/direct-chessbase-conversion.md.

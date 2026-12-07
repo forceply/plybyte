@@ -17,3 +17,8 @@ plybyte = { path = "crates/plybyte", version = "=0.3.0" }
 plybyte-conformance = { path = "crates/plybyte-conformance" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Temporary development overrides; registry-only publication requires CBVault 0.5.1.
+[patch.crates-io]
+cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "e2106f6355895f8d6dea5d75c926db8a87d226f1" }
+cbvault-format = { git = "https://github.com/itshak/cbvault.git", rev = "e2106f6355895f8d6dea5d75c926db8a87d226f1" }
+cbvault-chess = { git = "https://github.com/itshak/cbvault.git", rev = "e2106f6355895f8d6dea5d75c926db8a87d226f1" }

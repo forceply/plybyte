@@ -7,8 +7,13 @@ publish = false
 [dependencies]
 chessdb = "0.2.0"
 gigachess = "0.4.1"
-cbvault = "0.5.0"
+cbvault = "0.5.1"
 plybyte = { path = "../../crates/plybyte", features = ["native", "cbvault"] }
 [dev-dependencies]
+cbvault-chess = "0.5.1"
 # Test-only, unpublished fixture builder. It is not in the shipped workspace.
-cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "fa7e011a67ad0e2f4329be5a7e5723e273898a62" }
+cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "e2106f6355895f8d6dea5d75c926db8a87d226f1" }
+[patch.crates-io]
+cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "e2106f6355895f8d6dea5d75c926db8a87d226f1" }
+cbvault-format = { git = "https://github.com/itshak/cbvault.git", rev = "e2106f6355895f8d6dea5d75c926db8a87d226f1" }
+cbvault-chess = { git = "https://github.com/itshak/cbvault.git", rev = "e2106f6355895f8d6dea5d75c926db8a87d226f1" }

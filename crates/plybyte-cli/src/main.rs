@@ -219,13 +219,18 @@ fn run() -> R<()> {
     match cmd {
         "import" => {
             let source = path(2)?;
-            let report = match extension(&source).as_str() {
-                "pgn" => db.import_pgn(file(&source)?, 128, &c)?,
-                "jsonl" => db.import_records(file(&source)?, 128, &c)?,
-                "cbh" | "2cbh" => import_cb(&db, &source, &c)?,
-                _ => return Err("unsupported input extension".into()),
-            };
-            print(&serde_json::json!({"committed":report.committed,"snapshot":report.snapshot}))?;
+            if matches!(extension(&source).as_str(), "cbh" | "2cbh") {
+                print(&import_cb(&db, &source, &c)?)?;
+            } else {
+                let report = match extension(&source).as_str() {
+                    "pgn" => db.import_pgn(file(&source)?, 128, &c)?,
+                    "jsonl" => db.import_records(file(&source)?, 128, &c)?,
+                    _ => return Err("unsupported input extension".into()),
+                };
+                print(
+                    &serde_json::json!({"committed":report.committed,"snapshot":report.snapshot}),
+                )?;
+            }
         }
         "get" => print(&db.read(&c, |s| {
             s.record(GameId(
@@ -389,17 +394,19 @@ fn run() -> R<()> {
     Ok(())
 }
 #[cfg(feature = "cbvault")]
-fn import_cb(db: &NativeDatabase, p: &Path, c: &Cancel) -> R<ImportReport> {
-    Ok(plybyte::native_import::import_chessbase(
-        db,
-        p,
-        records::Eligibility::GamesAndAnalysis,
-        128,
-        c,
+fn import_cb(db: &NativeDatabase, p: &Path, c: &Cancel) -> R<serde_json::Value> {
+    Ok(serde_json::to_value(
+        plybyte::native_import::import_chessbase(
+            db,
+            p,
+            records::Eligibility::GamesAndAnalysis,
+            128,
+            c,
+        )?,
     )?)
 }
 #[cfg(not(feature = "cbvault"))]
-fn import_cb(_: &NativeDatabase, _: &Path, _: &Cancel) -> R<ImportReport> {
+fn import_cb(_: &NativeDatabase, _: &Path, _: &Cancel) -> R<serde_json::Value> {
     Err("ChessBase import requires cbvault feature".into())
 }
 #[cfg(feature = "cbvault")]

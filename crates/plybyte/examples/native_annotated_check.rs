@@ -1,4 +1,4 @@
-use plybyte::{cbvault_bridge::stream_annotated_pgn_projection, Cancel, Line};
+use plybyte::{cbvault_bridge::stream_playable_records, Cancel, Line};
 use sha2::{Digest, Sha256};
 fn count(l: &Line) -> (u64, u64, u64) {
     let mut plies = l.moves.len() as u64;
@@ -27,16 +27,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .collect::<Result<_, _>>()?;
     let mut tree_hash = Sha256::new();
     let mut all = 0;
+    let mut mainline = 0u64;
+    let mut coverage = plybyte::cbvault_bridge::NativeCoverage::default();
     let mut comments = 0;
     let mut nags = 0;
-    let report = stream_annotated_pgn_projection(
+    let report = stream_playable_records(
         std::path::Path::new(&args[0]),
+        plybyte::records::Eligibility::Games,
         &Cancel::default(),
-        |_, g| {
+        |r| {
+            coverage.accumulate(&r.coverage);
+            let g = r.record.game;
             let tree = serde_json::to_vec(&(g.header.id, &g.start, &g.line))
                 .map_err(|e| plybyte::Error::Io(e.to_string()))?;
             tree_hash.update((tree.len() as u64).to_le_bytes());
             tree_hash.update(tree);
+            mainline += g.line.moves.len() as u64;
             let (p, c, n) = count(&g.line);
             all += p;
             comments += c;
@@ -46,8 +52,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     println!(
         "{}",
-        serde_json::json!({"games":report.games,"mainline_plies":report.plies,"all_plies":all,"comments":comments,"nags":nags,"skipped_non_games":report.skipped_non_games,"normalized_tree_sha256":format!("{:x}",tree_hash.finalize())})
+        serde_json::json!({"games":report.selected,"catalogue":report,"mainline_plies":mainline,"all_plies":all,"comments":comments,"nags":nags,"coverage":coverage,"normalized_tree_sha256":format!("{:x}",tree_hash.finalize())})
     );
-    assert_eq!([report.games, report.plies, all], expected.as_slice());
+    assert_eq!([report.selected, mainline, all], expected.as_slice());
     Ok(())
 }

@@ -1,0 +1,6 @@
+- [x] Replace PGN-based import and annotated projection with direct native traversal.
+- [x] Add coverage and committed-prefix receipts.
+- [x] Independent nested/sibling fixture and cancellation tests in both formats.
+- [ ] Complete special-move and real-corpus qualification.
+- [ ] Complete downstream PlyBridge conversion acceptance.
+- [ ] Published dependency resolution and six-platform direct package qualification.
