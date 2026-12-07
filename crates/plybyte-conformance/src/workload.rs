@@ -90,12 +90,12 @@ pub fn professional_opening_queries(sample: &[&Game]) -> Vec<(&'static str, Quer
     if let Some(g) = sample.iter().find(|g| {
         g.start == Start::Standard
             && g.header.white.name.as_ref().is_some_and(|n| !n.is_empty())
-            && g.header.date.year.is_some()
+            && g.header.date.year_opt().is_some()
             && g.header.white_elo.is_some()
             && g.header.black_elo.is_some()
     }) {
         let h = &g.header;
-        let year = h.date.year.unwrap();
+        let year = h.date.year_opt().unwrap();
         let a = h.white_elo.unwrap();
         let b = h.black_elo.unwrap();
         qs.push((
@@ -123,12 +123,12 @@ pub fn professional_opening_queries(sample: &[&Game]) -> Vec<(&'static str, Quer
     ));
     if let Some(g) = sample.iter().find(|g| {
         g.start == Start::Standard
-            && g.header.date.year.is_some()
+            && g.header.date.year_opt().is_some()
             && g.header.white_elo.is_some()
             && g.header.black_elo.is_some()
     }) {
         let h = &g.header;
-        let year = h.date.year.unwrap();
+        let year = h.date.year_opt().unwrap();
         let a = h.white_elo.unwrap();
         let b = h.black_elo.unwrap();
         qs.push((

@@ -1,6 +1,7 @@
 //! Single-native-environment qualification API, using incremental P3 posting deltas.
 //! Experimental exact-key adaptive layout; no stable physical format.
 //! No mapped bytes, cursor or transaction can leave the scoped reader.
+use crate::stored_metadata::{wire_ref, StoredAttributes};
 use crate::{
     encode,
     runtime_guard::{AdmissionError, Gate, Limits},
@@ -9,10 +10,9 @@ use crate::{
 use heed::{
     types::Bytes, CompactionOption, Database as Kv, Env, EnvFlags, EnvOpenOptions, RoTxn, RwTxn,
 };
-use plybyte_core::records::{
-    Eligibility, PlayableRecord, RecordAttributes, RecordFacts, RecordKind,
-};
+use plybyte_core::records::{Eligibility, PlayableRecord, RecordAttributes, RecordKind};
 use plybyte_core::*;
+use plybyte_index::advanced::records::RecordFacts;
 use plybyte_index::{
     advanced::{
         records::CompiledMetadata, CompiledFragment, EarlySummary, FragmentSummary, MainlinePrefix,
@@ -101,7 +101,7 @@ impl OpeningFilter {
                     Field::Eco => p.eco.is_some_and(test),
                 }
             }
-            Self::Year(lo, hi) => p.date.year.is_some_and(|y| y >= *lo && y <= *hi),
+            Self::Year(lo, hi) => p.date.year_opt().is_some_and(|y| y >= *lo && y <= *hi),
             Self::Elo(lo, hi) => p
                 .ratings
                 .into_iter()
@@ -171,11 +171,13 @@ fn request_digest(expected: Snapshot, changes: &[Mutation], cancel: &Cancel) -> 
             }
             Mutation::InsertRecord(r) => {
                 writer.0.update([2]);
-                bincode::serialize_into(&mut writer, r).map_err(io)?;
+                bincode::serialize_into(&mut writer, &(&r.game, wire_ref(&r.attributes)?))
+                    .map_err(io)?;
             }
             Mutation::ReplaceRecord(r) => {
                 writer.0.update([3]);
-                bincode::serialize_into(&mut writer, r).map_err(io)?;
+                bincode::serialize_into(&mut writer, &(&r.game, wire_ref(&r.attributes)?))
+                    .map_err(io)?;
             }
             Mutation::Delete(id) => {
                 writer.0.update([4]);
@@ -200,7 +202,8 @@ fn receipt_bytes(digest: [u8; 32], snapshot: Snapshot, inserted: &[GameId]) -> V
 }
 
 fn parse_receipt(bytes: &[u8], current: Snapshot, next: u64) -> Result<([u8; 32], CommitReceipt)> {
-    if bytes.len() < 56 || bytes.len() > 56 + MAX_BATCH * 8 || (bytes.len() - 56) % 8 != 0 {
+    if bytes.len() < 56 || bytes.len() > 56 + MAX_BATCH * 8 || !(bytes.len() - 56).is_multiple_of(8)
+    {
         return Err(bad("mutation receipt size"));
     }
     let snapshot = Snapshot {
@@ -249,7 +252,7 @@ pub(crate) fn create_native_file(path: &Path, map_bytes: usize) -> Result<()> {
             .ok_or_else(|| Error::Invalid("UTF-8 database path required".into()))?,
     )
     .map_err(|_| Error::Invalid("NUL in database path".into()))?;
-    if map_bytes < 1024 * 1024 || map_bytes % 4096 != 0 {
+    if map_bytes < 1024 * 1024 || !map_bytes.is_multiple_of(4096) {
         return Err(Error::Invalid(
             "map size must be a 4 KiB multiple, at least 1 MiB".into(),
         ));
@@ -670,7 +673,7 @@ impl Tables {
         };
         projected_record_kind(bytes)
     }
-    fn decode_attributes(bytes: Option<&[u8]>) -> Result<Option<RecordAttributes>> {
+    fn decode_attributes(bytes: Option<&[u8]>) -> Result<Option<StoredAttributes>> {
         use bincode::Options;
         bytes
             .map(|bytes| {
@@ -686,7 +689,7 @@ impl Tables {
             })
             .transpose()
     }
-    fn attributes(self, t: &RoTxn, id: GameId) -> Result<Option<RecordAttributes>> {
+    fn attributes(self, t: &RoTxn, id: GameId) -> Result<Option<StoredAttributes>> {
         Self::decode_attributes(self.facts.get(t, &key(id)).map_err(io)?)
     }
     fn intern(self, t: &mut RwTxn, name: &str, digest: &mut [u8; 32]) -> Result<u32> {
@@ -1107,7 +1110,7 @@ impl plybyte_index::advanced::records::RecordSource for Pinned<'_> {
                 let (start, _) = self
                     .tables
                     .borrowed_moves(self.tx, id, header.mainline_plies)?;
-                RecordAttributes::authored(&Game {
+                StoredAttributes::authored(&Game {
                     header: header.clone(),
                     start,
                     line: Line::default(),
@@ -1336,10 +1339,10 @@ impl<'data, C: QueryCancel> SharedWalk<'data, '_, '_, C> {
 /// borrow the compact header prefix and never fetch dictionary names or
 /// decode tags. Full text fields retain the existing owned header path.
 enum SharedHeader<'a> {
-    Full(Header, Option<RecordAttributes>),
+    Full(Header, Option<StoredAttributes>),
     Numeric(
         compact_record::OpeningProjection<'a>,
-        Option<RecordAttributes>,
+        Option<StoredAttributes>,
     ),
 }
 fn shared_needs_attributes(query: &chessdb::query::Query) -> bool {
@@ -1385,20 +1388,20 @@ impl SharedHeader<'_> {
             Self::Numeric(p, _) => (p.id, p.plies),
         }
     }
-    fn attrs(&self) -> Option<&RecordAttributes> {
+    fn attrs(&self) -> Option<&StoredAttributes> {
         match self {
             Self::Full(_, a) | Self::Numeric(_, a) => a.as_ref(),
         }
     }
-    fn set_attrs(&mut self, attrs: Option<RecordAttributes>) {
+    fn set_attrs(&mut self, attrs: Option<StoredAttributes>) {
         match self {
             Self::Full(_, a) | Self::Numeric(_, a) => *a = attrs,
         }
     }
     fn date_value(&self) -> PartialDate {
         match self {
-            Self::Full(h, _) => h.date.clone(),
-            Self::Numeric(p, _) => p.date.clone(),
+            Self::Full(h, _) => h.date,
+            Self::Numeric(p, _) => p.date,
         }
     }
     fn result_value(&self) -> GameResult {
@@ -1460,7 +1463,7 @@ impl chessdb::query::MetadataView for SharedHeader<'_> {
     }
     fn date(&self) -> chessdb::query::Fact<chessdb::query::PartialDate> {
         let d = self.date_value();
-        chessdb::query::date_fact(d.year, d.month, d.day)
+        chessdb::query::date_fact(d.year_opt(), d.month, d.day)
     }
     fn score(&self) -> chessdb::query::Fact<chessdb::query::Score> {
         use chessdb::query::{Fact, Score};
@@ -1494,7 +1497,7 @@ impl chessdb::query::MetadataView for SharedHeader<'_> {
     fn number(&self, field: chessdb::query::NumberField) -> chessdb::query::Fact<u32> {
         use chessdb::query::{Fact, NumberField as F};
         let n = match field {
-            F::Year => self.date_value().year.map(u32::from),
+            F::Year => self.date_value().year_opt().map(u32::from),
             F::WhiteElo => self.ratings()[0].filter(|&r| r > 0).map(u32::from),
             F::BlackElo => self.ratings()[1].filter(|&r| r > 0).map(u32::from),
             F::MainlinePlies => Some(self.id_and_plies().1),
@@ -2193,7 +2196,7 @@ impl Pinned<'_> {
     pub fn playable_record(&self, id: GameId, c: &Cancel) -> Result<PlayableRecord> {
         let game = self.game(id, c)?;
         let attributes = match self.tables.attributes(self.tx, id)? {
-            Some(a) => a,
+            Some(a) => a.into_logical()?,
             None => RecordAttributes::authored(&game)?,
         };
         Ok(PlayableRecord { game, attributes })
@@ -4585,7 +4588,14 @@ impl UnifiedLab {
                         .checked_add(1)
                         .ok_or_else(|| Error::Invalid("ID exhaustion".into()))?;
                     inserted.push(r.game.header.id);
-                    (None, Some(r.game), Some(r.attributes), true)
+                    {
+                        (
+                            None,
+                            Some(r.game),
+                            Some(StoredAttributes::from_logical(r.attributes)?),
+                            true,
+                        )
+                    }
                 }
                 Mutation::Replace(g) => (
                     Some(self.tables.game(&t, g.header.id)?),
@@ -4596,7 +4606,7 @@ impl UnifiedLab {
                 Mutation::ReplaceRecord(r) => (
                     Some(self.tables.game(&t, r.game.header.id)?),
                     Some(r.game),
-                    Some(r.attributes),
+                    Some(StoredAttributes::from_logical(r.attributes)?),
                     true,
                 ),
                 Mutation::Delete(id) => (Some(self.tables.game(&t, id)?), None, None, true),
@@ -5220,7 +5230,7 @@ mod tests {
         h.eco = Some("B20".into());
         h.round = Some("17".into());
         h.tags.insert("Long".into(), "unrelated".repeat(100));
-        h.date.year = Some(2025);
+        h.date.year = 2025;
         h.white_elo = Some(2400);
         h.black_elo = None;
         let mut names = vec![];
@@ -5231,11 +5241,11 @@ mod tests {
         .unwrap();
         let p = compact_record::opening_projection(&bytes).unwrap();
         assert_eq!(
-            (p.id, p.plies, p.date.clone(), p.ratings, p.result, p.eco),
+            (p.id, p.plies, p.date, p.ratings, p.result, p.eco),
             (
                 h.id,
                 h.mainline_plies,
-                h.date.clone(),
+                h.date,
                 [h.white_elo, h.black_elo],
                 h.result,
                 h.eco.as_deref()
@@ -5425,18 +5435,43 @@ mod tests {
         db.close();
     }
     #[test]
+    fn legacy_idempotent_request_digest_is_unchanged() {
+        let bytes = include_bytes!("testdata/record.bin");
+        let (game, attrs): (Game, StoredAttributes) = bincode::deserialize(bytes).unwrap();
+        let record = PlayableRecord {
+            game,
+            attributes: attrs.into_logical().unwrap(),
+        };
+        let digest = request_digest(
+            Snapshot {
+                source: [7; 16],
+                generation: 3,
+            },
+            &[Mutation::InsertRecord(record)],
+            &Cancel::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            digest
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>(),
+            "3f193ad6afc9f129d9855b15fd22aec2704a921c000468670c1a83734b403f9b"
+        );
+    }
+    #[test]
     fn shared_numeric_projection_matches_full_header_facts() {
         use chessdb::query::{MetadataView, NumberField};
         let mut g = plybyte_conformance::sample_game();
         g.header.date = PartialDate {
-            year: Some(2024),
+            year: 2024,
             month: Some(2),
             day: None,
         };
         g.header.white_elo = Some(2100);
         g.header.black_elo = None;
         g.header.result = GameResult::Unknown;
-        let mut attrs = RecordAttributes::authored(&g).unwrap();
+        let mut attrs = StoredAttributes::authored(&g).unwrap();
         attrs.score = plybyte_core::records::Score::BothLost;
         attrs.native_result_code = Some(7);
         attrs.time_control_flags = Some(0x60);
@@ -5470,7 +5505,7 @@ mod tests {
             RecordKind::GuidingText,
             RecordKind::NonPlayable,
         ] {
-            let mut attrs = RecordAttributes::authored(&g).unwrap();
+            let mut attrs = StoredAttributes::authored(&g).unwrap();
             attrs.kind = kind;
             attrs.annotator = Some("A long unrelated name".repeat(20));
             let bytes = bincode::serialize(&attrs).unwrap();
@@ -5643,11 +5678,11 @@ mod tests {
         let mut game = plybyte_conformance::sample_game();
         game.header.result = GameResult::Unknown;
         game.header.date = PartialDate {
-            year: Some(2024),
+            year: 2024,
             month: Some(2),
             day: None,
         };
-        let mut attrs = RecordAttributes::authored(&game).unwrap();
+        let mut attrs = StoredAttributes::authored(&game).unwrap();
         attrs.annotator = Some("Kasparov, Garry".into());
         attrs.source = Some("Archive".into());
         attrs.score = plybyte_core::records::Score::BothLost;
@@ -5656,7 +5691,7 @@ mod tests {
         let mut plain = game.clone();
         plain.header.result = GameResult::Draw;
         plain.header.date = PartialDate {
-            year: Some(2024),
+            year: 2024,
             month: None,
             day: None,
         };
@@ -5666,7 +5701,7 @@ mod tests {
                 vec![
                     Mutation::InsertRecord(PlayableRecord {
                         game,
-                        attributes: attrs,
+                        attributes: attrs.into_logical().unwrap(),
                     }),
                     Mutation::Insert(plain),
                 ],
@@ -6401,7 +6436,16 @@ mod tests {
         analysis.header.result = GameResult::Unfinished;
         let mut a = RecordAttributes::authored(&analysis).unwrap();
         a.kind = RecordKind::Analysis;
-        a.source_record = Some(GameId(17));
+        a.provenance = Some(
+            chessdb::metadata::SourceProvenance::new(
+                "io.github.itshak.cbvault",
+                "record-facts",
+                1,
+                Some(GameId(17)),
+                &[0; 13],
+            )
+            .unwrap(),
+        );
         let mut record = PlayableRecord {
             game: analysis,
             attributes: a,

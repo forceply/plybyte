@@ -393,7 +393,7 @@ fn main() -> R<()> {
                     fields.push((i as u8, dictionary[name]));
                 }
             }
-            if let Some(v) = g.header.date.year {
+            if let Some(v) = g.header.date.year_opt() {
                 fields.push((4, u32::from(v)));
             }
             if let Some(v) = g.header.white_elo {

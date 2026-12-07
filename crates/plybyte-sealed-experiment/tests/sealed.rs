@@ -27,7 +27,7 @@ impl Drop for Temp {
 fn game(id: u64) -> Game {
     let mut g = sample_game();
     g.header.id = GameId(id);
-    g.header.date.year = (!id.is_multiple_of(3)).then_some(2000 + (id % 5) as u16);
+    g.header.date.year = (!id.is_multiple_of(3)).then_some(2000 + (id % 5) as u16).unwrap_or(0);
     g.header.black_elo = (id.is_multiple_of(2)).then_some(2300);
     g.header.black.name = (id.is_multiple_of(2)).then_some("李".into());
     g.header.white.name = Some(

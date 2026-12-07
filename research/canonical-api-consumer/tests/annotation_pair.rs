@@ -166,7 +166,7 @@ fn coordinated_plain_annotations_and_explicit_inventory() {
                     s.record(plybyte::GameId(id.0))
                         .unwrap()
                         .attributes
-                        .source_record
+                        .provenance.as_ref().and_then(|p| p.source_record())
                         .unwrap()
                         .0
                 })

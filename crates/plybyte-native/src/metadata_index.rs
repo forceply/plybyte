@@ -108,7 +108,7 @@ pub(crate) fn metadata_keys(id: GameId, bytes: Option<&[u8]>) -> Result<BTreeSet
         }
     }
     for (field, value) in [
-        (YEAR, h.date.year),
+        (YEAR, h.date.year_opt()),
         (WELO, h.white_elo),
         (BELO, h.black_elo),
         (RESULT, Some(result(h.result))),

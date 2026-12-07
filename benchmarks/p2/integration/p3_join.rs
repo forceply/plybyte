@@ -24,7 +24,7 @@ fn pinned_index_matches_replay_oracle_and_rejects_new_generation() {
         .map(|i| {
             let mut g = sample_game();
             g.header.id = GameId(i);
-            g.header.date.year = Some(1990 + i as u16);
+            g.header.date.year = 1990 + i as u16;
             g
         })
         .collect();

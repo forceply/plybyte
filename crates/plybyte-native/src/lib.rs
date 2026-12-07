@@ -22,6 +22,7 @@ mod metadata_index;
 pub mod runtime_guard;
 #[doc(hidden)]
 pub mod sequence_support;
+mod stored_metadata;
 pub mod unified_api;
 use bincode::Options;
 use plybyte_core::{Annotation, Game, GameId, Header, Line, Node, Start};

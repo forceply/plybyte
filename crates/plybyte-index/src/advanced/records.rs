@@ -2,6 +2,24 @@
 //! Physical readers must supply facts or explicitly report unsupported capability.
 use super::*;
 pub use plybyte_core::records::*;
+/// Private-engine research projection, not a competing ChessDB record model.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecordFacts {
+    pub kind: RecordKind,
+    pub header: Header,
+    pub names: [NameParts; 2],
+    pub annotator: Option<String>,
+    pub source: Option<String>,
+    pub score: Score,
+    pub eco: Option<(u16, u8)>,
+    pub chess960: bool,
+    pub moves: Option<u32>,
+    pub round: Option<u32>,
+    pub subround: Option<u32>,
+    pub time_control: Option<TimeControl>,
+    pub time_control_flags: Option<u8>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bounds<T> {
     pub min: Option<T>,
@@ -241,7 +259,7 @@ impl CompiledMetadata {
         }
         let d = &h.date;
         if self.date.is_some_and(|range| {
-            !range.known(d.year.filter(|&y| y != 0).map(|y| {
+            !range.known(d.year_opt().filter(|&y| y != 0).map(|y| {
                 u32::from(y) * 10000
                     + u32::from(d.month.unwrap_or(0)) * 100
                     + u32::from(d.day.unwrap_or(0))
@@ -503,7 +521,7 @@ mod tests {
     fn dates_eco_and_missing_facts() {
         let mut r = facts();
         r.header.date = PartialDate {
-            year: Some(2024),
+            year: 2024,
             month: Some(2),
             day: Some(29),
         };

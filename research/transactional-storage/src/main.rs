@@ -156,7 +156,7 @@ fn query(
     let mut visit = |_: GameId, b: &[u8]| -> R<()> {
         let h = storage::decode_header(b)?;
         if plybyte_conformance::filter(&h, f) {
-            found.push((h.date.year, h.white_elo, h.id));
+            found.push((h.date.year_opt(), h.white_elo, h.id));
         }
         Ok(())
     };

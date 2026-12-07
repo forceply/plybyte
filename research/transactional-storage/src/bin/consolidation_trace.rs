@@ -41,9 +41,9 @@ fn sorted(rows: &mut [Row], sort: Sort) {
                 .date
                 .year
                 .is_none()
-                .cmp(&b.date.year.is_none())
-                .then(a.date.year.cmp(&b.date.year)),
-            Sort::YearDescending => b.date.year.cmp(&a.date.year),
+                .cmp(&b.date.year_opt().is_none())
+                .then(a.date.year_opt().cmp(&b.date.year_opt())),
+            Sort::YearDescending => b.date.year_opt().cmp(&a.date.year_opt()),
             Sort::WhiteEloDescending => b.white_elo.cmp(&a.white_elo),
         })
         .then(a.id.cmp(&b.id))

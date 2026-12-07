@@ -919,7 +919,7 @@ fn matches(h: &Header, f: &Filter) -> bool {
                 Field::Eco => test(h.eco.as_deref()),
             }
         }
-        Filter::Year { min, max } => h.date.year.is_some_and(|n| (*min..=*max).contains(&n)),
+        Filter::Year { min, max } => h.date.year_opt().is_some_and(|n| (*min..=*max).contains(&n)),
         Filter::EloBoth { min, max } => [h.white_elo, h.black_elo]
             .iter()
             .all(|n| n.is_some_and(|n| (*min..=*max).contains(&n))),
@@ -933,13 +933,13 @@ fn sort_key(h: &Header, s: Sort) -> (bool, u64, u64) {
     match s {
         Sort::Id => (false, 0, h.id.0),
         Sort::YearAscending => (
-            h.date.year.is_none(),
-            h.date.year.unwrap_or_default() as u64,
+            h.date.year_opt().is_none(),
+            h.date.year_opt().unwrap_or_default() as u64,
             h.id.0,
         ),
         Sort::YearDescending => (
-            h.date.year.is_none(),
-            u16::MAX.saturating_sub(h.date.year.unwrap_or_default()) as u64,
+            h.date.year_opt().is_none(),
+            u16::MAX.saturating_sub(h.date.year_opt().unwrap_or_default()) as u64,
             h.id.0,
         ),
         Sort::WhiteEloDescending => (

@@ -39,7 +39,7 @@ impl<R: BufRead> Lexer<R> {
             if self.bytes > MAX_RECORD_BYTES {
                 return Err(Error::Invalid("PGN record exceeds byte limit".into()));
             }
-            if self.bytes % 4096 == 0 {
+            if self.bytes.is_multiple_of(4096) {
                 self.cancel.check()?;
             }
         }
@@ -338,7 +338,7 @@ fn date(value: Option<String>) -> Result<PartialDate> {
         Ok(Some(n))
     }
     Ok(PartialDate {
-        year: parse(parts[0], 9999)?,
+        year: parse(parts[0], 9999)?.unwrap_or(0),
         month: parse(parts[1], 12)?.map(|x| x as u8),
         day: parse(parts[2], 31)?.map(|x| x as u8),
     })
@@ -576,12 +576,12 @@ pub fn write_pgn(game: &Game, mut out: impl std::io::Write, cancel: &Cancel) -> 
     }
     let b = game.start.board()?;
     let d = &h.date;
-    if d.year.is_some() || d.month.is_some() || d.day.is_some() {
+    if d.year_opt().is_some() || d.month.is_some() || d.day.is_some() {
         tags.insert(
             "Date".into(),
             format!(
                 "{}.{}.{}",
-                d.year.map_or("????".into(), |x| format!("{x:04}")),
+                d.year_opt().map_or("????".into(), |x| format!("{x:04}")),
                 d.month.map_or("??".into(), |x| format!("{x:02}")),
                 d.day.map_or("??".into(), |x| format!("{x:02}"))
             ),

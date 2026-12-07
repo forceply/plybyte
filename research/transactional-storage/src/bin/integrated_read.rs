@@ -139,13 +139,13 @@ fn metadata_page(data: &Data, q: &Query, p: &PageRequest, c: &Cancel) -> R<Page>
         match sort {
             Sort::Id => (false, 0, h.id.0),
             Sort::YearAscending => (
-                h.date.year.is_none(),
-                u64::from(h.date.year.unwrap_or_default()),
+                h.date.year_opt().is_none(),
+                u64::from(h.date.year_opt().unwrap_or_default()),
                 h.id.0,
             ),
             Sort::YearDescending => (
-                h.date.year.is_none(),
-                u64::from(u16::MAX - h.date.year.unwrap_or_default()),
+                h.date.year_opt().is_none(),
+                u64::from(u16::MAX - h.date.year_opt().unwrap_or_default()),
                 h.id.0,
             ),
             Sort::WhiteEloDescending => (

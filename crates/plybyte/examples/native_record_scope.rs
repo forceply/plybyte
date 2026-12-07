@@ -31,7 +31,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         stream_playable_records(Path::new(&a), scope, &c, |native| {
             eprintln!("native coverage: {:?}", native.coverage);
             let r = native.record;
-            let id = r.attributes.source_record.unwrap().0;
+            let id = r
+                .attributes
+                .provenance
+                .as_ref()
+                .and_then(|p| p.source_record())
+                .unwrap()
+                .0;
             assert_eq!(r.game.header.id.0, id);
             assert_eq!(r.game.line.moves.len(), 2);
             if id == 1 {

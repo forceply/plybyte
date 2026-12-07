@@ -106,7 +106,7 @@ fn metadata(h: cbvault::bridge::GameHeaderRef<'_>) -> NativeMetadata {
     let (round, sub) = h.round();
     NativeMetadata {
         date: PartialDate {
-            year: (d.year() != 0).then_some(d.year()),
+            year: d.year(),
             month: (1..=12).contains(&d.month()).then_some(d.month()),
             day: (1..=31).contains(&d.day()).then_some(d.day()),
         },

@@ -53,12 +53,12 @@ fn facts(i: u64) -> (u16, u16, u16) {
     let year = 2000 + (j % 25) as u16;
     let group = j / 25;
     let member = group % 40 <= 18 || matches!(group % 40, 24 | 32);
-    let (w, b) = if year == 2024 && group % 8 == 0 {
+    let (w, b) = if year == 2024 && group.is_multiple_of(8) {
         (2220, 2230)
     } else if member {
         let a = 2000 + (group % 201) as u16;
         let b = 2450 + (group % 151) as u16;
-        if group % 2 == 0 {
+        if group.is_multiple_of(2) {
             (a, b)
         } else {
             (b, a)
@@ -90,7 +90,7 @@ fn create(path: &Path, n: u64, preset: &str) -> Any<()> {
         for i in base..n.min(base + 128) {
             let mut g = games[(i % 4) as usize].clone();
             let (year, w, b) = facts(i);
-            g.header.date.year = Some(year);
+            g.header.date.year = year;
             g.header.white_elo = Some(w);
             g.header.black_elo = Some(b);
             g.header.white.name = Some(format!("Player {}", i % 431));

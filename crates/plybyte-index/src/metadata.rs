@@ -37,7 +37,12 @@ fn range(map: &BTreeMap<u16, Bitmap>, min: u16, max: u16, cancel: &Cancel) -> Re
 }
 impl Metadata {
     pub fn insert(&mut self, h: &Header) {
-        self.insert_values(h.id, h.date.year, [h.white_elo, h.black_elo], h.result);
+        self.insert_values(
+            h.id,
+            h.date.year_opt(),
+            [h.white_elo, h.black_elo],
+            h.result,
+        );
     }
     pub(super) fn insert_values(
         &mut self,

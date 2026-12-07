@@ -25,7 +25,7 @@ fn game(id: u64) -> Game {
     );
     g.header.white_elo = (!id.is_multiple_of(11)).then_some(1200 + (id % 1400) as u16);
     g.header.black_elo = (!id.is_multiple_of(7)).then_some(1300 + ((id * 11) % 1300) as u16);
-    g.header.date.year = (!id.is_multiple_of(19)).then_some(1950 + (id % 77) as u16);
+    g.header.date.year = (!id.is_multiple_of(19)).then_some(1950 + (id % 77) as u16).unwrap_or(0);
     g.header.eco = Some(format!(
         "{}{:02}",
         char::from(b'A' + (id % 5) as u8),

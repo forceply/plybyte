@@ -72,7 +72,7 @@ fn all_modes_against_oracle() {
     for i in 1..=12 {
         let mut g = plybyte_conformance::sample_game();
         g.header.id = GameId(i);
-        g.header.date.year = Some(2000 + i as u16);
+        g.header.date.year = 2000 + i as u16;
         games.push(g);
     }
     let ep = fen("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1");
@@ -270,7 +270,7 @@ fn streaming_pages_cross_checkpoints_and_validate_cursor() {
         .map(|i| {
             let mut g = plybyte_conformance::sample_game();
             g.header.id = GameId(i * 3 + 5);
-            g.header.date.year = Some(2000 + (i % 20) as u16);
+            g.header.date.year = 2000 + (i % 20) as u16;
             // A different setup and no moves on some IDs; initial position occurs only in the remaining games.
             if i % 13 == 0 {
                 g = make(fen("4k3/8/8/8/8/8/8/4K3 w - - 0 1"), vec![], g.header.id.0);
@@ -536,7 +536,11 @@ fn metadata_bitmap_counts_and_boolean_semantics() {
         .map(|i| {
             let mut g = plybyte_conformance::sample_game();
             g.header.id = GameId((1u64 << 33) + i * 3);
-            g.header.date.year = (i % 7 != 0).then_some(1990 + (i % 25) as u16);
+            g.header.date.year = if i % 7 != 0 {
+                1990 + (i % 25) as u16
+            } else {
+                0
+            };
             g.header.white_elo = (i % 3 != 0).then_some(1800 + (i % 700) as u16);
             g.header.black_elo = (i % 5 != 0).then_some(1900 + (i % 500) as u16);
             g.header.result = [

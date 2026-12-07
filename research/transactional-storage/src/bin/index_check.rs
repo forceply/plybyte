@@ -42,7 +42,7 @@ fn main() -> Result<()> {
     g.header.id = GameId(1);
     g.header.white.name = Some("Éléonore\0Иванов".into());
     g.header.black.name = Some(format!("{}日本語", "a".repeat(127)));
-    g.header.date.year = Some(2020);
+    g.header.date.year = 2020;
     g.header.white_elo = Some(2000);
     g.header.black_elo = Some(2100);
     let mut h = g.clone();

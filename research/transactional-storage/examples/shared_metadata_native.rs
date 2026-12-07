@@ -58,7 +58,7 @@ fn main() -> R<()> {
     )?;
     let native: Vec<_> = records
         .iter()
-        .map(|r| r.attributes.source_record.unwrap().0)
+        .map(|r| r.attributes.provenance.as_ref().and_then(|p| p.source_record()).unwrap().0)
         .collect();
     assert_eq!(native, [1, 2]);
     // Deliberately reverse the insertion order, ensuring native IDs cannot
@@ -66,7 +66,7 @@ fn main() -> R<()> {
     let mut records: Vec<_> = records.into_iter().rev().collect();
     let ids: Vec<_> = records
         .iter()
-        .map(|r| r.attributes.source_record.unwrap().0)
+        .map(|r| r.attributes.provenance.as_ref().and_then(|p| p.source_record()).unwrap().0)
         .collect();
     let (_, local, _) = db.apply_measured(
         db.read(|p, _| Ok(p.id()))?,

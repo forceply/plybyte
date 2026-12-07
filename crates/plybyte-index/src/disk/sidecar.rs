@@ -9,7 +9,7 @@ pub(super) fn append_projection(out: &mut Vec<u8>, h: &Header) -> Result<()> {
         return Err(Error::Invalid("numeric projection limit".into()));
     }
     out.extend(h.id.0.to_le_bytes());
-    let values = [h.date.year, h.white_elo, h.black_elo];
+    let values = [h.date.year_opt(), h.white_elo, h.black_elo];
     let mask = values
         .iter()
         .enumerate()

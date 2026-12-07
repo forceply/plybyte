@@ -239,7 +239,7 @@ fn main() -> Any<()> {
                     fold_into(&x.3, &mut s);
                     s.contains("the")
                 });
-                let year = g.header.date.year.is_some_and(|v| v >= 2020);
+                let year = g.header.date.year_opt().is_some_and(|v| v >= 2020);
                 let w1 = if symbol {
                     witnesses(g, &target, false)?
                 } else {

@@ -185,7 +185,7 @@ pub fn filter(h: &Header, f: &Filter) -> bool {
                 Field::Eco => matches(h.eco.as_deref()),
             }
         }
-        Filter::Year { min, max } => h.date.year.is_some_and(|y| y >= *min && y <= *max),
+        Filter::Year { min, max } => h.date.year_opt().is_some_and(|y| y >= *min && y <= *max),
         Filter::EloBoth { min, max } => [h.white_elo, h.black_elo]
             .iter()
             .all(|r| r.is_some_and(|r| r >= *min && r <= *max)),
@@ -228,10 +228,11 @@ pub fn query(games: &[Game], q: &Query, cancel: &Cancel) -> Result<Vec<Row>> {
         let b = &b.header;
         (match q.sort {
             Sort::Id => std::cmp::Ordering::Equal,
-            Sort::YearAscending => {
-                (a.date.year.is_none(), a.date.year).cmp(&(b.date.year.is_none(), b.date.year))
+            Sort::YearAscending => (a.date.year_opt().is_none(), a.date.year_opt())
+                .cmp(&(b.date.year_opt().is_none(), b.date.year_opt())),
+            Sort::YearDescending => {
+                descending(a.date.year_opt()).cmp(&descending(b.date.year_opt()))
             }
-            Sort::YearDescending => descending(a.date.year).cmp(&descending(b.date.year)),
             Sort::WhiteEloDescending => descending(a.white_elo).cmp(&descending(b.white_elo)),
         })
         .then(a.id.cmp(&b.id))

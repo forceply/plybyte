@@ -19,7 +19,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         plybyte::records::Eligibility::Games,
         &Cancel::default(),
         |r| {
-            let native = r.record.attributes.source_record.unwrap();
+            let native = r
+                .record
+                .attributes
+                .provenance
+                .as_ref()
+                .and_then(|p| p.source_record())
+                .unwrap();
             coverage.accumulate(&r.coverage);
             let g = r.record.game;
             plies += g.line.moves.len() as u64;

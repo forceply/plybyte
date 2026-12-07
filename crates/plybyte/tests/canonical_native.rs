@@ -136,14 +136,17 @@ fn canonical_metadata_pairs_eco_and_stored_name_parts() {
     a.game.header.white_elo = Some(2399);
     a.game.header.black_elo = Some(2401);
     a.game.header.eco = Some("B20".into());
-    a.attributes.eco = Some((120, 3));
+    a.attributes.eco = chessdb::metadata::Fact::Value(chessdb::metadata::EcoCode {
+        code: 120,
+        sub: Some(3),
+    });
     a.attributes.moves = Some(2);
     a.attributes.names[0].last = Some("González".into());
     a.attributes.names[0].first = Some("Ana".into());
     b.game.header.white_elo = None;
     b.game.header.black_elo = Some(4800);
     b.game.header.eco = Some("B20".into());
-    b.attributes.eco = None;
+    b.attributes.eco = chessdb::metadata::Fact::Missing;
     db.commit(
         db.snapshot_id().unwrap(),
         vec![Mutation::ReplaceRecord(a), Mutation::ReplaceRecord(b)],

@@ -222,7 +222,7 @@ impl Store for Native {
                             normalized(h.event.name.as_deref()),
                             normalized(h.site.name.as_deref()),
                             normalized(h.eco.as_deref()),
-                            h.date.year,
+                            h.date.year_opt(),
                             h.white_elo,
                             h.black_elo,
                             crate::metadata_index::result(h.result),

@@ -156,7 +156,7 @@ fn direct_nested_tree_coverage_and_committed_prefix() {
             assert_eq!(c.symbol_roles_not_stored, 1);
             assert!(c.metadata_coverage_incomplete);
             assert_eq!(
-                native.record.attributes.source_record,
+                native.record.attributes.provenance.as_ref().and_then(|p| p.source_record()),
                 Some(plybyte::GameId(1))
             );
             let clean = reader.read(plybyte::GameId(2), &Cancel::default()).unwrap();

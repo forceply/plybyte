@@ -1252,10 +1252,9 @@ fn sort_rows(rows: &mut [Row], sort: Sort) {
         let b = &b.header;
         (match sort {
             Sort::Id => std::cmp::Ordering::Equal,
-            Sort::YearAscending => {
-                (a.date.year.is_none(), a.date.year).cmp(&(b.date.year.is_none(), b.date.year))
-            }
-            Sort::YearDescending => desc(a.date.year).cmp(&desc(b.date.year)),
+            Sort::YearAscending => (a.date.year_opt().is_none(), a.date.year_opt())
+                .cmp(&(b.date.year_opt().is_none(), b.date.year_opt())),
+            Sort::YearDescending => desc(a.date.year_opt()).cmp(&desc(b.date.year_opt())),
             Sort::WhiteEloDescending => desc(a.white_elo).cmp(&desc(b.white_elo)),
         })
         .then(a.id.cmp(&b.id))
@@ -1290,7 +1289,7 @@ fn filter(h: &Header, f: &Filter) -> bool {
                 Field::Eco => test(h.eco.as_deref()),
             }
         }
-        Filter::Year { min, max } => h.date.year.is_some_and(|y| y >= *min && y <= *max),
+        Filter::Year { min, max } => h.date.year_opt().is_some_and(|y| y >= *min && y <= *max),
         Filter::EloBoth { min, max } => [h.white_elo, h.black_elo]
             .into_iter()
             .all(|v| v.is_some_and(|v| v >= *min && v <= *max)),

@@ -36,8 +36,8 @@ fn selected(h: Header, f: &Filter, top: &mut BTreeMap<(bool, u16, u64), Header>,
     if filter(&h, f) {
         *count += 1;
         let key = (
-            h.date.year.is_none(),
-            u16::MAX - h.date.year.unwrap_or_default(),
+            h.date.year_opt().is_none(),
+            u16::MAX - h.date.year_opt().unwrap_or_default(),
             h.id.0,
         );
         top.insert(key, h);

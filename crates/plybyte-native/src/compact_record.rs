@@ -517,7 +517,7 @@ pub fn visit_annotation_items(
     cancel.check()
 }
 fn locate<'a>(l: &'a mut Line, path: &[u32]) -> Result<&'a mut Line> {
-    if path.len() % 2 != 0 || path.len() > 256 {
+    if !path.len().is_multiple_of(2) || path.len() > 256 {
         return Err(bad("annotation path"));
     }
     let mut l = l;

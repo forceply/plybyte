@@ -1,0 +1,17 @@
+use chessdb::{GameId,record::{*,records::*}};
+fn main(){
+ let mut game=Game {
+   header:Header{id:GameId(19),white:Entity::default(),black:Entity::default(),event:Entity::default(),site:Entity::default(),date:PartialDate{year:Some(2024),month:Some(2),day:Some(29)},white_elo:Some(2100),black_elo:None,result:GameResult::Unknown,eco:Some("B20".into()),round:None,tags:Default::default(),mainline_plies:0},
+   start:Start::Standard,line:Line::default()
+ };
+ game.header.white.name=Some("Synthetic, Ana".into());
+ let mut a=RecordAttributes::authored(&game).unwrap();
+ a.source_record=Some(GameId(0)); a.source_game_id=Some(u64::MAX);
+ a.names[0].first=Some("Ana".into()); a.names[0].last=Some("Synthetic".into());
+ a.annotator=Some("Reviewer".into()); a.source=Some("Public fixture".into());
+ a.score=Score::BothLost; a.native_result_code=Some(7);
+ a.eco=Some((120,3)); a.native_eco_code=Some((120+1)*128+3);
+ a.time_control_flags=Some(0x60);a.moves=Some(0);a.round=Some(1);
+ std::fs::write("/tmp/chessdb-legacy-wire-golden/facts.bin",bincode::serialize(&a).unwrap()).unwrap();
+ std::fs::write("/tmp/chessdb-legacy-wire-golden/record.bin",bincode::serialize(&PlayableRecord{game,attributes:a}).unwrap()).unwrap();
+}

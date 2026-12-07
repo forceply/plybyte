@@ -5,8 +5,8 @@ type Rank = (bool, u16, GameId);
 fn rank(h: &Header, sort: Sort) -> Rank {
     let value = match sort {
         Sort::Id => Some(0),
-        Sort::YearAscending => h.date.year,
-        Sort::YearDescending => h.date.year.map(|v| u16::MAX - v),
+        Sort::YearAscending => h.date.year_opt(),
+        Sort::YearDescending => h.date.year_opt().map(|v| u16::MAX - v),
         Sort::WhiteEloDescending => h.white_elo.map(|v| u16::MAX - v),
     };
     (value.is_none(), value.unwrap_or(0), h.id)

@@ -29,7 +29,7 @@ fn generate(n: usize) -> (Vec<Game>, Start) {
     for i in 0..n {
         let mut g = plybyte_conformance::sample_game();
         g.header.id = GameId(i as u64 + 1);
-        g.header.date.year = Some(1990 + (i % 35) as u16);
+        g.header.date.year = 1990 + (i % 35) as u16;
         g.header.white_elo = Some(1600 + (i % 1000) as u16);
         g.header.black_elo = Some(1800 + (i % 900) as u16);
         let mut b = Board::startpos();
@@ -84,7 +84,7 @@ fn read_pgn(n: usize) -> (Vec<Game>, Start) {
         let date = get("Date").or_else(|| get("UTCDate")).unwrap_or_default();
         let mut parts = date.split('.');
         let date = PartialDate {
-            year: parts.next().and_then(|s| s.parse().ok()),
+            year: parts.next().and_then(|s| s.parse().ok()).unwrap_or(0),
             month: parts.next().and_then(|s| s.parse().ok()),
             day: parts.next().and_then(|s| s.parse().ok()),
         };
