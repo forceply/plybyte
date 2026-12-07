@@ -274,7 +274,7 @@ fn shared_native_metadata_pages_and_borrowed_access() {
                     &q::Query::new(q::Expr::True),
                     &q::PageRequest::new(1).unwrap().after(next.clone())
                 ),
-                Err(Error::Invalid(_))
+                Err(Error::CursorQueryMismatch)
             ));
             let find = q::Query::new(event.clone().and(missing));
             assert_eq!(
