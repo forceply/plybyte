@@ -3846,6 +3846,61 @@ impl Pinned<'_> {
         }
         c.check()
     }
+    pub(crate) fn stream_records(
+        &self,
+        scope: Eligibility,
+        c: &Cancel,
+        mut visit: impl FnMut(
+            chessdb::read::ReadRecord<chessdb::read::StoredLogicalCoverage>,
+        ) -> Result<()>,
+    ) -> Result<chessdb::read::RecordCatalogue> {
+        use chessdb::read::{ReadRecord, RecordCatalogue, StoredLogicalCoverage};
+        if !matches!(
+            scope,
+            Eligibility::Games | Eligibility::Analysis | Eligibility::GamesAndAnalysis
+        ) {
+            return Err(Error::Unsupported(
+                "requested scope has no playable body stream",
+            ));
+        }
+        c.check()?;
+        let mut catalogue = RecordCatalogue::default();
+        if scope == Eligibility::GamesAndAnalysis {
+            self.visit_records(c, |record| {
+                let kind = record.attributes.kind;
+                if !scope.accepts(kind) {
+                    return Err(Error::Corrupt("nonplayable stored record".into()));
+                }
+                catalogue.observe(kind)?;
+                visit(ReadRecord {
+                    record,
+                    coverage: StoredLogicalCoverage,
+                })?;
+                catalogue.delivered()
+            })?;
+        } else {
+            // Only inspect the kind for records outside the selection.
+            for row in self.tables.header.iter(self.tx).map_err(io)? {
+                c.check()?;
+                let (k, _) = row.map_err(io)?;
+                let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
+                let kind = self.tables.record_kind(self.tx, id)?;
+                if !Eligibility::GamesAndAnalysis.accepts(kind) {
+                    return Err(Error::Corrupt("nonplayable stored record".into()));
+                }
+                catalogue.observe(kind)?;
+                if scope.accepts(kind) {
+                    visit(ReadRecord {
+                        record: self.playable_record(id, c)?,
+                        coverage: StoredLogicalCoverage,
+                    })?;
+                    catalogue.delivered()?;
+                }
+            }
+        }
+        c.check()?;
+        Ok(catalogue)
+    }
     pub fn high_water(&self) -> Result<u64> {
         Ok(self.tables.state(self.tx)?.1.saturating_sub(1))
     }

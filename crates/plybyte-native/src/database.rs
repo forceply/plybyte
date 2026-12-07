@@ -1229,3 +1229,15 @@ impl chessdb::read::OpeningExplorer for ReadSnapshot<'_> {
         self.shared_opening_count(query, target)
     }
 }
+
+impl chessdb::read::RecordStream for ReadSnapshot<'_> {
+    fn stream_records(
+        &self,
+        scope: chessdb::query::Eligibility,
+        visit: impl FnMut(
+            chessdb::read::ReadRecord<chessdb::read::StoredLogicalCoverage>,
+        ) -> plybyte_core::Result<()>,
+    ) -> plybyte_core::Result<chessdb::read::RecordCatalogue> {
+        self.inner.stream_records(scope, self.cancel, visit)
+    }
+}
