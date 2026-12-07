@@ -1,4 +1,5 @@
 //! Physical developer-preview comparison using the public API, not a laboratory engine.
+use plybyte::research::*;
 use plybyte::*;
 use sha2::{Digest, Sha256};
 use std::{

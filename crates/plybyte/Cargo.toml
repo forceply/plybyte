@@ -25,8 +25,8 @@ sha2 = "=0.10.9"
 
 [features]
 default = ["native"]
-# Compatibility feature aliases select the native engine.
 native = ["dep:plybyte-native"]
+research = ["native", "plybyte-native/research"]
 transactional = ["native"]
 immutable = ["native"]
 indexes = ["native"]
@@ -58,15 +58,15 @@ required-features = ["cbvault"]
 
 [[example]]
 name = "preview_footprint"
-required-features = ["native", "cbvault"]
+required-features = ["native", "cbvault", "research"]
 
 [[example]]
 name = "preview_multiprocess"
-required-features = ["native"]
+required-features = ["native", "research"]
 
 [[example]]
 name = "preview_opening_profiles"
-required-features = ["native", "cbvault"]
+required-features = ["native", "cbvault", "research"]
 
 [[example]]
 name = "preview_header_batches"
@@ -74,4 +74,8 @@ required-features = ["native"]
 
 [[example]]
 name = "reference_page_probe"
-required-features = ["native"]
+required-features = ["native", "research"]
+
+[[test]]
+name = "native_preview"
+required-features = ["native", "research"]

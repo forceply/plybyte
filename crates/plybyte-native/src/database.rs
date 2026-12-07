@@ -1,15 +1,18 @@
 //! Native application API. No selectable summary codec or engine.
+#[cfg(feature = "research")]
+use crate::unified_api::FragmentDiagnostics;
 use crate::unified_api::{
-    CommitReceipt, DictionaryMaintenance, FragmentDiagnostics, IndexOptions, Mutation, MutationKey,
-    Pinned, UnifiedLab,
+    CommitReceipt, DictionaryMaintenance, IndexOptions, Mutation, MutationKey, Pinned, UnifiedLab,
 };
 use plybyte_core::{records::PlayableRecord, *};
+use plybyte_index::Source;
+#[cfg(feature = "research")]
 use plybyte_index::{
     advanced::{
         records::{CompiledMetadata, Criteria},
         CompiledFragment, FragmentQuery,
     },
-    Pattern, Source,
+    Pattern,
 };
 use std::{
     collections::BTreeMap,
@@ -645,6 +648,7 @@ impl ReadSnapshot<'_> {
     pub fn record(&self, id: GameId) -> plybyte_core::Result<PlayableRecord> {
         self.inner.playable_record(id, self.cancel)
     }
+    #[cfg(feature = "research")]
     pub fn page(&self, q: &Query, p: &PageRequest) -> plybyte_core::Result<Page> {
         self.cancel.check()?;
         if p.after
@@ -674,6 +678,7 @@ impl ReadSnapshot<'_> {
             .shared_query_page_measured(query, request, self.cancel)
     }
     #[doc(hidden)]
+    #[cfg(feature = "research")]
     pub fn shared_query_page_replay_control(
         &self,
         query: &chessdb::query::Query,
@@ -769,6 +774,7 @@ impl ReadSnapshot<'_> {
             .into_rows())
     }
     #[doc(hidden)]
+    #[cfg(feature = "research")]
     pub fn shared_opening_page_replay_control(
         &self,
         query: &chessdb::query::Query,
@@ -782,6 +788,7 @@ impl ReadSnapshot<'_> {
     }
     /// Observed native execution path and candidate header count, not estimates.
     #[doc(hidden)]
+    #[cfg(feature = "research")]
     pub fn shared_opening_page_measured(
         &self,
         query: &chessdb::query::Query,
@@ -792,6 +799,7 @@ impl ReadSnapshot<'_> {
             .shared_opening_page_mode(query, target, request, self.cancel, true)
     }
     #[doc(hidden)]
+    #[cfg(feature = "research")]
     pub fn shared_opening_root_profile(
         &self,
         query: &chessdb::query::Query,
@@ -809,6 +817,7 @@ impl ReadSnapshot<'_> {
         self.inner.shared_record_witnesses(id, query, self.cancel)
     }
     #[doc(hidden)]
+    #[cfg(feature = "research")]
     pub fn shared_record_witnesses_replay_control(
         &self,
         id: GameId,
@@ -836,12 +845,14 @@ impl ReadSnapshot<'_> {
     pub fn shared_metadata_capabilities(&self) -> impl chessdb::query::Capabilities {
         crate::unified_api::NativeQueryCapabilities::page()
     }
+    #[cfg(feature = "research")]
     pub fn aggregate(
         &self,
         q: &Query,
     ) -> plybyte_core::Result<BTreeMap<Option<MoveWord>, OpeningStats>> {
         self.inner.aggregate(q, self.cancel)
     }
+    #[cfg(feature = "research")]
     pub fn explain(&self, q: &Query) -> plybyte_core::Result<serde_json::Value> {
         self.inner.explain_query(q, self.cancel)
     }
@@ -853,6 +864,7 @@ impl ReadSnapshot<'_> {
     }
     /// Complete ordered advanced-search membership and occurrence stream.
     /// The native planner chooses pruning automatically.
+    #[cfg(feature = "research")]
     pub fn fragment(
         &self,
         q: &FragmentQuery,
@@ -868,6 +880,7 @@ impl ReadSnapshot<'_> {
             .fragment_visit_auto(&f, filter, &m, occurrences, None, self.cancel, false, visit)?
             .matches)
     }
+    #[cfg(feature = "research")]
     pub fn pattern(
         &self,
         q: &Pattern,
@@ -895,6 +908,7 @@ impl ReadSnapshot<'_> {
     }
     /// ID-order advanced pages. Count-free requests stop at one lookahead
     /// match; subsequent pages seek past the last returned game ID.
+    #[cfg(feature = "research")]
     pub fn fragment_page(
         &self,
         q: &FragmentQuery,
@@ -909,6 +923,7 @@ impl ReadSnapshot<'_> {
     }
     /// Actual execution counters and optional stage timing for this page.
     /// Timed application benchmarks should use the uninstrumented API.
+    #[cfg(feature = "research")]
     pub fn fragment_page_explained(
         &self,
         q: &FragmentQuery,
@@ -919,6 +934,7 @@ impl ReadSnapshot<'_> {
     ) -> plybyte_core::Result<(Page, FragmentDiagnostics)> {
         self.fragment_page_impl(q, filter, metadata, occurrences, p, true)
     }
+    #[cfg(feature = "research")]
     fn fragment_page_impl(
         &self,
         q: &FragmentQuery,

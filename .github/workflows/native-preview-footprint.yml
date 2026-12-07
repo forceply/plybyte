@@ -28,7 +28,7 @@ jobs:
       - run: rustup toolchain install 1.97.1 --profile minimal
       - name: Build preview and verify licensed corpus
         run: |
-          cargo build --locked --release -p plybyte --features cbvault --example preview_footprint --example native_annotated_check
+          cargo build --locked --release -p plybyte --features cbvault,research --example preview_footprint --example native_annotated_check
           python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/corpus"
       - name: Physical files, durable import and native queries
         run: |

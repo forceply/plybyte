@@ -20,6 +20,16 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      # The temporary GigaChess Git candidate retains deep historical benchmark
+      # paths. Keep Cargo's checkout root short on Windows; published archives
+      # exclude these paths. Do not change the qualified source revision.
+      - name: Short Windows Git checkout root
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+          "CARGO_HOME=C:\c" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "CARGO_NET_GIT_FETCH_WITH_CLI=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
       - run: rustc +1.88.0 -vV
       - run: cargo +1.88.0 fmt --all --check
@@ -30,10 +40,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        feature: [transactional, immutable, indexes, cbvault]
+        feature: [native, cbvault, "native,cbvault", research]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.88.0 --profile minimal
       - run: cargo +1.88.0 test -p plybyte --no-default-features --features ${{ matrix.feature }} --locked
+
+  canonical-pair:
+    name: Canonical native cross-backend evidence
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_BUILD_JOBS: 2
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal
+      - run: cargo +1.88.0 test --locked --manifest-path research/canonical-api-consumer/Cargo.toml --test annotation_pair
+      - run: cargo +1.88.0 test --locked -p plybyte --no-default-features --features native --test canonical_native

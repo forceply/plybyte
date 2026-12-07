@@ -217,6 +217,8 @@ def main():
     test=(ROOT/"crates/plybyte/tests/native_preview.rs").read_text()
     test=test.replace('#![cfg(feature = "native")]\n','').replace("chessdb_core_poc::","chessdb::")
     (consumer/"tests/native.rs").write_text(test)
+    canonical=(ROOT/"crates/plybyte/tests/canonical_native.rs").read_text().replace('#![cfg(feature = "native")]\n','')
+    (consumer/"tests/canonical.rs").write_text(canonical)
     cbver=next(p["version"] for p in meta["packages"] if p["name"]=="cbvault")
     cdver=next(p["version"] for p in meta["packages"] if p["name"]=="chessdb")
     gcver=next(p["version"] for p in meta["packages"] if p["name"]=="gigachess")
@@ -234,6 +236,11 @@ chessdb="={cdver}"
 gigachess="={gcver}"
 serde_json="1"
 sha2="=0.10.9"
+[features]
+research=["plybyte/research"]
+[[test]]
+name="native"
+required-features=["research"]
 [build-dependencies]
 cc="1"
 ''')
@@ -251,7 +258,8 @@ cc="1"
     cr("test","--locked","--test","abi","--","--nocapture")
     report["abi_verified"]=True
     receipt.write_text(json.dumps(report,indent=2)+"\n")
-    cr("test","--locked","--test","native","--","--nocapture")
+    cr("test","--locked","--test","canonical","--","--nocapture")
+    cr("test","--locked","--features","research","--test","native","--","--nocapture")
     shutil.copyfile(consumer/"Cargo.lock",out/"consumer-Cargo.lock")
     cr("install","--locked","--registry","crates-io","--version","="+VERSION,"--root",out/"installed","plybyte-cli")
     exe=out/"installed/bin/plybyte"

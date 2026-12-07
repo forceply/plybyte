@@ -1,6 +1,20 @@
 #![forbid(unsafe_code)]
 //! Public facade for the versioned storage-independent API.
-pub use plybyte_core::*;
+pub use plybyte_core::{
+    fen_with_variant, pgn, projection, records, Annotation, Cancel, Entity, EntityId, Error, Game,
+    GameId, GameResult, Header, Line, MoveWord, Node, PartialDate, Result, Snapshot, Start,
+    CONTRACT_VERSION,
+};
+/// Internal research/oracle interfaces, not a supported consumer query model.
+#[cfg(feature = "research")]
+#[doc(hidden)]
+pub mod research {
+    pub use plybyte_core::{
+        Cursor, Field, Filter, Hit, Occurrences, OpeningStats, Page, PageRequest, PieceMask,
+        Position, PositionQuery, Query, Row, Scope, Sort, TextMatch,
+    };
+    pub use plybyte_native::{advanced, FragmentDiagnostics};
+}
 
 #[cfg(feature = "cbvault")]
 pub mod cbvault_bridge;
@@ -8,9 +22,9 @@ pub mod cbvault_bridge;
 /// Native developer-preview database. Experimental on-disk format.
 #[cfg(feature = "native")]
 pub use plybyte_native::{
-    advanced, CommitReceipt, DictionaryMaintenance, FragmentDiagnostics, ImportFailure,
-    ImportReport, IndexOptions, MainlineView, Mutation, MutationKey, NativeCapabilities,
-    NativeDatabase, NativeOptions, ReadSnapshot, VariationView,
+    CommitReceipt, DictionaryMaintenance, ImportFailure, ImportReport, IndexOptions, MainlineView,
+    Mutation, MutationKey, NativeCapabilities, NativeDatabase, NativeOptions, ReadSnapshot,
+    VariationView,
 };
 #[cfg(all(feature = "native", feature = "cbvault"))]
 pub mod native_import;

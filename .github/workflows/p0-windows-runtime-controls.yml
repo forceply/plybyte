@@ -32,12 +32,12 @@ jobs:
           set -euo pipefail
           mkdir binaries evidence
           cargo build --locked --release -p plybyte-cli
-          cargo build --locked --release -p plybyte --example preview_multiprocess
+          cargo build --locked --release -p plybyte --features research --example preview_multiprocess
           cp target/release/plybyte.exe binaries/1.0.3.exe
           cp target/release/examples/preview_multiprocess.exe binaries/helper-1.0.3.exe
           python scripts/qualify-lmdb104.py stage > evidence/provenance.json
           cargo build --locked --release -p plybyte-cli
-          cargo build --locked --release -p plybyte --example preview_multiprocess
+          cargo build --locked --release -p plybyte --features research --example preview_multiprocess
           cp target/release/plybyte.exe binaries/1.0.4.exe
           cp target/release/examples/preview_multiprocess.exe binaries/helper-1.0.4.exe
       - name: Same-version controls and both mixed-version directions

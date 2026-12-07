@@ -46,3 +46,32 @@ canonical queries rather than parsing the obsolete query DTO. Added
 process-level CLI tests and a compile-time cross-backend session identity
 test. Latest CI qualification remains required. Development Git pins
 are temporary and cannot be published.
+
+## Default public surface
+
+The facade explicitly exports record/storage types rather than all core
+research types. Historical query and planner-control methods on
+ReadSnapshot require the non-default research feature. Ten canonical
+tests are separated from the historical comparison suite; CI runs both,
+and direct package rehearsal runs canonical tests before enabling
+research. The installed CLI smoke uses the current canonical commands.
+
+This is not complete removal of all internal old execution algorithms:
+low-level implementation crate types and historical engines remain to
+be consolidated. Existing feature aliases and obsolete low-level public
+research modules are outstanding; no compatibility guarantee is implied.
+The first CLI/pin CI run passed seven of eight jobs; Windows failed only
+during deep GigaChess Git checkout. Shorten Windows Cargo home and
+enable Git long paths for this development pin, with exact sources unchanged.
+
+## Coordinated final-agent source alignment
+
+The integration now uses GigaChess d7aa8387acf9ed6e838248e6b3607b377ce652af
+(0.4.1), ChessDB 06b34e0605ed675696d503db1a7aa21e497fbc6e (0.2.0),
+and CBVault 21f4a07f597e82c32ef9b234709c766d5dda9543 (0.5.0).
+The all-feature resolved graph contains exactly one of each package.
+The canonical default facade is separately exercised from research-only
+oracle/benchmark controls. The independent canonical-api-consumer workspace
+reuses the freely redistributable paired annotation and attachment fixture
+with the actual new APIs and explicit inventory rejection. Public CI
+includes this gate. No registry-only qualification is claimed yet.

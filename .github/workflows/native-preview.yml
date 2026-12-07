@@ -42,7 +42,8 @@ jobs:
           mkdir -p evidence
           cargo tree --locked -p plybyte -e normal > evidence/dependencies.txt
           ! grep -E '(^|[[:space:]])(rusqlite|redb|duckdb|tantivy|plybyte-conformance) v' evidence/dependencies.txt
-          cargo test --locked -p plybyte --test native_preview 2>&1 | tee evidence/public-api.txt
+          cargo test --locked -p plybyte --test canonical_native 2>&1 | tee evidence/canonical-api.txt
+          cargo test --locked -p plybyte --features research --test native_preview 2>&1 | tee evidence/public-api.txt
           cargo test --locked -p plybyte-native --lib 2>&1 | tee evidence/engine.txt
       - name: External Git dependency and installed CLI
         shell: bash
@@ -50,9 +51,13 @@ jobs:
           set -euo pipefail
           root="$RUNNER_TEMP/external-preview"
           mkdir -p "$root/tests" "$root/src"
-          printf '[package]\nname="preview-consumer"\nversion="0.0.0"\nedition="2021"\n[dependencies]\nplybyte={git="https://github.com/itshak/plybyte.git",rev="%s",features=["cbvault"]}\n[dev-dependencies]\nserde_json="1"\n' "$GITHUB_SHA" > "$root/Cargo.toml"
+          printf '[package]\nname="preview-consumer"\nversion="0.0.0"\nedition="2021"\n[dependencies]\nplybyte={git="https://github.com/itshak/plybyte.git",rev="%s",features=["cbvault"]}\n[dev-dependencies]\nserde_json="1"\nchessdb="0.2"\ngigachess="0.4"\n' "$GITHUB_SHA" > "$root/Cargo.toml"
+          # The test uses the canonical public exports, not a second local core.
+          sed '/^#!\[cfg(feature = "native")\]/d' crates/plybyte/tests/canonical_native.rs | sed 's/plybyte_core::/plybyte::/g' > "$root/tests/workflow.rs"
           printf 'fn main() {}\n' > "$root/src/main.rs"
-          sed '/^#!\[cfg(feature = "native")\]/d' crates/plybyte/tests/native_preview.rs > "$root/tests/workflow.rs"
+          if grep -q '^\[patch.crates-io\]' Cargo.toml; then
+            sed -n '/^\[patch.crates-io\]/,$p' Cargo.toml >> "$root/Cargo.toml"
+          fi
           cargo test --manifest-path "$root/Cargo.toml" 2>&1 | tee evidence/external.txt
           cp "$root/Cargo.lock" evidence/external-Cargo.lock
           cargo install --locked --path crates/plybyte-cli --root "$RUNNER_TEMP/installed" 2>&1 | tee evidence/install.txt

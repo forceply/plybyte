@@ -7,6 +7,9 @@
 - [x] Local native preview and unit suites.
 - [ ] Exact public CI on integration source.
 - [ ] Remove remaining old public native query vocabulary and research controls.
-- [ ] Migrate CLI and paired native harnesses; preserve qualified performance.
+- [x] Migrate CLI and installed CLI rehearsal to canonical query construction.
+- [x] Restrict old facade vocabulary and snapshot benchmark controls to research feature.
+- [x] Align one common dependency identity and add compile-time paired session test.
+- [ ] Migrate paired native performance harnesses; preserve qualified performance.
 - [ ] Align final upstream candidate pins and qualify common identity.
 - [ ] Direct archives, six-platform CLI, independent review and owner authorization.

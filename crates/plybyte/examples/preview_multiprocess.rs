@@ -1,5 +1,6 @@
 //! Public API multi-process acceptance helper. Each invocation owns its
 //! native environment; no private engine APIs, no unbounded test workers.
+use plybyte::research::*;
 use plybyte::*;
 use std::{
     path::Path,

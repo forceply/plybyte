@@ -28,8 +28,8 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install 1.97.1 --profile minimal
       - run: cargo test --locked -p plybyte-index
-      - run: cargo test --locked -p plybyte --test native_preview
-      - run: cargo build --locked -p plybyte --example reference_page_probe
+      - run: cargo test --locked -p plybyte --features research --test native_preview
+      - run: cargo build --locked -p plybyte --features research --example reference_page_probe
   paired:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -57,7 +57,7 @@ jobs:
                   f.write(("1. e4 e5 2. Nf3 Nc6 *" if i%2==0 else "1. d4 d5 2. c4 e6 *")+"\n\n")
           PY
           sha256sum evidence/synthetic.pgn > evidence/corpus.sha256
-          cargo build --release --locked -p plybyte --example reference_page_probe
+          cargo build --release --locked -p plybyte --features research --example reference_page_probe
           cp target/release/examples/reference_page_probe "$RUNNER_TEMP/fixed"
           source=crates/plybyte-native/src/unified_api.rs
           scanner=crates/plybyte-index/src/disk/mutable.rs
@@ -65,7 +65,7 @@ jobs:
           cp "$scanner" "$RUNNER_TEMP/scanner.rs"
           # Compare identical integration source with only the qualified page patch removed.
           git diff a289b03439ba40f7846e9a75d4dae74e2f1e2f90 ba7376e3cde682872482d46da3418f7e0c31952d -- "$source" "$scanner" | git apply -R
-          cargo build --release --locked -p plybyte --example reference_page_probe
+          cargo build --release --locked -p plybyte --features research --example reference_page_probe
           cp target/release/examples/reference_page_probe "$RUNNER_TEMP/baseline"
           cp "$RUNNER_TEMP/fixed.rs" "$source"
           cp "$RUNNER_TEMP/scanner.rs" "$scanner"

@@ -1,5 +1,6 @@
 //! Reproducible paired metadata-page probe; no private input required.
 //! create <new-file> <pgn-file>; measure <existing-file>
+use plybyte::research::*;
 use plybyte::*;
 use sha2::{Digest, Sha256};
 use std::{fs::File, io::BufReader, path::Path, time::Instant};

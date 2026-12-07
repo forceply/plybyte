@@ -3,3 +3,14 @@
 Public native chess database facade for transactional editing, immutable reference use and exact/advanced search. Optional cbvault feature enables ChessBase import. Use the native CLI for data-management tasks. Keep canonical JSONL backups.
 
 Experimental 0.3 API and physical database format: no pre-1.0 compatibility promise. See the [repository](https://github.com/itshak/plybyte) for usage and qualification evidence.
+
+## Native typed queries
+
+Use `plybyte::query` (the canonical ChessDB types) and
+`query::QuerySession` on a scoped `ReadSnapshot`. Construct `Query` and
+`PageRequest`, request exact counts only when needed, and collect attributed
+record witnesses separately. The default facade has no former Filter,
+PositionQuery, advanced dialog vocabulary, or replay-control methods.
+The explicit non-default research feature enables the historical oracle
+and benchmark interfaces only for qualification; they are not consumer
+APIs or a backward-compatibility promise.

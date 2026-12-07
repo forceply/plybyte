@@ -24,3 +24,6 @@ getrandom = "=0.3.4"
 
 [dev-dependencies]
 plybyte-conformance.workspace = true
+
+[features]
+research = []

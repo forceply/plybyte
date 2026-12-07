@@ -44,7 +44,7 @@ jobs:
           exe="$PWD/old-preview/target/release/plybyte"
           if [ -f "$exe.exe" ]; then exe="$exe.exe"; fi
           if [ "$RUNNER_OS" = Windows ]; then exe=$(cygpath -w "$exe"); fi
-          PLYBYTE_OLD_PREVIEW_CLI="$exe" cargo test --locked -p plybyte --test native_preview qualify_old_writer_preserves_native_receipts -- --exact --nocapture 2>&1 | tee evidence/test.txt
+          PLYBYTE_OLD_PREVIEW_CLI="$exe" cargo test --locked -p plybyte --features research --test native_preview qualify_old_writer_preserves_native_receipts -- --exact --nocapture 2>&1 | tee evidence/test.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
@@ -72,7 +72,7 @@ jobs:
           sudo mount -t tmpfs -o size=8m,mode=0700,uid="$(id -u)",gid="$(id -g)" tmpfs "$volume"
           trap 'sudo umount "$volume"; rmdir "$volume"' EXIT
           df -h "$volume" > evidence/volume.txt
-          PLYBYTE_FAULT_VOLUME="$volume" cargo test --locked -p plybyte --test native_preview qualify_filesystem_exhaustion_preserves_durable_prefix -- --exact --nocapture 2>&1 | tee evidence/test.txt
+          PLYBYTE_FAULT_VOLUME="$volume" cargo test --locked -p plybyte --features research --test native_preview qualify_filesystem_exhaustion_preserves_durable_prefix -- --exact --nocapture 2>&1 | tee evidence/test.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

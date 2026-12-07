@@ -27,7 +27,7 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install 1.97.1 --profile minimal
       - run: |
-          cargo build --locked --release -p plybyte --features cbvault --example preview_opening_profiles
+          cargo build --locked --release -p plybyte --features cbvault,research --example preview_opening_profiles
           python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/corpus"
       - name: Complete opening-only files and isolated stage costs
         run: |

@@ -31,8 +31,8 @@ jobs:
           { git rev-parse HEAD; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
           rustup toolchain install 1.97.1 --profile minimal
           cargo test --locked -p plybyte-native --lib
-          cargo test --locked -p plybyte --features cbvault --test native_preview
-          cargo build --locked --release -p plybyte --features cbvault --example preview_footprint
+          cargo test --locked -p plybyte --features cbvault,research --test native_preview
+          cargo build --locked --release -p plybyte --features cbvault,research --example preview_footprint
           cargo build --locked --release -p plybyte-native --example p3_annotation_oracle
           cp target/release/examples/preview_footprint "$RUNNER_TEMP/builder"
           cp target/release/examples/p3_annotation_oracle "$RUNNER_TEMP/extensions"

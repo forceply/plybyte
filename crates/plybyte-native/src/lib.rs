@@ -153,8 +153,9 @@ fn id(bytes: &[u8]) -> Result<GameId> {
     Ok(GameId(u64::from_be_bytes(bytes.try_into()?)))
 }
 
-/// Public advanced query vocabulary. Physical summary profiles are not
-/// required to construct or execute a query.
+/// Historical differential-qualification vocabulary; not the public query API.
+#[cfg(feature = "research")]
+#[doc(hidden)]
 pub mod advanced {
     pub use plybyte_index::advanced::records::{
         Bounds, Criteria, DateBound, DateRange, EcoBound, EcoRange, EloMode, EloRange, Needle,
