@@ -1128,6 +1128,42 @@ impl chessdb::BorrowedVariations for ReadSnapshot<'_> {
     }
 }
 
+/// Typed opening options. Creation is intentionally a separate operation.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct OpenOptions {
+    pub native: NativeOptions,
+    pub read_only: bool,
+}
+
+/// Opens an existing PlyByte database through the common driver boundary.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DatabaseFactory;
+impl chessdb::read::DatabaseDriver for DatabaseFactory {
+    type Source = std::path::PathBuf;
+    type Options = OpenOptions;
+    type Database = NativeDatabase;
+
+    fn descriptor(&self) -> chessdb::read::DriverDescriptor {
+        chessdb::read::DriverDescriptor::new("io.github.forceply.plybyte", "PlyByte")
+    }
+
+    fn open(
+        &self,
+        source: Self::Source,
+        options: Self::Options,
+        cancel: &Cancel,
+    ) -> plybyte_core::Result<NativeDatabase> {
+        cancel.check()?;
+        let db = if options.read_only {
+            NativeDatabase::open_read_only(&source, options.native)?
+        } else {
+            NativeDatabase::open(&source, options.native)?
+        };
+        cancel.check()?;
+        Ok(db)
+    }
+}
+
 impl chessdb::read::ReadDatabase for NativeDatabase {
     type Error = Error;
     type Session<'a> = ReadSnapshot<'a>;
