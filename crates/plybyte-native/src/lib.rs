@@ -18,6 +18,7 @@ impl QueryCancel for chessdb::query::Cancellation<'_> {
 }
 
 mod codec_guard;
+mod legacy_header;
 mod metadata_index;
 pub mod runtime_guard;
 #[doc(hidden)]
@@ -35,10 +36,17 @@ type Sparse = (u32, Annotation, Vec<Line>);
 type Body = (Start, Vec<u16>, Vec<String>, Vec<Sparse>);
 const MAGIC: &[u8; 4] = b"PBX2";
 pub fn encode(game: &Game) -> Result<Bytes> {
+    if legacy_header::LegacyResult::of(game.header.result).fact() != game.header.result {
+        return Err("score requires native record facts".into());
+    }
+    encode_storage(game)
+}
+
+pub(crate) fn encode_storage(game: &Game) -> Result<Bytes> {
     if game.header.mainline_plies as usize != game.line.moves.len() {
         return Err("ply count mismatch".into());
     }
-    let header = bincode::serialize(&game.header)?;
+    let header = bincode::serialize(&legacy_header::wire_header(&game.header))?;
     let words: Vec<_> = game.line.moves.iter().map(|n| n.word).collect();
     let sparse: Vec<_> = game
         .line
@@ -102,7 +110,8 @@ pub fn decode_header(bytes: &[u8]) -> Result<Header> {
     Ok(bincode::DefaultOptions::new()
         .with_fixint_encoding()
         .reject_trailing_bytes()
-        .deserialize(h)?)
+        .deserialize::<legacy_header::OwnedHeader>(h)?
+        .logical())
 }
 pub fn decode(bytes: &[u8]) -> Result<Game> {
     let (h, b) = split(bytes)?;
@@ -111,7 +120,7 @@ pub fn decode(bytes: &[u8]) -> Result<Game> {
     let opts = bincode::DefaultOptions::new()
         .with_fixint_encoding()
         .reject_trailing_bytes();
-    let header: Header = opts.deserialize(h)?;
+    let header = opts.deserialize::<legacy_header::OwnedHeader>(h)?.logical();
     let (start, words, initial_comments, sparse): Body = opts.deserialize(b)?;
     if header.mainline_plies as usize != words.len() {
         return Err("ply count mismatch".into());

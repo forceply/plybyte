@@ -238,7 +238,7 @@ fn encode_cache(cache: &[Stats; 4]) -> Vec<u8> {
     }
     out
 }
-fn numeric(h: &Header) -> (GameResult, Option<u16>, Option<u16>) {
+fn numeric(h: &Header) -> (Fact<Score>, Option<u16>, Option<u16>) {
     (h.result, h.white_elo, h.black_elo)
 }
 fn write_header(

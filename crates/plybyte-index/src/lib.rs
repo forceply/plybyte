@@ -1223,17 +1223,17 @@ fn accumulate(stats: &mut Stats, next: Option<MoveWord>, header: &Header) {
 pub fn accumulate_numeric(
     stats: &mut Stats,
     next: Option<MoveWord>,
-    result: GameResult,
+    result: Fact<Score>,
     ratings: [Option<u16>; 2],
 ) {
     let s = stats.entry(next).or_default();
     s.count += 1;
     match result {
-        GameResult::WhiteWin => s.white_wins += 1,
-        GameResult::BlackWin => s.black_wins += 1,
-        GameResult::Draw => s.draws += 1,
-        GameResult::Unfinished => s.unfinished += 1,
-        GameResult::Unknown => s.unknown += 1,
+        Fact::Value(Score::WhiteWin) => s.white_wins += 1,
+        Fact::Value(Score::BlackWin) => s.black_wins += 1,
+        Fact::Value(Score::Draw) => s.draws += 1,
+        Fact::Value(Score::Unfinished) => s.unfinished += 1,
+        _ => s.unknown += 1,
     }
     for rating in ratings.into_iter().flatten() {
         s.rating_sum += u64::from(rating);

@@ -4,7 +4,7 @@ use roaring::RoaringTreemap as Bitmap;
 
 #[derive(Clone, Copy)]
 pub(super) struct Numeric {
-    pub result: GameResult,
+    pub result: Fact<Score>,
     pub ratings: [Option<u16>; 2],
 }
 #[derive(Default)]
@@ -16,13 +16,13 @@ pub(super) struct Metadata {
     black: BTreeMap<u16, Bitmap>,
     results: [Bitmap; 5],
 }
-pub(super) fn result_idx(r: GameResult) -> usize {
+pub(super) fn result_idx(r: Fact<Score>) -> usize {
     match r {
-        GameResult::WhiteWin => 0,
-        GameResult::BlackWin => 1,
-        GameResult::Draw => 2,
-        GameResult::Unfinished => 3,
-        GameResult::Unknown => 4,
+        Fact::Value(Score::WhiteWin) => 0,
+        Fact::Value(Score::BlackWin) => 1,
+        Fact::Value(Score::Draw) => 2,
+        Fact::Value(Score::Unfinished) => 3,
+        _ => 4,
     }
 }
 fn range(map: &BTreeMap<u16, Bitmap>, min: u16, max: u16, cancel: &Cancel) -> Result<Bitmap> {
@@ -49,7 +49,7 @@ impl Metadata {
         id: GameId,
         year: Option<u16>,
         ratings: [Option<u16>; 2],
-        result: GameResult,
+        result: Fact<Score>,
     ) {
         self.rows.insert(id, Numeric { result, ratings });
         let id = id.0;

@@ -2,7 +2,7 @@
 //! native transaction as the associated game. Every indexed query is rechecked
 //! against the semantic predicate, including truncated text keys.
 use crate::{decode_header, id, split, Result};
-use plybyte_core::{Field, Filter, GameId, GameResult, TextMatch};
+use plybyte_core::{Fact, Field, Filter, GameId, Score, TextMatch};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 const WHITE: u8 = 1;
@@ -44,13 +44,13 @@ fn number(field: u8, value: u16) -> Vec<u8> {
     k.extend_from_slice(&value.to_be_bytes());
     k
 }
-pub(crate) fn result(r: GameResult) -> u16 {
+pub(crate) fn result(r: Fact<Score>) -> u16 {
     match r {
-        GameResult::WhiteWin => 0,
-        GameResult::BlackWin => 1,
-        GameResult::Draw => 2,
-        GameResult::Unfinished => 3,
-        GameResult::Unknown => 4,
+        Fact::Value(Score::WhiteWin) => 0,
+        Fact::Value(Score::BlackWin) => 1,
+        Fact::Value(Score::Draw) => 2,
+        Fact::Value(Score::Unfinished) => 3,
+        _ => 4,
     }
 }
 fn with_id(mut k: Vec<u8>, id: GameId) -> Vec<u8> {
@@ -77,7 +77,7 @@ pub(crate) fn duplicate_prefix(record: &[u8]) -> Result<Vec<u8>> {
     h.id = GameId(0);
     let (_, body) = split(record)?;
     let mut d = Sha256::new();
-    d.update(bincode::serialize(&h)?);
+    d.update(bincode::serialize(&crate::legacy_header::wire_header(&h))?);
     d.update(body);
     let mut p = vec![DUP];
     p.extend_from_slice(&d.finalize());

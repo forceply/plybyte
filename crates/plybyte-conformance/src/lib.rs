@@ -247,11 +247,11 @@ pub fn aggregate(rows: &[Row]) -> BTreeMap<Option<MoveWord>, OpeningStats> {
             let s = stats.entry(hit.next).or_default();
             s.count += 1;
             match row.header.result {
-                GameResult::WhiteWin => s.white_wins += 1,
-                GameResult::BlackWin => s.black_wins += 1,
-                GameResult::Draw => s.draws += 1,
-                GameResult::Unfinished => s.unfinished += 1,
-                GameResult::Unknown => s.unknown += 1,
+                Fact::Value(Score::WhiteWin) => s.white_wins += 1,
+                Fact::Value(Score::BlackWin) => s.black_wins += 1,
+                Fact::Value(Score::Draw) => s.draws += 1,
+                Fact::Value(Score::Unfinished) => s.unfinished += 1,
+                _ => s.unknown += 1,
             }
             for rating in [row.header.white_elo, row.header.black_elo]
                 .into_iter()
@@ -353,7 +353,7 @@ pub fn sample_game() -> Game {
             date: PartialDate::default(),
             white_elo: Some(2400),
             black_elo: None,
-            result: GameResult::Draw,
+            result: Fact::Value(Score::Draw),
             eco: None,
             round: None,
             tags: BTreeMap::new(),

@@ -412,7 +412,7 @@ fn immutable_generations_preserve_edits_deletes_and_old_readers() {
     let mut third_id = next_id;
     third_id.generation += 1;
     inserted.header.white_elo = Some(1800);
-    inserted.header.result = GameResult::BlackWin;
+    inserted.header.result = Fact::Value(Score::BlackWin);
     let third = next
         .apply(third_id, [Change::Replace(inserted.clone())], &c)
         .unwrap();
@@ -544,11 +544,11 @@ fn metadata_bitmap_counts_and_boolean_semantics() {
             g.header.white_elo = (i % 3 != 0).then_some(1800 + (i % 700) as u16);
             g.header.black_elo = (i % 5 != 0).then_some(1900 + (i % 500) as u16);
             g.header.result = [
-                GameResult::WhiteWin,
-                GameResult::BlackWin,
-                GameResult::Draw,
-                GameResult::Unfinished,
-                GameResult::Unknown,
+                Fact::Value(Score::WhiteWin),
+                Fact::Value(Score::BlackWin),
+                Fact::Value(Score::Draw),
+                Fact::Value(Score::Unfinished),
+                Fact::Missing,
             ][i as usize % 5];
             g
         })
@@ -567,7 +567,7 @@ fn metadata_bitmap_counts_and_boolean_semantics() {
         min: 2000,
         max: 2500,
     };
-    let result = Filter::Result(GameResult::Draw);
+    let result = Filter::Result(Fact::Value(Score::Draw));
     let text = Filter::Text {
         field: Field::White,
         mode: TextMatch::Exact,

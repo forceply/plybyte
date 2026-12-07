@@ -10,7 +10,6 @@ pub struct RecordFacts {
     pub names: [NameParts; 2],
     pub annotator: Option<String>,
     pub source: Option<String>,
-    pub score: Score,
     pub eco: Option<(u16, u8)>,
     pub chess960: bool,
     pub moves: Option<u32>,
@@ -275,8 +274,8 @@ impl CompiledMetadata {
         let swap = q.ignore_colours
             && q.white.matches(&h.black, &r.names[1])
             && q.black.matches(&h.white, &r.names[0]);
-        if !(normal && (!q.wins_only || r.score == Score::WhiteWin)
-            || swap && (!q.wins_only || r.score == Score::BlackWin))
+        if !(normal && (!q.wins_only || h.result == Fact::Value(Score::WhiteWin))
+            || swap && (!q.wins_only || h.result == Fact::Value(Score::BlackWin)))
         {
             return false;
         }
@@ -349,7 +348,7 @@ impl CompiledMetadata {
         {
             return false;
         }
-        (q.results.is_empty() || q.results.contains(&r.score))
+        (q.results.is_empty() || matches!(h.result, Fact::Value(s) if q.results.contains(&s)))
             && q.time_control.is_none_or(|t| {
                 r.time_control_flags
                     .map_or(r.time_control == Some(t), |flags| {
@@ -438,6 +437,7 @@ mod tests {
         h.white.id = Some(EntityId(42));
         h.white_elo = Some(2400);
         h.black_elo = Some(2401);
+        h.result = Fact::Value(Score::BlackWin);
         RecordFacts {
             kind: RecordKind::Game,
             header: h,
@@ -453,7 +453,6 @@ mod tests {
             ],
             annotator: None,
             source: None,
-            score: Score::BlackWin,
             eco: Some((120, 3)),
             chess960: false,
             moves: Some(6),

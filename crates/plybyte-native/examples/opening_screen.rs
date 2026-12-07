@@ -3,8 +3,8 @@
 //! totals are computed from complete replay (including later occurrences).
 use heed::{types::Bytes, CompactionOption, EnvFlags, EnvOpenOptions};
 use plybyte_core::{
-    Cancel, Filter, GameResult, Header, Occurrences, OpeningStats, Position, PositionQuery, Query,
-    Scope, Sort, Start,
+    Cancel, Fact, Filter, Header, Occurrences, OpeningStats, Position, PositionQuery, Query, Scope,
+    Score, Sort, Start,
 };
 use plybyte_index::Index;
 use plybyte_native::{NativeDatabase, NativeOptions};
@@ -22,11 +22,11 @@ fn add(stats: &mut Stats, next: Option<u16>, header: &Header) {
     let s = stats.entry(next).or_default();
     s.count += 1;
     match header.result {
-        GameResult::WhiteWin => s.white_wins += 1,
-        GameResult::BlackWin => s.black_wins += 1,
-        GameResult::Draw => s.draws += 1,
-        GameResult::Unfinished => s.unfinished += 1,
-        GameResult::Unknown => s.unknown += 1,
+        Fact::Value(Score::WhiteWin) => s.white_wins += 1,
+        Fact::Value(Score::BlackWin) => s.black_wins += 1,
+        Fact::Value(Score::Draw) => s.draws += 1,
+        Fact::Value(Score::Unfinished) => s.unfinished += 1,
+        _ => s.unknown += 1,
     }
     for x in [header.white_elo, header.black_elo].into_iter().flatten() {
         s.rating_sum += u64::from(x);

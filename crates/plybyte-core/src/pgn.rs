@@ -165,12 +165,12 @@ impl<R: BufRead> Lexer<R> {
 fn invalid(s: &str) -> Error {
     Error::Invalid(s.into())
 }
-fn result(s: &str) -> Option<GameResult> {
+fn result(s: &str) -> Option<Fact<Score>> {
     match s {
-        "1-0" => Some(GameResult::WhiteWin),
-        "0-1" => Some(GameResult::BlackWin),
-        "1/2-1/2" => Some(GameResult::Draw),
-        "*" => Some(GameResult::Unfinished),
+        "1-0" => Some(Fact::Value(Score::WhiteWin)),
+        "0-1" => Some(Fact::Value(Score::BlackWin)),
+        "1/2-1/2" => Some(Fact::Value(Score::Draw)),
+        "*" => Some(Fact::Missing),
         _ => None,
     }
 }
@@ -217,7 +217,7 @@ fn parse_line<R: BufRead>(
     lex: &mut Lexer<R>,
     mut board: Board,
     depth: usize,
-) -> Result<(Line, Option<GameResult>)> {
+) -> Result<(Line, Option<Fact<Score>>)> {
     if depth > MAX_DEPTH {
         return Err(invalid("PGN variation depth exceeds limit"));
     }
@@ -469,13 +469,15 @@ pub fn write_pgn(game: &Game, mut out: impl std::io::Write, cancel: &Cancel) -> 
     fn io(e: std::io::Error) -> Error {
         Error::Io(e.to_string())
     }
-    fn result_text(r: GameResult) -> Result<&'static str> {
+    fn result_text(r: Fact<Score>) -> Result<&'static str> {
         match r {
-            GameResult::WhiteWin => Ok("1-0"),
-            GameResult::BlackWin => Ok("0-1"),
-            GameResult::Draw => Ok("1/2-1/2"),
-            GameResult::Unfinished => Ok("*"),
-            GameResult::Unknown => Err(Error::Unsupported("unknown PGN result")),
+            Fact::Value(Score::WhiteWin) => Ok("1-0"),
+            Fact::Value(Score::BlackWin) => Ok("0-1"),
+            Fact::Value(Score::Draw) => Ok("1/2-1/2"),
+            Fact::Missing => Ok("*"),
+            _ => Err(Error::Unsupported(
+                "result not faithfully representable in PGN",
+            )),
         }
     }
     fn tag(out: &mut impl std::io::Write, key: &str, value: &str) -> Result<()> {

@@ -95,7 +95,7 @@ struct NativeMetadata {
     pub date: PartialDate,
     pub white_elo: Option<u16>,
     pub black_elo: Option<u16>,
-    pub result: GameResult,
+    pub result: Fact<Score>,
     pub eco: Option<String>,
     pub round: Option<String>,
 }
@@ -113,11 +113,12 @@ fn metadata(h: cbvault::bridge::GameHeaderRef<'_>) -> NativeMetadata {
         white_elo: rating(white),
         black_elo: rating(black),
         result: match h.result().field() {
-            0 | 4 => GameResult::BlackWin,
-            1 | 5 => GameResult::Draw,
-            2 | 6 => GameResult::WhiteWin,
-            3 => GameResult::Unfinished,
-            _ => GameResult::Unknown,
+            0 | 4 => Fact::Value(Score::BlackWin),
+            1 | 5 => Fact::Value(Score::Draw),
+            2 | 6 => Fact::Value(Score::WhiteWin),
+            3 => Fact::Missing,
+            7 => Fact::Value(Score::BothLost),
+            _ => Fact::Undecodable,
         },
         eco: h.eco().pgn(),
         round: (round > 0).then(|| {

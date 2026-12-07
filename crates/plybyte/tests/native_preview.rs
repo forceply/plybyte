@@ -1199,11 +1199,11 @@ fn borrowed_opening_aggregation_matches_complete_occurrences() {
                                 let v = expected.entry(h.next).or_default();
                                 v.count += 1;
                                 match row.header.result {
-                                    GameResult::WhiteWin => v.white_wins += 1,
-                                    GameResult::BlackWin => v.black_wins += 1,
-                                    GameResult::Draw => v.draws += 1,
-                                    GameResult::Unfinished => v.unfinished += 1,
-                                    GameResult::Unknown => v.unknown += 1,
+                                    Fact::Value(Score::WhiteWin) => v.white_wins += 1,
+                                    Fact::Value(Score::BlackWin) => v.black_wins += 1,
+                                    Fact::Value(Score::Draw) => v.draws += 1,
+                                    Fact::Value(Score::Unfinished) => v.unfinished += 1,
+                                    _ => v.unknown += 1,
                                 }
                                 for rating in [row.header.white_elo, row.header.black_elo]
                                     .into_iter()

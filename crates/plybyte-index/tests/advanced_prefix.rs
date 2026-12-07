@@ -309,7 +309,7 @@ fn terminal_codes_follow_actual_board_not_result_tags() {
         Ending::Check,
         Ending::Other,
     ]) {
-        g.header.result = GameResult::Draw;
+        g.header.result = Fact::Value(Score::Draw);
         assert_eq!(classify_ending(&g, &c).unwrap(), expected);
     }
     let f = CompiledFragment::new(FragmentQuery {

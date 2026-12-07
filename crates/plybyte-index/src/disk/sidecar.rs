@@ -37,11 +37,11 @@ pub(super) fn read_projection(bytes: &[u8], cancel: &Cancel) -> Result<metadata:
             return Err(err("numeric flags"));
         }
         let result = match r[9] {
-            0 => GameResult::WhiteWin,
-            1 => GameResult::BlackWin,
-            2 => GameResult::Draw,
-            3 => GameResult::Unfinished,
-            4 => GameResult::Unknown,
+            0 => Fact::Value(Score::WhiteWin),
+            1 => Fact::Value(Score::BlackWin),
+            2 => Fact::Value(Score::Draw),
+            3 => Fact::Value(Score::Unfinished),
+            4 => Fact::Missing,
             _ => return Err(err("numeric result")),
         };
         let mut values = [None; 3];

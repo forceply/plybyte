@@ -1,5 +1,6 @@
 //! Compact native record columns. Logical Game/PBX2 transport is unchanged.
 use super::{bad, MAX_PAYLOAD};
+use crate::legacy_header::LegacyResult;
 use bincode::Options;
 use plybyte_core::*;
 
@@ -8,7 +9,7 @@ type Tail = (
     PartialDate,
     Option<u16>,
     Option<u16>,
-    GameResult,
+    LegacyResult,
     Option<String>,
     Option<String>,
     std::collections::BTreeMap<String, String>,
@@ -44,7 +45,7 @@ pub fn header(h: &Header, mut intern: impl FnMut(&str) -> Result<u32>) -> Result
         &h.date,
         h.white_elo,
         h.black_elo,
-        h.result,
+        LegacyResult::of(h.result),
         &h.eco,
         &h.round,
         &h.tags,
@@ -64,7 +65,7 @@ pub(crate) struct OpeningProjection<'a> {
     pub names: [u32; 4],
     pub date: PartialDate,
     pub ratings: [Option<u16>; 2],
-    pub result: GameResult,
+    pub result: Fact<Score>,
     pub eco: Option<&'a str>,
 }
 pub(crate) fn opening_projection(b: &[u8]) -> Result<OpeningProjection<'_>> {
@@ -74,7 +75,7 @@ pub(crate) fn opening_projection(b: &[u8]) -> Result<OpeningProjection<'_>> {
         PartialDate,
         Option<u16>,
         Option<u16>,
-        GameResult,
+        LegacyResult,
         Option<&'a str>,
     );
     let (_, date, white, black, result, eco): Prefix<'_> = opts()
@@ -89,7 +90,7 @@ pub(crate) fn opening_projection(b: &[u8]) -> Result<OpeningProjection<'_>> {
         names,
         date,
         ratings: [white, black],
-        result,
+        result: result.fact(),
         eco,
     })
 }
@@ -116,7 +117,7 @@ pub fn decode_header(b: &[u8], mut name: impl FnMut(u32) -> Result<String>) -> R
         date,
         white_elo,
         black_elo,
-        result,
+        result: result.fact(),
         eco,
         round,
         tags,

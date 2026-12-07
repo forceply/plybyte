@@ -32,11 +32,11 @@ fn game(id: u64) -> Game {
         id % 100
     ));
     g.header.result = [
-        GameResult::WhiteWin,
-        GameResult::BlackWin,
-        GameResult::Draw,
-        GameResult::Unknown,
-        GameResult::Unfinished,
+        Fact::Value(Score::WhiteWin),
+        Fact::Value(Score::BlackWin),
+        Fact::Value(Score::Draw),
+        Fact::Missing,
+        Fact::Value(Score::Unfinished),
     ][(id % 5) as usize];
     if !id.is_multiple_of(17) {
         let mut board = Board::startpos();

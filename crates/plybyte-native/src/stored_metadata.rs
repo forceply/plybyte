@@ -25,7 +25,7 @@ pub(crate) struct Wire<N, S, A> {
     pub author: A,
     pub annotator: S,
     pub source: S,
-    pub score: Score,
+    pub score: StoredScore,
     pub native_result_code: Option<u8>,
     pub eco: Option<(u16, u8)>,
     pub native_eco_code: Option<u16>,
@@ -142,13 +142,36 @@ impl Evidence {
     }
 }
 
-fn score_fact(score: Score, raw: Option<u8>) -> Fact<Score> {
-    if score != Score::Unknown {
-        Fact::Value(score)
-    } else if raw.is_some() {
-        Fact::Undecodable
-    } else {
-        Fact::Missing
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum StoredScore {
+    WhiteWin,
+    BlackWin,
+    Draw,
+    BothLost,
+    Unfinished,
+    Unknown,
+}
+impl StoredScore {
+    fn of(s: Fact<Score>) -> Self {
+        match s {
+            Fact::Value(Score::WhiteWin) => Self::WhiteWin,
+            Fact::Value(Score::BlackWin) => Self::BlackWin,
+            Fact::Value(Score::Draw) => Self::Draw,
+            Fact::Value(Score::BothLost) => Self::BothLost,
+            Fact::Value(Score::Unfinished) => Self::Unfinished,
+            _ => Self::Unknown,
+        }
+    }
+}
+fn score_fact(score: StoredScore, raw: Option<u8>) -> Fact<Score> {
+    match score {
+        StoredScore::WhiteWin => Fact::Value(Score::WhiteWin),
+        StoredScore::BlackWin => Fact::Value(Score::BlackWin),
+        StoredScore::Draw => Fact::Value(Score::Draw),
+        StoredScore::BothLost => Fact::Value(Score::BothLost),
+        StoredScore::Unfinished => Fact::Value(Score::Unfinished),
+        StoredScore::Unknown if raw.is_none() || raw == Some(3) => Fact::Missing,
+        StoredScore::Unknown => Fact::Undecodable,
     }
 }
 fn eco_fact(kind: RecordKind, value: Option<(u16, u8)>, raw: Option<u16>) -> Fact<EcoCode> {
@@ -179,7 +202,7 @@ fn time_fact(flags: Option<u8>) -> Fact<TimeControls> {
 
 /// Borrowed old-wire projection for exact idempotent request digests.
 /// Reject a value the old row cannot represent rather than silently lose it.
-pub(crate) fn wire_ref(a: &RecordAttributes) -> Result<WireRef<'_>, Error> {
+pub(crate) fn wire_ref(a: &RecordAttributes, result: Fact<Score>) -> Result<WireRef<'_>, Error> {
     if a.additional.is_some()
         || a.provenance
             .as_ref()
@@ -195,12 +218,8 @@ pub(crate) fn wire_ref(a: &RecordAttributes) -> Result<WireRef<'_>, Error> {
         return Err(Error::Invalid("invalid semantic metadata".into()));
     }
     let p = Evidence::decode(a.provenance.as_ref())?;
-    let score = match a.score {
-        Fact::Value(s) if s != Score::Unknown => s,
-        Fact::Missing | Fact::Undecodable => Score::Unknown,
-        _ => return Err(Error::Unsupported("score in existing PlyByte format")),
-    };
-    if score_fact(score, p.result) != a.score || time_fact(p.flags) != a.time_controls {
+    let score = StoredScore::of(result);
+    if score_fact(score, p.result) != result || time_fact(p.flags) != a.time_controls {
         return Err(Error::Unsupported(
             "semantic fact in existing PlyByte format",
         ));
@@ -248,8 +267,8 @@ pub(crate) fn wire_ref(a: &RecordAttributes) -> Result<WireRef<'_>, Error> {
     })
 }
 impl StoredAttributes {
-    pub fn from_logical(a: RecordAttributes) -> Result<Self, Error> {
-        let w = wire_ref(&a)?;
+    pub fn from_logical(a: RecordAttributes, result: Fact<Score>) -> Result<Self, Error> {
+        let w = wire_ref(&a, result)?;
         let (
             kind,
             source_record,
@@ -318,7 +337,6 @@ impl StoredAttributes {
             exact_eco: (reconstructed != self.eco).then_some(self.eco),
         }
         .encode()?;
-        let score = score_fact(self.score, self.native_result_code);
         let time_controls = time_fact(self.time_control_flags);
         Ok(RecordAttributes {
             kind: self.kind,
@@ -326,7 +344,6 @@ impl StoredAttributes {
             author: self.author,
             annotator: self.annotator,
             source: self.source,
-            score,
             eco,
             chess960: self.chess960,
             moves: self.moves,
@@ -338,7 +355,7 @@ impl StoredAttributes {
         })
     }
     pub fn authored(g: &Game) -> Result<Self, Error> {
-        Self::from_logical(RecordAttributes::authored(g)?)
+        Self::from_logical(RecordAttributes::authored(g)?, g.header.result)
     }
     pub fn validate_playable(&self, g: &Game) -> Result<(), Error> {
         if !matches!(self.kind, RecordKind::Game | RecordKind::Analysis)
@@ -346,21 +363,22 @@ impl StoredAttributes {
         {
             return Err(Error::Invalid("stored record kind or variant".into()));
         }
-        let expected: Score = g.header.result.into();
-        if self.score != expected && !(self.score == Score::BothLost && expected == Score::Unknown)
-        {
+        if self.result() != g.header.result {
             return Err(Error::Invalid("stored record score mismatch".into()));
         }
         Ok(())
     }
-    pub fn facts(&self, header: Header) -> RecordFacts {
+    pub fn result(&self) -> Fact<Score> {
+        score_fact(self.score, self.native_result_code)
+    }
+    pub fn facts(&self, mut header: Header) -> RecordFacts {
+        header.result = self.result();
         RecordFacts {
             kind: self.kind,
             header,
             names: self.names.clone(),
             annotator: self.annotator.clone(),
             source: self.source.clone(),
-            score: self.score,
             eco: self.eco,
             chess960: self.chess960,
             moves: self.moves,
@@ -380,8 +398,9 @@ mod tests {
         let bytes = include_bytes!("testdata/facts.bin");
         let legacy: StoredAttributes = bincode::deserialize(bytes).unwrap();
         assert_eq!(bincode::serialize(&legacy).unwrap(), bytes);
+        let result = legacy.result();
         let a = legacy.into_logical().unwrap();
-        assert_eq!(a.score, Fact::Value(Score::BothLost));
+        assert_eq!(result, Fact::Value(Score::BothLost));
         assert_eq!(
             a.eco,
             Fact::Value(EcoCode {
@@ -397,9 +416,12 @@ mod tests {
             a.provenance.as_ref().unwrap().source_record(),
             Some(GameId(0))
         );
-        assert_eq!(bincode::serialize(&wire_ref(&a).unwrap()).unwrap(), bytes);
         assert_eq!(
-            bincode::serialize(&StoredAttributes::from_logical(a).unwrap()).unwrap(),
+            bincode::serialize(&wire_ref(&a, result).unwrap()).unwrap(),
+            bytes
+        );
+        assert_eq!(
+            bincode::serialize(&StoredAttributes::from_logical(a, result).unwrap()).unwrap(),
             bytes
         );
     }
@@ -415,8 +437,9 @@ mod tests {
                     old.native_eco_code = raw;
                     old.eco = tuple;
                     let expected = bincode::serialize(&old).unwrap();
+                    let result = old.result();
                     let logical = old.into_logical().unwrap();
-                    let actual = bincode::serialize(&wire_ref(&logical).unwrap()).unwrap();
+                    let actual = bincode::serialize(&wire_ref(&logical, result).unwrap()).unwrap();
                     assert_eq!(actual, expected);
                 }
             }
@@ -430,6 +453,9 @@ mod tests {
         a.provenance = Some(
             SourceProvenance::new("org.example.driver", "metadata", 1, None, &[1, 2, 3]).unwrap(),
         );
-        assert!(matches!(wire_ref(&a), Err(Error::Unsupported(_))));
+        assert!(matches!(
+            wire_ref(&a, Fact::Value(Score::BothLost)),
+            Err(Error::Unsupported(_))
+        ));
     }
 }

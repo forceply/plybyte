@@ -97,7 +97,7 @@ fn main() {
     for i in 1..=20 {
         let mut g = sample(i);
         g.header.white_elo = Some(1900);
-        g.header.result = GameResult::BlackWin;
+        g.header.result = Fact::Value(Score::BlackWin);
         edits.push(Change::Replace(g));
     }
     for i in 21..=40 {

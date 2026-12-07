@@ -114,11 +114,11 @@ fn read_pgn(n: usize) -> (Vec<Game>, Start) {
             white_elo: get("WhiteElo").and_then(|s| s.parse().ok()),
             black_elo: get("BlackElo").and_then(|s| s.parse().ok()),
             result: match get("Result").as_deref() {
-                Some("1-0") => GameResult::WhiteWin,
-                Some("0-1") => GameResult::BlackWin,
-                Some("1/2-1/2") => GameResult::Draw,
-                Some("*") => GameResult::Unfinished,
-                _ => GameResult::Unknown,
+                Some("1-0") => Fact::Value(Score::WhiteWin),
+                Some("0-1") => Fact::Value(Score::BlackWin),
+                Some("1/2-1/2") => Fact::Value(Score::Draw),
+                Some("*") => Fact::Value(Score::Unfinished),
+                _ => Fact::Missing,
             },
             eco: get("ECO"),
             round: get("Round"),
@@ -271,7 +271,7 @@ fn main() {
                             min: 1800,
                             max: 2600,
                         },
-                        Filter::Result(GameResult::Draw),
+                        Filter::Result(Fact::Value(Score::Draw)),
                     ])
                 } else {
                     Filter::And(vec![

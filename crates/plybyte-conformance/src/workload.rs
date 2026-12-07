@@ -84,7 +84,7 @@ pub fn professional_opening_queries(sample: &[&Game]) -> Vec<(&'static str, Quer
                 min: 2200,
                 max: 2800,
             },
-            Filter::Result(GameResult::Draw),
+            Filter::Result(Fact::Value(Score::Draw)),
         ])),
     )];
     if let Some(g) = sample.iter().find(|g| {
@@ -119,7 +119,7 @@ pub fn professional_opening_queries(sample: &[&Game]) -> Vec<(&'static str, Quer
     }
     qs.push((
         "position-result-broad",
-        query(Filter::Result(GameResult::Draw)),
+        query(Filter::Result(Fact::Value(Score::Draw))),
     ));
     if let Some(g) = sample.iter().find(|g| {
         g.start == Start::Standard

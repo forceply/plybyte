@@ -3,7 +3,7 @@
 //! No mapped bytes, cursor or transaction can leave the scoped reader.
 use crate::stored_metadata::{wire_ref, StoredAttributes};
 use crate::{
-    encode,
+    encode_storage,
     runtime_guard::{AdmissionError, Gate, Limits},
     QueryCancel,
 };
@@ -50,7 +50,7 @@ enum OpeningFilter {
     Text(Field, TextMatch, String),
     Year(u16, u16),
     Elo(u16, u16),
-    Result(GameResult),
+    Result(Fact<Score>),
     And(Vec<Self>),
     Or(Vec<Self>),
     Not(Box<Self>),
@@ -162,22 +162,44 @@ fn request_digest(expected: Snapshot, changes: &[Mutation], cancel: &Cancel) -> 
         cancel.check()?;
         match change {
             Mutation::Insert(g) => {
+                if crate::legacy_header::LegacyResult::of(g.header.result).fact() != g.header.result
+                {
+                    return Err(Error::Unsupported("score requires typed record facts"));
+                }
                 writer.0.update([0]);
-                bincode::serialize_into(&mut writer, g).map_err(io)?;
+                bincode::serialize_into(&mut writer, &crate::legacy_header::wire_game(g))
+                    .map_err(io)?;
             }
             Mutation::Replace(g) => {
+                if crate::legacy_header::LegacyResult::of(g.header.result).fact() != g.header.result
+                {
+                    return Err(Error::Unsupported("score requires typed record facts"));
+                }
                 writer.0.update([1]);
-                bincode::serialize_into(&mut writer, g).map_err(io)?;
+                bincode::serialize_into(&mut writer, &crate::legacy_header::wire_game(g))
+                    .map_err(io)?;
             }
             Mutation::InsertRecord(r) => {
                 writer.0.update([2]);
-                bincode::serialize_into(&mut writer, &(&r.game, wire_ref(&r.attributes)?))
-                    .map_err(io)?;
+                bincode::serialize_into(
+                    &mut writer,
+                    &(
+                        crate::legacy_header::wire_game(&r.game),
+                        wire_ref(&r.attributes, r.game.header.result)?,
+                    ),
+                )
+                .map_err(io)?;
             }
             Mutation::ReplaceRecord(r) => {
                 writer.0.update([3]);
-                bincode::serialize_into(&mut writer, &(&r.game, wire_ref(&r.attributes)?))
-                    .map_err(io)?;
+                bincode::serialize_into(
+                    &mut writer,
+                    &(
+                        crate::legacy_header::wire_game(&r.game),
+                        wire_ref(&r.attributes, r.game.header.result)?,
+                    ),
+                )
+                .map_err(io)?;
             }
             Mutation::Delete(id) => {
                 writer.0.update([4]);
@@ -561,7 +583,7 @@ fn parse_meta(b: &[u8]) -> Result<(Snapshot, u64, [u8; 32], [u8; 32])> {
 }
 /// The same split PBX2 record codec used by the physical layout qualification.
 pub fn split_game(g: &Game) -> Result<[Vec<u8>; 3]> {
-    let full = encode(g).map_err(io)?;
+    let full = crate::encode_storage(g).map_err(io)?;
     let hlen = u32::from_le_bytes(full[4..8].try_into().unwrap()) as usize;
     let h = full[..8 + hlen].to_vec();
     let words = g.line.moves.iter().map(|n| n.word).collect::<Vec<_>>();
@@ -795,7 +817,12 @@ impl Tables {
             .get(t, &key(id))
             .map_err(io)?
             .ok_or(Error::NotFound)?;
-        let h = self.decode_header(t, v)?;
+        let mut h = self.decode_header(t, v)?;
+        if h.result == Fact::Missing {
+            if let Some(a) = self.attributes(t, id)? {
+                h.result = a.result();
+            }
+        }
         if h.id != id {
             return Err(bad("header ID"));
         }
@@ -1410,7 +1437,7 @@ impl SharedHeader<'_> {
             Self::Numeric(p, _) => p.date,
         }
     }
-    fn result_value(&self) -> GameResult {
+    fn result_value(&self) -> Fact<Score> {
         match self {
             Self::Full(h, _) => h.result,
             Self::Numeric(p, _) => p.result,
@@ -1475,25 +1502,8 @@ impl chessdb::query::MetadataView for SharedHeader<'_> {
         chessdb::query::date_fact(d.year_opt(), d.month, d.day)
     }
     fn score(&self) -> chessdb::query::Fact<chessdb::query::Score> {
-        use chessdb::query::{Fact, Score};
-        let value = self
-            .attrs()
-            .map_or_else(|| self.result_value().into(), |a| a.score);
-        match value {
-            Score::Unknown => {
-                if self.attrs().is_some_and(|a| a.native_result_code.is_some()) {
-                    Fact::Undecodable
-                } else {
-                    Fact::Missing
-                }
-            }
-            Score::WhiteWin
-            | Score::BlackWin
-            | Score::Draw
-            | Score::BothLost
-            | Score::Unfinished => Fact::Value(value),
-            _ => Fact::Undecodable,
-        }
+        self.attrs()
+            .map_or_else(|| self.result_value(), |a| a.result())
     }
     fn time_controls(&self) -> chessdb::query::Fact<chessdb::query::TimeControls> {
         use chessdb::query::Fact;
@@ -2618,7 +2628,6 @@ impl Pinned<'_> {
                     names: Default::default(),
                     annotator: None,
                     source: None,
-                    score: h.result.into(),
                     eco: None,
                     chess960: self
                         .tables
@@ -4026,7 +4035,8 @@ impl Pinned<'_> {
             return Ok(out);
         }
         let prefix =
-            crate::metadata_index::duplicate_prefix(&encode(g).map_err(io)?).map_err(io)?;
+            crate::metadata_index::duplicate_prefix(&crate::encode_storage(g).map_err(io)?)
+                .map_err(io)?;
         let mut hi = prefix.clone();
         while let Some(b) = hi.pop() {
             if b != 255 {
@@ -4103,7 +4113,7 @@ impl Pinned<'_> {
                     return Err(bad("fragment summary semantic mismatch"));
                 }
             }
-            let encoded = encode(&g).map_err(io)?;
+            let encoded = crate::encode_storage(&g).map_err(io)?;
             xor_record(&mut digest, 0, &key(id), &encoded);
             n += 1;
         }
@@ -4598,12 +4608,9 @@ impl UnifiedLab {
                         .ok_or_else(|| Error::Invalid("ID exhaustion".into()))?;
                     inserted.push(r.game.header.id);
                     {
-                        (
-                            None,
-                            Some(r.game),
-                            Some(StoredAttributes::from_logical(r.attributes)?),
-                            true,
-                        )
+                        let attrs =
+                            StoredAttributes::from_logical(r.attributes, r.game.header.result)?;
+                        (None, Some(r.game), Some(attrs), true)
                     }
                 }
                 Mutation::Replace(g) => (
@@ -4612,12 +4619,15 @@ impl UnifiedLab {
                     None,
                     false,
                 ),
-                Mutation::ReplaceRecord(r) => (
-                    Some(self.tables.game(&t, r.game.header.id)?),
-                    Some(r.game),
-                    Some(StoredAttributes::from_logical(r.attributes)?),
-                    true,
-                ),
+                Mutation::ReplaceRecord(r) => {
+                    let attrs = StoredAttributes::from_logical(r.attributes, r.game.header.result)?;
+                    (
+                        Some(self.tables.game(&t, r.game.header.id)?),
+                        Some(r.game),
+                        Some(attrs),
+                        true,
+                    )
+                }
                 Mutation::Delete(id) => (Some(self.tables.game(&t, id)?), None, None, true),
                 _ => return Err(Error::Unsupported("mutation kind")),
             };
@@ -4634,6 +4644,10 @@ impl UnifiedLab {
                 projection::validate_game(g, cancel)?;
                 if let Some(a) = &new_attrs {
                     a.validate_playable(g)?;
+                } else if crate::legacy_header::LegacyResult::of(g.header.result).fact()
+                    != g.header.result
+                {
+                    return Err(Error::Unsupported("score requires typed record facts"));
                 }
             }
             if let Some(opening) = &mut opening {
@@ -4662,8 +4676,8 @@ impl UnifiedLab {
                 }
                 stats.fact_writes += 1;
             }
-            let old_encoded = old.as_ref().map(encode).transpose().map_err(io)?;
-            let new_encoded = new.as_ref().map(encode).transpose().map_err(io)?;
+            let old_encoded = old.as_ref().map(encode_storage).transpose().map_err(io)?;
+            let new_encoded = new.as_ref().map(encode_storage).transpose().map_err(io)?;
             if coverage.metadata {
                 let old_meta =
                     crate::metadata_index::metadata_keys(id, old_encoded.as_deref()).map_err(io)?;
@@ -4916,7 +4930,7 @@ impl UnifiedLab {
                     let id = GameId(u64::from_be_bytes(k));
                     let g = self.tables.game(&t, id)?;
                     if change_meta && target.metadata {
-                        let encoded = encode(&g).map_err(io)?;
+                        let encoded = crate::encode_storage(&g).map_err(io)?;
                         for k in
                             crate::metadata_index::metadata_keys(id, Some(&encoded)).map_err(io)?
                         {
@@ -5268,7 +5282,7 @@ mod tests {
             },
             Filter::EloBoth { min: 1, max: 3000 },
             Filter::Result(h.result),
-            Filter::Result(GameResult::Unknown),
+            Filter::Result(Fact::Missing),
         ];
         for field in [
             Field::White,
@@ -5446,7 +5460,14 @@ mod tests {
     #[test]
     fn legacy_idempotent_request_digest_is_unchanged() {
         let bytes = include_bytes!("testdata/record.bin");
-        let (game, attrs): (Game, StoredAttributes) = bincode::deserialize(bytes).unwrap();
+        let ((header, start, line), attrs): (crate::legacy_header::LegacyGame, StoredAttributes) =
+            bincode::deserialize(bytes).unwrap();
+        let mut game = Game {
+            header: header.logical(),
+            start,
+            line,
+        };
+        game.header.result = attrs.result();
         let record = PlayableRecord {
             game,
             attributes: attrs.into_logical().unwrap(),
@@ -5479,9 +5500,9 @@ mod tests {
         };
         g.header.white_elo = Some(2100);
         g.header.black_elo = None;
-        g.header.result = GameResult::Unknown;
+        g.header.result = Fact::Missing;
         let mut attrs = StoredAttributes::authored(&g).unwrap();
-        attrs.score = plybyte_core::records::Score::BothLost;
+        attrs.score = crate::stored_metadata::StoredScore::BothLost;
         attrs.native_result_code = Some(7);
         attrs.time_control_flags = Some(0x60);
         let bytes = compact_record::header(&g.header, |_| Ok(1)).unwrap();
@@ -5685,7 +5706,7 @@ mod tests {
         let _cleanup = Cleanup(root.clone());
         let db = UnifiedLab::open(&root.join("db"), &root, Some([73; 16])).unwrap();
         let mut game = plybyte_conformance::sample_game();
-        game.header.result = GameResult::Unknown;
+        game.header.result = Fact::Missing;
         game.header.date = PartialDate {
             year: 2024,
             month: Some(2),
@@ -5694,11 +5715,12 @@ mod tests {
         let mut attrs = StoredAttributes::authored(&game).unwrap();
         attrs.annotator = Some("Kasparov, Garry".into());
         attrs.source = Some("Archive".into());
-        attrs.score = plybyte_core::records::Score::BothLost;
+        attrs.score = crate::stored_metadata::StoredScore::BothLost;
         attrs.native_result_code = Some(7);
         attrs.time_control_flags = Some(0x40);
+        game.header.result = attrs.result();
         let mut plain = game.clone();
-        plain.header.result = GameResult::Draw;
+        plain.header.result = Fact::Value(Score::Draw);
         plain.header.date = PartialDate {
             year: 2024,
             month: None,
@@ -6442,7 +6464,7 @@ mod tests {
         let mut analysis = game.clone();
         analysis.header.white_elo = None;
         analysis.header.black_elo = None;
-        analysis.header.result = GameResult::Unfinished;
+        analysis.header.result = Fact::Value(Score::Unfinished);
         let mut a = RecordAttributes::authored(&analysis).unwrap();
         a.kind = RecordKind::Analysis;
         a.provenance = Some(

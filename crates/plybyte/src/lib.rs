@@ -1,8 +1,8 @@
 #![forbid(unsafe_code)]
 //! Public facade for the versioned storage-independent API.
 pub use plybyte_core::{
-    fen_with_variant, pgn, projection, records, Annotation, Cancel, Entity, EntityId, Error, Game,
-    GameId, GameResult, Header, Line, MoveWord, Node, PartialDate, Result, Snapshot, Start,
+    fen_with_variant, pgn, projection, records, Annotation, Cancel, Entity, EntityId, Error, Fact,
+    Game, GameId, Header, Line, MoveWord, Node, PartialDate, Result, Score, Snapshot, Start,
     CONTRACT_VERSION,
 };
 /// Internal research/oracle interfaces, not a supported consumer query model.

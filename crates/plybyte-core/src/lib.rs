@@ -41,7 +41,7 @@ pub enum Filter {
         min: u16,
         max: u16,
     },
-    Result(GameResult),
+    Result(Fact<Score>),
     And(Vec<Filter>),
     Or(Vec<Filter>),
     Not(Box<Filter>),

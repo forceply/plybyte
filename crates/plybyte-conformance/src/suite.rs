@@ -38,7 +38,7 @@ pub fn standard_queries() -> Vec<Query> {
                 mode: TextMatch::Prefix,
                 value: "B".into(),
             },
-            Filter::Result(GameResult::BlackWin),
+            Filter::Result(Fact::Value(Score::BlackWin)),
         ]),
         None,
         Sort::WhiteEloDescending,
@@ -84,7 +84,7 @@ pub fn standard_queries() -> Vec<Query> {
         Sort::YearDescending,
     );
     add(
-        Filter::Result(GameResult::Draw),
+        Filter::Result(Fact::Value(Score::Draw)),
         Some(PositionQuery {
             position: Position::Exact(Start::Standard),
             scope: Scope::Mainline,

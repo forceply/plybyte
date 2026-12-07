@@ -78,7 +78,7 @@ pub fn semantic_games() -> Result<Vec<Game>> {
     })?;
     let mut unknown = sample_game();
     unknown.header.id = GameId(games.len() as u64 + 1);
-    unknown.header.result = GameResult::Unknown;
+    unknown.header.result = Fact::Missing;
     unknown.header.date = PartialDate::default();
     unknown.header.white.name = None;
     unknown.header.white_elo = None;

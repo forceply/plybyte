@@ -713,7 +713,7 @@ fn shared_opening_explorer_first_mainline_terminal_and_ranked_snapshot() {
             assert_eq!(
                 (
                     term.count,
-                    term.unfinished,
+                    term.unscored,
                     term.rating_sum,
                     term.rating_count
                 ),
