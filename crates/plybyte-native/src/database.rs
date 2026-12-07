@@ -1051,16 +1051,9 @@ impl ReadSnapshot<'_> {
 }
 
 pub use crate::unified_api::{NativeHeaderRef, NativeRecordRef};
-impl chessdb::query::QuerySession for ReadSnapshot<'_> {
-    type Error = Error;
-    fn snapshot(&self) -> Snapshot {
-        self.id()
-    }
+impl chessdb::query::QueryPages for ReadSnapshot<'_> {
     fn capabilities(&self) -> impl chessdb::query::Capabilities + '_ {
         crate::unified_api::NativeQueryCapabilities::page()
-    }
-    fn witness_capabilities(&self) -> impl chessdb::query::Capabilities + '_ {
-        crate::unified_api::NativeQueryCapabilities::witnesses()
     }
     fn page(
         &self,
@@ -1075,6 +1068,11 @@ impl chessdb::query::QuerySession for ReadSnapshot<'_> {
             .execute_query_page(query, request, &scoped, true, true)?
             .0
             .page)
+    }
+}
+impl chessdb::query::QueryWitnesses for ReadSnapshot<'_> {
+    fn witness_capabilities(&self) -> impl chessdb::query::Capabilities + '_ {
+        crate::unified_api::NativeQueryCapabilities::witnesses()
     }
     fn record_witnesses(
         &self,
@@ -1291,35 +1289,6 @@ impl chessdb::write::IdempotentBatchWriter for NativeDatabase {
     }
 }
 
-impl chessdb::read::QueryPages for ReadSnapshot<'_> {
-    fn query_capabilities(&self) -> impl chessdb::query::Capabilities + '_ {
-        chessdb::query::QuerySession::capabilities(self)
-    }
-    fn query_page(
-        &self,
-        query: &chessdb::query::Query,
-        request: &chessdb::query::PageRequest,
-    ) -> plybyte_core::Result<chessdb::query::Page> {
-        self.shared_query_page(query, request)
-    }
-}
-impl chessdb::read::QueryWitnesses for ReadSnapshot<'_> {
-    fn witness_capabilities(&self) -> impl chessdb::query::Capabilities + '_ {
-        chessdb::query::QuerySession::witness_capabilities(self)
-    }
-    fn query_witnesses(
-        &self,
-        id: GameId,
-        query: &chessdb::query::Query,
-    ) -> plybyte_core::Result<Option<Vec<chessdb::query::Witness>>> {
-        chessdb::query::QuerySession::record_witnesses(
-            self,
-            id,
-            query,
-            chessdb::query::Cancellation::default(),
-        )
-    }
-}
 impl chessdb::header::HeaderReader for ReadSnapshot<'_> {
     fn field_origin(&self, field: chessdb::query::Field) -> Option<chessdb::header::Origin> {
         chessdb::query::Capabilities::field(&self.shared_metadata_capabilities(), field)

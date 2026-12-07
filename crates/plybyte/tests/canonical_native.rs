@@ -41,7 +41,7 @@ const PGN: &str = r#"[Event "Test"]
 #[test]
 fn canonical_session_identity_capabilities_and_scoped_cancellation() {
     use chessdb::query as q;
-    use q::{Capabilities, QuerySession};
+    use q::{Capabilities, QueryPages, QuerySession, QueryWitnesses};
     use std::sync::atomic::{AtomicUsize, Ordering};
     let root = scratch();
     let c = Cancel::default();
@@ -56,13 +56,13 @@ fn canonical_session_identity_capabilities_and_scoped_cancellation() {
         let native_id: GameId = shared_id;
         assert_eq!(native_id, shared_id);
         assert_eq!(canonical_snapshot(s), s.id());
-        assert!(QuerySession::capabilities(s).projection(q::Projection::Ids));
-        assert!(!QuerySession::capabilities(s).projection(q::Projection::AllWitnesses));
-        assert!(QuerySession::witness_capabilities(s).projection(q::Projection::AllWitnesses));
+        assert!(QueryPages::capabilities(s).projection(q::Projection::Ids));
+        assert!(!QueryPages::capabilities(s).projection(q::Projection::AllWitnesses));
+        assert!(QueryWitnesses::witness_capabilities(s).projection(q::Projection::AllWitnesses));
 
         let query = q::Query::new(q::Expr::True);
         let req = q::PageRequest::new(10).unwrap().with_total();
-        let page = QuerySession::page(s, &query, &req, q::Cancellation::default())?;
+        let page = QueryPages::page(s, &query, &req, q::Cancellation::default())?;
         assert_eq!(page.ids, vec![GameId(1), GameId(2)]);
         assert_eq!(page.exact_total, Some(2));
 
@@ -71,7 +71,7 @@ fn canonical_session_identity_capabilities_and_scoped_cancellation() {
         let checks = AtomicUsize::new(0);
         let cancelled = || checks.fetch_add(1, Ordering::Relaxed) >= 2;
         assert!(matches!(
-            QuerySession::page(s, &query, &req, q::Cancellation(Some(&cancelled))),
+            QueryPages::page(s, &query, &req, q::Cancellation(Some(&cancelled))),
             Err(Error::Cancelled)
         ));
         assert!(checks.load(Ordering::Relaxed) > 2);
@@ -92,17 +92,17 @@ fn canonical_session_identity_capabilities_and_scoped_cancellation() {
         )))
         .with_projection(q::Projection::AllWitnesses);
         assert!(matches!(
-            QuerySession::page(s, &witnesses, &req, q::Cancellation::default()),
+            QueryPages::page(s, &witnesses, &req, q::Cancellation::default()),
             Err(Error::Unsupported(_))
         ));
         let evidence =
-            QuerySession::record_witnesses(s, shared_id, &witnesses, q::Cancellation::default())?
+            QueryWitnesses::record_witnesses(s, shared_id, &witnesses, q::Cancellation::default())?
                 .unwrap();
         assert!(!evidence.is_empty());
         let checks = AtomicUsize::new(0);
         let cancelled = || checks.fetch_add(1, Ordering::Relaxed) >= 2;
         assert!(matches!(
-            QuerySession::record_witnesses(
+            QueryWitnesses::record_witnesses(
                 s,
                 shared_id,
                 &witnesses,

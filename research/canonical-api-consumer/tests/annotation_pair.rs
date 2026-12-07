@@ -145,7 +145,7 @@ fn coordinated_plain_annotations_and_explicit_inventory() {
     ];
     let request = q::PageRequest::new(10).unwrap().with_total();
     db.read(&c, |s| {
-        let caps = q::QuerySession::capabilities(s);
+        let caps = q::QueryPages::capabilities(s);
         assert_eq!(caps.annotation_inventory(), Inventory::StoredLogical);
         for (e, expected) in cases {
             // The compiler enforces identical nominal contract types.
@@ -155,7 +155,7 @@ fn coordinated_plain_annotations_and_explicit_inventory() {
             let a = session
                 .page(&native, &request, q::Cancellation::default())
                 .unwrap();
-            let b = q::QuerySession::page(s, &logical, &request, q::Cancellation::default())?;
+            let b = q::QueryPages::page(s, &logical, &request, q::Cancellation::default())?;
             assert_eq!(a.exact_total, b.exact_total);
             assert_eq!(a.exact_total, Some(expected.len() as u64));
             assert_eq!(a.ids.iter().map(|id| id.0).collect::<Vec<_>>(), expected);
@@ -172,9 +172,7 @@ fn coordinated_plain_annotations_and_explicit_inventory() {
                 })
                 .collect::<Vec<_>>();
             assert_eq!(mapped, expected);
-            assert!(
-                q::QuerySession::page(s, &native, &request, q::Cancellation::default()).is_err()
-            );
+            assert!(q::QueryPages::page(s, &native, &request, q::Cancellation::default()).is_err());
             assert!(session
                 .page(&logical, &request, q::Cancellation::default())
                 .is_err());
@@ -411,7 +409,7 @@ fn check_headers<S: chessdb::header::HeaderReader>(s: &S) -> Result<HeaderResult
     Ok(visitor.0)
 }
 fn check_active_only<
-    S: chessdb::read::QueryPages + chessdb::read::SearchCount + chessdb::read::OpeningCount,
+    S: q::QueryPages + chessdb::read::SearchCount + chessdb::read::OpeningCount,
 >(
     s: &S,
 ) -> Result<(), S::Error> {
@@ -419,7 +417,7 @@ fn check_active_only<
     let query =
         q::Query::new(q::Expr::True).with_state(chessdb::lifecycle::StateSelection::MarkedDeleted);
     assert!(
-        matches!(s.query_page(&query,&q::PageRequest::new(1).unwrap()),Err(e) if e.kind()==ErrorKind::Unsupported)
+        matches!(s.page(&query,&q::PageRequest::new(1).unwrap(),q::Cancellation::default()),Err(e) if e.kind()==ErrorKind::Unsupported)
     );
     assert!(matches!(s.query_count(&query),Err(e) if e.kind()==ErrorKind::Unsupported));
     assert!(

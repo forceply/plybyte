@@ -1,10 +1,10 @@
 #![cfg(all(feature = "native", feature = "cbvault"))]
 // One canonical nominal type through the real importer dependency graph.
 // Compilation fails if either adapter resolves a distinct ChessDB crate.
-use plybyte::query::{Cancellation, PageRequest, Query, QuerySession};
+use plybyte::query::{Cancellation, PageRequest, Query, QueryPages};
 #[test]
 fn both_native_sessions_use_one_contract() {
-    fn accepts<S: QuerySession>(s: &S, q: &Query) -> Result<plybyte::query::Page, S::Error> {
+    fn accepts<S: QueryPages>(s: &S, q: &Query) -> Result<plybyte::query::Page, S::Error> {
         s.page(q, &PageRequest::new(1).unwrap(), Cancellation::default())
     }
     let _ = accepts::<plybyte::ReadSnapshot<'_>>;

@@ -270,7 +270,7 @@ fn run() -> R<()> {
                         query::Cursor::decode(&token, s.id(), &q, None).map_err(query_error)?,
                     );
                 }
-                query::QuerySession::page(s, &q, &req, query::Cancellation::default())
+                query::QueryPages::page(s, &q, &req, query::Cancellation::default())
             })?;
             print_page(page)?;
         }
@@ -290,7 +290,7 @@ fn run() -> R<()> {
             let q = query::Query::new(query::Expr::atom(query::RecordAtom::Exists(position)));
             let req = query::PageRequest::new(limit(5)? as usize)?.with_total();
             print_page(db.read(&c, |s| {
-                query::QuerySession::page(s, &q, &req, query::Cancellation::default())
+                query::QueryPages::page(s, &q, &req, query::Cancellation::default())
             })?)?;
         }
         "opening" => {
