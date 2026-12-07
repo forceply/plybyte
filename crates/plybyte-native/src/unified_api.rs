@@ -129,19 +129,10 @@ impl OpeningFilter {
 }
 type Table = Kv<Bytes, Bytes>;
 const MAP_BYTES: usize = 64 * 1024 * 1024;
-const MAX_BATCH: usize = 2048;
+pub(crate) const MAX_BATCH: usize = 2048;
 const RECEIPT_PREFIX: &[u8] = b"mutation-receipt-v1:";
 
-/// Caller-generated unique request identity, scoped to a database lineage.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct MutationKey(pub [u8; 16]);
-
-/// Durable outcome of a successful mutation, including originally allocated IDs.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CommitReceipt {
-    pub snapshot: Snapshot,
-    pub inserted: Vec<GameId>,
-}
+pub use chessdb::write::{CommitReceipt, Mutation, MutationKey};
 
 fn receipt_key(key: MutationKey) -> Vec<u8> {
     let mut bytes = RECEIPT_PREFIX.to_vec();
@@ -190,6 +181,7 @@ fn request_digest(expected: Snapshot, changes: &[Mutation], cancel: &Cancel) -> 
                 writer.0.update([4]);
                 bincode::serialize_into(&mut writer, id).map_err(io)?;
             }
+            _ => return Err(Error::Unsupported("mutation kind")),
         }
     }
     cancel.check()?;
@@ -4137,14 +4129,6 @@ impl Pinned<'_> {
         Ok(n)
     }
 }
-#[derive(Clone)]
-pub enum Mutation {
-    Insert(Game),
-    Replace(Game),
-    InsertRecord(PlayableRecord),
-    ReplaceRecord(PlayableRecord),
-    Delete(GameId),
-}
 pub struct UnifiedLab {
     env: Env,
     tables: Tables,
@@ -4579,6 +4563,7 @@ impl UnifiedLab {
                     true,
                 ),
                 Mutation::Delete(id) => (Some(self.tables.game(&t, id)?), None, None, true),
+                _ => return Err(Error::Unsupported("mutation kind")),
             };
             let id = old.as_ref().or(new.as_ref()).unwrap().header.id;
             let k = key(id);

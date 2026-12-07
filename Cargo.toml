@@ -23,4 +23,4 @@ cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "d9d231502c0e62
 cbvault-format = { git = "https://github.com/itshak/cbvault.git", rev = "d9d231502c0e62e15a14c77945b2f8c702aeadd6" }
 cbvault-chess = { git = "https://github.com/itshak/cbvault.git", rev = "d9d231502c0e62e15a14c77945b2f8c702aeadd6" }
 
-chessdb = { git = "https://github.com/itshak/chessdb.git", rev = "7b21a5a81cf69c9674dc35624e0c33536bf13b84" }
+chessdb = { git = "https://github.com/itshak/chessdb.git", rev = "48f841c61838ff7864d990983ac5ed2ef1c57a44" }

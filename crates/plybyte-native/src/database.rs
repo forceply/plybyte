@@ -60,26 +60,7 @@ pub struct NativeCapabilities {
     /// Windows currently requires exclusive ownership by one public native handle.
     pub independent_process_sharing: bool,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ImportReport {
-    pub committed: u64,
-    pub snapshot: Snapshot,
-}
-#[derive(Debug)]
-pub struct ImportFailure {
-    pub progress: ImportReport,
-    pub error: Error,
-}
-impl std::fmt::Display for ImportFailure {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "import stopped after {} committed records: {}",
-            self.progress.committed, self.error
-        )
-    }
-}
-impl std::error::Error for ImportFailure {}
+pub use chessdb::write::{ImportFailure, ImportReport};
 fn io(e: impl std::fmt::Display) -> Error {
     Error::Io(e.to_string())
 }
@@ -1239,5 +1220,36 @@ impl chessdb::read::RecordStream for ReadSnapshot<'_> {
         ) -> plybyte_core::Result<()>,
     ) -> plybyte_core::Result<chessdb::read::RecordCatalogue> {
         self.inner.stream_records(scope, self.cancel, visit)
+    }
+}
+
+impl chessdb::write::DurableBatchWriter for NativeDatabase {
+    fn max_batch_size(&self) -> Option<std::num::NonZeroUsize> {
+        let (read_only, _, _) = self.inner.handle_configuration();
+        if read_only {
+            None
+        } else {
+            std::num::NonZeroUsize::new(crate::unified_api::MAX_BATCH)
+        }
+    }
+    fn commit_batch(
+        &self,
+        expected: Snapshot,
+        mutations: Vec<Mutation>,
+        cancel: &Cancel,
+    ) -> plybyte_core::Result<CommitReceipt> {
+        let (snapshot, inserted) = self.commit(expected, mutations, cancel)?;
+        Ok(CommitReceipt { snapshot, inserted })
+    }
+}
+impl chessdb::write::IdempotentBatchWriter for NativeDatabase {
+    fn commit_idempotent(
+        &self,
+        expected: Snapshot,
+        key: MutationKey,
+        mutations: Vec<Mutation>,
+        cancel: &Cancel,
+    ) -> plybyte_core::Result<CommitReceipt> {
+        NativeDatabase::commit_idempotent(self, expected, key, mutations, cancel)
     }
 }

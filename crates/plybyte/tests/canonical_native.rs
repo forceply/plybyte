@@ -973,3 +973,115 @@ fn shared_annotation_scope_absence_and_combined_queries() {
     .unwrap();
     db.close();
 }
+
+#[test]
+fn universal_durable_writer_keeps_native_atomicity_and_idempotency() {
+    use chessdb::{
+        read::ReadDatabase,
+        write::{DurableBatchWriter, IdempotentBatchWriter},
+    };
+    fn insert<D>(
+        db: &D,
+        records: Vec<chessdb::write::Mutation>,
+        cancel: &Cancel,
+    ) -> Result<chessdb::write::CommitReceipt>
+    where
+        D: DurableBatchWriter + ReadDatabase<Error = Error>,
+    {
+        let expected = db.read(cancel, |s| Ok(chessdb::read::ReadSession::snapshot(s)))?;
+        db.commit_batch(expected, records, cancel)
+    }
+    let root = scratch();
+    let path = root.0.join("universal-writer");
+    let c = Cancel::default();
+    let db = NativeDatabase::create(&path, IndexOptions::PERSONAL, opts()).unwrap();
+    let mut games = Vec::new();
+    pgn::read_pgn(Input::new(PGN), &c, |game| {
+        games.push(game);
+        Ok(())
+    })
+    .unwrap();
+    let record = records::PlayableRecord {
+        attributes: records::RecordAttributes::authored(&games[1]).unwrap(),
+        game: games[1].clone(),
+    };
+    assert_eq!(db.max_batch_size().unwrap().get(), 2048);
+    let receipt = insert(
+        &db,
+        vec![
+            Mutation::Insert(games[0].clone()),
+            Mutation::InsertRecord(record.clone()),
+        ],
+        &c,
+    )
+    .unwrap();
+    assert_eq!(receipt.inserted, vec![GameId(1), GameId(2)]);
+    let snapshot = receipt.snapshot;
+    let mut replacement = record.clone();
+    replacement.attributes.annotator = Some("Updated".into());
+    assert!(db
+        .commit_batch(
+            snapshot,
+            vec![
+                Mutation::ReplaceRecord(replacement.clone()),
+                Mutation::Delete(GameId(u64::MAX)),
+            ],
+            &c
+        )
+        .is_err());
+    assert_eq!(db.snapshot_id().unwrap(), snapshot);
+    db.read(&c, |s| {
+        assert_eq!(s.record(GameId(2))?, record);
+        Ok(())
+    })
+    .unwrap();
+    let key = MutationKey([41; 16]);
+    let first = IdempotentBatchWriter::commit_idempotent(
+        &db,
+        snapshot,
+        key,
+        vec![Mutation::ReplaceRecord(replacement.clone())],
+        &c,
+    )
+    .unwrap();
+    assert!(first.inserted.is_empty());
+    let later = db
+        .commit_batch(first.snapshot, vec![Mutation::Delete(GameId(1))], &c)
+        .unwrap();
+    assert_eq!(
+        IdempotentBatchWriter::commit_idempotent(
+            &db,
+            snapshot,
+            key,
+            vec![Mutation::ReplaceRecord(replacement.clone())],
+            &c
+        )
+        .unwrap(),
+        first
+    );
+    assert!(matches!(
+        db.commit_batch(snapshot, vec![Mutation::Delete(GameId(2))], &c),
+        Err(Error::Conflict)
+    ));
+    let stopped = Cancel::default();
+    stopped.cancel();
+    assert!(matches!(
+        db.commit_batch(later.snapshot, vec![Mutation::Delete(GameId(2))], &stopped),
+        Err(Error::Cancelled)
+    ));
+    db.close();
+    let readonly = NativeDatabase::open_read_only(&path, opts()).unwrap();
+    assert_eq!(readonly.max_batch_size(), None);
+    assert!(matches!(
+        readonly.commit_batch(later.snapshot, vec![Mutation::Delete(GameId(2))], &c),
+        Err(Error::ReadOnly)
+    ));
+    readonly
+        .read(&c, |s| {
+            assert_eq!(s.id(), later.snapshot);
+            assert_eq!(s.record(GameId(2))?, replacement);
+            Ok(())
+        })
+        .unwrap();
+    readonly.close();
+}
