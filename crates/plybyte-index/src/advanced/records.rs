@@ -334,7 +334,9 @@ impl CompiledMetadata {
         (q.results.is_empty() || q.results.contains(&r.score))
             && q.time_control.is_none_or(|t| {
                 r.time_control_flags
-                    .map_or(r.time_control == Some(t), |flags| t.matches_flags(flags))
+                    .map_or(r.time_control == Some(t), |flags| {
+                        plybyte_core::stored_time_controls(flags).contains(t)
+                    })
             })
     }
     /// Scope and ending are checked separately; no header facts need to be

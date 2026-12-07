@@ -1463,31 +1463,33 @@ impl chessdb::query::MetadataView for SharedHeader<'_> {
         chessdb::query::date_fact(d.year, d.month, d.day)
     }
     fn score(&self) -> chessdb::query::Fact<chessdb::query::Score> {
-        use chessdb::query::{Fact, Score as Q};
-        use plybyte_core::records::Score as S;
-        let v = self
+        use chessdb::query::{Fact, Score};
+        let value = self
             .attrs()
             .map_or_else(|| self.result_value().into(), |a| a.score);
-        Fact::Value(match v {
-            S::WhiteWin => Q::WhiteWin,
-            S::BlackWin => Q::BlackWin,
-            S::Draw => Q::Draw,
-            S::BothLost => Q::BothLost,
-            S::Unfinished => Q::Unfinished,
-            S::Unknown => {
-                return if self.attrs().is_some_and(|a| a.native_result_code.is_some()) {
+        match value {
+            Score::Unknown => {
+                if self.attrs().is_some_and(|a| a.native_result_code.is_some()) {
                     Fact::Undecodable
                 } else {
                     Fact::Missing
                 }
             }
-        })
+            Score::WhiteWin
+            | Score::BlackWin
+            | Score::Draw
+            | Score::BothLost
+            | Score::Unfinished => Fact::Value(value),
+            _ => Fact::Undecodable,
+        }
     }
-    fn time_control_flags(&self) -> chessdb::query::Fact<u8> {
+    fn time_controls(&self) -> chessdb::query::Fact<chessdb::query::TimeControls> {
         use chessdb::query::Fact;
         self.attrs()
             .and_then(|a| a.time_control_flags)
-            .map_or(Fact::Missing, Fact::Value)
+            .map_or(Fact::Missing, |flags| {
+                Fact::Value(plybyte_core::stored_time_controls(flags))
+            })
     }
     fn number(&self, field: chessdb::query::NumberField) -> chessdb::query::Fact<u32> {
         use chessdb::query::{Fact, NumberField as F};
@@ -1585,8 +1587,8 @@ impl<C: QueryCancel> chessdb::query::MetadataView for AnnotationRecordView<'_, '
     fn score(&self) -> chessdb::query::Fact<chessdb::query::Score> {
         self.header.score()
     }
-    fn time_control_flags(&self) -> chessdb::query::Fact<u8> {
-        self.header.time_control_flags()
+    fn time_controls(&self) -> chessdb::query::Fact<chessdb::query::TimeControls> {
+        self.header.time_controls()
     }
     fn annotation(
         &self,
@@ -5447,7 +5449,7 @@ mod tests {
         assert_eq!(projected.id_and_plies(), full.id_and_plies());
         assert_eq!(projected.date(), full.date());
         assert_eq!(projected.score(), full.score());
-        assert_eq!(projected.time_control_flags(), full.time_control_flags());
+        assert_eq!(projected.time_controls(), full.time_controls());
         for field in [
             NumberField::Year,
             NumberField::WhiteElo,

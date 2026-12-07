@@ -215,6 +215,24 @@ pub trait Backend: Send + Sync {
 
 pub mod pgn;
 
+/// Interpret existing persisted legacy tournament flag bytes. This mapping is
+/// owned by PlyByte's storage codec, not by ChessDB's semantic query contract.
+pub fn stored_time_controls(flags: u8) -> chessdb::metadata::TimeControls {
+    use chessdb::metadata::{TimeControl as T, TimeControls as Set};
+    let mut classes = None;
+    for (bit, class) in [
+        (0x20, T::Blitz),
+        (0x40, T::Rapid),
+        (0x80, T::Correspondence),
+    ] {
+        if flags & bit != 0 {
+            classes =
+                Some(classes.map_or(Set::single(class), |s: Set| s.union(Set::single(class))));
+        }
+    }
+    classes.unwrap_or(Set::single(T::Classical))
+}
+
 #[cfg(test)]
 mod explicit_variant_tests {
     use super::*;
