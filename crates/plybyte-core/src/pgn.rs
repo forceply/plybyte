@@ -174,13 +174,31 @@ fn result(s: &str) -> Option<GameResult> {
         _ => None,
     }
 }
-fn numbered(s: &str) -> (bool, &str) {
+// Validate explicitly supplied indicators against the branch-local native board.
+fn numbered<'a>(s: &'a str, board: &Board) -> Result<(bool, &'a str)> {
     let n = s.bytes().take_while(u8::is_ascii_digit).count();
-    if n > 0 && s.as_bytes().get(n) == Some(&b'.') {
-        (true, s[n..].trim_start_matches('.'))
-    } else {
-        (false, s)
+    if n == 0 || s.as_bytes().get(n) != Some(&b'.') {
+        return Ok((false, s));
     }
+    let rest = &s[n..];
+    let dots = rest.bytes().take_while(|&b| b == b'.').count();
+    let expected_dots = if board.turn() == gigachess::Color::White {
+        1
+    } else {
+        3
+    };
+    let number = s[..n]
+        .parse::<u32>()
+        .map_err(|_| invalid("invalid PGN move number"))?;
+    if number != u32::from(board.fullmove_number()) || dots != expected_dots {
+        return Err(Error::Invalid(format!(
+            "PGN move indicator {number}{} does not match expected {}{}",
+            ".".repeat(dots.min(8)),
+            board.fullmove_number(),
+            ".".repeat(expected_dots)
+        )));
+    }
+    Ok((true, &rest[dots..]))
 }
 fn symbolic(s: &str) -> (&str, Option<u16>) {
     let bare = s.trim_end_matches(['!', '?']);
@@ -250,8 +268,11 @@ fn parse_line<R: BufRead>(
                 return Ok((line, None));
             }
             Some(Token::Word(s)) => {
-                let (numbered, s) = numbered(&s);
+                let (numbered, s) = numbered(&s, &board)?;
                 if numbered {
+                    if before {
+                        return Err(invalid("duplicate PGN move indicator before move"));
+                    }
                     before = true;
                 }
                 if s.is_empty() {
