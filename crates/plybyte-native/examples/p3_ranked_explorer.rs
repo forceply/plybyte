@@ -286,10 +286,27 @@ fn bench(path: &Path, n: u64, case: &str, view: &str, mode: &str) -> Any<()> {
     };
     let p = db.read(|s, c| Ok(call(s, c, &q, &target, &req, mode, false)?.0))?;
     verify(&p);
-    let start = Instant::now();
-    let p = db.read(|s, c| Ok(call(s, c, &q, &target, &req, mode, false)?.0))?;
-    let ns = start.elapsed().as_nanos() as u64;
-    verify(&p);
+    // Each process contributes a fixed block of repeated native calls.
+    // Keep raw latency samples and the first call, not just the median.
+    let repeats: usize = std::env::var("PLYBYTE_BENCH_REPEATS")
+        .ok()
+        .map(|v| v.parse())
+        .transpose()?
+        .unwrap_or(1);
+    if !(1..=100).contains(&repeats) {
+        return Err("invalid repeat count".into());
+    }
+    let mut timings = Vec::with_capacity(repeats);
+    let mut p = p;
+    for _ in 0..repeats {
+        let start = Instant::now();
+        p = db.read(|s, c| Ok(call(s, c, &q, &target, &req, mode, false)?.0))?;
+        timings.push(start.elapsed().as_nanos() as u64);
+        verify(&p);
+    }
+    let mut ordered = timings.clone();
+    ordered.sort_unstable();
+    let ns = ordered[ordered.len() / 2];
     let (profile, d) = db.read(|s, c| call(s, c, &q, &target, &req, mode, true))?;
     verify(&profile);
     let snapshot = json!([p.snapshot.source, p.snapshot.generation]);
@@ -297,7 +314,7 @@ fn bench(path: &Path, n: u64, case: &str, view: &str, mode: &str) -> Any<()> {
     db.close();
     println!(
         "{}",
-        json!({"ns":ns,"case":case,"view":view,"mode":mode,"identity":result,"full_membership_count":expected.0,"diagnostics":d})
+        json!({"ns":ns,"timings_ns":timings,"case":case,"view":view,"mode":mode,"identity":result,"full_membership_count":expected.0,"diagnostics":d})
     );
     Ok(())
 }
