@@ -1491,7 +1491,7 @@ mod tests {
             }
             let bytes = pack(&hits);
             for stride in [1, 2, 7, 29, 129] {
-                let allowed = (0..SPAN)
+                let allowed: BTreeSet<GameId> = (0..SPAN)
                     .step_by(stride)
                     .map(|i| GameId(bucket * SPAN + i))
                     .collect();
