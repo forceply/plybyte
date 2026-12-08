@@ -1,0 +1,33 @@
+name: Specialized structural screen experiment
+on:
+  push:
+    branches: [experiment/specialized-structural-screen]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paired:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        records: [25000, 100000]
+        seed: [19471, 4824]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: |
+          mkdir evidence
+          { git rev-parse HEAD; uname -a; lscpu; free -m; } > evidence/environment.txt
+          cargo +1.97.1 build --locked --release -p plybyte-index --example structural_screen
+          cp Cargo.lock evidence/
+          sha256sum target/release/examples/structural_screen > evidence/binary-sha256.txt
+          target/release/examples/structural_screen "${{ matrix.records }}" "${{ matrix.seed }}" > evidence/report.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: structural-${{ matrix.records }}-${{ matrix.seed }}
+          path: evidence/

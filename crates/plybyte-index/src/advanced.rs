@@ -718,6 +718,37 @@ impl FragmentSummary {
         self.0.fragment_possible(fragment)
     }
 }
+/// Isolated 56-byte conservative structural screen, inspired by the
+/// specialized footprint evaluated in Brett, not its wire format.
+/// Six pawn/knight/bishop reachability planes and the two home-rank
+/// always-pawn subsets. Unrepresented facts remain unknown, never false.
+#[doc(hidden)]
+pub struct ExperimentalStructural56([u64; 7]);
+impl ExperimentalStructural56 {
+    pub fn from_full(full: &FragmentSummary) -> Self {
+        let bytes = full.encode();
+        let word = |i: usize| u64::from_le_bytes(bytes[i * 8..i * 8 + 8].try_into().unwrap());
+        Self([
+            word(0),
+            word(1),
+            word(2),
+            word(6),
+            word(7),
+            word(8),
+            (word(12) & 0xff00) | (word(18) & 0x00ff000000000000),
+        ])
+    }
+    pub fn may_match(&self, fragment: &CompiledFragment) -> bool {
+        let mut upper = [u64::MAX; 12];
+        let mut lower = [0; 12];
+        upper[..3].copy_from_slice(&self.0[..3]);
+        upper[6..9].copy_from_slice(&self.0[3..6]);
+        lower[0] = self.0[6] & 0xff00;
+        lower[6] = self.0[6] & 0x00ff000000000000;
+        fragment.possible(upper, lower)
+    }
+}
+
 /// Membership-only experimental query with existing composable metadata filter.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Plan {
