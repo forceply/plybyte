@@ -2,15 +2,15 @@
 //! ordinals and kind prefix remain unchanged. The public logical metadata
 //! contract does not contain these format-specific fields.
 use chessdb::{
-    GameId,
     metadata::{
         AdditionalMetadata, EcoCode, EcoExtension, EcoScheme, Fact, ProvenanceSchema, Score,
         SourceProvenance, TimeControls,
     },
     record::{
-        Error, Game, Header,
         records::{NameParts, RecordAttributes, RecordKind},
+        Error, Game, Header,
     },
+    GameId,
 };
 use plybyte_core::stored_time_controls;
 use plybyte_index::advanced::records::RecordFacts;

@@ -3,8 +3,8 @@ use chessdb::{
     metadata::*,
     query as q,
     record::{
-        Annotation, Cancel, Entity, Game, Header, Line, Node, Start,
         records::{PlayableRecord, RecordAttributes},
+        Annotation, Cancel, Entity, Game, Header, Line, Node, Start,
     },
 };
 use gigachess::{Move, Square};

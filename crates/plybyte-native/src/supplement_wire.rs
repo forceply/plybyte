@@ -1,7 +1,7 @@
 //! Private compact supplemental record facts (row version 3).
 //! Explicit codes and little endian integers; no public serde representation.
 //! Legacy row versions are decoded separately in stored_metadata.
-use chessdb::{GameId, metadata::*, query::Snapshot, record::Error};
+use chessdb::{metadata::*, query::Snapshot, record::Error, GameId};
 type Result<T> = std::result::Result<T, Error>;
 const MAX: usize = 16 * 1024 * 1024;
 fn corrupt() -> Error {
