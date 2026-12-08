@@ -20,7 +20,7 @@ cpus=sorted(os.sched_getaffinity(0))
 report={'qualification':'hosted diagnostic; no acceptance from overlap with parity','build':build,'fixture_sha256':before,
         'binary_sha256':{k:sha(v) for k,v in bins.items()},'cells':[]}
 out.write_text(json.dumps(report,indent=2))
-for case in ('root','e4','either','not-control'):
+for case in ('root','e4','either','both','or-control','not-control'):
     for view in ('rows','counted','next'):
         if view=='next' and case in ('or-control','not-control'):continue
         samples={k:[] for k in bins}

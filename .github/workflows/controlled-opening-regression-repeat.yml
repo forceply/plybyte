@@ -1,7 +1,7 @@
-name: Compact numeric opening regression attribution
+name: Original opening baseline qualification
 on:
   push:
-    branches: [experiment/compact-opening-attribution]
+    branches: [experiment/original-opening-baseline]
     paths: [".github/workflows/controlled-opening-regression-repeat.yml"]
   workflow_dispatch:
 permissions:
@@ -33,12 +33,12 @@ jobs:
           set -euo pipefail
           mkdir evidence "$RUNNER_TEMP/bins"
           { rustc -vV; uname -a; lscpu; free -m; git rev-parse HEAD; } > evidence/environment.txt
-          baseline=66aa8144ade60860671e813484295282f6f03874
+          baseline=e5188aabbff40aedabf433ac7ce674420f8540d3
           git fetch --no-tags --depth=1 origin "$baseline"
           git worktree add --detach "$RUNNER_TEMP/base" "$baseline"
           git -C "$RUNNER_TEMP/base" rev-parse HEAD >> evidence/environment.txt
           git worktree add --detach "$RUNNER_TEMP/rebuild" "$baseline"
-          previous=de40562c8e038ad6a9fdad31a61038ad6275369e
+          previous=66aa8144ade60860671e813484295282f6f03874
           git fetch --no-tags --depth=1 origin "$previous"
           git worktree add --detach "$RUNNER_TEMP/previous" "$previous"
           git -C "$RUNNER_TEMP/previous" rev-parse HEAD >> evidence/environment.txt
@@ -50,7 +50,7 @@ jobs:
               -e 's/group.is_multiple_of(2)/group % 2 == 0/' \
               crates/plybyte-native/examples/p3_ranked_explorer.rs > "$RUNNER_TEMP/base/crates/plybyte-native/examples/p3_ranked_explorer.rs"
           cp "$RUNNER_TEMP/base/crates/plybyte-native/examples/p3_ranked_explorer.rs" "$RUNNER_TEMP/rebuild/crates/plybyte-native/examples/"
-          cp crates/plybyte-native/examples/p3_ranked_explorer.rs "$RUNNER_TEMP/previous/crates/plybyte-native/examples/"
+          cp "$RUNNER_TEMP/base/crates/plybyte-native/examples/p3_ranked_explorer.rs" "$RUNNER_TEMP/previous/crates/plybyte-native/examples/"
           for arm in baseline rebuild previous candidate; do
             case "$arm" in
               baseline) work="$RUNNER_TEMP/base";;
