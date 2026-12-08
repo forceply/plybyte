@@ -94,6 +94,38 @@ pub(crate) fn opening_projection(b: &[u8]) -> Result<OpeningProjection<'_>> {
         eco,
     })
 }
+/// Borrow the complete scalar header prefix, including round, without
+/// deserializing unrelated tags or allocating any text.
+pub(crate) fn borrowed_projection(b: &[u8]) -> Result<(OpeningProjection<'_>, Option<&str>)> {
+    let (id, plies) = header_identity(b)?;
+    type Prefix<'a> = (
+        [Option<EntityId>; 4],
+        PartialDate,
+        RatingWire,
+        RatingWire,
+        LegacyResult,
+        Option<&'a str>,
+        Option<&'a str>,
+    );
+    let (_, date, white, black, result, eco, round): Prefix<'_> = opts()
+        .allow_trailing_bytes()
+        .deserialize(&b[28..])
+        .map_err(bad)?;
+    let names =
+        std::array::from_fn(|i| u32::from_le_bytes(b[12 + 4 * i..16 + 4 * i].try_into().unwrap()));
+    Ok((
+        OpeningProjection {
+            id,
+            plies,
+            names,
+            date,
+            ratings: [white.0, black.0],
+            result: result.fact(),
+            eco,
+        },
+        round,
+    ))
+}
 pub fn decode_header(b: &[u8], mut name: impl FnMut(u32) -> Result<String>) -> Result<Header> {
     let (id, mainline_plies) = header_identity(b)?;
     let (ids, date, white_elo, black_elo, result, eco, round, tags): Tail =
