@@ -77,18 +77,18 @@ fn coordinated_plain_annotations_and_explicit_inventory() {
     for selected in [Selected::ChessBase(&cb), Selected::PlyByte(&db)] {
         assert_eq!(selected.browse(&c).unwrap().0, source_records);
     }
-    assert!(chessdb::read::ReadDatabase::write_profiles(&cb).is_empty());
+    assert!(chessdb::read::Database::write_profiles(&cb).is_empty());
     assert!(chessdb::profile::supports(
-        chessdb::read::ReadDatabase::write_profiles(&db),
+        chessdb::read::Database::write_profiles(&db),
         chessdb::profile::SupportedProfile::experimental(
             chessdb::profile::Profile::DurableBatchWriter
         )
     ));
-    let cb_headers = chessdb::read::ReadDatabase::read(&cb, &c, |s| check_headers(s)).unwrap();
-    let pb_headers = chessdb::read::ReadDatabase::read(&db, &c, |s| check_headers(s)).unwrap();
+    let cb_headers = chessdb::read::Database::read(&cb, &c, |s| check_headers(s)).unwrap();
+    let pb_headers = chessdb::read::Database::read(&db, &c, |s| check_headers(s)).unwrap();
     assert_eq!(cb_headers, pb_headers);
-    chessdb::read::ReadDatabase::read(&cb, &c, |s| check_active_only(s)).unwrap();
-    chessdb::read::ReadDatabase::read(&db, &c, |s| check_active_only(s)).unwrap();
+    chessdb::read::Database::read(&cb, &c, |s| check_active_only(s)).unwrap();
+    chessdb::read::Database::read(&db, &c, |s| check_active_only(s)).unwrap();
     assert_eq!(source_records, stored_records);
     assert_eq!(source_inventory, Inventory::NativeSource);
     assert_eq!(stored_inventory, Inventory::StoredLogical);
@@ -99,14 +99,14 @@ fn coordinated_plain_annotations_and_explicit_inventory() {
             .collect::<Vec<_>>(),
         [1, 2, 3]
     );
-    chessdb::read::ReadDatabase::read(&cb, &c, |s| check_opening(s)).unwrap();
-    chessdb::read::ReadDatabase::read(&db, &c, |s| check_opening(s)).unwrap();
+    chessdb::read::Database::read(&cb, &c, |s| check_opening(s)).unwrap();
+    chessdb::read::Database::read(&db, &c, |s| check_opening(s)).unwrap();
 
-    chessdb::read::ReadDatabase::read(&cb, &c, |s| {
+    chessdb::read::Database::read(&cb, &c, |s| {
         check_stream(s, &source_records, source_inventory)
     })
     .unwrap();
-    chessdb::read::ReadDatabase::read(&db, &c, |s| {
+    chessdb::read::Database::read(&db, &c, |s| {
         check_stream(s, &stored_records, stored_inventory)
     })
     .unwrap();
@@ -250,15 +250,19 @@ impl Selected<'_> {
 }
 
 type BrowseResult = (Vec<(chessdb::GameId, Vec<u16>)>, Inventory);
-fn browse_generic<D: chessdb::read::ReadDatabase>(
+fn browse_generic<D: chessdb::read::Database>(
     db: &D,
     cancel: &Cancel,
-) -> Result<BrowseResult, D::Error> {
-    use chessdb::read::{ProjectionCoverage, ReadSession};
+) -> Result<BrowseResult, D::Error>
+where
+    for<'a> D::Session<'a>: chessdb::read::RecordBrowse + chessdb::read::RecordRead,
+{
+    use chessdb::read::{ProjectionCoverage, RecordBrowse, RecordRead, Session};
     db.read(cancel, |s| {
         use chessdb::profile::{supports, Profile as P, SupportedProfile as S};
         for profile in [
-            P::Read,
+            P::RecordBrowse,
+            P::RecordRead,
             P::QueryPages,
             P::QueryWitnesses,
             P::QueryCount,
@@ -271,7 +275,7 @@ fn browse_generic<D: chessdb::read::ReadDatabase>(
         }
         let mut records = Vec::new();
         let mut inventory = None;
-        let mut scratch = <D::Session<'_> as ReadSession>::Scratch::default();
+        let mut scratch = <D::Session<'_> as RecordRead>::Scratch::default();
         let mut request = q::PageRequest::new(1).unwrap();
         loop {
             let page = s.browse(q::Eligibility::Games, &request)?;
@@ -309,7 +313,7 @@ fn browse_generic<D: chessdb::read::ReadDatabase>(
 }
 
 fn check_opening<
-    S: chessdb::read::ReadSession + chessdb::read::OpeningExplorer + chessdb::read::SearchCount,
+    S: chessdb::read::Session + chessdb::read::OpeningExplorer + chessdb::read::SearchCount,
 >(
     s: &S,
 ) -> Result<(), S::Error> {
@@ -330,40 +334,48 @@ fn check_stream<S: chessdb::read::RecordStream>(
     expected: &[(chessdb::GameId, Vec<u16>)],
     inventory: Inventory,
 ) -> Result<(), S::Error> {
-    use chessdb::read::{ClassifiedError, ErrorKind, ProjectionCoverage};
+    use chessdb::read::{ClassifiedError, ErrorKind, ProjectionCoverage, VisitError};
     let mut delivered = 0;
-    let catalogue = session.stream_records(q::Eligibility::GamesAndAnalysis, |r| {
-        assert_eq!(r.record.game.header.id, expected[delivered].0);
-        assert_eq!(
-            r.record
-                .game
-                .line
-                .moves
-                .iter()
-                .map(|n| n.word)
-                .collect::<Vec<_>>(),
-            expected[delivered].1
-        );
-        assert_eq!(r.coverage.summary().inventory(), inventory);
-        delivered += 1;
-        Ok(())
-    })?;
+    let catalogue = session
+        .stream_records(q::Eligibility::GamesAndAnalysis, |r| {
+            assert_eq!(r.record.game.header.id, expected[delivered].0);
+            assert_eq!(
+                r.record
+                    .game
+                    .line
+                    .moves
+                    .iter()
+                    .map(|n| n.word)
+                    .collect::<Vec<_>>(),
+                expected[delivered].1
+            );
+            assert_eq!(r.coverage.summary().inventory(), inventory);
+            delivered += 1;
+            Ok::<(), chessdb::record::Error>(())
+        })
+        .unwrap_or_else(|e| panic!("stream: {e}"));
     assert_eq!(delivered, expected.len());
     assert_eq!(catalogue.active.games, expected.len() as u64);
     assert_eq!(catalogue.selected, expected.len() as u64);
-    let analyses = session.stream_records(q::Eligibility::Analysis, |_| {
-        panic!("game delivered as analysis")
-    })?;
+    let analyses = session
+        .stream_records(
+            q::Eligibility::Analysis,
+            |_| -> Result<(), chessdb::record::Error> { panic!("game delivered as analysis") },
+        )
+        .unwrap_or_else(|e| panic!("analysis stream: {e}"));
     assert_eq!(analyses.active.games, expected.len() as u64);
     assert_eq!(analyses.selected, 0);
     assert!(
-        matches!(session.stream_records(q::Eligibility::GuidingTexts, |_| panic!("unsupported scope delivered")), Err(e) if e.kind() == ErrorKind::Unsupported)
+        matches!(session.stream_records(q::Eligibility::GuidingTexts, |_| -> Result<(), chessdb::record::Error> { panic!("unsupported scope delivered") }), Err(VisitError::Request(e)) if e.kind() == ErrorKind::Unsupported)
     );
     let mut prefix = 0;
-    assert!(matches!(session.stream_records(q::Eligibility::Games, |_| {
-        prefix += 1;
-        Err(chessdb::record::Error::Cancelled)
-    }), Err(e) if e.kind() == ErrorKind::Cancelled));
+    assert!(matches!(
+        session.stream_records(q::Eligibility::Games, |_| {
+            prefix += 1;
+            Err(chessdb::record::Error::Cancelled)
+        }),
+        Err(VisitError::Visitor(chessdb::record::Error::Cancelled))
+    ));
     assert_eq!(prefix, 1);
     Ok(())
 }
@@ -372,6 +384,7 @@ type HeaderResult = Vec<(chessdb::GameId, Option<String>, Option<u32>)>;
 #[derive(Default)]
 struct Headers(HeaderResult);
 impl chessdb::header::Visitor for Headers {
+    type Error = chessdb::record::Error;
     fn header<V: q::MetadataView>(
         &mut self,
         id: chessdb::GameId,
@@ -401,11 +414,15 @@ fn check_headers<S: chessdb::header::HeaderReader>(s: &S) -> Result<HeaderResult
         q::Field::Number(q::NumberField::Year),
     ];
     let mut visitor = Headers::default();
-    s.visit_headers(&ids, &fields, &mut visitor)?;
+    s.visit_headers(
+        chessdb::header::Request::indexed(&ids, &fields),
+        &mut visitor,
+    )
+    .unwrap_or_else(|e| panic!("headers: {e}"));
     assert_eq!(visitor.0.iter().map(|r| r.0).collect::<Vec<_>>(), ids);
     assert_eq!(visitor.0[0], visitor.0[2]);
     assert!(
-        matches!(s.visit_headers(&ids,&[q::Field::Text(q::TextField::GuidingTextBody)],&mut visitor),Err(e) if e.kind()==ErrorKind::Unsupported)
+        matches!(s.visit_headers(chessdb::header::Request::indexed(&ids,&[q::Field::Text(q::TextField::GuidingTextBody)]),&mut visitor),Err(chessdb::read::VisitError::Request(e)) if e.kind()==ErrorKind::Unsupported)
     );
     assert_eq!(visitor.0.len(), 3);
     Ok(visitor.0)

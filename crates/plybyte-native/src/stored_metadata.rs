@@ -502,13 +502,16 @@ pub(crate) enum StoredAttributes {
 }
 impl StoredAttributes {
     pub fn from_logical(a: RecordAttributes, result: Fact<Score>) -> Result<Self, Error> {
-        if let Ok(w) = wire_ref(&a, result) {
-            let legacy_count = w.moves;
-            let mut a = a;
-            a.additional = None;
-            let mut legacy = LegacyAttributes::try_from_logical(a, result).map_err(|(_, e)| e)?;
-            legacy.moves = legacy_count;
-            return Ok(Self::Legacy(legacy));
+        if a.additional.is_some() {
+            if let Ok(w) = wire_ref(&a, result) {
+                let legacy_count = w.moves;
+                let mut a = a;
+                a.additional = None;
+                let mut legacy =
+                    LegacyAttributes::try_from_logical(a, result).map_err(|(_, e)| e)?;
+                legacy.moves = legacy_count;
+                return Ok(Self::Legacy(legacy));
+            }
         }
         let mut a = a;
         let additional = a.additional.take();

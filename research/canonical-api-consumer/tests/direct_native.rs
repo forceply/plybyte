@@ -343,5 +343,5 @@ fn typed_plybyte_factory_reopens_existing_database() {
         )
         .unwrap();
     assert_eq!(reopened.snapshot_id().unwrap(), snapshot);
-    assert!(chessdb::read::ReadDatabase::write_profiles(&reopened).is_empty());
+    assert!(chessdb::read::Database::write_profiles(&reopened).is_empty());
 }
