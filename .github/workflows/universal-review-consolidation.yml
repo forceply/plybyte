@@ -1,0 +1,60 @@
+name: Consolidated ChessDB paired opening qualification
+on:
+  push:
+    branches: [implementation/universal-review-consolidation]
+    paths: [".github/workflows/universal-review-consolidation.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { records: 25000, preset: reference }
+          - { records: 100000, preset: reference }
+          - { records: 100000, preset: personal }
+          - { records: 1000000, preset: reference }
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Compile exact qualified baseline and candidate
+        run: |
+          set -euo pipefail
+          mkdir evidence "$RUNNER_TEMP/bins"
+          { rustc -vV; uname -a; lscpu; free -m; git rev-parse HEAD; } > evidence/environment.txt
+          baseline=66aa8144ade60860671e813484295282f6f03874
+          git fetch --no-tags --depth=1 origin "$baseline"
+          git worktree add --detach "$RUNNER_TEMP/base" "$baseline"
+          git -C "$RUNNER_TEMP/base" rev-parse HEAD >> evidence/environment.txt
+          # Exact fixture equivalence: only the date constructor migration
+          # and lint-equivalent divisibility checks may differ.
+          sed -e 's/g.header.date.year = Some(year);/g.header.date.year = year;/' \
+              -e 's/group % 8 == 0/group.is_multiple_of(8)/' \
+              -e 's/group % 2 == 0/group.is_multiple_of(2)/' \
+              "$RUNNER_TEMP/base/crates/plybyte-native/examples/p3_ranked_explorer.rs" > "$RUNNER_TEMP/normalized-base.rs"
+          cmp crates/plybyte-native/examples/p3_ranked_explorer.rs "$RUNNER_TEMP/normalized-base.rs"
+          for arm in baseline candidate; do
+            work="$GITHUB_WORKSPACE"; [[ "$arm" == baseline ]] && work="$RUNNER_TEMP/base"
+            cp "$work/Cargo.lock" "evidence/$arm.lock"
+            (cd "$work"; cargo build --locked --release -p plybyte-native --example p3_ranked_explorer --target-dir "$RUNNER_TEMP/build")
+            cp "$RUNNER_TEMP/build/release/examples/p3_ranked_explorer" "$RUNNER_TEMP/bins/$arm"
+            rm -rf "$RUNNER_TEMP/build"
+          done
+      - name: Frozen fixture, balanced randomized comparisons
+        run: |
+          /usr/bin/time -v -o evidence/resources.txt python3 benchmarks/lmdb-qualification/universal_opening_pair.py "$RUNNER_TEMP/bins" "$RUNNER_TEMP/fixture.pb" "${{ matrix.records }}" "${{ matrix.preset }}" evidence/report.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: universal-opening-${{ matrix.records }}-${{ matrix.preset }}
+          path: evidence/
