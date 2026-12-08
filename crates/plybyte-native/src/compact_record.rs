@@ -68,8 +68,95 @@ pub(crate) struct OpeningProjection<'a> {
     pub result: Fact<Score>,
     pub eco: Option<&'a str>,
 }
-pub(crate) fn opening_projection(b: &[u8]) -> Result<OpeningProjection<'_>> {
-    let (id, plies) = header_identity(b)?;
+/// Common compact record prefix: absent native entity IDs, ordinary
+/// date/rating facts and short ECO. All unusual or malformed prefixes use
+/// the authoritative serde decoder, including noncanonical historical bytes.
+#[inline]
+fn common_opening_prefix(
+    mut b: &[u8],
+) -> Option<(PartialDate, [Fact<u32>; 2], LegacyResult, Option<&str>)> {
+    let [0, 0, 0, 0, tail @ ..] = b else {
+        return None;
+    };
+    b = tail;
+    fn narrow(b: &mut &[u8]) -> Option<u16> {
+        match *b {
+            [n @ 0..=250, tail @ ..] => {
+                *b = tail;
+                Some(u16::from(*n))
+            }
+            [251, lo, hi, tail @ ..] => {
+                *b = tail;
+                Some(u16::from_le_bytes([*lo, *hi]))
+            }
+            _ => None,
+        }
+    }
+    fn byte(b: &mut &[u8]) -> Option<Option<u8>> {
+        match *b {
+            [0, tail @ ..] => {
+                *b = tail;
+                Some(None)
+            }
+            [1, n, tail @ ..] => {
+                *b = tail;
+                Some(Some(*n))
+            }
+            _ => None,
+        }
+    }
+    fn rating(b: &mut &[u8]) -> Option<Fact<u32>> {
+        match *b {
+            [0, tail @ ..] => {
+                *b = tail;
+                Some(Fact::Missing)
+            }
+            [1, tail @ ..] => {
+                *b = tail;
+                narrow(b).map(|v| Fact::Value(u32::from(v)))
+            }
+            _ => None,
+        }
+    }
+    let year = match b {
+        [0, tail @ ..] => {
+            b = tail;
+            0
+        }
+        [1, tail @ ..] => {
+            b = tail;
+            let y = narrow(&mut b)?;
+            if y == 0 {
+                return None;
+            }
+            y
+        }
+        _ => return None,
+    };
+    let month = byte(&mut b)?;
+    let day = byte(&mut b)?;
+    let ratings = [rating(&mut b)?, rating(&mut b)?];
+    let (result, b) = match b {
+        [0, tail @ ..] => (LegacyResult::WhiteWin, tail),
+        [1, tail @ ..] => (LegacyResult::BlackWin, tail),
+        [2, tail @ ..] => (LegacyResult::Draw, tail),
+        [3, tail @ ..] => (LegacyResult::Unfinished, tail),
+        [4, tail @ ..] => (LegacyResult::Unknown, tail),
+        _ => return None,
+    };
+    let eco = match b {
+        [0, ..] => None,
+        [1, len @ 0..=250, tail @ ..] => {
+            Some(std::str::from_utf8(tail.get(..usize::from(*len))?).ok()?)
+        }
+        _ => return None,
+    };
+    Some((PartialDate { year, month, day }, ratings, result, eco))
+}
+
+fn serde_opening_prefix(
+    b: &[u8],
+) -> Result<(PartialDate, [Fact<u32>; 2], LegacyResult, Option<&str>)> {
     type Prefix<'a> = (
         [Option<EntityId>; 4],
         PartialDate,
@@ -78,10 +165,17 @@ pub(crate) fn opening_projection(b: &[u8]) -> Result<OpeningProjection<'_>> {
         LegacyResult,
         Option<&'a str>,
     );
-    let (_, date, white, black, result, eco): Prefix<'_> = opts()
-        .allow_trailing_bytes()
-        .deserialize(&b[28..])
-        .map_err(bad)?;
+    let (_, date, white, black, result, eco): Prefix<'_> =
+        opts().allow_trailing_bytes().deserialize(b).map_err(bad)?;
+    Ok((date, [white.0, black.0], result, eco))
+}
+pub(crate) fn opening_projection(b: &[u8]) -> Result<OpeningProjection<'_>> {
+    let (id, plies) = header_identity(b)?;
+    let tail = &b[28..];
+    let (date, ratings, result, eco) = match common_opening_prefix(tail) {
+        Some(p) => p,
+        None => serde_opening_prefix(tail)?,
+    };
     let names =
         std::array::from_fn(|i| u32::from_le_bytes(b[12 + 4 * i..16 + 4 * i].try_into().unwrap()));
     Ok(OpeningProjection {
@@ -89,10 +183,91 @@ pub(crate) fn opening_projection(b: &[u8]) -> Result<OpeningProjection<'_>> {
         plies,
         names,
         date,
-        ratings: [white.0, black.0],
+        ratings,
         result: result.fact(),
         eco,
     })
+}
+
+#[cfg(test)]
+mod prefix_tests {
+    use super::*;
+    #[test]
+    fn common_prefix_matches_authoritative_serde_for_values_and_malformed_bytes() {
+        let ratings = [
+            Fact::Missing,
+            Fact::Value(0),
+            Fact::Value(250),
+            Fact::Value(251),
+            Fact::Value(2400),
+            Fact::Value(65535),
+            Fact::Value(65536),
+            Fact::Value(u32::MAX),
+            Fact::Undecodable,
+            Fact::Unsupported,
+        ];
+        for year in [0, 1, 250, 251, 2026, 65535] {
+            for (month, day) in [(None, None), (Some(1), Some(31)), (Some(255), None)] {
+                for white in ratings {
+                    for black in ratings {
+                        for eco in [None, Some(""), Some("B20"), Some("é")] {
+                            let payload = opts()
+                                .serialize(&(
+                                    [None::<EntityId>; 4],
+                                    PartialDate { year, month, day },
+                                    RatingWire(white),
+                                    RatingWire(black),
+                                    LegacyResult::Draw,
+                                    eco,
+                                ))
+                                .unwrap();
+                            let expected = serde_opening_prefix(&payload).unwrap();
+                            if let Some(fast) = common_opening_prefix(&payload) {
+                                assert_eq!(fast, expected);
+                            }
+                            for end in 0..payload.len() {
+                                if let Some(fast) = common_opening_prefix(&payload[..end]) {
+                                    assert_eq!(
+                                        fast,
+                                        serde_opening_prefix(&payload[..end]).unwrap()
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Mutate every byte of one common frame, not merely the length.
+        let mut payload = opts()
+            .serialize(&(
+                [None::<EntityId>; 4],
+                PartialDate {
+                    year: 2024,
+                    month: None,
+                    day: None,
+                },
+                RatingWire(Fact::Value(2400)),
+                RatingWire(Fact::Value(2300)),
+                LegacyResult::Draw,
+                Some("B20"),
+            ))
+            .unwrap();
+        for at in 0..payload.len() {
+            let old = payload[at];
+            for b in 0..=255 {
+                payload[at] = b;
+                if let Some(fast) = common_opening_prefix(&payload) {
+                    assert_eq!(
+                        fast,
+                        serde_opening_prefix(&payload).unwrap(),
+                        "byte {at} value {b}"
+                    );
+                }
+            }
+            payload[at] = old;
+        }
+    }
 }
 pub fn decode_header(b: &[u8], mut name: impl FnMut(u32) -> Result<String>) -> Result<Header> {
     let (id, mainline_plies) = header_identity(b)?;
