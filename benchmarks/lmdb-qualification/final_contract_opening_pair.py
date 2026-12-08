@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exact-baseline warm explorer comparison, with A/A control and raw samples.
 Hosted runner evidence is diagnostic, never a zero-regression certification."""
-import hashlib,json,pathlib,random,statistics,subprocess,sys,os
+import hashlib,json,pathlib,random,statistics,subprocess,sys,os,tempfile
 root=pathlib.Path(sys.argv[1])
 fixture=pathlib.Path(sys.argv[2])
 n=int(sys.argv[3])
@@ -11,13 +11,17 @@ out=pathlib.Path(sys.argv[5])
 def sha(path):
     with path.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
 bins={'A':root/'baseline','A2':root/'baseline','R':root/'rebuild','P':root/'previous','B':root/'candidate','B2':root/'candidate'}
+slot_dir=tempfile.TemporaryDirectory(prefix='opening-pair-')
+slot=pathlib.Path(slot_dir.name)/'worker'
 def run(arm,*args):
-    return json.loads(subprocess.check_output(['taskset','-c',str(min(os.sched_getaffinity(0))),str(bins[arm]),*map(str,args)],text=True))
+    slot.unlink(missing_ok=True)
+    slot.symlink_to(bins[arm].resolve())
+    return json.loads(subprocess.check_output(['taskset','-c',str(min(os.sched_getaffinity(0))),str(slot),*map(str,args)],text=True))
 build=run('B','create',fixture,n,preset)
 before=sha(fixture)
 rng=random.Random(int(os.environ.get("PAIR_SEED","730840")))
 cpus=sorted(os.sched_getaffinity(0))
-report={'qualification':'hosted diagnostic; no acceptance from overlap with parity','build':build,'fixture_sha256':before,
+report={'qualification':'hosted paired gate; no acceptance from overlap with parity','normalized_executable_path':True,'build':build,'fixture_sha256':before,
         'binary_sha256':{k:sha(v) for k,v in bins.items()},'cells':[]}
 out.write_text(json.dumps(report,indent=2))
 for case in ('root','e4','either','both','or-control','not-control'):
