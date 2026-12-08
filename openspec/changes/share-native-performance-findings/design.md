@@ -19,3 +19,14 @@ These are ScidVault observations, not transferable speed claims.
 F07: evaluate direct sorted-postings intersection only where existing transactional/immutable planner lacks an equivalent. ScidVault synthetic 100k metadata fixture: both-player first 92.843→2.347 µs, count 18.949→0.0415 ms; player-event first 203.134→3.622 µs, count 16.966→0.1193 ms. Exact enumeration, count and resume parity; real-corpus qualification pending. Test immutable and mutable snapshot correctness, cancellation and no extra persistent storage. F08: use the same explicitly projected representable corpus across formats and retain source-prefix vs projected hashes.
 
 Origin and status: https://github.com/forceply/scidvault/blob/38fd0b9fd371a4f07b04ffd58b2b10f43d80d6e5/docs/qualification/cross-library-performance-ledger.md
+
+
+## Follow-up: F09 and F10 (experimental, not accepted)
+
+F09: one-pass annotation + mainline position membership, reusing the existing matcher and ReplayState. On the official local 1,339-game SCID fixture, absent-text OR position 31.671→16.662 ms; negated absent-text AND position 30.077→16.886 ms; selective annotation conjunctions regress roughly 2–3%. Exact result/error parity; do not force fusion universally. Evaluate cost/selectivity and retain annotation-first short circuit when advantageous. Preserve malformed inventory errors, Unknown, Boolean error precedence, cancellation, actual witness paths and variation-local state. Larger independent corpora pending.
+
+F10: verified standard-start mainline home-pawn departure sequence, nine bytes/game. Derived by full legal replay; all 1,339 local sequences matched SCID's meaningful stored summary. Initial search 11.463→11.770 ms (regression, no exclusions), e4 11.793→2.218 ms (1070 excluded), d4 12.407→7.744 ms (443 excluded), c4 12.363→1.103 ms (1216 excluded), e4-e5 11.640→0.827 ms (1240 excluded). Build 14.190 ms, 12,051 retained bytes. Only exact mainline membership tested, no automatic pruning or raw-index trust. Unknown/custom starts remain candidates; source identity, prior complete physical validation, budget and invalidation essential. These are ScidVault-local diagnostics, not recipient performance claims.
+
+F07 real 100k: both-player first 10.707 ms→4.375 µs, count 10.660 ms→4.328 µs; player/event first 1.955 ms→2.876 µs, count 10.652 ms→17.749 µs; exact parity. Audit existing sparse summaries/early-window and adaptive posting planner before adding anything. Compare the nine-byte departure sequence as an alternative or supplement only if it improves existing qualified layouts; mutable LMDB needs generation-safe validation/invalidation. Do not trade existing advanced search or durable mutation performance for this hypothesis.
+
+Evidence: https://github.com/forceply/scidvault/blob/c8785f3e7c554f2cac3c83f7d2a49667c0996490/docs/qualification/cross-library-performance-ledger.md
