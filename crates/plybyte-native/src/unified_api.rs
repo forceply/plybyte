@@ -1538,17 +1538,58 @@ impl chessdb::query::MetadataView for SharedHeader<'_> {
         self.attrs()
             .map_or(Fact::Missing, StoredAttributes::time_controls)
     }
-    fn number(&self, field: chessdb::query::NumberField) -> chessdb::query::Fact<u32> {
-        use chessdb::query::{Fact, NumberField as F};
-        let n = match field {
-            F::Year => self.date_value().year_opt().map(u32::from),
-            F::WhiteElo => self.ratings()[0].filter(|&r| r > 0).map(u32::from),
-            F::BlackElo => self.ratings()[1].filter(|&r| r > 0).map(u32::from),
-            F::MainlinePlies => Some(self.id_and_plies().1),
-            F::ReportedMainlineMoves => self.attrs().and_then(StoredAttributes::moves),
-            _ => return Fact::Unsupported,
-        };
-        n.map_or(Fact::Missing, Fact::Value)
+    fn number(&self, field: chessdb::query::NumberField) -> Fact<u32> {
+        header_number(
+            field,
+            self.date_value(),
+            self.ratings(),
+            self.id_and_plies().1,
+            || self.attrs().and_then(StoredAttributes::moves),
+        )
+    }
+}
+#[inline]
+fn header_number(
+    field: chessdb::query::NumberField,
+    date: PartialDate,
+    ratings: [Option<u16>; 2],
+    plies: u32,
+    reported: impl FnOnce() -> Option<u32>,
+) -> Fact<u32> {
+    use chessdb::query::NumberField as F;
+    let n = match field {
+        F::Year => date.year_opt().map(u32::from),
+        F::WhiteElo => ratings[0].filter(|&r| r > 0).map(u32::from),
+        F::BlackElo => ratings[1].filter(|&r| r > 0).map(u32::from),
+        F::MainlinePlies => Some(plies),
+        F::ReportedMainlineMoves => reported(),
+        _ => return Fact::Unsupported,
+    };
+    n.map_or(Fact::Missing, Fact::Value)
+}
+// Only used when the compiled request does not need supplemental facts
+// or text. The actual physical prefix decoder and logical scalar rules
+// are shared with the full header path.
+impl chessdb::query::MetadataView for compact_record::OpeningProjection<'_> {
+    fn text(&self, _: chessdb::query::TextField) -> Fact<&str> {
+        Fact::Unsupported
+    }
+    fn number(&self, field: chessdb::query::NumberField) -> Fact<u32> {
+        header_number(field, self.date, self.ratings, self.plies, || None)
+    }
+    fn date(&self) -> Fact<PartialDate> {
+        chessdb::query::date_fact(self.date.year_opt(), self.date.month, self.date.day)
+    }
+    fn score(&self) -> Fact<Score> {
+        self.result
+    }
+    fn time_controls(&self) -> Fact<chessdb::query::TimeControls> {
+        Fact::Missing
+    }
+    fn eco_code(&self) -> Fact<chessdb::query::EcoCode> {
+        self.eco.map_or(Fact::Missing, |t| {
+            t.parse().map_or(Fact::Undecodable, Fact::Value)
+        })
     }
 }
 /// A single requested dictionary field, borrowing its UTF-8 value from
@@ -3655,89 +3696,53 @@ impl Pinned<'_> {
                     return Ok(collector.ordered_id_complete());
                 }
                 let t = clock();
+                if numeric && !needs_attributes && !output.aggregates() {
+                    let mut view = compact_record::opening_projection(bytes)?;
+                    if view.id != id {
+                        return Err(bad("shared header identity"));
+                    }
+                    let plies = view.plies;
+                    return self.consume_opening_view(
+                        id,
+                        plies,
+                        &mut view,
+                        |_| Ok(()),
+                        posting,
+                        target,
+                        fast_root,
+                        c,
+                        &mut collector,
+                        &mut scratch,
+                        profile,
+                        &mut diag,
+                        t,
+                    );
+                }
                 let mut view = self.shared_header(id, bytes, numeric, false)?;
                 if needs_attributes {
                     view.set_attrs(load_attrs()?);
                 }
-
-                let matched = collector
-                    .matches_header(&view, &mut scratch)
-                    .map_err(shared_query_error)?;
-                diag.header_filter_ns += elapsed(t);
-                if !matched {
-                    return Ok(collector.ordered_id_complete());
-                }
-                diag.metadata_matches += 1;
-                if let Some((ply, next)) = posting {
-                    diag.posting_hits += 1;
-                    let t = clock();
-                    if output.aggregates() && !needs_attributes {
-                        view.set_attrs(load_attrs()?);
-                    }
-                    collector
-                        .push(id, ply, next, &view)
-                        .map_err(shared_query_error)?;
-                    diag.rank_ns += elapsed(t);
-                    return Ok(collector.ordered_id_complete());
-                }
-                let t = clock();
-                diag.move_records += 1;
-                let (start, words) =
-                    self.tables
-                        .borrowed_moves(self.tx, id, view.id_and_plies().1)?;
-                diag.move_read_ns += elapsed(t);
-                // Standard root has an exact first occurrence at ply zero.
-                // Still validate the complete borrowed move payload length.
-                // Custom/FEN/Board96 starts retain full identity replay.
-                if fast_root && start == Start::Standard {
-                    let t = clock();
-                    let next = words.get(..2).map(|b| u16::from_le_bytes([b[0], b[1]]));
-                    if output.aggregates() && !needs_attributes {
-                        view.set_attrs(load_attrs()?);
-                    }
-                    collector
-                        .push(id, 0, next, &view)
-                        .map_err(shared_query_error)?;
-                    diag.rank_ns += elapsed(t);
-                    return Ok(collector.ordered_id_complete());
-                }
-                let t = clock();
-                let mut board = start.board()?;
-                let mut found = None;
-                for (ply, b) in words.chunks_exact(2).enumerate() {
-                    c.check()?;
-                    let word = u16::from_le_bytes([b[0], b[1]]);
-                    if profile {
-                        diag.replayed_positions += 1;
-                    }
-                    if target.holds(&board) {
-                        found = Some((u32::try_from(ply).map_err(bad)?, Some(word)));
-                        break;
-                    }
-                    board
-                        .play_checkered(gigachess::Move::from_word(word))
-                        .map_err(|_| bad("illegal explorer moves2"))?;
-                }
-                if found.is_none() {
-                    if profile {
-                        diag.replayed_positions += 1;
-                    }
-                    if target.holds(&board) {
-                        found = Some((view.id_and_plies().1, None));
-                    }
-                }
-                diag.replay_ns += elapsed(t);
-                if let Some((ply, next)) = found {
-                    let t = clock();
-                    if output.aggregates() && !needs_attributes {
-                        view.set_attrs(load_attrs()?);
-                    }
-                    collector
-                        .push(id, ply, next, &view)
-                        .map_err(shared_query_error)?;
-                    diag.rank_ns += elapsed(t);
-                }
-                Ok(collector.ordered_id_complete())
+                let plies = view.id_and_plies().1;
+                self.consume_opening_view(
+                    id,
+                    plies,
+                    &mut view,
+                    |v| {
+                        if output.aggregates() && !needs_attributes {
+                            v.set_attrs(load_attrs()?);
+                        }
+                        Ok(())
+                    },
+                    posting,
+                    target,
+                    fast_root,
+                    c,
+                    &mut collector,
+                    &mut scratch,
+                    profile,
+                    &mut diag,
+                    t,
+                )
             };
         let scan_clock = clock();
         let indexed = if choose_postings {
@@ -3803,6 +3808,83 @@ impl Pinned<'_> {
         let result = collector.finish();
         diag.wall_ns = elapsed(wall);
         Ok((result, indexed, examined, diag))
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn consume_opening_view<V: chessdb::query::MetadataView>(
+        &self,
+        id: GameId,
+        plies: u32,
+        view: &mut V,
+        prepare_output: impl FnOnce(&mut V) -> Result<()>,
+        posting: Option<(u32, Option<u16>)>,
+        target: &chessdb::query::ExactPosition,
+        fast_root: bool,
+        c: &Cancel,
+        collector: &mut chessdb::query::ExplorerCollector<'_>,
+        scratch: &mut String,
+        profile: bool,
+        diag: &mut ExplorerExecutionStats,
+        header_clock: Option<Instant>,
+    ) -> Result<bool> {
+        let clock = || profile.then(Instant::now);
+        let elapsed = |t: Option<Instant>| t.map_or(0, |t| t.elapsed().as_nanos() as u64);
+        let matched = collector
+            .matches_header(view, scratch)
+            .map_err(shared_query_error)?;
+        diag.header_filter_ns += elapsed(header_clock);
+        if !matched {
+            return Ok(collector.ordered_id_complete());
+        }
+        diag.metadata_matches += 1;
+        let found = if let Some(hit) = posting {
+            diag.posting_hits += 1;
+            Some(hit)
+        } else {
+            let t = clock();
+            diag.move_records += 1;
+            let (start, words) = self.tables.borrowed_moves(self.tx, id, plies)?;
+            diag.move_read_ns += elapsed(t);
+            if fast_root && start == Start::Standard {
+                Some((0, words.get(..2).map(|b| u16::from_le_bytes([b[0], b[1]]))))
+            } else {
+                let t = clock();
+                let mut board = start.board()?;
+                let mut found = None;
+                for (ply, b) in words.chunks_exact(2).enumerate() {
+                    c.check()?;
+                    let word = u16::from_le_bytes([b[0], b[1]]);
+                    if profile {
+                        diag.replayed_positions += 1;
+                    }
+                    if target.holds(&board) {
+                        found = Some((u32::try_from(ply).map_err(bad)?, Some(word)));
+                        break;
+                    }
+                    board
+                        .play_checkered(gigachess::Move::from_word(word))
+                        .map_err(|_| bad("illegal explorer moves2"))?;
+                }
+                if found.is_none() {
+                    if profile {
+                        diag.replayed_positions += 1;
+                    }
+                    if target.holds(&board) {
+                        found = Some((plies, None));
+                    }
+                }
+                diag.replay_ns += elapsed(t);
+                found
+            }
+        };
+        if let Some((ply, next)) = found {
+            let t = clock();
+            prepare_output(view)?;
+            collector
+                .push(id, ply, next, view)
+                .map_err(shared_query_error)?;
+            diag.rank_ns += elapsed(t);
+        }
+        Ok(collector.ordered_id_complete())
     }
     /// Diagnostic unoptimized root scan. Measures stage wall time with
     /// per-record clock overhead, preserving the combined result exactly.
