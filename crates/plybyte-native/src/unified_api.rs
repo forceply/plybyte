@@ -301,7 +301,8 @@ pub(crate) fn create_native_file(path: &Path, map_bytes: usize) -> Result<()> {
     Ok(())
 }
 const LEGACY_SCHEMA: &[u8] = b"P0LAB05\x00checksum-off-4k-fp48-fragment1-compact1";
-const EXTENDED_SCHEMA: &[u8] = b"P0LAB07\x00checksum-off-4k-fp48-fragment1-compact1";
+const PREVIOUS_EXTENDED_SCHEMA: &[u8] = b"P0LAB07\x00checksum-off-4k-fp48-fragment1-compact1";
+const EXTENDED_SCHEMA: &[u8] = b"P0LAB08\x00checksum-off-4k-fp48-fragment1-compact1";
 const SCHEMA: &[u8] = b"P0LAB06\x00checksum-off-4k-fp48-fragment1-compact1";
 #[path = "compact_record.rs"]
 mod compact_record;
@@ -549,7 +550,8 @@ fn parse_meta(b: &[u8]) -> Result<(Snapshot, u64, [u8; 32], [u8; 32])> {
     if b.len() != SCHEMA.len() + 96
         || !(b.starts_with(SCHEMA)
             || b.starts_with(LEGACY_SCHEMA)
-            || b.starts_with(EXTENDED_SCHEMA))
+            || b.starts_with(EXTENDED_SCHEMA)
+            || b.starts_with(PREVIOUS_EXTENDED_SCHEMA))
     {
         return Err(bad("schema/integrity mode"));
     }
@@ -638,12 +640,12 @@ impl Tables {
         }
     }
     fn extended(self, t: &RoTxn) -> Result<bool> {
-        Ok(self
+        let state = self
             .meta
             .get(t, b"state")
             .map_err(io)?
-            .ok_or_else(|| bad("missing state"))?
-            .starts_with(EXTENDED_SCHEMA))
+            .ok_or_else(|| bad("missing state"))?;
+        Ok(state.starts_with(EXTENDED_SCHEMA) || state.starts_with(PREVIOUS_EXTENDED_SCHEMA))
     }
     fn write_state(
         self,
@@ -3019,6 +3021,8 @@ impl Pinned<'_> {
             .map_err(io)?
             .ok_or_else(|| bad("missing state"))?;
         if state.starts_with(EXTENDED_SCHEMA) {
+            Ok(8)
+        } else if state.starts_with(PREVIOUS_EXTENDED_SCHEMA) {
             Ok(7)
         } else if state.starts_with(SCHEMA) {
             Ok(6)

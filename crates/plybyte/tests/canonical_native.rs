@@ -1175,7 +1175,7 @@ fn extended_portable_metadata_survives_transactions_and_compaction() {
             &c,
         )
         .unwrap();
-    assert_eq!(db.capabilities(&c).unwrap().format_revision, 7);
+    assert_eq!(db.capabilities(&c).unwrap().format_revision, 8);
     assert_eq!(
         db.commit_idempotent(
             expected,
@@ -1245,12 +1245,12 @@ fn extended_portable_metadata_survives_transactions_and_compaction() {
     let next = db
         .set_indexes(first.snapshot, IndexOptions::PERSONAL, &c)
         .unwrap();
-    assert_eq!(db.capabilities(&c).unwrap().format_revision, 7);
+    assert_eq!(db.capabilities(&c).unwrap().format_revision, 8);
     let compact = root.0.join("compact-extended");
     db.compact_copy(&compact).unwrap();
     db.close();
     let reopened = NativeDatabase::open_read_only(&compact, opts()).unwrap();
-    assert_eq!(reopened.capabilities(&c).unwrap().format_revision, 7);
+    assert_eq!(reopened.capabilities(&c).unwrap().format_revision, 8);
     reopened
         .read(&c, |s| {
             assert_eq!(s.id(), next);

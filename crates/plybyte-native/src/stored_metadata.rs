@@ -2,15 +2,15 @@
 //! ordinals and kind prefix remain unchanged. The public logical metadata
 //! contract does not contain these format-specific fields.
 use chessdb::{
+    GameId,
     metadata::{
         AdditionalMetadata, EcoCode, EcoExtension, EcoScheme, Fact, ProvenanceSchema, Score,
         SourceProvenance, TimeControls,
     },
     record::{
-        records::{NameParts, RecordAttributes, RecordKind},
         Error, Game, Header,
+        records::{NameParts, RecordAttributes, RecordKind},
     },
-    GameId,
 };
 use plybyte_core::stored_time_controls;
 use plybyte_index::advanced::records::RecordFacts;
@@ -407,7 +407,8 @@ impl LegacyAttributes {
 /// be a legacy Option discriminant (source_record follows kind).
 const EXTENDED_TAG: u8 = 0xfe;
 const EXTENDED_VERSION: u8 = 1;
-const SUPPLEMENT_VERSION: u8 = 2;
+const LEGACY_SUPPLEMENT_VERSION: u8 = 2;
+const SUPPLEMENT_VERSION: u8 = 3;
 const MAX_FACTS: usize = 16 * 1024 * 1024;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct ExtendedAttributes {
@@ -463,7 +464,10 @@ impl StoredAttributes {
         if bytes[4] == EXTENDED_TAG {
             let kind: RecordKind =
                 bincode::deserialize(&bytes[..4]).map_err(|e| Error::Corrupt(e.to_string()))?;
-            if bytes.get(5) == Some(&SUPPLEMENT_VERSION) {
+            if matches!(
+                bytes.get(5),
+                Some(&SUPPLEMENT_VERSION | &LEGACY_SUPPLEMENT_VERSION)
+            ) {
                 let flags = *bytes
                     .get(6)
                     .ok_or_else(|| Error::Corrupt("missing facts flags".into()))?;
@@ -487,9 +491,13 @@ impl StoredAttributes {
                 if !full && flags == 0 {
                     return Ok(Self::Legacy(legacy));
                 }
-                let additional: AdditionalMetadata = options
-                    .deserialize(&bytes[end..])
-                    .map_err(|e| Error::Corrupt(e.to_string()))?;
+                let additional = if bytes[5] == SUPPLEMENT_VERSION {
+                    crate::supplement_wire::decode(&bytes[end..])?
+                } else {
+                    options
+                        .deserialize(&bytes[end..])
+                        .map_err(|e| Error::Corrupt(e.to_string()))?
+                };
                 if (flags != 0) == additional.undecodable_text.is_empty() {
                     return Err(Error::Corrupt("facts text flag mismatch".into()));
                 }
@@ -529,7 +537,8 @@ impl StoredAttributes {
                 bytes.extend(len.to_le_bytes());
                 bincode::serialize_into(&mut bytes, &a.0)
                     .map_err(|e| Error::Invalid(e.to_string()))?;
-                bincode::serialize_into(&mut bytes, &a.1).map(|()| bytes)
+                crate::supplement_wire::encode(&mut bytes, &a.1)?;
+                Ok(bytes)
             }
 
             Self::Extended(a) => {
