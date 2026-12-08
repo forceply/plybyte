@@ -3371,8 +3371,7 @@ impl Pinned<'_> {
                                 mode: chessdb::text::TextMatch::Exact,
                                 ..
                             }))
-                        )
-                    {
+                        ) {
                         self.selected_name_count_cached(query, request, c, *field, slot)?
                     } else {
                         self.selected_name_page(query, request, c, *field, slot)?
