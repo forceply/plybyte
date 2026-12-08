@@ -1551,6 +1551,21 @@ impl chessdb::query::MetadataView for SharedHeader<'_> {
         n.map_or(Fact::Missing, Fact::Value)
     }
 }
+/// A single requested dictionary field, borrowing its UTF-8 value from
+/// the current read transaction. No owned Header or unrelated text decoding.
+struct SelectedName<'a> {
+    field: chessdb::query::TextField,
+    name: Option<&'a str>,
+}
+impl chessdb::query::MetadataView for SelectedName<'_> {
+    fn text(&self, field: chessdb::query::TextField) -> Fact<&str> {
+        if self.field == field {
+            self.name.map_or(Fact::Missing, Fact::Value)
+        } else {
+            Fact::Unsupported
+        }
+    }
+}
 /// Only a necessary record-level annotation conjunct warrants an eager
 /// pre-replay read. Board OR annotation can resolve without touching notes.
 fn required_annotation_gate(e: &chessdb::query::Expr<chessdb::query::RecordAtom>) -> bool {
@@ -3094,6 +3109,77 @@ impl Pinned<'_> {
     ) -> Result<(chessdb::query::MeasuredPage, AnnotationExecutionStats)> {
         self.execute_query_page(query, request, c, use_summary, optimize)
     }
+    fn selected_name_page(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+        c: &impl QueryCancel,
+        field: chessdb::query::TextField,
+        slot: usize,
+    ) -> Result<chessdb::query::MeasuredPage> {
+        use chessdb::query as q;
+        let matcher = q::CompiledMetadata::new(query, &NativeQueryCapabilities::page())
+            .map_err(shared_query_error)?;
+        let snap = q::Snapshot {
+            source: self.sid.source,
+            generation: self.sid.generation,
+        };
+        let mut page = q::PageCollector::new(snap, query, request).map_err(shared_query_error)?;
+        let resume = page.ordered_resume_after().map(|id| key(GameId(id.0)));
+        let bounds = (
+            resume.as_ref().map_or(std::ops::Bound::Unbounded, |k| {
+                std::ops::Bound::Excluded(k.as_slice())
+            }),
+            std::ops::Bound::Unbounded,
+        );
+        let mut scratch = String::new();
+        let mut diagnostics = q::ExecutionDiagnostics::default();
+        diagnostics.header_only = true;
+        diagnostics.resumed_id_scan = resume.is_some();
+        for row in self.tables.header.range(self.tx, &bounds).map_err(io)? {
+            c.check()?;
+            let (k, bytes) = row.map_err(io)?;
+            let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
+            if !query
+                .eligibility()
+                .accepts(self.tables.record_kind(self.tx, id)?)
+            {
+                continue;
+            }
+            let (actual, _) = compact_record::header_identity(bytes)?;
+            if actual != id {
+                return Err(bad("shared header identity"));
+            }
+            let at = 12 + slot * 4;
+            let name_id = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
+            let name = if name_id == 0 {
+                None
+            } else {
+                Some(self.tables.borrowed_name(self.tx, name_id)?)
+            };
+            let view = SelectedName { field, name };
+            diagnostics.eligible_headers += 1;
+            if matcher
+                .evaluate(&view, &mut scratch)
+                .map_err(shared_query_error)?
+                == q::Truth::Yes
+            {
+                diagnostics.header_accepted += 1;
+                diagnostics.matches += 1;
+                page.push(id, &view).map_err(shared_query_error)?;
+                if page.ordered_id_complete() {
+                    break;
+                }
+            } else {
+                diagnostics.header_rejected += 1;
+            }
+        }
+        c.check()?;
+        Ok(q::MeasuredPage {
+            page: page.finish(),
+            diagnostics,
+        })
+    }
     pub(crate) fn execute_query_page(
         &self,
         query: &chessdb::query::Query,
@@ -3108,6 +3194,27 @@ impl Pinned<'_> {
             return Err(Error::Unsupported(
                 "use shared record witnesses for evidence",
             ));
+        }
+        // A selected-field scan is eligible only when no supplemental
+        // uncertainty can override the native dictionary facts.
+        if !self.uncertain_text && query.sort() == q::Sort::Id {
+            if let q::Expr::Atom(q::RecordAtom::Metadata(q::MetadataAtom::Text { field, .. })) =
+                query.expression()
+            {
+                let slot = match field {
+                    q::TextField::White => Some(0),
+                    q::TextField::Black => Some(1),
+                    q::TextField::Event => Some(2),
+                    q::TextField::Site => Some(3),
+                    _ => None,
+                };
+                if let Some(slot) = slot {
+                    return Ok((
+                        self.selected_name_page(query, request, c, *field, slot)?,
+                        Default::default(),
+                    ));
+                }
+            }
         }
         let plan = q::ReplayPlan::new(query, &NativeQueryCapabilities::page())
             .map_err(shared_query_error)?;

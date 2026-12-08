@@ -294,6 +294,22 @@ fn shared_native_metadata_pages_and_borrowed_access() {
                 ),
                 Err(Error::CursorQueryMismatch)
             ));
+            // A single selected native dictionary field must have identical
+            // membership, count, and cursor order to the generic expression.
+            for atom in [event.clone(), site.clone()] {
+                let direct = q::Query::new(atom.clone());
+                let generic = q::Query::new(q::Expr::All(vec![atom, q::Expr::True]));
+                let p = s.shared_query_page(&direct, &request)?;
+                let other = s.shared_query_page(&generic, &request)?;
+                assert_eq!(p.ids, other.ids);
+                assert_eq!(p.exact_total, other.exact_total);
+                assert_eq!(p.next.is_some(), other.next.is_some());
+                assert_eq!(
+                    s.shared_query_page(&direct, &q::PageRequest::count_only())?
+                        .exact_total,
+                    p.exact_total
+                );
+            }
             let find = q::Query::new(event.clone().and(missing));
             assert_eq!(
                 s.shared_query_page(&find, &request)?.ids,
