@@ -317,14 +317,15 @@ fn shared_native_metadata_pages_and_borrowed_access() {
             );
             let no = q::Query::new(site.clone().negate());
             assert!(s.shared_query_page(&no, &request)?.ids.is_empty());
-            let header = BorrowedRecords::header(s, chessdb::GameId(1))?;
+            let header = BorrowedHeader::borrowed_header(s, chessdb::GameId(1))?;
             assert_eq!(header.names[2], Some("Test"));
             assert_eq!(header.names[3], Some("Site"));
             let mut scratch = ();
             {
-                let record = BorrowedRecords::record(s, chessdb::GameId(1), &mut scratch)?;
+                let record =
+                    BorrowedMainline::borrowed_mainline(s, chessdb::GameId(1), &mut scratch)?;
                 assert_eq!(
-                    record.mainline().collect::<Vec<_>>(),
+                    record.moves().collect::<Vec<_>>(),
                     s.mainline(GameId(1))?.moves().collect::<Vec<_>>()
                 );
             }
@@ -1011,7 +1012,7 @@ fn shared_annotation_scope_absence_and_combined_queries() {
 #[test]
 fn universal_durable_writer_keeps_native_atomicity_and_idempotency() {
     use chessdb::{
-        read::ReadDatabase,
+        read::Database,
         write::{DurableBatchWriter, IdempotentBatchWriter},
     };
     fn insert<D>(
@@ -1020,9 +1021,9 @@ fn universal_durable_writer_keeps_native_atomicity_and_idempotency() {
         cancel: &Cancel,
     ) -> Result<chessdb::write::CommitReceipt>
     where
-        D: DurableBatchWriter + ReadDatabase<Error = Error>,
+        D: DurableBatchWriter + Database<Error = Error>,
     {
-        let expected = db.read(cancel, |s| Ok(chessdb::read::ReadSession::snapshot(s)))?;
+        let expected = db.read(cancel, |s| Ok(chessdb::read::Session::snapshot(s)))?;
         db.commit_batch(expected, records, cancel)
     }
     let root = scratch();

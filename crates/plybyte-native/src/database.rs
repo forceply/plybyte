@@ -654,7 +654,7 @@ impl ReadSnapshot<'_> {
         &self,
         query: &chessdb::query::Query,
         request: &chessdb::query::PageRequest,
-    ) -> plybyte_core::Result<chessdb::query::MeasuredPage> {
+    ) -> plybyte_core::Result<chessdb_exec::query::MeasuredPage> {
         self.inner
             .shared_query_page_measured(query, request, self.cancel)
     }
@@ -664,7 +664,7 @@ impl ReadSnapshot<'_> {
         &self,
         query: &chessdb::query::Query,
         request: &chessdb::query::PageRequest,
-    ) -> plybyte_core::Result<chessdb::query::MeasuredPage> {
+    ) -> plybyte_core::Result<chessdb_exec::query::MeasuredPage> {
         self.inner
             .shared_query_page_replay_control(query, request, self.cancel)
     }
@@ -675,7 +675,7 @@ impl ReadSnapshot<'_> {
         query: &chessdb::query::Query,
         target: &chessdb::query::ExactPosition,
         request: &chessdb::query::PageRequest,
-    ) -> plybyte_core::Result<chessdb::query::ExplorerPage> {
+    ) -> plybyte_core::Result<chessdb_exec::query::ExplorerPage> {
         self.inner
             .shared_opening_page(query, target, request, self.cancel)
     }
@@ -696,7 +696,7 @@ impl ReadSnapshot<'_> {
                 &req,
                 self.cancel,
                 true,
-                q::ExplorerOutput::Statistics,
+                chessdb_exec::query::ExplorerOutput::Statistics,
             )?
             .0
             .into_statistics(&selection, target))
@@ -717,7 +717,7 @@ impl ReadSnapshot<'_> {
                 &q::PageRequest::count_only(),
                 self.cancel,
                 true,
-                q::ExplorerOutput::Rows,
+                chessdb_exec::query::ExplorerOutput::Rows,
             )?
             .0
             .total)
@@ -749,7 +749,7 @@ impl ReadSnapshot<'_> {
                 request,
                 self.cancel,
                 true,
-                chessdb::query::ExplorerOutput::Rows,
+                chessdb_exec::query::ExplorerOutput::Rows,
             )?
             .0
             .into_rows())
@@ -761,7 +761,7 @@ impl ReadSnapshot<'_> {
         query: &chessdb::query::Query,
         target: &chessdb::query::ExactPosition,
         request: &chessdb::query::PageRequest,
-    ) -> plybyte_core::Result<chessdb::query::ExplorerPage> {
+    ) -> plybyte_core::Result<chessdb_exec::query::ExplorerPage> {
         Ok(self
             .inner
             .shared_opening_page_mode(query, target, request, self.cancel, false)?
@@ -775,7 +775,7 @@ impl ReadSnapshot<'_> {
         query: &chessdb::query::Query,
         target: &chessdb::query::ExactPosition,
         request: &chessdb::query::PageRequest,
-    ) -> plybyte_core::Result<(chessdb::query::ExplorerPage, bool, u64)> {
+    ) -> plybyte_core::Result<(chessdb_exec::query::ExplorerPage, bool, u64)> {
         self.inner
             .shared_opening_page_mode(query, target, request, self.cancel, true)
     }
@@ -785,7 +785,7 @@ impl ReadSnapshot<'_> {
         &self,
         query: &chessdb::query::Query,
         request: &chessdb::query::PageRequest,
-    ) -> plybyte_core::Result<(chessdb::query::ExplorerPage, [u64; 8])> {
+    ) -> plybyte_core::Result<(chessdb_exec::query::ExplorerPage, [u64; 8])> {
         self.inner
             .shared_opening_root_profile(query, request, self.cancel)
     }
@@ -1050,7 +1050,7 @@ impl ReadSnapshot<'_> {
     }
 }
 
-pub use crate::unified_api::{NativeHeaderRef, NativeRecordRef};
+pub use crate::unified_api::NativeHeaderRef;
 impl chessdb::query::QueryPages for ReadSnapshot<'_> {
     fn capabilities(&self) -> impl chessdb::query::Capabilities + '_ {
         crate::unified_api::NativeQueryCapabilities::page()
@@ -1089,31 +1089,40 @@ impl chessdb::query::QueryWitnesses for ReadSnapshot<'_> {
         )
     }
 }
-impl chessdb::BorrowedRecords for ReadSnapshot<'_> {
-    type Error = Error;
-    type Scratch = ();
+impl chessdb::BorrowedHeader for ReadSnapshot<'_> {
     type Header<'a>
         = NativeHeaderRef<'a>
     where
         Self: 'a;
-    type Record<'a>
-        = NativeRecordRef<'a>
+    fn borrowed_header(&self, id: GameId) -> plybyte_core::Result<Self::Header<'_>> {
+        self.cancel.check()?;
+        self.inner.borrowed_header(id)
+    }
+}
+impl chessdb::MainlineView for MainlineView<'_> {
+    fn start(&self) -> plybyte_core::Result<gigachess::Board> {
+        self.start.board()
+    }
+    fn moves(&self) -> chessdb::VariationLine<'_> {
+        chessdb::VariationLine::from_le_bytes(self.words).expect("validated native move words")
+    }
+}
+impl chessdb::BorrowedMainline for ReadSnapshot<'_> {
+    type Scratch = ();
+    type Mainline<'a>
+        = MainlineView<'a>
     where
         Self: 'a;
-    fn header(&self, id: chessdb::GameId) -> plybyte_core::Result<Self::Header<'_>> {
-        self.cancel.check()?;
-        chessdb::BorrowedRecords::header(self.inner, id)
-    }
-    fn record<'a>(
+    fn borrowed_mainline<'a>(
         &'a self,
-        id: chessdb::GameId,
-        scratch: &'a mut (),
-    ) -> plybyte_core::Result<Self::Record<'a>> {
-        self.cancel.check()?;
-        chessdb::BorrowedRecords::record(self.inner, id, scratch)
+        id: GameId,
+        _: &'a mut (),
+    ) -> plybyte_core::Result<Self::Mainline<'a>> {
+        self.mainline(id)
     }
 }
 impl chessdb::BorrowedVariations for ReadSnapshot<'_> {
+    type Scratch = ();
     fn visit_variations(
         &self,
         id: chessdb::GameId,
@@ -1164,7 +1173,7 @@ impl chessdb::read::DatabaseDriver for DatabaseFactory {
     }
 }
 
-impl chessdb::read::ReadDatabase for NativeDatabase {
+impl chessdb::read::Database for NativeDatabase {
     type Error = Error;
     type Session<'a> = ReadSnapshot<'a>;
     fn write_profiles(&self) -> &[chessdb::profile::SupportedProfile] {
@@ -1188,14 +1197,13 @@ impl chessdb::read::ReadDatabase for NativeDatabase {
     }
 }
 
-impl chessdb::read::ReadSession for ReadSnapshot<'_> {
+impl chessdb::read::Session for ReadSnapshot<'_> {
     type Error = Error;
-    type Scratch = ();
-    type Coverage = chessdb::read::StoredLogicalCoverage;
     fn profiles(&self) -> &[chessdb::profile::SupportedProfile] {
         use chessdb::profile::{Profile as P, SupportedProfile as S};
         const PROFILES: &[S] = &[
-            S::experimental(P::Read),
+            S::experimental(P::RecordBrowse),
+            S::experimental(P::RecordRead),
             S::experimental(P::HeaderProjection),
             S::experimental(P::QueryPages),
             S::experimental(P::QueryWitnesses),
@@ -1204,7 +1212,8 @@ impl chessdb::read::ReadSession for ReadSnapshot<'_> {
             S::experimental(P::OpeningRows),
             S::experimental(P::OpeningCount),
             S::experimental(P::RecordStream),
-            S::experimental(P::BorrowedRecords),
+            S::experimental(P::BorrowedHeader),
+            S::experimental(P::BorrowedMainline),
             S::experimental(P::BorrowedVariations),
         ];
         PROFILES
@@ -1218,6 +1227,8 @@ impl chessdb::read::ReadSession for ReadSnapshot<'_> {
     fn consistency(&self) -> chessdb::read::Consistency {
         chessdb::read::Consistency::Transactional
     }
+}
+impl chessdb::read::RecordBrowse for ReadSnapshot<'_> {
     fn supports_browse_count(&self, scope: chessdb::query::Eligibility) -> bool {
         self.supports_eligibility(scope)
     }
@@ -1234,6 +1245,10 @@ impl chessdb::read::ReadSession for ReadSnapshot<'_> {
             request,
         )
     }
+}
+impl chessdb::read::RecordRead for ReadSnapshot<'_> {
+    type Scratch = ();
+    type Coverage = chessdb::read::StoredLogicalCoverage;
     fn read_record(
         &self,
         id: GameId,
@@ -1283,17 +1298,18 @@ impl chessdb::read::OpeningCount for ReadSnapshot<'_> {
 }
 
 impl chessdb::read::RecordStream for ReadSnapshot<'_> {
-    fn stream_records(
+    type Coverage = chessdb::read::StoredLogicalCoverage;
+    fn stream_records<V>(
         &self,
         scope: chessdb::query::Eligibility,
-        visit: impl FnMut(
-            chessdb::read::ReadRecord<chessdb::read::StoredLogicalCoverage>,
-        ) -> plybyte_core::Result<()>,
-    ) -> plybyte_core::Result<chessdb::read::RecordCatalogue> {
+        visit: impl FnMut(chessdb::read::ReadRecord<Self::Coverage>) -> std::result::Result<(), V>,
+    ) -> std::result::Result<
+        chessdb::read::RecordCatalogue,
+        chessdb::read::VisitError<Self::Error, V>,
+    > {
         self.inner.stream_records(scope, self.cancel, visit)
     }
 }
-
 impl chessdb::write::DurableBatchWriter for NativeDatabase {
     fn max_batch_size(&self) -> Option<std::num::NonZeroUsize> {
         let (read_only, _, _) = self.inner.handle_configuration();
@@ -1333,15 +1349,15 @@ impl chessdb::header::HeaderReader for ReadSnapshot<'_> {
     fn max_header_batch(&self) -> std::num::NonZeroUsize {
         std::num::NonZeroUsize::new(10_000).unwrap()
     }
-    fn visit_headers(
+    fn visit_headers<V: chessdb::header::Visitor>(
         &self,
-        ids: &[GameId],
-        fields: &[chessdb::query::Field],
-        visitor: &mut impl chessdb::header::Visitor,
-    ) -> plybyte_core::Result<()> {
-        self.cancel.check()?;
-        chessdb::header::validate_request(self, ids, fields)?;
+        request: chessdb::header::Request<'_>,
+        visitor: &mut V,
+    ) -> std::result::Result<(), chessdb::read::VisitError<Self::Error, V::Error>> {
+        use chessdb::read::VisitError;
+        self.cancel.check().map_err(VisitError::Driver)?;
+        request.validate(self).map_err(VisitError::Request)?;
         self.inner
-            .visit_shared_headers(ids, fields, self.cancel, visitor)
+            .visit_shared_headers(request.ids, request.fields, self.cancel, visitor)
     }
 }

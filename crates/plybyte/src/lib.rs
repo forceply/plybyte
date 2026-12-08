@@ -31,6 +31,6 @@ pub mod native_import;
 
 /// Canonical storage-independent query and borrowed evidence contracts.
 pub use chessdb::{
-    annotation, events, parse, query, text, BorrowedRecords, BorrowedVariations, Fragment, Man,
-    MoveNumbering, OccurrenceRef, VariationLine,
+    annotation, events, parse, query, text, BorrowedHeader, BorrowedMainline, BorrowedVariations,
+    Fragment, Man, MoveNumbering, OccurrenceRef, VariationLine,
 };

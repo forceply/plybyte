@@ -438,9 +438,9 @@ impl SummaryMode {
     fn shared_material_exclusions(
         self,
         b: &[u8],
-        plan: &chessdb::query::ReplayPlan,
+        plan: &chessdb_exec::query::ReplayPlan,
     ) -> Result<u64> {
-        use chessdb::material::MaterialBounds;
+        use chessdb_exec::material::MaterialBounds;
         let b = self.payload(b)?;
         if let Some(cap) = self.early_cap() {
             let (full, early) = EarlySummary::shared_material_bounds(b, cap)?;
@@ -1031,38 +1031,27 @@ pub struct NativeHeaderRef<'a> {
     pub mainline_plies: u32,
     pub names: [Option<&'a str>; 4],
 }
-pub struct NativeRecordRef<'a> {
-    pub header: NativeHeaderRef<'a>,
-    pub start: Start,
-    moves: &'a [u8],
-    variation_bytes: Option<&'a [u8]>,
-    annotation_bytes: Option<&'a [u8]>,
+impl chessdb::query::MetadataView for NativeHeaderRef<'_> {
+    fn text(&self, field: chessdb::query::TextField) -> Fact<&str> {
+        use chessdb::query::TextField as F;
+        let slot = match field {
+            F::White => 0,
+            F::Black => 1,
+            F::Event => 2,
+            F::Site => 3,
+            _ => return Fact::Unsupported,
+        };
+        self.names[slot].map_or(Fact::Missing, Fact::Value)
+    }
+    fn number(&self, field: chessdb::query::NumberField) -> Fact<u32> {
+        match field {
+            chessdb::query::NumberField::MainlinePlies => Fact::Value(self.mainline_plies),
+            _ => Fact::Unsupported,
+        }
+    }
 }
-impl NativeRecordRef<'_> {
-    pub fn mainline(&self) -> impl ExactSizeIterator<Item = u16> + '_ {
-        self.moves
-            .chunks_exact(2)
-            .map(|w| u16::from_le_bytes([w[0], w[1]]))
-    }
-    pub fn has_variations(&self) -> bool {
-        self.variation_bytes.is_some()
-    }
-    pub fn has_annotations(&self) -> bool {
-        self.annotation_bytes.is_some()
-    }
-}
-impl chessdb::BorrowedRecords for Pinned<'_> {
-    type Error = Error;
-    type Scratch = ();
-    type Header<'a>
-        = NativeHeaderRef<'a>
-    where
-        Self: 'a;
-    type Record<'a>
-        = NativeRecordRef<'a>
-    where
-        Self: 'a;
-    fn header(&self, id: chessdb::GameId) -> Result<Self::Header<'_>> {
+impl Pinned<'_> {
+    pub(crate) fn borrowed_header(&self, id: chessdb::GameId) -> Result<NativeHeaderRef<'_>> {
         let local = GameId(id.0);
         let bytes = self
             .tables
@@ -1098,25 +1087,6 @@ impl chessdb::BorrowedRecords for Pinned<'_> {
             id,
             mainline_plies,
             names,
-        })
-    }
-    fn record<'a>(&'a self, id: chessdb::GameId, _: &'a mut ()) -> Result<Self::Record<'a>> {
-        let header = chessdb::BorrowedRecords::header(self, id)?;
-        let (start, moves) =
-            self.tables
-                .borrowed_moves(self.tx, header.id, header.mainline_plies)?;
-        let variation_bytes = self
-            .tables
-            .variations
-            .get(self.tx, &key(header.id))
-            .map_err(io)?;
-        let annotation_bytes = self.tables.ann.get(self.tx, &key(header.id)).map_err(io)?;
-        Ok(NativeRecordRef {
-            header,
-            start,
-            moves,
-            variation_bytes,
-            annotation_bytes,
         })
     }
 }
@@ -1291,7 +1261,7 @@ type SharedBranches<'a> = BTreeMap<Vec<u32>, Vec<(u32, u32, &'a [u8])>>;
 struct SharedWalk<'data, 'state, 'plan, C: QueryCancel> {
     id: chessdb::GameId,
     labels: chessdb::query::MoveLabels,
-    state: &'state mut chessdb::query::ReplayState<'plan>,
+    state: &'state mut chessdb_exec::query::ReplayState<'plan>,
     c: &'state C,
     branches: SharedBranches<'data>,
     reuse_material: bool,
@@ -1567,6 +1537,7 @@ fn header_number(
     };
     n.map_or(Fact::Missing, Fact::Value)
 }
+impl chessdb_exec::query::EvaluationView for SharedHeader<'_> {}
 // Only used when the compiled request does not need supplemental facts
 // or text. The actual physical prefix decoder and logical scalar rules
 // are shared with the full header path.
@@ -1673,7 +1644,7 @@ struct AnnotationRecordView<'s, 'db, 'h, C: QueryCancel> {
     pinned: &'s Pinned<'db>,
     header: &'s SharedHeader<'h>,
     cancel: &'s C,
-    predicates: &'s [&'s chessdb::annotation::Compiled],
+    predicates: &'s [&'s chessdb_exec::annotation::Compiled],
     cache: std::cell::Cell<Option<[chessdb::query::Truth; ANNOTATION_FANOUT]>>,
     stats: &'s AnnotationStats,
     optimize: bool,
@@ -1697,12 +1668,15 @@ impl<C: QueryCancel> chessdb::query::MetadataView for AnnotationRecordView<'_, '
     fn time_controls(&self) -> chessdb::query::Fact<chessdb::query::TimeControls> {
         self.header.time_controls()
     }
+}
+impl<C: QueryCancel> chessdb_exec::query::EvaluationView for AnnotationRecordView<'_, '_, '_, C> {
     fn annotation(
         &self,
-        p: &chessdb::annotation::Compiled,
+        p: &chessdb_exec::annotation::Compiled,
         scratch: &mut String,
     ) -> chessdb::query::Result<chessdb::query::Truth> {
-        use chessdb::{annotation::BorrowedAnnotations, query as q};
+        use chessdb::query as q;
+        use chessdb_exec::annotation::BorrowedAnnotations;
         let cancelled = || self.cancel.check().is_err();
         let cancel = q::Cancellation(Some(&cancelled));
         cancel.check()?;
@@ -1727,7 +1701,8 @@ impl<C: QueryCancel> chessdb::query::MetadataView for AnnotationRecordView<'_, '
             self.cache.set(Some(cached));
             return Ok(truth);
         }
-        use chessdb::annotation::{Demand, Scan};
+        use chessdb::annotation::Demand;
+        use chessdb_exec::annotation::Scan;
         let mut demand = Demand::default();
         let mut scans: [Option<Scan<'_>>; ANNOTATION_FANOUT] = std::array::from_fn(|i| {
             self.predicates.get(i).map(|p| {
@@ -1754,7 +1729,7 @@ impl<C: QueryCancel> chessdb::query::MetadataView for AnnotationRecordView<'_, '
         Ok(result[i])
     }
 }
-impl<C: QueryCancel> chessdb::annotation::BorrowedAnnotations
+impl<C: QueryCancel> chessdb_exec::annotation::BorrowedAnnotations
     for AnnotationRecordView<'_, '_, '_, C>
 {
     fn visit_annotations(
@@ -1897,7 +1872,7 @@ impl Pinned<'_> {
     }
     fn finish_shared_record<'s>(
         &self,
-        state: &'s mut chessdb::query::ReplayState<'_>,
+        state: &'s mut chessdb_exec::query::ReplayState<'_>,
         view: &SharedHeader<'_>,
         scratch: &mut String,
         annotations: Option<&AnnotationRecordView<'_, '_, '_, impl QueryCancel>>,
@@ -1908,14 +1883,15 @@ impl Pinned<'_> {
             state.finish(view, scratch)
         }
     }
-    pub(crate) fn visit_shared_headers(
+    pub(crate) fn visit_shared_headers<V: chessdb::header::Visitor>(
         &self,
         ids: &[GameId],
         fields: &[chessdb::query::Field],
         cancel: &Cancel,
-        visitor: &mut impl chessdb::header::Visitor,
-    ) -> Result<()> {
+        visitor: &mut V,
+    ) -> std::result::Result<(), chessdb::read::VisitError<Error, V::Error>> {
         use chessdb::query::{Expr, Field, MetadataAtom, Query, RecordAtom};
+        use chessdb::read::VisitError;
         let query = Query::new(if fields.is_empty() {
             Expr::True
         } else {
@@ -1929,15 +1905,20 @@ impl Pinned<'_> {
         let numeric = shared_numeric_header(&query);
         let attrs = shared_needs_attributes(&query, self.uncertain_text);
         for &id in ids {
-            cancel.check()?;
+            cancel.check().map_err(VisitError::Driver)?;
             let bytes = self
                 .tables
                 .header
                 .get(self.tx, &key(id))
-                .map_err(io)?
-                .ok_or(Error::NotFound)?;
-            let view = self.shared_header(id, bytes, numeric, attrs)?;
-            visitor.header(id, chessdb::header::Projection::new(fields, &view))?;
+                .map_err(io)
+                .map_err(VisitError::Driver)?
+                .ok_or(VisitError::Driver(Error::NotFound))?;
+            let view = self
+                .shared_header(id, bytes, numeric, attrs)
+                .map_err(VisitError::Driver)?;
+            visitor
+                .header(id, chessdb::header::Projection::new(fields, &view))
+                .map_err(VisitError::Visitor)?;
         }
         Ok(())
     }
@@ -3123,7 +3104,7 @@ impl Pinned<'_> {
         query: &chessdb::query::Query,
         request: &chessdb::query::PageRequest,
         c: &Cancel,
-    ) -> Result<chessdb::query::MeasuredPage> {
+    ) -> Result<chessdb_exec::query::MeasuredPage> {
         self.shared_query_page_mode(query, request, c, true)
     }
     /// Experimental exact same-snapshot control for planner qualification.
@@ -3132,7 +3113,7 @@ impl Pinned<'_> {
         query: &chessdb::query::Query,
         request: &chessdb::query::PageRequest,
         c: &Cancel,
-    ) -> Result<chessdb::query::MeasuredPage> {
+    ) -> Result<chessdb_exec::query::MeasuredPage> {
         self.shared_query_page_mode(query, request, c, false)
     }
     fn shared_query_page_mode(
@@ -3141,7 +3122,7 @@ impl Pinned<'_> {
         request: &chessdb::query::PageRequest,
         c: &Cancel,
         use_summary: bool,
-    ) -> Result<chessdb::query::MeasuredPage> {
+    ) -> Result<chessdb_exec::query::MeasuredPage> {
         Ok(self
             .execute_query_page(query, request, c, use_summary, true)?
             .0)
@@ -3156,7 +3137,7 @@ impl Pinned<'_> {
         c: &Cancel,
         use_summary: bool,
         optimize: bool,
-    ) -> Result<(chessdb::query::MeasuredPage, AnnotationExecutionStats)> {
+    ) -> Result<(chessdb_exec::query::MeasuredPage, AnnotationExecutionStats)> {
         self.execute_query_page(query, request, c, use_summary, optimize)
     }
     fn selected_name_page(
@@ -3166,15 +3147,17 @@ impl Pinned<'_> {
         c: &impl QueryCancel,
         field: chessdb::query::TextField,
         slot: usize,
-    ) -> Result<chessdb::query::MeasuredPage> {
+    ) -> Result<chessdb_exec::query::MeasuredPage> {
         use chessdb::query as q;
-        let matcher = q::CompiledMetadata::new(query, &NativeQueryCapabilities::page())
-            .map_err(shared_query_error)?;
+        let matcher =
+            chessdb_exec::query::CompiledMetadata::new(query, &NativeQueryCapabilities::page())
+                .map_err(shared_query_error)?;
         let snap = q::Snapshot {
             source: self.sid.source,
             generation: self.sid.generation,
         };
-        let mut page = q::PageCollector::new(snap, query, request).map_err(shared_query_error)?;
+        let mut page = chessdb_exec::query::PageCollector::new(snap, query, request)
+            .map_err(shared_query_error)?;
         let resume = page.ordered_resume_after().map(|id| key(GameId(id.0)));
         let bounds = (
             resume.as_ref().map_or(std::ops::Bound::Unbounded, |k| {
@@ -3183,7 +3166,7 @@ impl Pinned<'_> {
             std::ops::Bound::Unbounded,
         );
         let mut scratch = String::new();
-        let mut diagnostics = q::ExecutionDiagnostics::default();
+        let mut diagnostics = chessdb_exec::query::ExecutionDiagnostics::default();
         diagnostics.header_only = true;
         diagnostics.resumed_id_scan = resume.is_some();
         for row in self.tables.header.range(self.tx, &bounds).map_err(io)? {
@@ -3225,8 +3208,8 @@ impl Pinned<'_> {
             }
         }
         c.check()?;
-        Ok(q::MeasuredPage {
-            page: page.finish(),
+        Ok(chessdb_exec::query::MeasuredPage {
+            page: page.finish().map_err(shared_query_error)?,
             diagnostics,
         })
     }
@@ -3237,15 +3220,17 @@ impl Pinned<'_> {
         c: &impl QueryCancel,
         field: chessdb::query::TextField,
         slot: usize,
-    ) -> Result<chessdb::query::MeasuredPage> {
+    ) -> Result<chessdb_exec::query::MeasuredPage> {
         use chessdb::query as q;
-        let matcher = q::CompiledMetadata::new(query, &NativeQueryCapabilities::page())
-            .map_err(shared_query_error)?;
+        let matcher =
+            chessdb_exec::query::CompiledMetadata::new(query, &NativeQueryCapabilities::page())
+                .map_err(shared_query_error)?;
         let snap = q::Snapshot {
             source: self.sid.source,
             generation: self.sid.generation,
         };
-        let mut page = q::PageCollector::new(snap, query, request).map_err(shared_query_error)?;
+        let mut page = chessdb_exec::query::PageCollector::new(snap, query, request)
+            .map_err(shared_query_error)?;
         let resume = page.ordered_resume_after().map(|id| key(GameId(id.0)));
         let bounds = (
             resume.as_ref().map_or(std::ops::Bound::Unbounded, |k| {
@@ -3271,7 +3256,7 @@ impl Pinned<'_> {
             _ => return self.selected_name_page(query, request, c, field, slot),
         };
         let mut scratch = String::new();
-        let mut diagnostics = q::ExecutionDiagnostics::default();
+        let mut diagnostics = chessdb_exec::query::ExecutionDiagnostics::default();
         diagnostics.header_only = true;
         diagnostics.resumed_id_scan = resume.is_some();
         for row in self.tables.header.range(self.tx, &bounds).map_err(io)? {
@@ -3332,8 +3317,8 @@ impl Pinned<'_> {
             }
         }
         c.check()?;
-        Ok(q::MeasuredPage {
-            page: page.finish(),
+        Ok(chessdb_exec::query::MeasuredPage {
+            page: page.finish().map_err(shared_query_error)?,
             diagnostics,
         })
     }
@@ -3344,7 +3329,7 @@ impl Pinned<'_> {
         c: &impl QueryCancel,
         use_summary: bool,
         optimize: bool,
-    ) -> Result<(chessdb::query::MeasuredPage, AnnotationExecutionStats)> {
+    ) -> Result<(chessdb_exec::query::MeasuredPage, AnnotationExecutionStats)> {
         use chessdb::query as q;
         c.check()?;
         if query.projection() != q::Projection::Ids {
@@ -3385,14 +3370,15 @@ impl Pinned<'_> {
                 }
             }
         }
-        let plan = q::ReplayPlan::new(query, &NativeQueryCapabilities::page())
+        let plan = chessdb_exec::query::ReplayPlan::new(query, &NativeQueryCapabilities::page())
             .map_err(shared_query_error)?;
 
         let snap = q::Snapshot {
             source: self.sid.source,
             generation: self.sid.generation,
         };
-        let mut page = q::PageCollector::new(snap, query, request).map_err(shared_query_error)?;
+        let mut page = chessdb_exec::query::PageCollector::new(snap, query, request)
+            .map_err(shared_query_error)?;
         let mut state = plan.state();
         let mut scratch = String::new();
         let needs_attributes = shared_needs_attributes(query, self.uncertain_text);
@@ -3407,7 +3393,7 @@ impl Pinned<'_> {
         };
         let stats = AnnotationStats::default();
         let resume = page.ordered_resume_after().map(|id| key(GameId(id.0)));
-        let mut diagnostics = q::ExecutionDiagnostics::default();
+        let mut diagnostics = chessdb_exec::query::ExecutionDiagnostics::default();
         diagnostics.header_only = !plan.needs_replay() && !annotations;
         diagnostics.resumed_id_scan = resume.is_some();
         if annotations {
@@ -3562,8 +3548,8 @@ impl Pinned<'_> {
         }
         c.check()?;
         Ok((
-            q::MeasuredPage {
-                page: page.finish(),
+            chessdb_exec::query::MeasuredPage {
+                page: page.finish().map_err(shared_query_error)?,
                 diagnostics,
             },
             stats.get(),
@@ -3578,7 +3564,7 @@ impl Pinned<'_> {
         target: &chessdb::query::ExactPosition,
         request: &chessdb::query::PageRequest,
         c: &Cancel,
-    ) -> Result<chessdb::query::ExplorerPage> {
+    ) -> Result<chessdb_exec::query::ExplorerPage> {
         Ok(self
             .shared_opening_page_mode(query, target, request, c, true)?
             .0)
@@ -3590,14 +3576,14 @@ impl Pinned<'_> {
         request: &chessdb::query::PageRequest,
         c: &Cancel,
         use_postings: bool,
-    ) -> Result<(chessdb::query::ExplorerPage, bool, u64)> {
+    ) -> Result<(chessdb_exec::query::ExplorerPage, bool, u64)> {
         self.shared_opening_output(
             query,
             target,
             request,
             c,
             use_postings,
-            chessdb::query::ExplorerOutput::Combined,
+            chessdb_exec::query::ExplorerOutput::Combined,
         )
     }
     pub fn shared_opening_output(
@@ -3607,8 +3593,8 @@ impl Pinned<'_> {
         request: &chessdb::query::PageRequest,
         c: &Cancel,
         use_postings: bool,
-        output: chessdb::query::ExplorerOutput,
-    ) -> Result<(chessdb::query::ExplorerPage, bool, u64)> {
+        output: chessdb_exec::query::ExplorerOutput,
+    ) -> Result<(chessdb_exec::query::ExplorerPage, bool, u64)> {
         let (result, indexed, examined, _) = self.shared_opening_output_profile(
             query,
             target,
@@ -3631,11 +3617,11 @@ impl Pinned<'_> {
         request: &chessdb::query::PageRequest,
         c: &Cancel,
         use_postings: bool,
-        output: chessdb::query::ExplorerOutput,
+        output: chessdb_exec::query::ExplorerOutput,
         use_candidates: bool,
         profile: bool,
     ) -> Result<(
-        chessdb::query::ExplorerPage,
+        chessdb_exec::query::ExplorerPage,
         bool,
         u64,
         ExplorerExecutionStats,
@@ -3650,7 +3636,7 @@ impl Pinned<'_> {
             source: self.sid.source,
             generation: self.sid.generation,
         };
-        let mut collector = q::ExplorerCollector::new_mode(
+        let mut collector = chessdb_exec::query::ExplorerCollector::new_mode(
             snapshot,
             query,
             target,
@@ -3683,7 +3669,7 @@ impl Pinned<'_> {
             && use_postings
             && self.coverage.metadata
             && records >= 4096
-            && output == q::ExplorerOutput::Rows
+            && output == chessdb_exec::query::ExplorerOutput::Rows
             && (query.sort() != q::Sort::Id || request.wants_total())
         {
             let hint = if self.coverage.exact_positions {
@@ -3739,7 +3725,7 @@ impl Pinned<'_> {
         diag.candidate_count = allowed.as_ref().map(|a| a.len() as u64);
         let mut choose_postings = use_postings
             && self.coverage.exact_positions
-            && !(output == q::ExplorerOutput::Rows
+            && !(output == chessdb_exec::query::ExplorerOutput::Rows
                 && query.sort() == q::Sort::Id
                 && !request.wants_total());
         // Wide position postings lose to a sequential header scan when
@@ -3929,7 +3915,7 @@ impl Pinned<'_> {
         c.check()?;
         diag.scan_wall_ns = elapsed(scan_clock);
         diag.examined = examined;
-        let result = collector.finish();
+        let result = collector.finish().map_err(shared_query_error)?;
         diag.wall_ns = elapsed(wall);
         Ok((result, indexed, examined, diag))
     }
@@ -3944,7 +3930,7 @@ impl Pinned<'_> {
         target: &chessdb::query::ExactPosition,
         fast_root: bool,
         c: &Cancel,
-        collector: &mut chessdb::query::ExplorerCollector<'_>,
+        collector: &mut chessdb_exec::query::ExplorerCollector<'_>,
         scratch: &mut String,
         profile: bool,
         diag: &mut ExplorerExecutionStats,
@@ -4017,7 +4003,7 @@ impl Pinned<'_> {
         query: &chessdb::query::Query,
         request: &chessdb::query::PageRequest,
         c: &Cancel,
-    ) -> Result<(chessdb::query::ExplorerPage, [u64; 8])> {
+    ) -> Result<(chessdb_exec::query::ExplorerPage, [u64; 8])> {
         use chessdb::query as q;
         use std::time::Instant;
         c.check()?;
@@ -4026,7 +4012,7 @@ impl Pinned<'_> {
             source: self.sid.source,
             generation: self.sid.generation,
         };
-        let mut collector = q::ExplorerCollector::new(
+        let mut collector = chessdb_exec::query::ExplorerCollector::new(
             snapshot,
             query,
             &target,
@@ -4106,7 +4092,7 @@ impl Pinned<'_> {
             }
         }
         c.check()?;
-        let result = collector.finish();
+        let result = collector.finish().map_err(shared_query_error)?;
         ns[7] = wall.elapsed().as_nanos() as u64;
         Ok((result, ns))
     }
@@ -4138,8 +4124,9 @@ impl Pinned<'_> {
     ) -> Result<Option<Vec<chessdb::query::Witness>>> {
         use chessdb::query as q;
         c.check()?;
-        let plan = q::ReplayPlan::new(query, &NativeQueryCapabilities::witnesses())
-            .map_err(shared_query_error)?;
+        let plan =
+            chessdb_exec::query::ReplayPlan::new(query, &NativeQueryCapabilities::witnesses())
+                .map_err(shared_query_error)?;
         let bytes = self
             .tables
             .header
@@ -4190,7 +4177,7 @@ impl Pinned<'_> {
         &self,
         id: GameId,
         plies: u32,
-        state: &mut chessdb::query::ReplayState<'_>,
+        state: &mut chessdb_exec::query::ReplayState<'_>,
         c: &impl QueryCancel,
         reuse_material: bool,
     ) -> Result<u64> {
@@ -4240,61 +4227,71 @@ impl Pinned<'_> {
         }
         c.check()
     }
-    pub(crate) fn stream_records(
+    pub(crate) fn stream_records<V>(
         &self,
         scope: Eligibility,
         c: &Cancel,
         mut visit: impl FnMut(
             chessdb::read::ReadRecord<chessdb::read::StoredLogicalCoverage>,
-        ) -> Result<()>,
-    ) -> Result<chessdb::read::RecordCatalogue> {
-        use chessdb::read::{ReadRecord, RecordCatalogue, StoredLogicalCoverage};
+        ) -> std::result::Result<(), V>,
+    ) -> std::result::Result<chessdb::read::RecordCatalogue, chessdb::read::VisitError<Error, V>>
+    {
+        use chessdb::read::{ReadRecord, RecordCatalogue, StoredLogicalCoverage, VisitError};
         if !matches!(
             scope,
             Eligibility::Games | Eligibility::Analysis | Eligibility::GamesAndAnalysis
         ) {
-            return Err(Error::Unsupported(
+            return Err(VisitError::Request(Error::Unsupported(
                 "requested scope has no playable body stream",
-            ));
+            )));
         }
-        c.check()?;
+        c.check().map_err(VisitError::Driver)?;
         let mut catalogue = RecordCatalogue::default();
-        if scope == Eligibility::GamesAndAnalysis {
-            self.visit_records(c, |record| {
-                let kind = record.attributes.kind;
-                if !scope.accepts(kind) {
-                    return Err(Error::Corrupt("nonplayable stored record".into()));
-                }
-                catalogue.observe(kind)?;
+        for row in self
+            .tables
+            .header
+            .iter(self.tx)
+            .map_err(io)
+            .map_err(VisitError::Driver)?
+        {
+            c.check().map_err(VisitError::Driver)?;
+            let (k, _) = row.map_err(io).map_err(VisitError::Driver)?;
+            let id = GameId(u64::from_be_bytes(
+                k.try_into().map_err(bad).map_err(VisitError::Driver)?,
+            ));
+            let record = if scope == Eligibility::GamesAndAnalysis {
+                Some(self.playable_record(id, c).map_err(VisitError::Driver)?)
+            } else {
+                None
+            };
+            let kind = match &record {
+                Some(r) => r.attributes.kind,
+                None => self
+                    .tables
+                    .record_kind(self.tx, id)
+                    .map_err(VisitError::Driver)?,
+            };
+            if !Eligibility::GamesAndAnalysis.accepts(kind) {
+                return Err(VisitError::Driver(Error::Corrupt(
+                    "nonplayable stored record".into(),
+                )));
+            }
+            catalogue.observe(kind).map_err(VisitError::Driver)?;
+            if scope.accepts(kind) {
+                let record = match record {
+                    Some(r) => r,
+                    None => self.playable_record(id, c).map_err(VisitError::Driver)?,
+                };
                 visit(ReadRecord {
                     record,
                     coverage: StoredLogicalCoverage,
                     state: chessdb::lifecycle::RecordState::Active,
-                })?;
-                catalogue.delivered()
-            })?;
-        } else {
-            // Only inspect the kind for records outside the selection.
-            for row in self.tables.header.iter(self.tx).map_err(io)? {
-                c.check()?;
-                let (k, _) = row.map_err(io)?;
-                let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
-                let kind = self.tables.record_kind(self.tx, id)?;
-                if !Eligibility::GamesAndAnalysis.accepts(kind) {
-                    return Err(Error::Corrupt("nonplayable stored record".into()));
-                }
-                catalogue.observe(kind)?;
-                if scope.accepts(kind) {
-                    visit(ReadRecord {
-                        record: self.playable_record(id, c)?,
-                        coverage: StoredLogicalCoverage,
-                        state: chessdb::lifecycle::RecordState::Active,
-                    })?;
-                    catalogue.delivered()?;
-                }
+                })
+                .map_err(VisitError::Visitor)?;
+                catalogue.delivered().map_err(VisitError::Driver)?;
             }
         }
-        c.check()?;
+        c.check().map_err(VisitError::Driver)?;
         Ok(catalogue)
     }
     pub fn high_water(&self) -> Result<u64> {
@@ -6184,14 +6181,17 @@ mod tests {
                 )?
                 .unwrap();
             assert!(!witnesses.is_empty());
-            let mut scratch = ();
-            let record = chessdb::BorrowedRecords::record(p, ids[0], &mut scratch)?;
+            let header = p.borrowed_header(ids[0])?;
+            let (_, words) = p.borrowed_mainline(ids[0])?;
             let game = p.game(ids[0], c)?;
             assert_eq!(
-                record.mainline().collect::<Vec<_>>(),
+                chessdb::VariationLine::from_le_bytes(words)
+                    .map_err(shared_query_error)?
+                    .moves()
+                    .collect::<Vec<_>>(),
                 game.line.moves.iter().map(|n| n.word).collect::<Vec<_>>()
             );
-            assert_eq!(record.header.names[0], game.header.white.name.as_deref());
+            assert_eq!(header.names[0], game.header.white.name.as_deref());
             let all = q::Query::new(q::Expr::True);
             assert_eq!(p.shared_query_page(&all, &request, c)?.ids, ids);
             let high = q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Number {

@@ -722,6 +722,7 @@ version = "0.3.0"
 dependencies = [
  "bincode",
  "chessdb",
+ "chessdb-exec",
  "getrandom 0.3.4",
  "gigachess",
  "plybyte-conformance",

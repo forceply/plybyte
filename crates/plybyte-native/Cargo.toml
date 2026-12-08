@@ -12,6 +12,7 @@ repository.workspace = true
 
 [dependencies]
 chessdb.workspace = true
+chessdb-exec = "0.2.1"
 raw-lmdb-official = { package = "plybyte-lmdb-sys", version = "=0.3.0", path = "../../vendor/lmdb-master3-sys" }
 plybyte-core.workspace = true
 plybyte-index = { path = "../plybyte-index", version = "=0.3.0" }

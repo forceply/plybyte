@@ -194,14 +194,14 @@ fn call(
     r: &q::PageRequest,
     mode: &str,
     profile: bool,
-) -> Result<(q::ExplorerPage, Value)> {
+) -> Result<(chessdb_exec::query::ExplorerPage, Value)> {
     let (page, indexed, examined, d) = s.shared_opening_output_profile(
         q,
         t,
         r,
         c,
         true,
-        q::ExplorerOutput::Rows,
+        chessdb_exec::query::ExplorerOutput::Rows,
         mode != "control",
         profile,
     )?;
@@ -265,7 +265,7 @@ fn bench(path: &Path, n: u64, case: &str, view: &str, mode: &str) -> Any<()> {
             }
         );
     }
-    let verify = |p: &q::ExplorerPage| {
+    let verify = |p: &chessdb_exec::query::ExplorerPage| {
         let rows = p
             .rows
             .iter()
