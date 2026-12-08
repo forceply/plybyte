@@ -1,7 +1,7 @@
-name: Hosted opening regression attribution
+name: Compact numeric opening regression attribution
 on:
   push:
-    branches: [experiment/hosted-opening-attribution]
+    branches: [experiment/compact-opening-attribution]
     paths: [".github/workflows/controlled-opening-regression-repeat.yml"]
   workflow_dispatch:
 permissions:
