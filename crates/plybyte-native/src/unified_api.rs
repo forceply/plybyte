@@ -1558,6 +1558,10 @@ struct SelectedName<'a> {
     name: Option<&'a str>,
 }
 impl chessdb::query::MetadataView for SelectedName<'_> {
+    fn number(&self, _: chessdb::query::NumberField) -> Fact<u32> {
+        Fact::Unsupported
+    }
+
     fn text(&self, field: chessdb::query::TextField) -> Fact<&str> {
         if self.field == field {
             self.name.map_or(Fact::Missing, Fact::Value)
