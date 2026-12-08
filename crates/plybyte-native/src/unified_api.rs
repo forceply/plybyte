@@ -1,7 +1,9 @@
 //! Single-native-environment qualification API, using incremental P3 posting deltas.
 //! Experimental exact-key adaptive layout; no stable physical format.
 //! No mapped bytes, cursor or transaction can leave the scoped reader.
-use crate::stored_metadata::{wire_ref, StoredAttributes};
+#[cfg(test)]
+use crate::stored_metadata::LegacyAttributes;
+use crate::stored_metadata::{hash_record, StoredAttributes};
 use crate::{
     encode_storage,
     runtime_guard::{AdmissionError, Gate, Limits},
@@ -179,28 +181,8 @@ fn request_digest(expected: Snapshot, changes: &[Mutation], cancel: &Cancel) -> 
                 bincode::serialize_into(&mut writer, &crate::legacy_header::wire_game(g))
                     .map_err(io)?;
             }
-            Mutation::InsertRecord(r) => {
-                writer.0.update([2]);
-                bincode::serialize_into(
-                    &mut writer,
-                    &(
-                        crate::legacy_header::wire_game(&r.game),
-                        wire_ref(&r.attributes, r.game.header.result)?,
-                    ),
-                )
-                .map_err(io)?;
-            }
-            Mutation::ReplaceRecord(r) => {
-                writer.0.update([3]);
-                bincode::serialize_into(
-                    &mut writer,
-                    &(
-                        crate::legacy_header::wire_game(&r.game),
-                        wire_ref(&r.attributes, r.game.header.result)?,
-                    ),
-                )
-                .map_err(io)?;
-            }
+            Mutation::InsertRecord(r) => hash_record(&mut writer, 2, r)?,
+            Mutation::ReplaceRecord(r) => hash_record(&mut writer, 3, r)?,
             Mutation::Delete(id) => {
                 writer.0.update([4]);
                 bincode::serialize_into(&mut writer, id).map_err(io)?;
@@ -319,6 +301,7 @@ pub(crate) fn create_native_file(path: &Path, map_bytes: usize) -> Result<()> {
     Ok(())
 }
 const LEGACY_SCHEMA: &[u8] = b"P0LAB05\x00checksum-off-4k-fp48-fragment1-compact1";
+const EXTENDED_SCHEMA: &[u8] = b"P0LAB07\x00checksum-off-4k-fp48-fragment1-compact1";
 const SCHEMA: &[u8] = b"P0LAB06\x00checksum-off-4k-fp48-fragment1-compact1";
 #[path = "compact_record.rs"]
 mod compact_record;
@@ -563,7 +546,11 @@ fn meta_bytes(sid: Snapshot, next: u64, digest: [u8; 32], index_digest: [u8; 32]
     b
 }
 fn parse_meta(b: &[u8]) -> Result<(Snapshot, u64, [u8; 32], [u8; 32])> {
-    if b.len() != SCHEMA.len() + 96 || !(b.starts_with(SCHEMA) || b.starts_with(LEGACY_SCHEMA)) {
+    if b.len() != SCHEMA.len() + 96
+        || !(b.starts_with(SCHEMA)
+            || b.starts_with(LEGACY_SCHEMA)
+            || b.starts_with(EXTENDED_SCHEMA))
+    {
         return Err(bad("schema/integrity mode"));
     }
     let b = &b[SCHEMA.len()..];
@@ -643,6 +630,36 @@ impl Tables {
             facts: table("record-facts")?,
         })
     }
+    fn uncertain_text(self, t: &RoTxn) -> Result<bool> {
+        match self.meta.get(t, b"uncertain-text").map_err(io)? {
+            None => Ok(false),
+            Some([1]) => Ok(true),
+            _ => Err(bad("uncertain text marker")),
+        }
+    }
+    fn extended(self, t: &RoTxn) -> Result<bool> {
+        Ok(self
+            .meta
+            .get(t, b"state")
+            .map_err(io)?
+            .ok_or_else(|| bad("missing state"))?
+            .starts_with(EXTENDED_SCHEMA))
+    }
+    fn write_state(
+        self,
+        t: &mut RwTxn,
+        sid: Snapshot,
+        next: u64,
+        digest: [u8; 32],
+        index_digest: [u8; 32],
+        extended: bool,
+    ) -> Result<()> {
+        let mut bytes = meta_bytes(sid, next, digest, index_digest);
+        if extended || self.extended(t)? {
+            bytes[..EXTENDED_SCHEMA.len()].copy_from_slice(EXTENDED_SCHEMA);
+        }
+        self.meta.put(t, b"state", &bytes).map_err(io)
+    }
     fn state(self, t: &RoTxn) -> Result<(Snapshot, u64, [u8; 32], [u8; 32])> {
         parse_meta(
             self.meta
@@ -696,19 +713,13 @@ impl Tables {
         projected_record_kind(bytes)
     }
     fn decode_attributes(bytes: Option<&[u8]>) -> Result<Option<StoredAttributes>> {
-        use bincode::Options;
-        bytes
-            .map(|bytes| {
-                if bytes.len() > MAX_PAYLOAD {
-                    return Err(bad("record facts limit"));
-                }
-                bincode::DefaultOptions::new()
-                    .with_fixint_encoding()
-                    .with_limit(MAX_PAYLOAD as u64)
-                    .reject_trailing_bytes()
-                    .deserialize(bytes)
-                    .map_err(bad)
-            })
+        bytes.map(StoredAttributes::decode).transpose()
+    }
+    fn indexed_attributes(self, t: &RoTxn, id: GameId) -> Result<Option<StoredAttributes>> {
+        self.facts
+            .get(t, &key(id))
+            .map_err(io)?
+            .map(StoredAttributes::decode_indexed)
             .transpose()
     }
     fn attributes(self, t: &RoTxn, id: GameId) -> Result<Option<StoredAttributes>> {
@@ -819,7 +830,7 @@ impl Tables {
             .ok_or(Error::NotFound)?;
         let mut h = self.decode_header(t, v)?;
         if h.result == Fact::Missing {
-            if let Some(a) = self.attributes(t, id)? {
+            if let Some(a) = self.indexed_attributes(t, id)? {
                 h.result = a.result();
             }
         }
@@ -1008,6 +1019,8 @@ pub struct Pinned<'a> {
     sid: Snapshot,
     coverage: IndexOptions,
     summaries: SummaryMode,
+    extended: bool,
+    uncertain_text: bool,
 }
 /// Experimental transaction-bound native header, without dictionary string
 /// allocation. Decode requested fields via the native database as needed.
@@ -1144,7 +1157,7 @@ impl plybyte_index::advanced::records::RecordSource for Pinned<'_> {
                 })?
             }
         };
-        Ok(attributes.facts(header))
+        attributes.facts(header)
     }
 }
 pub(crate) fn shared_query_error(error: chessdb::query::QueryError) -> Error {
@@ -1213,7 +1226,10 @@ impl chessdb::query::Capabilities for NativeQueryCapabilities {
     }
 
     fn eco_scheme(&self, scheme: chessdb::metadata::EcoScheme) -> bool {
-        scheme == chessdb::metadata::EcoScheme::ChessBase
+        matches!(
+            scheme,
+            chessdb::metadata::EcoScheme::ChessBase | chessdb::metadata::EcoScheme::Scid
+        )
     }
     fn field(&self, field: chessdb::query::Field) -> bool {
         if let chessdb::query::Field::Rating(_, kind) = field {
@@ -1378,8 +1394,24 @@ enum SharedHeader<'a> {
         Option<StoredAttributes>,
     ),
 }
-fn shared_needs_attributes(query: &chessdb::query::Query) -> bool {
+fn shared_needs_attributes(query: &chessdb::query::Query, extended: bool) -> bool {
     use chessdb::query::{Field, TextField};
+    if extended {
+        fn needs(e: &chessdb::query::Expr<chessdb::query::RecordAtom>) -> bool {
+            use chessdb::query::{Expr, RecordAtom};
+            match e {
+                Expr::Atom(RecordAtom::Metadata(m)) => {
+                    m.fields().any(|f| matches!(f, Field::Text(_)))
+                }
+                Expr::All(xs) | Expr::Any(xs) => xs.iter().any(needs),
+                Expr::Not(x) => needs(x),
+                _ => false,
+            }
+        }
+        if needs(query.expression()) {
+            return true;
+        }
+    }
     [
         Field::Text(TextField::Annotator),
         Field::Text(TextField::Source),
@@ -1456,6 +1488,9 @@ impl chessdb::query::MetadataView for SharedHeader<'_> {
         let Self::Full(h, attrs) = self else {
             return Fact::Unsupported;
         };
+        if attrs.as_ref().is_some_and(|a| a.text_is_undecodable(field)) {
+            return Fact::Undecodable;
+        }
         let s = match field {
             F::White => h.white.name.as_deref(),
             F::Black => h.black.name.as_deref(),
@@ -1463,38 +1498,29 @@ impl chessdb::query::MetadataView for SharedHeader<'_> {
             F::Site => h.site.name.as_deref(),
             F::Eco => h.eco.as_deref(),
             F::Round => h.round.as_deref(),
-            F::Annotator => attrs.as_ref().and_then(|a| a.annotator.as_deref()),
-            F::Source => attrs.as_ref().and_then(|a| a.source.as_deref()),
-            F::WhiteLastName => attrs.as_ref().and_then(|a| a.names[0].last.as_deref()),
-            F::WhiteFirstName => attrs.as_ref().and_then(|a| a.names[0].first.as_deref()),
-            F::BlackLastName => attrs.as_ref().and_then(|a| a.names[1].last.as_deref()),
-            F::BlackFirstName => attrs.as_ref().and_then(|a| a.names[1].first.as_deref()),
+            F::Annotator
+            | F::Source
+            | F::WhiteLastName
+            | F::WhiteFirstName
+            | F::BlackLastName
+            | F::BlackFirstName => attrs.as_ref().and_then(|a| a.text(field)),
             _ => return Fact::Unsupported,
         };
         s.map_or(Fact::Missing, Fact::Value)
     }
     fn eco_code(&self) -> chessdb::query::Fact<chessdb::query::EcoCode> {
         use chessdb::query::{EcoCode, Fact};
-        if let Some((code, sub)) = self.attrs().and_then(|a| a.eco) {
-            Fact::Value(EcoCode {
-                code,
-                extension: Some(chessdb::metadata::EcoExtension {
-                    scheme: chessdb::metadata::EcoScheme::ChessBase,
-                    subdivision: sub,
-                }),
-            })
-        } else {
-            // PGN-authored records may have a known textual base ECO but
-            // no source-specific structured attributes. Do not invent a
-            // subcode. Only interpret the stored logical text.
-            let text = match self {
-                Self::Full(h, _) => h.eco.as_deref(),
-                Self::Numeric(h, _) => h.eco,
-            };
-            match text {
-                None => Fact::Missing,
-                Some(t) => t.parse::<EcoCode>().map_or(Fact::Undecodable, Fact::Value),
-            }
+        let stored = self.attrs().map_or(Fact::Missing, StoredAttributes::eco);
+        if stored != Fact::Missing {
+            return stored;
+        }
+        let text = match self {
+            Self::Full(h, _) => h.eco.as_deref(),
+            Self::Numeric(h, _) => h.eco,
+        };
+        match text {
+            None => Fact::Missing,
+            Some(t) => t.parse::<EcoCode>().map_or(Fact::Undecodable, Fact::Value),
         }
     }
     fn date(&self) -> chessdb::query::Fact<chessdb::query::PartialDate> {
@@ -1508,10 +1534,7 @@ impl chessdb::query::MetadataView for SharedHeader<'_> {
     fn time_controls(&self) -> chessdb::query::Fact<chessdb::query::TimeControls> {
         use chessdb::query::Fact;
         self.attrs()
-            .and_then(|a| a.time_control_flags)
-            .map_or(Fact::Missing, |flags| {
-                Fact::Value(plybyte_core::stored_time_controls(flags))
-            })
+            .map_or(Fact::Missing, StoredAttributes::time_controls)
     }
     fn number(&self, field: chessdb::query::NumberField) -> chessdb::query::Fact<u32> {
         use chessdb::query::{Fact, NumberField as F};
@@ -1520,7 +1543,7 @@ impl chessdb::query::MetadataView for SharedHeader<'_> {
             F::WhiteElo => self.ratings()[0].filter(|&r| r > 0).map(u32::from),
             F::BlackElo => self.ratings()[1].filter(|&r| r > 0).map(u32::from),
             F::MainlinePlies => Some(self.id_and_plies().1),
-            F::ReportedMainlineMoves => self.attrs().and_then(|a| a.moves),
+            F::ReportedMainlineMoves => self.attrs().and_then(StoredAttributes::moves),
             _ => return Fact::Unsupported,
         };
         n.map_or(Fact::Missing, Fact::Value)
@@ -1842,7 +1865,7 @@ impl Pinned<'_> {
             )
         });
         let numeric = shared_numeric_header(&query);
-        let attrs = shared_needs_attributes(&query);
+        let attrs = shared_needs_attributes(&query, self.uncertain_text);
         for &id in ids {
             cancel.check()?;
             let bytes = self
@@ -1864,7 +1887,7 @@ impl Pinned<'_> {
         attrs: bool,
     ) -> Result<SharedHeader<'a>> {
         let a = if attrs {
-            self.tables.attributes(self.tx, id)?
+            self.tables.indexed_attributes(self.tx, id)?
         } else {
             None
         };
@@ -2612,11 +2635,11 @@ impl Pinned<'_> {
             } else {
                 None
             };
-            if !scope.accepts(explicit.as_ref().map_or(RecordKind::Game, |a| a.kind)) {
+            if !scope.accepts(explicit.as_ref().map_or(RecordKind::Game, |a| a.kind())) {
                 return Ok(());
             }
             if let Some(a) = explicit {
-                if metadata.needs_header_facts() && !metadata.header_matches(&a.facts(h.clone())) {
+                if metadata.needs_header_facts() && !metadata.header_matches(&a.facts(h.clone())?) {
                     return Ok(());
                 }
             } else if metadata.needs_header_facts() {
@@ -2995,7 +3018,9 @@ impl Pinned<'_> {
             .get(self.tx, b"state")
             .map_err(io)?
             .ok_or_else(|| bad("missing state"))?;
-        if state.starts_with(SCHEMA) {
+        if state.starts_with(EXTENDED_SCHEMA) {
+            Ok(7)
+        } else if state.starts_with(SCHEMA) {
             Ok(6)
         } else if state.starts_with(LEGACY_SCHEMA) {
             Ok(5)
@@ -3090,7 +3115,7 @@ impl Pinned<'_> {
         let mut page = q::PageCollector::new(snap, query, request).map_err(shared_query_error)?;
         let mut state = plan.state();
         let mut scratch = String::new();
-        let needs_attributes = shared_needs_attributes(query);
+        let needs_attributes = shared_needs_attributes(query, self.uncertain_text);
         let numeric = shared_numeric_header(query);
         let annotations = query.references_annotations();
         let early_annotations =
@@ -3357,7 +3382,7 @@ impl Pinned<'_> {
         let resume = collector.ordered_resume_after().map(|id| key(GameId(id.0)));
         let mut scratch = String::new();
         let numeric = shared_numeric_header(query);
-        let needs_attributes = shared_needs_attributes(query);
+        let needs_attributes = shared_needs_attributes(query, self.uncertain_text);
         let standard_root = target.holds(&gigachess::Board::startpos());
         // The measured root replay control deliberately retains the original
         // two facts lookups and initial board construction.
@@ -3505,9 +3530,9 @@ impl Pinned<'_> {
                 };
                 let load_attrs = || {
                     if reuse_facts {
-                        Tables::decode_attributes(facts)
+                        facts.map(StoredAttributes::decode_indexed).transpose()
                     } else {
-                        self.tables.attributes(self.tx, id)
+                        self.tables.indexed_attributes(self.tx, id)
                     }
                 };
                 diag.facts_ns += elapsed(t);
@@ -3690,7 +3715,7 @@ impl Pinned<'_> {
         .map_err(shared_query_error)?;
         let mut scratch = String::new();
         let numeric = shared_numeric_header(query);
-        let needs_attributes = shared_needs_attributes(query);
+        let needs_attributes = shared_needs_attributes(query, self.uncertain_text);
         // facts, header/filter, move access, board construction, matching,
         // aggregation, ranking, entire wall time.
         let mut ns = [0u64; 8];
@@ -3710,7 +3735,7 @@ impl Pinned<'_> {
             ns[1] += t.elapsed().as_nanos() as u64;
             if needs_attributes {
                 let t = Instant::now();
-                view.set_attrs(self.tables.attributes(self.tx, id)?);
+                view.set_attrs(self.tables.indexed_attributes(self.tx, id)?);
                 ns[0] += t.elapsed().as_nanos() as u64;
             }
             let t = Instant::now();
@@ -3749,7 +3774,7 @@ impl Pinned<'_> {
             if let Some((ply, next)) = found {
                 if !needs_attributes {
                     let t = Instant::now();
-                    view.set_attrs(self.tables.attributes(self.tx, id)?);
+                    view.set_attrs(self.tables.indexed_attributes(self.tx, id)?);
                     ns[0] += t.elapsed().as_nanos() as u64;
                 }
                 let stages = collector
@@ -3804,7 +3829,7 @@ impl Pinned<'_> {
             id,
             bytes,
             shared_numeric_header(query),
-            shared_needs_attributes(query),
+            shared_needs_attributes(query, self.uncertain_text),
         )?;
         if !query
             .eligibility()
@@ -4103,6 +4128,12 @@ impl Pinned<'_> {
             let g = self.game(id, c)?;
             projection::validate_game(&g, c)?;
             if let Some(a) = self.tables.attributes(self.tx, id)? {
+                if a.uncertain_text() && !self.uncertain_text {
+                    return Err(bad("missing uncertain text marker"));
+                }
+                if a.is_extended() && !self.extended {
+                    return Err(bad("extended facts without format marker"));
+                }
                 a.validate_playable(&g)?;
             }
             if self.summaries.enabled() {
@@ -4506,6 +4537,8 @@ impl UnifiedLab {
                 sid,
                 coverage,
                 summaries,
+                extended: self.tables.extended(&t)?,
+                uncertain_text: self.tables.uncertain_text(&t)?,
             },
             &cancel,
         );
@@ -4590,6 +4623,7 @@ impl UnifiedLab {
         let mut opening = opening_cache::seal(self.tables, &t, sid)?;
         let mut inserted = Vec::new();
         let mut stats = MutationStats::default();
+        let mut extended = false;
         for change in changes {
             cancel.check()?;
             let (old, new, new_attrs, explicit) = match change {
@@ -4665,7 +4699,15 @@ impl UnifiedLab {
                     xor_record(&mut index_digest, 4, &k, v);
                 }
                 if let Some(a) = &new_attrs {
-                    let bytes = bincode::serialize(a).map_err(io)?;
+                    let bytes = a.encode()?;
+                    extended |= a.is_extended();
+                    if a.uncertain_text() {
+                        self.tables
+                            .meta
+                            .put(&mut t, b"uncertain-text", &[1])
+                            .map_err(io)?;
+                    }
+
                     if bytes.len() > MAX_PAYLOAD {
                         return Err(Error::Invalid("record facts limit".into()));
                     }
@@ -4815,13 +4857,7 @@ impl UnifiedLab {
             .checked_add(1)
             .ok_or_else(|| Error::Invalid("generation exhaustion".into()))?;
         self.tables
-            .meta
-            .put(
-                &mut t,
-                b"state",
-                &meta_bytes(sid, next, digest, index_digest),
-            )
-            .map_err(io)?;
+            .write_state(&mut t, sid, next, digest, index_digest, extended)?;
         opening_cache::finish(self.tables, &mut t, opening, sid)?;
         if let Some((key, fingerprint)) = request {
             self.tables
@@ -4971,13 +5007,7 @@ impl UnifiedLab {
             .put(&mut t, b"summary-mode", &[summary as u8])
             .map_err(io)?;
         self.tables
-            .meta
-            .put(
-                &mut t,
-                b"state",
-                &meta_bytes(sid, next, digest, index_digest),
-            )
-            .map_err(io)?;
+            .write_state(&mut t, sid, next, digest, index_digest, false)?;
         opening_cache::advance(self.tables, &mut t, expected, sid)?;
         c.check()?;
         t.commit().map_err(io)?;
@@ -5036,13 +5066,7 @@ impl UnifiedLab {
             .put(&mut t, b"index-coverage", &[coverage.flags()])
             .map_err(io)?;
         self.tables
-            .meta
-            .put(
-                &mut t,
-                b"state",
-                &meta_bytes(sid, next, digest, index_digest),
-            )
-            .map_err(io)?;
+            .write_state(&mut t, sid, next, digest, index_digest, false)?;
         c.check()?;
         t.commit().map_err(io)?;
         Ok(sid)
@@ -5191,13 +5215,7 @@ impl UnifiedLab {
             .checked_add(1)
             .ok_or_else(|| bad("generation exhaustion"))?;
         self.tables
-            .meta
-            .put(
-                &mut t,
-                b"state",
-                &meta_bytes(sid, next, digest, index_digest),
-            )
-            .map_err(io)?;
+            .write_state(&mut t, sid, next, digest, index_digest, false)?;
         opening_cache::advance(self.tables, &mut t, expected, sid)?;
         c.check()?;
         t.commit().map_err(io)?;
@@ -5460,7 +5478,7 @@ mod tests {
     #[test]
     fn legacy_idempotent_request_digest_is_unchanged() {
         let bytes = include_bytes!("testdata/record.bin");
-        let ((header, start, line), attrs): (crate::legacy_header::LegacyGame, StoredAttributes) =
+        let ((header, start, line), attrs): (crate::legacy_header::LegacyGame, LegacyAttributes) =
             bincode::deserialize(bytes).unwrap();
         let mut game = Game {
             header: header.logical(),
@@ -5501,16 +5519,16 @@ mod tests {
         g.header.white_elo = Some(2100);
         g.header.black_elo = None;
         g.header.result = Fact::Missing;
-        let mut attrs = StoredAttributes::authored(&g).unwrap();
+        let mut attrs = LegacyAttributes::authored(&g).unwrap();
         attrs.score = crate::stored_metadata::StoredScore::BothLost;
         attrs.native_result_code = Some(7);
         attrs.time_control_flags = Some(0x60);
         let bytes = compact_record::header(&g.header, |_| Ok(1)).unwrap();
         let projected = SharedHeader::Numeric(
             compact_record::opening_projection(&bytes).unwrap(),
-            Some(attrs.clone()),
+            Some(StoredAttributes::Legacy(attrs.clone())),
         );
-        let full = SharedHeader::Full(g.header, Some(attrs));
+        let full = SharedHeader::Full(g.header, Some(StoredAttributes::Legacy(attrs)));
         assert_eq!(projected.id_and_plies(), full.id_and_plies());
         assert_eq!(projected.date(), full.date());
         assert_eq!(projected.score(), full.score());
@@ -5535,7 +5553,7 @@ mod tests {
             RecordKind::GuidingText,
             RecordKind::NonPlayable,
         ] {
-            let mut attrs = StoredAttributes::authored(&g).unwrap();
+            let mut attrs = LegacyAttributes::authored(&g).unwrap();
             attrs.kind = kind;
             attrs.annotator = Some("A long unrelated name".repeat(20));
             let bytes = bincode::serialize(&attrs).unwrap();
@@ -5712,7 +5730,7 @@ mod tests {
             month: Some(2),
             day: None,
         };
-        let mut attrs = StoredAttributes::authored(&game).unwrap();
+        let mut attrs = LegacyAttributes::authored(&game).unwrap();
         attrs.annotator = Some("Kasparov, Garry".into());
         attrs.source = Some("Archive".into());
         attrs.score = crate::stored_metadata::StoredScore::BothLost;
@@ -6324,6 +6342,8 @@ mod tests {
             sid,
             coverage: db.tables.coverage(&old).unwrap().0,
             summaries: mode,
+            extended: db.tables.extended(&old).unwrap(),
+            uncertain_text: db.tables.uncertain_text(&old).unwrap(),
         };
         assert_eq!(read(&pin, &c, true).unwrap(), expected);
         drop(old);

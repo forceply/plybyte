@@ -1103,3 +1103,161 @@ fn universal_durable_writer_keeps_native_atomicity_and_idempotency() {
         .unwrap();
     readonly.close();
 }
+
+#[test]
+fn extended_portable_metadata_survives_transactions_and_compaction() {
+    use chessdb::{metadata::*, query as q};
+    let root = scratch();
+    let path = root.0.join("extended-metadata");
+    let c = Cancel::default();
+    let db = NativeDatabase::create(&path, IndexOptions::PERSONAL, opts()).unwrap();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    assert_eq!(db.capabilities(&c).unwrap().format_revision, 6);
+    let mut record = db.read(&c, |s| s.record(GameId(1))).unwrap();
+    record.game.header.result = Fact::Value(Score::WhiteWin);
+    record.attributes.eco = Fact::Value("B20z4".parse().unwrap());
+    let rating = RatingKind {
+        system: RatingSystem::Uscf,
+        category: RatingCategory::Unspecified,
+    };
+    let origin = q::Snapshot {
+        source: [7; 16],
+        generation: 9,
+    };
+    let mut extra = AdditionalMetadata {
+        award_method: Fact::Value(AwardMethod::Forfeit),
+        event_date: Fact::Value("2024.01".parse().unwrap()),
+        counts: [
+            Fact::Value(ReportedCount {
+                value: 4,
+                unit: CountUnit::Plies,
+                precision: CountPrecision::Modulo(std::num::NonZeroU32::new(1024).unwrap()),
+            }),
+            Fact::Unsupported,
+        ],
+        ..Default::default()
+    };
+    extra.ratings[0].push(Rating {
+        kind: rating,
+        value: Fact::Value(2400),
+    });
+    extra.undecodable_text.push(TextField::White);
+    extra.provenance.push(
+        SourceProvenance::new(
+            "org.example.scid",
+            "native-index",
+            1,
+            Some(GameId(0)),
+            &[42; 47],
+        )
+        .unwrap()
+        .with_origin(origin),
+    );
+    record.attributes.additional = Some(Box::new(extra));
+    record.attributes.provenance = Some(
+        SourceProvenance::new(
+            "org.example.scid",
+            "metadata",
+            1,
+            Some(GameId(0)),
+            &[3; 192],
+        )
+        .unwrap()
+        .with_origin(origin),
+    );
+    let expected = db.snapshot_id().unwrap();
+    let key = MutationKey([87; 16]);
+    let first = db
+        .commit_idempotent(
+            expected,
+            key,
+            vec![Mutation::ReplaceRecord(record.clone())],
+            &c,
+        )
+        .unwrap();
+    assert_eq!(db.capabilities(&c).unwrap().format_revision, 7);
+    assert_eq!(
+        db.commit_idempotent(
+            expected,
+            key,
+            vec![Mutation::ReplaceRecord(record.clone())],
+            &c
+        )
+        .unwrap(),
+        first
+    );
+    let mut changed = record.clone();
+    changed.attributes.additional.as_mut().unwrap().event_date =
+        Fact::Value("2024.02".parse().unwrap());
+    assert!(matches!(
+        db.commit_idempotent(
+            expected,
+            key,
+            vec![Mutation::ReplaceRecord(changed.clone())],
+            &c
+        ),
+        Err(Error::Conflict)
+    ));
+    assert!(db
+        .commit(
+            first.snapshot,
+            vec![
+                Mutation::ReplaceRecord(changed),
+                Mutation::Delete(GameId(u64::MAX))
+            ],
+            &c
+        )
+        .is_err());
+    assert_eq!(db.snapshot_id().unwrap(), first.snapshot);
+    db.read(&c, |s| {
+        let read = s.record(GameId(1))?;
+        assert_eq!(read, record);
+        assert_eq!(read.award_method(), Fact::Value(AwardMethod::Forfeit));
+        assert_eq!(read.rating(PlayerSide::White, rating), Fact::Value(2400));
+        assert_eq!(read.text(TextField::White), Fact::Undecodable);
+        assert_eq!(s.verify()?, 2);
+        let page = |m| {
+            s.shared_query_page(
+                &q::Query::new(q::Expr::atom(q::RecordAtom::Metadata(m))),
+                &q::PageRequest::new(10).unwrap(),
+            )
+        };
+        assert_eq!(
+            page(q::MetadataAtom::EcoRange("B20z4".parse().unwrap()))?.ids,
+            vec![GameId(1)]
+        );
+        assert_eq!(
+            page(q::MetadataAtom::Score(Score::WhiteWin))?.ids,
+            vec![GameId(1)]
+        );
+        assert!(matches!(
+            page(q::MetadataAtom::Text {
+                field: TextField::White,
+                mode: chessdb::text::TextMatch::Exact,
+                value: "Alpha".into()
+            }),
+            Err(Error::Corrupt(_))
+        ));
+        Ok(())
+    })
+    .unwrap();
+    // Maintenance and compaction must not downgrade the format marker.
+    let next = db
+        .set_indexes(first.snapshot, IndexOptions::PERSONAL, &c)
+        .unwrap();
+    assert_eq!(db.capabilities(&c).unwrap().format_revision, 7);
+    let compact = root.0.join("compact-extended");
+    db.compact_copy(&compact).unwrap();
+    db.close();
+    let reopened = NativeDatabase::open_read_only(&compact, opts()).unwrap();
+    assert_eq!(reopened.capabilities(&c).unwrap().format_revision, 7);
+    reopened
+        .read(&c, |s| {
+            assert_eq!(s.id(), next);
+            assert_eq!(s.record(GameId(1))?, record);
+            assert_eq!(s.verify()?, 2);
+            Ok(())
+        })
+        .unwrap();
+    reopened.close();
+}

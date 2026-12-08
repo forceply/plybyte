@@ -3,8 +3,8 @@
 //! contract does not contain these format-specific fields.
 use chessdb::{
     metadata::{
-        EcoCode, EcoExtension, EcoScheme, Fact, ProvenanceSchema, Score, SourceProvenance,
-        TimeControls,
+        AdditionalMetadata, EcoCode, EcoExtension, EcoScheme, Fact, ProvenanceSchema, Score,
+        SourceProvenance, TimeControls,
     },
     record::{
         records::{NameParts, RecordAttributes, RecordKind},
@@ -35,7 +35,7 @@ pub(crate) struct Wire<N, S, A> {
     pub subround: Option<u32>,
     pub time_control_flags: Option<u8>,
 }
-pub(crate) type StoredAttributes = Wire<[NameParts; 2], Option<String>, Option<NameParts>>;
+pub(crate) type LegacyAttributes = Wire<[NameParts; 2], Option<String>, Option<NameParts>>;
 pub(crate) type WireRef<'a> = Wire<&'a [NameParts; 2], &'a Option<String>, &'a Option<NameParts>>;
 
 const NAMESPACE: &str = "io.github.itshak.cbvault";
@@ -266,9 +266,16 @@ pub(crate) fn wire_ref(a: &RecordAttributes, result: Fact<Score>) -> Result<Wire
         time_control_flags: p.flags,
     })
 }
-impl StoredAttributes {
-    pub fn from_logical(a: RecordAttributes, result: Fact<Score>) -> Result<Self, Error> {
-        let w = wire_ref(&a, result)?;
+impl LegacyAttributes {
+    #[allow(clippy::result_large_err)]
+    fn try_from_logical(
+        a: RecordAttributes,
+        result: Fact<Score>,
+    ) -> Result<Self, (RecordAttributes, Error)> {
+        let w = match wire_ref(&a, result) {
+            Ok(w) => w,
+            Err(e) => return Err((a, e)),
+        };
         let (
             kind,
             source_record,
@@ -354,6 +361,11 @@ impl StoredAttributes {
             additional: None,
         })
     }
+    #[cfg(test)]
+    pub fn from_logical(a: RecordAttributes, result: Fact<Score>) -> Result<Self, Error> {
+        Self::try_from_logical(a, result).map_err(|(_, e)| e)
+    }
+    #[cfg(test)]
     pub fn authored(g: &Game) -> Result<Self, Error> {
         Self::from_logical(RecordAttributes::authored(g)?, g.header.result)
     }
@@ -390,13 +402,296 @@ impl StoredAttributes {
     }
 }
 
+/// Extended record-facts rows preserve the semantic metadata itself. The
+/// leading kind is the existing four-byte scope projection. 0xfe cannot
+/// be a legacy Option discriminant (source_record follows kind).
+const EXTENDED_TAG: u8 = 0xfe;
+const EXTENDED_VERSION: u8 = 1;
+const SUPPLEMENT_VERSION: u8 = 2;
+const MAX_FACTS: usize = 16 * 1024 * 1024;
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct ExtendedAttributes {
+    result: Fact<Score>,
+    attributes: RecordAttributes,
+}
+// The large legacy arm is deliberately inline to avoid allocating on
+// every ordinary metadata decode. Extended records are exceptional.
+#[allow(clippy::large_enum_variant)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum StoredAttributes {
+    Legacy(LegacyAttributes),
+    Supplemented(Box<(LegacyAttributes, AdditionalMetadata)>),
+    Extended(Box<ExtendedAttributes>),
+}
+impl StoredAttributes {
+    pub fn from_logical(a: RecordAttributes, result: Fact<Score>) -> Result<Self, Error> {
+        let mut a = a;
+        let additional = a.additional.take();
+        match LegacyAttributes::try_from_logical(a, result) {
+            Ok(a) => Ok(match additional {
+                Some(extra) => Self::Supplemented(Box::new((a, *extra))),
+                None => Self::Legacy(a),
+            }),
+            Err((mut a, Error::Unsupported(_))) => {
+                a.additional = additional;
+                Ok(Self::Extended(Box::new(ExtendedAttributes {
+                    result,
+                    attributes: a,
+                })))
+            }
+            Err((_, e)) => Err(e),
+        }
+    }
+    pub fn authored(g: &Game) -> Result<Self, Error> {
+        Self::from_logical(RecordAttributes::authored(g)?, g.header.result)
+    }
+    pub fn decode(bytes: &[u8]) -> Result<Self, Error> {
+        Self::decode_mode(bytes, true)
+    }
+    pub fn decode_indexed(bytes: &[u8]) -> Result<Self, Error> {
+        Self::decode_mode(bytes, false)
+    }
+    fn decode_mode(bytes: &[u8], full: bool) -> Result<Self, Error> {
+        use bincode::Options;
+        if bytes.len() < 5 || bytes.len() > MAX_FACTS {
+            return Err(Error::Corrupt("record facts length".into()));
+        }
+        let options = bincode::DefaultOptions::new()
+            .with_fixint_encoding()
+            .with_limit(MAX_FACTS as u64)
+            .reject_trailing_bytes();
+        if bytes[4] == EXTENDED_TAG {
+            let kind: RecordKind =
+                bincode::deserialize(&bytes[..4]).map_err(|e| Error::Corrupt(e.to_string()))?;
+            if bytes.get(5) == Some(&SUPPLEMENT_VERSION) {
+                let flags = *bytes
+                    .get(6)
+                    .ok_or_else(|| Error::Corrupt("missing facts flags".into()))?;
+                if flags > 1 {
+                    return Err(Error::Corrupt("unknown facts flags".into()));
+                }
+                let len = bytes
+                    .get(7..11)
+                    .ok_or_else(|| Error::Corrupt("missing facts length".into()))?;
+                let len = u32::from_le_bytes(len.try_into().unwrap()) as usize;
+                let end = 11usize.checked_add(len).ok_or(Error::ResourceLimit)?;
+                let prefix = bytes
+                    .get(11..end)
+                    .ok_or_else(|| Error::Corrupt("truncated legacy facts".into()))?;
+                let legacy: LegacyAttributes = options
+                    .deserialize(prefix)
+                    .map_err(|e| Error::Corrupt(e.to_string()))?;
+                if legacy.kind != kind {
+                    return Err(Error::Corrupt("record facts kind mismatch".into()));
+                }
+                if !full && flags == 0 {
+                    return Ok(Self::Legacy(legacy));
+                }
+                let additional: AdditionalMetadata = options
+                    .deserialize(&bytes[end..])
+                    .map_err(|e| Error::Corrupt(e.to_string()))?;
+                if (flags != 0) == additional.undecodable_text.is_empty() {
+                    return Err(Error::Corrupt("facts text flag mismatch".into()));
+                }
+                return Ok(Self::Supplemented(Box::new((legacy, additional))));
+            }
+            if bytes.get(5) != Some(&EXTENDED_VERSION) {
+                return Err(Error::Unsupported("record facts wire version"));
+            }
+            let a: ExtendedAttributes = options
+                .deserialize(&bytes[6..])
+                .map_err(|e| Error::Corrupt(e.to_string()))?;
+            if a.attributes.kind != kind {
+                return Err(Error::Corrupt("record facts kind mismatch".into()));
+            }
+            Ok(Self::Extended(Box::new(a)))
+        } else {
+            options
+                .deserialize(bytes)
+                .map(Self::Legacy)
+                .map_err(|e| Error::Corrupt(e.to_string()))
+        }
+    }
+    pub fn encode(&self) -> Result<Vec<u8>, Error> {
+        let bytes = match self {
+            Self::Legacy(a) => bincode::serialize(a),
+            Self::Supplemented(a) => {
+                let mut bytes =
+                    bincode::serialize(&a.0.kind).map_err(|e| Error::Invalid(e.to_string()))?;
+                bytes.extend([
+                    EXTENDED_TAG,
+                    SUPPLEMENT_VERSION,
+                    u8::from(!a.1.undecodable_text.is_empty()),
+                ]);
+                let len =
+                    bincode::serialized_size(&a.0).map_err(|e| Error::Invalid(e.to_string()))?;
+                let len = u32::try_from(len).map_err(|_| Error::ResourceLimit)?;
+                bytes.extend(len.to_le_bytes());
+                bincode::serialize_into(&mut bytes, &a.0)
+                    .map_err(|e| Error::Invalid(e.to_string()))?;
+                bincode::serialize_into(&mut bytes, &a.1).map(|()| bytes)
+            }
+
+            Self::Extended(a) => {
+                let mut bytes = bincode::serialize(&a.attributes.kind)
+                    .map_err(|e| Error::Invalid(e.to_string()))?;
+                bytes.extend([EXTENDED_TAG, EXTENDED_VERSION]);
+                bincode::serialize_into(&mut bytes, a.as_ref()).map(|()| bytes)
+            }
+        }
+        .map_err(|e| Error::Invalid(e.to_string()))?;
+        if bytes.len() > MAX_FACTS {
+            return Err(Error::ResourceLimit);
+        }
+        Ok(bytes)
+    }
+    pub fn is_extended(&self) -> bool {
+        !matches!(self, Self::Legacy(_))
+    }
+    pub fn kind(&self) -> RecordKind {
+        match self {
+            Self::Legacy(a) => a.kind,
+            Self::Supplemented(a) => a.0.kind,
+            Self::Extended(a) => a.attributes.kind,
+        }
+    }
+    pub fn result(&self) -> Fact<Score> {
+        match self {
+            Self::Legacy(a) => a.result(),
+            Self::Supplemented(a) => a.0.result(),
+            Self::Extended(a) => a.result,
+        }
+    }
+    pub fn eco(&self) -> Fact<EcoCode> {
+        match self {
+            Self::Legacy(a) => eco_fact(a.kind, a.eco, a.native_eco_code),
+            Self::Supplemented(a) => eco_fact(a.0.kind, a.0.eco, a.0.native_eco_code),
+            Self::Extended(a) => a.attributes.eco,
+        }
+    }
+    pub fn time_controls(&self) -> Fact<TimeControls> {
+        match self {
+            Self::Legacy(a) => time_fact(a.time_control_flags),
+            Self::Supplemented(a) => time_fact(a.0.time_control_flags),
+            Self::Extended(a) => a.attributes.time_controls,
+        }
+    }
+    pub fn moves(&self) -> Option<u32> {
+        match self {
+            Self::Legacy(a) => a.moves,
+            Self::Supplemented(a) => a.0.moves,
+            Self::Extended(a) => a.attributes.moves,
+        }
+    }
+    pub fn additional(&self) -> Option<&AdditionalMetadata> {
+        match self {
+            Self::Legacy(_) => None,
+            Self::Supplemented(a) => Some(&a.1),
+            Self::Extended(a) => a.attributes.additional.as_deref(),
+        }
+    }
+    pub fn uncertain_text(&self) -> bool {
+        self.additional()
+            .is_some_and(|a| !a.undecodable_text.is_empty())
+    }
+    pub fn text_is_undecodable(&self, field: chessdb::metadata::TextField) -> bool {
+        self.additional()
+            .is_some_and(|a| a.undecodable_text.contains(&field))
+    }
+    pub fn text(&self, field: chessdb::metadata::TextField) -> Option<&str> {
+        use chessdb::metadata::TextField as F;
+        let (names, annotator, source) = match self {
+            Self::Legacy(a) => (&a.names, &a.annotator, &a.source),
+            Self::Supplemented(a) => (&a.0.names, &a.0.annotator, &a.0.source),
+            Self::Extended(a) => (
+                &a.attributes.names,
+                &a.attributes.annotator,
+                &a.attributes.source,
+            ),
+        };
+        match field {
+            F::Annotator => annotator.as_deref(),
+            F::Source => source.as_deref(),
+            F::WhiteLastName => names[0].last.as_deref(),
+            F::WhiteFirstName => names[0].first.as_deref(),
+            F::BlackLastName => names[1].last.as_deref(),
+            F::BlackFirstName => names[1].first.as_deref(),
+            _ => None,
+        }
+    }
+    pub fn into_logical(self) -> Result<RecordAttributes, Error> {
+        match self {
+            Self::Legacy(a) => a.into_logical(),
+            Self::Supplemented(a) => {
+                let (legacy, extra) = *a;
+                let mut a = legacy.into_logical()?;
+                a.additional = Some(Box::new(extra));
+                Ok(a)
+            }
+            Self::Extended(a) => Ok(a.attributes),
+        }
+    }
+    pub fn validate_playable(&self, g: &Game) -> Result<(), Error> {
+        match self {
+            Self::Legacy(a) => a.validate_playable(g),
+            Self::Supplemented(a) => {
+                a.0.validate_playable(g)?;
+                if !a.1.valid_for_record(g.header.result, a.0.moves) {
+                    return Err(Error::Invalid("invalid supplementary metadata".into()));
+                }
+                Ok(())
+            }
+
+            Self::Extended(a) => {
+                if a.result != g.header.result {
+                    return Err(Error::Invalid("stored record score mismatch".into()));
+                }
+                a.attributes.validate_playable(g)
+            }
+        }
+    }
+    pub fn facts(&self, h: Header) -> Result<RecordFacts, Error> {
+        match self {
+            Self::Legacy(a) => Ok(a.facts(h)),
+            Self::Supplemented(a) if a.1.undecodable_text.is_empty() => Ok(a.0.facts(h)),
+            _ => Err(Error::Unsupported(
+                "legacy research metadata projection of extended record",
+            )),
+        }
+    }
+}
+/// Distinct idempotency tags prevent collisions between legacy and extended
+/// serialization. Existing representable requests keep their exact digest.
+pub(crate) fn hash_record(
+    writer: &mut impl std::io::Write,
+    tag: u8,
+    r: &chessdb::record::records::PlayableRecord,
+) -> Result<(), Error> {
+    match wire_ref(&r.attributes, r.game.header.result) {
+        Ok(w) => {
+            writer
+                .write_all(&[tag])
+                .map_err(|e| Error::Io(e.to_string()))?;
+            bincode::serialize_into(writer, &(crate::legacy_header::wire_game(&r.game), w))
+        }
+        Err(Error::Unsupported(_)) => {
+            writer
+                .write_all(&[tag + 3])
+                .map_err(|e| Error::Io(e.to_string()))?;
+            bincode::serialize_into(writer, r)
+        }
+        Err(e) => return Err(e),
+    }
+    .map_err(|e| Error::Invalid(e.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
     fn old_wire_and_canonical_projection_are_byte_identical() {
         let bytes = include_bytes!("testdata/facts.bin");
-        let legacy: StoredAttributes = bincode::deserialize(bytes).unwrap();
+        let legacy: LegacyAttributes = bincode::deserialize(bytes).unwrap();
         assert_eq!(bincode::serialize(&legacy).unwrap(), bytes);
         let result = legacy.result();
         let a = legacy.into_logical().unwrap();
@@ -421,13 +716,13 @@ mod tests {
             bytes
         );
         assert_eq!(
-            bincode::serialize(&StoredAttributes::from_logical(a, result).unwrap()).unwrap(),
+            bincode::serialize(&LegacyAttributes::from_logical(a, result).unwrap()).unwrap(),
             bytes
         );
     }
     #[test]
     fn legacy_eco_columns_roundtrip_independently() {
-        let original: StoredAttributes =
+        let original: LegacyAttributes =
             bincode::deserialize(include_bytes!("testdata/facts.bin")).unwrap();
         for kind in [RecordKind::Game, RecordKind::Analysis] {
             for raw in [None, Some(0), Some(129), Some(64128), Some(64576)] {
@@ -447,7 +742,7 @@ mod tests {
     }
     #[test]
     fn unsupported_source_evidence_is_not_silently_discarded() {
-        let legacy: StoredAttributes =
+        let legacy: LegacyAttributes =
             bincode::deserialize(include_bytes!("testdata/facts.bin")).unwrap();
         let mut a = legacy.into_logical().unwrap();
         a.provenance = Some(
