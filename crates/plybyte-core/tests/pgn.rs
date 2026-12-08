@@ -89,3 +89,23 @@ fn explicit_move_indicators_are_branch_local_and_validated() {
         assert!(parse(invalid).is_err(), "{invalid}");
     }
 }
+
+#[test]
+fn canonical_rating_facts_preserve_width_and_reject_lossy_export() {
+    let games = parse("[WhiteElo \"65536\"]\n[BlackElo \"4294967295\"]\n\n1. e4 *").unwrap();
+    assert_eq!(games[0].header.white_elo, Fact::Value(65_536));
+    assert_eq!(games[0].header.black_elo, Fact::Value(u32::MAX));
+    let mut out = Vec::new();
+    write_pgn(&games[0], &mut out, &Cancel::default()).unwrap();
+    assert_eq!(games, parse(std::str::from_utf8(&out).unwrap()).unwrap());
+    for marker in ["", "?", "-", "0", "00"] {
+        let input = format!("[WhiteElo \"{marker}\"]\n\n1. e4 *");
+        assert_eq!(parse(&input).unwrap()[0].header.white_elo, Fact::Missing);
+    }
+    assert!(parse("[WhiteElo \"4294967296\"]\n\n1. e4 *").is_err());
+    for fact in [Fact::Undecodable, Fact::Unsupported, Fact::Value(0)] {
+        let mut game = games[0].clone();
+        game.header.white_elo = fact;
+        assert!(write_pgn(&game, &mut Vec::new(), &Cancel::default()).is_err());
+    }
+}

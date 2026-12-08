@@ -343,13 +343,20 @@ fn date(value: Option<String>) -> Result<PartialDate> {
         day: parse(parts[2], 31)?.map(|x| x as u8),
     })
 }
-fn rating(value: Option<String>) -> Result<Option<u16>> {
+fn rating(value: Option<String>) -> Result<Fact<u32>> {
     match value.as_deref() {
-        None | Some("" | "?" | "-" | "0") => Ok(None),
+        None | Some("" | "?" | "-") => Ok(Fact::Missing),
         Some(s) => s
-            .parse()
-            .map(Some)
+            .parse::<u32>()
+            .map(|n| if n == 0 { Fact::Missing } else { Fact::Value(n) })
             .map_err(|_| invalid("invalid PGN rating")),
+    }
+}
+fn rating_text(rating: Fact<u32>) -> Result<Option<String>> {
+    match rating {
+        Fact::Value(n) if n != 0 => Ok(Some(n.to_string())),
+        Fact::Missing => Ok(None),
+        _ => Err(Error::Unsupported("rating not faithfully representable in PGN")),
     }
 }
 fn known(value: Option<String>) -> Option<String> {
@@ -592,8 +599,8 @@ pub fn write_pgn(game: &Game, mut out: impl std::io::Write, cancel: &Cancel) -> 
     for (k, v) in [
         ("Round", h.round.clone()),
         ("ECO", h.eco.clone()),
-        ("WhiteElo", h.white_elo.map(|x| x.to_string())),
-        ("BlackElo", h.black_elo.map(|x| x.to_string())),
+        ("WhiteElo", rating_text(h.white_elo)?),
+        ("BlackElo", rating_text(h.black_elo)?),
     ] {
         if let Some(v) = v {
             tags.insert(k.into(), v);

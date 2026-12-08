@@ -78,11 +78,12 @@ dependencies = [
 [[package]]
 name = "cbvault"
 version = "0.5.1"
-source = "git+https://github.com/itshak/cbvault.git?rev=4a5c5f964a97558385c9fdf91a99e559b80f6751#4a5c5f964a97558385c9fdf91a99e559b80f6751"
+source = "git+https://github.com/itshak/cbvault.git?rev=854eb674f805110bed7cd094fb2bebbdb503253f#854eb674f805110bed7cd094fb2bebbdb503253f"
 dependencies = [
  "cbvault-chess",
  "cbvault-format",
  "chessdb",
+ "chessdb-exec",
  "gigachess",
  "rayon",
  "serde",
@@ -92,7 +93,7 @@ dependencies = [
 [[package]]
 name = "cbvault-chess"
 version = "0.5.1"
-source = "git+https://github.com/itshak/cbvault.git?rev=4a5c5f964a97558385c9fdf91a99e559b80f6751#4a5c5f964a97558385c9fdf91a99e559b80f6751"
+source = "git+https://github.com/itshak/cbvault.git?rev=854eb674f805110bed7cd094fb2bebbdb503253f#854eb674f805110bed7cd094fb2bebbdb503253f"
 dependencies = [
  "cbvault-format",
  "gigachess",
@@ -101,7 +102,7 @@ dependencies = [
 [[package]]
 name = "cbvault-fixtures"
 version = "0.5.1"
-source = "git+https://github.com/itshak/cbvault.git?rev=4a5c5f964a97558385c9fdf91a99e559b80f6751#4a5c5f964a97558385c9fdf91a99e559b80f6751"
+source = "git+https://github.com/itshak/cbvault.git?rev=854eb674f805110bed7cd094fb2bebbdb503253f#854eb674f805110bed7cd094fb2bebbdb503253f"
 dependencies = [
  "cbvault-chess",
  "cbvault-format",
@@ -111,7 +112,7 @@ dependencies = [
 [[package]]
 name = "cbvault-format"
 version = "0.5.1"
-source = "git+https://github.com/itshak/cbvault.git?rev=4a5c5f964a97558385c9fdf91a99e559b80f6751#4a5c5f964a97558385c9fdf91a99e559b80f6751"
+source = "git+https://github.com/itshak/cbvault.git?rev=854eb674f805110bed7cd094fb2bebbdb503253f#854eb674f805110bed7cd094fb2bebbdb503253f"
 dependencies = [
  "memmap2",
 ]
@@ -135,11 +136,20 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 [[package]]
 name = "chessdb"
 version = "0.2.1"
-source = "git+https://github.com/itshak/chessdb.git?rev=e129543eaa1038871066cfd609203b9af9990a0f#e129543eaa1038871066cfd609203b9af9990a0f"
+source = "git+https://github.com/itshak/chessdb.git?rev=ceba817d82c8b5b15bfef8b033f418e3141cc4a5#ceba817d82c8b5b15bfef8b033f418e3141cc4a5"
 dependencies = [
  "gigachess",
  "serde",
  "unicode-normalization",
+]
+
+[[package]]
+name = "chessdb-exec"
+version = "0.2.1"
+source = "git+https://github.com/itshak/chessdb.git?rev=ceba817d82c8b5b15bfef8b033f418e3141cc4a5#ceba817d82c8b5b15bfef8b033f418e3141cc4a5"
+dependencies = [
+ "chessdb",
+ "gigachess",
 ]
 
 [[package]]
