@@ -154,6 +154,12 @@ fn canonical_metadata_pairs_eco_and_stored_name_parts() {
     a.attributes.names[0].last = Some("González".into());
     a.attributes.names[0].first = Some("Ana".into());
     b.game.header.white_elo = Fact::Missing;
+    // A supported-but-absent reported count is distinct from an unsupported
+    // source fact. The latter must return an error, not select by negation.
+    b.attributes
+        .additional
+        .get_or_insert_with(Default::default)
+        .counts[1] = Fact::Missing;
     b.game.header.black_elo = Fact::Value(4800);
     b.game.header.eco = Some("B20".into());
     b.attributes.eco = chessdb::metadata::Fact::Missing;
@@ -1325,4 +1331,63 @@ fn exact_dictionary_count_is_transaction_local_and_matches_generic_control() {
     db.commit(sid, vec![Mutation::ReplaceRecord(rec)], &c)
         .unwrap();
     check(42).unwrap();
+}
+
+#[test]
+fn canonical_wide_rating_native_storage_and_index_parity() {
+    use chessdb::metadata::{PlayerSide, RatingKind};
+    use chessdb::query as q;
+    let root = scratch();
+    let c = Cancel::default();
+    let db = NativeDatabase::create(&root.0.join("wide-ratings"), IndexOptions::PERSONAL, opts())
+        .unwrap();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    let (mut a, mut b) = db
+        .read(&c, |s| Ok((s.record(GameId(1))?, s.record(GameId(2))?)))
+        .unwrap();
+    a.game.header.white_elo = Fact::Value(u32::MAX);
+    a.game.header.black_elo = Fact::Value(65_536);
+    b.game.header.white_elo = Fact::Value(65_535);
+    b.game.header.black_elo = Fact::Missing;
+    db.commit(
+        db.snapshot_id().unwrap(),
+        vec![
+            Mutation::ReplaceRecord(a.clone()),
+            Mutation::ReplaceRecord(b.clone()),
+        ],
+        &c,
+    )
+    .unwrap();
+    db.read(&c, |s| {
+        assert_eq!(s.record(GameId(1))?, a);
+        assert_eq!(s.record(GameId(2))?, b);
+        let rating = |min, max| {
+            q::Query::new(q::Expr::atom(q::RecordAtom::Metadata(
+                q::MetadataAtom::Rating {
+                    side: PlayerSide::White,
+                    kind: RatingKind::ELO,
+                    min,
+                    max,
+                },
+            )))
+        };
+        let req = q::PageRequest::new(10).unwrap();
+        assert_eq!(
+            s.shared_query_page(&rating(Some(65_536), None), &req)?.ids,
+            vec![GameId(1)]
+        );
+        assert_eq!(
+            s.shared_query_page(&rating(Some(65_535), Some(65_535)), &req)?
+                .ids,
+            vec![GameId(2)]
+        );
+        let all = q::Query::new(q::Expr::True).with_sort(q::Sort::WhiteEloDescending);
+        assert_eq!(
+            s.shared_query_page(&all, &req)?.ids,
+            vec![GameId(1), GameId(2)]
+        );
+        Ok(())
+    })
+    .unwrap();
+    db.close();
 }

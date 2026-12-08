@@ -1,7 +1,7 @@
 use plybyte::{
     cbvault_bridge::{record_kind, stream_playable_records},
     records::{Eligibility, RecordKind},
-    Cancel,
+    Cancel, Fact,
 };
 use std::path::Path;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -43,12 +43,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if id == 1 {
                 assert_eq!(r.attributes.names[0].last.as_deref(), Some("Morphy"));
                 assert_eq!(r.attributes.names[0].first.as_deref(), Some("Paul"));
-                assert_eq!(r.game.header.white_elo, Some(2600));
-                assert_eq!(r.game.header.black_elo, Some(2500));
+                assert_eq!(r.game.header.white_elo, Fact::Value(2600));
+                assert_eq!(r.game.header.black_elo, Fact::Value(2500));
             } else {
                 assert_eq!(r.attributes.kind, RecordKind::Analysis);
-                assert_eq!(r.game.header.white_elo, None);
-                assert_eq!(r.game.header.black_elo, None);
+                assert_eq!(r.game.header.white_elo, Fact::Missing);
+                assert_eq!(r.game.header.black_elo, Fact::Missing);
             }
             if scope == Eligibility::GamesAndAnalysis {
                 records.push(r);
