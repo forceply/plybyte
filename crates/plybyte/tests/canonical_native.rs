@@ -1321,6 +1321,20 @@ fn exact_dictionary_count_is_transaction_local_and_matches_generic_control() {
             let control = s.shared_query_page(&generic, &req)?;
             assert_eq!(got.exact_total, Some(expected));
             assert_eq!(got.exact_total, control.exact_total);
+            let req = q::PageRequest::new(5).unwrap().with_total();
+            let got = s.shared_query_page(&direct, &req)?;
+            let control = s.shared_query_page(&generic, &req)?;
+            assert_eq!(got.ids, control.ids);
+            assert_eq!(got.exact_total, Some(expected));
+            let req = q::PageRequest::new(5)
+                .unwrap()
+                .with_total()
+                .after(got.next.unwrap());
+            let next = s.shared_query_page(&direct, &req)?;
+            assert_eq!(next.exact_total, Some(expected));
+            assert!(next.ids.iter().all(|id| !got.ids.contains(id)));
+            let first_only = q::PageRequest::new(5).unwrap();
+            assert_eq!(s.shared_query_page(&direct, &first_only)?.ids, got.ids);
             Ok(())
         })
     };

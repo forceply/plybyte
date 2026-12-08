@@ -3237,6 +3237,7 @@ impl Pinned<'_> {
         c: &impl QueryCancel,
         field: chessdb::query::TextField,
         slot: usize,
+        optimize: bool,
     ) -> Result<chessdb_exec::query::MeasuredPage> {
         use chessdb::query as q;
         let matcher =
@@ -3255,6 +3256,35 @@ impl Pinned<'_> {
             }),
             std::ops::Bound::Unbounded,
         );
+        // ScidVault-inspired compact request-local decision memo. Unlike
+        // the earlier name-reference cache, one byte per dictionary slot
+        // suffices. Only counted pages and count-only requests scan beyond
+        // the first page. Never inspect unreferenced dictionary entries.
+        let mut memo = if optimize
+            && request.wants_total()
+            && matches!(
+                query.expression(),
+                q::Expr::Atom(q::RecordAtom::Metadata(q::MetadataAtom::Text {
+                    mode: chessdb::text::TextMatch::Exact,
+                    ..
+                }))
+            ) {
+            match (
+                self.tables.dictionary.stat(self.tx),
+                self.tables.header.stat(self.tx),
+            ) {
+                (Ok(names), Ok(headers))
+                    if names.entries % 2 == 0
+                        && names.entries / 2 <= 4096
+                        && names.entries / 2 <= headers.entries / 8 =>
+                {
+                    vec![0u8; names.entries / 2 + 1]
+                }
+                _ => Vec::new(),
+            }
+        } else {
+            Vec::new()
+        };
         let mut scratch = String::new();
         let mut diagnostics = chessdb_exec::query::ExecutionDiagnostics::default();
         diagnostics.header_only = true;
@@ -3275,18 +3305,34 @@ impl Pinned<'_> {
             }
             let at = 12 + slot * 4;
             let name_id = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
+            // Record eligibility, header identity and cancellation are
+            // checked before consulting the cache. A malformed referenced
+            // name fails on its first encounter, as in the control.
+            let decision = memo.get(name_id as usize).copied().unwrap_or(0);
+            diagnostics.eligible_headers += 1;
+            if decision == 1 {
+                diagnostics.header_rejected += 1;
+                continue;
+            }
             let name = if name_id == 0 {
                 None
             } else {
                 Some(self.tables.borrowed_name(self.tx, name_id)?)
             };
             let view = SelectedName { field, name };
-            diagnostics.eligible_headers += 1;
-            if matcher
-                .evaluate(&view, &mut scratch)
-                .map_err(shared_query_error)?
-                == q::Truth::Yes
-            {
+            let accepted = if decision == 2 {
+                true
+            } else {
+                let yes = matcher
+                    .evaluate(&view, &mut scratch)
+                    .map_err(shared_query_error)?
+                    == q::Truth::Yes;
+                if let Some(entry) = memo.get_mut(name_id as usize) {
+                    *entry = if yes { 2 } else { 1 };
+                }
+                yes
+            };
+            if accepted {
                 diagnostics.header_accepted += 1;
                 diagnostics.matches += 1;
                 page.push(id, &view).map_err(shared_query_error)?;
@@ -3333,7 +3379,7 @@ impl Pinned<'_> {
                 };
                 if let Some(slot) = slot {
                     return Ok((
-                        self.selected_name_page(query, request, c, *field, slot)?,
+                        self.selected_name_page(query, request, c, *field, slot, optimize)?,
                         Default::default(),
                     ));
                 }
