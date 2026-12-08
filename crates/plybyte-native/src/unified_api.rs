@@ -5700,7 +5700,7 @@ mod tests {
                     )
                     .err()
                     .expect("exception must propagate");
-                assert!(matches!(err, Error::Undecodable(_)), "{err:?}");
+                assert!(matches!(err, Error::Corrupt(_)), "{err:?}");
             }
             assert_eq!(p.verify(c)?, 4096);
             Ok(())
