@@ -1291,6 +1291,102 @@ fn extended_portable_metadata_survives_transactions_and_compaction() {
 }
 
 #[test]
+fn supplemental_header_query_projection_preserves_fact_states() {
+    use chessdb::{metadata::*, query as q};
+    let root = scratch();
+    let c = Cancel::default();
+    let db = NativeDatabase::create(
+        &root.0.join("supplemental-query"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    let kind = RatingKind {
+        system: RatingSystem::Uscf,
+        category: RatingCategory::Unspecified,
+    };
+    let (mut a, mut b) = db
+        .read(&c, |s| Ok((s.record(GameId(1))?, s.record(GameId(2))?)))
+        .unwrap();
+    a.game.header.result = Fact::Value(Score::WhiteWin);
+    let mut m = AdditionalMetadata {
+        event_date: Fact::Value("2024.01".parse().unwrap()),
+        award_method: Fact::Value(AwardMethod::Forfeit),
+        ..Default::default()
+    };
+    m.details_mut().ratings[0]
+        .set(kind, Fact::Value(2400))
+        .unwrap();
+    a.attributes.additional = Some(Box::new(m));
+    let mut m = AdditionalMetadata {
+        event_date: Fact::Missing,
+        award_method: Fact::Missing,
+        ..Default::default()
+    };
+    m.details_mut().ratings[0].set(kind, Fact::Missing).unwrap();
+    b.attributes.additional = Some(Box::new(m));
+    let sid = db.snapshot_id().unwrap();
+    db.commit(
+        sid,
+        vec![
+            Mutation::ReplaceRecord(a.clone()),
+            Mutation::ReplaceRecord(b.clone()),
+        ],
+        &c,
+    )
+    .unwrap();
+    let atoms = [
+        q::MetadataAtom::Rating {
+            side: PlayerSide::White,
+            kind,
+            min: Some(2300),
+            max: None,
+        },
+        q::MetadataAtom::AwardMethod(AwardMethod::Forfeit),
+        q::MetadataAtom::Present(Field::EventDate),
+    ];
+    let check = || {
+        db.read(&c, |s| {
+            for atom in atoms.iter().cloned() {
+                let q = q::Query::new(q::Expr::atom(q::RecordAtom::Metadata(atom)));
+                assert_eq!(
+                    s.shared_query_page(&q, &q::PageRequest::new(10).unwrap())?
+                        .ids,
+                    [GameId(1)]
+                );
+            }
+            Ok(())
+        })
+    };
+    check().unwrap();
+    b.attributes
+        .additional
+        .as_mut()
+        .unwrap()
+        .details_mut()
+        .ratings[0]
+        .set(kind, Fact::Undecodable)
+        .unwrap();
+    db.commit(
+        db.snapshot_id().unwrap(),
+        vec![Mutation::ReplaceRecord(b)],
+        &c,
+    )
+    .unwrap();
+    db.read(&c, |s| {
+        let q = q::Query::new(q::Expr::atom(q::RecordAtom::Metadata(atoms[0].clone())));
+        assert!(matches!(
+            s.shared_query_page(&q, &q::PageRequest::new(10).unwrap()),
+            Err(Error::Corrupt(_))
+        ));
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}
+
+#[test]
 fn exact_dictionary_count_is_transaction_local_and_matches_generic_control() {
     use plybyte::query as q;
     let root = scratch();
