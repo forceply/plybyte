@@ -109,8 +109,14 @@ pub(crate) fn metadata_keys(id: GameId, bytes: Option<&[u8]>) -> Result<BTreeSet
     }
     for (field, value) in [
         (YEAR, h.date.year_opt()),
-        (WELO, h.white_elo),
-        (BELO, h.black_elo),
+        (
+            WELO,
+            crate::legacy_header::known_rating(h.white_elo).and_then(|n| u16::try_from(n).ok()),
+        ),
+        (
+            BELO,
+            crate::legacy_header::known_rating(h.black_elo).and_then(|n| u16::try_from(n).ok()),
+        ),
         (RESULT, Some(result(h.result))),
     ] {
         if let Some(n) = value {

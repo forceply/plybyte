@@ -1,14 +1,14 @@
 //! Compact native record columns. Logical Game/PBX2 transport is unchanged.
 use super::{bad, MAX_PAYLOAD};
-use crate::legacy_header::LegacyResult;
+use crate::legacy_header::{LegacyResult, RatingWire};
 use bincode::Options;
 use plybyte_core::*;
 
 type Tail = (
     [Option<EntityId>; 4],
     PartialDate,
-    Option<u16>,
-    Option<u16>,
+    RatingWire,
+    RatingWire,
     LegacyResult,
     Option<String>,
     Option<String>,
@@ -43,8 +43,8 @@ pub fn header(h: &Header, mut intern: impl FnMut(&str) -> Result<u32>) -> Result
     let tail = (
         [h.white.id, h.black.id, h.event.id, h.site.id],
         &h.date,
-        h.white_elo,
-        h.black_elo,
+        RatingWire(h.white_elo),
+        RatingWire(h.black_elo),
         LegacyResult::of(h.result),
         &h.eco,
         &h.round,
@@ -64,7 +64,7 @@ pub(crate) struct OpeningProjection<'a> {
     pub plies: u32,
     pub names: [u32; 4],
     pub date: PartialDate,
-    pub ratings: [Option<u16>; 2],
+    pub ratings: [Fact<u32>; 2],
     pub result: Fact<Score>,
     pub eco: Option<&'a str>,
 }
@@ -73,8 +73,8 @@ pub(crate) fn opening_projection(b: &[u8]) -> Result<OpeningProjection<'_>> {
     type Prefix<'a> = (
         [Option<EntityId>; 4],
         PartialDate,
-        Option<u16>,
-        Option<u16>,
+        RatingWire,
+        RatingWire,
         LegacyResult,
         Option<&'a str>,
     );
@@ -89,7 +89,7 @@ pub(crate) fn opening_projection(b: &[u8]) -> Result<OpeningProjection<'_>> {
         plies,
         names,
         date,
-        ratings: [white, black],
+        ratings: [white.0, black.0],
         result: result.fact(),
         eco,
     })
@@ -115,8 +115,8 @@ pub fn decode_header(b: &[u8], mut name: impl FnMut(u32) -> Result<String>) -> R
         event,
         site,
         date,
-        white_elo,
-        black_elo,
+        white_elo: white_elo.0,
+        black_elo: black_elo.0,
         result: result.fact(),
         eco,
         round,

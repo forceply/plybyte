@@ -93,8 +93,8 @@ pub fn stream_mainlines(
 #[derive(Clone, Debug)]
 struct NativeMetadata {
     pub date: PartialDate,
-    pub white_elo: Option<u16>,
-    pub black_elo: Option<u16>,
+    pub white_elo: Fact<u32>,
+    pub black_elo: Fact<u32>,
     pub result: Fact<Score>,
     pub eco: Option<String>,
     pub round: Option<String>,
@@ -102,7 +102,11 @@ struct NativeMetadata {
 fn metadata(h: cbvault::bridge::GameHeaderRef<'_>) -> NativeMetadata {
     let d = h.played_date();
     let (white, black) = h.elo();
-    let rating = |x: i32| u16::try_from(x).ok().filter(|&x| x > 0);
+    let rating = |x: i32| match u32::try_from(x) {
+        Ok(0) => Fact::Missing,
+        Ok(n) => Fact::Value(n),
+        Err(_) => Fact::Undecodable,
+    };
     let (round, sub) = h.round();
     NativeMetadata {
         date: PartialDate {

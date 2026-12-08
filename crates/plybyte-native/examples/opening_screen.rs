@@ -28,7 +28,8 @@ fn add(stats: &mut Stats, next: Option<u16>, header: &Header) {
         Fact::Value(Score::Unfinished) => s.unfinished += 1,
         _ => s.unknown += 1,
     }
-    for x in [header.white_elo, header.black_elo].into_iter().flatten() {
+    for x in [header.white_elo, header.black_elo] {
+        let Fact::Value(x) = x else { continue };
         s.rating_sum += u64::from(x);
         s.rating_count += 1;
     }

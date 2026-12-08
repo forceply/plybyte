@@ -91,8 +91,8 @@ fn create(path: &Path, n: u64, preset: &str) -> Any<()> {
             let mut g = games[(i % 4) as usize].clone();
             let (year, w, b) = facts(i);
             g.header.date.year = year;
-            g.header.white_elo = Some(w);
-            g.header.black_elo = Some(b);
+            g.header.white_elo = Fact::Value(u32::from(w));
+            g.header.black_elo = Fact::Value(u32::from(b));
             g.header.white.name = Some(format!("Player {}", i % 431));
             g.header.black.name = Some(format!("Player {}", (i + 17) % 431));
             changes.push(Mutation::Insert(g));
@@ -116,14 +116,22 @@ fn number(field: q::NumberField, min: u32, max: Option<u32>) -> q::Expr<q::Recor
         max,
     }))
 }
+fn elo(side: q::PlayerSide, min: u32, max: Option<u32>) -> q::Expr<q::RecordAtom> {
+    q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Rating {
+        side,
+        kind: q::RatingKind::ELO,
+        min: Some(min),
+        max,
+    }))
+}
 fn query(case: &str) -> q::Query {
     use q::NumberField as F;
     let mut f = number(F::MainlinePlies, 1, None);
     match case {
         "either" => {
             f = f
-                .and(number(F::WhiteElo, 2000, Some(2400)).or(number(
-                    F::BlackElo,
+                .and(elo(q::PlayerSide::White, 2000, Some(2400)).or(elo(
+                    q::PlayerSide::Black,
                     2000,
                     Some(2400),
                 )))
@@ -131,13 +139,13 @@ fn query(case: &str) -> q::Query {
         }
         "both" => {
             f = f
-                .and(number(F::WhiteElo, 2200, Some(2250)))
-                .and(number(F::BlackElo, 2200, Some(2250)))
+                .and(elo(q::PlayerSide::White, 2200, Some(2250)))
+                .and(elo(q::PlayerSide::Black, 2200, Some(2250)))
                 .and(number(F::Year, 2024, None));
         }
         "root" | "e4" => {}
         "or-control" => {
-            f = f.and(number(F::Year, 2024, None).or(number(F::WhiteElo, 2500, None)));
+            f = f.and(number(F::Year, 2024, None).or(elo(q::PlayerSide::White, 2500, None)));
         }
         "not-control" => {
             f = f.and(number(F::Year, 2024, None).negate());

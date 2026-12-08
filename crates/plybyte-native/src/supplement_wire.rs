@@ -128,15 +128,18 @@ pub(crate) fn encode(out: &mut Vec<u8>, a: &AdditionalMetadata) -> Result<()> {
             }
         }
     }
-    let flags = u8::from(!a.ratings[0].is_empty())
-        | u8::from(!a.ratings[1].is_empty()) << 1
-        | u8::from(!a.provenance.is_empty()) << 2
-        | u8::from(!a.undecodable_text.is_empty()) << 3;
+    let empty = MetadataDetails::default();
+    let details = a.details.as_deref().unwrap_or(&empty);
+    let rating_counts = details.ratings.each_ref().map(|rs| rs.facts().count());
+    let flags = u8::from(rating_counts[0] != 0)
+        | u8::from(rating_counts[1] != 0) << 1
+        | u8::from(!details.provenance.is_empty()) << 2
+        | u8::from(!details.undecodable_text.is_empty()) << 3;
     out.push(flags);
-    for rs in &a.ratings {
-        if !rs.is_empty() {
-            out.push(u8::try_from(rs.len()).map_err(|_| Error::ResourceLimit)?);
-            for r in rs {
+    for (rs, n) in details.ratings.iter().zip(rating_counts) {
+        if n != 0 {
+            out.push(u8::try_from(n).map_err(|_| Error::ResourceLimit)?);
+            for r in rs.facts() {
                 out.extend([rating_kind(r.kind)?, tag(r.value)]);
                 if let Fact::Value(n) = r.value {
                     out.extend(n.to_le_bytes())
@@ -145,8 +148,8 @@ pub(crate) fn encode(out: &mut Vec<u8>, a: &AdditionalMetadata) -> Result<()> {
         }
     }
     if flags & 4 != 0 {
-        put_len(out, a.provenance.len())?;
-        for p in &a.provenance {
+        put_len(out, details.provenance.len())?;
+        for p in &details.provenance {
             let p = p.view();
             put_blob(out, p.namespace.as_bytes())?;
             put_blob(out, p.schema.as_bytes())?;
@@ -163,8 +166,8 @@ pub(crate) fn encode(out: &mut Vec<u8>, a: &AdditionalMetadata) -> Result<()> {
         }
     }
     if flags & 8 != 0 {
-        put_len(out, a.undecodable_text.len())?;
-        for f in &a.undecodable_text {
+        put_len(out, details.undecodable_text.len())?;
+        for f in &details.undecodable_text {
             out.push(
                 TEXT.iter()
                     .position(|v| v == f)
@@ -265,21 +268,24 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<AdditionalMetadata> {
     if flags & !15 != 0 {
         return Err(corrupt());
     }
-    let mut ratings = [vec![], vec![]];
+    let mut ratings = [SparseRatings::default(), SparseRatings::default()];
     for (i, rs) in ratings.iter_mut().enumerate() {
         if flags & (1 << i) != 0 {
             let n = usize::from(r.u8()?);
             if n == 0 || n > 29 || n > r.0.len() / 2 {
                 return Err(corrupt());
             }
-            rs.reserve_exact(n);
+            let mut seen = 0u32;
             for _ in 0..n {
                 let kind = decode_kind(r.u8()?)?;
                 let t = r.u8()?;
-                rs.push(Rating {
-                    kind,
-                    value: r.fact(t, Reader::u32)?,
-                });
+                let bit = 1u32 << rating_kind(kind)?;
+                if seen & bit != 0 {
+                    return Err(corrupt());
+                }
+                seen |= bit;
+                rs.set(kind, r.fact(t, Reader::u32)?)
+                    .map_err(|_| corrupt())?;
             }
         }
     }
@@ -339,10 +345,14 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<AdditionalMetadata> {
     let a = AdditionalMetadata {
         event_date,
         award_method,
-        ratings,
         counts,
-        provenance,
-        undecodable_text,
+        details: (flags != 0).then(|| {
+            Box::new(MetadataDetails {
+                ratings,
+                provenance,
+                undecodable_text,
+            })
+        }),
     };
     if !r.0.is_empty() || !a.valid() {
         return Err(corrupt());
@@ -398,17 +408,19 @@ mod tests {
             ..Default::default()
         };
         for k in 1..30 {
-            a.ratings[0].push(Rating {
-                kind: decode_kind(k).unwrap(),
-                value: match k % 4 {
-                    0 => Fact::Value(u32::MAX),
-                    1 => Fact::Missing,
-                    2 => Fact::Undecodable,
-                    _ => Fact::Unsupported,
-                },
-            });
+            a.details_mut().ratings[0]
+                .set(
+                    decode_kind(k).unwrap(),
+                    match k % 4 {
+                        0 => Fact::Value(u32::MAX),
+                        1 => Fact::Missing,
+                        2 => Fact::Undecodable,
+                        _ => Fact::Unsupported,
+                    },
+                )
+                .unwrap();
         }
-        a.provenance.push(
+        a.details_mut().provenance.push(
             SourceProvenance::new(
                 "forceply.scidvault",
                 "si4-index",
@@ -422,7 +434,7 @@ mod tests {
                 generation: u64::MAX,
             }),
         );
-        a.undecodable_text.extend(TEXT);
+        a.details_mut().undecodable_text.extend(TEXT);
         let mut b = vec![];
         encode(&mut b, &a).unwrap();
         assert_eq!(decode(&b).unwrap(), a);

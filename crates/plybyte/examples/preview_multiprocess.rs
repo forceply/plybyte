@@ -93,7 +93,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
             let mut timings=vec![];let mut inserted=vec![];
             for i in 0..96 {
                 let mut r=template.clone();
-                r.game.header.white_elo=Some(1800+i as u16);
+                r.game.header.white_elo=Fact::Value(1800+i as u32);
                 r.game.line.initial_comments.push(format!("multiprocess {i}"));
                 let changes=if i<32{(0..4).map(|_|Mutation::InsertRecord(r.clone())).collect()}
                     else if i<64{vec![Mutation::ReplaceRecord(r)]}

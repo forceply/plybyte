@@ -104,10 +104,10 @@ impl OpeningFilter {
                 }
             }
             Self::Year(lo, hi) => p.date.year_opt().is_some_and(|y| y >= *lo && y <= *hi),
-            Self::Elo(lo, hi) => p
-                .ratings
-                .into_iter()
-                .all(|r| r.is_some_and(|v| v >= *lo && v <= *hi)),
+            Self::Elo(lo, hi) => p.ratings.into_iter().all(|r| {
+                crate::legacy_header::known_rating(r)
+                    .is_some_and(|v| v >= u32::from(*lo) && v <= u32::from(*hi))
+            }),
             Self::Result(r) => p.result == *r,
             Self::And(fs) => {
                 for f in fs {
@@ -1223,16 +1223,12 @@ impl chessdb::query::Capabilities for NativeQueryCapabilities {
                     | TextField::WhiteFirstName
                     | TextField::BlackLastName
                     | TextField::BlackFirstName
-            ) | Field::Number(
-                NumberField::Year
-                    | NumberField::WhiteElo
-                    | NumberField::BlackElo
-                    | NumberField::MainlinePlies
-                    | NumberField::ReportedMainlineMoves
-            ) | Field::Date
+            ) | Field::Number(NumberField::Year | NumberField::MainlinePlies)
+                | Field::Date
                 | Field::Score
                 | Field::TimeControl
                 | Field::EcoCode
+                | Field::ReportedCount(_)
         )
     }
     fn eligibility(&self, scope: chessdb::query::Eligibility) -> bool {
@@ -1390,11 +1386,21 @@ fn shared_needs_attributes(query: &chessdb::query::Query, extended: bool) -> boo
         Field::Score,
         Field::TimeControl,
         Field::EcoCode,
-        Field::Number(chessdb::query::NumberField::ReportedMainlineMoves),
+        Field::ReportedCount(chessdb::metadata::CountUnit::FullMoves),
+        Field::ReportedCount(chessdb::metadata::CountUnit::Plies),
         Field::Text(TextField::WhiteLastName),
         Field::Text(TextField::WhiteFirstName),
         Field::Text(TextField::BlackLastName),
         Field::Text(TextField::BlackFirstName),
+    ]
+    .into_iter()
+    .any(|f| query.references(f))
+}
+fn shared_needs_full_attributes(query: &chessdb::query::Query) -> bool {
+    use chessdb::metadata::{CountUnit, Field};
+    [
+        Field::ReportedCount(CountUnit::Plies),
+        Field::ReportedCount(CountUnit::FullMoves),
     ]
     .into_iter()
     .any(|f| query.references(f))
@@ -1447,7 +1453,7 @@ impl SharedHeader<'_> {
             Self::Numeric(p, _) => p.result,
         }
     }
-    fn ratings(&self) -> [Option<u16>; 2] {
+    fn ratings(&self) -> [Fact<u32>; 2] {
         match self {
             Self::Full(h, _) => [h.white_elo, h.black_elo],
             Self::Numeric(p, _) => p.ratings,
@@ -1509,33 +1515,40 @@ impl chessdb::query::MetadataView for SharedHeader<'_> {
             .map_or(Fact::Missing, StoredAttributes::time_controls)
     }
     fn number(&self, field: chessdb::query::NumberField) -> Fact<u32> {
-        header_number(
-            field,
-            self.date_value(),
-            self.ratings(),
-            self.id_and_plies().1,
-            || self.attrs().and_then(StoredAttributes::moves),
-        )
+        header_number(field, self.date_value(), self.id_and_plies().1)
+    }
+    fn rating(
+        &self,
+        side: chessdb::metadata::PlayerSide,
+        kind: chessdb::metadata::RatingKind,
+    ) -> Fact<u32> {
+        if kind == chessdb::metadata::RatingKind::ELO {
+            self.ratings()[match side {
+                chessdb::metadata::PlayerSide::White => 0,
+                chessdb::metadata::PlayerSide::Black => 1,
+            }]
+        } else {
+            Fact::Unsupported
+        }
+    }
+    fn reported_count(
+        &self,
+        unit: chessdb::metadata::CountUnit,
+    ) -> Fact<chessdb::metadata::ReportedCount> {
+        self.attrs()
+            .map_or(Fact::Unsupported, |a| a.reported_count(unit))
     }
 }
 #[inline]
-fn header_number(
-    field: chessdb::query::NumberField,
-    date: PartialDate,
-    ratings: [Option<u16>; 2],
-    plies: u32,
-    reported: impl FnOnce() -> Option<u32>,
-) -> Fact<u32> {
+fn header_number(field: chessdb::query::NumberField, date: PartialDate, plies: u32) -> Fact<u32> {
     use chessdb::query::NumberField as F;
-    let n = match field {
-        F::Year => date.year_opt().map(u32::from),
-        F::WhiteElo => ratings[0].filter(|&r| r > 0).map(u32::from),
-        F::BlackElo => ratings[1].filter(|&r| r > 0).map(u32::from),
-        F::MainlinePlies => Some(plies),
-        F::ReportedMainlineMoves => reported(),
-        _ => return Fact::Unsupported,
-    };
-    n.map_or(Fact::Missing, Fact::Value)
+    match field {
+        F::Year => date
+            .year_opt()
+            .map_or(Fact::Missing, |n| Fact::Value(u32::from(n))),
+        F::MainlinePlies => Fact::Value(plies),
+        _ => Fact::Unsupported,
+    }
 }
 impl chessdb_exec::query::EvaluationView for SharedHeader<'_> {}
 // Only used when the compiled request does not need supplemental facts
@@ -1546,7 +1559,20 @@ impl chessdb::query::MetadataView for compact_record::OpeningProjection<'_> {
         Fact::Unsupported
     }
     fn number(&self, field: chessdb::query::NumberField) -> Fact<u32> {
-        header_number(field, self.date, self.ratings, self.plies, || None)
+        header_number(field, self.date, self.plies)
+    }
+    fn rating(
+        &self,
+        side: chessdb::metadata::PlayerSide,
+        kind: chessdb::metadata::RatingKind,
+    ) -> Fact<u32> {
+        if kind != chessdb::metadata::RatingKind::ELO {
+            return Fact::Unsupported;
+        }
+        self.ratings[match side {
+            chessdb::metadata::PlayerSide::White => 0,
+            chessdb::metadata::PlayerSide::Black => 1,
+        }]
     }
     fn date(&self) -> Fact<PartialDate> {
         chessdb::query::date_fact(self.date.year_opt(), self.date.month, self.date.day)
@@ -1655,6 +1681,19 @@ impl<C: QueryCancel> chessdb::query::MetadataView for AnnotationRecordView<'_, '
     }
     fn number(&self, f: chessdb::query::NumberField) -> chessdb::query::Fact<u32> {
         self.header.number(f)
+    }
+    fn rating(
+        &self,
+        side: chessdb::metadata::PlayerSide,
+        kind: chessdb::metadata::RatingKind,
+    ) -> Fact<u32> {
+        self.header.rating(side, kind)
+    }
+    fn reported_count(
+        &self,
+        unit: chessdb::metadata::CountUnit,
+    ) -> Fact<chessdb::metadata::ReportedCount> {
+        self.header.reported_count(unit)
     }
     fn eco_code(&self) -> chessdb::query::Fact<chessdb::query::EcoCode> {
         self.header.eco_code()
@@ -1914,7 +1953,13 @@ impl Pinned<'_> {
                 .map_err(VisitError::Driver)?
                 .ok_or(VisitError::Driver(Error::NotFound))?;
             let view = self
-                .shared_header(id, bytes, numeric, attrs)
+                .shared_header(
+                    id,
+                    bytes,
+                    numeric,
+                    attrs,
+                    shared_needs_full_attributes(&query),
+                )
                 .map_err(VisitError::Driver)?;
             visitor
                 .header(id, chessdb::header::Projection::new(fields, &view))
@@ -1928,8 +1973,11 @@ impl Pinned<'_> {
         bytes: &'a [u8],
         numeric: bool,
         attrs: bool,
+        full_attrs: bool,
     ) -> Result<SharedHeader<'a>> {
-        let a = if attrs {
+        let a = if full_attrs {
+            self.tables.attributes(self.tx, id)?
+        } else if attrs {
             self.tables.indexed_attributes(self.tx, id)?
         } else {
             None
@@ -2114,7 +2162,7 @@ impl Pinned<'_> {
                     &mut stats,
                     next,
                     p.result,
-                    p.ratings.map(|n| n.map(u32::from)),
+                    p.ratings.map(crate::legacy_header::known_rating),
                 );
                 Ok(())
             })
@@ -3382,6 +3430,7 @@ impl Pinned<'_> {
         let mut state = plan.state();
         let mut scratch = String::new();
         let needs_attributes = shared_needs_attributes(query, self.uncertain_text);
+        let full_attrs = shared_needs_full_attributes(query);
         let numeric = shared_numeric_header(query);
         let annotations = query.references_annotations();
         let early_annotations =
@@ -3434,7 +3483,7 @@ impl Pinned<'_> {
             {
                 continue;
             }
-            let view = self.shared_header(id, bytes, numeric, needs_attributes)?;
+            let view = self.shared_header(id, bytes, numeric, needs_attributes, full_attrs)?;
             diagnostics.eligible_headers += 1;
             let before_annotation = stats.get();
             let annotation_view = annotations.then(|| AnnotationRecordView {
@@ -3649,6 +3698,7 @@ impl Pinned<'_> {
         let mut scratch = String::new();
         let numeric = shared_numeric_header(query);
         let needs_attributes = shared_needs_attributes(query, self.uncertain_text);
+        let full_attrs = shared_needs_full_attributes(query);
         let standard_root = target.holds(&gigachess::Board::startpos());
         // The measured root replay control deliberately retains the original
         // two facts lookups and initial board construction.
@@ -3759,7 +3809,8 @@ impl Pinned<'_> {
                     {
                         return Ok(false);
                     }
-                    let view = self.shared_header(id, bytes, numeric, needs_attributes)?;
+                    let view =
+                        self.shared_header(id, bytes, numeric, needs_attributes, full_attrs)?;
                     collector
                         .matches_header(&view, &mut scratch)
                         .map_err(shared_query_error)
@@ -3795,7 +3846,13 @@ impl Pinned<'_> {
                     self.tables.record_kind(self.tx, id)?
                 };
                 let load_attrs = || {
-                    if reuse_facts {
+                    if full_attrs {
+                        if reuse_facts {
+                            facts.map(StoredAttributes::decode).transpose()
+                        } else {
+                            self.tables.attributes(self.tx, id)
+                        }
+                    } else if reuse_facts {
                         facts.map(StoredAttributes::decode_indexed).transpose()
                     } else {
                         self.tables.indexed_attributes(self.tx, id)
@@ -3828,7 +3885,7 @@ impl Pinned<'_> {
                         t,
                     );
                 }
-                let mut view = self.shared_header(id, bytes, numeric, false)?;
+                let mut view = self.shared_header(id, bytes, numeric, false, false)?;
                 if needs_attributes {
                     view.set_attrs(load_attrs()?);
                 }
@@ -4023,6 +4080,7 @@ impl Pinned<'_> {
         let mut scratch = String::new();
         let numeric = shared_numeric_header(query);
         let needs_attributes = shared_needs_attributes(query, self.uncertain_text);
+        let full_attrs = shared_needs_full_attributes(query);
         // facts, header/filter, move access, board construction, matching,
         // aggregation, ranking, entire wall time.
         let mut ns = [0u64; 8];
@@ -4038,11 +4096,15 @@ impl Pinned<'_> {
                 continue;
             }
             let t = Instant::now();
-            let mut view = self.shared_header(id, bytes, numeric, false)?;
+            let mut view = self.shared_header(id, bytes, numeric, false, false)?;
             ns[1] += t.elapsed().as_nanos() as u64;
             if needs_attributes {
                 let t = Instant::now();
-                view.set_attrs(self.tables.indexed_attributes(self.tx, id)?);
+                view.set_attrs(if full_attrs {
+                    self.tables.attributes(self.tx, id)?
+                } else {
+                    self.tables.indexed_attributes(self.tx, id)?
+                });
                 ns[0] += t.elapsed().as_nanos() as u64;
             }
             let t = Instant::now();
@@ -4081,7 +4143,11 @@ impl Pinned<'_> {
             if let Some((ply, next)) = found {
                 if !needs_attributes {
                     let t = Instant::now();
-                    view.set_attrs(self.tables.indexed_attributes(self.tx, id)?);
+                    view.set_attrs(if full_attrs {
+                        self.tables.attributes(self.tx, id)?
+                    } else {
+                        self.tables.indexed_attributes(self.tx, id)?
+                    });
                     ns[0] += t.elapsed().as_nanos() as u64;
                 }
                 let stages = collector
@@ -4138,6 +4204,7 @@ impl Pinned<'_> {
             bytes,
             shared_numeric_header(query),
             shared_needs_attributes(query, self.uncertain_text),
+            shared_needs_full_attributes(query),
         )?;
         if !query
             .eligibility()
@@ -5590,8 +5657,8 @@ mod tests {
         h.round = Some("17".into());
         h.tags.insert("Long".into(), "unrelated".repeat(100));
         h.date.year = 2025;
-        h.white_elo = Some(2400);
-        h.black_elo = None;
+        h.white_elo = Fact::Value(2400);
+        h.black_elo = Fact::Missing;
         let mut names = vec![];
         let bytes = compact_record::header(&h, |s| {
             names.push(s.to_owned());
@@ -5834,8 +5901,8 @@ mod tests {
             month: Some(2),
             day: None,
         };
-        g.header.white_elo = Some(2100);
-        g.header.black_elo = None;
+        g.header.white_elo = Fact::Value(2100);
+        g.header.black_elo = Fact::Missing;
         g.header.result = Fact::Missing;
         let mut attrs = LegacyAttributes::authored(&g).unwrap();
         attrs.score = crate::stored_metadata::StoredScore::BothLost;
@@ -5851,13 +5918,17 @@ mod tests {
         assert_eq!(projected.date(), full.date());
         assert_eq!(projected.score(), full.score());
         assert_eq!(projected.time_controls(), full.time_controls());
-        for field in [
-            NumberField::Year,
-            NumberField::WhiteElo,
-            NumberField::BlackElo,
-            NumberField::MainlinePlies,
-        ] {
+        for field in [NumberField::Year, NumberField::MainlinePlies] {
             assert_eq!(projected.number(field), full.number(field));
+        }
+        for side in [
+            chessdb::metadata::PlayerSide::White,
+            chessdb::metadata::PlayerSide::Black,
+        ] {
+            assert_eq!(
+                projected.rating(side, chessdb::metadata::RatingKind::ELO),
+                full.rating(side, chessdb::metadata::RatingKind::ELO)
+            );
         }
     }
     #[test]
@@ -6194,14 +6265,16 @@ mod tests {
             assert_eq!(header.names[0], game.header.white.name.as_deref());
             let all = q::Query::new(q::Expr::True);
             assert_eq!(p.shared_query_page(&all, &request, c)?.ids, ids);
-            let high = q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Number {
-                field: q::NumberField::WhiteElo,
+            let high = q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Rating {
+                side: q::PlayerSide::White,
+                kind: q::RatingKind::ELO,
                 min: Some(65535),
                 max: None,
             }))
             .and(q::Expr::atom(q::RecordAtom::Metadata(
-                q::MetadataAtom::Number {
-                    field: q::NumberField::BlackElo,
+                q::MetadataAtom::Rating {
+                    side: q::PlayerSide::Black,
+                    kind: q::RatingKind::ELO,
                     min: Some(65535),
                     max: None,
                 },
@@ -6800,11 +6873,11 @@ mod tests {
         let db = UnifiedLab::open(&root.join("db"), &root, Some([31; 16])).unwrap();
         let c = Cancel::default();
         let mut game = plybyte_conformance::sample_game();
-        game.header.white_elo = Some(2600);
-        game.header.black_elo = Some(2500);
+        game.header.white_elo = Fact::Value(2600);
+        game.header.black_elo = Fact::Value(2500);
         let mut analysis = game.clone();
-        analysis.header.white_elo = None;
-        analysis.header.black_elo = None;
+        analysis.header.white_elo = Fact::Missing;
+        analysis.header.black_elo = Fact::Missing;
         analysis.header.result = Fact::Value(Score::Unfinished);
         let mut a = RecordAttributes::authored(&analysis).unwrap();
         a.kind = RecordKind::Analysis;
@@ -6989,8 +7062,8 @@ mod tests {
         let db = UnifiedLab::open(&path, &root, Some([9; 16])).unwrap();
         let c = Cancel::default();
         let mut base = plybyte_conformance::sample_game();
-        base.header.white_elo = Some(2100);
-        base.header.black_elo = Some(2200);
+        base.header.white_elo = Fact::Value(2100);
+        base.header.black_elo = Fact::Value(2200);
         let mut sid = db.read(|p, _| Ok(p.id())).unwrap();
         let mut games = Vec::new();
         let q = Query {
@@ -7082,7 +7155,7 @@ mod tests {
         );
         assert_eq!(stats.annotation_writes, 1);
         games[0] = changed.clone();
-        changed.header.white_elo = Some(2490);
+        changed.header.white_elo = Fact::Value(2490);
         let (next, _, stats) = db
             .apply_measured(sid, vec![Mutation::Replace(changed.clone())], &c)
             .unwrap();
@@ -7101,7 +7174,7 @@ mod tests {
         // Actual old snapshot remains readable while another native writer commits.
         let old = sid;
         let mut changed = games[1].clone();
-        changed.header.black_elo = Some(2345);
+        changed.header.black_elo = Fact::Value(2345);
         let next = std::thread::scope(|scope| {
             db.read(|p, c| {
                 let before = p.aggregate(&q, c)?;

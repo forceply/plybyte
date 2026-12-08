@@ -3,8 +3,8 @@
 //! contract does not contain these format-specific fields.
 use chessdb::{
     metadata::{
-        AdditionalMetadata, EcoCode, EcoExtension, EcoScheme, Fact, ProvenanceSchema, Score,
-        SourceProvenance, TimeControls,
+        AdditionalMetadata, CountPrecision, CountUnit, EcoCode, EcoExtension, EcoScheme, Fact,
+        ProvenanceSchema, ReportedCount, Score, SourceProvenance, TimeControls,
     },
     record::{
         records::{NameParts, RecordAttributes, RecordKind},
@@ -203,10 +203,36 @@ fn time_fact(flags: Option<u8>) -> Fact<TimeControls> {
 /// Borrowed old-wire projection for exact idempotent request digests.
 /// Reject a value the old row cannot represent rather than silently lose it.
 pub(crate) fn wire_ref(a: &RecordAttributes, result: Fact<Score>) -> Result<WireRef<'_>, Error> {
-    if a.additional.is_some()
-        || a.provenance
-            .as_ref()
-            .is_some_and(|p| p.view().origin.is_some())
+    let legacy_count = match a.additional.as_deref() {
+        None => None,
+        Some(m)
+            if m.event_date == Fact::Unsupported
+                && m.award_method == Fact::Unsupported
+                && m.details.is_none()
+                && m.counts[0] == Fact::Unsupported =>
+        {
+            match m.counts[1] {
+                Fact::Value(ReportedCount {
+                    value,
+                    unit: CountUnit::FullMoves,
+                    precision: CountPrecision::Unspecified,
+                }) => Some(value),
+                _ => {
+                    return Err(Error::Unsupported(
+                        "additional metadata in existing PlyByte format",
+                    ))
+                }
+            }
+        }
+        _ => {
+            return Err(Error::Unsupported(
+                "additional metadata in existing PlyByte format",
+            ))
+        }
+    };
+    if a.provenance
+        .as_ref()
+        .is_some_and(|p| p.view().origin.is_some())
     {
         return Err(Error::Unsupported(
             "additional metadata in existing PlyByte format",
@@ -260,7 +286,7 @@ pub(crate) fn wire_ref(a: &RecordAttributes, result: Fact<Score>) -> Result<Wire
         eco,
         native_eco_code: p.eco,
         chess960: a.chess960,
-        moves: a.moves,
+        moves: legacy_count,
         round: a.round,
         subround: a.subround,
         time_control_flags: p.flags,
@@ -353,12 +379,23 @@ impl LegacyAttributes {
             source: self.source,
             eco,
             chess960: self.chess960,
-            moves: self.moves,
             round: self.round,
             subround: self.subround,
             time_controls,
             provenance,
-            additional: None,
+            additional: self.moves.map(|value| {
+                Box::new(AdditionalMetadata {
+                    counts: [
+                        Fact::Unsupported,
+                        Fact::Value(ReportedCount {
+                            value,
+                            unit: CountUnit::FullMoves,
+                            precision: CountPrecision::Unspecified,
+                        }),
+                    ],
+                    ..Default::default()
+                })
+            }),
         })
     }
     #[cfg(test)]
@@ -406,10 +443,49 @@ impl LegacyAttributes {
 /// leading kind is the existing four-byte scope projection. 0xfe cannot
 /// be a legacy Option discriminant (source_record follows kind).
 const EXTENDED_TAG: u8 = 0xfe;
-const EXTENDED_VERSION: u8 = 1;
+const EXTENDED_VERSION: u8 = 4;
 const LEGACY_SUPPLEMENT_VERSION: u8 = 2;
 const SUPPLEMENT_VERSION: u8 = 3;
 const MAX_FACTS: usize = 16 * 1024 * 1024;
+#[derive(Deserialize)]
+struct OldSupplement {
+    event_date: Fact<chessdb::metadata::PartialDate>,
+    award_method: Fact<chessdb::metadata::AwardMethod>,
+    ratings: [Vec<chessdb::metadata::Rating>; 2],
+    counts: [Fact<ReportedCount>; 2],
+    provenance: Vec<SourceProvenance>,
+    undecodable_text: Vec<chessdb::metadata::TextField>,
+}
+impl OldSupplement {
+    fn logical(self) -> Result<AdditionalMetadata, Error> {
+        let mut value = AdditionalMetadata {
+            event_date: self.event_date,
+            award_method: self.award_method,
+            counts: self.counts,
+            ..Default::default()
+        };
+        for (i, entries) in self.ratings.into_iter().enumerate() {
+            for rating in entries {
+                if rating.value != Fact::Unsupported {
+                    let ratings = &mut value.details_mut().ratings[i];
+                    if ratings.get(rating.kind) != Fact::Unsupported {
+                        return Err(Error::Corrupt("duplicate legacy rating".into()));
+                    }
+                    ratings.set(rating.kind, rating.value)?;
+                }
+            }
+        }
+        if !self.provenance.is_empty() || !self.undecodable_text.is_empty() {
+            let details = value.details_mut();
+            details.provenance = self.provenance;
+            details.undecodable_text = self.undecodable_text;
+        }
+        if !value.valid() {
+            return Err(Error::Corrupt("legacy supplement".into()));
+        }
+        Ok(value)
+    }
+}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct ExtendedAttributes {
     result: Fact<Score>,
@@ -426,6 +502,14 @@ pub(crate) enum StoredAttributes {
 }
 impl StoredAttributes {
     pub fn from_logical(a: RecordAttributes, result: Fact<Score>) -> Result<Self, Error> {
+        if let Ok(w) = wire_ref(&a, result) {
+            let legacy_count = w.moves;
+            let mut a = a;
+            a.additional = None;
+            let mut legacy = LegacyAttributes::try_from_logical(a, result).map_err(|(_, e)| e)?;
+            legacy.moves = legacy_count;
+            return Ok(Self::Legacy(legacy));
+        }
         let mut a = a;
         let additional = a.additional.take();
         match LegacyAttributes::try_from_logical(a, result) {
@@ -495,10 +579,16 @@ impl StoredAttributes {
                     crate::supplement_wire::decode(&bytes[end..])?
                 } else {
                     options
-                        .deserialize(&bytes[end..])
+                        .deserialize::<OldSupplement>(&bytes[end..])
                         .map_err(|e| Error::Corrupt(e.to_string()))?
+                        .logical()?
                 };
-                if (flags != 0) == additional.undecodable_text.is_empty() {
+                if (flags != 0)
+                    == additional
+                        .details
+                        .as_ref()
+                        .is_none_or(|d| d.undecodable_text.is_empty())
+                {
                     return Err(Error::Corrupt("facts text flag mismatch".into()));
                 }
                 return Ok(Self::Supplemented(Box::new((legacy, additional))));
@@ -529,7 +619,11 @@ impl StoredAttributes {
                 bytes.extend([
                     EXTENDED_TAG,
                     SUPPLEMENT_VERSION,
-                    u8::from(!a.1.undecodable_text.is_empty()),
+                    u8::from(
+                        a.1.details
+                            .as_ref()
+                            .is_some_and(|d| !d.undecodable_text.is_empty()),
+                    ),
                 ]);
                 let len =
                     bincode::serialized_size(&a.0).map_err(|e| Error::Invalid(e.to_string()))?;
@@ -585,11 +679,19 @@ impl StoredAttributes {
             Self::Extended(a) => a.attributes.time_controls,
         }
     }
-    pub fn moves(&self) -> Option<u32> {
-        match self {
-            Self::Legacy(a) => a.moves,
-            Self::Supplemented(a) => a.0.moves,
-            Self::Extended(a) => a.attributes.moves,
+    pub fn reported_count(&self, unit: CountUnit) -> Fact<ReportedCount> {
+        if let Some(a) = self.additional() {
+            return a.count(unit);
+        }
+        match (self, unit) {
+            (Self::Legacy(a), CountUnit::FullMoves) => a.moves.map_or(Fact::Unsupported, |value| {
+                Fact::Value(ReportedCount {
+                    value,
+                    unit,
+                    precision: CountPrecision::Unspecified,
+                })
+            }),
+            _ => Fact::Unsupported,
         }
     }
     pub fn additional(&self) -> Option<&AdditionalMetadata> {
@@ -601,11 +703,13 @@ impl StoredAttributes {
     }
     pub fn uncertain_text(&self) -> bool {
         self.additional()
-            .is_some_and(|a| !a.undecodable_text.is_empty())
+            .and_then(|a| a.details.as_ref())
+            .is_some_and(|d| !d.undecodable_text.is_empty())
     }
     pub fn text_is_undecodable(&self, field: chessdb::metadata::TextField) -> bool {
         self.additional()
-            .is_some_and(|a| a.undecodable_text.contains(&field))
+            .and_then(|a| a.details.as_ref())
+            .is_some_and(|d| d.undecodable_text.contains(&field))
     }
     pub fn text(&self, field: chessdb::metadata::TextField) -> Option<&str> {
         use chessdb::metadata::TextField as F;
@@ -645,7 +749,7 @@ impl StoredAttributes {
             Self::Legacy(a) => a.validate_playable(g),
             Self::Supplemented(a) => {
                 a.0.validate_playable(g)?;
-                if !a.1.valid_for_record(g.header.result, a.0.moves) {
+                if !a.1.valid_for_record(g.header.result) {
                     return Err(Error::Invalid("invalid supplementary metadata".into()));
                 }
                 Ok(())
@@ -662,7 +766,14 @@ impl StoredAttributes {
     pub fn facts(&self, h: Header) -> Result<RecordFacts, Error> {
         match self {
             Self::Legacy(a) => Ok(a.facts(h)),
-            Self::Supplemented(a) if a.1.undecodable_text.is_empty() => Ok(a.0.facts(h)),
+            Self::Supplemented(a)
+                if a.1
+                    .details
+                    .as_ref()
+                    .is_none_or(|d| d.undecodable_text.is_empty()) =>
+            {
+                Ok(a.0.facts(h))
+            }
             _ => Err(Error::Unsupported(
                 "legacy research metadata projection of extended record",
             )),

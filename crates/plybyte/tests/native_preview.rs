@@ -464,7 +464,7 @@ fn independent_opening_cache_is_transactional_and_optional() {
     );
     let r = db.read(&c, |s| s.record(GameId(1))).unwrap();
     let mut edited = r.clone();
-    edited.game.header.white_elo = Some(2400);
+    edited.game.header.white_elo = Fact::Value(2400);
     // Failed multi-operation writes do not change the cache or generation.
     assert!(db
         .commit(
@@ -1205,10 +1205,10 @@ fn borrowed_opening_aggregation_matches_complete_occurrences() {
                                     Fact::Value(Score::Unfinished) => v.unfinished += 1,
                                     _ => v.unknown += 1,
                                 }
-                                for rating in [row.header.white_elo, row.header.black_elo]
-                                    .into_iter()
-                                    .flatten()
-                                {
+                                for rating in [row.header.white_elo, row.header.black_elo] {
+                                    let Fact::Value(rating) = rating else {
+                                        continue;
+                                    };
                                     v.rating_sum += u64::from(rating);
                                     v.rating_count += 1;
                                 }
@@ -1478,7 +1478,7 @@ fn adaptive_opening_selection_preserves_exact_fallback_and_mutations() {
     );
     assert_eq!(db.snapshot_id().unwrap(), next);
     let mut record = db.read(&c, |s| s.record(GameId(1))).unwrap();
-    record.game.header.white_elo = Some(2450);
+    record.game.header.white_elo = Fact::Value(2450);
     let (next, _) = db
         .commit(next, vec![Mutation::ReplaceRecord(record)], &c)
         .unwrap();

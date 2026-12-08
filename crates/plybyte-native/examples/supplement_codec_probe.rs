@@ -46,8 +46,8 @@ fn record(i: u64, kind: &str) -> PlayableRecord {
                 month: None,
                 day: None,
             },
-            white_elo: Some((1500 + i % 1200) as u16),
-            black_elo: Some(2100),
+            white_elo: Fact::Value((1500 + i % 1200) as u32),
+            black_elo: Fact::Value(2100),
             result: Fact::Value(Score::WhiteWin),
             eco: None,
             round: None,
@@ -84,16 +84,17 @@ fn record(i: u64, kind: &str) -> PlayableRecord {
             ],
             ..Default::default()
         };
-        a.moves = Some(2);
         if kind == "rich" {
-            extra.ratings[0].push(Rating {
-                kind: RatingKind {
-                    system: RatingSystem::Uscf,
-                    category: RatingCategory::Unspecified,
-                },
-                value: Fact::Value(2100),
-            });
-            extra.provenance.push(
+            extra.details_mut().ratings[0]
+                .set(
+                    RatingKind {
+                        system: RatingSystem::Uscf,
+                        category: RatingCategory::Unspecified,
+                    },
+                    Fact::Value(2100),
+                )
+                .unwrap();
+            extra.details_mut().provenance.push(
                 SourceProvenance::new(
                     "forceply.scidvault",
                     "si4-index",

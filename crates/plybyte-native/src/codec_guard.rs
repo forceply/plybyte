@@ -101,8 +101,16 @@ pub fn header(bytes: &[u8]) -> Result<()> {
         g.opt(|g| g.fixed(8))?; // entity ID
         g.opt(Guard::bytes)?; // entity name
     }
-    for size in [2, 1, 1, 2, 2] {
+    for size in [2, 1, 1] {
         g.opt(|g| g.fixed(size))?;
+    }
+    for _ in 0..2 {
+        match g.u8()? {
+            0 | 2 | 3 => (),
+            1 => g.fixed(2)?,
+            4 => g.fixed(4)?,
+            _ => return Err("invalid rating tag".into()),
+        }
     }
     if g.u32()? > 4 {
         return Err("invalid result".into());

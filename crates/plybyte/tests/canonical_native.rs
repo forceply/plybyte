@@ -133,8 +133,8 @@ fn canonical_metadata_pairs_eco_and_stored_name_parts() {
     let (mut a, mut b) = db
         .read(&c, |s| Ok((s.record(GameId(1))?, s.record(GameId(2))?)))
         .unwrap();
-    a.game.header.white_elo = Some(2399);
-    a.game.header.black_elo = Some(2401);
+    a.game.header.white_elo = Fact::Value(2399);
+    a.game.header.black_elo = Fact::Value(2401);
     a.game.header.eco = Some("B20".into());
     a.attributes.eco = chessdb::metadata::Fact::Value(chessdb::metadata::EcoCode {
         code: 120,
@@ -143,11 +143,18 @@ fn canonical_metadata_pairs_eco_and_stored_name_parts() {
             subdivision: 3,
         }),
     });
-    a.attributes.moves = Some(2);
+    a.attributes
+        .additional
+        .get_or_insert_with(Default::default)
+        .counts[1] = Fact::Value(chessdb::metadata::ReportedCount {
+        value: 2,
+        unit: q::CountUnit::FullMoves,
+        precision: chessdb::metadata::CountPrecision::Exact,
+    });
     a.attributes.names[0].last = Some("González".into());
     a.attributes.names[0].first = Some("Ana".into());
-    b.game.header.white_elo = None;
-    b.game.header.black_elo = Some(4800);
+    b.game.header.white_elo = Fact::Missing;
+    b.game.header.black_elo = Fact::Value(4800);
     b.game.header.eco = Some("B20".into());
     b.attributes.eco = chessdb::metadata::Fact::Missing;
     db.commit(
@@ -197,8 +204,8 @@ fn canonical_metadata_pairs_eco_and_stored_name_parts() {
         mode: chessdb::text::TextMatch::Exact,
         value: "ANA".into(),
     });
-    let reported = meta(M::Number {
-        field: q::NumberField::ReportedMainlineMoves,
+    let reported = meta(M::ReportedCount {
+        unit: q::CountUnit::FullMoves,
         min: Some(2),
         max: Some(2),
     });
@@ -713,7 +720,7 @@ fn shared_opening_explorer_first_mainline_terminal_and_ranked_snapshot() {
             );
 
             let nf3 = s.header(GameId(1))?;
-            assert_eq!(nf3.white_elo, Some(2100));
+            assert_eq!(nf3.white_elo, Fact::Value(2100));
             let g1 = s.game(GameId(1))?;
             let g2 = s.game(GameId(2))?;
             let one = &page.continuations[&Some(g1.line.moves[0].word)];
@@ -763,20 +770,19 @@ fn shared_opening_explorer_first_mainline_terminal_and_ranked_snapshot() {
 
             assert_eq!(e4.continuations[&None].white_wins, 1);
             assert_eq!(e4.continuations[&Some(g2.line.moves[1].word)].draws, 1);
-            let rating = |field| {
-                q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Number {
-                    field,
+            let rating = |side| {
+                q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Rating {
+                    side,
+                    kind: q::RatingKind::ELO,
                     min: Some(2150),
                     max: None,
                 }))
             };
-            let either = q::Query::new(
-                rating(q::NumberField::WhiteElo).or(rating(q::NumberField::BlackElo)),
-            );
+            let either =
+                q::Query::new(rating(q::PlayerSide::White).or(rating(q::PlayerSide::Black)));
             assert_eq!(s.shared_opening_page(&either, &target, &req)?.total, 2);
-            let both = q::Query::new(
-                rating(q::NumberField::WhiteElo).and(rating(q::NumberField::BlackElo)),
-            );
+            let both =
+                q::Query::new(rating(q::PlayerSide::White).and(rating(q::PlayerSide::Black)));
             assert_eq!(s.shared_opening_page(&both, &target, &req)?.total, 0);
             Ok(cursor)
         })
@@ -1154,12 +1160,11 @@ fn extended_portable_metadata_survives_transactions_and_compaction() {
         ],
         ..Default::default()
     };
-    extra.ratings[0].push(Rating {
-        kind: rating,
-        value: Fact::Value(2400),
-    });
-    extra.undecodable_text.push(TextField::White);
-    extra.provenance.push(
+    extra.details_mut().ratings[0]
+        .set(rating, Fact::Value(2400))
+        .unwrap();
+    extra.details_mut().undecodable_text.push(TextField::White);
+    extra.details_mut().provenance.push(
         SourceProvenance::new(
             "org.example.scid",
             "native-index",
