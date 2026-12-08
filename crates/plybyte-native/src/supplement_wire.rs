@@ -128,8 +128,14 @@ pub(crate) fn encode(out: &mut Vec<u8>, a: &AdditionalMetadata) -> Result<()> {
             }
         }
     }
-    let empty = MetadataDetails::default();
-    let details = a.details.as_deref().unwrap_or(&empty);
+    let Some(details) = a.details.as_deref() else {
+        out.push(0);
+        return if out.len() <= MAX {
+            Ok(())
+        } else {
+            Err(Error::ResourceLimit)
+        };
+    };
     let rating_counts = details.ratings.each_ref().map(|rs| rs.facts().count());
     let flags = u8::from(rating_counts[0] != 0)
         | u8::from(rating_counts[1] != 0) << 1
@@ -268,6 +274,30 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<AdditionalMetadata> {
     if flags & !15 != 0 {
         return Err(corrupt());
     }
+    if flags == 0 {
+        let a = AdditionalMetadata {
+            event_date,
+            award_method,
+            counts,
+            details: None,
+        };
+        if !r.0.is_empty() || !a.valid() {
+            return Err(corrupt());
+        }
+        return Ok(a);
+    }
+    decode_details(r, flags, event_date, award_method, counts)
+}
+
+// Keep the rich decoder off the scalar hot path without changing validation.
+#[inline(never)]
+fn decode_details(
+    mut r: Reader<'_>,
+    flags: u8,
+    event_date: Fact<PartialDate>,
+    award_method: Fact<AwardMethod>,
+    counts: [Fact<ReportedCount>; 2],
+) -> Result<AdditionalMetadata> {
     let mut ratings = [SparseRatings::default(), SparseRatings::default()];
     for (i, rs) in ratings.iter_mut().enumerate() {
         if flags & (1 << i) != 0 {
@@ -346,13 +376,11 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<AdditionalMetadata> {
         event_date,
         award_method,
         counts,
-        details: (flags != 0).then(|| {
-            Box::new(MetadataDetails {
-                ratings,
-                provenance,
-                undecodable_text,
-            })
-        }),
+        details: Some(Box::new(MetadataDetails {
+            ratings,
+            provenance,
+            undecodable_text,
+        })),
     };
     if !r.0.is_empty() || !a.valid() {
         return Err(corrupt());

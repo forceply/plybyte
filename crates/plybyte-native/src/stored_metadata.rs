@@ -349,6 +349,12 @@ impl LegacyAttributes {
         })
     }
     pub fn into_logical(self) -> Result<RecordAttributes, Error> {
+        self.into_logical_with(None)
+    }
+    fn into_logical_with(
+        self,
+        additional: Option<Box<AdditionalMetadata>>,
+    ) -> Result<RecordAttributes, Error> {
         let eco = eco_fact(self.kind, self.eco, self.native_eco_code);
         let reconstructed = match eco {
             Fact::Value(EcoCode {
@@ -383,17 +389,19 @@ impl LegacyAttributes {
             subround: self.subround,
             time_controls,
             provenance,
-            additional: self.moves.map(|value| {
-                Box::new(AdditionalMetadata {
-                    counts: [
-                        Fact::Unsupported,
-                        Fact::Value(ReportedCount {
-                            value,
-                            unit: CountUnit::FullMoves,
-                            precision: CountPrecision::Unspecified,
-                        }),
-                    ],
-                    ..Default::default()
+            additional: additional.or_else(|| {
+                self.moves.map(|value| {
+                    Box::new(AdditionalMetadata {
+                        counts: [
+                            Fact::Unsupported,
+                            Fact::Value(ReportedCount {
+                                value,
+                                unit: CountUnit::FullMoves,
+                                precision: CountPrecision::Unspecified,
+                            }),
+                        ],
+                        ..Default::default()
+                    })
                 })
             }),
         })
@@ -827,9 +835,7 @@ impl StoredAttributes {
             Self::Legacy(a) => a.into_logical(),
             Self::Supplemented(a) => {
                 let (legacy, extra) = *a;
-                let mut a = legacy.into_logical()?;
-                a.additional = Some(Box::new(extra));
-                Ok(a)
+                legacy.into_logical_with(Some(Box::new(extra)))
             }
             Self::Extended(a) => Ok(a.attributes),
         }
