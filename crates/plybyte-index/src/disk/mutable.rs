@@ -1044,6 +1044,78 @@ pub fn visit_shared_mainline_first(
 ) -> Result<bool> {
     visit_shared_mainline_first_allowed(r, source, target, records, c, None, visit)
 }
+// Rank-only filtered opening scans need one mainline hit per game, not
+// owned variation paths for every posting. Decode and validate the entire
+// block before visiting any hit, retaining the directory group count.
+fn filtered_first_block(
+    bytes: &[u8],
+    bucket: u64,
+    allowed: &BTreeSet<GameId>,
+    c: &Cancel,
+    out: &mut Vec<Hit>,
+) -> Result<u64> {
+    out.clear();
+    let first = bucket
+        .checked_mul(SPAN)
+        .ok_or_else(|| err("mutable block range"))?;
+    let mut candidates = allowed.range(GameId(first)..).peekable();
+    let mut at = 0;
+    let mut id = 0u64;
+    let mut previous = None;
+    let mut groups = 0;
+    let mut selected = false;
+    let mut best = None;
+    while at < bytes.len() {
+        c.check()?;
+        id = id
+            .checked_add(get(bytes, &mut at)?)
+            .ok_or_else(|| err("id overflow"))?;
+        let ply = u32::try_from(get(bytes, &mut at)?).map_err(|_| err("ply overflow"))?;
+        let len = get(bytes, &mut at)?;
+        if len > 256 || len % 2 != 0 {
+            return Err(err("path length"));
+        }
+        for _ in 0..len {
+            u32::try_from(get(bytes, &mut at)?).map_err(|_| err("path overflow"))?;
+        }
+        let m = get(bytes, &mut at)?;
+        let next = if m == 0 {
+            None
+        } else {
+            Some(u16::try_from(m - 1).map_err(|_| err("move overflow"))?)
+        };
+        if id / SPAN != bucket {
+            return Err(err("mutable block range"));
+        }
+        let game = GameId(id);
+        if previous != Some(game) {
+            if let Some(hit) = best.take() {
+                out.push(hit);
+            }
+            groups += 1;
+            previous = Some(game);
+            while candidates.peek().is_some_and(|v| **v < game) {
+                candidates.next();
+            }
+            selected = candidates.peek().is_some_and(|v| **v == game);
+        }
+        if selected && len == 0 && best.as_ref().is_none_or(|h: &Hit| ply < h.ply) {
+            best = Some(Hit {
+                game,
+                variation: Vec::new(),
+                ply,
+                next,
+            });
+        }
+    }
+    if let Some(hit) = best {
+        out.push(hit);
+    }
+    if groups == 0 {
+        return Err(err("mutable block range"));
+    }
+    Ok(groups)
+}
 pub fn visit_shared_mainline_first_allowed(
     r: &impl DiskRead,
     source: &impl Source,
@@ -1061,6 +1133,33 @@ pub fn visit_shared_mainline_first_allowed(
     // remains provisional until same-snapshot corpus qualification.
     if n.saturating_mul(4) > records.saturating_mul(3) {
         return Ok(false);
+    }
+    // Keep the rare and highly selective random-block seek paths unchanged.
+    // For a bounded but relatively broad candidate set, merge with each
+    // ordered block in one pass, without allocating rejected occurrences.
+    if let Some(ids) = allowed {
+        if n > RARE && ids.len() as u64 > n / 8 {
+            let prefix = bprefix(&k);
+            let mut seen = 0u64;
+            let mut hits = Vec::new();
+            r.scan(&prefix, &end(&prefix), &mut |key, bytes| {
+                c.check()?;
+                if key.len() != 49 {
+                    return Err(err("mutable block key"));
+                }
+                let bucket = u64::from_be_bytes(key[41..].try_into().unwrap());
+                seen += filtered_first_block(bytes, bucket, ids, c, &mut hits)?;
+                for hit in &hits {
+                    c.check()?;
+                    visit(hit)?;
+                }
+                Ok(true)
+            })?;
+            if seen != n {
+                return Err(err("mutable posting count"));
+            }
+            return Ok(true);
+        }
     }
     visit_exact(r, &k, DEFAULT_BITS, source, c, allowed, |hits| {
         if let Some(h) = hits
@@ -1352,6 +1451,91 @@ mod tests {
             m.games.insert(id, g.clone());
         }
         apply_bits(m, old.as_ref(), new.as_ref(), bits, c).unwrap();
+    }
+    #[test]
+    fn filtered_first_block_matches_full_decoder() {
+        let c = Cancel::default();
+        for bucket in [0, 1, 99] {
+            let mut hits = Vec::new();
+            for i in 0..SPAN {
+                let game = GameId(bucket * SPAN + i);
+                if i % 5 == 0 {
+                    continue;
+                }
+                hits.push(Hit {
+                    game,
+                    variation: vec![0, 1],
+                    ply: 0,
+                    next: Some(1),
+                });
+                if i % 3 != 0 {
+                    hits.push(Hit {
+                        game,
+                        variation: vec![],
+                        ply: 8,
+                        next: None,
+                    });
+                    hits.push(Hit {
+                        game,
+                        variation: vec![],
+                        ply: 2,
+                        next: Some(65535),
+                    });
+                    hits.push(Hit {
+                        game,
+                        variation: vec![],
+                        ply: 2,
+                        next: Some(3),
+                    });
+                }
+            }
+            let bytes = pack(&hits);
+            for stride in [1, 2, 7, 29, 129] {
+                let allowed = (0..SPAN)
+                    .step_by(stride)
+                    .map(|i| GameId(bucket * SPAN + i))
+                    .collect();
+                let mut actual = Vec::new();
+                let mut expected = Vec::new();
+                let mut groups = 0;
+                let mut at = 0;
+                while at < hits.len() {
+                    let id = hits[at].game;
+                    let end = at + hits[at..].partition_point(|h| h.game == id);
+                    groups += 1;
+                    if allowed.contains(&id) {
+                        if let Some(hit) = hits[at..end]
+                            .iter()
+                            .filter(|h| h.variation.is_empty())
+                            .min_by_key(|h| h.ply)
+                        {
+                            expected.push(hit.clone());
+                        }
+                    }
+                    at = end;
+                }
+                assert_eq!(
+                    filtered_first_block(&bytes, bucket, &allowed, &c, &mut actual).unwrap(),
+                    groups
+                );
+                assert_eq!(actual, expected);
+                assert!(
+                    filtered_first_block(&bytes, bucket + 1, &allowed, &c, &mut actual).is_err()
+                );
+                for cut in [1, 2, bytes.len() - 1] {
+                    if unpack(&bytes[..cut], &c).is_err() {
+                        assert!(filtered_first_block(
+                            &bytes[..cut],
+                            bucket,
+                            &allowed,
+                            &c,
+                            &mut actual
+                        )
+                        .is_err());
+                    }
+                }
+            }
+        }
     }
     #[test]
     fn deliberately_colliding_singletons_survive_mutation() {
