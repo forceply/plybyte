@@ -3177,6 +3177,34 @@ impl Pinned<'_> {
             }),
             std::ops::Bound::Unbounded,
         );
+        // A request-local, bounded memo of observed names and their
+        // canonical exact-match decisions. No eager dictionary scan:
+        // an unused malformed entry must not change query errors.
+        // A read transaction pins the IDs and borrowed strings.
+        let mut memo = if request.is_count_only()
+            && matches!(
+                query.expression(),
+                q::Expr::Atom(q::RecordAtom::Metadata(q::MetadataAtom::Text {
+                    mode: chessdb::text::TextMatch::Exact,
+                    ..
+                }))
+            ) {
+            match (
+                self.tables.dictionary.stat(self.tx),
+                self.tables.header.stat(self.tx),
+            ) {
+                (Ok(names), Ok(headers))
+                    if names.entries % 2 == 0
+                        && names.entries / 2 <= 4096
+                        && names.entries / 2 <= headers.entries / 8 =>
+                {
+                    vec![None; names.entries / 2 + 1]
+                }
+                _ => Vec::new(),
+            }
+        } else {
+            Vec::new()
+        };
         let mut scratch = String::new();
         let mut diagnostics = q::ExecutionDiagnostics::default();
         diagnostics.header_only = true;
@@ -3197,18 +3225,37 @@ impl Pinned<'_> {
             }
             let at = 12 + slot * 4;
             let name_id = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
-            let name = if name_id == 0 {
+            let entry = if name_id == 0 {
                 None
             } else {
-                Some(self.tables.borrowed_name(self.tx, name_id)?)
+                memo.get(name_id as usize).copied().flatten()
             };
-            let view = SelectedName { field, name };
+            let (view, accepted) = if let Some((name, accepted)) = entry {
+                (
+                    SelectedName {
+                        field,
+                        name: Some(name),
+                    },
+                    accepted,
+                )
+            } else {
+                let name = if name_id == 0 {
+                    None
+                } else {
+                    Some(self.tables.borrowed_name(self.tx, name_id)?)
+                };
+                let view = SelectedName { field, name };
+                let accepted = matcher
+                    .evaluate(&view, &mut scratch)
+                    .map_err(shared_query_error)?
+                    == q::Truth::Yes;
+                if let (Some(name), Some(slot)) = (name, memo.get_mut(name_id as usize)) {
+                    *slot = Some((name, accepted));
+                }
+                (view, accepted)
+            };
             diagnostics.eligible_headers += 1;
-            if matcher
-                .evaluate(&view, &mut scratch)
-                .map_err(shared_query_error)?
-                == q::Truth::Yes
-            {
+            if accepted {
                 diagnostics.header_accepted += 1;
                 diagnostics.matches += 1;
                 page.push(id, &view).map_err(shared_query_error)?;
@@ -3242,7 +3289,7 @@ impl Pinned<'_> {
         }
         // A selected-field scan is eligible only when no supplemental
         // uncertainty can override the native dictionary facts.
-        if !self.uncertain_text && query.sort() == q::Sort::Id {
+        if optimize && !self.uncertain_text && query.sort() == q::Sort::Id {
             if let q::Expr::Atom(q::RecordAtom::Metadata(q::MetadataAtom::Text { field, .. })) =
                 query.expression()
             {

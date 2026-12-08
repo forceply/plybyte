@@ -1277,3 +1277,46 @@ fn extended_portable_metadata_survives_transactions_and_compaction() {
         .unwrap();
     reopened.close();
 }
+
+#[test]
+fn exact_dictionary_count_is_transaction_local_and_matches_generic_control() {
+    use plybyte::query as q;
+    let root = scratch();
+    let db = NativeDatabase::create(
+        &root.0.join("dictionary-count"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
+    let c = Cancel::default();
+    let mut games = String::new();
+    for i in 0..128 {
+        let event = if i % 3 == 0 { "Café" } else { "Other" };
+        games.push_str(&format!("[Event \"{event}\"]\n[White \"Alpha\"]\n[Black \"Beta\"]\n[Result \"*\"]\n\n1. e4 *\n\n"));
+    }
+    db.import_pgn(Input::new(games), 32, &c).unwrap();
+    let atom = q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Text {
+        field: q::TextField::Event,
+        mode: chessdb::text::TextMatch::Exact,
+        value: "CAFE".into(),
+    }));
+    let direct = q::Query::new(atom.clone());
+    let generic = q::Query::new(q::Expr::All(vec![atom, q::Expr::True]));
+    let check = |expected| {
+        db.read(&c, |s| {
+            let req = q::PageRequest::count_only();
+            let got = s.shared_query_page(&direct, &req)?;
+            let control = s.shared_query_page(&generic, &req)?;
+            assert_eq!(got.exact_total, Some(expected));
+            assert_eq!(got.exact_total, control.exact_total);
+            Ok(())
+        })
+    };
+    check(43).unwrap();
+    let sid = db.snapshot_id().unwrap();
+    let mut rec = db.read(&c, |s| s.record(GameId(1))).unwrap();
+    rec.game.header.event.name = Some("Other".into());
+    db.commit(sid, vec![Mutation::ReplaceRecord(rec)], &c)
+        .unwrap();
+    check(42).unwrap();
+}

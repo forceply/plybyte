@@ -1,7 +1,7 @@
-name: Native supplemental codec paired qualification
+name: Bounded dictionary resolution transfer qualification
 on:
   push:
-    branches: [experiment/private-supplement-codec]
+    branches: [experiment/scidvault-dictionary-transfer]
     paths:
       - "crates/**"
       - "Cargo.lock"
@@ -34,7 +34,7 @@ jobs:
           set -euo pipefail
           mkdir evidence "$RUNNER_TEMP/bins"
           { rustc -vV; uname -a; lscpu; git rev-parse HEAD; } > evidence/environment.txt
-          baseline=de40562c8e038ad6a9fdad31a61038ad6275369e
+          baseline=33d38b4946f82846119d272cccd19e12fc2ec34e
           git fetch --no-tags --depth=1 origin "$baseline"
           git worktree add --detach "$RUNNER_TEMP/base" "$baseline"
           git -C "$RUNNER_TEMP/base" rev-parse HEAD >> evidence/environment.txt
