@@ -1,7 +1,7 @@
-name: Hosted codec opening regression repeat
+name: Hosted opening regression attribution
 on:
   push:
-    branches: [experiment/hosted-codec-opening-repeat]
+    branches: [experiment/hosted-opening-attribution]
     paths: [".github/workflows/controlled-opening-regression-repeat.yml"]
   workflow_dispatch:
 permissions:
@@ -9,7 +9,7 @@ permissions:
 jobs:
   pair:
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -37,6 +37,11 @@ jobs:
           git fetch --no-tags --depth=1 origin "$baseline"
           git worktree add --detach "$RUNNER_TEMP/base" "$baseline"
           git -C "$RUNNER_TEMP/base" rev-parse HEAD >> evidence/environment.txt
+          git worktree add --detach "$RUNNER_TEMP/rebuild" "$baseline"
+          previous=de40562c8e038ad6a9fdad31a61038ad6275369e
+          git fetch --no-tags --depth=1 origin "$previous"
+          git worktree add --detach "$RUNNER_TEMP/previous" "$previous"
+          git -C "$RUNNER_TEMP/previous" rev-parse HEAD >> evidence/environment.txt
           # Baseline and candidate use the identical benchmark driver;
           # only the known date constructor and lint-equivalent divisibility
           # differences are changed for the historical API.
@@ -44,8 +49,14 @@ jobs:
               -e 's/group.is_multiple_of(8)/group % 8 == 0/' \
               -e 's/group.is_multiple_of(2)/group % 2 == 0/' \
               crates/plybyte-native/examples/p3_ranked_explorer.rs > "$RUNNER_TEMP/base/crates/plybyte-native/examples/p3_ranked_explorer.rs"
-          for arm in baseline candidate; do
-            work="$GITHUB_WORKSPACE"; [[ "$arm" == baseline ]] && work="$RUNNER_TEMP/base"
+          cp "$RUNNER_TEMP/base/crates/plybyte-native/examples/p3_ranked_explorer.rs" "$RUNNER_TEMP/rebuild/crates/plybyte-native/examples/"
+          cp crates/plybyte-native/examples/p3_ranked_explorer.rs "$RUNNER_TEMP/previous/crates/plybyte-native/examples/"
+          for arm in baseline rebuild previous candidate; do
+            case "$arm" in
+              baseline) work="$RUNNER_TEMP/base";;
+              rebuild|previous) work="$RUNNER_TEMP/$arm";;
+              candidate) work="$GITHUB_WORKSPACE";;
+            esac
             cp "$work/Cargo.lock" "evidence/$arm.lock"
             (cd "$work"; cargo build --locked --release -p plybyte-native --example p3_ranked_explorer --target-dir "$RUNNER_TEMP/build-$arm")
             cp "$RUNNER_TEMP/build-$arm/release/examples/p3_ranked_explorer" "$RUNNER_TEMP/bins/$arm"
@@ -57,5 +68,5 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: universal-opening-${{ matrix.records }}-${{ matrix.preset }}-${{ matrix.seed }}
+          name: opening-attribution-${{ matrix.records }}-${{ matrix.preset }}-${{ matrix.seed }}
           path: evidence/
