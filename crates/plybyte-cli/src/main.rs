@@ -85,7 +85,9 @@ fn print_page(page: query::Page) -> R<()> {
 /// CLI syntax constructs the canonical model; it is not a second public
 /// query or transport schema. Rust callers use the complete ChessDB API.
 fn search_options<'a>(args: &[&'a str]) -> R<(query::Query, usize, Option<&'a str>, bool)> {
-    use query::{Expr, MetadataAtom as M, NumberField as N, RecordAtom as A, Sort, TextField as F};
+    use query::{
+        Expr, MetadataAtom as M, PlayerSide, RatingKind, RecordAtom as A, Sort, TextField as F,
+    };
     let mut expression = Expr::True;
     let mut size = 25;
     let mut cursor = None;
@@ -137,8 +139,15 @@ fn search_options<'a>(args: &[&'a str]) -> R<(query::Query, usize, Option<&'a st
                 let range = parse::parse_range(it.next().ok_or("missing Elo range")?)?;
                 let min = range.from.map(u32::try_from).transpose()?;
                 let max = range.to.map(u32::try_from).transpose()?;
-                let a = |field| Expr::atom(A::Metadata(M::Number { field, min, max }));
-                a(N::WhiteElo).and(a(N::BlackElo))
+                let a = |side| {
+                    Expr::atom(A::Metadata(M::Rating {
+                        side,
+                        kind: RatingKind::ELO,
+                        min,
+                        max,
+                    }))
+                };
+                a(PlayerSide::White).and(a(PlayerSide::Black))
             }
             _ => return Err(format!("unknown search option: {flag}").into()),
         };
