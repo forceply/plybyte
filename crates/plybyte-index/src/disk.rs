@@ -419,7 +419,10 @@ fn build_internal(
                         h,
                         metadata::Numeric {
                             result: g.header.result,
-                            ratings: [g.header.white_elo, g.header.black_elo],
+                            ratings: [
+                                known_rating(g.header.white_elo),
+                                known_rating(g.header.black_elo),
+                            ],
                         },
                         cancel,
                         &mut write,

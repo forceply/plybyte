@@ -238,8 +238,12 @@ fn encode_cache(cache: &[Stats; 4]) -> Vec<u8> {
     }
     out
 }
-fn numeric(h: &Header) -> (Fact<Score>, Option<u16>, Option<u16>) {
-    (h.result, h.white_elo, h.black_elo)
+fn numeric(h: &Header) -> (Fact<Score>, Option<u32>, Option<u32>) {
+    (
+        h.result,
+        known_rating(h.white_elo),
+        known_rating(h.black_elo),
+    )
 }
 fn write_header(
     w: &mut impl Write,

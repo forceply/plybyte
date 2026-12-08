@@ -5,15 +5,15 @@ use roaring::RoaringTreemap as Bitmap;
 #[derive(Clone, Copy)]
 pub(super) struct Numeric {
     pub result: Fact<Score>,
-    pub ratings: [Option<u16>; 2],
+    pub ratings: [Option<u32>; 2],
 }
 #[derive(Default)]
 pub(super) struct Metadata {
     rows: BTreeMap<GameId, Numeric>,
     universe: Bitmap,
     years: BTreeMap<u16, Bitmap>,
-    white: BTreeMap<u16, Bitmap>,
-    black: BTreeMap<u16, Bitmap>,
+    white: BTreeMap<u32, Bitmap>,
+    black: BTreeMap<u32, Bitmap>,
     results: [Bitmap; 5],
 }
 pub(super) fn result_idx(r: Fact<Score>) -> usize {
@@ -25,7 +25,7 @@ pub(super) fn result_idx(r: Fact<Score>) -> usize {
         _ => 4,
     }
 }
-fn range(map: &BTreeMap<u16, Bitmap>, min: u16, max: u16, cancel: &Cancel) -> Result<Bitmap> {
+fn range<T: Ord>(map: &BTreeMap<T, Bitmap>, min: T, max: T, cancel: &Cancel) -> Result<Bitmap> {
     let mut b = Bitmap::new();
     if min <= max {
         for (_, v) in map.range(min..=max) {
@@ -40,7 +40,7 @@ impl Metadata {
         self.insert_values(
             h.id,
             h.date.year_opt(),
-            [h.white_elo, h.black_elo],
+            [known_rating(h.white_elo), known_rating(h.black_elo)],
             h.result,
         );
     }
@@ -48,7 +48,7 @@ impl Metadata {
         &mut self,
         id: GameId,
         year: Option<u16>,
-        ratings: [Option<u16>; 2],
+        ratings: [Option<u32>; 2],
         result: Fact<Score>,
     ) {
         self.rows.insert(id, Numeric { result, ratings });
@@ -80,7 +80,8 @@ impl Metadata {
             Filter::Text { .. } => return Ok(None),
             Filter::Year { min, max } => range(&self.years, *min, *max, cancel)?,
             Filter::EloBoth { min, max } => {
-                range(&self.white, *min, *max, cancel)? & range(&self.black, *min, *max, cancel)?
+                range(&self.white, u32::from(*min), u32::from(*max), cancel)?
+                    & range(&self.black, u32::from(*min), u32::from(*max), cancel)?
             }
             Filter::Result(r) => self.results[result_idx(*r)].clone(),
             Filter::And(fs) => {
@@ -144,7 +145,7 @@ impl Metadata {
         }
     }
     pub fn bytes(&self) -> usize {
-        self.rows.len() * 15
+        self.rows.len() * (std::mem::size_of::<GameId>() + std::mem::size_of::<Numeric>())
             + self.universe.serialized_size()
             + self
                 .years
@@ -154,6 +155,7 @@ impl Metadata {
                 .chain(self.results.iter())
                 .map(Bitmap::serialized_size)
                 .sum::<usize>()
-            + (self.years.len() + self.white.len() + self.black.len()) * 2
+            + self.years.len() * 2
+            + (self.white.len() + self.black.len()) * 4
     }
 }

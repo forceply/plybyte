@@ -8,8 +8,20 @@ pub(super) fn append_projection(out: &mut Vec<u8>, h: &Header) -> Result<()> {
     if out.len() > MAX_META - RECORD {
         return Err(Error::Invalid("numeric projection limit".into()));
     }
+    // The old research sidecar has two fixed u16 rating slots.
+    // Fail explicitly rather than silently truncate a canonical rating.
+    let narrow = |fact| {
+        known_rating(fact)
+            .map(u16::try_from)
+            .transpose()
+            .map_err(|_| Error::Unsupported("wide rating in legacy numeric sidecar"))
+    };
+    let values = [
+        h.date.year_opt(),
+        narrow(h.white_elo)?,
+        narrow(h.black_elo)?,
+    ];
     out.extend(h.id.0.to_le_bytes());
-    let values = [h.date.year_opt(), h.white_elo, h.black_elo];
     let mask = values
         .iter()
         .enumerate()
@@ -53,7 +65,12 @@ pub(super) fn read_projection(bytes: &[u8], cancel: &Cancel) -> Result<metadata:
                 return Err(err("unknown numeric field payload"));
             }
         }
-        meta.insert_values(id, values[0], [values[1], values[2]], result);
+        meta.insert_values(
+            id,
+            values[0],
+            [values[1].map(u32::from), values[2].map(u32::from)],
+            result,
+        );
     }
     Ok(meta)
 }
@@ -213,4 +230,24 @@ pub(super) fn read_stats(bytes: &[u8], which: usize, cancel: &Cancel) -> Result<
         return Err(err("trailing cache bytes"));
     }
     Ok(stats)
+}
+
+#[cfg(test)]
+mod rating_tests {
+    use super::*;
+
+    #[test]
+    fn legacy_projection_rejects_wide_ratings_without_partial_write() {
+        let mut g = plybyte_conformance::sample_game();
+        g.header.white_elo = Fact::Value(u32::from(u16::MAX));
+        g.header.black_elo = Fact::Undecodable;
+        let mut bytes = Vec::new();
+        append_projection(&mut bytes, &g.header).unwrap();
+        let meta = read_projection(&bytes, &Cancel::default()).unwrap();
+        assert_eq!(meta.get(g.header.id).unwrap().ratings, [Some(65535), None]);
+        let before = bytes.clone();
+        g.header.white_elo = Fact::Value(65536);
+        assert!(append_projection(&mut bytes, &g.header).is_err());
+        assert_eq!(bytes, before);
+    }
 }

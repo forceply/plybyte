@@ -81,7 +81,7 @@ pub fn semantic_games() -> Result<Vec<Game>> {
     unknown.header.result = Fact::Missing;
     unknown.header.date = PartialDate::default();
     unknown.header.white.name = None;
-    unknown.header.white_elo = None;
+    unknown.header.white_elo = Fact::Missing;
     unknown
         .header
         .tags

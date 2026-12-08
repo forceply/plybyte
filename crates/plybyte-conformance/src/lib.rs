@@ -4,6 +4,12 @@ use gigachess::{Board, Color, Move, Role, Square};
 use plybyte_core::*;
 use std::collections::BTreeMap;
 
+fn known_rating(fact: Fact<u32>) -> Option<u32> {
+    match fact {
+        Fact::Value(n) if n != 0 => Some(n),
+        _ => None,
+    }
+}
 const COLORS: [Color; 2] = [Color::White, Color::Black];
 const ROLES: [Role; 6] = [
     Role::Pawn,
@@ -188,7 +194,7 @@ pub fn filter(h: &Header, f: &Filter) -> bool {
         Filter::Year { min, max } => h.date.year_opt().is_some_and(|y| y >= *min && y <= *max),
         Filter::EloBoth { min, max } => [h.white_elo, h.black_elo]
             .iter()
-            .all(|r| r.is_some_and(|r| r >= *min && r <= *max)),
+            .all(|r| matches!(r, Fact::Value(n) if *n != 0 && *n >= u32::from(*min) && *n <= u32::from(*max))),
         Filter::Result(r) => h.result == *r,
         Filter::And(fs) => fs.iter().all(|f| filter(h, f)),
         Filter::Or(fs) => fs.iter().any(|f| filter(h, f)),
@@ -233,7 +239,9 @@ pub fn query(games: &[Game], q: &Query, cancel: &Cancel) -> Result<Vec<Row>> {
             Sort::YearDescending => {
                 descending(a.date.year_opt()).cmp(&descending(b.date.year_opt()))
             }
-            Sort::WhiteEloDescending => descending(a.white_elo).cmp(&descending(b.white_elo)),
+            Sort::WhiteEloDescending => {
+                descending(known_rating(a.white_elo)).cmp(&descending(known_rating(b.white_elo)))
+            }
         })
         .then(a.id.cmp(&b.id))
     });
@@ -255,7 +263,7 @@ pub fn aggregate(rows: &[Row]) -> BTreeMap<Option<MoveWord>, OpeningStats> {
             }
             for rating in [row.header.white_elo, row.header.black_elo]
                 .into_iter()
-                .flatten()
+                .filter_map(known_rating)
             {
                 s.rating_sum += u64::from(rating);
                 s.rating_count += 1;
@@ -351,8 +359,8 @@ pub fn sample_game() -> Game {
             event: Entity::default(),
             site: Entity::default(),
             date: PartialDate::default(),
-            white_elo: Some(2400),
-            black_elo: None,
+            white_elo: Fact::Value(2400),
+            black_elo: Fact::Missing,
             result: Fact::Value(Score::Draw),
             eco: None,
             round: None,

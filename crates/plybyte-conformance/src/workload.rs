@@ -91,13 +91,13 @@ pub fn professional_opening_queries(sample: &[&Game]) -> Vec<(&'static str, Quer
         g.start == Start::Standard
             && g.header.white.name.as_ref().is_some_and(|n| !n.is_empty())
             && g.header.date.year_opt().is_some()
-            && g.header.white_elo.is_some()
-            && g.header.black_elo.is_some()
+            && crate::known_rating(g.header.white_elo).is_some_and(|n| u16::try_from(n).is_ok())
+            && crate::known_rating(g.header.black_elo).is_some_and(|n| u16::try_from(n).is_ok())
     }) {
         let h = &g.header;
         let year = h.date.year_opt().unwrap();
-        let a = h.white_elo.unwrap();
-        let b = h.black_elo.unwrap();
+        let a = u16::try_from(crate::known_rating(h.white_elo).unwrap()).unwrap();
+        let b = u16::try_from(crate::known_rating(h.black_elo).unwrap()).unwrap();
         qs.push((
             "position-professional",
             query(Filter::And(vec![
@@ -124,13 +124,13 @@ pub fn professional_opening_queries(sample: &[&Game]) -> Vec<(&'static str, Quer
     if let Some(g) = sample.iter().find(|g| {
         g.start == Start::Standard
             && g.header.date.year_opt().is_some()
-            && g.header.white_elo.is_some()
-            && g.header.black_elo.is_some()
+            && crate::known_rating(g.header.white_elo).is_some_and(|n| u16::try_from(n).is_ok())
+            && crate::known_rating(g.header.black_elo).is_some_and(|n| u16::try_from(n).is_ok())
     }) {
         let h = &g.header;
         let year = h.date.year_opt().unwrap();
-        let a = h.white_elo.unwrap();
-        let b = h.black_elo.unwrap();
+        let a = u16::try_from(crate::known_rating(h.white_elo).unwrap()).unwrap();
+        let b = u16::try_from(crate::known_rating(h.black_elo).unwrap()).unwrap();
         qs.push((
             "position-numeric-nonempty",
             query(Filter::And(vec![

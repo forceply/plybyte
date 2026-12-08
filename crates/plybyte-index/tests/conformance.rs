@@ -411,7 +411,7 @@ fn immutable_generations_preserve_edits_deletes_and_old_readers() {
     assert_eq!(next.query(&source, &query, &c), Err(Error::Conflict));
     let mut third_id = next_id;
     third_id.generation += 1;
-    inserted.header.white_elo = Some(1800);
+    inserted.header.white_elo = Fact::Value(1800);
     inserted.header.result = Fact::Value(Score::BlackWin);
     let third = next
         .apply(third_id, [Change::Replace(inserted.clone())], &c)
@@ -541,8 +541,16 @@ fn metadata_bitmap_counts_and_boolean_semantics() {
             } else {
                 0
             };
-            g.header.white_elo = (i % 3 != 0).then_some(1800 + (i % 700) as u16);
-            g.header.black_elo = (i % 5 != 0).then_some(1900 + (i % 500) as u16);
+            g.header.white_elo = if i % 3 != 0 {
+                Fact::Value(1800 + (i % 700) as u32)
+            } else {
+                Fact::Missing
+            };
+            g.header.black_elo = if i % 5 != 0 {
+                Fact::Value(1900 + (i % 500) as u32)
+            } else {
+                Fact::Missing
+            };
             g.header.result = [
                 Fact::Value(Score::WhiteWin),
                 Fact::Value(Score::BlackWin),
@@ -641,7 +649,7 @@ fn partitioned_hybrid_matches_oracle_and_cleans_scratch() {
         .map(|i| {
             let mut g = plybyte_conformance::sample_game();
             g.header.id = GameId(i);
-            g.header.white_elo = Some(1800 + (i % 40) as u16);
+            g.header.white_elo = Fact::Value(1800 + (i % 40) as u32);
             g
         })
         .collect();
@@ -885,4 +893,40 @@ fn shared_rich_semantic_fixture_all_index_modes() {
             .unwrap();
         }
     }
+}
+
+#[test]
+fn full_width_rating_projection_preserves_rank_and_aggregate() {
+    let mut rows = Vec::new();
+    for (id, rating) in [
+        (1, Fact::Value(65_536)),
+        (2, Fact::Value(u32::MAX)),
+        (3, Fact::Undecodable),
+        (4, Fact::Unsupported),
+        (5, Fact::Missing),
+        (6, Fact::Value(65_535)),
+    ] {
+        let mut g = plybyte_conformance::sample_game();
+        g.header.id = GameId(id);
+        g.header.white_elo = rating;
+        g.header.black_elo = Fact::Missing;
+        rows.push(Row {
+            header: g.header,
+            hits: Vec::new(),
+        });
+    }
+    order_rows(&mut rows, Sort::WhiteEloDescending);
+    assert_eq!(
+        rows.iter().map(|r| r.header.id.0).collect::<Vec<_>>(),
+        vec![2, 1, 6, 3, 4, 5]
+    );
+    let mut stats = BTreeMap::new();
+    accumulate_numeric(
+        &mut stats,
+        None,
+        Fact::Missing,
+        [Some(u32::MAX), Some(65_536)],
+    );
+    assert_eq!(stats[&None].rating_sum, u64::from(u32::MAX) + 65_536);
+    assert_eq!(stats[&None].rating_count, 2);
 }

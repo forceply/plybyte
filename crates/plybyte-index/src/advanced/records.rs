@@ -49,7 +49,7 @@ pub enum EloMode {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EloRange {
-    pub range: Bounds<u16>,
+    pub range: Bounds<u32>,
     pub mode: EloMode,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -194,7 +194,7 @@ pub struct Criteria {
     pub date: Option<DateRange>,
     pub eco: Option<EcoRange>,
     pub elo: Option<EloRange>,
-    pub difference: Option<Bounds<u16>>,
+    pub difference: Option<Bounds<u32>>,
     pub moves: Option<Bounds<u32>>,
     pub round: Option<Bounds<u32>>,
     pub subround: Option<Bounds<u32>>,
@@ -315,8 +315,8 @@ impl CompiledMetadata {
         }) {
             return false;
         }
-        let w = h.white_elo.filter(|&x| x > 0);
-        let b = h.black_elo.filter(|&x| x > 0);
+        let w = known_rating(h.white_elo);
+        let b = known_rating(h.black_elo);
         if let Some(e) = q.elo {
             // Native research path; canonical public queries use the shared
             // typed rating predicate and three-valued evaluation.
@@ -328,9 +328,9 @@ impl CompiledMetadata {
                     w.is_some_and(|v| e.range.contains(v)) && b.is_some_and(|v| e.range.contains(v))
                 }
                 EloMode::Average => w.zip(b).is_some_and(|(w, b)| {
-                    let sum = u32::from(w) + u32::from(b);
-                    e.range.min.is_none_or(|n| sum >= 2 * u32::from(n))
-                        && e.range.max.is_none_or(|n| sum <= 2 * u32::from(n))
+                    let sum = u64::from(w) + u64::from(b);
+                    e.range.min.is_none_or(|n| sum >= 2 * u64::from(n))
+                        && e.range.max.is_none_or(|n| sum <= 2 * u64::from(n))
                 }),
             };
             if !matches {
@@ -435,8 +435,8 @@ mod tests {
         h.white.name = Some("González, Ana".into());
         h.black.name = Some("Test, Bob".into());
         h.white.id = Some(EntityId(42));
-        h.white_elo = Some(2400);
-        h.black_elo = Some(2401);
+        h.white_elo = Fact::Value(2400);
+        h.black_elo = Fact::Value(2401);
         h.result = Fact::Value(Score::BlackWin);
         RecordFacts {
             kind: RecordKind::Game,
@@ -478,7 +478,7 @@ mod tests {
         assert!(!CompiledMetadata::new(q.clone()).unwrap().header_matches(&r));
         q.elo.as_mut().unwrap().range.max = Some(2401);
         assert!(CompiledMetadata::new(q.clone()).unwrap().header_matches(&r));
-        r.header.black_elo = None;
+        r.header.black_elo = Fact::Missing;
         assert!(!CompiledMetadata::new(q.clone()).unwrap().header_matches(&r));
         q.elo.as_mut().unwrap().mode = EloMode::One;
         assert!(CompiledMetadata::new(q.clone()).unwrap().header_matches(&r));

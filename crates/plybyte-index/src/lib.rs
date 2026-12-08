@@ -19,6 +19,14 @@ mod sparse;
 mod streaming;
 pub use generation::{Change, GenerationIndex};
 
+// Legacy research aggregates consume only known, nonzero Elo values.
+// This is a numeric projection, not a replacement for the canonical Fact.
+fn known_rating(fact: Fact<u32>) -> Option<u32> {
+    match fact {
+        Fact::Value(n) if n != 0 => Some(n),
+        _ => None,
+    }
+}
 const COLORS: [Color; 2] = [Color::White, Color::Black];
 const ROLES: [Role; 6] = [
     Role::Pawn,
@@ -667,7 +675,10 @@ impl Index {
                             (m.result, m.ratings)
                         } else {
                             let h = &headers[&h.game];
-                            (h.result, [h.white_elo, h.black_elo])
+                            (
+                                h.result,
+                                [known_rating(h.white_elo), known_rating(h.black_elo)],
+                            )
                         };
                         accumulate_numeric(&mut stats[3], h.next, result, ratings);
                         if previous_all != Some(h.game) {
@@ -1217,14 +1228,17 @@ fn accumulate(stats: &mut Stats, next: Option<MoveWord>, header: &Header) {
         stats,
         next,
         header.result,
-        [header.white_elo, header.black_elo],
+        [
+            known_rating(header.white_elo),
+            known_rating(header.black_elo),
+        ],
     );
 }
 pub fn accumulate_numeric(
     stats: &mut Stats,
     next: Option<MoveWord>,
     result: Fact<Score>,
-    ratings: [Option<u16>; 2],
+    ratings: [Option<u32>; 2],
 ) {
     let s = stats.entry(next).or_default();
     s.count += 1;
@@ -1255,7 +1269,9 @@ fn sort_rows(rows: &mut [Row], sort: Sort) {
             Sort::YearAscending => (a.date.year_opt().is_none(), a.date.year_opt())
                 .cmp(&(b.date.year_opt().is_none(), b.date.year_opt())),
             Sort::YearDescending => desc(a.date.year_opt()).cmp(&desc(b.date.year_opt())),
-            Sort::WhiteEloDescending => desc(a.white_elo).cmp(&desc(b.white_elo)),
+            Sort::WhiteEloDescending => {
+                desc(known_rating(a.white_elo)).cmp(&desc(known_rating(b.white_elo)))
+            }
         })
         .then(a.id.cmp(&b.id))
     });
@@ -1292,7 +1308,7 @@ fn filter(h: &Header, f: &Filter) -> bool {
         Filter::Year { min, max } => h.date.year_opt().is_some_and(|y| y >= *min && y <= *max),
         Filter::EloBoth { min, max } => [h.white_elo, h.black_elo]
             .into_iter()
-            .all(|v| v.is_some_and(|v| v >= *min && v <= *max)),
+            .all(|v| known_rating(v).is_some_and(|n| n >= u32::from(*min) && n <= u32::from(*max))),
         Filter::Result(r) => h.result == *r,
         Filter::And(fs) => fs.iter().all(|f| filter(h, f)),
         Filter::Or(fs) => fs.iter().any(|f| filter(h, f)),

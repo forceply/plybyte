@@ -2129,7 +2129,12 @@ impl Pinned<'_> {
             }
             let (start, words) = self.tables.borrowed_moves(self.tx, id, p.plies)?;
             exact.visit_next(&start, words, *occurrences, c, |next| {
-                plybyte_index::accumulate_numeric(&mut stats, next, p.result, p.ratings);
+                plybyte_index::accumulate_numeric(
+                    &mut stats,
+                    next,
+                    p.result,
+                    p.ratings.map(|n| n.map(u32::from)),
+                );
                 Ok(())
             })
         };

@@ -362,10 +362,10 @@ impl EarlySummary {
         bytes: &[u8],
         cap: usize,
     ) -> Result<(
-        chessdb::material::MaterialBounds,
-        Option<(u16, chessdb::material::MaterialBounds)>,
+        chessdb_exec::material::MaterialBounds,
+        Option<(u16, chessdb_exec::material::MaterialBounds)>,
     )> {
-        use chessdb::material::MaterialBounds;
+        use chessdb_exec::material::MaterialBounds;
         let (base, tail) = Self::sparse_early_parts(bytes, cap)?;
         let (ever, always) = FragmentSummary::sparse_planes(base)?;
         let counts = &base[base.len() - 25..];

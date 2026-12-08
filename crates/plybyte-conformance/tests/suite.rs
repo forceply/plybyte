@@ -8,7 +8,11 @@ fn shared_suite_memory_and_pgn() {
     for i in 0..4 {
         let mut g = sample_game();
         g.header.date.year = if i != 0 { 2020 } else { 0 };
-        g.header.white_elo = (i != 1).then_some(2400);
+        g.header.white_elo = if i != 1 {
+            Fact::Value(2400)
+        } else {
+            Fact::Missing
+        };
         g.header.id = tx.insert(g.clone()).unwrap();
         games.push(g);
     }

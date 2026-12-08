@@ -20,6 +20,17 @@ jobs:
       - run: rustup toolchain install 1.88.0 --profile minimal --component clippy
       - run: cargo +1.88.0 clippy -p plybyte-core --all-targets --all-features --locked -- -D warnings
       - run: cargo +1.88.0 test -p plybyte-core --all-features --locked
+  index-contract:
+    name: Independent index and reference contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal --component clippy
+      - run: cargo +1.88.0 clippy -p plybyte-index -p plybyte-conformance --all-targets --all-features --locked -- -D warnings
+      - run: cargo +1.88.0 test -p plybyte-index -p plybyte-conformance --all-features --locked
   correctness:
     strategy:
       fail-fast: false

@@ -30,8 +30,8 @@ fn generate(n: usize) -> (Vec<Game>, Start) {
         let mut g = plybyte_conformance::sample_game();
         g.header.id = GameId(i as u64 + 1);
         g.header.date.year = 1990 + (i % 35) as u16;
-        g.header.white_elo = Some(1600 + (i % 1000) as u16);
-        g.header.black_elo = Some(1800 + (i % 900) as u16);
+        g.header.white_elo = Fact::Value(1600 + (i % 1000) as u32);
+        g.header.black_elo = Fact::Value(1800 + (i % 900) as u32);
         let mut b = Board::startpos();
         g.line.moves.clear();
         for j in 0..12 {
@@ -111,8 +111,12 @@ fn read_pgn(n: usize) -> (Vec<Game>, Start) {
             event: entity("Event"),
             site: entity("Site"),
             date,
-            white_elo: get("WhiteElo").and_then(|s| s.parse().ok()),
-            black_elo: get("BlackElo").and_then(|s| s.parse().ok()),
+            white_elo: get("WhiteElo")
+                .and_then(|s| s.parse().ok())
+                .map_or(Fact::Missing, Fact::Value),
+            black_elo: get("BlackElo")
+                .and_then(|s| s.parse().ok())
+                .map_or(Fact::Missing, Fact::Value),
             result: match get("Result").as_deref() {
                 Some("1-0") => Fact::Value(Score::WhiteWin),
                 Some("0-1") => Fact::Value(Score::BlackWin),
