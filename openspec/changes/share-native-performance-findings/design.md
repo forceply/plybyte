@@ -1,0 +1,15 @@
+# Design
+
+Evaluate compact annotation membership against rich annotation and temporal witness paths. Check existing resolved IDs/adaptive postings before applying F03; mutable LMDB snapshots and generations need explicit invalidation, unlike immutable handles. Never share stale indexes across transactions or snapshots. Evaluate direct scalar projection, cancellation and native vs reference ranked selection while preserving borrowed moves2, qualified adaptive planner and durable mutation. Do not reopen LMDB choice or physical format.
+
+## Decision rules
+Exact source revisions, equivalent logical operation and corpus, independent membership/witness/fact/error parity; same runner/compiler A/A and paired A/B, median/p95, allocation/RSS, preparation and retained bytes. Isolate codegen/layout effects. No credible regression accepted without owner approval. Record existing equivalents and rejected hypotheses, not just successful optimizations. Update this WIP with new findings, origin revision, applicability and disposition.
+
+**Status: WORK IN PROGRESS.** [ScidVault 609d077 performance report](https://github.com/forceply/scidvault/blob/609d07720d64ffd145c8c6f5e4ff24432c1eb3d2/docs/qualification/native-performance-refinement.md), [independent run 48014570927](https://github.com/forceply/scidvault/actions/runs/48014570927), [comparative run 48011190082](https://github.com/forceply/scidvault/actions/runs/48011190082).
+
+F01: membership-only target descriptors 24→1 byte on 64-bit; actual paths retained for witnesses. Rich 1k games any-text 31.080→27.834 ms, absent-text 39.969→38.516 ms, mixed scope 44.765→42.867 ms, exact parity. Demand-directed text decoding.
+F02: format-specific direct packed Elo/date projections; all 65,536 SCID rating words match general projection; keep shared fact/calendar/sort semantics.
+F03: folded exact names, dense CSR postings, immutable-handle lifetime; 100k event first page 4.130→0.785 µs; player first 1932.459→1.366 µs; build 2.781 ms, retained 1,334,360 B. Actual scoped 1339-game event first 217.188→13.001 µs, one-time build 269.169 µs.
+F04: cancellation-aware traversal interrupts long records and tails, uncancelled path specializes polling away.
+F06: native bounded ranked collector and standardized sort keys; all seven non-ID sorts agree, some 100k timings 1–2% slower. No adoption waiver. Separate count-free pages, exact counts, opening rows and aggregates.
+These are ScidVault observations, not transferable speed claims.
