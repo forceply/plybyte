@@ -1034,30 +1034,102 @@ pub struct Pinned<'a> {
     uncertain_text: bool,
     narrow_rating_domain: bool,
 }
-/// Experimental transaction-bound native header, without dictionary string
-/// allocation. Decode requested fields via the native database as needed.
+/// Transaction-bound header. Dictionary and compact text borrow mapped
+/// bytes; supplemental facts use their existing checked private decoder.
 pub struct NativeHeaderRef<'a> {
     pub id: GameId,
     pub mainline_plies: u32,
-    pub names: [Option<&'a str>; 4],
+    names: [Option<&'a str>; 4],
+    scalar: compact_record::OpeningProjection<'a>,
+    round: Option<&'a str>,
+    attrs: Option<StoredAttributes>,
 }
 impl chessdb::query::MetadataView for NativeHeaderRef<'_> {
     fn text(&self, field: chessdb::query::TextField) -> Fact<&str> {
         use chessdb::query::TextField as F;
-        let slot = match field {
-            F::White => 0,
-            F::Black => 1,
-            F::Event => 2,
-            F::Site => 3,
+        if self
+            .attrs
+            .as_ref()
+            .is_some_and(|a| a.text_is_undecodable(field))
+        {
+            return Fact::Undecodable;
+        }
+        let value = match field {
+            F::White => self.names[0],
+            F::Black => self.names[1],
+            F::Event => self.names[2],
+            F::Site => self.names[3],
+            F::Eco => self.scalar.eco,
+            F::Round => self.round,
+            F::Annotator
+            | F::Source
+            | F::WhiteLastName
+            | F::WhiteFirstName
+            | F::BlackLastName
+            | F::BlackFirstName => self.attrs.as_ref().and_then(|a| a.text(field)),
             _ => return Fact::Unsupported,
         };
-        self.names[slot].map_or(Fact::Missing, Fact::Value)
+        value.map_or(Fact::Missing, Fact::Value)
     }
     fn number(&self, field: chessdb::query::NumberField) -> Fact<u32> {
-        match field {
-            chessdb::query::NumberField::MainlinePlies => Fact::Value(self.mainline_plies),
-            _ => Fact::Unsupported,
+        chessdb::query::MetadataView::number(&self.scalar, field)
+    }
+    fn date(&self) -> Fact<PartialDate> {
+        chessdb::query::MetadataView::date(&self.scalar)
+    }
+    fn score(&self) -> Fact<Score> {
+        self.attrs
+            .as_ref()
+            .map_or(self.scalar.result, StoredAttributes::result)
+    }
+    fn eco_code(&self) -> Fact<chessdb::metadata::EcoCode> {
+        match self
+            .attrs
+            .as_ref()
+            .map_or(Fact::Missing, StoredAttributes::eco)
+        {
+            Fact::Missing => chessdb::query::MetadataView::eco_code(&self.scalar),
+            fact => fact,
         }
+    }
+    fn time_controls(&self) -> Fact<chessdb::metadata::TimeControls> {
+        self.attrs
+            .as_ref()
+            .map_or(Fact::Missing, StoredAttributes::time_controls)
+    }
+    fn rating(
+        &self,
+        side: chessdb::metadata::PlayerSide,
+        kind: chessdb::metadata::RatingKind,
+    ) -> Fact<u32> {
+        if kind == chessdb::metadata::RatingKind::ELO {
+            chessdb::query::MetadataView::rating(&self.scalar, side, kind)
+        } else {
+            self.attrs
+                .as_ref()
+                .and_then(StoredAttributes::additional)
+                .map_or(Fact::Unsupported, |a| a.rating(side, kind))
+        }
+    }
+    fn event_date(&self) -> Fact<PartialDate> {
+        self.attrs
+            .as_ref()
+            .and_then(StoredAttributes::additional)
+            .map_or(Fact::Unsupported, |a| a.event_date)
+    }
+    fn award_method(&self) -> Fact<chessdb::metadata::AwardMethod> {
+        self.attrs
+            .as_ref()
+            .and_then(StoredAttributes::additional)
+            .map_or(Fact::Unsupported, |a| a.award_method)
+    }
+    fn reported_count(
+        &self,
+        unit: chessdb::metadata::CountUnit,
+    ) -> Fact<chessdb::metadata::ReportedCount> {
+        self.attrs
+            .as_ref()
+            .map_or(Fact::Unsupported, |a| a.reported_count(unit))
     }
 }
 impl Pinned<'_> {
@@ -1069,13 +1141,12 @@ impl Pinned<'_> {
             .get(self.tx, &key(local))
             .map_err(io)?
             .ok_or(Error::NotFound)?;
-        let (id, mainline_plies) = compact_record::header_identity(bytes)?;
-        if id != local {
+        let (scalar, round) = compact_record::borrowed_projection(bytes)?;
+        if scalar.id != local {
             return Err(bad("header ID"));
         }
         let mut names = [None; 4];
-        for (i, name) in names.iter_mut().enumerate() {
-            let n = u32::from_le_bytes(bytes[12 + 4 * i..16 + 4 * i].try_into().unwrap());
+        for (n, name) in scalar.names.iter().copied().zip(&mut names) {
             if n == 0 {
                 continue;
             }
@@ -1093,10 +1164,14 @@ impl Pinned<'_> {
             }
             *name = Some(std::str::from_utf8(v).map_err(bad)?);
         }
+        let attrs = self.tables.attributes(self.tx, local)?;
         Ok(NativeHeaderRef {
-            id,
-            mainline_plies,
+            id: scalar.id,
+            mainline_plies: scalar.plies,
             names,
+            scalar,
+            round,
+            attrs,
         })
     }
 }

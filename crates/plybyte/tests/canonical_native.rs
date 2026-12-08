@@ -331,8 +331,14 @@ fn shared_native_metadata_pages_and_borrowed_access() {
             let no = q::Query::new(site.clone().negate());
             assert!(s.shared_query_page(&no, &request)?.ids.is_empty());
             let header = BorrowedHeader::borrowed_header(s, chessdb::GameId(1))?;
-            assert_eq!(header.names[2], Some("Test"));
-            assert_eq!(header.names[3], Some("Site"));
+            assert_eq!(
+                q::MetadataView::text(&header, q::TextField::Event),
+                q::Fact::Value("Test")
+            );
+            assert_eq!(
+                q::MetadataView::text(&header, q::TextField::Site),
+                q::Fact::Value("Site")
+            );
             let mut scratch = ();
             {
                 let record =
@@ -1243,6 +1249,41 @@ fn extended_portable_metadata_survives_transactions_and_compaction() {
         assert_eq!(read.award_method(), Fact::Value(AwardMethod::Forfeit));
         assert_eq!(read.rating(PlayerSide::White, rating), Fact::Value(2400));
         assert_eq!(read.text(TextField::White), Fact::Undecodable);
+        let borrowed = chessdb::BorrowedHeader::borrowed_header(s, GameId(1))?;
+        for f in [
+            TextField::White,
+            TextField::Black,
+            TextField::Event,
+            TextField::Site,
+            TextField::Eco,
+            TextField::Round,
+            TextField::Annotator,
+            TextField::Source,
+            TextField::WhiteLastName,
+            TextField::WhiteFirstName,
+            TextField::BlackLastName,
+            TextField::BlackFirstName,
+        ] {
+            assert_eq!(borrowed.text(f), read.text(f), "{f:?}");
+        }
+        for side in [PlayerSide::White, PlayerSide::Black] {
+            for kind in RatingKind::all() {
+                assert_eq!(borrowed.rating(side, kind), read.rating(side, kind));
+            }
+        }
+        for unit in [CountUnit::Plies, CountUnit::FullMoves] {
+            assert_eq!(borrowed.reported_count(unit), read.reported_count(unit));
+        }
+        for field in [NumberField::Year, NumberField::MainlinePlies] {
+            assert_eq!(borrowed.number(field), read.number(field));
+        }
+        assert_eq!(borrowed.date(), read.date());
+        assert_eq!(borrowed.event_date(), read.event_date());
+        assert_eq!(borrowed.award_method(), read.award_method());
+        assert_eq!(borrowed.score(), read.score());
+        assert_eq!(borrowed.eco_code(), read.eco_code());
+        assert_eq!(borrowed.time_controls(), read.time_controls());
+
         assert_eq!(s.verify()?, 2);
         let page = |m| {
             s.shared_query_page(
