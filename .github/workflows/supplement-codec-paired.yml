@@ -1,0 +1,56 @@
+name: Native supplemental codec paired qualification
+on:
+  push:
+    branches: [experiment/private-supplement-codec]
+    paths:
+      - "crates/**"
+      - "Cargo.lock"
+      - "Cargo.toml"
+      - "benchmarks/lmdb-qualification/supplement_codec_pair.py"
+      - ".github/workflows/supplement-codec-paired.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        records: [5000, 25000, 100000]
+        kind: [bare, scalar, rich]
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Build exact revisions in separate targets
+        run: |
+          set -euo pipefail
+          mkdir evidence "$RUNNER_TEMP/bins"
+          { rustc -vV; uname -a; lscpu; git rev-parse HEAD; } > evidence/environment.txt
+          baseline=de40562c8e038ad6a9fdad31a61038ad6275369e
+          git fetch --no-tags --depth=1 origin "$baseline"
+          git worktree add --detach "$RUNNER_TEMP/base" "$baseline"
+          git -C "$RUNNER_TEMP/base" rev-parse HEAD >> evidence/environment.txt
+          cp crates/plybyte-native/examples/supplement_codec_probe.rs "$RUNNER_TEMP/base/crates/plybyte-native/examples/"
+          for arm in A B; do
+            work="$GITHUB_WORKSPACE"; [[ "$arm" == A ]] && work="$RUNNER_TEMP/base"
+            cp "$work/Cargo.lock" "evidence/$arm.lock"
+            (cd "$work"; cargo build --locked --release -p plybyte-native --example supplement_codec_probe --target-dir "$RUNNER_TEMP/build-$arm")
+            cp "$RUNNER_TEMP/build-$arm/release/examples/supplement_codec_probe" "$RUNNER_TEMP/bins/$arm"
+          done
+          sha256sum "$RUNNER_TEMP/bins/"* > evidence/binary-hashes.txt
+      - name: Native roundtrip and paired codec measurements
+        run: |
+          python3 benchmarks/lmdb-qualification/supplement_codec_pair.py --bins "$RUNNER_TEMP/bins" --fixtures "$RUNNER_TEMP/fixtures" --records "${{ matrix.records }}" --kind "${{ matrix.kind }}" --report evidence/report.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: supplement-codec-${{ matrix.records }}-${{ matrix.kind }}
+          path: evidence/
