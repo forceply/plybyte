@@ -1069,7 +1069,9 @@ impl chessdb::query::MetadataView for NativeHeaderRef<'_> {
             | F::BlackFirstName => self.attrs.as_ref().and_then(|a| a.text(field)),
             _ => return Fact::Unsupported,
         };
-        value.map_or(Fact::Missing, Fact::Value)
+        value
+            .filter(|s| !s.is_empty())
+            .map_or(Fact::Missing, Fact::Value)
     }
     fn number(&self, field: chessdb::query::NumberField) -> Fact<u32> {
         chessdb::query::MetadataView::number(&self.scalar, field)
@@ -1613,7 +1615,8 @@ impl chessdb::query::MetadataView for SharedHeader<'_> {
             | F::BlackFirstName => attrs.as_ref().and_then(|a| a.text(field)),
             _ => return Fact::Unsupported,
         };
-        s.map_or(Fact::Missing, Fact::Value)
+        s.filter(|s| !s.is_empty())
+            .map_or(Fact::Missing, Fact::Value)
     }
     fn eco_code(&self) -> chessdb::query::Fact<chessdb::query::EcoCode> {
         use chessdb::query::{EcoCode, Fact};
@@ -1743,7 +1746,9 @@ impl chessdb::query::MetadataView for SelectedName<'_> {
 
     fn text(&self, field: chessdb::query::TextField) -> Fact<&str> {
         if self.field == field {
-            self.name.map_or(Fact::Missing, Fact::Value)
+            self.name
+                .filter(|s| !s.is_empty())
+                .map_or(Fact::Missing, Fact::Value)
         } else {
             Fact::Unsupported
         }

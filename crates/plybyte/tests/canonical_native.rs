@@ -1428,6 +1428,59 @@ fn supplemental_header_query_projection_preserves_fact_states() {
 }
 
 #[test]
+fn empty_native_text_is_missing_in_every_canonical_projection() {
+    use chessdb::{metadata::*, query as q, BorrowedHeader};
+    let root = scratch();
+    let c = Cancel::default();
+    let db = NativeDatabase::create(
+        &root.0.join("empty-native-text"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
+    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
+    let mut record = db.read(&c, |s| s.record(GameId(1))).unwrap();
+    record.game.header.white.name = Some(String::new());
+    record.game.header.round = Some(String::new());
+    record.attributes.annotator = Some(String::new());
+    db.commit(
+        db.snapshot_id().unwrap(),
+        vec![Mutation::ReplaceRecord(record)],
+        &c,
+    )
+    .unwrap();
+    db.read(&c, |s| {
+        let owned = s.record(GameId(1))?;
+        let borrowed = BorrowedHeader::borrowed_header(s, GameId(1))?;
+        for field in [TextField::White, TextField::Round, TextField::Annotator] {
+            assert_eq!(owned.text(field), Fact::Missing);
+            assert_eq!(borrowed.text(field), Fact::Missing);
+            let atom = q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Missing(
+                Field::Text(field),
+            )));
+            let query = q::Query::new(atom);
+            let page = s.shared_query_page(&query, &q::PageRequest::new(10).unwrap())?;
+            assert!(page.ids.contains(&GameId(1)));
+        }
+        let atom = q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Text {
+            field: TextField::White,
+            mode: chessdb::text::TextMatch::Contains,
+            value: "Alpha".into(),
+        }));
+        // Missing text stays unknown under negation, not true.
+        let q = q::Query::new(atom.negate());
+        assert_eq!(
+            s.shared_query_page(&q, &q::PageRequest::new(10).unwrap())?
+                .ids,
+            [GameId(2)]
+        );
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}
+
+#[test]
 fn exact_dictionary_count_is_transaction_local_and_matches_generic_control() {
     use plybyte::query as q;
     let root = scratch();
