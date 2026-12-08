@@ -1,0 +1,23 @@
+	Command being timed: "python3 benchmarks/lmdb-qualification/universal_opening_pair.py /home/runner/work/_temp/bins /home/runner/work/_temp/fixture.pb 25000 reference evidence/report.json"
+	User time (seconds): 19.64
+	System time (seconds): 1.58
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:21.27
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 42088
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1
+	Minor (reclaiming a frame) page faults: 579777
+	Voluntary context switches: 7126
+	Involuntary context switches: 1325
+	Swaps: 0
+	File system inputs: 112
+	File system outputs: 2309336
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
