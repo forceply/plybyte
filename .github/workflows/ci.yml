@@ -9,6 +9,17 @@ concurrency:
   group: correctness-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
+  core-contract:
+    name: Independent logical core contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal --component clippy
+      - run: cargo +1.88.0 clippy -p plybyte-core --all-targets --all-features --locked -- -D warnings
+      - run: cargo +1.88.0 test -p plybyte-core --all-features --locked
   correctness:
     strategy:
       fail-fast: false

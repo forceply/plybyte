@@ -348,7 +348,13 @@ fn rating(value: Option<String>) -> Result<Fact<u32>> {
         None | Some("" | "?" | "-") => Ok(Fact::Missing),
         Some(s) => s
             .parse::<u32>()
-            .map(|n| if n == 0 { Fact::Missing } else { Fact::Value(n) })
+            .map(|n| {
+                if n == 0 {
+                    Fact::Missing
+                } else {
+                    Fact::Value(n)
+                }
+            })
             .map_err(|_| invalid("invalid PGN rating")),
     }
 }
@@ -356,7 +362,9 @@ fn rating_text(rating: Fact<u32>) -> Result<Option<String>> {
     match rating {
         Fact::Value(n) if n != 0 => Ok(Some(n.to_string())),
         Fact::Missing => Ok(None),
-        _ => Err(Error::Unsupported("rating not faithfully representable in PGN")),
+        _ => Err(Error::Unsupported(
+            "rating not faithfully representable in PGN",
+        )),
     }
 }
 fn known(value: Option<String>) -> Option<String> {
