@@ -1,0 +1,43 @@
+name: Native ID width attribution
+on:
+  push:
+    branches: [experiment/native-id-width]
+    paths:
+      - 'crates/plybyte-native/examples/native_id_width.rs'
+      - 'benchmarks/lmdb-qualification/native_id_width.py'
+      - '.github/workflows/native-id-width.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paired:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        records: [25000, 100000, 1000000]
+        distribution: [dense, near-u32-limit]
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - run: cargo +1.97.1 build --locked --release -p plybyte-native --example native_id_width
+      - name: Record environment and paired samples
+        run: |
+          mkdir evidence
+          { rustc +1.97.1 -vV; uname -a; lscpu; git rev-parse HEAD; sha256sum target/release/examples/native_id_width; } > evidence/environment.txt
+          for seed in 19471 4824; do
+            target/release/examples/native_id_width "$RUNNER_TEMP/width-$seed" "${{ matrix.records }}" "${{ matrix.distribution }}" "$seed" > "evidence/$seed.json"
+            python3 benchmarks/lmdb-qualification/native_id_width.py "evidence/$seed.json"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: id-width-${{ matrix.os }}-${{ matrix.records }}-${{ matrix.distribution }}
+          path: evidence/
