@@ -5698,8 +5698,7 @@ mod tests {
                         candidates,
                         false,
                     )
-                    .err()
-                    .expect("exception must propagate");
+                    .expect_err("exception must propagate");
                 assert!(matches!(err, Error::Corrupt(_)), "{err:?}");
             }
             assert_eq!(p.verify(c)?, 4096);
