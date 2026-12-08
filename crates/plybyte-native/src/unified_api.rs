@@ -1214,8 +1214,10 @@ impl chessdb::query::Capabilities for NativeQueryCapabilities {
         )
     }
     fn field(&self, field: chessdb::query::Field) -> bool {
-        if let chessdb::query::Field::Rating(_, kind) = field {
-            return kind == chessdb::metadata::RatingKind::ELO;
+        if let chessdb::query::Field::Rating(_, _) = field {
+            // Stored canonical metadata can carry every standardized kind.
+            // Per-record unsupported facts still remain explicit errors.
+            return true;
         }
         use chessdb::query::{Field, NumberField, TextField};
         matches!(
@@ -1235,6 +1237,8 @@ impl chessdb::query::Capabilities for NativeQueryCapabilities {
                     | TextField::BlackFirstName
             ) | Field::Number(NumberField::Year | NumberField::MainlinePlies)
                 | Field::Date
+                | Field::EventDate
+                | Field::AwardMethod
                 | Field::Score
                 | Field::TimeControl
                 | Field::EcoCode
@@ -1374,6 +1378,9 @@ enum SharedHeader<'a> {
 }
 fn shared_needs_attributes(query: &chessdb::query::Query, extended: bool) -> bool {
     use chessdb::query::{Field, TextField};
+    if shared_needs_full_attributes(query) {
+        return true;
+    }
     if extended {
         fn needs(e: &chessdb::query::Expr<chessdb::query::RecordAtom>) -> bool {
             use chessdb::query::{Expr, RecordAtom};
@@ -1396,8 +1403,6 @@ fn shared_needs_attributes(query: &chessdb::query::Query, extended: bool) -> boo
         Field::Score,
         Field::TimeControl,
         Field::EcoCode,
-        Field::ReportedCount(chessdb::metadata::CountUnit::FullMoves),
-        Field::ReportedCount(chessdb::metadata::CountUnit::Plies),
         Field::Text(TextField::WhiteLastName),
         Field::Text(TextField::WhiteFirstName),
         Field::Text(TextField::BlackLastName),
@@ -1407,13 +1412,20 @@ fn shared_needs_attributes(query: &chessdb::query::Query, extended: bool) -> boo
     .any(|f| query.references(f))
 }
 fn shared_needs_full_attributes(query: &chessdb::query::Query) -> bool {
-    use chessdb::metadata::{CountUnit, Field};
-    [
-        Field::ReportedCount(CountUnit::Plies),
-        Field::ReportedCount(CountUnit::FullMoves),
-    ]
-    .into_iter()
-    .any(|f| query.references(f))
+    use chessdb::query::{Expr, Field, RatingKind, RecordAtom};
+    fn needs(e: &Expr<RecordAtom>) -> bool {
+        match e {
+            Expr::Atom(RecordAtom::Metadata(m)) => m.fields().any(|f| match f {
+                Field::ReportedCount(_) | Field::EventDate | Field::AwardMethod => true,
+                Field::Rating(_, kind) => kind != RatingKind::ELO,
+                _ => false,
+            }),
+            Expr::All(xs) | Expr::Any(xs) => xs.iter().any(needs),
+            Expr::Not(x) => needs(x),
+            _ => false,
+        }
+    }
+    needs(query.expression())
 }
 // A numeric posting screen may skip records only when every referenced
 // predicate is total over the certified native domain. Otherwise it could
@@ -1570,8 +1582,20 @@ impl chessdb::query::MetadataView for SharedHeader<'_> {
                 chessdb::metadata::PlayerSide::Black => 1,
             }]
         } else {
-            Fact::Unsupported
+            self.attrs()
+                .and_then(StoredAttributes::additional)
+                .map_or(Fact::Unsupported, |a| a.rating(side, kind))
         }
+    }
+    fn event_date(&self) -> Fact<PartialDate> {
+        self.attrs()
+            .and_then(StoredAttributes::additional)
+            .map_or(Fact::Unsupported, |a| a.event_date)
+    }
+    fn award_method(&self) -> Fact<chessdb::metadata::AwardMethod> {
+        self.attrs()
+            .and_then(StoredAttributes::additional)
+            .map_or(Fact::Unsupported, |a| a.award_method)
     }
     fn reported_count(
         &self,
@@ -1742,6 +1766,12 @@ impl<C: QueryCancel> chessdb::query::MetadataView for AnnotationRecordView<'_, '
     }
     fn date(&self) -> chessdb::query::Fact<chessdb::query::PartialDate> {
         self.header.date()
+    }
+    fn event_date(&self) -> Fact<PartialDate> {
+        self.header.event_date()
+    }
+    fn award_method(&self) -> Fact<chessdb::metadata::AwardMethod> {
+        self.header.award_method()
     }
     fn score(&self) -> chessdb::query::Fact<chessdb::query::Score> {
         self.header.score()
@@ -1985,6 +2015,7 @@ impl Pinned<'_> {
         });
         let numeric = shared_numeric_header(&query);
         let attrs = shared_needs_attributes(&query, self.uncertain_text);
+        let full_attrs = shared_needs_full_attributes(&query);
         for &id in ids {
             cancel.check().map_err(VisitError::Driver)?;
             let bytes = self
@@ -1995,13 +2026,7 @@ impl Pinned<'_> {
                 .map_err(VisitError::Driver)?
                 .ok_or(VisitError::Driver(Error::NotFound))?;
             let view = self
-                .shared_header(
-                    id,
-                    bytes,
-                    numeric,
-                    attrs,
-                    shared_needs_full_attributes(&query),
-                )
+                .shared_header(id, bytes, numeric, attrs, full_attrs)
                 .map_err(VisitError::Driver)?;
             visitor
                 .header(id, chessdb::header::Projection::new(fields, &view))
