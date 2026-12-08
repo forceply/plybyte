@@ -634,79 +634,89 @@ impl StoredAttributes {
         if bytes.len() < 5 || bytes.len() > MAX_FACTS {
             return Err(Error::Corrupt("record facts length".into()));
         }
+        if bytes[4] == EXTENDED_TAG {
+            return Self::decode_extended(bytes, full);
+        }
+        bincode::DefaultOptions::new()
+            .with_fixint_encoding()
+            .with_limit(MAX_FACTS as u64)
+            .reject_trailing_bytes()
+            .deserialize(bytes)
+            .map(Self::Legacy)
+            .map_err(|e| Error::Corrupt(e.to_string()))
+    }
+
+    // Keep all versioned metadata deserializers out of the ordinary
+    // legacy-row frame. This does not change the format or validation.
+    #[inline(never)]
+    fn decode_extended(bytes: &[u8], full: bool) -> Result<Self, Error> {
+        use bincode::Options;
         let options = bincode::DefaultOptions::new()
             .with_fixint_encoding()
             .with_limit(MAX_FACTS as u64)
             .reject_trailing_bytes();
-        if bytes[4] == EXTENDED_TAG {
-            let kind: RecordKind =
-                bincode::deserialize(&bytes[..4]).map_err(|e| Error::Corrupt(e.to_string()))?;
-            if matches!(
-                bytes.get(5),
-                Some(&SUPPLEMENT_VERSION | &LEGACY_SUPPLEMENT_VERSION)
-            ) {
-                let flags = *bytes
-                    .get(6)
-                    .ok_or_else(|| Error::Corrupt("missing facts flags".into()))?;
-                if flags > 1 {
-                    return Err(Error::Corrupt("unknown facts flags".into()));
-                }
-                let len = bytes
-                    .get(7..11)
-                    .ok_or_else(|| Error::Corrupt("missing facts length".into()))?;
-                let len = u32::from_le_bytes(len.try_into().unwrap()) as usize;
-                let end = 11usize.checked_add(len).ok_or(Error::ResourceLimit)?;
-                let prefix = bytes
-                    .get(11..end)
-                    .ok_or_else(|| Error::Corrupt("truncated legacy facts".into()))?;
-                let legacy: LegacyAttributes = options
-                    .deserialize(prefix)
-                    .map_err(|e| Error::Corrupt(e.to_string()))?;
-                if legacy.kind != kind {
-                    return Err(Error::Corrupt("record facts kind mismatch".into()));
-                }
-                if !full && flags == 0 {
-                    return Ok(Self::Legacy(legacy));
-                }
-                let mut additional = if bytes[5] == SUPPLEMENT_VERSION {
-                    crate::supplement_wire::decode(&bytes[end..])?
-                } else {
-                    options
-                        .deserialize::<OldSupplement>(&bytes[end..])
-                        .map_err(|e| Error::Corrupt(e.to_string()))?
-                        .logical()?
-                };
-                merge_legacy_count(&mut additional, legacy.moves)?;
-                if (flags != 0)
-                    == additional
-                        .details
-                        .as_ref()
-                        .is_none_or(|d| d.undecodable_text.is_empty())
-                {
-                    return Err(Error::Corrupt("facts text flag mismatch".into()));
-                }
-                return Ok(Self::Supplemented(Box::new((legacy, additional))));
+        let kind: RecordKind =
+            bincode::deserialize(&bytes[..4]).map_err(|e| Error::Corrupt(e.to_string()))?;
+        if matches!(
+            bytes.get(5),
+            Some(&SUPPLEMENT_VERSION | &LEGACY_SUPPLEMENT_VERSION)
+        ) {
+            let flags = *bytes
+                .get(6)
+                .ok_or_else(|| Error::Corrupt("missing facts flags".into()))?;
+            if flags > 1 {
+                return Err(Error::Corrupt("unknown facts flags".into()));
             }
-            let a: ExtendedAttributes = match bytes.get(5) {
-                Some(&EXTENDED_VERSION) => options
-                    .deserialize(&bytes[6..])
-                    .map_err(|e| Error::Corrupt(e.to_string()))?,
-                Some(&LEGACY_EXTENDED_VERSION) => options
-                    .deserialize::<OldExtended>(&bytes[6..])
-                    .map_err(|e| Error::Corrupt(e.to_string()))?
-                    .logical()?,
-                _ => return Err(Error::Unsupported("record facts wire version")),
-            };
-            if a.attributes.kind != kind {
+            let len = bytes
+                .get(7..11)
+                .ok_or_else(|| Error::Corrupt("missing facts length".into()))?;
+            let len = u32::from_le_bytes(len.try_into().unwrap()) as usize;
+            let end = 11usize.checked_add(len).ok_or(Error::ResourceLimit)?;
+            let prefix = bytes
+                .get(11..end)
+                .ok_or_else(|| Error::Corrupt("truncated legacy facts".into()))?;
+            let legacy: LegacyAttributes = options
+                .deserialize(prefix)
+                .map_err(|e| Error::Corrupt(e.to_string()))?;
+            if legacy.kind != kind {
                 return Err(Error::Corrupt("record facts kind mismatch".into()));
             }
-            Ok(Self::Extended(Box::new(a)))
-        } else {
-            options
-                .deserialize(bytes)
-                .map(Self::Legacy)
-                .map_err(|e| Error::Corrupt(e.to_string()))
+            if !full && flags == 0 {
+                return Ok(Self::Legacy(legacy));
+            }
+            let mut additional = if bytes[5] == SUPPLEMENT_VERSION {
+                crate::supplement_wire::decode(&bytes[end..])?
+            } else {
+                options
+                    .deserialize::<OldSupplement>(&bytes[end..])
+                    .map_err(|e| Error::Corrupt(e.to_string()))?
+                    .logical()?
+            };
+            merge_legacy_count(&mut additional, legacy.moves)?;
+            if (flags != 0)
+                == additional
+                    .details
+                    .as_ref()
+                    .is_none_or(|d| d.undecodable_text.is_empty())
+            {
+                return Err(Error::Corrupt("facts text flag mismatch".into()));
+            }
+            return Ok(Self::Supplemented(Box::new((legacy, additional))));
         }
+        let a: ExtendedAttributes = match bytes.get(5) {
+            Some(&EXTENDED_VERSION) => options
+                .deserialize(&bytes[6..])
+                .map_err(|e| Error::Corrupt(e.to_string()))?,
+            Some(&LEGACY_EXTENDED_VERSION) => options
+                .deserialize::<OldExtended>(&bytes[6..])
+                .map_err(|e| Error::Corrupt(e.to_string()))?
+                .logical()?,
+            _ => return Err(Error::Unsupported("record facts wire version")),
+        };
+        if a.attributes.kind != kind {
+            return Err(Error::Corrupt("record facts kind mismatch".into()));
+        }
+        Ok(Self::Extended(Box::new(a)))
     }
     pub fn encode(&self) -> Result<Vec<u8>, Error> {
         let bytes = match self {
