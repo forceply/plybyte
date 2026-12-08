@@ -632,6 +632,15 @@ impl Tables {
             facts: table("record-facts")?,
         })
     }
+    // Absent on older files: never infer a narrow rating domain from
+    // incomplete postings. A full metadata rebuild can certify it.
+    fn narrow_rating_domain(self, t: &RoTxn) -> Result<bool> {
+        match self.meta.get(t, b"narrow-rating-domain").map_err(io)? {
+            None | Some([0]) => Ok(false),
+            Some([1]) => Ok(true),
+            _ => Err(bad("rating domain marker")),
+        }
+    }
     fn uncertain_text(self, t: &RoTxn) -> Result<bool> {
         match self.meta.get(t, b"uncertain-text").map_err(io)? {
             None => Ok(false),
@@ -1023,6 +1032,7 @@ pub struct Pinned<'a> {
     summaries: SummaryMode,
     extended: bool,
     uncertain_text: bool,
+    narrow_rating_domain: bool,
 }
 /// Experimental transaction-bound native header, without dictionary string
 /// allocation. Decode requested fields via the native database as needed.
@@ -1404,6 +1414,38 @@ fn shared_needs_full_attributes(query: &chessdb::query::Query) -> bool {
     ]
     .into_iter()
     .any(|f| query.references(f))
+}
+// A numeric posting screen may skip records only when every referenced
+// predicate is total over the certified native domain. Otherwise it could
+// suppress an Unsupported/Undecodable result before a later false conjunct.
+fn safe_numeric_screen(
+    expr: &chessdb::query::Expr<chessdb::query::RecordAtom>,
+    narrow: bool,
+) -> bool {
+    use chessdb::query::{Expr, MetadataAtom as M, NumberField, RatingKind, RecordAtom};
+    match expr {
+        Expr::True | Expr::False => true,
+        Expr::All(xs) | Expr::Any(xs) => xs.iter().all(|e| safe_numeric_screen(e, narrow)),
+        Expr::Not(x) => safe_numeric_screen(x, narrow),
+        Expr::Atom(RecordAtom::Metadata(M::Number {
+            field: NumberField::Year | NumberField::MainlinePlies,
+            ..
+        })) => true,
+        Expr::Atom(RecordAtom::Metadata(M::Rating { kind, .. })) => {
+            narrow && *kind == RatingKind::ELO
+        }
+        Expr::Atom(RecordAtom::Metadata(M::RatingPair { .. })) => narrow,
+        _ => false,
+    }
+}
+fn narrow_ratings(header: &Header) -> bool {
+    [header.white_elo, header.black_elo]
+        .into_iter()
+        .all(|f| match f {
+            Fact::Missing => true,
+            Fact::Value(n) => n <= u32::from(u16::MAX),
+            _ => false,
+        })
 }
 fn shared_numeric_header(query: &chessdb::query::Query) -> bool {
     use chessdb::query::{Field, TextField as F};
@@ -3598,6 +3640,7 @@ impl Pinned<'_> {
             && use_postings
             && self.coverage.metadata
             && records >= 4096
+            && safe_numeric_screen(query.expression(), self.narrow_rating_domain)
             && output == chessdb_exec::query::ExplorerOutput::Rows
             && (query.sort() != q::Sort::Id || request.wants_total())
         {
@@ -4391,6 +4434,9 @@ impl Pinned<'_> {
             c.check()?;
             let g = self.game(id, c)?;
             projection::validate_game(&g, c)?;
+            if self.narrow_rating_domain && !narrow_ratings(&g.header) {
+                return Err(bad("incorrect narrow rating domain marker"));
+            }
             if let Some(a) = self.tables.attributes(self.tx, id)? {
                 if a.uncertain_text() && !self.uncertain_text {
                     return Err(bad("missing uncertain text marker"));
@@ -4677,6 +4723,10 @@ impl UnifiedLab {
                 .map_err(io)?;
             tables
                 .meta
+                .put(&mut t, b"narrow-rating-domain", &[1])
+                .map_err(io)?;
+            tables
+                .meta
                 .put(&mut t, b"summary-mode", &[summaries_on_create as u8])
                 .map_err(io)?;
             tables
@@ -4803,6 +4853,7 @@ impl UnifiedLab {
                 summaries,
                 extended: self.tables.extended(&t)?,
                 uncertain_text: self.tables.uncertain_text(&t)?,
+                narrow_rating_domain: self.tables.narrow_rating_domain(&t)?,
             },
             &cancel,
         );
@@ -4885,6 +4936,7 @@ impl UnifiedLab {
         }
         let (coverage, summaries) = self.tables.coverage(&t)?;
         let mut opening = opening_cache::seal(self.tables, &t, sid)?;
+        let mut rating_exception = false;
         let mut inserted = Vec::new();
         let mut stats = MutationStats::default();
         let mut extended = false;
@@ -4940,6 +4992,7 @@ impl UnifiedLab {
             }
             if let Some(g) = &new {
                 projection::validate_game(g, cancel)?;
+                rating_exception |= !narrow_ratings(&g.header);
                 if let Some(a) = &new_attrs {
                     a.validate_playable(g)?;
                 } else if crate::legacy_header::LegacyResult::of(g.header.result).fact()
@@ -5112,6 +5165,12 @@ impl UnifiedLab {
             }
             stats.changed_games += 1;
         }
+        if rating_exception {
+            self.tables
+                .meta
+                .put(&mut t, b"narrow-rating-domain", &[0])
+                .map_err(io)?;
+        }
         self.tables
             .meta
             .put(&mut t, b"index-coverage", &[coverage.flags()])
@@ -5198,6 +5257,7 @@ impl UnifiedLab {
         // Stable game IDs and logical records are never modified.
         use std::ops::Bound;
         let mut last: Option<[u8; 8]> = None;
+        let mut narrow = true;
         if change_exact && target.exact_positions
             || change_meta && target.metadata
             || change_summary && target.advanced_search
@@ -5230,6 +5290,7 @@ impl UnifiedLab {
                     let id = GameId(u64::from_be_bytes(k));
                     let g = self.tables.game(&t, id)?;
                     if change_meta && target.metadata {
+                        narrow &= narrow_ratings(&g.header);
                         let encoded = crate::encode_storage(&g).map_err(io)?;
                         for k in
                             crate::metadata_index::metadata_keys(id, Some(&encoded)).map_err(io)?
@@ -5257,6 +5318,12 @@ impl UnifiedLab {
                     }
                 }
             }
+        }
+        if change_meta && target.metadata {
+            self.tables
+                .meta
+                .put(&mut t, b"narrow-rating-domain", &[u8::from(narrow)])
+                .map_err(io)?;
         }
         sid.generation = sid
             .generation
@@ -5522,6 +5589,125 @@ impl UnifiedLab {
 mod tests {
     use super::*;
     use std::path::PathBuf;
+    #[test]
+    fn indexed_numeric_screen_preserves_exceptional_fact_errors() {
+        use chessdb::query as q;
+        use chessdb_exec::query::ExplorerOutput;
+        let root =
+            plybyte_index::create_scratch_dir(&std::env::temp_dir(), "rating-domain").unwrap();
+        struct Cleanup(PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(root.clone());
+        let db = UnifiedLab::open_configured(
+            &root.join("db"),
+            Some(([43; 16], IndexOptions::PERSONAL)),
+            false,
+            128 * 1024 * 1024,
+            Duration::from_secs(600),
+        )
+        .unwrap();
+        let c = Cancel::default();
+        let mut sid = db.read(|p, _| Ok(p.id())).unwrap();
+        let mut g = plybyte_conformance::sample_game();
+        g.header.date.year = 2020;
+        g.header.white_elo = Fact::Value(1000);
+        for batch in 0..32 {
+            let mut changes = vec![Mutation::Insert(g.clone()); 128];
+            if batch == 0 {
+                let mut high = g.clone();
+                high.header.white_elo = Fact::Value(2300);
+                changes[0] = Mutation::Insert(high);
+            }
+            sid = db.apply(sid, changes, &c).unwrap().0;
+        }
+        let rating = q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Rating {
+            side: q::PlayerSide::White,
+            kind: q::RatingKind::ELO,
+            min: Some(2200),
+            max: None,
+        }));
+        let query = q::Query::new(rating).with_sort(q::Sort::StrongestDescending);
+        let target = q::ExactPosition::from_board(&gigachess::Board::startpos());
+        let req = q::PageRequest::new(10).unwrap().with_total();
+        db.read(|p, c| {
+            let (page, _, _, diag) = p.shared_opening_output_profile(
+                &query,
+                &target,
+                &req,
+                c,
+                true,
+                ExplorerOutput::Rows,
+                true,
+                false,
+            )?;
+            assert_eq!(page.page.ids, [GameId(1)]);
+            assert_eq!(diag.candidate_count, Some(1));
+            Ok(())
+        })
+        .unwrap();
+        // Simulate an earlier file with no proof of its rating domain.
+        {
+            let mut txn = db.env.write_txn().unwrap();
+            db.tables
+                .meta
+                .delete(&mut txn, b"narrow-rating-domain")
+                .unwrap();
+            txn.commit().unwrap();
+        }
+        db.read(|p, c| {
+            let (page, _, _, diag) = p.shared_opening_output_profile(
+                &query,
+                &target,
+                &req,
+                c,
+                true,
+                ExplorerOutput::Rows,
+                true,
+                false,
+            )?;
+            assert_eq!(page.page.ids, [GameId(1)]);
+            assert_eq!(diag.candidate_count, None);
+            Ok(())
+        })
+        .unwrap();
+        sid = db.rebuild_indexes(sid, &c).unwrap();
+        db.read(|p, _| {
+            assert!(p.narrow_rating_domain);
+            Ok(())
+        })
+        .unwrap();
+        let mut invalid = g;
+        invalid.header.id = GameId(2);
+        invalid.header.white_elo = Fact::Undecodable;
+        db.apply(sid, vec![Mutation::Replace(invalid)], &c).unwrap();
+        db.read(|p, c| {
+            assert!(!p.narrow_rating_domain);
+            for candidates in [false, true] {
+                let err = p
+                    .shared_opening_output_profile(
+                        &query,
+                        &target,
+                        &req,
+                        c,
+                        true,
+                        ExplorerOutput::Rows,
+                        candidates,
+                        false,
+                    )
+                    .err()
+                    .expect("exception must propagate");
+                assert!(matches!(err, Error::Undecodable(_)), "{err:?}");
+            }
+            assert_eq!(p.verify(c)?, 4096);
+            Ok(())
+        })
+        .unwrap();
+        db.close();
+    }
     #[test]
     fn opening_projection_preserves_every_filter_field_and_boolean_semantics() {
         let mut h = plybyte_conformance::fixtures::semantic_games()
@@ -6617,6 +6803,7 @@ mod tests {
             summaries: mode,
             extended: db.tables.extended(&old).unwrap(),
             uncertain_text: db.tables.uncertain_text(&old).unwrap(),
+            narrow_rating_domain: db.tables.narrow_rating_domain(&old).unwrap(),
         };
         assert_eq!(read(&pin, &c, true).unwrap(), expected);
         drop(old);

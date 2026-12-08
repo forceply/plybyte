@@ -26,12 +26,12 @@ pub(crate) fn shared_required_number_ranges(
                     out.push((field, lo, hi));
                 }
             }
-            // The existing Elo postings cover only the narrow domain.
-            // Wide or unbounded queries must fall back to canonical evaluation.
+            // Caller certifies the narrow domain and total metadata predicates.
+            // Retain the established bounded and open-ended native range paths.
             Expr::Atom(RecordAtom::Metadata(MetadataAtom::Rating { side, kind, min, max }))
                 if *kind == chessdb::metadata::RatingKind::ELO =>
             {
-                let Some(hi) = max.and_then(|n| u16::try_from(n).ok()) else { return; };
+                let hi = max.unwrap_or(u32::from(u16::MAX)).min(u32::from(u16::MAX)) as u16;
                 let Ok(lo) = u16::try_from(min.unwrap_or(0)) else { return; };
                 if lo > 0 && lo <= hi {
                     let field = match side {

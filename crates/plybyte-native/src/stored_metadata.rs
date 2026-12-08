@@ -443,11 +443,12 @@ impl LegacyAttributes {
 /// leading kind is the existing four-byte scope projection. 0xfe cannot
 /// be a legacy Option discriminant (source_record follows kind).
 const EXTENDED_TAG: u8 = 0xfe;
+const LEGACY_EXTENDED_VERSION: u8 = 1;
 const EXTENDED_VERSION: u8 = 4;
 const LEGACY_SUPPLEMENT_VERSION: u8 = 2;
 const SUPPLEMENT_VERSION: u8 = 3;
 const MAX_FACTS: usize = 16 * 1024 * 1024;
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 struct OldSupplement {
     event_date: Fact<chessdb::metadata::PartialDate>,
     award_method: Fact<chessdb::metadata::AwardMethod>,
@@ -465,13 +466,16 @@ impl OldSupplement {
             ..Default::default()
         };
         for (i, entries) in self.ratings.into_iter().enumerate() {
+            let mut seen = std::collections::HashSet::new();
             for rating in entries {
+                if rating.kind == chessdb::metadata::RatingKind::ELO
+                    || !seen.insert(rating.kind)
+                    || rating.value == Fact::Value(0)
+                {
+                    return Err(Error::Corrupt("invalid legacy rating".into()));
+                }
                 if rating.value != Fact::Unsupported {
-                    let ratings = &mut value.details_mut().ratings[i];
-                    if ratings.get(rating.kind) != Fact::Unsupported {
-                        return Err(Error::Corrupt("duplicate legacy rating".into()));
-                    }
-                    ratings.set(rating.kind, rating.value)?;
+                    value.details_mut().ratings[i].set(rating.kind, rating.value)?;
                 }
             }
         }
@@ -484,6 +488,84 @@ impl OldSupplement {
             return Err(Error::Corrupt("legacy supplement".into()));
         }
         Ok(value)
+    }
+}
+/// Frozen version-one private row layout, not a public compatibility API.
+/// Source evidence and all explicit availability states survive projection.
+#[derive(Serialize, Deserialize)]
+struct OldExtended {
+    result: Fact<Score>,
+    attributes: OldAttributes,
+}
+#[derive(Serialize, Deserialize)]
+struct OldAttributes {
+    kind: RecordKind,
+    names: [NameParts; 2],
+    author: Option<NameParts>,
+    annotator: Option<String>,
+    source: Option<String>,
+    eco: Fact<EcoCode>,
+    chess960: bool,
+    moves: Option<u32>,
+    round: Option<u32>,
+    subround: Option<u32>,
+    time_controls: Fact<TimeControls>,
+    provenance: Option<SourceProvenance>,
+    additional: Option<Box<OldSupplement>>,
+}
+fn merge_legacy_count(extra: &mut AdditionalMetadata, moves: Option<u32>) -> Result<(), Error> {
+    if let Some(value) = moves {
+        match extra.counts[1] {
+            Fact::Unsupported => {
+                extra.counts[1] = Fact::Value(ReportedCount {
+                    value,
+                    unit: CountUnit::FullMoves,
+                    precision: CountPrecision::Unspecified,
+                });
+            }
+            Fact::Value(c) if c.value != value => {
+                return Err(Error::Corrupt(
+                    "conflicting historical reported count".into(),
+                ));
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+impl OldExtended {
+    fn logical(self) -> Result<ExtendedAttributes, Error> {
+        let a = self.attributes;
+        let mut additional = a
+            .additional
+            .map(|v| v.logical().map(Box::new))
+            .transpose()?;
+        if a.moves.is_some() {
+            merge_legacy_count(additional.get_or_insert_with(Default::default), a.moves)?;
+        }
+        if additional
+            .as_ref()
+            .is_some_and(|v| !v.valid_for_record(self.result))
+        {
+            return Err(Error::Corrupt("legacy extended metadata".into()));
+        }
+        Ok(ExtendedAttributes {
+            result: self.result,
+            attributes: RecordAttributes {
+                kind: a.kind,
+                names: a.names,
+                author: a.author,
+                annotator: a.annotator,
+                source: a.source,
+                eco: a.eco,
+                chess960: a.chess960,
+                round: a.round,
+                subround: a.subround,
+                time_controls: a.time_controls,
+                provenance: a.provenance,
+                additional,
+            },
+        })
     }
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -578,7 +660,7 @@ impl StoredAttributes {
                 if !full && flags == 0 {
                     return Ok(Self::Legacy(legacy));
                 }
-                let additional = if bytes[5] == SUPPLEMENT_VERSION {
+                let mut additional = if bytes[5] == SUPPLEMENT_VERSION {
                     crate::supplement_wire::decode(&bytes[end..])?
                 } else {
                     options
@@ -586,6 +668,7 @@ impl StoredAttributes {
                         .map_err(|e| Error::Corrupt(e.to_string()))?
                         .logical()?
                 };
+                merge_legacy_count(&mut additional, legacy.moves)?;
                 if (flags != 0)
                     == additional
                         .details
@@ -596,12 +679,16 @@ impl StoredAttributes {
                 }
                 return Ok(Self::Supplemented(Box::new((legacy, additional))));
             }
-            if bytes.get(5) != Some(&EXTENDED_VERSION) {
-                return Err(Error::Unsupported("record facts wire version"));
-            }
-            let a: ExtendedAttributes = options
-                .deserialize(&bytes[6..])
-                .map_err(|e| Error::Corrupt(e.to_string()))?;
+            let a: ExtendedAttributes = match bytes.get(5) {
+                Some(&EXTENDED_VERSION) => options
+                    .deserialize(&bytes[6..])
+                    .map_err(|e| Error::Corrupt(e.to_string()))?,
+                Some(&LEGACY_EXTENDED_VERSION) => options
+                    .deserialize::<OldExtended>(&bytes[6..])
+                    .map_err(|e| Error::Corrupt(e.to_string()))?
+                    .logical()?,
+                _ => return Err(Error::Unsupported("record facts wire version")),
+            };
             if a.attributes.kind != kind {
                 return Err(Error::Corrupt("record facts kind mismatch".into()));
             }
@@ -875,5 +962,79 @@ mod tests {
             wire_ref(&a, Fact::Value(Score::BothLost)),
             Err(Error::Unsupported(_))
         ));
+    }
+}
+
+#[cfg(test)]
+mod historical_extended_tests {
+    use super::*;
+    #[test]
+    fn legacy_extended_row_projects_and_reencodes_without_losing_facts() {
+        use chessdb::metadata::{
+            AwardMethod, Rating, RatingCategory, RatingKind, RatingSystem, TextField,
+        };
+        let kind = RatingKind {
+            system: RatingSystem::Uscf,
+            category: RatingCategory::Unspecified,
+        };
+        let source =
+            SourceProvenance::new("org.example", "source", 1, Some(GameId(9)), &[1, 2, 3]).unwrap();
+        let old = OldExtended {
+            result: Fact::Value(Score::WhiteWin),
+            attributes: OldAttributes {
+                kind: RecordKind::Game,
+                names: Default::default(),
+                author: None,
+                annotator: Some("test".into()),
+                source: None,
+                eco: Fact::Missing,
+                chess960: false,
+                moves: Some(17),
+                round: Some(3),
+                subround: None,
+                time_controls: Fact::Missing,
+                provenance: Some(source.clone()),
+                additional: Some(Box::new(OldSupplement {
+                    event_date: Fact::Missing,
+                    award_method: Fact::Value(AwardMethod::NonForfeit),
+                    ratings: [
+                        vec![Rating {
+                            kind,
+                            value: Fact::Value(70_000),
+                        }],
+                        vec![],
+                    ],
+                    counts: [Fact::Unsupported; 2],
+                    provenance: vec![source],
+                    undecodable_text: vec![TextField::White],
+                })),
+            },
+        };
+        let mut bytes = bincode::serialize(&RecordKind::Game).unwrap();
+        bytes.extend([EXTENDED_TAG, LEGACY_EXTENDED_VERSION]);
+        bincode::serialize_into(&mut bytes, &old).unwrap();
+        let migrated = StoredAttributes::decode(&bytes).unwrap();
+        assert_eq!(
+            migrated.reported_count(CountUnit::FullMoves),
+            Fact::Value(ReportedCount {
+                value: 17,
+                unit: CountUnit::FullMoves,
+                precision: CountPrecision::Unspecified,
+            })
+        );
+        assert_eq!(
+            migrated
+                .additional()
+                .unwrap()
+                .rating(chessdb::metadata::PlayerSide::White, kind),
+            Fact::Value(70_000)
+        );
+        assert!(migrated.text_is_undecodable(TextField::White));
+        let encoded = migrated.encode().unwrap();
+        assert_eq!(encoded[5], EXTENDED_VERSION);
+        assert_eq!(StoredAttributes::decode(&encoded).unwrap(), migrated);
+        for i in 0..bytes.len() {
+            assert!(StoredAttributes::decode(&bytes[..i]).is_err());
+        }
     }
 }
