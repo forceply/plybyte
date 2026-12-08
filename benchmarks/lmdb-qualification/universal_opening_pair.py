@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Exact-baseline warm explorer comparison, with A/A control and raw samples.
 Hosted runner evidence is diagnostic, never a zero-regression certification."""
-import hashlib,json,pathlib,random,statistics,subprocess,sys
+import hashlib,json,pathlib,random,statistics,subprocess,sys,os
 root=pathlib.Path(sys.argv[1])
 fixture=pathlib.Path(sys.argv[2])
 n=int(sys.argv[3])
+repetitions=int(os.environ.get('PAIR_REPETITIONS','30'))
 preset=sys.argv[4]
 out=pathlib.Path(sys.argv[5])
 def sha(path):
@@ -28,7 +29,7 @@ for case in ('root','e4','either','both','or-control','not-control'):
             r=run(arm,'bench',fixture,n,case,view,'optimized')
             if identity is None:identity=r['identity']
             assert identity==r['identity']
-        for _ in range(30 if n<=100000 else 10):
+        for _ in range(repetitions):
             order=list(bins);rng.shuffle(order)
             for arm in order:
                 r=run(arm,'bench',fixture,n,case,view,'optimized')
@@ -36,7 +37,13 @@ for case in ('root','e4','either','both','or-control','not-control'):
                 samples[arm].append(r)
         aa=[b['ns']/a['ns'] for a,b in zip(samples['A'],samples['A2'])]
         ba=[b['ns']/a['ns'] for a,b in zip(samples['A'],samples['B'])]
-        row={'case':case,'view':view,'identity':identity,'samples':samples,
+        # Bootstrap matched process-block ratios, not the correlated calls
+        # within one process. No equivalence conclusion from overlap with 1.
+        def interval(ratios):
+            boot_rng=random.Random(96401)
+            vals=sorted(statistics.median(boot_rng.choices(ratios,k=len(ratios))) for _ in range(5000))
+            return [vals[125],vals[4875]]
+        row={'aa_ci95':interval(aa),'ba_ci95':interval(ba),'case':case,'view':view,'identity':identity,'samples':samples,
              'aa_median_ratio':statistics.median(aa),'ba_median_ratio':statistics.median(ba),
              'median_ns':{k:statistics.median(x['ns'] for x in v) for k,v in samples.items()}}
         report['cells'].append(row)
