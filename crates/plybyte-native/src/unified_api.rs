@@ -3671,6 +3671,12 @@ impl Pinned<'_> {
         // two facts lookups and initial board construction.
         let fast_root = use_postings && standard_root;
         let reuse_facts = use_postings || !standard_root;
+        // An empty native facts table proves every record is an ordinary
+        // game and no supplemental facts exist in this read transaction.
+        // The optimization does not require a persistent certificate.
+        // Preserve the deliberate unoptimized replay control.
+        let has_facts = !use_postings || self.tables.facts.stat(self.tx).map_err(io)?.entries != 0;
+
         let mut examined = 0u64;
         let records = self.count()?;
         let index = Lmdb {
@@ -3771,10 +3777,12 @@ impl Pinned<'_> {
                 let result = (|| -> Result<bool> {
                     let (k, bytes) = row.map_err(io)?;
                     let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
-                    if !query
-                        .eligibility()
-                        .accepts(self.tables.record_kind(self.tx, id)?)
-                    {
+                    let kind = if has_facts {
+                        self.tables.record_kind(self.tx, id)?
+                    } else {
+                        RecordKind::Game
+                    };
+                    if !query.eligibility().accepts(kind) {
                         return Ok(false);
                     }
                     let view =
@@ -3800,12 +3808,14 @@ impl Pinned<'_> {
                 c.check()?;
                 examined += 1;
                 let t = clock();
-                let facts = if reuse_facts {
+                let facts = if has_facts && reuse_facts {
                     self.tables.facts.get(self.tx, &key(id)).map_err(io)?
                 } else {
                     None
                 };
-                let kind = if reuse_facts {
+                let kind = if !has_facts {
+                    RecordKind::Game
+                } else if reuse_facts {
                     facts
                         .map(projected_record_kind)
                         .transpose()?
@@ -3814,6 +3824,9 @@ impl Pinned<'_> {
                     self.tables.record_kind(self.tx, id)?
                 };
                 let load_attrs = || {
+                    if !has_facts {
+                        return Ok(None);
+                    }
                     if full_attrs {
                         if reuse_facts {
                             facts.map(StoredAttributes::decode).transpose()
@@ -6962,6 +6975,80 @@ mod tests {
             Ok(())
         })
         .unwrap();
+        db.close();
+    }
+
+    #[test]
+    fn opening_empty_facts_fast_path_retains_scope_after_mutations() {
+        use chessdb::query as q;
+        use chessdb_exec::query::ExplorerOutput;
+        let root = plybyte_index::create_scratch_dir(&std::env::temp_dir(), "opening-empty-facts")
+            .unwrap();
+        struct Cleanup(std::path::PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(root.clone());
+        let db = UnifiedLab::open(&root.join("db"), &root, Some([64; 16])).unwrap();
+        let cancel = Cancel::default();
+        let g = plybyte_conformance::sample_game();
+        let sid = db.read(|p, _| Ok(p.id())).unwrap();
+        let (sid, ids) = db
+            .apply(sid, vec![Mutation::Insert(g.clone())], &cancel)
+            .unwrap();
+        let check = |games: &[GameId], analyses: &[GameId], facts: usize| {
+            db.read(|p, c| {
+                assert_eq!(p.tables.facts.stat(p.tx).map_err(io)?.entries, facts);
+                let target = q::ExactPosition::from_board(&gigachess::Board::startpos());
+                let request = q::PageRequest::new(10).unwrap().with_total();
+                for (kind, expected) in [
+                    (q::Eligibility::Games, games),
+                    (q::Eligibility::Analysis, analyses),
+                ] {
+                    let q = q::Query::new(q::Expr::True).with_eligibility(kind);
+                    let run = |optimized| {
+                        p.shared_opening_output_profile(
+                            &q,
+                            &target,
+                            &request,
+                            c,
+                            optimized,
+                            ExplorerOutput::Rows,
+                            optimized,
+                            false,
+                        )
+                    };
+                    let a = run(true)?.0;
+                    let b = run(false)?.0;
+                    assert_eq!(a.page.ids, expected);
+                    assert_eq!(a.page, b.page);
+                    assert_eq!(a.rows, b.rows);
+                }
+                Ok(())
+            })
+            .unwrap();
+        };
+        check(&ids, &[], 0);
+        let mut analysis = g;
+        analysis.header.result = Fact::Value(Score::Unfinished);
+        let mut attributes = RecordAttributes::authored(&analysis).unwrap();
+        attributes.kind = RecordKind::Analysis;
+        let (sid, extra) = db
+            .apply(
+                sid,
+                vec![Mutation::InsertRecord(PlayableRecord {
+                    game: analysis,
+                    attributes,
+                })],
+                &cancel,
+            )
+            .unwrap();
+        check(&ids, &extra, 1);
+        db.apply(sid, vec![Mutation::Delete(extra[0])], &cancel)
+            .unwrap();
+        check(&ids, &[], 0);
         db.close();
     }
 
