@@ -62,14 +62,7 @@ impl Key {
                 *rook = b.castling_rook_square(i as u8).0;
             }
         }
-        let ep = b
-            .en_passant()
-            .filter(|&sq| {
-                b.legal_moves().iter().any(|m| {
-                    m.to() == sq && b.piece_at(m.from()).is_some_and(|p| p.role == Role::Pawn)
-                })
-            })
-            .map_or(64, |s| s.0);
+        let ep = b.legal_en_passant().map_or(64, |s| s.0);
         bytes[32..36].copy_from_slice(&[
             u8::from(b.turn() == Color::Black),
             u8::from(b.is_chess960()),
