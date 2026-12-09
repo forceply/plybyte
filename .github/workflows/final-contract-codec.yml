@@ -1,9 +1,10 @@
 name: Final contract paired supplemental codec qualification
 on:
   push:
-    branches: [experiment/chessdb-final-contract-adoption]
+    branches: [experiment/chessdb-final-contract-adoption, experiment/historical-codec-gate]
     paths:
       - ".github/workflows/final-contract-codec.yml"
+      - "benchmarks/lmdb-qualification/supplement_codec_pair.py"
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,6 +17,7 @@ jobs:
       matrix:
         records: [5000, 25000, 100000]
         kind: [bare, scalar, rich]
+        seed: [668291, 96401]
     env:
       CARGO_BUILD_JOBS: 2
       CARGO_INCREMENTAL: 0
@@ -43,9 +45,9 @@ jobs:
           sha256sum "$RUNNER_TEMP/bins/"* > evidence/binary-hashes.txt
       - name: Native roundtrip and paired codec measurements
         run: |
-          python3 benchmarks/lmdb-qualification/supplement_codec_pair.py --bins "$RUNNER_TEMP/bins" --fixtures "$RUNNER_TEMP/fixtures" --records "${{ matrix.records }}" --kind "${{ matrix.kind }}" --report evidence/report.json
+          python3 benchmarks/lmdb-qualification/supplement_codec_pair.py --bins "$RUNNER_TEMP/bins" --fixtures "$RUNNER_TEMP/fixtures" --records "${{ matrix.records }}" --kind "${{ matrix.kind }}" --seed "${{ matrix.seed }}" --report evidence/report.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: supplement-codec-${{ matrix.records }}-${{ matrix.kind }}
+          name: supplement-codec-${{ matrix.records }}-${{ matrix.kind }}-${{ matrix.seed }}
           path: evidence/

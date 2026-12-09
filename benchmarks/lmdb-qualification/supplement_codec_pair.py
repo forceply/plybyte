@@ -13,9 +13,10 @@ p.add_argument("--fixtures", type=pathlib.Path, required=True)
 p.add_argument("--records", type=int, required=True)
 p.add_argument("--kind", choices=["bare", "scalar", "rich"], required=True)
 p.add_argument("--report", type=pathlib.Path, required=True)
+p.add_argument("--seed", type=int, default=668291)
 a = p.parse_args()
 a.fixtures.mkdir(parents=True, exist_ok=False)
-rng = random.Random(668291)
+rng = random.Random(a.seed)
 arms = {"A": ("A", "A"), "A2": ("A", "A"), "B": ("B", "B"), "B-old": ("B", "A")}
 
 def run(exe, op, fixture):
@@ -29,7 +30,7 @@ def hashes():
 creates = {arm: run(arm, "create", arm) for arm in ("A", "B")}
 before = hashes()
 assert len(before) == 2
-report = dict(records=a.records, kind=a.kind, creates=creates, hashes=before, cells=[])
+report = dict(records=a.records, kind=a.kind, seed=a.seed, creates=creates, hashes=before, cells=[])
 for mode in ("retrieve", "page", "count"):
     rows = {arm: [] for arm in arms}
     for i in range(-1, 30):
@@ -50,9 +51,16 @@ for mode in ("retrieve", "page", "count"):
     a.report.write_text(json.dumps(report, indent=2) + "\n")
     print(mode, stats, flush=True)
 assert hashes() == before, "read-only comparison changed fixture bytes"
-report["regression_flags"] = [c["mode"] for c in report["cells"] if c["stats"]["B"]["ci95"][0] > 1]
-report["inconclusive"] = [c["mode"] for c in report["cells"] if c["stats"]["B"]["ci95"][0] <= 1 < c["stats"]["B"]["ci95"][1]]
-report["accepted"] = False
+# Both the newly written and historical files are production workloads.
+# Never let a fast fresh format hide a regression on an existing database.
+report["regression_flags"] = [f"{c['mode']}:{arm}" for c in report["cells"]
+                              for arm in ("B", "B-old") if c["stats"][arm]["ci95"][0] > 1]
+report["inconclusive"] = [f"{c['mode']}:{arm}" for c in report["cells"]
+                          for arm in ("B", "B-old")
+                          if c["stats"][arm]["ci95"][0] <= 1 < c["stats"][arm]["ci95"][1]]
+report["aa_drift"] = [c["mode"] for c in report["cells"]
+                      if not c["stats"]["A2"]["ci95"][0] <= 1 <= c["stats"]["A2"]["ci95"][1]]
+report["accepted"] = not report["regression_flags"]
 a.report.write_text(json.dumps(report, indent=2) + "\n")
 if report["regression_flags"]:
     raise SystemExit("Unresolved codec latency flags: " + ", ".join(report["regression_flags"]))
