@@ -4,7 +4,7 @@ The initial 0.3.0 distribution is seven Rust crates and six native CLI builds on
 
 ## Rehearsal
 
-The development workspace is the release source. Run the Coordinated direct native qualification workflow for temporary unpublished upstream dependencies. After P0 integrates the final published ChessDB 0.2, GigaChess and CBVault versions and commits the exact lock without source overrides, run the manual Registry-only native release preparation workflow on the intended release revision. It packages directly, installs archive consumers, checks native ABI, tests transactional recovery and prepares native CLI ZIPs on all six platforms. No publication occurs during rehearsal.
+The development workspace is the release source. Run the Coordinated direct native qualification workflow for temporary unpublished upstream dependencies. After P0 integrates the final published ChessDB 0.3.0, GigaChess 0.4.2 and CBVault 0.6.0 versions and commits the exact lock without source overrides, run the manual Registry-only native release preparation workflow on the intended release revision. It packages directly, installs archive consumers, checks native ABI, tests transactional recovery and prepares native CLI ZIPs on all six platforms. No publication occurs during rehearsal.
 
 ## Approval
 

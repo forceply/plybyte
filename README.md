@@ -8,7 +8,7 @@ native chess representations from GigaChess. Search contracts are shared with
 CBVault through ChessDB; the default public facade does not require a database
 adapter or a separate query language.
 
-> **Developer preview 0.3:** The API and physical database format are
+> **Planned developer preview 0.3 (unreleased):** The API and physical database format are
 > experimental. Keep canonical JSONL backups of important data. Before 1.0,
 > breaking changes may be made without compatibility layers.
 
@@ -75,7 +75,7 @@ bindings are not part of this release.
 ## Related projects
 
 - [GigaChess](https://github.com/itshak/gigachess-rs): chess rules, Board96 and moves2.
-- [ChessDB](https://github.com/itshak/chessdb): shared native query contracts.
+- [ChessDB](https://github.com/forceply/chessdb): shared native query contracts.
 - [CBVault](https://github.com/itshak/cbvault): native ChessBase access.
 
 See [integration evidence](docs/canonical-native-v03-integration.md),
