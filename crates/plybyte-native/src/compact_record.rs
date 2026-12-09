@@ -398,47 +398,58 @@ pub fn apply_variations(l: &mut Line, mut b: &[u8]) -> Result<()> {
 /// Borrowed preorder branch traversal. Paths match Hit::variation and the
 /// annotation codec. No owned Line/Node construction. Bounds mirror the
 /// existing owned decoder, including depth, counts and trailing bytes.
-pub(crate) fn visit_variations<'a>(
+pub(crate) fn visit_variations<'a, V>(
     mut bytes: &'a [u8],
     mainline_plies: usize,
     cancel: &impl crate::QueryCancel,
-    mut visit: impl FnMut(&[u32], &'a [u8]) -> Result<()>,
-) -> Result<()> {
-    fn walk<'a>(
+    mut visit: impl FnMut(
+        &[u32],
+        &'a [u8],
+    ) -> std::result::Result<(), chessdb::read::VisitError<Error, V>>,
+) -> std::result::Result<(), chessdb::read::VisitError<Error, V>> {
+    fn walk<'a, V>(
         b: &mut &'a [u8],
         plies: usize,
         path: &mut Vec<u32>,
         cancel: &impl crate::QueryCancel,
-        visit: &mut impl FnMut(&[u32], &'a [u8]) -> Result<()>,
-    ) -> Result<()> {
-        cancel.check()?;
+        visit: &mut impl FnMut(
+            &[u32],
+            &'a [u8],
+        ) -> std::result::Result<(), chessdb::read::VisitError<Error, V>>,
+    ) -> std::result::Result<(), chessdb::read::VisitError<Error, V>> {
+        cancel.check().map_err(chessdb::read::VisitError::Driver)?;
         if path.len() > 256 {
-            return Err(bad("variation depth"));
+            return Err(chessdb::read::VisitError::Driver(bad("variation depth")));
         }
-        let n = count(b)?;
+        let n = count(b).map_err(chessdb::read::VisitError::Driver)?;
         if n > plies || n > b.len() / 8 {
-            return Err(bad("variation branch count"));
+            return Err(chessdb::read::VisitError::Driver(bad(
+                "variation branch count",
+            )));
         }
         let mut prev = None;
         for _ in 0..n {
-            let i = count(b)?;
+            let i = count(b).map_err(chessdb::read::VisitError::Driver)?;
             if i >= plies || prev.is_some_and(|p| p >= i) {
-                return Err(bad("variation branch order/index"));
+                return Err(chessdb::read::VisitError::Driver(bad(
+                    "variation branch order/index",
+                )));
             }
             prev = Some(i);
-            let alts = count(b)?;
+            let alts = count(b).map_err(chessdb::read::VisitError::Driver)?;
             if alts == 0 || alts > b.len() / 8 {
-                return Err(bad("alternative count"));
+                return Err(chessdb::read::VisitError::Driver(bad("alternative count")));
             }
             for j in 0..alts {
-                cancel.check()?;
+                cancel.check().map_err(chessdb::read::VisitError::Driver)?;
                 if path.len() >= 256 {
-                    return Err(bad("variation depth"));
+                    return Err(chessdb::read::VisitError::Driver(bad("variation depth")));
                 }
-                let words = count(b)?
+                let words = count(b)
+                    .map_err(chessdb::read::VisitError::Driver)?
                     .checked_mul(2)
-                    .ok_or_else(|| bad("variation words"))?;
-                let line = take(b, words)?;
+                    .ok_or_else(|| chessdb::read::VisitError::Driver(bad("variation words")))?;
+                let line = take(b, words).map_err(chessdb::read::VisitError::Driver)?;
                 path.extend([i as u32, j as u32]);
                 visit(path, line)?;
                 walk(b, words / 2, path, cancel, visit)?;
@@ -448,7 +459,7 @@ pub(crate) fn visit_variations<'a>(
         Ok(())
     }
     if bytes.len() > MAX_PAYLOAD {
-        return Err(bad("variation limit"));
+        return Err(chessdb::read::VisitError::Driver(bad("variation limit")));
     }
     walk(
         &mut bytes,
@@ -458,7 +469,9 @@ pub(crate) fn visit_variations<'a>(
         &mut visit,
     )?;
     if !bytes.is_empty() {
-        return Err(bad("trailing variation bytes"));
+        return Err(chessdb::read::VisitError::Driver(bad(
+            "trailing variation bytes",
+        )));
     }
     Ok(())
 }

@@ -43,6 +43,41 @@ impl Default for FragmentQuery {
 fn invalid(s: &str) -> Error {
     Error::Invalid(s.into())
 }
+/// Private selective bitboard primitive. Lane order is the native summary layout.
+/// Only precompiled active lanes are read.
+#[inline]
+fn holds_lanes(
+    board: &Board,
+    required: &[u64; 14],
+    alternatives: &[u64; 14],
+    forbidden: &[u64; 14],
+    active: &[usize],
+    has_or: bool,
+) -> bool {
+    const COLORS: [Color; 2] = [Color::White, Color::Black];
+    const ROLES: [Role; 6] = [
+        Role::Pawn,
+        Role::Knight,
+        Role::Bishop,
+        Role::Rook,
+        Role::Queen,
+        Role::King,
+    ];
+    let mut or_match = !has_or;
+    for &i in active {
+        let have = if i < 12 {
+            board.piece_bb(COLORS[i / 6], ROLES[i % 6])
+        } else {
+            board.occ_color(COLORS[i - 12])
+        };
+        if have & required[i] != required[i] || have & forbidden[i] != 0 {
+            return false;
+        }
+        or_match |= have & alternatives[i] != 0;
+    }
+    or_match
+}
+
 fn man_lane(m: Man) -> usize {
     let color = match m {
         Man::Piece(c, _) | Man::Any(c) => c,
@@ -263,7 +298,7 @@ impl CompiledFragment {
     }
     pub fn holds(&self, b: &Board) -> bool {
         self.orientations.iter().any(|o| {
-            chessdb::matcher::holds_lanes(
+            holds_lanes(
                 b,
                 &o.required,
                 &o.alternatives,

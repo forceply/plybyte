@@ -2156,20 +2156,43 @@ impl Pinned<'_> {
         &'a self,
         id: GameId,
         c: &impl QueryCancel,
-        visit: impl FnMut(&[u32], &'a [u8]) -> Result<()>,
+        mut visit: impl FnMut(&[u32], &'a [u8]) -> Result<()>,
     ) -> Result<()> {
-        c.check()?;
+        use chessdb::read::VisitError;
+        self.visit_borrowed_variations_typed(id, c, |path, words| {
+            visit(path, words).map_err(VisitError::Visitor)
+        })
+        .map_err(|e| match e {
+            VisitError::Request(e) | VisitError::Driver(e) | VisitError::Visitor(e) => e,
+        })
+    }
+    pub(crate) fn visit_borrowed_variations_typed<'a, V>(
+        &'a self,
+        id: GameId,
+        c: &impl QueryCancel,
+        visit: impl FnMut(
+            &[u32],
+            &'a [u8],
+        ) -> std::result::Result<(), chessdb::read::VisitError<Error, V>>,
+    ) -> std::result::Result<(), chessdb::read::VisitError<Error, V>> {
+        c.check().map_err(chessdb::read::VisitError::Driver)?;
         let header = self
             .tables
             .header
             .get(self.tx, &key(id))
-            .map_err(io)?
-            .ok_or(Error::NotFound)?;
-        let (actual, plies) = compact_record::header_identity(header)?;
+            .map_err(|e| chessdb::read::VisitError::Driver(io(e)))?
+            .ok_or(chessdb::read::VisitError::Driver(Error::NotFound))?;
+        let (actual, plies) =
+            compact_record::header_identity(header).map_err(chessdb::read::VisitError::Driver)?;
         if actual != id {
-            return Err(bad("header ID"));
+            return Err(chessdb::read::VisitError::Driver(bad("header ID")));
         }
-        if let Some(bytes) = self.tables.variations.get(self.tx, &key(id)).map_err(io)? {
+        if let Some(bytes) = self
+            .tables
+            .variations
+            .get(self.tx, &key(id))
+            .map_err(|e| chessdb::read::VisitError::Driver(io(e)))?
+        {
             compact_record::visit_variations(bytes, plies as usize, c, visit)?;
         }
         Ok(())

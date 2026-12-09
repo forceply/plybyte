@@ -1123,17 +1123,21 @@ impl chessdb::BorrowedMainline for ReadSnapshot<'_> {
 }
 impl chessdb::BorrowedVariations for ReadSnapshot<'_> {
     type Scratch = ();
-    fn visit_variations(
+    fn visit_variations<V>(
         &self,
         id: chessdb::GameId,
         _: &mut (),
-        mut visit: impl FnMut(&[u32], chessdb::VariationLine<'_>) -> plybyte_core::Result<()>,
-    ) -> plybyte_core::Result<()> {
-        ReadSnapshot::visit_variations(self, GameId(id.0), |path, line| {
-            let view = chessdb::VariationLine::from_le_bytes(line.words)
-                .map_err(|_| Error::Corrupt("odd shared variation words".into()))?;
-            visit(path, view)
-        })
+        mut visit: impl FnMut(&[u32], chessdb::VariationLine<'_>) -> std::result::Result<(), V>,
+    ) -> std::result::Result<(), chessdb::read::VisitError<Self::Error, V>> {
+        use chessdb::read::VisitError;
+        self.inner
+            .visit_borrowed_variations_typed(GameId(id.0), self.cancel, |path, words| {
+                let view = chessdb::VariationLine::from_le_bytes(words).map_err(|_| {
+                    VisitError::Driver(Error::Corrupt("odd shared variation words".into()))
+                })?;
+                visit(path, view).map_err(VisitError::Visitor)?;
+                self.cancel.check().map_err(VisitError::Driver)
+            })
     }
 }
 

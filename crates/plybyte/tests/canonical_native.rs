@@ -357,9 +357,38 @@ fn shared_native_metadata_pages_and_borrowed_access() {
                     assert_eq!(path, &[0, 0]);
                     assert_eq!(line.moves().count(), 2);
                     variants += 1;
-                    Ok(())
+                    Ok::<_, std::convert::Infallible>(())
                 },
-            )?;
+            )
+            .unwrap();
+
+            #[derive(Debug, PartialEq, Eq)]
+            struct Destination(u32);
+            let mut callbacks = 0;
+            let failure = BorrowedVariations::visit_variations(
+                s,
+                chessdb::GameId(1),
+                &mut scratch,
+                |_, _| {
+                    callbacks += 1;
+                    Err(Destination(17))
+                },
+            );
+            assert_eq!(callbacks, 1);
+            assert!(matches!(
+                failure,
+                Err(chessdb::read::VisitError::Visitor(Destination(17)))
+            ));
+            let failure = BorrowedVariations::visit_variations(
+                s,
+                chessdb::GameId(u64::MAX),
+                &mut scratch,
+                |_, _| Ok::<_, Destination>(()),
+            );
+            assert!(matches!(
+                failure,
+                Err(chessdb::read::VisitError::Driver(Error::NotFound))
+            ));
             assert_eq!(variants, 1);
             Ok(next)
         })
