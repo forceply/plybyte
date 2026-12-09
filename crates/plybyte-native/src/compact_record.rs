@@ -74,7 +74,7 @@ type ScalarPrefix<'a> = (PartialDate, [Fact<u32>; 2], LegacyResult, Option<&'a s
 /// date/rating facts and short ECO. All unusual or malformed prefixes use
 /// the authoritative serde decoder, including noncanonical historical bytes.
 #[inline]
-fn common_opening_prefix(mut b: &[u8]) -> Option<ScalarPrefix<'_>> {
+fn common_scalar_prefix(mut b: &[u8]) -> Option<(ScalarPrefix<'_>, &[u8])> {
     let [0, 0, 0, 0, tail @ ..] = b else {
         return None;
     };
@@ -144,14 +144,53 @@ fn common_opening_prefix(mut b: &[u8]) -> Option<ScalarPrefix<'_>> {
         [4, tail @ ..] => (LegacyResult::Unknown, tail),
         _ => return None,
     };
-    let eco = match b {
-        [0, ..] => None,
+    let (eco, rest) = match b {
+        [0, tail @ ..] => (None, tail),
         [1, len @ 0..=250, tail @ ..] => {
-            Some(std::str::from_utf8(tail.get(..usize::from(*len))?).ok()?)
+            let (text, rest) = tail.split_at_checked(usize::from(*len))?;
+            (Some(std::str::from_utf8(text).ok()?), rest)
         }
         _ => return None,
     };
-    Some((PartialDate { year, month, day }, ratings, result, eco))
+    Some((
+        (PartialDate { year, month, day }, ratings, result, eco),
+        rest,
+    ))
+}
+
+#[inline]
+fn common_opening_prefix(b: &[u8]) -> Option<ScalarPrefix<'_>> {
+    common_scalar_prefix(b).map(|(prefix, _)| prefix)
+}
+
+/// Full owned-tail decode only for the proven common representation.
+/// A nonempty tag map, native entity ID, unusual fact or trailing byte
+/// is always handled by the original full checked serde decoder.
+#[inline]
+fn common_owned_tail(b: &[u8]) -> Option<Tail> {
+    let ((date, ratings, result, eco), rest) = common_scalar_prefix(b)?;
+    let (round, rest) = match rest {
+        [0, tail @ ..] => (None, tail),
+        [1, len @ 0..=250, tail @ ..] => {
+            let (text, tail) = tail.split_at_checked(usize::from(*len))?;
+            (Some(std::str::from_utf8(text).ok()?), tail)
+        }
+        _ => return None,
+    };
+    // Empty bincode map and exact end of frame, not just a prefix.
+    if rest != [0] {
+        return None;
+    }
+    Some((
+        [None; 4],
+        date,
+        RatingWire(ratings[0]),
+        RatingWire(ratings[1]),
+        result,
+        eco.map(str::to_owned),
+        round.map(str::to_owned),
+        Default::default(),
+    ))
 }
 
 fn serde_opening_prefix(b: &[u8]) -> Result<ScalarPrefix<'_>> {
@@ -221,7 +260,10 @@ pub(crate) fn borrowed_projection(b: &[u8]) -> Result<(OpeningProjection<'_>, Op
 pub fn decode_header(b: &[u8], mut name: impl FnMut(u32) -> Result<String>) -> Result<Header> {
     let (id, mainline_plies) = header_identity(b)?;
     let (ids, date, white_elo, black_elo, result, eco, round, tags): Tail =
-        opts().deserialize(&b[28..]).map_err(bad)?;
+        match common_owned_tail(&b[28..]) {
+            Some(tail) => tail,
+            None => opts().deserialize(&b[28..]).map_err(bad)?,
+        };
     // Four fixed fields: no temporary heap vector before the owned Header.
     let mut entity = |i: usize| -> Result<Entity> {
         let n = u32::from_le_bytes(b[12 + 4 * i..16 + 4 * i].try_into().unwrap());
@@ -699,6 +741,50 @@ pub fn apply_annotations(l: &mut Line, b: &[u8]) -> Result<()> {
 #[cfg(test)]
 mod prefix_tests {
     use super::*;
+    #[test]
+    fn owned_tail_matches_full_serde_and_never_accepts_trailing_or_truncated_frame() {
+        for eco in [None, Some(""), Some("B20"), Some("é")] {
+            for round in [None, Some(""), Some("3.2"), Some("十二")] {
+                let mut payload = opts()
+                    .serialize(&(
+                        [None::<EntityId>; 4],
+                        PartialDate {
+                            year: 2024,
+                            month: Some(2),
+                            day: None,
+                        },
+                        RatingWire(Fact::Value(2400)),
+                        RatingWire(Fact::Missing),
+                        LegacyResult::Draw,
+                        eco,
+                        round,
+                        std::collections::BTreeMap::<String, String>::new(),
+                    ))
+                    .unwrap();
+                assert_eq!(
+                    common_owned_tail(&payload).unwrap(),
+                    opts().deserialize::<Tail>(&payload).unwrap()
+                );
+                for end in 0..payload.len() {
+                    assert!(common_owned_tail(&payload[..end]).is_none());
+                }
+                payload.push(0);
+                assert!(common_owned_tail(&payload).is_none());
+                payload.pop();
+                for i in 0..payload.len() {
+                    let old = payload[i];
+                    for byte in 0..=255 {
+                        payload[i] = byte;
+                        if let Some(fast) = common_owned_tail(&payload) {
+                            assert_eq!(fast, opts().deserialize::<Tail>(&payload).unwrap());
+                        }
+                    }
+                    payload[i] = old;
+                }
+            }
+        }
+    }
+
     #[test]
     fn common_prefix_matches_authoritative_serde_for_values_and_malformed_bytes() {
         let ratings = [
