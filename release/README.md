@@ -11,3 +11,17 @@ The development workspace is the release source. Run the Coordinated direct nati
 Only the manual Explicitly approved publication workflow can publish. Set PLYBYTE_PUBLICATION_ENABLED=true only after owner acceptance; protect the crates-io and github-release environments with owner approval. Configure crates.io Trusted Publishing for each crate against this repository, workflow release-publish.yml and crates-io environment; for initial namespace bootstrap only, use the temporary environment secret CARGO_REGISTRY_TOKEN. Supply the successful registry-only preparation run ID, exact tag and confirmation. Rust crates are published in dependency order; the separate GitHub target prepares a draft prerelease. No PyPI/npm environments or credentials are required.
 
 All API and storage contracts remain experimental before 1.0. Preserve canonical JSONL backups.
+
+## First-publication authentication
+
+The initial seven-crate Rust family (plybyte-lmdb-sys, plybyte-heed3,
+plybyte-core, plybyte-index, plybyte-native, plybyte and plybyte-cli)
+uses the existing Cargo registry credential in the bootstrap mode.
+Trusted Publishing is only appropriate after the individual registry
+packages have been registered and their publisher configured. No
+additional manual environment approval is expected under the owner's
+publication policy. Retain the exact tag, qualified bundle, package
+identity, dependency order, registry download and consumer checks.
+The release enablement gate stays closed until native and registry
+qualification is complete. Historical release instructions referring
+to OIDC as the default are superseded by this section.

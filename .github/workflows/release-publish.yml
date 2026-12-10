@@ -16,10 +16,10 @@ on:
         type: string
         required: true
       cargo_auth:
-        description: Bootstrap new crates with temporary environment secret; otherwise OIDC
+        description: First publication uses the configured Cargo registry credential; trusted only for registered crates
         type: choice
-        options: [trusted, bootstrap]
-        default: trusted
+        options: [bootstrap, trusted]
+        default: bootstrap
 permissions:
   contents: read
 concurrency:
