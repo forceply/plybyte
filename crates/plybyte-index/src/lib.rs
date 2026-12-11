@@ -59,10 +59,10 @@ impl Key {
         let mut rooks = [64; 4];
         for (i, rook) in rooks.iter_mut().enumerate() {
             if rights & (1 << i) != 0 {
-                *rook = b.castling_rook_square(i as u8).0;
+                *rook = b.castling_rook_square(i as u8).index() as u8;
             }
         }
-        let ep = b.legal_en_passant().map_or(64, |s| s.0);
+        let ep = b.legal_en_passant().map_or(64, |s| s.index() as u8);
         bytes[32..36].copy_from_slice(&[
             u8::from(b.turn() == Color::Black),
             u8::from(b.is_chess960()),
