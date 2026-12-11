@@ -10,8 +10,8 @@ rust-version = "1.88"
 repository = "https://github.com/forceply/plybyte"
 
 [workspace.dependencies]
-gigachess = "0.4.1"
-chessdb = { version = "0.2.1", features = ["serde"] }
+gigachess = "0.5.1"
+chessdb = { version = "0.3.0", features = ["serde"] }
 plybyte-core = { path = "crates/plybyte-core", version = "=0.3.0" }
 plybyte = { path = "crates/plybyte", version = "=0.3.0" }
 plybyte-conformance = { path = "crates/plybyte-conformance" }
@@ -19,9 +19,11 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Temporary development overrides; registry-only publication requires CBVault 0.5.1.
 [patch.crates-io]
-cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "2726513bc355d00215b46dac6fdff7c79f6decb9" }
-cbvault-format = { git = "https://github.com/itshak/cbvault.git", rev = "2726513bc355d00215b46dac6fdff7c79f6decb9" }
-cbvault-chess = { git = "https://github.com/itshak/cbvault.git", rev = "2726513bc355d00215b46dac6fdff7c79f6decb9" }
+cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "93d2d80f20944b1ec37df0a64d99acaeb4696658" }
+cbvault-format = { git = "https://github.com/itshak/cbvault.git", rev = "93d2d80f20944b1ec37df0a64d99acaeb4696658" }
+cbvault-chess = { git = "https://github.com/itshak/cbvault.git", rev = "93d2d80f20944b1ec37df0a64d99acaeb4696658" }
 
-chessdb = { git = "https://github.com/itshak/chessdb.git", rev = "d187430fb6435d824a8e19e820b3ea50ab550042" }
-chessdb-exec = { git = "https://github.com/itshak/chessdb.git", rev = "d187430fb6435d824a8e19e820b3ea50ab550042" }
+chessdb = { git = "https://github.com/forceply/chessdb.git", rev = "a913f906c3a618217d4cbc083f96389dc08804e0" }
+chessdb-exec = { git = "https://github.com/forceply/chessdb.git", rev = "a913f906c3a618217d4cbc083f96389dc08804e0" }
+
+gigachess = { git = "https://github.com/itshak/gigachess-rs.git", rev = "76dab009047e4e852b204f230fa4eb25ac49e82c" }

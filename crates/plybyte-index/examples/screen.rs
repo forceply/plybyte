@@ -47,7 +47,7 @@ fn generate(n: usize) -> (Vec<Game>, Start) {
                 legal
                     .iter()
                     .copied()
-                    .find(|m| m.from().0 == 12 && m.to().0 == 28)
+                    .find(|m| m.from().index() == 12 && m.to().index() == 28)
                     .unwrap()
             } else {
                 m
