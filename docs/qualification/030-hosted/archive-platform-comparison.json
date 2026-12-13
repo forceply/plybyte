@@ -1,0 +1,42 @@
+{
+  "plybyte-0.3.0.crate": {
+    "changed_members": 18,
+    "line_ending_only": 17,
+    "other_members": [
+      "plybyte-0.3.0/Cargo.lock"
+    ]
+  },
+  "plybyte-core-0.3.0.crate": {
+    "changed_members": 6,
+    "line_ending_only": 5,
+    "other_members": [
+      "plybyte-core-0.3.0/Cargo.lock"
+    ]
+  },
+  "plybyte-heed3-0.3.0.crate": {
+    "changed_members": 27,
+    "line_ending_only": 26,
+    "other_members": [
+      "plybyte-heed3-0.3.0/Cargo.lock"
+    ]
+  },
+  "plybyte-index-0.3.0.crate": {
+    "changed_members": 30,
+    "line_ending_only": 29,
+    "other_members": [
+      "plybyte-index-0.3.0/Cargo.lock"
+    ]
+  },
+  "plybyte-lmdb-sys-0.3.0.crate": {
+    "changed_members": 8,
+    "line_ending_only": 8,
+    "other_members": []
+  },
+  "plybyte-native-0.3.0.crate": {
+    "changed_members": 19,
+    "line_ending_only": 18,
+    "other_members": [
+      "plybyte-native-0.3.0/Cargo.lock"
+    ]
+  }
+}

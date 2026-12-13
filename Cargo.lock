@@ -171,7 +171,7 @@ dependencies = [
 [[package]]
 name = "chessdb"
 version = "0.4.0"
-source = "git+https://github.com/forceply/chessdb.git?rev=e8856463a7ee4feb62f78c89b845f27974633df3#e8856463a7ee4feb62f78c89b845f27974633df3"
+source = "git+https://github.com/forceply/chessdb.git?rev=86bdaeb75f037595f6a580a410e8b636ea8bb2b3#86bdaeb75f037595f6a580a410e8b636ea8bb2b3"
 dependencies = [
  "gigachess",
  "serde",
@@ -181,7 +181,7 @@ dependencies = [
 [[package]]
 name = "chessdb-conformance"
 version = "0.4.0"
-source = "git+https://github.com/forceply/chessdb.git?rev=e8856463a7ee4feb62f78c89b845f27974633df3#e8856463a7ee4feb62f78c89b845f27974633df3"
+source = "git+https://github.com/forceply/chessdb.git?rev=86bdaeb75f037595f6a580a410e8b636ea8bb2b3#86bdaeb75f037595f6a580a410e8b636ea8bb2b3"
 dependencies = [
  "chessdb",
 ]
@@ -189,7 +189,7 @@ dependencies = [
 [[package]]
 name = "chessdb-exec"
 version = "0.4.0"
-source = "git+https://github.com/forceply/chessdb.git?rev=e8856463a7ee4feb62f78c89b845f27974633df3#e8856463a7ee4feb62f78c89b845f27974633df3"
+source = "git+https://github.com/forceply/chessdb.git?rev=86bdaeb75f037595f6a580a410e8b636ea8bb2b3#86bdaeb75f037595f6a580a410e8b636ea8bb2b3"
 dependencies = [
  "chessdb",
  "gigachess",

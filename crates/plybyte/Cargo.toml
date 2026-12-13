@@ -80,3 +80,7 @@ required-features = ["native", "research"]
 [[test]]
 name = "native_preview"
 required-features = ["native", "research"]
+
+[[example]]
+name = "native_oracle_lab"
+required-features = ["native", "research"]

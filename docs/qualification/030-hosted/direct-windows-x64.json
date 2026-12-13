@@ -1,0 +1,108 @@
+{
+  "mode": "coordinated",
+  "source_revision": "3a10306966e5baf4d34503901be9306c6fffcec6",
+  "upstream_sources": {
+    "cbvault": "git+https://github.com/itshak/cbvault.git?rev=35092e52d84cd56a3a60df6f1793c124e182b746#35092e52d84cd56a3a60df6f1793c124e182b746",
+    "cbvault-chess": "git+https://github.com/itshak/cbvault.git?rev=35092e52d84cd56a3a60df6f1793c124e182b746#35092e52d84cd56a3a60df6f1793c124e182b746",
+    "cbvault-format": "git+https://github.com/itshak/cbvault.git?rev=35092e52d84cd56a3a60df6f1793c124e182b746#35092e52d84cd56a3a60df6f1793c124e182b746",
+    "chessdb": "git+https://github.com/forceply/chessdb.git?rev=e8856463a7ee4feb62f78c89b845f27974633df3#e8856463a7ee4feb62f78c89b845f27974633df3",
+    "chessdb-conformance": "git+https://github.com/forceply/chessdb.git?rev=e8856463a7ee4feb62f78c89b845f27974633df3#e8856463a7ee4feb62f78c89b845f27974633df3",
+    "chessdb-exec": "git+https://github.com/forceply/chessdb.git?rev=e8856463a7ee4feb62f78c89b845f27974633df3#e8856463a7ee4feb62f78c89b845f27974633df3",
+    "gigachess": "registry+https://github.com/rust-lang/crates.io-index"
+  },
+  "version": "0.3.0",
+  "packages": [
+    {
+      "name": "plybyte-core",
+      "sha256": "1952ba184d2176a746a81cb3eac58200456919dcc757d9d5b5dc2ee0f8bfa23f",
+      "bytes": 10418,
+      "license": "MIT",
+      "rust_version": "1.88"
+    },
+    {
+      "name": "plybyte-lmdb-sys",
+      "sha256": "f966c89a03b25a44ac66bfce35bd7a4a44fe6e2de407f3ba2b6d78f09dad07f5",
+      "bytes": 157578,
+      "license": "Apache-2.0 AND OLDAP-2.8",
+      "rust_version": "1.88"
+    },
+    {
+      "name": "plybyte-heed3",
+      "sha256": "dd29f59aa9294809cb12e96bd1c191324268a7fe74dac0e7e42772d4713217bb",
+      "bytes": 79697,
+      "license": "MIT",
+      "rust_version": "1.88"
+    },
+    {
+      "name": "plybyte-index",
+      "sha256": "ca9873dfcb8b3fc0b9f0e2258e9a2c2c68c32ac0117e8c8c554d81ef9ab3b4c0",
+      "bytes": 92434,
+      "license": "MIT",
+      "rust_version": "1.88"
+    },
+    {
+      "name": "plybyte-native",
+      "sha256": "5ee658d24a8387011b0505eb1e8425703797884fa66f857a6eb9850931b8678a",
+      "bytes": 107243,
+      "license": "MIT",
+      "rust_version": "1.88"
+    },
+    {
+      "name": "plybyte",
+      "sha256": "335636a85b3e6fe22499c5d8f63bca3dfe8e548d155217f207ae6813b78ba1f8",
+      "bytes": 21365,
+      "license": "MIT",
+      "rust_version": "1.88"
+    }
+  ],
+  "archive_builds": true,
+  "publication": false,
+  "private_cli_archive_sha256": "e1c4f9173ed7c0c9247064e67a5d7b336c4bd8a6a5cb62d1863b7ea8cdd8a90e",
+  "development_upstream_archives": [
+    {
+      "name": "chessdb",
+      "version": "0.4.0",
+      "sha256": "0b692715bfaa5ed3cea3b5d535b873e419cb4b002d3fb6138ebd2fb8ecad8c36"
+    },
+    {
+      "name": "chessdb-exec",
+      "version": "0.4.0",
+      "sha256": "5003603ef06c6949175bbb545f79883b7aa711fe6d41e5463b3d6a793649e207"
+    },
+    {
+      "name": "chessdb-conformance",
+      "version": "0.4.0",
+      "sha256": "7ea22c15580b25b068e4ad6fcbff0410863d1c36330425b170726242cc17e40c"
+    },
+    {
+      "name": "cbvault-format",
+      "version": "0.6.0",
+      "sha256": "e7299222b6deb85af9a7279c7d3d8b796baeb1874294c2b9987c066a0564693b"
+    },
+    {
+      "name": "cbvault-chess",
+      "version": "0.6.0",
+      "sha256": "21623a5ae4cb7b809bb2a8bfb37e5f393ac3ed2b3a2957c79f0a37ff925b5678"
+    },
+    {
+      "name": "cbvault",
+      "version": "0.6.0",
+      "sha256": "fa09b99ea6d9bad71e1c7a79605ad134ad4428fc7a36957f0b328b63bf4067b4"
+    },
+    {
+      "name": "cbvault-cli",
+      "version": "0.6.0",
+      "sha256": "4c7f726cd0dfe70e462d7b9a2c7e41ac05bd305a8e4aa488bf518d3d85451778"
+    }
+  ],
+  "abi": {
+    "layout_and_constants": 157,
+    "function_declarations": 69
+  },
+  "abi_verified": true,
+  "msrv": "1.88.0",
+  "external_archive_install_verified": true,
+  "cargo_link_conflict_verified": true,
+  "real_link_probe": "PlyByte expected 1.0.3 actual 0.9.70; Other expected 0.9.70 actual 0.9.70",
+  "cli_sha256": "8e6853b15403e2bfd3d01b3e351e9b5b7fa4a9bbb896b7fc54d7bc3ef74bbd5d"
+}

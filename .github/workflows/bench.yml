@@ -84,6 +84,11 @@ jobs:
           if [ "$TIER" = smoke ]; then
             cmp results/workload-plan.json results/streaming-workload-plan.json
           fi
+      - name: Qualify unchanged oracle plan on ordinary native database
+        if: ${{ !cancelled() && steps.stream.outcome == 'success' }}
+        run: |
+          cargo +1.88.0 build --release --locked -p plybyte --features research --example native_oracle_lab
+          python3 scripts/check-native-oracle-lab.py target/release/examples/native_oracle_lab "$RUNNER_TEMP/plybyte-canonical/games.jsonl" results/streaming-workload-plan.json "$RUNNER_TEMP/plybyte-native-oracle" results/native-oracle-lab.json
       - name: Build registered integrated release comparisons
         id: integrated_build
         if: ${{ !cancelled() && steps.stream.outcome == 'success' && hashFiles('benchmarks/integrated/registrations.json') != '' }}
@@ -124,4 +129,4 @@ jobs:
           retention-days: 14
       - name: Clean scratch
         if: always()
-        run: rm -rf "$RUNNER_TEMP/plybyte-corpus" "$RUNNER_TEMP/plybyte-special" "$RUNNER_TEMP/plybyte-canonical" "$RUNNER_TEMP/plybyte-integrated" "$RUNNER_TEMP/plybyte-duckdb" "$RUNNER_TEMP/plybyte-duckdb.zip" "$RUNNER_TEMP/plybyte-column-control" "$RUNNER_TEMP/plybyte-column-venv" "$RUNNER_TEMP/plybyte-recovery"
+        run: rm -rf "$RUNNER_TEMP/plybyte-corpus" "$RUNNER_TEMP/plybyte-special" "$RUNNER_TEMP/plybyte-canonical" "$RUNNER_TEMP/plybyte-integrated" "$RUNNER_TEMP/plybyte-duckdb" "$RUNNER_TEMP/plybyte-duckdb.zip" "$RUNNER_TEMP/plybyte-column-control" "$RUNNER_TEMP/plybyte-column-venv" "$RUNNER_TEMP/plybyte-recovery" "$RUNNER_TEMP/plybyte-native-oracle"

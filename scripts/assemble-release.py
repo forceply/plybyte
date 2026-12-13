@@ -7,12 +7,16 @@ version=tomllib.loads((ROOT/"Cargo.toml").read_text())["workspace"]["package"]["
 sha=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()
 platforms=["linux-x64","linux-arm64","macos-x64","macos-arm64","windows-x64","windows-arm64"]
 (out/"cargo").mkdir();(out/"github").mkdir();(out/"receipts").mkdir()
+canonical_hashes=None
 for platform in platforms:
     p=inputs/f"direct-{platform}"
     r=json.loads((p/"report.json").read_text())
     assert r["source_revision"]==sha and r["version"]==version and r["mode"]=="registry"
     assert r["archive_builds"] and r["external_archive_install_verified"] and r["cargo_link_conflict_verified"]
     assert {a["name"] for a in r["packages"]}=={"plybyte-core","plybyte-lmdb-sys","plybyte-heed3","plybyte-index","plybyte-native","plybyte"} and len(r["packages"])==6
+    package_hashes={a["name"]:a["sha256"] for a in r["packages"]}
+    if canonical_hashes is None:canonical_hashes=package_hashes
+    assert package_hashes==canonical_hashes, (platform,package_hashes,canonical_hashes)
     for a in r["packages"]:
         f=p/"cargo"/f'{a["name"]}-{version}.crate'
         assert hashlib.sha256(f.read_bytes()).hexdigest()==a["sha256"]
