@@ -1,0 +1,68 @@
+{
+  "source": "82ecbeafa0734a898a29789bb5775973601e613a",
+  "foundation_run": 49159261751,
+  "packages": {
+    "gigachess": {
+      "version": "0.5.1",
+      "sha256": "22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c",
+      "source": "76dab009047e4e852b204f230fa4eb25ac49e82c",
+      "bytes": 926466,
+      "archive": "gigachess-0.5.1.crate"
+    },
+    "chessdb": {
+      "version": "0.4.0",
+      "sha256": "414dad2a1bce899dd3c95665aa1a43255601736b22d05b665ea32795d511f119",
+      "source": "86bdaeb75f037595f6a580a410e8b636ea8bb2b3",
+      "bytes": 105876,
+      "archive": "chessdb-0.4.0.crate"
+    },
+    "chessdb-exec": {
+      "version": "0.4.0",
+      "sha256": "f5621c91bc37b9afe07a6db670b26c59b5fae70af28036591ce9cf7d5c356d3a",
+      "source": "86bdaeb75f037595f6a580a410e8b636ea8bb2b3",
+      "bytes": 47335,
+      "archive": "chessdb-exec-0.4.0.crate"
+    },
+    "chessdb-conformance": {
+      "version": "0.4.0",
+      "sha256": "4f18927bac090b9e799236d9689ad2971c7871d55e55cf2ab738d54f5c44d5f0",
+      "source": "86bdaeb75f037595f6a580a410e8b636ea8bb2b3",
+      "bytes": 18165,
+      "archive": "chessdb-conformance-0.4.0.crate"
+    },
+    "cbvault-format": {
+      "version": "0.6.0",
+      "sha256": "b509111fb9c18f7b73dc534053fe8e29dd6fd2c6ebf7ea21d7636f303a6aba30",
+      "source": "82ecbeafa0734a898a29789bb5775973601e613a",
+      "bytes": 200786,
+      "archive": "cbvault-format-0.6.0.crate"
+    },
+    "cbvault-chess": {
+      "version": "0.6.0",
+      "sha256": "5e7bb3a5302ec0eda0ebc5537d5b7bad8f7d7928aa6c381e8750c86e525eb99e",
+      "source": "82ecbeafa0734a898a29789bb5775973601e613a",
+      "bytes": 53300,
+      "archive": "cbvault-chess-0.6.0.crate"
+    },
+    "cbvault": {
+      "version": "0.6.0",
+      "sha256": "26469ce14b75a9491d785514f301800f721dda24efdd4ab5703daab09cdefbb4",
+      "source": "82ecbeafa0734a898a29789bb5775973601e613a",
+      "bytes": 356944,
+      "archive": "cbvault-0.6.0.crate"
+    },
+    "cbvault-cli": {
+      "version": "0.6.0",
+      "sha256": "b92f6d7c111f6bdd34328133110834ccdcab43ea8ef9fee42abb615f5e678c3f",
+      "source": "82ecbeafa0734a898a29789bb5775973601e613a",
+      "bytes": 31109,
+      "archive": "cbvault-cli-0.6.0.crate"
+    }
+  },
+  "passed": true,
+  "registry_only": true,
+  "msrv": "1.88.0",
+  "cli_install": true,
+  "external_consumer": true,
+  "cli_binary_sha256": "20127766eb297307670bc69539a3ec7790dc446f7a0bb6c8ccd17d898dee7d1d"
+}

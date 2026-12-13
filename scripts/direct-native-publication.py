@@ -138,13 +138,44 @@ def config_for(path, registry):
                     '[source.qualification]\nlocal-registry='+json.dumps(registry.as_posix())+'\n')
 
 
+def staged_upstream_archives(directory, sources):
+    """Verify exact coordinator archive bytes against committed receipts.
+    No upstream repackaging, and no unreviewed dependency source change.
+    """
+    receipts = ROOT / "docs/qualification/030-final-inputs"
+    foundation = json.loads((receipts / "chessdb-receipt.json").read_text())
+    expected = json.loads((receipts / "cbvault-receipt.json").read_text())
+    actual = json.loads((directory / "receipt.json").read_text())
+    assert actual == expected, "CBVault archive receipt differs from frozen input"
+    assert expected["passed"] and expected["registry_only"] and expected["external_consumer"]
+    assert expected["foundation_run"] == 49159261751
+    assert foundation["qualification"]["registry_only"]
+    names = ["gigachess", *CHESSDB_ORDER, *CB_ORDER]
+    assert set(expected["packages"]) == set(names)
+    for name in names:
+        entry = expected["packages"][name]
+        if name in ["gigachess", *CHESSDB_ORDER]:
+            assert entry == foundation[name], (name, "foundation receipt mismatch")
+        if name != "gigachess" and name != "cbvault-cli":
+            assert sources[name].endswith("#" + entry["source"]), (name, sources[name])
+        if name in CB_ORDER:
+            assert entry["source"] == expected["source"]
+        archive = directory / "archives" / f'{name}-{entry["version"]}.crate'
+        assert archive.name == entry["archive"]
+        assert archive.stat().st_size == entry["bytes"]
+        assert hashlib.sha256(archive.read_bytes()).hexdigest() == entry["sha256"], name
+        yield archive, entry
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("output",type=Path)
     ap.add_argument("--mode",choices=["coordinated","registry"],required=True)
     ap.add_argument("--msrv",default="1.88.0")
     ap.add_argument("--archive-only",action="store_true")
+    ap.add_argument("--staged-upstream",type=Path,help="Exact coordinator CBVault staged archive artifact")
     a=ap.parse_args()
+    if a.staged_upstream and a.mode != "coordinated":
+        ap.error("--staged-upstream requires coordinated mode")
     out=a.output.resolve()
     out.mkdir(parents=True,exist_ok=False)
     cargo_out=out/"cargo"; cargo_out.mkdir()
@@ -191,17 +222,22 @@ def main():
             upstream_roots[name] = (dest,pkg["version"])
         mirror_locked(lockfiles,registry)
         upstream_reports = []
-        for name in ("gigachess","chessdb","cbvault"):
-            if name not in upstream_roots:
-                continue
-            source,version = upstream_roots[name]
-            names = CB_ORDER if name == "cbvault" else CHESSDB_ORDER if name == "chessdb" else [name]
-            for crate in names:
-                archives = package(source,out/("target-"+name),[crate],cfg)
-                archive = archives/f"{crate}-{version}.crate"
-                register_archive(archive,registry)
-                upstream_reports.append({"name":crate,"version":version,
-                    "sha256":hashlib.sha256(archive.read_bytes()).hexdigest()})
+        if a.staged_upstream:
+            for archive, entry in staged_upstream_archives(a.staged_upstream.resolve(), sources):
+                register_archive(archive, registry)
+                upstream_reports.append(dict(entry, name=archive.name.removesuffix("-"+entry["version"]+".crate")))
+        else:
+            for name in ("gigachess","chessdb","cbvault"):
+                if name not in upstream_roots:
+                    continue
+                source,version = upstream_roots[name]
+                names = CB_ORDER if name == "cbvault" else CHESSDB_ORDER if name == "chessdb" else [name]
+                for crate in names:
+                    archives = package(source,out/("target-"+name),[crate],cfg)
+                    archive = archives/f"{crate}-{version}.crate"
+                    register_archive(archive,registry)
+                    upstream_reports.append({"name":crate,"version":version,
+                        "sha256":hashlib.sha256(archive.read_bytes()).hexdigest()})
     else:
         # Deliberately fail closed if the coordinated development override remains.
         rootm=tomllib.loads((ROOT/"Cargo.toml").read_text())
@@ -237,6 +273,7 @@ def main():
     report={"mode":a.mode,"source_revision":run(["git","rev-parse","HEAD"],capture=True).strip(),
             "upstream_sources":sources,"version":VERSION,"packages":reports,
             "archive_builds":False,"publication":False,
+            "exact_staged_upstream":bool(a.staged_upstream),
             "private_cli_archive_sha256":hashlib.sha256(cli_archive.read_bytes()).hexdigest(),
             "development_upstream_archives":upstream_reports if a.mode=="coordinated" else []}
     receipt=out/"report.json"
@@ -250,6 +287,8 @@ def main():
     (consumer/"tests/native.rs").write_text(test)
     canonical=(ROOT/"crates/plybyte/tests/canonical_native.rs").read_text().replace('#![cfg(feature = "native")]\n','')
     (consumer/"tests/canonical.rs").write_text(canonical)
+    prepared=(ROOT/"crates/plybyte-native/tests/prepared_opening_040.rs").read_text()
+    (consumer/"tests/prepared.rs").write_text(prepared)
     cbver=next(p["version"] for p in meta["packages"] if p["name"]=="cbvault")
     cdver=next(p["version"] for p in meta["packages"] if p["name"]=="chessdb")
     gcver=next(p["version"] for p in meta["packages"] if p["name"]=="gigachess")
@@ -262,6 +301,8 @@ edition="2021"
 plybyte={{version="={VERSION}",features=["cbvault"]}}
 plybyte-lmdb-sys="={VERSION}"
 plybyte-core="={VERSION}"
+plybyte-native="={VERSION}"
+chessdb-conformance="={cdver}"
 cbvault="={cbver}"
 chessdb="={cdver}"
 gigachess="={gcver}"
@@ -290,7 +331,19 @@ cc="1"
     report["abi_verified"]=True
     receipt.write_text(json.dumps(report,indent=2)+"\n")
     cr("test","--locked","--test","canonical","--","--nocapture")
+    cr("test","--locked","--test","prepared","--","--nocapture")
+    report["prepared_archive_consumer_verified"]=True
     cr("test","--locked","--features","research","--test","native","--","--nocapture")
+    if a.staged_upstream:
+        locked=tomllib.loads((consumer/"Cargo.lock").read_text())["package"]
+        actual={p["name"]:p for p in locked if p.get("source")==REGISTRY}
+        for entry in upstream_reports:
+            if entry["name"]=="cbvault-cli":
+                continue  # separate upstream CLI, not a consumer dependency
+            assert actual[entry["name"]]["version"]==entry["version"]
+            assert actual[entry["name"]]["checksum"]==entry["sha256"], entry["name"]
+        assert all(p.get("source")==REGISTRY for p in locked if p["name"]!="plybyte-direct-consumer")
+        report["exact_staged_consumer_graph_verified"]=True
     shutil.copyfile(consumer/"Cargo.lock",out/"consumer-Cargo.lock")
     cr("install","--locked","--registry","crates-io","--version","="+VERSION,"--root",out/"installed","plybyte-cli")
     exe=out/"installed/bin/plybyte"

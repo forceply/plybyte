@@ -1,0 +1,16 @@
+{
+  "contract_version": 1,
+  "transport": "plybyte-jsonl-v1",
+  "projection": "native-mainline-v1",
+  "source_format": "2cbh",
+  "tier": "smoke",
+  "source_archive_sha256": "e876bcdf98527f254ca4c4f6e0562a1ac0a0c9b7fc892f7c4783ff35ff0c7e04",
+  "canonical_sha256": "1ffecc1624cfbb6330a9f5e43b373c723544296ddb970742cb2b8db60a7d9e77",
+  "mapping_sha256": "be1a1342e94193745391dd6d59d157aa2582d4b90047edcc073911d259d70d06",
+  "canonical_bytes": 142409455,
+  "gigachess": "0.5.1",
+  "cbvault": "0.6.0",
+  "record_count": 25000,
+  "mainline_plies": 1648722,
+  "source_revision": "47067e41e193200bd1e3add710ca32d54c507fa6"
+}

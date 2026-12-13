@@ -1,0 +1,12 @@
+{
+  "cbh": {
+    "games": 25000,
+    "plies": 1648722,
+    "projection_sha256": "d7b2bebad945cbe15f8d5c5eb98c38c1b34abe3491391bfee3253f79307576d2"
+  },
+  "2cbh": {
+    "games": 25000,
+    "plies": 1648722,
+    "projection_sha256": "d7b2bebad945cbe15f8d5c5eb98c38c1b34abe3491391bfee3253f79307576d2"
+  }
+}
