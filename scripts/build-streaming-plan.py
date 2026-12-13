@@ -9,12 +9,22 @@ def sha(value):
     return hashlib.sha256(encoded(value)).hexdigest()
 def file_sha(p):
     with p.open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()
+def known_rating(fact):
+    # ChessDB Fact<u32> uses externally tagged serde values. Match the
+    # independent Rust oracle: zero and non-value facts have no rating.
+    if isinstance(fact,str) and fact in ("Missing","Undecodable","Unsupported"):
+        return None
+    if type(fact) is dict and set(fact)=={"Value"}:
+        value=fact["Value"]
+        if type(value) is int and 0<=value<2**32:
+            return value or None
+    raise ValueError("invalid rating fact")
 def sort_key(row,sort):
     h=row["header"];gid=h["id"]
     if type(gid) is not int or not 0<gid<2**64:raise ValueError("invalid row id")
     if sort=="Id":value=0
     elif sort in ("YearAscending","YearDescending"):value=h["date"]["year"]
-    elif sort=="WhiteEloDescending":value=h["white_elo"]
+    elif sort=="WhiteEloDescending":value=known_rating(h["white_elo"])
     else:raise ValueError("unsupported sort")
     rank=0 if value is None else (-value if sort.endswith("Descending") else value)
     return int(value is None),rank,gid.to_bytes(8,"big")
