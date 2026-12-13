@@ -72,10 +72,16 @@ fn fixtures() -> [TempDb; 2] {
     let modern = TempDb::create("direct-logical-modern");
     let mut b = twocbh::Builder::new();
     let off = b.moves(1, &words);
-    let mut blocks = (-1..=10)
-        .map(|i| {
+    // Same independently authored logical annotations as classic, but the
+    // modern file stores raw coordinates in PGN emission order. Preserve
+    // label/placement by logical move, not by its numeric modern position.
+    let classic_index_by_modern = [-1, 0, 1, 2, 5, 6, 7, 8, 9, 3, 4, 10];
+    let mut blocks = classic_index_by_modern
+        .into_iter()
+        .enumerate()
+        .map(|(raw, i)| {
             (
-                i,
+                raw as i32 - 1,
                 vec![twocbh::text_annotation(
                     i % 2 == 0,
                     0,
@@ -84,8 +90,10 @@ fn fixtures() -> [TempDb; 2] {
             )
         })
         .collect::<Vec<_>>();
-    blocks[9].1.push(twocbh::symbols_annotation(3, 14, 140));
-    blocks[4].1.push(twocbh::squares_annotation(&[(2, "a1")]));
+    // Classic index 8 is modern index 6 (nested d3);
+    // classic index 3 is modern index 8 (mainline Nc6).
+    blocks[7].1.push(twocbh::symbols_annotation(3, 14, 140));
+    blocks[9].1.push(twocbh::squares_annotation(&[(2, "a1")]));
     let ann = b.annotations(&twocbh::annotations(&blocks));
     absent_entities(b.annotated_game(off, ann));
     absent_entities(b.game(off));
