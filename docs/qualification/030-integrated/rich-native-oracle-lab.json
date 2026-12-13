@@ -1,0 +1,622 @@
+{
+  "corpus_sha256": "fc1e5f0725ee95e390aea468421a8f1a88e803a0823cffc435f7727269a2665e",
+  "plan_sha256": "6efa308db8bb92a24caf4fee4c2d9e008b50a1090a8e3d5af5a1807a8b62930f",
+  "cells": [
+    {
+      "case": "header-random",
+      "metric": "retrieval",
+      "expected_sha256": "ac62bc658d57aa3d333edfec32cff8c27a51aec9a2ace7a89320e0d876c36d8f",
+      "actual_sha256": "ac62bc658d57aa3d333edfec32cff8c27a51aec9a2ace7a89320e0d876c36d8f",
+      "equal": true
+    },
+    {
+      "case": "game-random",
+      "metric": "retrieval",
+      "expected_sha256": "597e138e9fc8fa2a0841e9f292950835637afc56f330b41e7dc25959d433c10f",
+      "actual_sha256": "597e138e9fc8fa2a0841e9f292950835637afc56f330b41e7dc25959d433c10f",
+      "equal": true
+    },
+    {
+      "case": "metadata-id",
+      "metric": "first-page",
+      "expected_sha256": "05e5c4376daa761ed7d4a1997f3005dd0af1497df5d48f1927d19da59d2a9580",
+      "actual_sha256": "05e5c4376daa761ed7d4a1997f3005dd0af1497df5d48f1927d19da59d2a9580",
+      "equal": true
+    },
+    {
+      "case": "metadata-id",
+      "metric": "first-page-total",
+      "expected_sha256": "d328f0cc0a9c3aabf4cb200b47e56796e721e6acfa1df18d2621542f1e294630",
+      "actual_sha256": "d328f0cc0a9c3aabf4cb200b47e56796e721e6acfa1df18d2621542f1e294630",
+      "equal": true
+    },
+    {
+      "case": "metadata-id",
+      "metric": "deep-page",
+      "expected_sha256": "407f2c783b4657d5409846a81d73cdf708016d2c5186b3185a5f90579879283d",
+      "actual_sha256": "407f2c783b4657d5409846a81d73cdf708016d2c5186b3185a5f90579879283d",
+      "equal": true
+    },
+    {
+      "case": "metadata-id",
+      "metric": "full-query",
+      "expected_sha256": "3728f902bbd32ef6df76858d68a670a4a787ecedc5b5786a58ecb74b4c2b632a",
+      "actual_sha256": "3728f902bbd32ef6df76858d68a670a4a787ecedc5b5786a58ecb74b4c2b632a",
+      "equal": true
+    },
+    {
+      "case": "metadata-year-ascending",
+      "metric": "first-page",
+      "expected_sha256": "05e5c4376daa761ed7d4a1997f3005dd0af1497df5d48f1927d19da59d2a9580",
+      "actual_sha256": "05e5c4376daa761ed7d4a1997f3005dd0af1497df5d48f1927d19da59d2a9580",
+      "equal": true
+    },
+    {
+      "case": "metadata-year-ascending",
+      "metric": "first-page-total",
+      "expected_sha256": "d328f0cc0a9c3aabf4cb200b47e56796e721e6acfa1df18d2621542f1e294630",
+      "actual_sha256": "d328f0cc0a9c3aabf4cb200b47e56796e721e6acfa1df18d2621542f1e294630",
+      "equal": true
+    },
+    {
+      "case": "metadata-year-ascending",
+      "metric": "deep-page",
+      "expected_sha256": "407f2c783b4657d5409846a81d73cdf708016d2c5186b3185a5f90579879283d",
+      "actual_sha256": "407f2c783b4657d5409846a81d73cdf708016d2c5186b3185a5f90579879283d",
+      "equal": true
+    },
+    {
+      "case": "metadata-year-ascending",
+      "metric": "full-query",
+      "expected_sha256": "3728f902bbd32ef6df76858d68a670a4a787ecedc5b5786a58ecb74b4c2b632a",
+      "actual_sha256": "3728f902bbd32ef6df76858d68a670a4a787ecedc5b5786a58ecb74b4c2b632a",
+      "equal": true
+    },
+    {
+      "case": "metadata-year-descending",
+      "metric": "first-page",
+      "expected_sha256": "694690838e5d30549b318dabd68196a6a727e423328918ef9ffec2077513d71f",
+      "actual_sha256": "694690838e5d30549b318dabd68196a6a727e423328918ef9ffec2077513d71f",
+      "equal": true
+    },
+    {
+      "case": "metadata-year-descending",
+      "metric": "first-page-total",
+      "expected_sha256": "9014c96eba7b12563f2a2414f60f04f2d50af1da4bc5f26b3483ea48563f5e9d",
+      "actual_sha256": "9014c96eba7b12563f2a2414f60f04f2d50af1da4bc5f26b3483ea48563f5e9d",
+      "equal": true
+    },
+    {
+      "case": "metadata-year-descending",
+      "metric": "deep-page",
+      "expected_sha256": "b18af8491355009fd955dd0ab5d9317edacd4c4b99745068fca7a4268de3cd43",
+      "actual_sha256": "b18af8491355009fd955dd0ab5d9317edacd4c4b99745068fca7a4268de3cd43",
+      "equal": true
+    },
+    {
+      "case": "metadata-year-descending",
+      "metric": "full-query",
+      "expected_sha256": "9a4dd401c49145556ec4ad37a6ecc964970a473b4db5e174bc183a8a67c0d06a",
+      "actual_sha256": "9a4dd401c49145556ec4ad37a6ecc964970a473b4db5e174bc183a8a67c0d06a",
+      "equal": true
+    },
+    {
+      "case": "metadata-elo-descending",
+      "metric": "first-page",
+      "expected_sha256": "6fbf7be577d7dfd38bcb82bc54b27f6f70d58ab12b31cf8856517760aa8680e3",
+      "actual_sha256": "6fbf7be577d7dfd38bcb82bc54b27f6f70d58ab12b31cf8856517760aa8680e3",
+      "equal": true
+    },
+    {
+      "case": "metadata-elo-descending",
+      "metric": "first-page-total",
+      "expected_sha256": "704e61d63258bc6b0ce33998850ec520f1c9909cab686fcb707ed5239b56286e",
+      "actual_sha256": "704e61d63258bc6b0ce33998850ec520f1c9909cab686fcb707ed5239b56286e",
+      "equal": true
+    },
+    {
+      "case": "metadata-elo-descending",
+      "metric": "deep-page",
+      "expected_sha256": "ec4e53f0a96664e4be1b5cd02dce31ac16b21af847acf089380e5486f70d34b2",
+      "actual_sha256": "ec4e53f0a96664e4be1b5cd02dce31ac16b21af847acf089380e5486f70d34b2",
+      "equal": true
+    },
+    {
+      "case": "metadata-elo-descending",
+      "metric": "full-query",
+      "expected_sha256": "9bf8dd46bdbd48e191e8f205d5dcd1ba8cbb0889dd88cd42621a1fcda109ef80",
+      "actual_sha256": "9bf8dd46bdbd48e191e8f205d5dcd1ba8cbb0889dd88cd42621a1fcda109ef80",
+      "equal": true
+    },
+    {
+      "case": "metadata-complex",
+      "metric": "first-page",
+      "expected_sha256": "7ca30dd325cd39a46cfb8d25102f3c8a069eb79cc18e8a7869442903044a9509",
+      "actual_sha256": "7ca30dd325cd39a46cfb8d25102f3c8a069eb79cc18e8a7869442903044a9509",
+      "equal": true
+    },
+    {
+      "case": "metadata-complex",
+      "metric": "first-page-total",
+      "expected_sha256": "15eba353d6401e97a2603f7abda8439a21f5d08b9f5645c5636a26427e457e26",
+      "actual_sha256": "15eba353d6401e97a2603f7abda8439a21f5d08b9f5645c5636a26427e457e26",
+      "equal": true
+    },
+    {
+      "case": "metadata-complex",
+      "metric": "full-query",
+      "expected_sha256": "564cafc551931726e1df5bbc688f9fc86522179141e74649f60ef5ee6feed853",
+      "actual_sha256": "564cafc551931726e1df5bbc688f9fc86522179141e74649f60ef5ee6feed853",
+      "equal": true
+    },
+    {
+      "case": "metadata-not-unicode",
+      "metric": "first-page",
+      "expected_sha256": "05e5c4376daa761ed7d4a1997f3005dd0af1497df5d48f1927d19da59d2a9580",
+      "actual_sha256": "05e5c4376daa761ed7d4a1997f3005dd0af1497df5d48f1927d19da59d2a9580",
+      "equal": true
+    },
+    {
+      "case": "metadata-not-unicode",
+      "metric": "first-page-total",
+      "expected_sha256": "d328f0cc0a9c3aabf4cb200b47e56796e721e6acfa1df18d2621542f1e294630",
+      "actual_sha256": "d328f0cc0a9c3aabf4cb200b47e56796e721e6acfa1df18d2621542f1e294630",
+      "equal": true
+    },
+    {
+      "case": "metadata-not-unicode",
+      "metric": "deep-page",
+      "expected_sha256": "407f2c783b4657d5409846a81d73cdf708016d2c5186b3185a5f90579879283d",
+      "actual_sha256": "407f2c783b4657d5409846a81d73cdf708016d2c5186b3185a5f90579879283d",
+      "equal": true
+    },
+    {
+      "case": "metadata-not-unicode",
+      "metric": "full-query",
+      "expected_sha256": "3728f902bbd32ef6df76858d68a670a4a787ecedc5b5786a58ecb74b4c2b632a",
+      "actual_sha256": "3728f902bbd32ef6df76858d68a670a4a787ecedc5b5786a58ecb74b4c2b632a",
+      "equal": true
+    },
+    {
+      "case": "metadata-empty",
+      "metric": "first-page",
+      "expected_sha256": "7ca30dd325cd39a46cfb8d25102f3c8a069eb79cc18e8a7869442903044a9509",
+      "actual_sha256": "7ca30dd325cd39a46cfb8d25102f3c8a069eb79cc18e8a7869442903044a9509",
+      "equal": true
+    },
+    {
+      "case": "metadata-empty",
+      "metric": "first-page-total",
+      "expected_sha256": "15eba353d6401e97a2603f7abda8439a21f5d08b9f5645c5636a26427e457e26",
+      "actual_sha256": "15eba353d6401e97a2603f7abda8439a21f5d08b9f5645c5636a26427e457e26",
+      "equal": true
+    },
+    {
+      "case": "metadata-empty",
+      "metric": "full-query",
+      "expected_sha256": "564cafc551931726e1df5bbc688f9fc86522179141e74649f60ef5ee6feed853",
+      "actual_sha256": "564cafc551931726e1df5bbc688f9fc86522179141e74649f60ef5ee6feed853",
+      "equal": true
+    },
+    {
+      "case": "position-start-mainline-first",
+      "metric": "first-page",
+      "expected_sha256": "d3523e703c14664ec590d6dda9a14c4c0c085263ab0f82dc7e0e36c6a2633161",
+      "actual_sha256": "d3523e703c14664ec590d6dda9a14c4c0c085263ab0f82dc7e0e36c6a2633161",
+      "equal": true
+    },
+    {
+      "case": "position-start-mainline-first",
+      "metric": "first-page-total",
+      "expected_sha256": "6e0297b271af8521c7da19806941b89a5c2c5ae806c2252f6d3e3dd20207725b",
+      "actual_sha256": "6e0297b271af8521c7da19806941b89a5c2c5ae806c2252f6d3e3dd20207725b",
+      "equal": true
+    },
+    {
+      "case": "position-start-mainline-first",
+      "metric": "deep-page",
+      "expected_sha256": "c8f9e05c9b71d417dc96723daec0877da9f91adad88bb913eb910db1f47fcb19",
+      "actual_sha256": "c8f9e05c9b71d417dc96723daec0877da9f91adad88bb913eb910db1f47fcb19",
+      "equal": true
+    },
+    {
+      "case": "position-start-mainline-first",
+      "metric": "aggregate",
+      "expected_sha256": "cbbc4542ba091afbb3ab135c4894a40c6f4a748ded5b7231f94afa8d888aff33",
+      "actual_sha256": "cbbc4542ba091afbb3ab135c4894a40c6f4a748ded5b7231f94afa8d888aff33",
+      "equal": true
+    },
+    {
+      "case": "position-start-mainline-first",
+      "metric": "full-query",
+      "expected_sha256": "00fda0779083cecdd7e1956152a928fa2dde12dd450b72687beb3d79e4e8833e",
+      "actual_sha256": "00fda0779083cecdd7e1956152a928fa2dde12dd450b72687beb3d79e4e8833e",
+      "equal": true
+    },
+    {
+      "case": "position-start-mainline-all",
+      "metric": "first-page",
+      "expected_sha256": "d3523e703c14664ec590d6dda9a14c4c0c085263ab0f82dc7e0e36c6a2633161",
+      "actual_sha256": "d3523e703c14664ec590d6dda9a14c4c0c085263ab0f82dc7e0e36c6a2633161",
+      "equal": true
+    },
+    {
+      "case": "position-start-mainline-all",
+      "metric": "first-page-total",
+      "expected_sha256": "6e0297b271af8521c7da19806941b89a5c2c5ae806c2252f6d3e3dd20207725b",
+      "actual_sha256": "6e0297b271af8521c7da19806941b89a5c2c5ae806c2252f6d3e3dd20207725b",
+      "equal": true
+    },
+    {
+      "case": "position-start-mainline-all",
+      "metric": "deep-page",
+      "expected_sha256": "c8f9e05c9b71d417dc96723daec0877da9f91adad88bb913eb910db1f47fcb19",
+      "actual_sha256": "c8f9e05c9b71d417dc96723daec0877da9f91adad88bb913eb910db1f47fcb19",
+      "equal": true
+    },
+    {
+      "case": "position-start-mainline-all",
+      "metric": "aggregate",
+      "expected_sha256": "cbbc4542ba091afbb3ab135c4894a40c6f4a748ded5b7231f94afa8d888aff33",
+      "actual_sha256": "cbbc4542ba091afbb3ab135c4894a40c6f4a748ded5b7231f94afa8d888aff33",
+      "equal": true
+    },
+    {
+      "case": "position-start-mainline-all",
+      "metric": "full-query",
+      "expected_sha256": "00fda0779083cecdd7e1956152a928fa2dde12dd450b72687beb3d79e4e8833e",
+      "actual_sha256": "00fda0779083cecdd7e1956152a928fa2dde12dd450b72687beb3d79e4e8833e",
+      "equal": true
+    },
+    {
+      "case": "position-start-variations-first",
+      "metric": "first-page",
+      "expected_sha256": "d3523e703c14664ec590d6dda9a14c4c0c085263ab0f82dc7e0e36c6a2633161",
+      "actual_sha256": "d3523e703c14664ec590d6dda9a14c4c0c085263ab0f82dc7e0e36c6a2633161",
+      "equal": true
+    },
+    {
+      "case": "position-start-variations-first",
+      "metric": "first-page-total",
+      "expected_sha256": "6e0297b271af8521c7da19806941b89a5c2c5ae806c2252f6d3e3dd20207725b",
+      "actual_sha256": "6e0297b271af8521c7da19806941b89a5c2c5ae806c2252f6d3e3dd20207725b",
+      "equal": true
+    },
+    {
+      "case": "position-start-variations-first",
+      "metric": "deep-page",
+      "expected_sha256": "c8f9e05c9b71d417dc96723daec0877da9f91adad88bb913eb910db1f47fcb19",
+      "actual_sha256": "c8f9e05c9b71d417dc96723daec0877da9f91adad88bb913eb910db1f47fcb19",
+      "equal": true
+    },
+    {
+      "case": "position-start-variations-first",
+      "metric": "aggregate",
+      "expected_sha256": "cbbc4542ba091afbb3ab135c4894a40c6f4a748ded5b7231f94afa8d888aff33",
+      "actual_sha256": "cbbc4542ba091afbb3ab135c4894a40c6f4a748ded5b7231f94afa8d888aff33",
+      "equal": true
+    },
+    {
+      "case": "position-start-variations-first",
+      "metric": "full-query",
+      "expected_sha256": "00fda0779083cecdd7e1956152a928fa2dde12dd450b72687beb3d79e4e8833e",
+      "actual_sha256": "00fda0779083cecdd7e1956152a928fa2dde12dd450b72687beb3d79e4e8833e",
+      "equal": true
+    },
+    {
+      "case": "position-start-variations-all",
+      "metric": "first-page",
+      "expected_sha256": "d3523e703c14664ec590d6dda9a14c4c0c085263ab0f82dc7e0e36c6a2633161",
+      "actual_sha256": "d3523e703c14664ec590d6dda9a14c4c0c085263ab0f82dc7e0e36c6a2633161",
+      "equal": true
+    },
+    {
+      "case": "position-start-variations-all",
+      "metric": "first-page-total",
+      "expected_sha256": "6e0297b271af8521c7da19806941b89a5c2c5ae806c2252f6d3e3dd20207725b",
+      "actual_sha256": "6e0297b271af8521c7da19806941b89a5c2c5ae806c2252f6d3e3dd20207725b",
+      "equal": true
+    },
+    {
+      "case": "position-start-variations-all",
+      "metric": "deep-page",
+      "expected_sha256": "c8f9e05c9b71d417dc96723daec0877da9f91adad88bb913eb910db1f47fcb19",
+      "actual_sha256": "c8f9e05c9b71d417dc96723daec0877da9f91adad88bb913eb910db1f47fcb19",
+      "equal": true
+    },
+    {
+      "case": "position-start-variations-all",
+      "metric": "aggregate",
+      "expected_sha256": "cbbc4542ba091afbb3ab135c4894a40c6f4a748ded5b7231f94afa8d888aff33",
+      "actual_sha256": "cbbc4542ba091afbb3ab135c4894a40c6f4a748ded5b7231f94afa8d888aff33",
+      "equal": true
+    },
+    {
+      "case": "position-start-variations-all",
+      "metric": "full-query",
+      "expected_sha256": "00fda0779083cecdd7e1956152a928fa2dde12dd450b72687beb3d79e4e8833e",
+      "actual_sha256": "00fda0779083cecdd7e1956152a928fa2dde12dd450b72687beb3d79e4e8833e",
+      "equal": true
+    },
+    {
+      "case": "position-partial",
+      "metric": "first-page",
+      "expected_sha256": "52c7feb14339941e71386d98479ab55efbc23022822c7b7d0ddacd9470f2a339",
+      "actual_sha256": "52c7feb14339941e71386d98479ab55efbc23022822c7b7d0ddacd9470f2a339",
+      "equal": true
+    },
+    {
+      "case": "position-partial",
+      "metric": "first-page-total",
+      "expected_sha256": "f1443013fb79c1185afb4949c73c5e78f24c2337532db69f4f7d52be9491bf41",
+      "actual_sha256": "f1443013fb79c1185afb4949c73c5e78f24c2337532db69f4f7d52be9491bf41",
+      "equal": true
+    },
+    {
+      "case": "position-partial",
+      "metric": "deep-page",
+      "expected_sha256": "06bbd873766a52f6a4af586469767bc22343b52293fe7a75364157f8ea1e6f46",
+      "actual_sha256": "06bbd873766a52f6a4af586469767bc22343b52293fe7a75364157f8ea1e6f46",
+      "equal": true
+    },
+    {
+      "case": "position-partial",
+      "metric": "aggregate",
+      "expected_sha256": "5a77bc4280faf1f0b31da8bce69c6ef43f1156120fb353b3c926c749aefb145a",
+      "actual_sha256": "5a77bc4280faf1f0b31da8bce69c6ef43f1156120fb353b3c926c749aefb145a",
+      "equal": true
+    },
+    {
+      "case": "position-partial",
+      "metric": "full-query",
+      "expected_sha256": "f2f0bdaf9ca74170d29924d627181b931e9a85dc7ae30353edfbea3d6f10113b",
+      "actual_sha256": "f2f0bdaf9ca74170d29924d627181b931e9a85dc7ae30353edfbea3d6f10113b",
+      "equal": true
+    },
+    {
+      "case": "position-filtered",
+      "metric": "first-page",
+      "expected_sha256": "6baa1238fb9a16990227265478e4f018324d2489457b4f942bf7a7880e49ce9b",
+      "actual_sha256": "6baa1238fb9a16990227265478e4f018324d2489457b4f942bf7a7880e49ce9b",
+      "equal": true
+    },
+    {
+      "case": "position-filtered",
+      "metric": "first-page-total",
+      "expected_sha256": "9098605f6bd3ff41d7109e48cd92b3af31ae38d7620a09adeda809510578b327",
+      "actual_sha256": "9098605f6bd3ff41d7109e48cd92b3af31ae38d7620a09adeda809510578b327",
+      "equal": true
+    },
+    {
+      "case": "position-filtered",
+      "metric": "deep-page",
+      "expected_sha256": "9c528a3d1d02ce407cd4c3ab95d5d5bc372cee9dbe42c87cc9b9e5cc9b20e7cb",
+      "actual_sha256": "9c528a3d1d02ce407cd4c3ab95d5d5bc372cee9dbe42c87cc9b9e5cc9b20e7cb",
+      "equal": true
+    },
+    {
+      "case": "position-filtered",
+      "metric": "aggregate",
+      "expected_sha256": "0eba32c995becd8a2c0409420712f56bdb6e2fc6eb5a45acdf477756311f96dc",
+      "actual_sha256": "0eba32c995becd8a2c0409420712f56bdb6e2fc6eb5a45acdf477756311f96dc",
+      "equal": true
+    },
+    {
+      "case": "position-filtered",
+      "metric": "full-query",
+      "expected_sha256": "9edc106b9d82e8747d1da18b41984d5c0dbc0d8f9b9b3c33a54ec8ff11df301d",
+      "actual_sha256": "9edc106b9d82e8747d1da18b41984d5c0dbc0d8f9b9b3c33a54ec8ff11df301d",
+      "equal": true
+    },
+    {
+      "case": "position-sampled-ply16",
+      "metric": "first-page",
+      "expected_sha256": "a88b7b060032899be945c42bb2d1b30ba3dd5eb3a02c992e1d2688ebc5f15500",
+      "actual_sha256": "a88b7b060032899be945c42bb2d1b30ba3dd5eb3a02c992e1d2688ebc5f15500",
+      "equal": true
+    },
+    {
+      "case": "position-sampled-ply16",
+      "metric": "first-page-total",
+      "expected_sha256": "2435e954ce85ec8d016af6882a3b6e0a92acc701c4acf862470ba8dcfe9b66ff",
+      "actual_sha256": "2435e954ce85ec8d016af6882a3b6e0a92acc701c4acf862470ba8dcfe9b66ff",
+      "equal": true
+    },
+    {
+      "case": "position-sampled-ply16",
+      "metric": "aggregate",
+      "expected_sha256": "f6f5a1037b4f419d9bfcb726a3008fb2be526ec02820c49198c2e7d0f9517802",
+      "actual_sha256": "f6f5a1037b4f419d9bfcb726a3008fb2be526ec02820c49198c2e7d0f9517802",
+      "equal": true
+    },
+    {
+      "case": "position-sampled-ply16",
+      "metric": "full-query",
+      "expected_sha256": "ed768f74562cc98b35a9d564b23d0d1ecc1bb02cc4ba8400f304684df64939cd",
+      "actual_sha256": "ed768f74562cc98b35a9d564b23d0d1ecc1bb02cc4ba8400f304684df64939cd",
+      "equal": true
+    },
+    {
+      "case": "position-numeric-professional",
+      "metric": "first-page",
+      "expected_sha256": "7ca30dd325cd39a46cfb8d25102f3c8a069eb79cc18e8a7869442903044a9509",
+      "actual_sha256": "7ca30dd325cd39a46cfb8d25102f3c8a069eb79cc18e8a7869442903044a9509",
+      "equal": true
+    },
+    {
+      "case": "position-numeric-professional",
+      "metric": "first-page-total",
+      "expected_sha256": "15eba353d6401e97a2603f7abda8439a21f5d08b9f5645c5636a26427e457e26",
+      "actual_sha256": "15eba353d6401e97a2603f7abda8439a21f5d08b9f5645c5636a26427e457e26",
+      "equal": true
+    },
+    {
+      "case": "position-numeric-professional",
+      "metric": "aggregate",
+      "expected_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "actual_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "equal": true
+    },
+    {
+      "case": "position-numeric-professional",
+      "metric": "full-query",
+      "expected_sha256": "b0335ec26fd72be88e2c6337350619864fa626430988a7592eec0120a619a486",
+      "actual_sha256": "b0335ec26fd72be88e2c6337350619864fa626430988a7592eec0120a619a486",
+      "equal": true
+    },
+    {
+      "case": "position-professional",
+      "metric": "first-page",
+      "expected_sha256": "6b2e0d19275a7db312dc25e181c01661adcf7ac0ca1e11880fb40d27263853a6",
+      "actual_sha256": "6b2e0d19275a7db312dc25e181c01661adcf7ac0ca1e11880fb40d27263853a6",
+      "equal": true
+    },
+    {
+      "case": "position-professional",
+      "metric": "first-page-total",
+      "expected_sha256": "f366ba931c0bf0d42b596d85b85c754aa46755148bdae1ef8973fec74becfe5f",
+      "actual_sha256": "f366ba931c0bf0d42b596d85b85c754aa46755148bdae1ef8973fec74becfe5f",
+      "equal": true
+    },
+    {
+      "case": "position-professional",
+      "metric": "deep-page",
+      "expected_sha256": "4a6226fa51f77fe91de5b9df27fa921445bb5bde1944cebb86d8990b26cc3596",
+      "actual_sha256": "4a6226fa51f77fe91de5b9df27fa921445bb5bde1944cebb86d8990b26cc3596",
+      "equal": true
+    },
+    {
+      "case": "position-professional",
+      "metric": "aggregate",
+      "expected_sha256": "094073e4564ec811e3519a3226f661fcc2d75e22cd210f4a34361111384579a7",
+      "actual_sha256": "094073e4564ec811e3519a3226f661fcc2d75e22cd210f4a34361111384579a7",
+      "equal": true
+    },
+    {
+      "case": "position-professional",
+      "metric": "full-query",
+      "expected_sha256": "a84b3d14ee6774c5457607c9c33eba0976afc981b2e2cfda45567cc2cd7b8f71",
+      "actual_sha256": "a84b3d14ee6774c5457607c9c33eba0976afc981b2e2cfda45567cc2cd7b8f71",
+      "equal": true
+    },
+    {
+      "case": "position-result-broad",
+      "metric": "first-page",
+      "expected_sha256": "157a0c90245757fe934cc84dc72c8ba5610ffbd04c501483e8857ea1f9c944b3",
+      "actual_sha256": "157a0c90245757fe934cc84dc72c8ba5610ffbd04c501483e8857ea1f9c944b3",
+      "equal": true
+    },
+    {
+      "case": "position-result-broad",
+      "metric": "first-page-total",
+      "expected_sha256": "20eb9952b2f2f8bc289d97974ffe0530b0e669b083a30b2610c2f1e68fd2a0b1",
+      "actual_sha256": "20eb9952b2f2f8bc289d97974ffe0530b0e669b083a30b2610c2f1e68fd2a0b1",
+      "equal": true
+    },
+    {
+      "case": "position-result-broad",
+      "metric": "deep-page",
+      "expected_sha256": "a3fce9bd97497feedfae379b1179d29fdc4721fc30c37159c1a23f591f2c0020",
+      "actual_sha256": "a3fce9bd97497feedfae379b1179d29fdc4721fc30c37159c1a23f591f2c0020",
+      "equal": true
+    },
+    {
+      "case": "position-result-broad",
+      "metric": "aggregate",
+      "expected_sha256": "0eba32c995becd8a2c0409420712f56bdb6e2fc6eb5a45acdf477756311f96dc",
+      "actual_sha256": "0eba32c995becd8a2c0409420712f56bdb6e2fc6eb5a45acdf477756311f96dc",
+      "equal": true
+    },
+    {
+      "case": "position-result-broad",
+      "metric": "full-query",
+      "expected_sha256": "06a7580e7d456af87e7c973d24dcd301f4426b43a82a53a9ad3ec14fa4f23c85",
+      "actual_sha256": "06a7580e7d456af87e7c973d24dcd301f4426b43a82a53a9ad3ec14fa4f23c85",
+      "equal": true
+    },
+    {
+      "case": "position-numeric-nonempty",
+      "metric": "first-page",
+      "expected_sha256": "689188143a56ab3429287f057a82a307a1eb9cff82e77fe04d8685ba4bf34ea9",
+      "actual_sha256": "689188143a56ab3429287f057a82a307a1eb9cff82e77fe04d8685ba4bf34ea9",
+      "equal": true
+    },
+    {
+      "case": "position-numeric-nonempty",
+      "metric": "first-page-total",
+      "expected_sha256": "760294bb2a932553c40dfccd5fc8b633a786ccc11429e6ccb3d950c7b23e547a",
+      "actual_sha256": "760294bb2a932553c40dfccd5fc8b633a786ccc11429e6ccb3d950c7b23e547a",
+      "equal": true
+    },
+    {
+      "case": "position-numeric-nonempty",
+      "metric": "deep-page",
+      "expected_sha256": "751b96386137f37fc5a4f4e46770eb0d052dd4cd2fd68e4ba565b06dde7f933b",
+      "actual_sha256": "751b96386137f37fc5a4f4e46770eb0d052dd4cd2fd68e4ba565b06dde7f933b",
+      "equal": true
+    },
+    {
+      "case": "position-numeric-nonempty",
+      "metric": "aggregate",
+      "expected_sha256": "c9194d5520b06e33c68849310c95701ad1a15c263b77034a9eeae8582f021637",
+      "actual_sha256": "c9194d5520b06e33c68849310c95701ad1a15c263b77034a9eeae8582f021637",
+      "equal": true
+    },
+    {
+      "case": "position-numeric-nonempty",
+      "metric": "full-query",
+      "expected_sha256": "b2f7ce2f372d44874ce608bc4eef5f430a42b80511e1c003fab1ffcf73486a3b",
+      "actual_sha256": "b2f7ce2f372d44874ce608bc4eef5f430a42b80511e1c003fab1ffcf73486a3b",
+      "equal": true
+    },
+    {
+      "case": "position-event-eco",
+      "metric": "first-page",
+      "expected_sha256": "1134501e2c7eb7a4f5b90b6bf5b4e1891bf3d47855e2b3a9ab2e14aa93cfabb9",
+      "actual_sha256": "1134501e2c7eb7a4f5b90b6bf5b4e1891bf3d47855e2b3a9ab2e14aa93cfabb9",
+      "equal": true
+    },
+    {
+      "case": "position-event-eco",
+      "metric": "first-page-total",
+      "expected_sha256": "71f6d51e59e0ae0ea95a87f16009e943a5360e9196d8b739ef9f7fcddc89792d",
+      "actual_sha256": "71f6d51e59e0ae0ea95a87f16009e943a5360e9196d8b739ef9f7fcddc89792d",
+      "equal": true
+    },
+    {
+      "case": "position-event-eco",
+      "metric": "deep-page",
+      "expected_sha256": "a414fb142f59d66f48f68066985bd30f731645a99397e56baf18b7c571ab1392",
+      "actual_sha256": "a414fb142f59d66f48f68066985bd30f731645a99397e56baf18b7c571ab1392",
+      "equal": true
+    },
+    {
+      "case": "position-event-eco",
+      "metric": "aggregate",
+      "expected_sha256": "58fc5aa21530f5d5a4e55bcf671e11fb177adb3ab90a83a55d03b8e8bbe1c4b8",
+      "actual_sha256": "58fc5aa21530f5d5a4e55bcf671e11fb177adb3ab90a83a55d03b8e8bbe1c4b8",
+      "equal": true
+    },
+    {
+      "case": "position-event-eco",
+      "metric": "full-query",
+      "expected_sha256": "314ba414e27b6efe32cacdb329f3c103506453d494e41006bc951c07b97d8c2d",
+      "actual_sha256": "314ba414e27b6efe32cacdb329f3c103506453d494e41006bc951c07b97d8c2d",
+      "equal": true
+    }
+  ],
+  "complete": true,
+  "passed": true,
+  "setup": {
+    "import_ns": 3222645574,
+    "index_ns": 46335915435,
+    "records": 100000,
+    "runtime": [
+      1,
+      0,
+      3
+    ]
+  },
+  "missing": [],
+  "process_exit": 0
+}

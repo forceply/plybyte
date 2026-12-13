@@ -72,20 +72,27 @@ fn fixtures() -> [TempDb; 2] {
     let modern = TempDb::create("direct-logical-modern");
     let mut b = twocbh::Builder::new();
     let off = b.moves(1, &words);
+    // Independent fixture coordinates: classic stored replay visits the
+    // complete mainline before its alternatives. Modern annotation positions
+    // follow PGN emission order: e4, e5, Nf3, Bc4, Nf6, Bc5, d3,
+    // d4, Nc6, d3. Encode the same logical labels in that order, without
+    // asking either decoder to compute the expected mapping.
+    let emission_to_classic = [-1, 0, 1, 2, 5, 6, 7, 8, 9, 3, 4, 10];
     let mut blocks = (-1..=10)
-        .map(|i| {
+        .zip(emission_to_classic)
+        .map(|(i, label)| {
             (
                 i,
                 vec![twocbh::text_annotation(
-                    i % 2 == 0,
+                    label % 2 == 0,
                     0,
-                    &format!("index {i}"),
+                    &format!("index {label}"),
                 )],
             )
         })
         .collect::<Vec<_>>();
-    blocks[9].1.push(twocbh::symbols_annotation(3, 14, 140));
-    blocks[4].1.push(twocbh::squares_annotation(&[(2, "a1")]));
+    blocks[7].1.push(twocbh::symbols_annotation(3, 14, 140));
+    blocks[9].1.push(twocbh::squares_annotation(&[(2, "a1")]));
     let ann = b.annotations(&twocbh::annotations(&blocks));
     absent_entities(b.annotated_game(off, ann));
     absent_entities(b.game(off));
@@ -113,6 +120,7 @@ fn moves(l: &Line) -> Vec<String> {
 }
 #[test]
 fn direct_nested_tree_coverage_and_committed_prefix() {
+    let mut expected_line = None;
     for fixture in fixtures() {
         let original = files(fixture.dir());
         for mode in [ReadMode::MappedPreferred, ReadMode::Positioned] {
@@ -145,6 +153,11 @@ fn direct_nested_tree_coverage_and_committed_prefix() {
             assert_eq!(nested[0].moves[1].annotation.before, ["index 8"]);
             assert_eq!(nested[0].moves[1].annotation.nags, [140, 3, 14]);
             assert_eq!(alt[1].moves[0].annotation.after, ["index 9"]);
+            if let Some(expected) = &expected_line {
+                assert_eq!(&g.line, expected);
+            } else {
+                expected_line = Some(g.line.clone());
+            }
             let c = &native.coverage;
             assert_eq!(
                 (

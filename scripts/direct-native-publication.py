@@ -186,7 +186,17 @@ def main():
     meta=metadata()
     sources={p["name"]:p["source"] for p in meta["packages"] if p["name"] in CB_ORDER+CHESSDB_ORDER+["gigachess"]}
     lockfiles=[ROOT/"Cargo.lock"]
-    if a.mode=="coordinated":
+    if a.mode=="coordinated" and a.staged_upstream:
+        # The development graph has already fetched every dependency needed
+        # by PlyByte. Do not fetch the upstream source workspaces: their
+        # registry-only locks reference not-yet-published foundation crates.
+        # Populate the local registry with the exact immutable archive bytes.
+        mirror_locked(lockfiles,registry)
+        upstream_reports = []
+        for archive, entry in staged_upstream_archives(a.staged_upstream.resolve(), sources):
+            register_archive(archive, registry)
+            upstream_reports.append(dict(entry, name=archive.name.removesuffix("-"+entry["version"]+".crate")))
+    elif a.mode=="coordinated":
         # Rehearse the *real* package archives of any not-yet-published
         # coordinated dependencies in topological order. Use only the
         # sources selected by the committed development lock.
@@ -222,22 +232,17 @@ def main():
             upstream_roots[name] = (dest,pkg["version"])
         mirror_locked(lockfiles,registry)
         upstream_reports = []
-        if a.staged_upstream:
-            for archive, entry in staged_upstream_archives(a.staged_upstream.resolve(), sources):
-                register_archive(archive, registry)
-                upstream_reports.append(dict(entry, name=archive.name.removesuffix("-"+entry["version"]+".crate")))
-        else:
-            for name in ("gigachess","chessdb","cbvault"):
-                if name not in upstream_roots:
-                    continue
-                source,version = upstream_roots[name]
-                names = CB_ORDER if name == "cbvault" else CHESSDB_ORDER if name == "chessdb" else [name]
-                for crate in names:
-                    archives = package(source,out/("target-"+name),[crate],cfg)
-                    archive = archives/f"{crate}-{version}.crate"
-                    register_archive(archive,registry)
-                    upstream_reports.append({"name":crate,"version":version,
-                        "sha256":hashlib.sha256(archive.read_bytes()).hexdigest()})
+        for name in ("gigachess","chessdb","cbvault"):
+            if name not in upstream_roots:
+                continue
+            source,version = upstream_roots[name]
+            names = CB_ORDER if name == "cbvault" else CHESSDB_ORDER if name == "chessdb" else [name]
+            for crate in names:
+                archives = package(source,out/("target-"+name),[crate],cfg)
+                archive = archives/f"{crate}-{version}.crate"
+                register_archive(archive,registry)
+                upstream_reports.append({"name":crate,"version":version,
+                    "sha256":hashlib.sha256(archive.read_bytes()).hexdigest()})
     else:
         # Deliberately fail closed if the coordinated development override remains.
         rootm=tomllib.loads((ROOT/"Cargo.toml").read_text())
@@ -264,6 +269,18 @@ def main():
     for n in ORDER:
         report,paths[n]=audit(cargo_out/f"{n}-{VERSION}.crate",n,unpack)
         reports.append(report)
+    if a.staged_upstream:
+        expected={entry["name"]:entry for entry in upstream_reports}
+        for name, root in paths.items():
+            lock=root/"Cargo.lock"
+            if not lock.is_file():
+                continue
+            for pkg in tomllib.loads(lock.read_text())["package"]:
+                if pkg["name"] in expected:
+                    entry=expected[pkg["name"]]
+                    assert pkg["source"]==REGISTRY, (name,pkg)
+                    assert pkg["version"]==entry["version"], (name,pkg)
+                    assert pkg["checksum"]==entry["sha256"], (name,pkg)
     sys=paths["plybyte-lmdb-sys"]
     sysm=tomllib.loads((sys/"Cargo.toml").read_text())
     assert sysm["package"]["links"]=="lmdb" and "bindgen" not in sysm.get("build-dependencies",{})
