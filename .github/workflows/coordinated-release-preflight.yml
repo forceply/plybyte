@@ -49,7 +49,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh run download 49175251144 -R itshak/cbvault -n staged-cbvault-060-archives -D "$RUNNER_TEMP/upstream"
+          gh run download 49175792576 -R itshak/cbvault -n staged-cbvault-060-archives -D "$RUNNER_TEMP/upstream"
           curl -fsSL --retry 3 https://raw.githubusercontent.com/forceply/chessdb/25bfd6e71cb437dd067b79a6cf8b45bb64463732/ci/rehearse-unified-archives.py -o "$RUNNER_TEMP/helpers.py"
       - name: Strict staged source packaging and native qualification
         shell: bash
