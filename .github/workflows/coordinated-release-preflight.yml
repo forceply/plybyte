@@ -2,7 +2,7 @@ name: Coordinated direct native qualification
 on:
   workflow_dispatch:
   push:
-    branches: [experiment/p6-direct-native-publication, experiment/p0-canonical-native-v03]
+    branches: [experiment/p6-direct-native-publication, experiment/p0-canonical-native-v03, integration/plybyte-030-final-closure]
 permissions:
   contents: read
 jobs:

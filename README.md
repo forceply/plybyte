@@ -27,10 +27,9 @@ adapter or a separate query language.
 
 ## Getting started
 
-Once 0.3.0 is published, install the native CLI (ChessBase import enabled):
+Once 0.3.0 is published, download the verified native CLI ZIP for your platform from GitHub Releases, or build it from the tagged source with `cargo build --locked --release -p plybyte-cli`. ChessBase import is enabled in the distribution. With the executable on your PATH:
 
 ```sh
-cargo install plybyte-cli --version 0.3.0 --locked
 plybyte --help
 plybyte create games.plybyte personal
 plybyte import games.plybyte games.pgn
@@ -60,13 +59,13 @@ concrete usage.
 | Crate | Responsibility |
 | --- | --- |
 | plybyte | Public Rust facade |
-| plybyte-cli | Native command-line tool |
 | plybyte-core | Logical records and interchange |
 | plybyte-native | LMDB-backed execution |
 | plybyte-index | Native indexes and search primitives |
 | plybyte-heed3 | Native LMDB integration |
 | plybyte-lmdb-sys | Qualified native LMDB bindings |
 
+The CLI is distributed separately as a native executable, not a seventh registry crate.
 The last five crates are implementation components; ordinary applications
 should depend on the public facade. The non-default research feature exposes
 qualification controls, not a supported consumer query API. Python and npm

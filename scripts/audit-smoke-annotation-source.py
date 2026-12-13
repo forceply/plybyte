@@ -119,4 +119,3 @@ def audit(stem, modern):
 if __name__ == "__main__":
     stem = sys.argv[1]
     print(json.dumps({"cbh":audit(stem,False),"2cbh":audit(stem,True)},indent=2))
-

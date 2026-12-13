@@ -23,7 +23,7 @@ for f in m["files"]:
     assert path.stat().st_size==f["bytes"] and hashlib.sha256(path.read_bytes()).hexdigest()==f["sha256"],p
     expected.add(str(p))
 assert expected=={p.relative_to(d).as_posix() for p in d.rglob("*") if p.is_file() and p.name!="manifest.json"}
-assert len(list((d/"cargo").glob("*.crate")))==7
+assert {p.name for p in (d/"cargo").glob("*.crate")}=={f"{n}-{version}.crate" for n in ("plybyte-core","plybyte-lmdb-sys","plybyte-heed3","plybyte-index","plybyte-native","plybyte")}
 assert m["scope"]=="rust-cli-only" and not (d/"pypi").exists() and not (d/"npm").exists()
 assert len(list((d/"github").glob("*.zip")))==6
 assert len(list((d/"receipts").glob("*.json")))==6

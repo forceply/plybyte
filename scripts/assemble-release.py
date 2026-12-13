@@ -12,7 +12,7 @@ for platform in platforms:
     r=json.loads((p/"report.json").read_text())
     assert r["source_revision"]==sha and r["version"]==version and r["mode"]=="registry"
     assert r["archive_builds"] and r["external_archive_install_verified"] and r["cargo_link_conflict_verified"]
-    assert len(r["packages"])==7
+    assert {a["name"] for a in r["packages"]}=={"plybyte-core","plybyte-lmdb-sys","plybyte-heed3","plybyte-index","plybyte-native","plybyte"} and len(r["packages"])==6
     for a in r["packages"]:
         f=p/"cargo"/f'{a["name"]}-{version}.crate'
         assert hashlib.sha256(f.read_bytes()).hexdigest()==a["sha256"]

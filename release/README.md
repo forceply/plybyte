@@ -1,10 +1,10 @@
 # PlyByte native release
 
-The initial 0.3.0 distribution is seven Rust crates and six native CLI builds only. Python and npm binding-lab research and earlier rehearsal evidence remain in the repository/history, but are not publication targets.
+The initial 0.3.0 distribution is six Rust crates and six native CLI builds only. Python and npm binding-lab research and earlier rehearsal evidence remain in the repository/history, but are not publication targets.
 
 ## Rehearsal
 
-The development workspace is the release source. Run the Coordinated direct native qualification workflow for temporary unpublished upstream dependencies. After P0 integrates the final published ChessDB 0.2, GigaChess and CBVault versions and commits the exact lock without source overrides, run the manual Registry-only native release preparation workflow on the intended release revision. It packages directly, installs archive consumers, checks native ABI, tests transactional recovery and prepares native CLI ZIPs on all six platforms. No publication occurs during rehearsal.
+The development workspace is the release source. Run the Coordinated direct native qualification workflow for temporary unpublished upstream dependencies. After P0 integrates the final published ChessDB 0.4.0, GigaChess and CBVault versions and commits the exact lock without source overrides, run the manual Registry-only native release preparation workflow on the intended release revision. It packages directly, installs archive consumers, checks native ABI, tests transactional recovery and prepares native CLI ZIPs on all six platforms. No publication occurs during rehearsal. The CLI archive is staged privately solely for binary distribution qualification; it is not a seventh registry publication target.
 
 ## Approval
 
@@ -14,8 +14,8 @@ All API and storage contracts remain experimental before 1.0. Preserve canonical
 
 ## First-publication authentication
 
-The initial seven-crate Rust family (plybyte-lmdb-sys, plybyte-heed3,
-plybyte-core, plybyte-index, plybyte-native, plybyte and plybyte-cli)
+The initial six-crate Rust family (plybyte-lmdb-sys, plybyte-heed3,
+plybyte-core, plybyte-index, plybyte-native and plybyte)
 uses the existing Cargo registry credential in the bootstrap mode.
 Trusted Publishing is only appropriate after the individual registry
 packages have been registered and their publisher configured. No

@@ -11,7 +11,7 @@ assert m["scope"]=="rust-cli-only"
 assert subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip()==m["source_revision"]
 assert not tomllib.loads((root/"Cargo.toml").read_text()).get("patch")
 assert not any(p.get("source","").startswith("git+") for p in tomllib.loads((root/"Cargo.lock").read_text())["package"])
-names=["plybyte-lmdb-sys","plybyte-heed3","plybyte-core","plybyte-index","plybyte-native","plybyte","plybyte-cli"]
+names=["plybyte-core","plybyte-lmdb-sys","plybyte-heed3","plybyte-index","plybyte-native","plybyte"]
 def registry_version(name):
     req=urllib.request.Request(f"https://crates.io/api/v1/crates/{name}/{version}",
         headers={"User-Agent":"PlyByte publication (https://github.com/forceply/plybyte)"})
@@ -57,4 +57,3 @@ with tempfile.TemporaryDirectory() as tmp:
     (c/"Cargo.toml").write_text('[package]\nname="registry-check"\nversion="0.0.0"\nedition="2021"\n[dependencies]\nplybyte={version="='+version+'",features=["cbvault"]}\n')
     (c/"src/main.rs").write_text('fn main(){assert_eq!(plybyte::NativeDatabase::runtime_version(),(1,0,3));}')
     subprocess.run(["cargo","run"],cwd=c,check=True)
-    subprocess.run(["cargo","install","--locked","--version","="+version,"--root",str(c/"installed"),"plybyte-cli"],cwd=c,check=True)

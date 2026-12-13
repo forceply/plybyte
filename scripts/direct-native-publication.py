@@ -13,8 +13,9 @@ import tarfile
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
-ORDER = ["plybyte-lmdb-sys", "plybyte-heed3", "plybyte-core", "plybyte-index",
-         "plybyte-native", "plybyte", "plybyte-cli"]
+ORDER = ["plybyte-core", "plybyte-lmdb-sys", "plybyte-heed3", "plybyte-index",
+         "plybyte-native", "plybyte"]
+CHESSDB_ORDER = ["chessdb", "chessdb-exec", "chessdb-conformance"]
 CB_ORDER = ["cbvault-format", "cbvault-chess", "cbvault", "cbvault-cli"]
 VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
@@ -152,7 +153,7 @@ def main():
     cfg=out/"local-registry.toml";config_for(cfg,registry)
     run(["cargo","fetch","--locked"])
     meta=metadata()
-    sources={p["name"]:p["source"] for p in meta["packages"] if p["name"] in CB_ORDER+["chessdb","gigachess"]}
+    sources={p["name"]:p["source"] for p in meta["packages"] if p["name"] in CB_ORDER+CHESSDB_ORDER+["gigachess"]}
     lockfiles=[ROOT/"Cargo.lock"]
     if a.mode=="coordinated":
         # Rehearse the *real* package archives of any not-yet-published
@@ -194,7 +195,7 @@ def main():
             if name not in upstream_roots:
                 continue
             source,version = upstream_roots[name]
-            names = CB_ORDER if name == "cbvault" else [name]
+            names = CB_ORDER if name == "cbvault" else CHESSDB_ORDER if name == "chessdb" else [name]
             for crate in names:
                 archives = package(source,out/("target-"+name),[crate],cfg)
                 archive = archives/f"{crate}-{version}.crate"
@@ -208,23 +209,21 @@ def main():
         assert not any((p["source"] or "").startswith("git+") for p in meta["packages"]),sources
         assert all(s==REGISTRY for s in sources.values()),sources
         # P0 owns final upstream version selection. Do not accept old public contracts.
-        assert next(p["version"] for p in meta["packages"] if p["name"]=="chessdb").startswith("0.2.")
+        assert next(p["version"] for p in meta["packages"] if p["name"]=="chessdb") == "0.4.0"
     if a.mode=="registry":
         mirror_locked(lockfiles,registry)
-    if a.mode=="registry":
-        archives=package(ROOT,out/"target",ORDER)
-        for n in ORDER:
-            src=archives/f"{n}-{VERSION}.crate"
-            shutil.copyfile(src,cargo_out/src.name)
-            register_archive(src,registry)
-    else:
-        # Cargo's package command intentionally disregards patches while normalizing.
-        # Supply unpublished archives through a bounded local registry, one actual package at a time.
-        for n in ORDER:
-            archives=package(ROOT,out/"target",[n],cfg)
-            src=archives/f"{n}-{VERSION}.crate"
-            shutil.copyfile(src,cargo_out/src.name)
-            register_archive(src,registry)
+    # Package ordinary workspace members in dependency order against a
+    # checksum-verified local registry; never synthesize a release workspace.
+    for n in ORDER:
+        archives=package(ROOT,out/"target",[n],cfg)
+        src=archives/f"{n}-{VERSION}.crate"
+        shutil.copyfile(src,cargo_out/src.name)
+        register_archive(src,registry)
+    # CLI is a binary distribution, not a seventh release registry archive.
+    # Stage its normal archive only in the private rehearsal registry.
+    archives=package(ROOT,out/"target",["plybyte-cli"],cfg)
+    cli_archive=archives/f"plybyte-cli-{VERSION}.crate"
+    register_archive(cli_archive,registry)
     reports=[];paths={}
     for n in ORDER:
         report,paths[n]=audit(cargo_out/f"{n}-{VERSION}.crate",n,unpack)
@@ -238,6 +237,7 @@ def main():
     report={"mode":a.mode,"source_revision":run(["git","rev-parse","HEAD"],capture=True).strip(),
             "upstream_sources":sources,"version":VERSION,"packages":reports,
             "archive_builds":False,"publication":False,
+            "private_cli_archive_sha256":hashlib.sha256(cli_archive.read_bytes()).hexdigest(),
             "development_upstream_archives":upstream_reports if a.mode=="coordinated" else []}
     receipt=out/"report.json"
     receipt.write_text(json.dumps(report,indent=2)+"\n")
