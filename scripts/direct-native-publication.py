@@ -86,7 +86,7 @@ def mirror_locked(lockfiles, registry):
                 continue
             name, ver = p["name"], p["version"]
             rel = index_path(name)
-            for cache in (home / "registry/index").glob("index.crates.io-*"):
+            for cache in (home / "registry/index").glob("*"):
                 sparse = cache / ".cache" / rel
                 archive = home / "registry/cache" / cache.name / f"{name}-{ver}.crate"
                 if not sparse.exists() or not archive.exists():
@@ -141,9 +141,10 @@ def config_for(path, registry):
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("output",type=Path)
-    ap.add_argument("--mode",choices=["coordinated","registry"],required=True)
+    ap.add_argument("--mode",choices=["coordinated","registry","staged"],required=True)
     ap.add_argument("--msrv",default="1.88.0")
     ap.add_argument("--archive-only",action="store_true")
+    ap.add_argument("--upstream-bundle",type=Path)
     a=ap.parse_args()
     out=a.output.resolve()
     out.mkdir(parents=True,exist_ok=False)
@@ -210,8 +211,28 @@ def main():
         assert all(s==REGISTRY for s in sources.values()),sources
         # P0 owns final upstream version selection. Do not accept old public contracts.
         assert next(p["version"] for p in meta["packages"] if p["name"]=="chessdb") == "0.4.0"
-    if a.mode=="registry":
+    if a.mode in ("registry","staged"):
         mirror_locked(lockfiles,registry)
+    staged_upstream = None
+    if a.mode=="staged":
+        assert a.upstream_bundle is not None
+        bundle=a.upstream_bundle.resolve()
+        staged_upstream=json.loads((bundle/"receipt.json").read_text())
+        assert staged_upstream["passed"] and staged_upstream["registry_only"]
+        expected=staged_upstream["packages"]
+        assert set(expected)==set(["gigachess"]+CHESSDB_ORDER+CB_ORDER)
+        root_lock=tomllib.loads((ROOT/"Cargo.lock").read_text())
+        for name,item in expected.items():
+            path=bundle/"archives"/item["archive"]
+            assert hashlib.sha256(path.read_bytes()).hexdigest()==item["sha256"],name
+            with tarfile.open(path) as t:
+                vcs=json.load(t.extractfile(path.name.removesuffix(".crate")+"/.cargo_vcs_info.json"))
+                assert vcs["git"]["sha1"]==item["source"] and not vcs["git"].get("dirty"),name
+            register_archive(path,registry)
+            if name=="cbvault-cli":continue
+            rows=[x for x in root_lock["package"] if x["name"]==name]
+            assert len(rows)==1 and rows[0].get("source")==REGISTRY and rows[0]["checksum"]==item["sha256"],(name,rows)
+
     # Package ordinary workspace members in dependency order against a
     # checksum-verified local registry; never synthesize a release workspace.
     for n in ORDER:
@@ -239,6 +260,20 @@ def main():
             "archive_builds":False,"publication":False,
             "private_cli_archive_sha256":hashlib.sha256(cli_archive.read_bytes()).hexdigest(),
             "development_upstream_archives":upstream_reports if a.mode=="coordinated" else []}
+    if staged_upstream is not None:
+        report["staged_upstream"]=staged_upstream
+        report["strict_staged_registry"]=True
+        report["live_registry_qualification"]=False
+        # Check all archived Cargo.lock identities, including the private CLI.
+        expected={**staged_upstream["packages"],**{r["name"]:{"version":VERSION,"sha256":r["sha256"]} for r in reports}}
+        for archive in [*cargo_out.glob("*.crate"),cli_archive]:
+            with tarfile.open(archive) as t:
+                lock=tomllib.loads(t.extractfile(archive.name.removesuffix(".crate")+"/Cargo.lock").read().decode())
+                for dep in lock["package"]:
+                    if dep["name"] not in expected or dep["name"]==archive.name.removesuffix("-"+VERSION+".crate"):
+                        continue
+                    item=expected[dep["name"]]
+                    assert dep["version"]==item["version"] and dep.get("source")==REGISTRY and dep.get("checksum")==item["sha256"],(archive.name,dep)
     receipt=out/"report.json"
     receipt.write_text(json.dumps(report,indent=2)+"\n")
     if a.archive_only:return
@@ -292,6 +327,13 @@ cc="1"
     cr("test","--locked","--test","canonical","--","--nocapture")
     cr("test","--locked","--features","research","--test","native","--","--nocapture")
     shutil.copyfile(consumer/"Cargo.lock",out/"consumer-Cargo.lock")
+    if staged_upstream is not None:
+        lock=tomllib.loads((consumer/"Cargo.lock").read_text())
+        for name,item in expected.items():
+            if name in ("cbvault-cli","chessdb-conformance"):continue
+            rows=[x for x in lock["package"] if x["name"]==name]
+            assert len(rows)==1 and rows[0]["version"]==item["version"] and rows[0].get("source")==REGISTRY and rows[0].get("checksum")==item["sha256"],(name,rows)
+
     cr("install","--locked","--registry","crates-io","--version","="+VERSION,"--root",out/"installed","plybyte-cli")
     exe=out/"installed/bin/plybyte"
     if not exe.exists():exe=exe.with_suffix(".exe")
