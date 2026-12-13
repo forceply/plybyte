@@ -1,7 +1,7 @@
 name: Native receipt legacy and filesystem qualification
 on:
   push:
-    branches: [research/p0-remaining-durability]
+    branches: [research/p0-remaining-durability, integration/plybyte-030-final-closure]
   workflow_dispatch:
 permissions:
   contents: read

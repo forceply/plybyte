@@ -38,6 +38,7 @@ jobs:
           python3 scripts/paired-bench.py --baseline target/release/examples/oracle_bench --candidate target/release/examples/oracle_bench --workload harness-self-check --corpus-sha256 "$(sha256sum crates/plybyte-conformance/src/lib.rs | cut -d' ' -f1)" --output results/self-check.json
           { rustc +1.88.0 -vV; uname -a; lscpu; git rev-parse HEAD; sha256sum Cargo.lock; } > results/environment.txt
       - name: Verify upstream native corpus (fixture gate, not timed)
+        id: corpus
         run: |
           python3 scripts/verify-corpus.py "$TIER" "$RUNNER_TEMP/plybyte-corpus"
           cp "$RUNNER_TEMP/plybyte-corpus/verified.json" results/member-hashes.json
@@ -53,21 +54,26 @@ jobs:
         run: |
           cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example native_annotated_check
           for ext in cbh 2cbh; do
-            target/release/examples/native_annotated_check "$RUNNER_TEMP/plybyte-corpus/native/realistic-25000.$ext" 25000 1648722 1710550 > "results/native-annotated-$ext.json"
+            target/release/examples/native_annotated_check "$RUNNER_TEMP/plybyte-corpus/native/realistic-25000.$ext" 25000 1648722 1710550 "$RUNNER_TEMP/plybyte-corpus/$ext-trees.jsonl" > "results/native-annotated-$ext.json"
           done
-          python3 -c 'import json; a=json.load(open("results/native-annotated-cbh.json")); b=json.load(open("results/native-annotated-2cbh.json")); assert a["normalized_tree_sha256"]==b["normalized_tree_sha256"], (a,b)'
+          python3 scripts/audit-smoke-annotation-source.py "$RUNNER_TEMP/plybyte-corpus/native/realistic-25000" > results/annotation-source-inventory.json
+          python3 scripts/compare-smoke-annotation-trees.py "$RUNNER_TEMP/plybyte-corpus/native/realistic-25000" "$RUNNER_TEMP/plybyte-corpus/cbh-trees.jsonl" "$RUNNER_TEMP/plybyte-corpus/2cbh-trees.jsonl" > results/annotation-source-attachment.json
+          python3 scripts/check-smoke-annotation-evidence.py results
       - name: Generate canonical benchmark input
-        if: matrix.tier == 'smoke' || matrix.tier == 'rich' || matrix.tier == 'standard'
+        id: canonical
+        if: ${{ !cancelled() && steps.corpus.outcome == 'success' && (matrix.tier == 'smoke' || matrix.tier == 'rich' || matrix.tier == 'standard') }}
         run: |
           cargo +1.88.0 build --release --locked -p plybyte --features cbvault --example canonical_prepare
           python3 scripts/prepare-canonical.py target/release/examples/canonical_prepare "$TIER" "$RUNNER_TEMP/plybyte-corpus/native" "$RUNNER_TEMP/plybyte-canonical" > results/canonical-identity.json
       - name: Generate shared read workload and independent expected digests
-        if: matrix.tier == 'smoke'
+        id: oracle
+        if: ${{ !cancelled() && steps.canonical.outcome == 'success' && matrix.tier == 'smoke' }}
         run: |
           cargo +1.88.0 build --release --locked -p plybyte-conformance --example oracle_plan
           python3 scripts/build-workload-plan.py target/release/examples/oracle_plan "$RUNNER_TEMP/plybyte-canonical" results/workload-plan.json
       - name: Generate memory-bounded oracle plan and cross-check smoke
-        if: matrix.tier == 'smoke' || matrix.tier == 'rich' || matrix.tier == 'standard'
+        id: stream
+        if: ${{ !cancelled() && steps.canonical.outcome == 'success' && (matrix.tier != 'smoke' || steps.oracle.outcome == 'success') }}
         run: |
           cargo +1.88.0 build --release --locked -p plybyte-conformance --example oracle_stream
           if [ "$TIER" = standard ]; then
@@ -78,17 +84,21 @@ jobs:
           if [ "$TIER" = smoke ]; then
             cmp results/workload-plan.json results/streaming-workload-plan.json
           fi
-      - name: Run registered integrated release comparisons
-        if: (matrix.tier == 'smoke' || matrix.tier == 'rich' || matrix.tier == 'standard') && hashFiles('benchmarks/integrated/registrations.json') != ''
+      - name: Build registered integrated release comparisons
+        id: integrated_build
+        if: ${{ !cancelled() && steps.stream.outcome == 'success' && hashFiles('benchmarks/integrated/registrations.json') != '' }}
         run: |
           # The integration branch owns candidate-specific build commands, not P0.
           bash benchmarks/integrated/build.sh
+      - name: Execute registered integrated release comparisons
+        if: ${{ !cancelled() && steps.integrated_build.outcome == 'success' }}
+        run: |
           registry=benchmarks/integrated/registrations.json
           if [ "$TIER" = rich ]; then registry=benchmarks/integrated/registrations-rich.json; fi
           if [ "$TIER" = standard ]; then registry=benchmarks/integrated/registrations-standard.json; fi
           python3 scripts/run-integrated.py --plan results/streaming-workload-plan.json --corpus "$RUNNER_TEMP/plybyte-canonical/games.jsonl" --registrations "$registry" --output "$RUNNER_TEMP/plybyte-integrated"
       - name: Durable lifecycle and physical recovery
-        if: always() && matrix.tier == 'smoke' && hashFiles('benchmarks/integrated/registrations.json') != ''
+        if: ${{ !cancelled() && matrix.tier == 'smoke' && steps.integrated_build.outcome == 'success' }}
         run: bash benchmarks/integrated/recovery.sh
       - name: Collect integrated comparison evidence
         if: always() && (matrix.tier == 'smoke' || matrix.tier == 'rich' || matrix.tier == 'standard') && hashFiles('benchmarks/integrated/registrations.json') != ''
