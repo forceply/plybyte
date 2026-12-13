@@ -1215,6 +1215,7 @@ impl chessdb::read::Session for ReadSnapshot<'_> {
             S::experimental(P::OpeningStatistics),
             S::experimental(P::OpeningRows),
             S::experimental(P::OpeningCount),
+            S::experimental(P::PreparedOpeningExplorer),
             S::experimental(P::RecordStream),
             S::experimental(P::BorrowedHeader),
             S::experimental(P::BorrowedMainline),
@@ -1298,6 +1299,74 @@ impl chessdb::read::OpeningCount for ReadSnapshot<'_> {
         target: &chessdb::query::ExactPosition,
     ) -> plybyte_core::Result<u64> {
         self.shared_opening_count(query, target)
+    }
+}
+
+/// Owned, transactional snapshot-bound prepared opening dataset for [`NativeDatabase`].
+///
+/// Survives across [`chessdb::read::Database::read`] scopes on the same committed
+/// generation and fails closed with [`chessdb::query::QueryError::StaleCursor`]
+/// after any committing mutation advances the generation.
+#[derive(Clone, Debug)]
+pub struct PreparedOpening(pub(crate) chessdb_exec::query::PreparedOpeningRows);
+
+impl chessdb::read::PreparedOpening for PreparedOpening {
+    fn snapshot(&self) -> Snapshot {
+        self.0.snapshot()
+    }
+    fn selection(&self) -> &chessdb::query::Query {
+        self.0.selection()
+    }
+    fn target(&self) -> &chessdb::query::ExactPosition {
+        self.0.target()
+    }
+    fn retained_bytes(&self) -> usize {
+        self.0.retained_bytes()
+    }
+}
+
+impl chessdb::read::PreparedOpeningExplorer for ReadSnapshot<'_> {
+    type Prepared = PreparedOpening;
+
+    fn prepare_opening(
+        &self,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        limits: chessdb::read::OpeningPreparationLimits,
+    ) -> plybyte_core::Result<Self::Prepared> {
+        Ok(PreparedOpening(self.inner.shared_prepare_opening(
+            query,
+            target,
+            limits,
+            self.cancel,
+        )?))
+    }
+
+    fn prepared_opening_count(&self, prepared: &Self::Prepared) -> plybyte_core::Result<u64> {
+        let stopped = || self.cancel.check().is_err();
+        prepared
+            .0
+            .count(self.id(), chessdb::query::Cancellation(Some(&stopped)))
+            .map_err(crate::unified_api::shared_query_error)
+    }
+
+    fn prepared_opening_statistics(
+        &self,
+        prepared: &Self::Prepared,
+    ) -> plybyte_core::Result<chessdb::query::OpeningStatistics> {
+        self.inner
+            .shared_prepared_statistics(&prepared.0, self.cancel)
+    }
+
+    fn prepared_opening_rows(
+        &self,
+        prepared: &Self::Prepared,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        request: &chessdb::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb::query::OpeningRows> {
+        self.inner
+            .shared_prepared_rows(&prepared.0, query, target, request, self.cancel)
     }
 }
 

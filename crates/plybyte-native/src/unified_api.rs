@@ -4085,6 +4085,233 @@ impl Pinned<'_> {
         diag.wall_ns = elapsed(wall);
         Ok((result, indexed, examined, diag))
     }
+
+    /// Prepare an owned, snapshot-bound opening explorer dataset, reusing
+    /// native exact-position postings whenever available without full-corpus replay.
+    pub fn shared_prepare_opening(
+        &self,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        limits: chessdb::read::OpeningPreparationLimits,
+        c: &Cancel,
+    ) -> Result<chessdb_exec::query::PreparedOpeningRows> {
+        use chessdb::query as q;
+        c.check()?;
+        let snapshot = q::Snapshot {
+            source: self.sid.source,
+            generation: self.sid.generation,
+        };
+        let mut builder =
+            chessdb_exec::query::PreparedOpeningRowsBuilder::new(snapshot, query, target, limits)
+                .map_err(shared_query_error)?;
+        let selection = builder.selection().clone();
+        let count_only = q::PageRequest::count_only();
+        let filter = chessdb_exec::query::ExplorerCollector::new_mode(
+            snapshot,
+            &selection,
+            target,
+            &count_only,
+            &NativeQueryCapabilities::page(),
+            chessdb_exec::query::ExplorerOutput::Rows,
+        )
+        .map_err(shared_query_error)?;
+        let mut scratch = String::new();
+        let numeric = shared_numeric_header(&selection);
+        let needs_attributes = shared_needs_attributes(&selection, self.uncertain_text);
+        let full_attrs = shared_needs_full_attributes(&selection);
+        let standard_root = target.holds(&gigachess::Board::startpos());
+        let has_facts = self.tables.facts.stat(self.tx).map_err(io)?.entries != 0;
+        let records = self.count()?;
+        let index = Lmdb {
+            table: self.tables.index,
+            tx: self.tx,
+        };
+        let choose_postings = self.coverage.exact_positions && !standard_root;
+
+        let mut consume =
+            |id: GameId, bytes: &[u8], posting: Option<(u32, Option<u16>)>| -> Result<()> {
+                c.check()?;
+                let facts = if has_facts {
+                    self.tables.facts.get(self.tx, &key(id)).map_err(io)?
+                } else {
+                    None
+                };
+                let kind = if !has_facts {
+                    RecordKind::Game
+                } else {
+                    facts
+                        .map(projected_record_kind)
+                        .transpose()?
+                        .unwrap_or(RecordKind::Game)
+                };
+                if !selection.eligibility().accepts(kind) {
+                    return Ok(());
+                }
+                let (matched, plies) = if numeric && !needs_attributes {
+                    let view = compact_record::opening_projection(bytes)?;
+                    if view.id != id {
+                        return Err(bad("shared header identity"));
+                    }
+                    (
+                        filter
+                            .matches_header(&view, &mut scratch)
+                            .map_err(shared_query_error)?,
+                        view.plies,
+                    )
+                } else {
+                    let view =
+                        self.shared_header(id, bytes, numeric, needs_attributes, full_attrs)?;
+                    let plies = compact_record::opening_projection(bytes)?.plies;
+                    (
+                        filter
+                            .matches_header(&view, &mut scratch)
+                            .map_err(shared_query_error)?,
+                        plies,
+                    )
+                };
+                if !matched {
+                    return Ok(());
+                }
+                let found = if let Some(hit) = posting {
+                    Some(hit)
+                } else {
+                    let (start, words) = self.tables.borrowed_moves(self.tx, id, plies)?;
+                    if standard_root && start == Start::Standard {
+                        Some((0, words.get(..2).map(|b| u16::from_le_bytes([b[0], b[1]]))))
+                    } else {
+                        let mut board = start.board()?;
+                        let mut found = None;
+                        for (ply, b) in words.chunks_exact(2).enumerate() {
+                            c.check()?;
+                            let word = u16::from_le_bytes([b[0], b[1]]);
+                            if target.holds(&board) {
+                                found = Some((u32::try_from(ply).map_err(bad)?, Some(word)));
+                                break;
+                            }
+                            board
+                                .play_checkered(gigachess::Move::from_word(word))
+                                .map_err(|_| bad("illegal explorer moves2"))?;
+                        }
+                        if found.is_none() && target.holds(&board) {
+                            found = Some((plies, None));
+                        }
+                        found
+                    }
+                };
+                if let Some((ply, next)) = found {
+                    builder
+                        .push(q::ExplorerRow { id, ply, next })
+                        .map_err(shared_query_error)?;
+                }
+                Ok(())
+            };
+
+        let indexed = if choose_postings {
+            mutable::visit_shared_mainline_first_allowed(
+                &index,
+                self,
+                target,
+                records,
+                c,
+                None,
+                |hit| {
+                    let bytes = self
+                        .tables
+                        .header
+                        .get(self.tx, &key(hit.game))
+                        .map_err(io)?
+                        .ok_or_else(|| bad("posting header missing"))?;
+                    consume(hit.game, bytes, Some((hit.ply, hit.next)))
+                },
+            )?
+        } else {
+            false
+        };
+        if !indexed {
+            for row in self.tables.header.iter(self.tx).map_err(io)? {
+                let (k, bytes) = row.map_err(io)?;
+                consume(
+                    GameId(u64::from_be_bytes(k.try_into().map_err(bad)?)),
+                    bytes,
+                    None,
+                )?;
+            }
+        }
+        c.check()?;
+        Ok(builder.finish())
+    }
+
+    pub(crate) fn shared_prepared_statistics(
+        &self,
+        prepared: &chessdb_exec::query::PreparedOpeningRows,
+        c: &Cancel,
+    ) -> Result<chessdb::query::OpeningStatistics> {
+        use chessdb::query as q;
+        let snapshot = q::Snapshot {
+            source: self.sid.source,
+            generation: self.sid.generation,
+        };
+        let stopped = || c.check().is_err();
+        let has_facts = self.tables.facts.stat(self.tx).map_err(io)?.entries != 0;
+        prepared
+            .statistics(
+                snapshot,
+                &NativeQueryCapabilities::page(),
+                q::Cancellation(Some(&stopped)),
+                |id, stats| {
+                    let bytes = self
+                        .tables
+                        .header
+                        .get(self.tx, &key(id))
+                        .map_err(|_| q::QueryError::Undecodable("prepared header"))?
+                        .ok_or(q::QueryError::Undecodable("prepared header missing"))?;
+                    let view = self
+                        .shared_header(id, bytes, true, has_facts, false)
+                        .map_err(|_| q::QueryError::Undecodable("prepared header view"))?;
+                    stats.observe(&view)
+                },
+            )
+            .map_err(shared_query_error)
+    }
+
+    pub(crate) fn shared_prepared_rows(
+        &self,
+        prepared: &chessdb_exec::query::PreparedOpeningRows,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        request: &chessdb::query::PageRequest,
+        c: &Cancel,
+    ) -> Result<chessdb::query::OpeningRows> {
+        use chessdb::query as q;
+        let snapshot = q::Snapshot {
+            source: self.sid.source,
+            generation: self.sid.generation,
+        };
+        let stopped = || c.check().is_err();
+        let has_facts = self.tables.facts.stat(self.tx).map_err(io)?.entries != 0;
+        prepared
+            .rows(
+                snapshot,
+                query,
+                target,
+                request,
+                &NativeQueryCapabilities::page(),
+                q::Cancellation(Some(&stopped)),
+                |id, sort| {
+                    let bytes = self
+                        .tables
+                        .header
+                        .get(self.tx, &key(id))
+                        .map_err(|_| q::QueryError::Undecodable("prepared header"))?
+                        .ok_or(q::QueryError::Undecodable("prepared header missing"))?;
+                    let view = self
+                        .shared_header(id, bytes, true, has_facts, false)
+                        .map_err(|_| q::QueryError::Undecodable("prepared header view"))?;
+                    sort.key(id, &view)
+                },
+            )
+            .map_err(shared_query_error)
+    }
     #[allow(clippy::too_many_arguments)]
     fn consume_opening_view<V: chessdb::query::MetadataView>(
         &self,

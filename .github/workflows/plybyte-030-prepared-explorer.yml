@@ -1,0 +1,41 @@
+name: PlyByte 0.3.0 ChessDB 0.4.0 and Prepared Explorer qualification
+on:
+  push:
+    branches: ['integration/plybyte-030-chessdb-040']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  CARGO_BUILD_JOBS: 2
+  CARGO_INCREMENTAL: 0
+jobs:
+  checks:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, os: ubuntu-24.04 }
+          - { name: linux-arm64, os: ubuntu-24.04-arm }
+          - { name: mac-x64, os: macos-15-intel }
+          - { name: mac-arm64, os: macos-15 }
+          - { name: win-x64, os: windows-2025 }
+          - { name: win-arm64, os: windows-11-arm }
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal && rustup default 1.97.1
+      - run: cargo test -p plybyte-native --test prepared_opening_040
+      - run: cargo test -p plybyte-core -p plybyte-index -p plybyte-native -p plybyte -p plybyte-conformance --lib
+
+  msrv:
+    name: MSRV 1.88
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.88.0 --profile minimal && rustup default 1.88.0
+      - run: cargo test -p plybyte-native --test prepared_opening_040
