@@ -12,11 +12,8 @@ plybyte = { path = "../../crates/plybyte", features = ["native", "cbvault"] }
 [dev-dependencies]
 cbvault-chess = "0.6.0"
 # Test-only, unpublished fixture builder. It is not in the shipped workspace.
-cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "82ecbeafa0734a898a29789bb5775973601e613a" }
+cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "53db757c37c918bf07bf147ea8cd08dd3519a87b" }
 [patch.crates-io]
-chessdb = { git = "https://github.com/forceply/chessdb.git", rev = "86bdaeb75f037595f6a580a410e8b636ea8bb2b3" }
-chessdb-exec = { git = "https://github.com/forceply/chessdb.git", rev = "86bdaeb75f037595f6a580a410e8b636ea8bb2b3" }
-chessdb-conformance = { git = "https://github.com/forceply/chessdb.git", rev = "86bdaeb75f037595f6a580a410e8b636ea8bb2b3" }
-cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "82ecbeafa0734a898a29789bb5775973601e613a" }
-cbvault-format = { git = "https://github.com/itshak/cbvault.git", rev = "82ecbeafa0734a898a29789bb5775973601e613a" }
-cbvault-chess = { git = "https://github.com/itshak/cbvault.git", rev = "82ecbeafa0734a898a29789bb5775973601e613a" }
+cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "53db757c37c918bf07bf147ea8cd08dd3519a87b" }
+cbvault-format = { git = "https://github.com/itshak/cbvault.git", rev = "53db757c37c918bf07bf147ea8cd08dd3519a87b" }
+cbvault-chess = { git = "https://github.com/itshak/cbvault.git", rev = "53db757c37c918bf07bf147ea8cd08dd3519a87b" }
