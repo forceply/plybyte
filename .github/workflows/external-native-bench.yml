@@ -399,7 +399,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          rev=a5bde9e41d421e2302649bc95043bb60bfd3a5a3
+          rev=827672554c46df2da1b967b107f2c70c6e13e6f3
           s="$RUNNER_TEMP/chessdb-candidate"
           git init -q "$s"
           git -C "$s" fetch --depth=1 https://github.com/forceply/chessdb.git "$rev"

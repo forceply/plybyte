@@ -198,3 +198,17 @@ stale index fallback. Pins ChessDB 827672554c46df2da1b967b107f2c70c6e13e6f3
 (platform qualification 49360173972), not an experimental GigaChess
 dependency. A successful run would establish this consumer's mutation
 contract, not publishable readiness or performance of the new executor.
+
+## Final shared executor candidate matrix
+
+Separate branch from the mutation audit, pin the same 827672554c
+ChessDB candidate in the complete 30-block original 25K / rich 100K
+coordinator query matrix, rather than the earlier a5bde9e. Published
+ChessDB/GigaChess control, physical V7 routed and Bloom, old/full
+Reference, native observer and same-binary controls remain. This
+tests current combined behavior; compare earlier experiments
+separately, not as a same-runner paired attribution between revisions.
+GigaChess optimized replay is not invoked in this matrix; do not
+claim three-library integration. Shared executor platform pass is
+not sufficient to waive pending downstream material gates. No
+publication or migration.
