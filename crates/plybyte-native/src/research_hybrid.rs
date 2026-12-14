@@ -1188,7 +1188,7 @@ fn required_board<'a>(
         _ => {}
     }
 }
-fn required_exact<'a>(
+pub(super) fn required_exact<'a>(
     expr: &'a chessdb::query::Expr<chessdb::query::RecordAtom>,
     out: &mut Vec<&'a chessdb::query::ExactPosition>,
 ) {

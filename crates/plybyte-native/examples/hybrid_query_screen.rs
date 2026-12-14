@@ -27,6 +27,7 @@ fn main() {
     let args: Vec<_> = std::env::args_os().collect();
     assert!(args.len() >= 3 && args.len() <= 10);
     let routed = args.iter().skip(3).any(|x| x == "--routed");
+    let full_gate_only = args.iter().skip(3).any(|x| x == "--full-gate-only");
     let material_only = args.iter().skip(3).any(|x| x == "--material-only");
     let summary = args.iter().skip(3).any(|x| x == "--summary");
     let metadata = args.iter().skip(3).any(|x| x == "--metadata");
@@ -37,10 +38,17 @@ fn main() {
         || x == "--scale"
         || x == "--summary"
         || x == "--material-only"
+        || x == "--full-gate-only"
         || x == "--routed"
         || x.to_str().is_some_and(|s| s.starts_with("--reference="))));
     assert!(!material_only || summary);
-    let repeats = if scale { 4 } else { 8 };
+    let repeats = if full_gate_only {
+        31
+    } else if scale {
+        4
+    } else {
+        8
+    };
     let reference_path = args
         .iter()
         .skip(3)
@@ -311,6 +319,14 @@ fn main() {
     if material_only {
         cases.retain(|(label, _)| label.starts_with("material-"));
     }
+    if full_gate_only {
+        cases.retain(|(label, _)| {
+            matches!(
+                *label,
+                "persistence" | "combined" | "nested-and" | "negative" | "or-fallback"
+            )
+        });
+    }
     let mut reports = Vec::new();
     for (label, expr) in cases {
         let query = q::Query::new(expr);
@@ -382,7 +398,10 @@ fn main() {
     }
     use chessdb_exec::query::ExplorerOutput;
     let mut explorer = Vec::new();
-    for (label, board) in opening_targets.into_iter().filter(|_| !material_only) {
+    for (label, board) in opening_targets
+        .into_iter()
+        .filter(|_| !material_only && !full_gate_only)
+    {
         let target = q::ExactPosition::from_board(&board);
         for filtered in [false, true] {
             let expr = if filtered {

@@ -1081,3 +1081,42 @@ parity/timing on original projected 25K/100K Reference.
 mutation support or format promotion. Prior local
 ID projection remains uncommitted and unqualified;
 do not include in this physical-screen candidate.
+
+## Rich branch-only PASS and Full conjunctive candidate gate
+
+49378190365 PASS original rich 25K, sample game 82,
+branch path [99,0], ply 100, move 50, one actual witness;
+mainline negative in sampled game. Thirty paired blocks.
+Counted routed/Reference/Full Next ms:
+branch-only .03685/160.33472/.06809,
+finite window .03543/150.03191/.06627,
+earlier window .03682/154.64279/.06645,
+persistence .04241/160.99024/160.05339.
+Compacted Compact/routed/Reference
+10,911,744/19,800,064/111,607,808 B.
+Local Compact copy 9.583ms, verified Adaptive construction
+2.537s, verified Reference construction 9.210s.
+Not network transfer measurements.
+
+49375881171 both tiers PASS. 100K current/prior ordered/
+Compact Next counted ms early 267.323/255.833/254.934,
+middle 583.635/563.469/562.583, terminal
+582.686/563.405/562.151, absent 580.332/558.353/558.075,
+combined 90.779/94.199/94.761, sparse combined
+74.464/79.363/74.264. Incremental improvement negligible;
+do not promote entire Compact Next. Preserve root shortcut.
+
+49376686313 both projected tiers PASS. 100K routed/
+Reference/Full Next counted ms all branches
+.06760/588.12291/.04436; window .03757/140.87304/.04395;
+persistence .06785/586.66273/585.61852; combined
+.05554/117.55075/119.83440; nested AND
+.34531/684.85496/650.61804. Seven paired blocks.
+New distinct Full candidate gate reuses existing
+required-positive extraction and exact group visitor,
+bounded to min(N/4,65536), selects smallest completed
+positive candidate list, retains canonical evaluator
+and metadata safety admission. No OR/NOT inference.
+Focused 100K 30-block screen for persistence,
+conjunction, nested AND and fallback controls. No
+unqualified ID decoder included, no physical change.

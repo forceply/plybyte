@@ -3519,6 +3519,7 @@ impl Pinned<'_> {
             false,
             false,
             false,
+            false,
         )
     }
     #[cfg(feature = "research")]
@@ -3529,7 +3530,7 @@ impl Pinned<'_> {
         c: &Cancel,
     ) -> Result<chessdb_exec::query::MeasuredPage> {
         Ok(self
-            .execute_query_page_access(query, request, c, false, true, true, false, false)?
+            .execute_query_page_access(query, request, c, false, true, true, false, false, false)?
             .0)
     }
     #[cfg(feature = "research")]
@@ -3540,7 +3541,7 @@ impl Pinned<'_> {
         c: &Cancel,
     ) -> Result<chessdb_exec::query::MeasuredPage> {
         Ok(self
-            .execute_query_page_access(query, request, c, false, true, false, true, false)?
+            .execute_query_page_access(query, request, c, false, true, false, true, false, false)?
             .0)
     }
     #[cfg(feature = "research")]
@@ -3556,7 +3557,9 @@ impl Pinned<'_> {
         if let Some(page) = self.try_native_query_page_full_next(query, request, c)? {
             return Ok(page);
         }
-        self.shared_query_page_measured(query, request, c)
+        Ok(self
+            .execute_query_page_access(query, request, c, true, true, false, false, false, true)?
+            .0)
     }
     #[cfg(feature = "research")]
     pub(crate) fn shared_query_page_compact_next(
@@ -3566,7 +3569,7 @@ impl Pinned<'_> {
         c: &Cancel,
     ) -> Result<chessdb_exec::query::MeasuredPage> {
         Ok(self
-            .execute_query_page_access(query, request, c, false, true, true, false, true)?
+            .execute_query_page_access(query, request, c, false, true, true, false, true, false)?
             .0)
     }
     // Research comparison only. Normal entry points always pass false.
@@ -3580,6 +3583,7 @@ impl Pinned<'_> {
         ordered: bool,
         _hybrid: bool,
         compact_next: bool,
+        _full_gate: bool,
     ) -> Result<(chessdb_exec::query::MeasuredPage, AnnotationExecutionStats)> {
         use chessdb::query as q;
         c.check()?;
@@ -3702,6 +3706,56 @@ impl Pinned<'_> {
             }
         } else {
             None
+        };
+        #[cfg(feature = "research")]
+        let candidates = if _full_gate
+            && query.eligibility() == q::Eligibility::Games
+            && self.coverage.exact_positions
+            && research_metadata::safe_gate(self, query.expression())
+        {
+            if let Some(native) = c.native() {
+                let mut targets = Vec::new();
+                research_hybrid::required_exact(query.expression(), &mut targets);
+                let index = Lmdb {
+                    table: self.tables.index,
+                    tx: self.tx,
+                };
+                let mut best: Option<Vec<GameId>> = None;
+                for target in targets {
+                    let limit = best
+                        .as_ref()
+                        .map_or((self.count()? / 4).min(65536) as usize, Vec::len);
+                    if limit == 0 {
+                        break;
+                    }
+                    let mut ids = Vec::new();
+                    let mut exceeded = false;
+                    mutable::visit_shared_exact_groups(
+                        &index,
+                        self,
+                        target,
+                        native,
+                        None,
+                        |hits| {
+                            c.check()?;
+                            if ids.len() >= limit {
+                                exceeded = true;
+                                return Ok(false);
+                            }
+                            ids.push(hits[0].game);
+                            Ok(true)
+                        },
+                    )?;
+                    if !exceeded {
+                        best = Some(ids);
+                    }
+                }
+                best.or(candidates)
+            } else {
+                candidates
+            }
+        } else {
+            candidates
         };
         #[cfg(not(feature = "research"))]
         let candidates: Option<Vec<GameId>> = None;
