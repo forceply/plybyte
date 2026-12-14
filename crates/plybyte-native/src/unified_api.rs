@@ -4422,9 +4422,11 @@ impl Pinned<'_> {
         serde_json::Value,
     )> {
         use chessdb::query as q;
-        use chessdb_exec::query::PreparedOpeningRowsBuilder;
+        use chessdb_exec::query::{
+            ExactPositionProbe, ExactProbeResult, PreparedOpeningRowsBuilder,
+        };
         use gigachess::replay::{research::ValidatedReplayStart, Flow};
-        if targets.is_empty() || targets.len() > 4 || mode > 4 {
+        if targets.is_empty() || targets.len() > 4 || mode > 5 {
             return Err(Error::Invalid("research opening targets/mode".into()));
         }
         c.check()?;
@@ -4447,6 +4449,8 @@ impl Pinned<'_> {
         let mut plies = 0u64;
         let mut admission_ns = 0u64;
         let mut observed = 0u64;
+        let probes: Vec<_> = targets.iter().map(ExactPositionProbe::new).collect();
+        let mut proven_impossible = 0u64;
         for row in self.tables.header.iter(self.tx).map_err(io)? {
             c.check()?;
             let (k, bytes) = row.map_err(io)?;
@@ -4478,6 +4482,67 @@ impl Pinned<'_> {
                 fallback += 1;
                 None
             };
+            if mode == 5 {
+                let mut board = start.board()?;
+                let mut states = std::array::from_fn::<_, 4, _>(|i| {
+                    probes.get(i).map(ExactPositionProbe::state)
+                });
+                let mut active = (1u8 << targets.len()) - 1;
+                let mut found = [None; 4];
+                for ply in 0..=words.len() / 2 {
+                    c.check()?;
+                    observed += 1;
+                    let next = words
+                        .get(ply * 2..ply * 2 + 2)
+                        .map(|b| u16::from_le_bytes([b[0], b[1]]));
+                    let mut pending = active;
+                    while pending != 0 {
+                        let i = pending.trailing_zeros() as usize;
+                        let bit = 1u8 << i;
+                        pending &= !bit;
+                        match states[i]
+                            .as_mut()
+                            .expect("active probe")
+                            .observe_board(&board)
+                        {
+                            ExactProbeResult::Match => {
+                                found[i] = Some((ply as u32, next));
+                                active &= !bit;
+                            }
+                            ExactProbeResult::Impossible => {
+                                proven_impossible += 1;
+                                active &= !bit;
+                            }
+                            ExactProbeResult::Continue => {}
+                        }
+                    }
+                    if active == 0 {
+                        break;
+                    }
+                    if let Some(word) = next {
+                        let mut pending = active;
+                        while pending != 0 {
+                            let i = pending.trailing_zeros() as usize;
+                            pending &= !(1u8 << i);
+                            states[i]
+                                .as_mut()
+                                .expect("active probe")
+                                .advance_move(&board, word);
+                        }
+                        board
+                            .play_checkered(gigachess::Move::from_word(word))
+                            .map_err(|_| bad("illegal research opening moves2"))?;
+                    }
+                }
+                for (builder, hit) in builders.iter_mut().zip(found) {
+                    if let Some((ply, next)) = hit {
+                        builder
+                            .push(q::ExplorerRow { id, ply, next })
+                            .map_err(shared_query_error)?;
+                    }
+                }
+                continue;
+            }
             // A separate comparison lane observes each endpoint once and
             // removes matched targets from a bounded active mask.
             if mode >= 3 {
@@ -4629,7 +4694,7 @@ impl Pinned<'_> {
                 .map(PreparedOpeningRowsBuilder::finish)
                 .collect(),
             serde_json::json!({"admitted":admitted,"admitted_plies":plies,
-                "fallback":fallback,"admission_ns":admission_ns,"observed":observed}),
+                "fallback":fallback,"admission_ns":admission_ns,"observed":observed,"proven_impossible":proven_impossible}),
         ))
     }
 

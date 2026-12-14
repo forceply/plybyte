@@ -251,3 +251,17 @@ against normal prepared handles in legal 1000-row pages; replay
 control first/resumed and all prior per-block checks retained.
 Balanced order across 30 blocks. Not an index replacement; no
 claim of speedup until measured.
+
+## Fused checked reachability follow-up
+
+49380378486 both tiers PASS, full ordered membership audit. Rich 100K
+four-target separate checked 1711.066 ms, fused checked 632.293 ms
+(paired ratio .36955), fused certified 725.640 ms (1.14782 versus
+fused checked). Observed endpoints 23,389,121 -> 6,817,385.
+Certification is not selected for this one-pass workload.
+The new arm 5 uses the existing shared ExactPositionProbe per target,
+one stack-bounded state array, removes proven-impossible targets as
+well as matches, and supplies pre-move transition hints. Preverified
+same-snapshot records only, no general suffix-validation waiver.
+Pins exact 0c993c1b shared candidate; compares with modes 0/3/4
+in the same binary. No performance claim until measured.

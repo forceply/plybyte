@@ -63,11 +63,11 @@ fn main() {
         let mut samples=Vec::new();
         for width in [1,4] {
             for block in 0..=30 {
-                // Ten balanced cyclic and reverse-cyclic orders, each
-                // used three times in the measured 30-block sequence.
-                let mut order=[0u8,1,2,3,4];
-                order.rotate_left(block%5);
-                if block%10>=5 {order.reverse();}
+                // Isolate the new checked proof against checked separate,
+                // checked fused and the already qualified certified fused.
+                let mut order=[0u8,3,4,5];
+                order.rotate_left(block%4);
+                if block%8>=4 {order.reverse();}
                 for mode in order {
                     let subset=if width==1 {&targets[1..2]}else{&targets[..]};
                     let t=Instant::now();

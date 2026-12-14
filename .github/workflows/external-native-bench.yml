@@ -546,15 +546,23 @@ jobs:
           git -C "$RUNNER_TEMP/giga" checkout --detach FETCH_HEAD
           test "$(git -C "$RUNNER_TEMP/giga" rev-parse HEAD)" = "$rev"
           printf '%s\n' "$rev" > evidence/gigachess-source.txt
+          shared=0c993c1b63f74113b42f4362b8f23f91163e34bc
+          git init -q "$RUNNER_TEMP/chessdb"
+          git -C "$RUNNER_TEMP/chessdb" fetch --depth=1 https://github.com/forceply/chessdb.git "$shared"
+          git -C "$RUNNER_TEMP/chessdb" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/chessdb" rev-parse HEAD)" = "$shared"
+          printf '%s\n' "$shared" > evidence/chessdb-source.txt
           printf '\n[patch.crates-io]\ngigachess = { path = "%s" }\n' "$RUNNER_TEMP/giga" >> Cargo.toml
+          printf 'chessdb = { path = "%s" }\nchessdb-exec = { path = "%s/crates/chessdb-exec" }\n' "$RUNNER_TEMP/chessdb" "$RUNNER_TEMP/chessdb" >> Cargo.toml
           cargo +1.97.1 build --release -p plybyte-native --features giga-consumer-research,gigachess/replay-research --example coordinator_certified_openings --target-dir "$RUNNER_TEMP/candidate"
           cp Cargo.lock evidence/candidate.lock
           python3 - <<'PY'
           import tomllib
           a,b=(tomllib.load(open(f'evidence/{n}.lock','rb')) for n in ('published','candidate'))
           for x in (a,b):
-              assert sum(p['name']=='gigachess' for p in x['package'])==1
-              x['package']=[p for p in x['package'] if p['name']!='gigachess']
+              for name in ('gigachess','chessdb','chessdb-exec'):
+                  assert sum(p['name']==name for p in x['package'])==1
+              x['package']=[p for p in x['package'] if p['name'] not in ('gigachess','chessdb','chessdb-exec')]
           assert a==b,'unrelated dependency change'
           PY
           cargo +1.97.1 build --release --locked -p plybyte-native --features giga-consumer-research,gigachess/replay-research --example coordinator_certified_openings --target-dir "$RUNNER_TEMP/candidate"
@@ -571,21 +579,18 @@ jobs:
           j=json.load(open('evidence/consumer.json'));rng=random.Random(17)
           out=[]
           for width in (1,4):
-              d={i:[r for r in j['samples'] if r['targets']==width and r['mode']==i] for i in range(5)}
+              d={i:[r for r in j['samples'] if r['targets']==width and r['mode']==i] for i in (0,3,4,5)}
               assert all(len(v)==30 for v in d.values())
-              for i in (1,2):
-                  for a,b in zip(d[0],d[i]):
-                      assert a['block']==b['block']
-                      assert a['metrics']['observed']==b['metrics']['observed']
-                      assert b['metrics']['admitted']>0
               for a,b in zip(d[3],d[4]):
                   assert a['block']==b['block']
                   assert a['metrics']['observed']==b['metrics']['observed']
                   assert b['metrics']['admitted']>0
-              for a,b in zip(d[0],d[3]):
+              for a,b in zip(d[3],d[5]):
+                  assert a['block']==b['block']
                   assert b['metrics']['observed']<=a['metrics']['observed']
+                  assert b['metrics']['proven_impossible']>0
               ratios={}
-              for base,i in ((0,1),(0,2),(0,3),(0,4),(3,4),(2,4)):
+              for base,i in ((0,3),(0,4),(0,5),(3,4),(3,5)):
                   r=[b['prepare_ns']/a['prepare_ns'] for a,b in zip(d[base],d[i])]
                   boot=sorted(statistics.median(rng.choices(r,k=30)) for _ in range(3000))
                   ratios[f'{i}/{base}']=[statistics.median(r),boot[75],boot[2924]]
