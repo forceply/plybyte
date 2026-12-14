@@ -1,0 +1,137 @@
+name: External native chess database comparisons
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {engine: scid, games: 25000}
+          - {engine: scid, games: 100000}
+          - {engine: scid, games: 1000000}
+          - {engine: aix, games: 100000}
+          - {engine: ruru, games: 100000}
+          - {engine: brett, games: 100000}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: fat
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+      ENGINE: ${{ matrix.engine }}
+      GAMES: ${{ matrix.games }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Build current native comparator and common corpus
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence "$RUNNER_TEMP/corpus"
+          { git rev-parse HEAD; rustc +1.97.1 -vV; uname -a; lscpu; free -m; } > evidence/environment.txt
+          cp research/current-driver-bench/Cargo.lock evidence/Cargo.lock
+          python3 research/current-driver-bench/external/corpus.py "$GAMES" "$RUNNER_TEMP/corpus"
+          cp "$RUNNER_TEMP/corpus/oracle.json" evidence/
+          sha256sum "$RUNNER_TEMP/corpus/common.pgn" > evidence/corpus.sha256
+          cargo +1.97.1 build --release --locked --manifest-path research/current-driver-bench/Cargo.toml --bin pgn_compare --target-dir "$RUNNER_TEMP/plybyte-build"
+          sha256sum "$RUNNER_TEMP/plybyte-build/release/pgn_compare" > evidence/binary.sha256
+      - name: PlyByte Compact and Reference
+        shell: bash
+        run: |
+          set -euo pipefail
+          for profile in compact reference; do
+            /usr/bin/time -v -o "evidence/$profile.resources.txt" "$RUNNER_TEMP/plybyte-build/release/pgn_compare" "$profile" "$RUNNER_TEMP/corpus/$profile.pb" "$RUNNER_TEMP/corpus/oracle.json" "$RUNNER_TEMP/corpus/common.pgn" > "evidence/$profile.result.json"
+          done
+      - name: Official native SCID build and import
+        if: matrix.engine == 'scid' || matrix.engine == 'brett'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y tcl-dev tk-dev
+          rev=4a0d935680980ef135db089d7292bac18f76b1ca
+          s="$RUNNER_TEMP/upstream-scid"
+          git init -q "$s"; git -C "$s" fetch --depth=1 https://github.com/benini/scid.git "$rev"; git -C "$s" checkout --detach FETCH_HEAD
+          test "$(git -C "$s" rev-parse HEAD)" = "$rev"
+          printf 'official SCID %s\n' "$rev" >> evidence/references.txt
+          cp research/current-driver-bench/external/scid.cpp "$s/plybyte_external_bench.cpp"
+          cat >> "$s/CMakeLists.txt" <<'CMAKE'
+          add_executable(plybyte_external_bench ${SCID_SRC} plybyte_external_bench.cpp)
+          target_compile_definitions(plybyte_external_bench PRIVATE main=scid_application_main)
+          target_include_directories(plybyte_external_bench PRIVATE ${TCL_INCLUDE_PATH} "${CMAKE_CURRENT_SOURCE_DIR}/src")
+          target_link_libraries(plybyte_external_bench PRIVATE polyglot ${CMAKE_THREAD_LIBS_INIT} ${TCL_LIBRARY})
+          set_property(TARGET plybyte_external_bench PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE True)
+          CMAKE
+          cmake -S "$s" -B "$RUNNER_TEMP/scid-build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/scid-build" --target plybyte_external_bench --parallel 2
+          family=SCID5; suffix=si5
+          if test "$ENGINE" = brett; then family=SCID4; suffix=si4; fi
+          (cd "$RUNNER_TEMP/corpus"; "$RUNNER_TEMP/scid-build/plybyte_external_bench" import "$family" "official.$suffix") > evidence/scid-import.json
+          python3 -c 'import json,os; assert json.load(open("evidence/scid-import.json"))["games"]==int(os.environ["GAMES"])'
+          /usr/bin/time -v -o evidence/official-scid.resources.txt "$RUNNER_TEMP/scid-build/plybyte_external_bench" query "$family" "$RUNNER_TEMP/corpus/official.$suffix" > evidence/official-scid.result.json
+          /usr/bin/time -v -o evidence/scidvault.resources.txt "$RUNNER_TEMP/plybyte-build/release/pgn_compare" scidvault "$RUNNER_TEMP/corpus/official.$suffix" "$RUNNER_TEMP/corpus/oracle.json" > evidence/scidvault.result.json
+      - name: Brett actual SCID accelerator
+        if: matrix.engine == 'brett'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rev=61cf21fa7f9a05f7031df5287e20b04741d9a7be
+          s="$RUNNER_TEMP/upstream-brett"
+          git init -q "$s";git -C "$s" fetch --depth=1 https://github.com/Lakis01/Brett.git "$rev";git -C "$s" checkout --detach FETCH_HEAD
+          test "$(git -C "$s" rev-parse HEAD)" = "$rev"
+          printf 'Brett %s\n' "$rev" >> evidence/references.txt
+          mkdir -p "$s/examples";cp research/current-driver-bench/external/brett.rs "$s/examples/plybyte_external_bench.rs"
+          (cd "$s"; cargo +1.97.1 build --release --locked --example plybyte_external_bench)
+          /usr/bin/time -v -o evidence/brett.resources.txt "$s/target/release/examples/plybyte_external_bench" "$RUNNER_TEMP/corpus/official.si4" > evidence/brett.result.json
+      - uses: actions/setup-node@v4
+        if: matrix.engine == 'ruru'
+        with:
+          node-version: '24.11.1'
+      - name: RuruChess actual importer and position index
+        if: matrix.engine == 'ruru'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rev=94adcdf7292df1fff3e6f6c4d25bc206bc44d229
+          s="$RUNNER_TEMP/upstream-ruru"
+          git init -q "$s";git -C "$s" fetch --depth=1 https://github.com/RuruChess/ruru-chess.git "$rev";git -C "$s" checkout --detach FETCH_HEAD
+          test "$(git -C "$s" rev-parse HEAD)" = "$rev"
+          printf 'RuruChess %s\n' "$rev" >> evidence/references.txt
+          cp research/current-driver-bench/external/ruru.mts "$s/plybyte_external_bench.mts"
+          (cd "$s"; npm ci --ignore-scripts --no-audit --no-fund)
+          (cd "$s"; /usr/bin/time -v -o "$GITHUB_WORKSPACE/evidence/ruru.resources.txt" node plybyte_external_bench.mts "$RUNNER_TEMP/corpus/common.pgn" "$RUNNER_TEMP/corpus/ruru" "$RUNNER_TEMP/corpus/oracle.json") > evidence/ruru.result.json
+      - name: En Croissant actual Aix extension and encoder
+        if: matrix.engine == 'aix'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rev=13ea5fd6530028edbde6ad5de929ea8de1531737
+          s="$RUNNER_TEMP/upstream-aix"
+          git init -q "$s";git -C "$s" fetch --depth=1 https://github.com/franciscoBSalgueiro/aix.git "$rev";git -C "$s" checkout --detach FETCH_HEAD
+          test "$(git -C "$s" rev-parse HEAD)" = "$rev"
+          printf 'En Croissant v0.16.2 5c5a83a2f419d028e4af355ed882f80852dd7972\nAix %s\n' "$rev" >> evidence/references.txt
+          curl --fail --location --retry 3 https://github.com/franciscoBSalgueiro/aix/releases/download/dev-13ea5fd/aixchess-v2.0.0-extension-linux_amd64.duckdb_extension -o "$RUNNER_TEMP/aixchess.duckdb_extension"
+          echo "348217722f1bbe4cc93db84b3c128a2b7db4be6fb30d9f7cd1b12f57367dc96b  $RUNNER_TEMP/aixchess.duckdb_extension" | sha256sum -c
+          mkdir -p "$s/pgn-to-aix/src/bin"
+          cp research/current-driver-bench/external/aix.rs "$s/pgn-to-aix/src/bin/plybyte_external_bench.rs"
+          (cd "$s/pgn-to-aix"; cargo +1.97.1 generate-lockfile; CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo +1.97.1 build --release --locked --bins)
+          cp "$s/pgn-to-aix/Cargo.lock" evidence/aix-Cargo.lock
+          /usr/bin/time -v -o evidence/aix-import.resources.txt "$s/pgn-to-aix/target/release/pgn-to-aix" -i "$RUNNER_TEMP/corpus/common.pgn" -o "$RUNNER_TEMP/corpus/aix" --duckdb-memory-limit-gb 4
+          /usr/bin/time -v -o evidence/aix-query.resources.txt "$s/pgn-to-aix/target/release/plybyte_external_bench" "$RUNNER_TEMP/corpus/aix.duckdb" "$RUNNER_TEMP/aixchess.duckdb_extension" > evidence/aix.result.json
+      - name: Verify independent outputs and summarize raw timing
+        if: always()
+        shell: bash
+        run: |
+          du -ab "$RUNNER_TEMP/corpus" > evidence/physical-file-bytes.txt
+          python3 research/current-driver-bench/external/verify.py evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: external-${{ matrix.engine }}-${{ matrix.games }}
+          path: evidence/
