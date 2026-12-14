@@ -158,6 +158,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          cargo +1.97.1 test --locked -p plybyte-native --features research --lib research_hybrid::tests --target-dir "$RUNNER_TEMP/plybyte-build"
           cargo +1.97.1 build --release --locked -p plybyte-native --features research --example hybrid_query_screen --target-dir "$RUNNER_TEMP/plybyte-build"
           /usr/bin/time -v -o evidence/hybrid-query.resources.txt "$RUNNER_TEMP/plybyte-build/release/examples/hybrid_query_screen" "$RUNNER_TEMP/corpus/compact.pb" "$RUNNER_TEMP/hybrid-query.pb" > evidence/hybrid-query.json
       - name: Packed metadata and combined portfolio qualification

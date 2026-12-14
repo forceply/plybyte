@@ -4061,7 +4061,16 @@ impl Pinned<'_> {
         // every output mode. All-branch membership is a safe superset of
         // mainline occurrences, never a continuation or statistic.
         #[cfg(feature = "research")]
+        let first_rows = _hybrid
+            && !standard_root
+            && !self.coverage.exact_positions
+            && research_metadata::safe_gate(self, query.expression())
+            && research_hybrid::has_mainline_rows(self, target)?;
+        #[cfg(not(feature = "research"))]
+        let first_rows = false;
+        #[cfg(feature = "research")]
         if _hybrid
+            && !first_rows
             && !standard_root
             && !self.coverage.exact_positions
             && research_metadata::safe_gate(self, query.expression())
@@ -4232,7 +4241,30 @@ impl Pinned<'_> {
                 )
             };
         let scan_clock = clock();
-        let indexed = if choose_postings {
+        #[cfg(feature = "research")]
+        let hot_indexed = if first_rows {
+            research_hybrid::visit_mainline_rows(self, target, c, |id, posting| {
+                if allowed.as_ref().is_some_and(|ids| !ids.contains(&id))
+                    || resume.as_ref().is_some_and(|r| key(id) <= *r)
+                {
+                    return Ok(true);
+                }
+                let bytes = self
+                    .tables
+                    .header
+                    .get(self.tx, &key(id))
+                    .map_err(io)?
+                    .ok_or_else(|| bad("research first row header missing"))?;
+                Ok(!consume(id, bytes, Some(posting))?)
+            })?
+        } else {
+            false
+        };
+        #[cfg(not(feature = "research"))]
+        let hot_indexed = false;
+        let indexed = if hot_indexed {
+            true
+        } else if choose_postings {
             mutable::visit_shared_mainline_first_allowed(
                 &index,
                 self,
