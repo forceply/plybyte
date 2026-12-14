@@ -64,14 +64,60 @@ fn main() {
     let db = NativeDatabase::open(path, Default::default()).unwrap();
     let open_ns = t.elapsed().as_nanos() as u64;
     let c = Cancel::default();
+    // Diagnostic only: certify the exact immutable fixture before using
+    // trusted makes. This is not authorization to skip validation on an
+    // arbitrary production database. Measure the certification separately.
+    let t = Instant::now();
+    let verified_snapshot = db
+        .read(&c, |s| {
+            assert_eq!(s.verify()? as u64, s.count()?);
+            Ok(s.id())
+        })
+        .unwrap();
+    let verify_ns = t.elapsed().as_nanos() as u64;
+    // Independently compare final FEN of every game and every intermediate
+    // FEN in a deterministic subset against checked full replay. Neither
+    // transition timing nor UCI sink includes this verification.
+    let t = Instant::now();
+    db.read(&c, |s| {
+        assert_eq!(s.id(), verified_snapshot);
+        for i in 0..s.count()? {
+            let v = s.mainline(GameId(i + 1))?;
+            let mut checked = v.start().board()?;
+            let mut fast = checked;
+            let mut full = checked;
+            for w in v.moves() {
+                let m = Move::from_word(w);
+                checked.play(m).unwrap();
+                fast.make_move_fast(m);
+                full.make_move_unchecked(m);
+                if i % 257 == 0 {
+                    assert_eq!(checked.to_fen(), fast.to_fen());
+                    assert_eq!(checked.to_fen(), full.to_fen());
+                }
+            }
+            assert_eq!(checked.to_fen(), fast.to_fen());
+            assert_eq!(checked.to_fen(), full.to_fen());
+        }
+        Ok(())
+    })
+    .unwrap();
+    let transition_parity_ns = t.elapsed().as_nanos() as u64;
     let mut results = serde_json::Map::new();
-    for mode in ["raw-words", "fast-mainline", "checked-mainline"] {
+    for mode in [
+        "raw-words",
+        "fast-mainline",
+        "checked-mainline",
+        "trusted-fast-mainline",
+        "trusted-full-mainline",
+    ] {
         let mut samples = Vec::new();
         let mut expected = None;
         for r in -1..5 {
             let t = Instant::now();
             let (records, sink) = db
                 .read(&c, |s| {
+                    assert_eq!(s.id(), verified_snapshot);
                     let records = s.count()?;
                     let mut sink = Sink::new();
                     for i in 0..records {
@@ -93,10 +139,20 @@ fn main() {
                                 let facts = MoveEvent::from_validated(&board, mv)
                                     .expect("valid stored move");
                                 sink.move_token(mv, facts);
-                                if mode == "fast-mainline" {
-                                    board.play_fast(mv).unwrap();
-                                } else {
-                                    board.play(mv).unwrap();
+                                match mode {
+                                    "fast-mainline" => {
+                                        board.play_fast(mv).unwrap();
+                                    }
+                                    "checked-mainline" => {
+                                        board.play(mv).unwrap();
+                                    }
+                                    "trusted-fast-mainline" => {
+                                        board.make_move_fast(mv);
+                                    }
+                                    "trusted-full-mainline" => {
+                                        board.make_move_unchecked(mv);
+                                    }
+                                    _ => unreachable!(),
                                 }
                             }
                             black_box(board);
@@ -141,6 +197,6 @@ fn main() {
     );
     println!(
         "{}",
-        json!({"open_ns":open_ns,"results":results,"physical":{"original_bytes":original_bytes,"compacted_bytes":compact_bytes,"compact_ns":compact_ns,"named_table_bytes":tables}})
+        json!({"open_ns":open_ns,"verify_ns":verify_ns,"transition_parity_ns":transition_parity_ns,"results":results,"physical":{"original_bytes":original_bytes,"compacted_bytes":compact_bytes,"compact_ns":compact_ns,"named_table_bytes":tables}})
     );
 }
