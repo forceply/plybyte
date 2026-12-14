@@ -157,3 +157,21 @@ The hosted reachability suite tests the common mainline projections
 and the actual imported unprojected CBH source, including the cold
 and hybrid representations. No production planner, native profile
 or format is changed.
+
+## First B02/B03 result (25K, run 49248363467)
+
+30,431 repeated keys, 241,104 distinct position/game memberships,
+30,772 coalesced blocks. Delta-only 2,445,312 B compact file and
+503,382 B payload; minimum-size adaptive 2,359,296 B file and 432,845 B
+payload. All lists exactly verified. Delta selected in 27,828 blocks,
+Elias–Fano 2,724, bitmap 70, complement 97, bitpack 53, runs and Roaring
+zero. Adaptive saved only 3.5% of physical bytes and often decoded more
+slowly than delta, so prioritize delta as the performance control;
+retain adaptive variants for Pareto qualification, not production.
+The 128/512/2048 hot-key arms occupied 114,688/180,224/339,968 B and
+covered 103,883/131,486/161,303 repeated-position memberships. Hot
+coverage is not a workload hit-rate estimate. Root complete membership
+retrieval ~0.09–0.10 ms; not equivalent to complete shared query or
+opening statistics. The 25K cold rerun reproduced all three original
+compacted sizes and absent-query candidate counts exactly. 100K jobs
+remain outstanding at this checkpoint.
