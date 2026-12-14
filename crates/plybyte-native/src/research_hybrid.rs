@@ -7,10 +7,10 @@ mod routing;
 use plybyte_index::Index;
 use std::collections::BTreeSet;
 type Key = [u8; 40];
-const SEAL: &[u8] = b"research-hybrid-v5-state";
-const COLD: &[u8] = b"research-hybrid-v5/c/";
-const HOT: &[u8] = b"research-hybrid-v5/h/";
-const ROWS: &[u8] = b"research-hybrid-v5/r/";
+const SEAL: &[u8] = b"research-hybrid-v6-state";
+const COLD: &[u8] = b"research-hybrid-v6/c/";
+const HOT: &[u8] = b"research-hybrid-v6/h/";
+const ROWS: &[u8] = b"research-hybrid-v6/r/";
 const ROW_GROUP: u64 = 4096;
 const MAX_ROW_KEYS: usize = 16;
 type First = (u32, Option<u16>);
@@ -29,6 +29,53 @@ pub(super) struct Seal {
     row_keys: BTreeSet<Key>,
     routed: bool,
     digest: [u8; 32],
+}
+#[derive(Clone, Copy)]
+struct SealView<'a> {
+    keys: &'a [u8],
+    row_keys: &'a [u8],
+    routed: bool,
+}
+impl SealView<'_> {
+    fn contains(raw: &[u8], key: &Key) -> bool {
+        let (mut l, mut r) = (0, raw.len() / 40);
+        while l < r {
+            let m = l + (r - l) / 2;
+            match raw[m * 40..(m + 1) * 40].cmp(key.as_slice()) {
+                std::cmp::Ordering::Less => l = m + 1,
+                std::cmp::Ordering::Greater => r = m,
+                std::cmp::Ordering::Equal => return true,
+            }
+        }
+        false
+    }
+    fn hot(self, k: &Key) -> bool {
+        Self::contains(self.keys, k)
+    }
+    fn first(self, k: &Key) -> bool {
+        Self::contains(self.row_keys, k)
+    }
+}
+fn view<'a>(tables: Tables, t: &'a RoTxn, sid: Snapshot) -> Result<Option<SealView<'a>>> {
+    let Some(v) = tables.meta.get(t, SEAL).map_err(io)? else {
+        return Ok(None);
+    };
+    if v.len() < 45 {
+        return Err(bad("research hybrid seal shape"));
+    }
+    if u64::from_le_bytes(v[..8].try_into().unwrap()) != sid.generation {
+        return Ok(None);
+    }
+    let n = u16::from_le_bytes(v[40..42].try_into().unwrap()) as usize;
+    let r = u16::from_le_bytes(v[42..44].try_into().unwrap()) as usize;
+    if n > MAX_HOT || r > MAX_ROW_KEYS || v[44] > 1 || v.len() != 45 + 40 * (n + r) {
+        return Err(bad("research hybrid seal shape"));
+    }
+    Ok(Some(SealView {
+        keys: &v[45..45 + 40 * n],
+        row_keys: &v[45 + 40 * n..],
+        routed: v[44] != 0,
+    }))
 }
 pub(super) fn seal(tables: Tables, t: &RoTxn, sid: Snapshot) -> Result<Option<Seal>> {
     let Some(v) = tables.meta.get(t, SEAL).map_err(io)? else {
@@ -54,7 +101,17 @@ pub(super) fn seal(tables: Tables, t: &RoTxn, sid: Snapshot) -> Result<Option<Se
         .chunks_exact(40)
         .map(|k| k.try_into().unwrap())
         .collect();
-    if keys.len() != n || row_keys.len() != r || !row_keys.is_subset(&keys) {
+    let ordered = |raw: &[u8]| {
+        raw.chunks_exact(40)
+            .zip(raw.chunks_exact(40).skip(1))
+            .all(|(a, b)| a < b)
+    };
+    if !ordered(&v[45..45 + 40 * n])
+        || !ordered(&v[45 + 40 * n..])
+        || keys.len() != n
+        || row_keys.len() != r
+        || !row_keys.is_subset(&keys)
+    {
         return Err(bad("research hybrid selection"));
     }
     Ok(Some(Seal {
@@ -169,7 +226,7 @@ fn encode_rows(rows: &[Row]) -> Vec<u8> {
             && rows.len() <= ROW_GROUP as usize
             && rows.windows(2).all(|w| w[0].0 < w[1].0)
     );
-    let mut out = Vec::new();
+    let mut out = (rows.len() as u16).to_le_bytes().to_vec();
     let mut last = 0;
     for &(lane, (ply, next)) in rows {
         push_var(&mut out, u64::from(lane - last));
@@ -181,11 +238,19 @@ fn encode_rows(rows: &[Row]) -> Vec<u8> {
     }
     out
 }
-fn decode_rows(v: &[u8]) -> Result<Vec<Row>> {
-    if v.is_empty() || v.len() > ROW_GROUP as usize * 9 {
+fn row_count(v: &[u8]) -> Result<usize> {
+    if v.len() < 3 || v.len() > 2 + ROW_GROUP as usize * 9 {
         return Err(bad("research first row size"));
     }
-    let mut at = 0;
+    let n = u16::from_le_bytes(v[..2].try_into().unwrap()) as usize;
+    if n == 0 || n > ROW_GROUP as usize {
+        return Err(bad("research first row count"));
+    }
+    Ok(n)
+}
+fn decode_rows(v: &[u8]) -> Result<Vec<Row>> {
+    let n = row_count(v)?;
+    let mut at = 2;
     let mut last = 0u64;
     let mut rows = Vec::new();
     while at < v.len() {
@@ -211,6 +276,9 @@ fn decode_rows(v: &[u8]) -> Result<Vec<Row>> {
             None
         };
         rows.push((last as u16, (ply, next)));
+    }
+    if rows.len() != n {
+        return Err(bad("research first row count mismatch"));
     }
     Ok(rows)
 }
@@ -794,7 +862,7 @@ pub(super) fn has_mainline_rows(
     let Some(k) = shared_key(target) else {
         return Ok(false);
     };
-    Ok(seal(p.tables, p.tx, p.sid)?.is_some_and(|s| s.row_keys.contains(&k)))
+    Ok(view(p.tables, p.tx, p.sid)?.is_some_and(|s| s.first(&k)))
 }
 pub(super) fn visit_mainline_rows(
     p: &Pinned<'_>,
@@ -805,7 +873,7 @@ pub(super) fn visit_mainline_rows(
     let Some(k) = shared_key(target) else {
         return Ok(false);
     };
-    if !seal(p.tables, p.tx, p.sid)?.is_some_and(|s| s.row_keys.contains(&k)) {
+    if !view(p.tables, p.tx, p.sid)?.is_some_and(|s| s.first(&k)) {
         return Ok(false);
     }
     for row in p
@@ -861,19 +929,55 @@ pub(super) fn exact_mainline_page(
     let limit = request.limit();
     let mut keys = Vec::new();
     let mut n = 0u64;
-    visit_mainline_rows(p, target, c, |id, (ply, _)| {
-        let label = 1 + ply.saturating_sub(1) / 2;
-        if label > u32::from(search.window.last()) {
-            return Ok(true);
+    if search.window.last() == u16::MAX {
+        let k = shared_key(target).ok_or_else(|| bad("research exact row key"))?;
+        for row in p
+            .tables
+            .meta
+            .prefix_iter(p.tx, &row_prefix(&k))
+            .map_err(io)?
+        {
+            c.check()?;
+            let (rk, v) = row.map_err(io)?;
+            let (_, group) = row_parts(rk)?;
+            let count = row_count(v)?;
+            if request.wants_total() {
+                n = n
+                    .checked_add(count as u64)
+                    .ok_or_else(|| bad("research first row total"))?;
+            }
+            if limit == 0 || keys.len() > limit || after.is_some_and(|id| group < id.0 / ROW_GROUP)
+            {
+                continue;
+            }
+            for (lane, _) in decode_rows(v)? {
+                let id = GameId(group * ROW_GROUP + u64::from(lane));
+                if after.is_none_or(|a| id > a) {
+                    keys.push(q::SortKey::by_id(id));
+                    if keys.len() > limit {
+                        break;
+                    }
+                }
+            }
+            if !request.wants_total() && keys.len() > limit {
+                break;
+            }
         }
-        n = n
-            .checked_add(1)
-            .ok_or_else(|| bad("research first row count"))?;
-        if limit > 0 && keys.len() <= limit && after.is_none_or(|a| id > a) {
-            keys.push(q::SortKey::by_id(id));
-        }
-        Ok(request.wants_total() || keys.len() <= limit)
-    })?;
+    } else {
+        visit_mainline_rows(p, target, c, |id, (ply, _)| {
+            let label = 1 + ply.saturating_sub(1) / 2;
+            if label > u32::from(search.window.last()) {
+                return Ok(true);
+            }
+            n = n
+                .checked_add(1)
+                .ok_or_else(|| bad("research first row count"))?;
+            if limit > 0 && keys.len() <= limit && after.is_none_or(|a| id > a) {
+                keys.push(q::SortKey::by_id(id));
+            }
+            Ok(request.wants_total() || keys.len() <= limit)
+        })?;
+    }
     let more = keys.len() > limit;
     keys.truncate(limit);
     let total = request.wants_total().then_some(n);
@@ -889,19 +993,19 @@ pub(super) fn exact_mainline_page(
     }))
 }
 pub(super) fn hot_count(p: &Pinned<'_>) -> Result<usize> {
-    Ok(seal(p.tables, p.tx, p.sid)?.map_or(0, |s| s.keys.len()))
+    Ok(view(p.tables, p.tx, p.sid)?.map_or(0, |s| s.keys.len() / 40))
 }
 pub(super) fn memberships(
     p: &Pinned<'_>,
     target: &Start,
     c: &Cancel,
 ) -> Result<Option<Vec<GameId>>> {
-    let Some(s) = seal(p.tables, p.tx, p.sid)? else {
+    let Some(s) = view(p.tables, p.tx, p.sid)? else {
         return Ok(None);
     };
     let k = Index::compact_key(target)?;
     let mut ids = Vec::new();
-    if s.keys.contains(&k) {
+    if s.hot(&k) {
         for row in p
             .tables
             .meta
@@ -1017,7 +1121,7 @@ pub(super) fn query_candidates(
     if targets.is_empty() {
         return Ok(None);
     }
-    let Some(s) = seal(p.tables, p.tx, p.sid)? else {
+    let Some(s) = view(p.tables, p.tx, p.sid)? else {
         return Ok(None);
     };
     let records = p.count()?;
@@ -1053,7 +1157,7 @@ pub(super) fn exact_candidates(
     let Some(k) = shared_key(target) else {
         return Ok(None);
     };
-    let Some(s) = seal(p.tables, p.tx, p.sid)? else {
+    let Some(s) = view(p.tables, p.tx, p.sid)? else {
         return Ok(None);
     };
     let records = p.count()?;
@@ -1064,13 +1168,13 @@ pub(super) fn exact_candidates(
 }
 fn collect_candidates(
     p: &Pinned<'_>,
-    s: &Seal,
+    s: &SealView<'_>,
     k: &Key,
     limit: usize,
     c: &impl QueryCancel,
 ) -> Result<Option<Vec<GameId>>> {
     let mut ids = Vec::new();
-    if s.keys.contains(k) {
+    if s.hot(k) {
         for row in p
             .tables
             .meta
@@ -1269,6 +1373,11 @@ mod tests {
         ];
         let bytes = encode_rows(&rows);
         assert_eq!(decode_rows(&bytes).unwrap(), rows);
+        assert_eq!(row_count(&bytes).unwrap(), rows.len());
+        let mut bad_count = bytes.clone();
+        bad_count[0] += 1;
+        assert!(decode_rows(&bad_count).is_err());
+
         assert!(decode_rows(&[128, 0, 0]).is_err());
         assert!(decode_rows(&[1, 1]).is_err());
         assert!(decode_rows(&[1, 0, 0, 0]).is_err());

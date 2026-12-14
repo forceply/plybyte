@@ -671,3 +671,47 @@ paths, plus actual rich transactional edits and footprint.
 Bucket rewrite cost may be substantial; preserve Bloom as
 control and do not choose routed until paired results arrive.
 New V5 namespace is experimental and not a migration.
+
+## V5 routed integration disposition; V6 bounded overlay
+
+49345116509 passed both 25K and 100K projected query and
+original rich transactional tiers. 100K projected Compact
+24,588,288 B; Bloom 46,829,568 B; routed 47,603,712 B
+(1.936x); Reference 421,773,312 B. Rich 100K Bloom
+219,332,608 B; routed 203,870,208 B (1.382x Compact).
+100K counted Bloom/routed/Reference ms: middle
+2.71373/.11799/.05122; terminal 2.52578/.08141/.05865;
+absent 2.36321/.06278/.02552; all branches
+2.75929/.10734/591.60477; persistence
+2.73154/.10091/591.03477; combined
+1.31360/.04349/108.08411. Tested candidate counts middle
+175 -> 6, terminal 139 -> 2, absent 132 -> 0.
+All pages, count-only, resumed cursors, statistics and
+reconstruction passed. 25K projected routed 13,209,600 B
+(1.931x). Ordinary middle and absent still slightly exceed
+2x Reference; dense early 2.070 ms versus .044 ms.
+Rich 100K paired durable tree replacement Bloom
+.6892625 ms versus routed 5.5156405 ms; corresponding
+Compact .1443095/.1588275 ms. Routed write cost unacceptable
+as default without further improvement.
+
+V6 replaces per-edit whole-bucket rebuild with bounded
+64-entry sorted transactional deltas (11 bytes per change).
+Delta is relative to base: inverse edits cancel, additions
+and removals validate existing membership. Only threshold
+overflow merges and re-encodes one bucket, in the same
+transaction, then removes delta. Query merges only relevant
+suffix members; no base/delta omission can be treated as
+proof of exact board equality. Full reconstruction compares
+merged rows against sorted fingerprints, including overlay-only
+buckets, and digest includes both namespaces. Tests cover
+actual threshold compaction, inverse edits, rollback, sparse
+and wide IDs, collision dedup and invalid deltas. Additional
+read-side optimization borrows sorted seal key slices and
+binary-searches them rather than allocating BTreeSets for
+each query. First-mainline row blocks now carry exact u16
+cardinalities; standard-start, all-game full-window ID pages
+sum shard counts and decode only necessary page rows.
+Shorter windows still inspect first ply. All changes use V6
+namespace, no production caller opts in. Repeat matched
+Bloom/routed 25K/100K qualification before promotion.
