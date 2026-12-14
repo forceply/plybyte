@@ -426,3 +426,26 @@ query suite and after transactional edits/reopen.
 This is a separate candidate pending qualification, not a
 claim that dense positions are already accelerated or that
 the extra row footprint meets the 2x budget.
+
+V3 learned-hot original rich 100K run 49318880267 passed.
+512 keys; control 147,542,016 B; integrated position portfolio
+215,621,632 B (1.4614x). Compared with V2 fixed two-hot
+rich 100K, complete file increment 880,640 B. Build 11.442 s.
+Three measured triples: counted middle 758.482 -> 5.645 ms;
+absent 757.549 -> 4.938; all branches 2299.251 -> 9.769;
+persistence 2245.580 -> 9.530; nested AND 848.449 -> 5.374.
+Rich explorer middle 547.744 -> 4.505; absent 560.115 -> 4.755.
+Dense early remains scan-bound. Actual original metadata differs
+from normalized projection, so Event07 returned zero and these
+filtered results cannot stand in for matching event workloads.
+All tested pages, continuations, counts, separate explorer
+outputs and compact/reopen checks passed. Scale-screen timing
+is provisional, not definitive statistical acceptance.
+
+The exact V3 revision 9f00c3449ed40ae1c79d7938557f8a7345075440
+was pinned in research/compact-adaptive-native-indexes-v3-scale
+and the original standard million-game corpus dispatched as
+49320958997. V4 first-mainline rows are a separate candidate
+9c5739761acbb520bbba441d1409bd6613401a88, with query suite
+49320829482 and transaction suite 49320834732. Neither V4
+nor combined 100K metadata is promoted by the V3 result.
