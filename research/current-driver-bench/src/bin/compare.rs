@@ -276,7 +276,7 @@ fn main() {
     ] {
         let expected = json!([ids.len(), ids.iter().take(25).collect::<Vec<_>>()]);
         let arms: Vec<(&str, Box<dyn Fn() -> Value>)> = vec![
-            ("cbvault", Box::new(|| page_query(&cb, &query, 1))),
+            ("cbvault", Box::new(|| page_query(&cb, &query, 0))),
             ("scidvault", Box::new(|| page_query(&sc, &query, 1))),
             (
                 "plybyte-compact",
@@ -297,7 +297,7 @@ fn main() {
     let expected = json!([n, expected_buckets, (1..=25).collect::<Vec<_>>()]);
     for prepared in [false, true] {
         let arms: Vec<(&str, Box<dyn Fn() -> Value>)> = vec![
-            ("cbvault", Box::new(|| opening(&cb, &rootpos, prepared, 1))),
+            ("cbvault", Box::new(|| opening(&cb, &rootpos, prepared, 0))),
             (
                 "scidvault",
                 Box::new(|| opening(&sc, &rootpos, prepared, 1)),
