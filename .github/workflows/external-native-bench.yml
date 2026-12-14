@@ -72,8 +72,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y tcl-dev tk-dev
+          # Only the Ubuntu archive is needed for the SCID build.
+          # Avoid unrelated third-party runner repositories (e.g. MS prod).
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update -qq
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- install -y tcl-dev tk-dev
           rev=4a0d935680980ef135db089d7292bac18f76b1ca
           s="$RUNNER_TEMP/upstream-scid"
           git init -q "$s"; git -C "$s" fetch --depth=1 https://github.com/benini/scid.git "$rev"; git -C "$s" checkout --detach FETCH_HEAD

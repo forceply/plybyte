@@ -1732,6 +1732,17 @@ fn native_indexed_pages_match_canonical_fallback_across_mutation_and_rebuild() {
             assert_eq!(native.page, shared.page);
             assert_eq!(native.page.exact_total, Some(expected));
             assert_eq!(s.shared_opening_count(&query, &target)?, expected);
+            // Native aggregate and prepared stream must equal the independent
+            // full explorer, including continuation and per-side ratings.
+            use chessdb::read::PreparedOpeningExplorer;
+            let root_target = q::ExactPosition::from_board(&gigachess::Board::startpos());
+            let full = s.shared_opening_page(&query, &root_target, &req)?;
+            let statistics = s.shared_opening_statistics(&query, &root_target)?;
+            assert_eq!(statistics.continuations, full.continuations);
+            assert_eq!(statistics.total, full.total);
+            let prepared = s.prepare_opening(&query, &root_target, Default::default())?;
+            assert_eq!(s.prepared_opening_statistics(&prepared)?, statistics);
+            assert_eq!(s.prepared_opening_count(&prepared)?, 64);
             assert_eq!(s.verify()?, 64);
             Ok(())
         })
