@@ -102,7 +102,7 @@ impl Mode {
                 assert_eq!(k.len(), 7);
                 Some(&k[..1 + n])
             }
-            Self::Metadata => {
+            Self::Metadata if matches!(k.first(), Some(1..=10 | 20..=23)) => {
                 assert!(k.len() >= 9);
                 Some(&k[..k.len() - 8])
             }
@@ -494,6 +494,7 @@ fn main() {
     let env = open(&src, true);
     let tables = audit(&env);
     let scan = aligned_scan(&env);
+    eprintln!("physical audit and aligned scan complete");
     let mut candidates = Vec::new();
     for (name, table, mode) in [
         ("position-control", "position-index", Mode::Raw),
@@ -556,5 +557,12 @@ mod tests {
             got.push(k.to_vec());
         });
         assert_eq!(got, keys);
+        let counter_key = vec![24, b'A', 0, 0];
+        let counter = 17u64.to_le_bytes();
+        assert!(Mode::Metadata.group(&counter_key).is_none());
+        Mode::Metadata.decode(&counter_key, &counter, |k, v| {
+            assert_eq!(k, &counter_key);
+            assert_eq!(v, &counter);
+        });
     }
 }

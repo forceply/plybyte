@@ -4,7 +4,7 @@ on:
     inputs:
       suite:
         type: choice
-        options: [synthetic, realistic, scid-retry, realistic-scid-retry, aix-ruru, realistic-aix-ruru, brett-full, realistic-brett-full, realistic-replay, realistic-index-audit]
+        options: [synthetic, realistic, scid-retry, realistic-scid-retry, aix-ruru, realistic-aix-ruru, brett-full, realistic-brett-full, realistic-replay, realistic-index-audit, realistic-cold-index]
         default: synthetic
         description: Select reproducible corpus suite
 permissions:
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.suite == 'realistic-index-audit' && '[{"engine":"audit","games":25000},{"engine":"audit","games":100000}]' || inputs.suite == 'realistic-replay' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000}]' || (inputs.suite == 'brett-full' || inputs.suite == 'realistic-brett-full') && '[{"engine":"brett","games":25000},{"engine":"brett","games":100000}]' || inputs.suite == 'aix-ruru' && '[{"engine":"aix","games":25000},{"engine":"aix","games":100000},{"engine":"ruru","games":25000},{"engine":"ruru","games":100000}]' || inputs.suite == 'realistic-aix-ruru' && '[{"engine":"aix","games":25000},{"engine":"aix","games":100000},{"engine":"ruru","games":25000},{"engine":"ruru","games":100000}]' || inputs.suite == 'scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"brett","games":100000}]' || inputs.suite == 'realistic-scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000}]' || inputs.suite == 'realistic' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"aix","games":25000},{"engine":"ruru","games":25000}]' || '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"aix","games":100000},{"engine":"ruru","games":100000},{"engine":"brett","games":100000}]') }}
+        include: ${{ fromJSON(inputs.suite == 'realistic-cold-index' && '[{"engine":"cold","games":25000}]' || inputs.suite == 'realistic-index-audit' && '[{"engine":"audit","games":25000},{"engine":"audit","games":100000}]' || inputs.suite == 'realistic-replay' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000}]' || (inputs.suite == 'brett-full' || inputs.suite == 'realistic-brett-full') && '[{"engine":"brett","games":25000},{"engine":"brett","games":100000}]' || inputs.suite == 'aix-ruru' && '[{"engine":"aix","games":25000},{"engine":"aix","games":100000},{"engine":"ruru","games":25000},{"engine":"ruru","games":100000}]' || inputs.suite == 'realistic-aix-ruru' && '[{"engine":"aix","games":25000},{"engine":"aix","games":100000},{"engine":"ruru","games":25000},{"engine":"ruru","games":100000}]' || inputs.suite == 'scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"brett","games":100000}]' || inputs.suite == 'realistic-scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000}]' || inputs.suite == 'realistic' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"aix","games":25000},{"engine":"ruru","games":25000}]' || '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"aix","games":100000},{"engine":"ruru","games":100000},{"engine":"brett","games":100000}]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -67,7 +67,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for profile in compact reference; do
+          profiles="compact reference"
+          if [[ "$CORPUS_SUITE" == realistic-cold-index ]]; then profiles="compact"; fi
+          for profile in $profiles; do
             /usr/bin/time -v -o "evidence/$profile.resources.txt" "$RUNNER_TEMP/plybyte-build/release/pgn_compare" "$profile" "$RUNNER_TEMP/corpus/$profile.pb" "$RUNNER_TEMP/corpus/oracle.json" "$RUNNER_TEMP/corpus/common.pgn" > "evidence/$profile.result.json"
           done
       - name: Compact index raw representation and ordered access screen
@@ -78,6 +80,14 @@ jobs:
           cargo +1.97.1 test --locked -p plybyte-native --example compact_index_audit --target-dir "$RUNNER_TEMP/plybyte-build"
           cargo +1.97.1 build --release --locked -p plybyte-native --example compact_index_audit --target-dir "$RUNNER_TEMP/plybyte-build"
           /usr/bin/time -v -o evidence/index-audit.resources.txt "$RUNNER_TEMP/plybyte-build/release/examples/compact_index_audit" "$RUNNER_TEMP/corpus/reference.pb" "$RUNNER_TEMP/audit" > evidence/index-audit.json
+      - name: Cold position bit-sliced candidate screen
+        if: inputs.suite == 'realistic-cold-index'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo +1.97.1 test --locked -p plybyte-native --example cold_position_screen --target-dir "$RUNNER_TEMP/plybyte-build"
+          cargo +1.97.1 build --release --locked -p plybyte-native --example cold_position_screen --target-dir "$RUNNER_TEMP/plybyte-build"
+          /usr/bin/time -v -o evidence/cold-index.resources.txt "$RUNNER_TEMP/plybyte-build/release/examples/cold_position_screen" "$RUNNER_TEMP/corpus/compact.pb" "$RUNNER_TEMP/cold" > evidence/cold-index.json
       - name: Official native SCID build and import
         if: matrix.engine == 'scid' || matrix.engine == 'brett'
         shell: bash
@@ -201,7 +211,7 @@ jobs:
           /usr/bin/time -v -o evidence/aix-import.resources.txt "$s/pgn-to-aix/target/release/pgn-to-aix" -i "$RUNNER_TEMP/corpus/common.pgn" -o "$RUNNER_TEMP/corpus/aix" --duckdb-memory-limit-gb 4
           /usr/bin/time -v -o evidence/aix-query.resources.txt "$s/pgn-to-aix/target/release/plybyte_external_bench" "$RUNNER_TEMP/corpus/aix.duckdb" "$RUNNER_TEMP/aixchess.duckdb_extension" > evidence/aix.result.json
       - name: Verify independent outputs and summarize raw timing
-        if: always() && inputs.suite != 'realistic-index-audit'
+        if: always() && inputs.suite != 'realistic-index-audit' && inputs.suite != 'realistic-cold-index'
         shell: bash
         run: |
           du -ab "$RUNNER_TEMP/corpus" > evidence/physical-file-bytes.txt
