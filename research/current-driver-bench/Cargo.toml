@@ -1,0 +1,14 @@
+[package]
+name = "current-driver-bench"
+version = "0.0.0"
+edition = "2021"
+publish = false
+[workspace]
+[dependencies]
+chessdb = "=0.4.0"
+gigachess = "=0.5.1"
+cbvault = "=0.6.0"
+scidvault = "=0.2.0"
+plybyte = { path = "../../crates/plybyte", features = ["native", "cbvault"] }
+cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9" }
+serde_json = "1"

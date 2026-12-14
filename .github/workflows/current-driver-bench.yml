@@ -1,0 +1,53 @@
+name: Current published native driver comparison
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        games: [25000, 100000]
+        family: [classic, native]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: fat
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Verify dependency identity and build
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          { git rev-parse HEAD; uname -a; lscpu; free -m; } > evidence/environment.txt
+          cp research/current-driver-bench/Cargo.lock evidence/Cargo.lock
+          python3 - <<'PY'
+          import tomllib
+          lock=tomllib.load(open("evidence/Cargo.lock","rb"))["package"]
+          expected={"cbvault":("0.6.0","3ca7c234efa9720d7088f5295aa239cbc86461fd687bcc676d326f83ce033fab"),"scidvault":("0.2.0","be894e383d541cd87c919df65ccaeeff4857ef8318941f9fee1d5807d0e5554c"),"chessdb":("0.4.0","414dad2a1bce899dd3c95665aa1a43255601736b22d05b665ea32795d511f119"),"gigachess":("0.5.1","22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c")}
+          for n,(v,h) in expected.items():
+              p=[r for r in lock if r["name"]==n]
+              assert len(p)==1 and p[0]["version"]==v and p[0]["checksum"]==h and p[0]["source"].startswith("registry+"),(n,p)
+          PY
+          cargo +1.97.1 build --release --locked --manifest-path research/current-driver-bench/Cargo.toml --bins --target-dir "$RUNNER_TEMP/build"
+          sha256sum "$RUNNER_TEMP/build/release/fixture" "$RUNNER_TEMP/build/release/compare" > evidence/binaries.sha256
+      - name: Common synthetic corpus and parity-gated timings
+        run: |
+          set -euo pipefail
+          /usr/bin/time -v -o evidence/fixture-resource.txt "$RUNNER_TEMP/build/release/fixture" "${{ matrix.family }}" "${{ matrix.games }}" > evidence/source-path.txt
+          source=$(cat evidence/source-path.txt)
+          find "$(dirname "$source")" -type f -print0 | sort -z | xargs -0 sha256sum > evidence/corpus.sha256
+          /usr/bin/time -v -o evidence/combined-process-resources.txt "$RUNNER_TEMP/build/release/compare" "${{ matrix.games }}" "$source" "$RUNNER_TEMP/dbs" > evidence/report.json
+          du -ab "$RUNNER_TEMP/dbs" "$(dirname "$source")" > evidence/physical-file-bytes.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: native-driver-${{ matrix.games }}-${{ matrix.family }}
+          path: evidence/
