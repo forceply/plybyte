@@ -212,3 +212,24 @@ GigaChess optimized replay is not invoked in this matrix; do not
 claim three-library integration. Shared executor platform pass is
 not sufficient to waive pending downstream material gates. No
 publication or migration.
+
+## Actual GigaChess prepared consumer (isolated research)
+
+This branch adds a diagnostic record-local, 1/4-target exact mainline
+consumer using native borrowed LMDB moves and the shared prepared row
+builder. It compares checked traversal to checked certificate admission
+plus reference or minimal role-plane replay in the same executable.
+Both certificate arms include admission, not just warm replay. They
+reuse only a live per-record certificate, never persist one or return
+it outside the read transaction. Standard starts and <=256 plies are
+admitted; other records retain checked traversal. Frozen admission lacks
+a per-word poll, so cancellation is checked on either side of bounded
+admission; this is not production cancellation acceptance. Refresh
+caches before potentially cache-dependent en-passant equality. All
+three arms preserve actual first occurrence, continuation, eligibility,
+prepared counts, full statistics, page and resumed-page parity. The
+full same-snapshot verification is separately measured and excluded
+from each paired preparation time. The research feature requires the
+explicit temporary GigaChess patch and replay-research feature; do not
+merge it into default or all-feature production packaging. This does
+not clear upstream strict primitive gates or ScidVault provenance.

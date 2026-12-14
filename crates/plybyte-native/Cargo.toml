@@ -30,6 +30,9 @@ plybyte-conformance.workspace = true
 
 [features]
 research = []
+# Diagnostic only; hosted job patches the exact research GigaChess source
+# and explicitly enables its replay-research feature.
+giga-consumer-research = ["research"]
 
 [[example]]
 name = "ordered_query_screen"
@@ -46,3 +49,7 @@ required-features = ["research"]
 [[example]]
 name = "coordinator_combined"
 required-features = ["research"]
+
+[[example]]
+name = "coordinator_certified_openings"
+required-features = ["giga-consumer-research"]

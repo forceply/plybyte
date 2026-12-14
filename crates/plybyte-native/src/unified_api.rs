@@ -4408,6 +4408,157 @@ impl Pinned<'_> {
 
     /// Prepare an owned, snapshot-bound opening explorer dataset, reusing
     /// native exact-position postings whenever available without full-corpus replay.
+    /// Research-only, record-local multi-target opening preparation.
+    /// Never retain a certificate outside the native read transaction.
+    /// This diagnostic is not the normal public explorer execution path.
+    #[cfg(feature = "giga-consumer-research")]
+    pub(crate) fn research_certified_openings(
+        &self,
+        targets: &[chessdb::query::ExactPosition],
+        mode: u8,
+        c: &Cancel,
+    ) -> Result<(
+        Vec<chessdb_exec::query::PreparedOpeningRows>,
+        serde_json::Value,
+    )> {
+        use chessdb::query as q;
+        use chessdb_exec::query::PreparedOpeningRowsBuilder;
+        use gigachess::replay::{research::ValidatedReplayStart, Flow};
+        if targets.is_empty() || targets.len() > 4 || mode > 2 {
+            return Err(Error::Invalid("research opening targets/mode".into()));
+        }
+        c.check()?;
+        let snap = q::Snapshot {
+            source: self.sid.source,
+            generation: self.sid.generation,
+        };
+        let query = q::Query::new(q::Expr::True);
+        let mut builders = targets
+            .iter()
+            .map(|target| {
+                PreparedOpeningRowsBuilder::new(snap, &query, target, Default::default())
+                    .map_err(shared_query_error)
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let standard = gigachess::Board::startpos();
+        let validated = ValidatedReplayStart::new(&standard).map_err(|e| bad(format!("{e:?}")))?;
+        let mut admitted = 0u64;
+        let mut fallback = 0u64;
+        let mut plies = 0u64;
+        let mut admission_ns = 0u64;
+        let mut observed = 0u64;
+        for row in self.tables.header.iter(self.tx).map_err(io)? {
+            c.check()?;
+            let (k, bytes) = row.map_err(io)?;
+            let (id, n) = compact_record::header_identity(bytes)?;
+            if k != key(id) {
+                return Err(bad("research header identity"));
+            }
+            if !query
+                .eligibility()
+                .accepts(self.tables.record_kind(self.tx, id)?)
+            {
+                continue;
+            }
+            let (start, words) = self.tables.borrowed_moves(self.tx, id, n)?;
+            let cert = if mode != 0 && start == Start::Standard && n <= 256 {
+                // Frozen upstream admission has no per-word poll. Bound one
+                // admission to 256 plies and check cancellation on both sides.
+                // No change to the shipping cancellation contract.
+                let t = Instant::now();
+                let cert = validated
+                    .certify_fast(words, true)
+                    .map_err(|e| bad(format!("{e:?}")))?;
+                admission_ns += t.elapsed().as_nanos() as u64;
+                c.check()?;
+                admitted += 1;
+                plies += u64::from(n);
+                Some(cert)
+            } else {
+                fallback += 1;
+                None
+            };
+            for (target, builder) in targets.iter().zip(&mut builders) {
+                let next_at = |ply: usize| {
+                    words
+                        .get(ply * 2..ply * 2 + 2)
+                        .map(|b| u16::from_le_bytes([b[0], b[1]]))
+                };
+                let found = if let Some(cert) = &cert {
+                    let mut found = None;
+                    let mut error = None;
+                    let mut observe = |b: &gigachess::Board, ply: usize| {
+                        if let Err(e) = c.check() {
+                            error = Some(e);
+                            return Flow::Break;
+                        }
+                        observed += 1;
+                        // Exact legal EP may consult live check caches.
+                        // Never pass stale cached state to that comparison.
+                        let mut refreshed;
+                        let board = if b.en_passant().is_some() {
+                            refreshed = *b;
+                            if let Err(e) = refreshed.refresh_caches() {
+                                error = Some(bad(format!("{e:?}")));
+                                return Flow::Break;
+                            }
+                            &refreshed
+                        } else {
+                            b
+                        };
+                        if target.holds(board) {
+                            found = Some((ply as u32, next_at(ply)));
+                            Flow::Break
+                        } else {
+                            Flow::Continue
+                        }
+                    };
+                    if mode == 1 {
+                        cert.replay_positions_reference(&mut observe);
+                    } else {
+                        cert.replay_positions_minimal::<true, _>(&mut observe);
+                    }
+                    if let Some(e) = error {
+                        return Err(e);
+                    }
+                    found
+                } else {
+                    let mut board = start.board()?;
+                    let mut found = None;
+                    for ply in 0..=words.len() / 2 {
+                        c.check()?;
+                        observed += 1;
+                        let next = next_at(ply);
+                        if target.holds(&board) {
+                            found = Some((ply as u32, next));
+                            break;
+                        }
+                        if let Some(word) = next {
+                            board
+                                .play_checkered(gigachess::Move::from_word(word))
+                                .map_err(|_| bad("illegal research opening moves2"))?;
+                        }
+                    }
+                    found
+                };
+                if let Some((ply, next)) = found {
+                    builder
+                        .push(q::ExplorerRow { id, ply, next })
+                        .map_err(shared_query_error)?;
+                }
+            }
+        }
+        c.check()?;
+        Ok((
+            builders
+                .into_iter()
+                .map(PreparedOpeningRowsBuilder::finish)
+                .collect(),
+            serde_json::json!({"admitted":admitted,"admitted_plies":plies,
+                "fallback":fallback,"admission_ns":admission_ns,"observed":observed}),
+        ))
+    }
+
     pub fn shared_prepare_opening(
         &self,
         query: &chessdb::query::Query,

@@ -4,14 +4,14 @@ on:
     inputs:
       suite:
         type: choice
-        options: [synthetic, realistic, scid-retry, realistic-scid-retry, aix-ruru, realistic-aix-ruru, brett-full, realistic-brett-full, realistic-replay, realistic-index-audit, realistic-cold-index, realistic-membership-index, realistic-ordered-query, realistic-reachability, realistic-transactional-hybrid, realistic-hybrid-query, realistic-packed-metadata, realistic-hybrid-scale-rich, realistic-hybrid-scale-million, realistic-hybrid-reference, realistic-hybrid-scale-combined-rich, realistic-hybrid-scale-combined-million, realistic-compact-summary, realistic-fingerprint-routing, realistic-routed-hybrid, realistic-routed-scale, realistic-routed-bulk-rich, coordinator-combined, coordinator-prepared, coordinator-replay, coordinator-prepared-mutation]
+        options: [synthetic, realistic, scid-retry, realistic-scid-retry, aix-ruru, realistic-aix-ruru, brett-full, realistic-brett-full, realistic-replay, realistic-index-audit, realistic-cold-index, realistic-membership-index, realistic-ordered-query, realistic-reachability, realistic-transactional-hybrid, realistic-hybrid-query, realistic-packed-metadata, realistic-hybrid-scale-rich, realistic-hybrid-scale-million, realistic-hybrid-reference, realistic-hybrid-scale-combined-rich, realistic-hybrid-scale-combined-million, realistic-compact-summary, realistic-fingerprint-routing, realistic-routed-hybrid, realistic-routed-scale, realistic-routed-bulk-rich, coordinator-combined, coordinator-prepared, coordinator-replay, coordinator-prepared-mutation, coordinator-giga-consumer]
         default: synthetic
         description: Select reproducible corpus suite
 permissions:
   contents: read
 jobs:
   compare:
-    if: inputs.suite != 'coordinator-combined' && inputs.suite != 'coordinator-prepared' && inputs.suite != 'coordinator-replay' && inputs.suite != 'coordinator-prepared-mutation'
+    if: inputs.suite != 'coordinator-combined' && inputs.suite != 'coordinator-prepared' && inputs.suite != 'coordinator-replay' && inputs.suite != 'coordinator-prepared-mutation' && inputs.suite != 'coordinator-giga-consumer'
     strategy:
       fail-fast: false
       matrix:
@@ -501,5 +501,94 @@ jobs:
         if: always()
         with:
           name: coordinator-prepared-mutation-${{ matrix.tier }}
+          path: evidence/
+          if-no-files-found: error
+  coordinator-giga-consumer:
+    if: inputs.suite == 'coordinator-giga-consumer'
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      TIER: ${{ matrix.tier }}
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: fat
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build published control importer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          rustup toolchain install 1.97.1 --profile minimal
+          { git rev-parse HEAD; rustc +1.97.1 -vV; uname -a; lscpu; free -m; df -h .; } > evidence/environment.txt
+          cp Cargo.lock evidence/published.lock
+          cargo +1.97.1 build --release --locked -p plybyte-cli --target-dir "$RUNNER_TEMP/control"
+          python3 scripts/verify-corpus.py "$TIER" "$RUNNER_TEMP/public-native"
+          cp "$RUNNER_TEMP/public-native/verified.json" evidence/source-members.json
+          stem=$(python3 -c 'import json,sys;print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["stem"])' "$TIER")
+          cli="$RUNNER_TEMP/control/release/plybyte"
+          "$cli" create "$RUNNER_TEMP/source.pb" compact > evidence/source-create.json
+          "$cli" import "$RUNNER_TEMP/source.pb" "$RUNNER_TEMP/public-native/native/$stem.cbh" > evidence/source-import.json
+      - name: Build actual native consumer with exact experimental GigaChess
+        shell: bash
+        run: |
+          set -euo pipefail
+          rev=471b176b758e68e63864be7d520d960a479e86ea
+          git init -q "$RUNNER_TEMP/giga"
+          git -C "$RUNNER_TEMP/giga" fetch --depth=1 https://github.com/itshak/gigachess-rs.git "$rev"
+          git -C "$RUNNER_TEMP/giga" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/giga" rev-parse HEAD)" = "$rev"
+          printf '%s\n' "$rev" > evidence/gigachess-source.txt
+          printf '\n[patch.crates-io]\ngigachess = { path = "%s" }\n' "$RUNNER_TEMP/giga" >> Cargo.toml
+          cargo +1.97.1 build --release -p plybyte-native --features giga-consumer-research,gigachess/replay-research --example coordinator_certified_openings --target-dir "$RUNNER_TEMP/candidate"
+          cp Cargo.lock evidence/candidate.lock
+          python3 - <<'PY'
+          import tomllib
+          a,b=(tomllib.load(open(f'evidence/{n}.lock','rb')) for n in ('published','candidate'))
+          for x in (a,b):
+              assert sum(p['name']=='gigachess' for p in x['package'])==1
+              x['package']=[p for p in x['package'] if p['name']!='gigachess']
+          assert a==b,'unrelated dependency change'
+          PY
+          cargo +1.97.1 build --release --locked -p plybyte-native --features giga-consumer-research,gigachess/replay-research --example coordinator_certified_openings --target-dir "$RUNNER_TEMP/candidate"
+      - name: Native prepared query admission-inclusive paired screen
+        shell: bash
+        run: |
+          set -euo pipefail
+          exe="$RUNNER_TEMP/candidate/release/examples/coordinator_certified_openings"
+          sha256sum "$exe" "$RUNNER_TEMP/source.pb" > evidence/identities.sha256
+          /usr/bin/time -v -o evidence/consumer.resources.txt "$exe" "$RUNNER_TEMP/source.pb" > evidence/consumer.json
+          sha256sum -c evidence/identities.sha256
+          python3 - <<'PY'
+          import json,statistics,random
+          j=json.load(open('evidence/consumer.json'));rng=random.Random(17)
+          out=[]
+          for width in (1,4):
+              d={i:[r for r in j['samples'] if r['targets']==width and r['mode']==i] for i in range(3)}
+              assert all(len(v)==30 for v in d.values())
+              for i in (1,2):
+                  for a,b in zip(d[0],d[i]):
+                      assert a['block']==b['block']
+                      assert a['metrics']['observed']==b['metrics']['observed']
+                      assert b['metrics']['admitted']>0
+              ratios={}
+              for i in (1,2):
+                  r=[b['prepare_ns']/a['prepare_ns'] for a,b in zip(d[0],d[i])]
+                  boot=sorted(statistics.median(rng.choices(r,k=30)) for _ in range(3000))
+                  ratios[i]=[statistics.median(r),boot[75],boot[2924]]
+              out.append({'targets':width,'median_ms':{i:statistics.median(r['prepare_ns'] for r in v)/1e6 for i,v in d.items()},'admission_ms':{i:statistics.median(r['metrics']['admission_ns'] for r in v)/1e6 for i,v in d.items()},'paired_ratio_ci':ratios})
+          json.dump(out,open('evidence/summary.json','w'),indent=2)
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: coordinator-giga-consumer-${{ matrix.tier }}
           path: evidence/
           if-no-files-found: error

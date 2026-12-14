@@ -752,6 +752,19 @@ impl ReadSnapshot<'_> {
             .shared_query_page_hybrid_native_replay_screen(query, request, self.cancel)
     }
     #[doc(hidden)]
+    #[cfg(feature = "giga-consumer-research")]
+    pub fn research_certified_openings(
+        &self,
+        targets: &[chessdb::query::ExactPosition],
+        mode: u8,
+    ) -> plybyte_core::Result<(Vec<PreparedOpening>, serde_json::Value)> {
+        let (rows, metrics) = self
+            .inner
+            .research_certified_openings(targets, mode, self.cancel)?;
+        Ok((rows.into_iter().map(PreparedOpening).collect(), metrics))
+    }
+
+    #[doc(hidden)]
     #[cfg(feature = "research")]
     pub fn prepare_opening_hybrid_screen(
         &self,
