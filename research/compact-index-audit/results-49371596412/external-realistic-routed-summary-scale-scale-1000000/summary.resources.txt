@@ -1,0 +1,23 @@
+	Command being timed: "/home/runner/work/_temp/plybyte-build/release/examples/hybrid_query_screen /home/runner/work/_temp/source.pb /home/runner/work/_temp/summary.pb --auto-hot --metadata --routed --summary --scale --material-only"
+	User time (seconds): 1068.87
+	System time (seconds): 6.06
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 18:01.17
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 927456
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 3
+	Minor (reclaiming a frame) page faults: 76148
+	Voluntary context switches: 28464
+	Involuntary context switches: 6246
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 10020624
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

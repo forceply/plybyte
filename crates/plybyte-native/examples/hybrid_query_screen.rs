@@ -335,6 +335,9 @@ fn main() {
                 if let Some(reference)=&reference{
                     reference.read(&c,|r|{
                         let p=r.shared_query_page_measured(&query,&req)?.page;
+                        assert_eq!(r.shared_query_page_full_next(&query,&req)?.page,p);
+                        if total{let count=q::PageRequest::count_only();assert_eq!(r.shared_query_page_full_next(&query,&count)?.page,r.shared_query_page_replay_control(&query,&count)?.page);}
+                        if let Some(cursor)=p.next.clone(){let next=req.clone().after(cursor);assert_eq!(r.shared_query_page_full_next(&query,&next)?.page,r.shared_query_page_measured(&query,&next)?.page);}
                         assert_eq!(p.ids,expected.page.ids,"reference {label}");
                         assert_eq!(p.exact_total,expected.page.exact_total);
                         assert_eq!(p.next.is_some(),expected.page.next.is_some());
@@ -363,9 +366,11 @@ fn main() {
                         pair.push(json!({"mode":mode,"ns":ns,"replayed":out.diagnostics.replayed_records}));
                     }
                     if let Some(reference)=&reference{
-                        let start=Instant::now();let p=reference.read(&c,|r|r.shared_query_page_measured(&query,&req))?;let ns=start.elapsed().as_nanos()as u64;
-                        assert_eq!(p.page.ids,expected.page.ids);assert_eq!(p.page.exact_total,expected.page.exact_total);
-                        pair.push(json!({"mode":3,"ns":ns,"replayed":p.diagnostics.replayed_records}));
+                        for mode in if i%2==0{[3,4]}else{[4,3]}{
+                            let start=Instant::now();let p=reference.read(&c,|r|if mode==3{r.shared_query_page_measured(&query,&req)}else{r.shared_query_page_full_next(&query,&req)})?;let ns=start.elapsed().as_nanos()as u64;
+                            assert_eq!(p.page.ids,expected.page.ids);assert_eq!(p.page.exact_total,expected.page.exact_total);
+                            pair.push(json!({"mode":mode,"ns":ns,"replayed":p.diagnostics.replayed_records}));
+                        }
                     }
                     if i>0{pairs.push(pair);}
                 }

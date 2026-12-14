@@ -3544,6 +3544,21 @@ impl Pinned<'_> {
             .0)
     }
     #[cfg(feature = "research")]
+    pub(crate) fn shared_query_page_full_next(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+        c: &Cancel,
+    ) -> Result<chessdb_exec::query::MeasuredPage> {
+        if query.projection() != chessdb::query::Projection::Ids {
+            return self.shared_query_page_measured(query, request, c);
+        }
+        if let Some(page) = self.try_native_query_page_full_next(query, request, c)? {
+            return Ok(page);
+        }
+        self.shared_query_page_measured(query, request, c)
+    }
+    #[cfg(feature = "research")]
     pub(crate) fn shared_query_page_compact_next(
         &self,
         query: &chessdb::query::Query,

@@ -990,3 +990,37 @@ terminal shape 2147.490/1898.379, NOT rare 2074.047/30.470.
 Same-runner routed/summary replace .8538465/.9106685,
 insert 50.249/58.731, delete 47.216/55.121 ms.
 Summary optional, opposite bishops adverse, million pending.
+
+## Optional material summary standard million PASS; Full Next first execution arm
+
+49371596412 both tiers PASS. Standard million optional
+summary 672,202,752 -> 706,883,584 B (+34,680,832 B,
+1.736x Compact), summary build 31.633s.
+Native/summary counted milliseconds three queens
+7356.667/276.073 (389 matches), pawnless
+7385.640/599.059 (24,108), opposite bishops
+6638.762/6748.555 adverse, terminal shape
+7560.046/918.638 (529), NOT rare 7498.844/292.032,
+OR 9042.474/653.822, AND 9432.553/1105.827.
+Three timing triples; full independent summary
+reconstruction and query parity. Retain optional
+capability pending measured default portfolio decision.
+
+Full Next first experimental execution arm reuses
+existing exact occurrence groups for positive single
+exact Exists with AllVariations, ID projection/sort,
+all-game standard-start certified domain, persistence
+length one. Explicit label filtering includes branch
+occurrences and finite windows; mainline cached total
+is never substituted for all-variation total.
+Canonical query/cursor admission and fallback unchanged;
+no production planner or physical format change.
+New dedicated projected 25K/100K paired suite compares
+current Reference and Full Next on the same Reference
+snapshot, both against Compact replay and routed
+candidate; count-only and resumed page parity included.
+Projected fixtures do not prove variation-only hits;
+rich branch coverage and adversarial branch tests
+remain mandatory before adoption. Lossless occurrence
+storage redesign remains outstanding; no aggregate
+compression implementation claimed.
