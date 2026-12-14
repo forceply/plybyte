@@ -5131,6 +5131,10 @@ impl Pinned<'_> {
         research_hybrid::memberships(self, target, c)
     }
     #[cfg(feature = "research")]
+    pub(crate) fn research_hybrid_hot_count(&self) -> Result<usize> {
+        research_hybrid::hot_count(self)
+    }
+    #[cfg(feature = "research")]
     pub(crate) fn verify_research_hybrid(&self, c: &Cancel) -> Result<usize> {
         research_hybrid::verify(self, c)
     }
@@ -6005,6 +6009,16 @@ impl UnifiedLab {
         starts: &[Start],
         c: &Cancel,
     ) -> Result<Snapshot> {
+        self.configure_research_hybrid_auto(expected, starts, 0, c)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn configure_research_hybrid_auto(
+        &self,
+        expected: Snapshot,
+        starts: &[Start],
+        auto_hot: usize,
+        c: &Cancel,
+    ) -> Result<Snapshot> {
         if self.read_only {
             return Err(Error::ReadOnly);
         }
@@ -6021,7 +6035,7 @@ impl UnifiedLab {
             .checked_add(1)
             .ok_or_else(|| bad("generation exhaustion"))?;
         let packed = research_metadata::seal(self.tables, &t, expected)?;
-        research_hybrid::configure(self.tables, &mut t, sid, starts, c)?;
+        research_hybrid::configure(self.tables, &mut t, sid, starts, auto_hot, c)?;
         if let Some(s) = packed {
             research_metadata::finish(self.tables, &mut t, s, sid)?;
         }

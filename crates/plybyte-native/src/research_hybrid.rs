@@ -5,14 +5,15 @@ use super::*;
 use plybyte_index::Index;
 use std::collections::BTreeSet;
 type Key = [u8; 40];
-const SEAL: &[u8] = b"research-hybrid-v2-state";
-const COLD: &[u8] = b"research-hybrid-v2/c/";
-const HOT: &[u8] = b"research-hybrid-v2/h/";
+const SEAL: &[u8] = b"research-hybrid-v3-state";
+const COLD: &[u8] = b"research-hybrid-v3/c/";
+const HOT: &[u8] = b"research-hybrid-v3/h/";
 const MAX_POS: usize = 1_048_576;
 const BITS: usize = 12;
 const PROBES: usize = 8;
 const MAX_HOT: usize = 512;
 const GROUP: u64 = 512;
+const HOT_GROUP: u64 = 65536;
 const MAX_GROUP_BUILD_BYTES: usize = 64 * 1024 * 1024;
 #[derive(Clone)]
 pub(super) struct Seal {
@@ -119,7 +120,7 @@ fn cold_parts(k: &[u8]) -> Result<(u64, usize)> {
 fn hot_key(k: &Key, id: GameId) -> Vec<u8> {
     let mut out = HOT.to_vec();
     out.extend(k);
-    out.extend((id.0 / 128).to_be_bytes());
+    out.extend((id.0 / HOT_GROUP).to_be_bytes());
     out
 }
 fn hot_prefix(k: &Key) -> Vec<u8> {
@@ -132,7 +133,7 @@ fn hot_parts(k: &[u8]) -> Result<(Key, u64)> {
         return Err(bad("research hot key"));
     }
     let group = u64::from_be_bytes(k[HOT.len() + 40..].try_into().unwrap());
-    if group > u64::MAX / 128 {
+    if group > u64::MAX / HOT_GROUP {
         return Err(bad("research hot group"));
     }
     Ok((k[HOT.len()..HOT.len() + 40].try_into().unwrap(), group))
@@ -420,27 +421,27 @@ pub(super) fn update(
             continue;
         }
         let dk = hot_key(&k, id);
-        let prior = tables.meta.get(t, &dk).map_err(io)?;
-        let mut mask = match prior {
-            None => 0,
-            Some(v) => u128::from_le_bytes(v.try_into().map_err(bad)?),
-        };
-        let bit = 1u128 << (id.0 % 128);
-        if (mask & bit != 0) != old {
-            return Err(bad("research hot membership"));
+        let mut members = tables
+            .meta
+            .get(t, &dk)
+            .map_err(io)?
+            .map(research_metadata::decode)
+            .transpose()?
+            .unwrap_or_default();
+        let lane = (id.0 % HOT_GROUP) as u16;
+        match (members.binary_search(&lane), old, new) {
+            (Ok(i), true, false) => {
+                members.remove(i);
+            }
+            (Err(i), false, true) => members.insert(i, lane),
+            _ => return Err(bad("research hot membership")),
         }
-        if new {
-            mask |= bit;
+        if members.is_empty() {
+            write_row(tables, t, s, &dk, None)?;
         } else {
-            mask &= !bit;
+            let v = research_metadata::encode(&members);
+            write_row(tables, t, s, &dk, Some(&v))?;
         }
-        write_row(
-            tables,
-            t,
-            s,
-            &dk,
-            (mask != 0).then_some(mask.to_le_bytes().as_slice()),
-        )?;
     }
     Ok(())
 }
@@ -449,9 +450,10 @@ pub(super) fn configure(
     t: &mut RwTxn,
     sid: Snapshot,
     starts: &[Start],
+    auto_hot: usize,
     c: &Cancel,
 ) -> Result<()> {
-    if starts.len() > MAX_HOT {
+    if starts.len() > MAX_HOT || auto_hot > MAX_HOT {
         return Err(Error::Invalid("research hot limit".into()));
     }
     if tables.meta.get(t, SEAL).map_err(io)?.is_some() {
@@ -459,10 +461,41 @@ pub(super) fn configure(
             "research hybrid already configured; use fresh copy".into(),
         ));
     }
-    let selected = starts
+    let mut selected = starts
         .iter()
         .map(Index::compact_key)
         .collect::<Result<BTreeSet<_>>>()?;
+    let ids = tables.ids(t)?;
+    if auto_hot > selected.len() {
+        // At most 512 evenly spaced samples, at most 17 mainline positions
+        // each. Exact full-game hot memberships are built in a later pass.
+        let mut frequency: BTreeMap<Key, u32> = BTreeMap::new();
+        let step = ids.len().max(1).div_ceil(512);
+        for &id in ids.iter().step_by(step).take(512) {
+            c.check()?;
+            let mut g = tables.game(t, id)?;
+            g.line.moves.truncate(16);
+            g.header.mainline_plies = g.line.moves.len() as u32;
+            let mut sample = BTreeSet::new();
+            Index::visit_game_positions(&g, Scope::Mainline, c, |k, hit| {
+                if hit.ply <= 16 {
+                    sample.insert(k);
+                }
+                Ok(())
+            })?;
+            for k in sample {
+                *frequency.entry(k).or_default() += 1;
+            }
+        }
+        let mut ranked: Vec<_> = frequency.into_iter().collect();
+        ranked.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        for (k, _) in ranked {
+            if selected.len() >= auto_hot {
+                break;
+            }
+            selected.insert(k);
+        }
+    }
     let mut s = Seal {
         generation: sid.generation,
         keys: selected,
@@ -472,13 +505,13 @@ pub(super) fn configure(
     let mut group = None;
     let mut group_bytes = 0usize;
     let mut cold: BTreeMap<usize, Vec<(u32, Vec<bool>)>> = BTreeMap::new();
-    let mut hot: BTreeMap<Vec<u8>, u128> = BTreeMap::new();
-    let flush = |tables: Tables,
-                 t: &mut RwTxn,
-                 s: &mut Seal,
-                 group: u64,
-                 cold: &mut BTreeMap<usize, Vec<(u32, Vec<bool>)>>,
-                 hot: &mut BTreeMap<Vec<u8>, u128>|
+    let mut hot: BTreeMap<Vec<u8>, Vec<u16>> = BTreeMap::new();
+    let mut hot_group = None;
+    let flush_cold = |tables: Tables,
+                      t: &mut RwTxn,
+                      s: &mut Seal,
+                      group: u64,
+                      cold: &mut BTreeMap<usize, Vec<(u32, Vec<bool>)>>|
      -> Result<()> {
         for (m, lanes) in std::mem::take(cold) {
             c.check()?;
@@ -486,20 +519,33 @@ pub(super) fn configure(
             let v = encode_block(m, &lanes);
             write_row(tables, t, s, &k, Some(&v))?;
         }
-        for (k, mask) in std::mem::take(hot) {
+        Ok(())
+    };
+    let flush_hot = |tables: Tables,
+                     t: &mut RwTxn,
+                     s: &mut Seal,
+                     hot: &mut BTreeMap<Vec<u8>, Vec<u16>>|
+     -> Result<()> {
+        for (k, ids) in std::mem::take(hot) {
             c.check()?;
-            write_row(tables, t, s, &k, Some(&mask.to_le_bytes()))?;
+            let v = research_metadata::encode(&ids);
+            write_row(tables, t, s, &k, Some(&v))?;
         }
         Ok(())
     };
-    for id in tables.ids(t)? {
+    for id in ids {
         c.check()?;
         let g = id.0 / GROUP;
+        let hg = id.0 / HOT_GROUP;
         if group.is_some_and(|previous| previous != g) {
-            flush(tables, t, &mut s, group.unwrap(), &mut cold, &mut hot)?;
+            flush_cold(tables, t, &mut s, group.unwrap(), &mut cold)?;
             group_bytes = 0;
         }
+        if hot_group.is_some_and(|previous| previous != hg) {
+            flush_hot(tables, t, &mut s, &mut hot)?;
+        }
         group = Some(g);
+        hot_group = Some(hg);
         let positions = keys(&tables.game(t, id)?, c)?;
         let sig = signature(&positions);
         group_bytes = group_bytes
@@ -508,18 +554,23 @@ pub(super) fn configure(
         if group_bytes > MAX_GROUP_BUILD_BYTES {
             return Err(Error::Invalid("research hybrid group build budget".into()));
         }
-
         cold.entry(sig.len())
             .or_default()
             .push(((id.0 % GROUP) as u32, sig));
         for k in s.keys.intersection(&positions) {
-            *hot.entry(hot_key(k, id)).or_default() |= 1u128 << (id.0 % 128);
+            hot.entry(hot_key(k, id))
+                .or_default()
+                .push((id.0 % HOT_GROUP) as u16);
         }
     }
     if let Some(g) = group {
-        flush(tables, t, &mut s, g, &mut cold, &mut hot)?;
+        flush_cold(tables, t, &mut s, g, &mut cold)?;
     }
+    flush_hot(tables, t, &mut s, &mut hot)?;
     write_seal(tables, t, &s)
+}
+pub(super) fn hot_count(p: &Pinned<'_>) -> Result<usize> {
+    Ok(seal(p.tables, p.tx, p.sid)?.map_or(0, |s| s.keys.len()))
 }
 pub(super) fn memberships(
     p: &Pinned<'_>,
@@ -541,15 +592,12 @@ pub(super) fn memberships(
             c.check()?;
             let (rk, v) = row.map_err(io)?;
             let (_, group) = hot_parts(rk)?;
-            let mut mask = u128::from_le_bytes(v.try_into().map_err(bad)?);
-            if mask == 0 {
-                return Err(bad("research empty hot block"));
-            }
-            while mask != 0 {
-                let i = mask.trailing_zeros();
-                mask &= mask - 1;
-                ids.push(GameId(group * 128 + u64::from(i)));
-            }
+            let members = research_metadata::decode(v)?;
+            ids.extend(
+                members
+                    .into_iter()
+                    .map(|i| GameId(group * HOT_GROUP + u64::from(i))),
+            );
         }
     } else {
         let h = hash(&k);
@@ -706,18 +754,15 @@ fn collect_candidates(
             c.check()?;
             let (rk, v) = row.map_err(io)?;
             let (_, group) = hot_parts(rk)?;
-            let mut mask = u128::from_le_bytes(v.try_into().map_err(bad)?);
-            if mask == 0 {
-                return Err(bad("research empty hot block"));
+            let members = research_metadata::decode(v)?;
+            if ids.len() + members.len() > limit {
+                return Ok(None);
             }
-            while mask != 0 {
-                let i = mask.trailing_zeros();
-                mask &= mask - 1;
-                if ids.len() >= limit {
-                    return Ok(None);
-                }
-                ids.push(GameId(group * 128 + u64::from(i)));
-            }
+            ids.extend(
+                members
+                    .into_iter()
+                    .map(|i| GameId(group * HOT_GROUP + u64::from(i))),
+            );
         }
     } else {
         let h = hash(k);
@@ -745,7 +790,7 @@ fn collect_candidates(
 }
 pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
     let s = seal(p.tables, p.tx, p.sid)?.ok_or_else(|| bad("research hybrid not current"))?;
-    let mut expected_hot: BTreeMap<Vec<u8>, u128> = BTreeMap::new();
+    let mut expected_hot: BTreeMap<Vec<u8>, Vec<u16>> = BTreeMap::new();
     let mut expected_cold: BTreeSet<(Vec<u8>, u32)> = BTreeSet::new();
     let mut count = 0;
     for id in p.tables.ids(p.tx)? {
@@ -772,7 +817,10 @@ pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
         }
         expected_cold.insert((k, lane));
         for k in s.keys.intersection(&keys) {
-            *expected_hot.entry(hot_key(k, id)).or_default() |= 1u128 << (id.0 % 128);
+            expected_hot
+                .entry(hot_key(k, id))
+                .or_default()
+                .push((id.0 % HOT_GROUP) as u16);
         }
         count += 1;
     }
@@ -798,13 +846,7 @@ pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
         c.check()?;
         let (k, v) = row.map_err(io)?;
         let _ = hot_parts(k)?;
-        if expected_hot
-            .remove(k)
-            .map(|v| v.to_le_bytes())
-            .as_ref()
-            .map(|v| v.as_slice())
-            != Some(v)
-        {
+        if expected_hot.remove(k) != Some(research_metadata::decode(v)?) {
             return Err(bad("research hot mismatch"));
         }
         xor_record(&mut digest, 66, k, v);

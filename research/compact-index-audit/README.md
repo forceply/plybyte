@@ -327,3 +327,40 @@ and absent targets with/without an event filter, combined
 outputs, separate statistics/rows, and resumed ranked pages.
 It does not claim index-only explorer statistics; dense
 positions fall back and existing native paths remain unchanged.
+
+## V2 explorer and learned-hot scale preparation
+
+Run 49315734289 rich-derived mainline 25K explorer passed combined,
+statistics-only, rows-only and cursor parity. Existing optimized
+vs v2 median: root 6.319/6.317 ms; early 107.517/1.496;
+middle 109.165/0.557; terminal 109.060/0.618; absent
+109.087/0.579; event-filtered early 26.183/1.038.
+Seven paired triples, screening only. V2 25K transactional
+and query results archived with checked evidence manifests.
+B06 candidate committed at 81e83e5b7b4fb1b94ac80ef02d7967d6d4c95f32
+and dispatched as 49318117009 (25K/100K).
+
+V3 changes only the experimental namespace, hot posting
+physical representation, and optional selection. It keeps the
+qualified 512-ID cold layout. Hot keys use the bounded sparse
+u16/dense bitmap posting codec in stable 65536-ID shards
+instead of one u128 per 128 IDs. Up to 512 evenly spaced
+sample games contribute at most 17 mainline boards each;
+top keys selected by frequency then canonical key. Exact
+all-branch memberships are populated by full corpus replay,
+not inferred from samples. Mandatory fixed keys retained.
+Hot builder flushes every 65536 IDs; cold every 512. Maximum
+logical hot membership payload per build shard is 64 MiB
+(512 x 65536 x 2), plus vector and map overhead.
+No index-only witness or statistics claims. V2 and V3
+research files are intentionally not migrated.
+
+The scale suite uses verified original native CBH input,
+not the normalized mainline projection. It records original
+source identity, import resources, compact control, full
+hybrid footprint, selected key count, verified accelerator,
+actual query and explorer outputs and compact/reopen parity.
+Three measured triples per case are a bounded scale screen,
+not the final 30-pair qualification. Rich 100K precedes
+the prepared standard 1M suite. Both use the same existing
+workflow; no new external data sources or production change.

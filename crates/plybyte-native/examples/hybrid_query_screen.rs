@@ -25,9 +25,15 @@ fn pos(
 }
 fn main() {
     let args: Vec<_> = std::env::args_os().collect();
-    assert!(args.len() == 3 || args.len() == 4);
-    let metadata = args.get(3).is_some_and(|x| x == "--metadata");
-    assert!(args.len() == 3 || metadata);
+    assert!(args.len() >= 3 && args.len() <= 6);
+    let metadata = args.iter().skip(3).any(|x| x == "--metadata");
+    let auto_hot = args.iter().skip(3).any(|x| x == "--auto-hot");
+    let scale = args.iter().skip(3).any(|x| x == "--scale");
+    assert!(args
+        .iter()
+        .skip(3)
+        .all(|x| x == "--metadata" || x == "--auto-hot" || x == "--scale"));
+    let repeats = if scale { 4 } else { 8 };
     let opts = NativeOptions {
         max_read_age: Duration::from_secs(900),
         ..Default::default()
@@ -68,9 +74,17 @@ fn main() {
     };
     let start = Instant::now();
     let mut sid = db
-        .configure_research_hybrid(db.snapshot_id().unwrap(), &[Start::Standard, e4], &c)
+        .configure_research_hybrid_auto(
+            db.snapshot_id().unwrap(),
+            &[Start::Standard, e4],
+            if auto_hot { 512 } else { 0 },
+            &c,
+        )
         .unwrap();
     let build_ns = start.elapsed().as_nanos() as u64;
+    let hot_keys = db.read(&c, |s| s.research_hybrid_hot_count()).unwrap();
+    assert!(hot_keys >= 2 && hot_keys <= 512);
+
     let positions_bytes = db
         .compact_copy(&dst.with_extension("positions.pb"))
         .unwrap();
@@ -161,7 +175,7 @@ fn main() {
                     assert_eq!(s.shared_query_page_hybrid_screen(&query,&next)?.page,s.shared_query_page_replay_control(&query,&next)?.page);
                 }
                 let mut pairs=Vec::new();
-                for i in 0..8{
+                for i in 0..repeats{
                     let mut pair=Vec::new();
                     for mode in if i%2==0{[0,1,2]}else{[2,1,0]}{
                         let start=Instant::now();let out=match mode{
@@ -210,7 +224,7 @@ fn main() {
                     assert_eq!(next_page,s.shared_opening_page_replay_control(&query,&target,&next)?);
                 }
                 let mut pairs=Vec::new();
-                for i in 0..8{
+                for i in 0..repeats{
                     let mut pair=Vec::new();
                     for mode in if i%2==0{[0,1,2]}else{[2,1,0]}{
                         let start=Instant::now();
@@ -247,6 +261,6 @@ fn main() {
     println!(
         "{}",
         json!({"control_bytes":control_bytes,"hybrid_bytes":hybrid_bytes,"position_only_bytes":positions_bytes,"metadata_build_ns":metadata_build_ns,"build_ns":build_ns,"cases":reports,"explorer_cases":explorer,
-        "samples":7,"scope":"experimental native query gate with two fixed hot keys, validated same-snapshot page semantics; not full release qualification"})
+        "samples":repeats-1,"hot_keys":hot_keys,"auto_hot":auto_hot,"scale_screen":scale,"scope":"experimental native query and explorer gates; fixed or learned hot selection, same-snapshot semantic screen; not full release qualification"})
     );
 }

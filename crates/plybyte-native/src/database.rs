@@ -245,6 +245,18 @@ impl NativeDatabase {
     }
     #[doc(hidden)]
     #[cfg(feature = "research")]
+    pub fn configure_research_hybrid_auto(
+        &self,
+        expected: Snapshot,
+        starts: &[Start],
+        auto_hot: usize,
+        c: &Cancel,
+    ) -> plybyte_core::Result<Snapshot> {
+        self.inner
+            .configure_research_hybrid_auto(expected, starts, auto_hot, c)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
     pub fn configure_research_metadata(
         &self,
         expected: Snapshot,
@@ -1106,6 +1118,11 @@ impl ReadSnapshot<'_> {
         target: &Start,
     ) -> plybyte_core::Result<Option<Vec<GameId>>> {
         self.inner.research_hybrid_memberships(target, self.cancel)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn research_hybrid_hot_count(&self) -> plybyte_core::Result<usize> {
+        self.inner.research_hybrid_hot_count()
     }
     #[doc(hidden)]
     #[cfg(feature = "research")]

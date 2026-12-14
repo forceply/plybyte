@@ -106,7 +106,7 @@ fn header_postings(h: &Header) -> BTreeSet<Vec<u8>> {
 }
 // Sparse sorted offsets or fixed bitmap; exact cardinality in both forms.
 // At most 8197 bytes per value/shard, regardless of total database size.
-fn encode(ids: &[u16]) -> Vec<u8> {
+pub(super) fn encode(ids: &[u16]) -> Vec<u8> {
     assert!(!ids.is_empty() && ids.windows(2).all(|w| w[0] < w[1]));
     let dense = ids.len() > 4096;
     let mut v = vec![u8::from(dense)];
@@ -123,7 +123,7 @@ fn encode(ids: &[u16]) -> Vec<u8> {
     }
     v
 }
-fn decode(v: &[u8]) -> Result<Vec<u16>> {
+pub(super) fn decode(v: &[u8]) -> Result<Vec<u16>> {
     if v.len() < 5 {
         return Err(bad("research metadata posting shape"));
     }
