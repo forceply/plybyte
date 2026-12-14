@@ -1624,3 +1624,138 @@ fn canonical_wide_rating_native_storage_and_index_parity() {
     .unwrap();
     db.close();
 }
+
+#[test]
+fn native_indexed_pages_match_canonical_fallback_across_mutation_and_rebuild() {
+    use chessdb::{query as q, MoveNumbering};
+    use q::QueryPages;
+    let root = scratch();
+    let path = root.0.join("native-indexed");
+    let c = Cancel::default();
+    let db = NativeDatabase::create(&path, IndexOptions::REFERENCE, opts()).unwrap();
+    let long = format!("{}é", "a".repeat(127));
+    let mut pgn = String::new();
+    for i in 0..64 {
+        let event = match i % 4 {
+            0 => "Café",
+            1 => "CAFE",
+            2 => &long,
+            _ => "Other",
+        };
+        let moves = if i % 2 == 0 {
+            "1. e4 e5"
+        } else {
+            "1. d4 (1. e4 e5) d5"
+        };
+        pgn.push_str(&format!("[Event \"{event}\"]\n[White \"Alpha\"]\n[Black \"Beta\"]\n[WhiteElo \"{}\"]\n[Result \"*\"]\n\n{moves} *\n\n", 2200+i));
+    }
+    db.import_pgn(Input::new(pgn), 16, &c).unwrap();
+    let board = Start::Fen {
+        fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1".into(),
+        chess960: false,
+    }
+    .board()
+    .unwrap();
+    let target = q::ExactPosition::from_board(&board);
+    let exact = q::Expr::atom(q::RecordAtom::Exists(
+        q::PositionSearch::new(
+            q::Expr::atom(q::BoardAtom::Exact(target.clone())),
+            q::Window::new(
+                1,
+                u16::MAX,
+                1,
+                MoveNumbering::Fen,
+                q::VariationScope::Mainline,
+            )
+            .unwrap(),
+        )
+        .unwrap(),
+    ));
+    let text = |v: &str| {
+        q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Text {
+            field: q::TextField::Event,
+            mode: chessdb::text::TextMatch::Exact,
+            value: v.into(),
+        }))
+    };
+    let rating = q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Rating {
+        side: chessdb::metadata::PlayerSide::White,
+        kind: chessdb::metadata::RatingKind::ELO,
+        min: Some(2232),
+        max: None,
+    }));
+    let check = |db: &NativeDatabase, expected: u64| -> chessdb::record::Result<()> {
+        db.read(&c, |s| {
+            let exprs = [
+                (q::Expr::True, 64),
+                (exact.clone(), expected),
+                (text("cafe"), 32),
+                (text(&"a".repeat(127)), 0),
+                (text(&long), 16),
+                (rating.clone(), 32),
+            ];
+            for (expr, n) in exprs {
+                let query = q::Query::new(expr.clone());
+                let control = q::Query::new(q::Expr::All(vec![expr, q::Expr::True]));
+                let req = q::PageRequest::new(5).unwrap().with_total();
+                let mut current = QueryPages::page(s, &query, &req, q::Cancellation::default())?;
+                let slow = QueryPages::page(s, &control, &req, q::Cancellation::default())?;
+                assert_eq!(current.ids, slow.ids);
+                assert_eq!(current.exact_total, Some(n));
+                assert_eq!(slow.exact_total, Some(n));
+                let count = s.shared_query_count(&query)?;
+                assert_eq!(count, n);
+                let mut ids = current.ids.clone();
+                while let Some(cursor) = current.next {
+                    current = QueryPages::page(
+                        s,
+                        &query,
+                        &req.clone().after(cursor),
+                        q::Cancellation::default(),
+                    )?;
+                    assert_eq!(current.exact_total, Some(n));
+                    ids.extend(current.ids.iter().copied());
+                }
+                assert_eq!(ids.len() as u64, n);
+                assert!(ids.windows(2).all(|w| w[0] < w[1]));
+                let stop = || true;
+                assert!(matches!(
+                    QueryPages::page(s, &query, &req, q::Cancellation(Some(&stop))),
+                    Err(Error::Cancelled)
+                ));
+            }
+            let query = q::Query::new(q::Expr::True);
+            let req = q::PageRequest::new(5).unwrap().with_total();
+            let native = s.shared_opening_rows(&query, &target, &req)?;
+            let shared = s.shared_opening_page(&query, &target, &req)?;
+            assert_eq!(native.rows, shared.rows);
+            assert_eq!(native.page, shared.page);
+            assert_eq!(native.page.exact_total, Some(expected));
+            assert_eq!(s.shared_opening_count(&query, &target)?, expected);
+            assert_eq!(s.verify()?, 64);
+            Ok(())
+        })
+    };
+    check(&db, 32).unwrap();
+    // Replace a mainline with a game that only reaches e4 in a variation.
+    let mut a = db.read(&c, |s| s.record(GameId(1))).unwrap();
+    let b = db.read(&c, |s| s.record(GameId(2))).unwrap();
+    a.game.line = b.game.line;
+    a.game.header.mainline_plies = b.game.header.mainline_plies;
+    db.commit(
+        db.snapshot_id().unwrap(),
+        vec![Mutation::ReplaceRecord(a)],
+        &c,
+    )
+    .unwrap();
+    check(&db, 31).unwrap();
+    let sid = db.snapshot_id().unwrap();
+    db.set_indexes(sid, IndexOptions::COMPACT, &c).unwrap();
+    check(&db, 31).unwrap();
+    db.set_indexes(db.snapshot_id().unwrap(), IndexOptions::REFERENCE, &c)
+        .unwrap();
+    check(&db, 31).unwrap();
+    db.close();
+    let db = NativeDatabase::open(&path, opts()).unwrap();
+    check(&db, 31).unwrap();
+}
