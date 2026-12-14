@@ -1,0 +1,33 @@
+name: Shared annotation adoption qualification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Exact pinned shared annotation consumer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          { git rev-parse HEAD; rustc +1.97.1 -vV; } > evidence/identity.txt
+          cp Cargo.lock evidence/Cargo.lock
+          cargo +1.97.1 metadata --locked --format-version 1 > evidence/metadata.json
+          cargo +1.97.1 test --locked -p plybyte-core --lib 2>&1 | tee evidence/core.log
+          cargo +1.97.1 test --locked -p plybyte --test canonical_native 2>&1 | tee evidence/native.log
+          cargo +1.97.1 test --locked -p plybyte-native --features research --lib research_ 2>&1 | tee evidence/research.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: shared-annotation-adoption
+          path: evidence/

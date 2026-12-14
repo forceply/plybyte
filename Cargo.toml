@@ -17,3 +17,9 @@ plybyte = { path = "crates/plybyte", version = "=0.3.0" }
 plybyte-conformance = { path = "crates/plybyte-conformance" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+# Research-only annotation qualification; all shared types resolve to one source.
+[patch.crates-io]
+chessdb = { git = "https://github.com/forceply/chessdb.git", rev = "ef232632366015ea5b7051640f2d91eb446d2b6e" }
+chessdb-exec = { git = "https://github.com/forceply/chessdb.git", rev = "ef232632366015ea5b7051640f2d91eb446d2b6e" }
+chessdb-conformance = { git = "https://github.com/forceply/chessdb.git", rev = "ef232632366015ea5b7051640f2d91eb446d2b6e" }
