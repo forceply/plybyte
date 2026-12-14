@@ -1120,3 +1120,15 @@ and metadata safety admission. No OR/NOT inference.
 Focused 100K 30-block screen for persistence,
 conjunction, nested AND and fallback controls. No
 unqualified ID decoder included, no physical change.
+
+49379009341 projected 25K packed position-table arm PASS.
+All 1,538,110 original raw rows round-trip after reopen.
+Isolated compacted raw 51,871,744 B, singleton-only
+35,422,208 B, combined 31,399,936 B (-39.47% vs raw,
+-11.36% vs singleton-only). 4,098 point probes/sample,
+2,094 present and 2,004 absent, 30 samples; all raw
+lookup parity. Raw lookup is modestly faster; combined
+packing wins space and slightly improves lookup over
+singleton-only. Not a whole-database footprint or
+semantic query result. 100K pending. Do not promote
+until physical and integrated mutable/semantic evidence.
