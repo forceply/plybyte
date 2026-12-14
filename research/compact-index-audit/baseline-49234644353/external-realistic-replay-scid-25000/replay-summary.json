@@ -1,0 +1,53 @@
+{
+  "ordered_move_output": {
+    "digest": "4ae8c796c4800468",
+    "moves": 1648660,
+    "records": 24813
+  },
+  "median_ms": {
+    "compact/checked-mainline": 97.892073,
+    "compact/fast-mainline": 89.042683,
+    "compact/raw-words": 13.553619,
+    "reference/checked-mainline": 97.827964,
+    "reference/fast-mainline": 86.767694,
+    "reference/raw-words": 13.319667,
+    "scid/fast-mainline": 40.127463,
+    "scid/mainline": 89.949748
+  },
+  "physical": {
+    "compact": {
+      "compact_ns": 34732180,
+      "compacted_bytes": 6840320,
+      "named_table_bytes": {
+        "annotations": 0,
+        "entity-names": 892928,
+        "fragment-summary": 0,
+        "headers": 1900544,
+        "meta": 4096,
+        "moves": 4030464,
+        "position-index": 0,
+        "record-facts": 0,
+        "secondary": 0,
+        "variation-moves": 0
+      },
+      "original_bytes": 7397376
+    },
+    "reference": {
+      "compact_ns": 530110000,
+      "compacted_bytes": 101412864,
+      "named_table_bytes": {
+        "annotations": 0,
+        "entity-names": 892928,
+        "fragment-summary": 4780032,
+        "headers": 1900544,
+        "meta": 4096,
+        "moves": 4030464,
+        "position-index": 73027584,
+        "record-facts": 0,
+        "secondary": 16764928,
+        "variation-moves": 0
+      },
+      "original_bytes": 101695488
+    }
+  }
+}

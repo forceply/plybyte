@@ -1,0 +1,13 @@
+135925760	/home/runner/work/_temp/dbs/reference.pb
+121316	/home/runner/work/_temp/dbs/scid/database.sn4
+4700182	/home/runner/work/_temp/dbs/scid/database.si4
+502979	/home/runner/work/_temp/dbs/scid/database.sg4
+5324477	/home/runner/work/_temp/dbs/scid
+2176	/home/runner/work/_temp/dbs/reference.pb-lock
+26591232	/home/runner/work/_temp/dbs/compact.pb
+2176	/home/runner/work/_temp/dbs/compact.pb-lock
+167845821	/home/runner/work/_temp/dbs
+100	/tmp/cbvault-fixtures-3219-0-query-acceptance/query-acceptance.2cbg
+19200192	/tmp/cbvault-fixtures-3219-0-query-acceptance/query-acceptance.2cbh
+5120184	/tmp/cbvault-fixtures-3219-0-query-acceptance/query-acceptance.2lid
+24320476	/tmp/cbvault-fixtures-3219-0-query-acceptance

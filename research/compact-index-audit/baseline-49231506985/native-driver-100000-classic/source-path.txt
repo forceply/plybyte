@@ -1,0 +1,1 @@
+/tmp/cbvault-fixtures-3381-0-query-acceptance/query-acceptance.cbh

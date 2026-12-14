@@ -1,0 +1,15 @@
+1153	/home/runner/work/_temp/corpus/oracle.json
+2176	/home/runner/work/_temp/corpus/reference.compacted.pb-lock
+101695488	/home/runner/work/_temp/corpus/reference.pb
+68758	/home/runner/work/_temp/corpus/official.sn5
+1389528	/home/runner/work/_temp/corpus/official.si5
+2176	/home/runner/work/_temp/corpus/reference.pb-lock
+1822225	/home/runner/work/_temp/corpus/official.sg5
+101412864	/home/runner/work/_temp/corpus/reference.compacted.pb
+2176	/home/runner/work/_temp/corpus/compact.compacted.pb-lock
+2176	/home/runner/work/_temp/corpus/compact.pb-lock
+14102623	/home/runner/work/_temp/corpus/common.pgn
+6840320	/home/runner/work/_temp/corpus/compact.compacted.pb
+374	/home/runner/work/_temp/corpus/derivation.json
+7397376	/home/runner/work/_temp/corpus/compact.pb
+234739413	/home/runner/work/_temp/corpus
