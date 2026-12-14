@@ -601,27 +601,9 @@ pub(super) fn update(
             continue;
         }
         let dk = hot_key(&k, id);
-        let mut members = tables
-            .meta
-            .get(t, &dk)
-            .map_err(io)?
-            .map(research_metadata::decode)
-            .transpose()?
-            .unwrap_or_default();
-        let lane = (id.0 % HOT_GROUP) as u16;
-        match (members.binary_search(&lane), old, new) {
-            (Ok(i), true, false) => {
-                members.remove(i);
-            }
-            (Err(i), false, true) => members.insert(i, lane),
-            _ => return Err(bad("research hot membership")),
-        }
-        if members.is_empty() {
-            write_row(tables, t, s, &dk, None)?;
-        } else {
-            let v = research_metadata::encode(&members);
-            write_row(tables, t, s, &dk, Some(&v))?;
-        }
+        let prior = tables.meta.get(t, &dk).map_err(io)?;
+        let next = research_metadata::edit(prior, (id.0 % HOT_GROUP) as u16, new)?;
+        write_row(tables, t, s, &dk, next.as_deref())?;
     }
     Ok(())
 }
@@ -824,6 +806,68 @@ pub(super) fn visit_mainline_rows(
         }
     }
     Ok(true)
+}
+pub(super) fn exact_mainline_page(
+    p: &Pinned<'_>,
+    query: &chessdb::query::Query,
+    request: &chessdb::query::PageRequest,
+    c: &Cancel,
+) -> Result<Option<chessdb_exec::query::MeasuredPage>> {
+    use chessdb::query as q;
+    if query.sort() != q::Sort::Id || query.eligibility() != q::Eligibility::Games {
+        return Ok(None);
+    }
+    let q::Expr::Atom(q::RecordAtom::Exists(search)) = query.expression() else {
+        return Ok(None);
+    };
+    if search.window.first() != 1
+        || search.window.length() != 1
+        || search.window.scope() != q::VariationScope::Mainline
+    {
+        return Ok(None);
+    }
+    let q::Expr::Atom(q::BoardAtom::Exact(target)) = &search.expression else {
+        return Ok(None);
+    };
+    let domain = NativeDomain::get(p.tables, p.tx, p.sid)?;
+    if !domain.standard() || !domain.all_games() || !has_mainline_rows(p, target)? {
+        return Ok(None);
+    }
+    q::validate_capabilities(query, &NativeQueryCapabilities::page())
+        .map_err(shared_query_error)?;
+    let prepared = request
+        .prepare(p.sid, query, None)
+        .map_err(shared_query_error)?;
+    let after = prepared.boundary().map(|k| k.id());
+    let limit = request.limit();
+    let mut keys = Vec::new();
+    let mut n = 0u64;
+    visit_mainline_rows(p, target, c, |id, (ply, _)| {
+        let label = 1 + ply.saturating_sub(1) / 2;
+        if label > u32::from(search.window.last()) {
+            return Ok(true);
+        }
+        n = n
+            .checked_add(1)
+            .ok_or_else(|| bad("research first row count"))?;
+        if limit > 0 && keys.len() <= limit && after.is_none_or(|a| id > a) {
+            keys.push(q::SortKey::by_id(id));
+        }
+        Ok(request.wants_total() || keys.len() <= limit)
+    })?;
+    let more = keys.len() > limit;
+    keys.truncate(limit);
+    let total = request.wants_total().then_some(n);
+    let mut diagnostics = chessdb_exec::query::ExecutionDiagnostics::default();
+    diagnostics.matches = total.unwrap_or(keys.len() as u64 + u64::from(more));
+    diagnostics.resumed_id_scan = after.is_some() && !request.wants_total();
+    let page = prepared
+        .finish_ordered(keys.into_iter(), more, total)
+        .map_err(shared_query_error)?;
+    Ok(Some(chessdb_exec::query::MeasuredPage {
+        page,
+        diagnostics,
+    }))
 }
 pub(super) fn hot_count(p: &Pinned<'_>) -> Result<usize> {
     Ok(seal(p.tables, p.tx, p.sid)?.map_or(0, |s| s.keys.len()))
