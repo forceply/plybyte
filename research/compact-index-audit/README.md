@@ -1364,3 +1364,49 @@ compact copy and stale generation fallback. Preserve
 actual footprint, scratch and RSS evidence. Repeated
 corpus remains a scale control, not one million unique
 games. No new results before hosted completion.
+
+## Three final outstanding research gates PASS
+
+49398488568 PASS at e0ae09d7688d06d77dd7dc9b695a0518444e7979.
+Original rich 100K, 30 paired blocks, full evidence parity.
+Old/prepared Adaptive median ms root 2109.860747/2078.276424,
+e4 1298.098350/1273.870503, finite e4 211.523264/194.145417,
+root mainline 702.838430/674.064142, e4 mainline
+419.181048/402.409666, finite mainline 80.148813/65.111575.
+Worth retaining bounded plan/state reuse; no replacement for
+direct occurrence evidence.
+
+49399170983 PASS at e9dab52fd5bc50527e96f37d695b074f71890d61.
+Original rich 100K, 21 workloads, four rotated arms, 30 blocks,
+canonical complete witness digest parity. Prepared Adaptive /
+Full / selected dense median ms root 1617.930636/18.458454/8.854569,
+e4 1001.847903/11.211674/5.495957, finite e4
+173.169087/10.910227/5.364544, root mainline
+525.800257/16.752728/7.293199, e4 mainline
+327.575385/10.201123/4.544291. Isolated dense table
+4,726,784 B, 13,156 rows, 376,389 hits, 2,077,564 payload B,
+build 5.211988337s. Adaptive 203,878,400 B; estimated combined
+208,605,184 (+2.32%); Full 1,102,921,728 B. Coverage only
+2/12 heldout positions, both at ply 2; 10 uncovered replay
+fallback, not a real workload frequency estimate. Full retains
+distinct advantage on arbitrary occurrence queries (including
+88-game branch: prepared 3.303081ms vs Full .033926ms).
+Recommend optional dense accelerator, not removal of complete
+occurrence capability without owner decision. Isolated estimate,
+no integrated transactional dense qualification.
+
+49399804486 PASS at 6dbf06724326dc82d31ca9d0735ae0a82d3f1e33.
+Derived rich million canonical SHA256
+b4058c41ba36328a52d70f673116092b3358209d88f367f2d44deae7217ffcc3
+matches prior query qualification. Compact/routed bytes
+1,469,968,384/1,980,194,816; postmutation routed 1,980,243,968.
+Position build 97.153610016s; 30 paired durable replacements
+median .188620/1.079179ms. 256 insert 5.645686/157.935932ms,
+delete 3.034334/151.922647ms, receipt retry
+1.341319/2.003255ms. Rollback/cancel/receipt/pinned reader/
+reconstruction/reopen/compact copy/prior copy/stale fallback
+all passed. Ten repetitions of rich 100K, not independent
+million. Write overhead remains real; read-first policy unchanged.
+No production merge or format decision. Coordinator now requests
+separate shared annotation contributor migration; no mixing of
+dependency pins or unqualified ID-only decoder.
