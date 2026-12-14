@@ -28,6 +28,7 @@ pub(super) struct Seal {
     keys: BTreeSet<Key>,
     row_keys: BTreeSet<Key>,
     routed: bool,
+    pending: BTreeMap<(u32, u64), bool>,
     digest: [u8; 32],
 }
 #[derive(Clone, Copy)]
@@ -119,10 +120,14 @@ pub(super) fn seal(tables: Tables, t: &RoTxn, sid: Snapshot) -> Result<Option<Se
         keys,
         row_keys,
         routed: v[44] != 0,
+        pending: BTreeMap::new(),
         digest: v[8..40].try_into().unwrap(),
     }))
 }
 fn write_seal(tables: Tables, t: &mut RwTxn, s: &Seal) -> Result<()> {
+    if !s.pending.is_empty() {
+        return Err(bad("unflushed routing changes"));
+    }
     let mut v = s.generation.to_le_bytes().to_vec();
     v.extend(s.digest);
     v.extend((s.keys.len() as u16).to_le_bytes());
@@ -134,6 +139,14 @@ fn write_seal(tables: Tables, t: &mut RwTxn, s: &Seal) -> Result<()> {
     tables.meta.put(t, SEAL, &v).map_err(io)
 }
 
+pub(super) fn finish_updates(
+    tables: Tables,
+    t: &mut RwTxn,
+    s: &mut Seal,
+    c: &Cancel,
+) -> Result<()> {
+    routing::flush(tables, t, s, c)
+}
 pub(super) fn finish(tables: Tables, t: &mut RwTxn, mut s: Seal, sid: Snapshot) -> Result<()> {
     s.generation = sid.generation;
     write_seal(tables, t, &s)
@@ -653,7 +666,7 @@ pub(super) fn update(
     let a = a.map(|(k, _)| k);
     let b = b.map(|(k, _)| k);
     if s.routed {
-        routing::update(tables, t, s, id, a.as_ref(), b.as_ref(), c)?;
+        routing::queue(tables, t, s, id, a.as_ref(), b.as_ref(), c)?;
     } else {
         let ab = a.as_ref().map(signature);
         let bb = b.as_ref().map(signature);
@@ -673,14 +686,16 @@ pub(super) fn update(
             }
         }
     }
-    let selected: Vec<_> = s.keys.iter().copied().collect();
-    for k in selected {
+    let empty = BTreeSet::new();
+    let a = a.as_ref().unwrap_or(&empty);
+    let b = b.as_ref().unwrap_or(&empty);
+    let changes: Vec<_> = a
+        .symmetric_difference(b)
+        .filter(|k| s.keys.contains(*k))
+        .map(|k| (*k, b.contains(k)))
+        .collect();
+    for (k, new) in changes {
         c.check()?;
-        let old = a.as_ref().is_some_and(|a| a.contains(&k));
-        let new = b.as_ref().is_some_and(|b| b.contains(&k));
-        if old == new {
-            continue;
-        }
         let dk = hot_key(&k, id);
         let prior = tables.meta.get(t, &dk).map_err(io)?;
         let next = research_metadata::edit(prior, (id.0 % HOT_GROUP) as u16, new)?;
@@ -755,6 +770,7 @@ pub(super) fn configure(
         keys: selected,
         row_keys,
         routed,
+        pending: BTreeMap::new(),
         digest: [0; 32],
     };
     // Build each group once, avoiding repeated full-block rewrites.

@@ -47,15 +47,32 @@ fn decode_delta(v: &[u8]) -> Result<Vec<Edit>> {
     Ok(rows)
 }
 fn merge(base: &mut Vec<Pair>, edits: &[Edit]) -> Result<()> {
+    if !edits
+        .windows(2)
+        .all(|w| (w[0].0, w[0].1) < (w[1].0, w[1].1))
+    {
+        return Err(bad("routing merge order"));
+    }
+    let mut out = Vec::with_capacity(base.len().saturating_add(edits.len()));
+    let mut at = 0;
     for &(s, id, add) in edits {
-        match (base.binary_search(&(s, id)), add) {
-            (Err(i), true) => base.insert(i, (s, id)),
-            (Ok(i), false) => {
-                base.remove(i);
-            }
-            _ => return Err(bad("routing delta contradicts base")),
+        let key = (s, id);
+        while at < base.len() && base[at] < key {
+            out.push(base[at]);
+            at += 1;
+        }
+        let present = base.get(at) == Some(&key);
+        if present == add {
+            return Err(bad("routing delta contradicts base"));
+        }
+        if add {
+            out.push(key);
+        } else {
+            at += 1;
         }
     }
+    out.extend_from_slice(&base[at..]);
+    *base = out;
     Ok(())
 }
 const SUFFIX: usize = 10;
@@ -381,7 +398,10 @@ pub(super) fn build(
     }
     Ok(())
 }
-pub(super) fn update(
+// Bound transient transaction changes independently of import batch length.
+// Keys are (full fingerprint, stable game ID), not exact-position identity.
+const MAX_PENDING: usize = 32768;
+pub(super) fn queue(
     tables: Tables,
     t: &mut RwTxn,
     s: &mut Seal,
@@ -392,30 +412,93 @@ pub(super) fn update(
 ) -> Result<()> {
     let a = fingerprints(old, &s.keys);
     let b = fingerprints(new, &s.keys);
-    let mut changes: BTreeMap<u32, Vec<(u32, bool)>> = BTreeMap::new();
     for (f, add) in a
         .difference(&b)
         .map(|f| (*f, false))
         .chain(b.difference(&a).map(|f| (*f, true)))
     {
-        changes.entry(bucket(f)).or_default().push((suffix(f), add));
-    }
-    for (p, edits) in changes {
         c.check()?;
-        let k = row_key(p);
-        let dk = delta_key(p);
-        let prior = tables
-            .meta
-            .get(t, &k)
-            .map_err(io)?
-            .map(Route::new)
-            .transpose()?;
-        let old_delta = tables.meta.get(t, &dk).map_err(io)?;
-        let had_delta = old_delta.is_some();
-        let mut delta = old_delta.map(decode_delta).transpose()?.unwrap_or_default();
-        for (f, add) in edits {
-            let pos = delta.binary_search_by_key(&(f, id.0), |e| (e.0, e.1));
-            match pos {
+        match s.pending.entry((f, id.0)) {
+            std::collections::btree_map::Entry::Vacant(e) => {
+                e.insert(add);
+            }
+            std::collections::btree_map::Entry::Occupied(e) => {
+                if *e.get() == add {
+                    return Err(bad("routing repeated queued edit"));
+                }
+                e.remove();
+            }
+        }
+        if s.pending.len() >= MAX_PENDING {
+            flush(tables, t, s, c)?;
+        }
+    }
+    Ok(())
+}
+pub(super) fn flush(tables: Tables, t: &mut RwTxn, s: &mut Seal, c: &Cancel) -> Result<()> {
+    if s.pending.is_empty() {
+        return Ok(());
+    }
+    let changes: Vec<_> = std::mem::take(&mut s.pending)
+        .into_iter()
+        .map(|((f, id), add)| (f, id, add))
+        .collect();
+    for block in changes.chunk_by(|a, b| bucket(a.0) == bucket(b.0)) {
+        c.check()?;
+        let p = bucket(block[0].0);
+        let edits: Vec<Edit> = block
+            .iter()
+            .map(|&(f, id, add)| (suffix(f), id, add))
+            .collect();
+        apply_bucket(tables, t, s, p, &edits)?;
+    }
+    Ok(())
+}
+#[cfg(test)]
+fn update(
+    tables: Tables,
+    t: &mut RwTxn,
+    s: &mut Seal,
+    id: GameId,
+    old: Option<&BTreeSet<Key>>,
+    new: Option<&BTreeSet<Key>>,
+    c: &Cancel,
+) -> Result<()> {
+    queue(tables, t, s, id, old, new, c)?;
+    flush(tables, t, s, c)
+}
+fn apply_bucket(tables: Tables, t: &mut RwTxn, s: &mut Seal, p: u32, edits: &[Edit]) -> Result<()> {
+    let k = row_key(p);
+    let dk = delta_key(p);
+    let prior = tables
+        .meta
+        .get(t, &k)
+        .map_err(io)?
+        .map(Route::new)
+        .transpose()?;
+    let old_delta = tables.meta.get(t, &dk).map_err(io)?;
+    let had_delta = old_delta.is_some();
+    let mut delta = old_delta.map(decode_delta).transpose()?.unwrap_or_default();
+    if delta.len().saturating_add(edits.len()) > MAX_DELTA {
+        // A large transaction merges each affected bucket once per bounded
+        // pending batch. Both merges are linear, no per-pair vector shifting.
+        let mut rows = prior.map(|r| r.decode()).transpose()?.unwrap_or_default();
+        merge(&mut rows, &delta)?;
+        merge(&mut rows, edits)?;
+        let next = if rows.is_empty() {
+            None
+        } else {
+            Some(encode(&rows)?)
+        };
+        if next.is_some() || tables.meta.get(t, &k).map_err(io)?.is_some() {
+            write_row(tables, t, s, &k, next.as_deref())?;
+        }
+        if had_delta {
+            write_row(tables, t, s, &dk, None)?;
+        }
+    } else {
+        for &(f, id, add) in edits {
+            match delta.binary_search_by_key(&(f, id), |e| (e.0, e.1)) {
                 Ok(i) => {
                     if delta[i].2 == add {
                         return Err(bad("routing repeated delta edit"));
@@ -425,31 +508,17 @@ pub(super) fn update(
                 Err(i) => {
                     let present = prior
                         .as_ref()
-                        .map(|r| r.contains(f, id.0))
+                        .map(|r| r.contains(f, id))
                         .transpose()?
                         .unwrap_or(false);
                     if present == add {
                         return Err(bad("routing edit membership"));
                     }
-                    delta.insert(i, (f, id.0, add));
+                    delta.insert(i, (f, id, add));
                 }
             }
         }
-        if delta.len() > MAX_DELTA {
-            let mut rows = prior.map(|r| r.decode()).transpose()?.unwrap_or_default();
-            merge(&mut rows, &delta)?;
-            let next = if rows.is_empty() {
-                None
-            } else {
-                Some(encode(&rows)?)
-            };
-            if next.is_some() || tables.meta.get(t, &k).map_err(io)?.is_some() {
-                write_row(tables, t, s, &k, next.as_deref())?;
-            }
-            if had_delta {
-                write_row(tables, t, s, &dk, None)?;
-            }
-        } else if delta.is_empty() {
+        if delta.is_empty() {
             if had_delta {
                 write_row(tables, t, s, &dk, None)?;
             }
@@ -624,6 +693,7 @@ mod tests {
             keys: BTreeSet::new(),
             row_keys: BTreeSet::new(),
             routed: true,
+            pending: BTreeMap::new(),
             digest: [0; 32],
         };
         let c = Cancel::default();
@@ -701,6 +771,42 @@ mod tests {
             &c,
         )
         .unwrap();
+        assert!(tables.meta.get(&tx, &delta_key(p)).unwrap().is_none());
+        for id in 100..356 {
+            queue(
+                tables,
+                &mut tx,
+                &mut s,
+                GameId(id),
+                None,
+                Some(&positions),
+                &c,
+            )
+            .unwrap();
+        }
+        queue(
+            tables,
+            &mut tx,
+            &mut s,
+            GameId(100),
+            Some(&positions),
+            None,
+            &c,
+        )
+        .unwrap();
+        assert_eq!(s.pending.len(), 255);
+        flush(tables, &mut tx, &mut s, &c).unwrap();
+        let base = Route::new(tables.meta.get(&tx, &row_key(p)).unwrap().unwrap())
+            .unwrap()
+            .decode()
+            .unwrap();
+        assert_eq!(
+            base,
+            (1..=66)
+                .chain(101..356)
+                .map(|id| (f, id))
+                .collect::<Vec<_>>()
+        );
         assert!(tables.meta.get(&tx, &delta_key(p)).unwrap().is_none());
         tx.commit().unwrap();
         let mut tx = env.write_txn().unwrap();

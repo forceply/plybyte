@@ -770,3 +770,56 @@ before CI evidence. Coordinator owns convergence; no merge
 or publication authorized. Candidate integration must reconcile
 the new row header and V7 seal/overlay with coordinator
 prepared and observer paths instead of copying V5 format.
+
+## V6 corrected 25K and V7 original rich 100K checkpoints
+
+49359181068 corrected 25K passed all query and transaction
+checks. Median Bloom/routed/Reference counted ms: middle
+.62310/.03551/.05064; terminal .69795/.02643/.05431;
+absent .64853/.02737/.02502; all branches
+.61201/.03614/147.81718; persistence .62156/.03719/147.58948.
+Early (418 matches) .59007/.55857/.03913 remains outside
+2x Reference. Rich durable replacement Bloom .3437635 ms,
+routed .375931 ms; paired Compact .1363335/.1404775 ms.
+Projected V6 routed 14,241,792 B vs 6,840,320 B Compact
+(2.082x): failed storage target; position-only bytes almost
+unchanged vs V5, total after metadata grew. Investigate
+actual LMDB physical footprint, not logical payload alone.
+
+49359850258 original rich 100K V7 passed full query and
+transaction checks. Compact 147,542,016 B; routed+metadata
+203,878,400 B (1.382x); position build 13.564 s, metadata
+.362 s. Bounded spool actual peak scratch payload
+202,863,156 B (16,905,263 pairs), largest partition 5874
+records (93,984 B sort payload); whole query example peak
+RSS 277,508 KiB; mutation example peak RSS 425,936 KiB.
+Counted native/routed ms: early 364.170/.05409 (59,449
+matches); middle 755.984/.12282; terminal 752.639/.08264;
+absent 756.386/.05572; all branches 2262.609/.35973;
+persistence 2275.170/.37111. Three measured triples.
+New nonempty mutation fixture replaces game 1 (25 plies)
+with game 4 (94 plies), deletes game 2. Paired replacement
+.3493115/1.482095 ms Compact/routed; not directly comparable
+to older fixture. Durable 256-record insert 7.253/138.039 ms,
+delete 5.465/155.771 ms, receipt retry 1.379/1.541 ms.
+Bulk write amplification remains unacceptable as default
+without improvement. Full rollback, cancellation, receipts,
+held snapshot, reopen, compact copy and reconstruction passed.
+Standard 1M job remains outstanding at this checkpoint.
+
+V7 storage-compatible transaction optimization coalesces
+cold fingerprint changes by (fingerprint, stable ID) in
+a bounded 32,768-entry transient map. Flush before seal
+commit, or when budget is full, within the original native
+write transaction. Inverse edits cancel; repeated equal
+edits error. Each affected bucket processed once per flush;
+large merged batches use linear sorted merges of prior
+base, persisted overlay, and pending edits, rather than
+per-game rewrite and vector shifts. Small edits retain
+64-entry persistent delta overlay. No new physical format;
+hot membership updates consider only changed observed keys
+instead of cloning/iterating the entire selection. Added
+actual transaction unit coverage for 256 queued changes,
+inverse cancellation, flush, and rollback. Dedicated
+same-runner rich 100K bulk suite compares Bloom and routed
+with identical nonempty fixture and full post-edit verification.
