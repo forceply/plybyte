@@ -4,7 +4,7 @@ on:
     inputs:
       suite:
         type: choice
-        options: [synthetic, realistic, scid-retry, realistic-scid-retry, aix-ruru, realistic-aix-ruru, brett-full, realistic-brett-full]
+        options: [synthetic, realistic, scid-retry, realistic-scid-retry, aix-ruru, realistic-aix-ruru, brett-full, realistic-brett-full, realistic-replay]
         default: synthetic
         description: Select reproducible corpus suite
 permissions:
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON((inputs.suite == 'brett-full' || inputs.suite == 'realistic-brett-full') && '[{"engine":"brett","games":25000},{"engine":"brett","games":100000}]' || inputs.suite == 'aix-ruru' && '[{"engine":"aix","games":25000},{"engine":"aix","games":100000},{"engine":"ruru","games":25000},{"engine":"ruru","games":100000}]' || inputs.suite == 'realistic-aix-ruru' && '[{"engine":"aix","games":25000},{"engine":"aix","games":100000},{"engine":"ruru","games":25000},{"engine":"ruru","games":100000}]' || inputs.suite == 'scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"brett","games":100000}]' || inputs.suite == 'realistic-scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000}]' || inputs.suite == 'realistic' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"aix","games":25000},{"engine":"ruru","games":25000}]' || '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"aix","games":100000},{"engine":"ruru","games":100000},{"engine":"brett","games":100000}]') }}
+        include: ${{ fromJSON(inputs.suite == 'realistic-replay' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000}]' || (inputs.suite == 'brett-full' || inputs.suite == 'realistic-brett-full') && '[{"engine":"brett","games":25000},{"engine":"brett","games":100000}]' || inputs.suite == 'aix-ruru' && '[{"engine":"aix","games":25000},{"engine":"aix","games":100000},{"engine":"ruru","games":25000},{"engine":"ruru","games":100000}]' || inputs.suite == 'realistic-aix-ruru' && '[{"engine":"aix","games":25000},{"engine":"aix","games":100000},{"engine":"ruru","games":25000},{"engine":"ruru","games":100000}]' || inputs.suite == 'scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"brett","games":100000}]' || inputs.suite == 'realistic-scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000}]' || inputs.suite == 'realistic' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"aix","games":25000},{"engine":"ruru","games":25000}]' || '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"aix","games":100000},{"engine":"ruru","games":100000},{"engine":"brett","games":100000}]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -85,12 +85,18 @@ jobs:
           test "$(git -C "$s" rev-parse HEAD)" = "$rev"
           printf 'official SCID %s\n' "$rev" >> evidence/references.txt
           cp research/current-driver-bench/external/scid.cpp "$s/plybyte_external_bench.cpp"
+          cp research/current-driver-bench/external/scid_replay.cpp "$s/plybyte_replay_probe.cpp"
           cat >> "$s/CMakeLists.txt" <<'CMAKE'
           add_executable(plybyte_external_bench ${SCID_SRC} plybyte_external_bench.cpp)
           target_compile_definitions(plybyte_external_bench PRIVATE main=scid_application_main)
           target_include_directories(plybyte_external_bench PRIVATE ${TCL_INCLUDE_PATH} "${CMAKE_CURRENT_SOURCE_DIR}/src")
           target_link_libraries(plybyte_external_bench PRIVATE polyglot ${CMAKE_THREAD_LIBS_INIT} ${TCL_LIBRARY})
           set_property(TARGET plybyte_external_bench PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE True)
+          add_executable(plybyte_replay_probe ${SCID_SRC} plybyte_replay_probe.cpp)
+          target_compile_definitions(plybyte_replay_probe PRIVATE main=scid_application_main)
+          target_include_directories(plybyte_replay_probe PRIVATE ${TCL_INCLUDE_PATH} "${CMAKE_CURRENT_SOURCE_DIR}/src")
+          target_link_libraries(plybyte_replay_probe PRIVATE polyglot ${CMAKE_THREAD_LIBS_INIT} ${TCL_LIBRARY})
+          set_property(TARGET plybyte_replay_probe PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE True)
           CMAKE
           cmake -S "$s" -B "$RUNNER_TEMP/scid-build" -DCMAKE_BUILD_TYPE=Release
           cmake --build "$RUNNER_TEMP/scid-build" --target plybyte_external_bench --parallel 2
@@ -100,6 +106,22 @@ jobs:
           python3 -c 'import json,os; assert json.load(open("evidence/scid-import.json"))["games"]==json.load(open("evidence/oracle.json"))["all"][0]'
           /usr/bin/time -v -o evidence/official-scid.resources.txt "$RUNNER_TEMP/scid-build/plybyte_external_bench" query "$family" "$RUNNER_TEMP/corpus/official.$suffix" > evidence/official-scid.result.json
           /usr/bin/time -v -o evidence/scidvault.resources.txt "$RUNNER_TEMP/plybyte-build/release/pgn_compare" scidvault "$RUNNER_TEMP/corpus/official.$suffix" "$RUNNER_TEMP/corpus/oracle.json" > evidence/scidvault.result.json
+      - name: Native move replay and compacted footprint attribution
+        if: inputs.suite == 'realistic-replay'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake --build "$RUNNER_TEMP/scid-build" --target plybyte_replay_probe --parallel 2
+          cargo +1.97.1 build --release --locked --manifest-path research/current-driver-bench/Cargo.toml --bin replay_probe --target-dir "$RUNNER_TEMP/plybyte-build"
+          for profile in compact reference; do
+            "$RUNNER_TEMP/plybyte-build/release/replay_probe" "$RUNNER_TEMP/corpus/$profile.pb" "$RUNNER_TEMP/corpus/$profile.compacted.pb" > "evidence/$profile.replay.json"
+          done
+          for mode in fast-mainline mainline; do
+            for r in 0 1 2 3 4 5; do
+              "$RUNNER_TEMP/scid-build/plybyte_replay_probe" "$RUNNER_TEMP/corpus/official.si5" "$mode" >> "evidence/scid-$mode.replay.jsonl"
+            done
+          done
+          python3 research/current-driver-bench/external/verify_replay.py evidence
       - name: Brett actual SCID accelerator and position search
         if: matrix.engine == 'brett'
         shell: bash
