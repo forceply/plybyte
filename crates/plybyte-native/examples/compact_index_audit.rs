@@ -93,14 +93,19 @@ fn id(k: &[u8]) -> u64 {
 enum Mode {
     Raw,
     Singleton(usize),
+    FullPacked(usize),
     Metadata,
 }
 impl Mode {
     fn group(self, k: &[u8]) -> Option<&[u8]> {
         match self {
-            Self::Singleton(n) if k.first() == Some(&4) => {
+            Self::Singleton(n) | Self::FullPacked(n) if k.first() == Some(&4) => {
                 assert_eq!(k.len(), 7);
                 Some(&k[..1 + n])
+            }
+            Self::FullPacked(_) if k.first() == Some(&2) => {
+                assert_eq!(k.len(), 49);
+                Some(&k[..41])
             }
             Self::Metadata if matches!(k.first(), Some(1..=10 | 20..=23)) => {
                 assert!(k.len() >= 9);
@@ -112,7 +117,21 @@ impl Mode {
     fn entry(self, first: &[u8], prev: &[u8], k: &[u8], v: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();
         match self {
-            Self::Singleton(n) => {
+            Self::FullPacked(_) if k.first() == Some(&2) => {
+                let delta = if prev.is_empty() {
+                    0
+                } else {
+                    id(k).checked_sub(id(prev)).unwrap()
+                };
+                if !prev.is_empty() {
+                    assert!(delta > 0);
+                    assert_eq!(self.group(first), self.group(k));
+                }
+                put_var(delta, &mut out);
+                put_var(v.len() as u64, &mut out);
+                out.extend_from_slice(v);
+            }
+            Self::Singleton(n) | Self::FullPacked(n) => {
                 out.extend_from_slice(&k[1 + n..]);
                 put_var(v.len() as u64, &mut out);
                 out.extend_from_slice(v);
@@ -137,7 +156,27 @@ impl Mode {
         }
         let mut at = 0;
         match self {
-            Self::Singleton(n) => {
+            Self::FullPacked(_) if k.first() == Some(&2) => {
+                let mut key = k.to_vec();
+                let mut bucket = id(k);
+                let mut count = 0;
+                while at < v.len() {
+                    let delta = get_var(v, &mut at);
+                    if count == 0 {
+                        assert_eq!(delta, 0);
+                    } else {
+                        assert!(delta > 0);
+                    }
+                    bucket = bucket.checked_add(delta).unwrap();
+                    key[41..].copy_from_slice(&bucket.to_be_bytes());
+                    let len = usize::try_from(get_var(v, &mut at)).unwrap();
+                    visit(&key, &v[at..at + len]);
+                    at += len;
+                    count += 1;
+                }
+                assert!(count > 0 && count <= MAX_ROWS);
+            }
+            Self::Singleton(n) | Self::FullPacked(n) => {
                 let mut key = k[..1 + n].to_vec();
                 let base = key.len();
                 let mut count = 0;
@@ -263,7 +302,24 @@ fn point_get<'a>(table: Table, tx: &'a heed::RoTxn, mode: Mode, key: &[u8]) -> O
     }
     // Borrow the original payload slice directly, with no result allocation.
     match mode {
-        Mode::Singleton(n) => {
+        Mode::FullPacked(_) if key.first() == Some(&2) => {
+            let mut at = 0;
+            let mut bucket = id(start);
+            let target = id(key);
+            while at < payload.len() {
+                bucket = bucket.checked_add(get_var(payload, &mut at)).unwrap();
+                let len = usize::try_from(get_var(payload, &mut at)).unwrap();
+                let v = &payload[at..at + len];
+                at += len;
+                match bucket.cmp(&target) {
+                    std::cmp::Ordering::Equal => return Some(v),
+                    std::cmp::Ordering::Greater => return None,
+                    _ => {}
+                }
+            }
+            None
+        }
+        Mode::Singleton(n) | Mode::FullPacked(n) => {
             let mut at = 0;
             while at < payload.len() {
                 let suffix = &payload[at..at + 6 - n];
@@ -487,11 +543,31 @@ fn prototype(src: &Env, table_name: &str, mode: Mode, dest: &Path) -> Value {
 }
 fn main() {
     let args: Vec<_> = std::env::args_os().collect();
-    assert_eq!(args.len(), 3);
+    assert!(args.len() == 3 || args.len() == 4 && args[3] == "--full-packed");
     let src = PathBuf::from(&args[1]);
     let dir = PathBuf::from(&args[2]);
     fs::create_dir_all(&dir).unwrap();
     let env = open(&src, true);
+    if args.len() == 4 {
+        let mut candidates = Vec::new();
+        for (name, mode) in [
+            ("position-control", Mode::Raw),
+            ("position-prefix16", Mode::Singleton(2)),
+            ("position-full-packed", Mode::FullPacked(2)),
+        ] {
+            candidates.push(prototype(
+                &env,
+                "position-index",
+                mode,
+                &dir.join(format!("{name}.pb")),
+            ));
+        }
+        println!(
+            "{}",
+            json!({"source_file_bytes":fs::metadata(src).unwrap().len(),"candidates":candidates,"scope":"lossless bounded repeated exact key sharing, plus previous singleton packing; no native format promotion"})
+        );
+        return;
+    }
     let tables = audit(&env);
     let scan = aligned_scan(&env);
     eprintln!("physical audit and aligned scan complete");
@@ -557,6 +633,26 @@ mod tests {
             got.push(k.to_vec());
         });
         assert_eq!(got, keys);
+        let make = |bucket: u64| {
+            let mut k = vec![2; 41];
+            k.extend(bucket.to_be_bytes());
+            k
+        };
+        let ks = [make(0), make(1), make(129), make(u64::MAX)];
+        let vs = [vec![1, 2, 3], vec![4; 120], vec![6, 7], vec![8, 9]];
+        let mode = Mode::FullPacked(2);
+        let mut v = Vec::new();
+        for i in 0..ks.len() {
+            v.extend(mode.entry(
+                &ks[0],
+                if i == 0 { &[] } else { &ks[i - 1] },
+                &ks[i],
+                &vs[i],
+            ));
+        }
+        let mut got = Vec::new();
+        mode.decode(&ks[0], &v, |k, v| got.push((k.to_vec(), v.to_vec())));
+        assert_eq!(got, ks.into_iter().zip(vs).collect::<Vec<_>>());
         let counter_key = vec![24, b'A', 0, 0];
         let counter = 17u64.to_le_bytes();
         assert!(Mode::Metadata.group(&counter_key).is_none());
