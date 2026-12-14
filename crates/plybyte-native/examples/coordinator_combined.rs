@@ -113,7 +113,7 @@ fn explorer_signature(p: &chessdb_exec::query::ExplorerPage) -> Value {
         page_signature(&p.page)
     ])
 }
-fn measure(path: &Path, hybrid: bool, audit: bool) {
+fn measure(path: &Path, hybrid: bool, audit: bool, prepared_only: bool) {
     let c = Cancel::default();
     let t = Instant::now();
     let db = NativeDatabase::open_read_only(path, options()).unwrap();
@@ -219,6 +219,115 @@ fn measure(path: &Path, hybrid: bool, audit: bool) {
         ("or", middle_q.clone().or(event.clone())),
         ("nested-and", early_q.and(middle_q)),
     ];
+    if prepared_only {
+        use chessdb::read::{OpeningPreparationLimits, PreparedOpening, PreparedOpeningExplorer};
+        let mut results = Vec::new();
+        for (label, b) in [("root", root), ("e4", e4_board), ("middle", middle)] {
+            for filtered in [false, true] {
+                let query = q::Query::new(if filtered {
+                    event.clone()
+                } else {
+                    q::Expr::True
+                })
+                .with_sort(q::Sort::StrongestDescending);
+                let target = q::ExactPosition::from_board(&b);
+                let req = q::PageRequest::new(25).unwrap().with_total();
+                let name = format!(
+                    "prepared-{label}-{}",
+                    if filtered { "event" } else { "all" }
+                );
+                let row = db
+                    .read(&c, |s| {
+                        let t = Instant::now();
+                        let p = if hybrid {
+                            s.prepare_opening_hybrid_screen(&query, &target, Default::default())?
+                        } else {
+                            s.prepare_opening(&query, &target, Default::default())?
+                        };
+                        let prepare_ns = t.elapsed().as_nanos() as u64;
+                        let n = s.prepared_opening_count(&p)?;
+                        let stats = s.prepared_opening_statistics(&p)?;
+                        let rows = s.prepared_opening_rows(&p, &query, &target, &req)?;
+                        let elapsed_ns = t.elapsed().as_nanos() as u64;
+                        let signature = json!([
+                            n,
+                            format!("{:?}", stats.continuations),
+                            rows.rows
+                                .iter()
+                                .map(|r| (r.id.0, r.ply, r.next))
+                                .collect::<Vec<_>>(),
+                            page_signature(&rows.page)
+                        ]);
+                        let mut next = Value::Null;
+                        if audit {
+                            let control =
+                                s.shared_opening_page_replay_control(&query, &target, &req)?;
+                            assert_eq!(
+                                signature,
+                                explorer_signature(&control),
+                                "prepared parity {name}"
+                            );
+                            let normal = s.prepare_opening(&query, &target, Default::default())?;
+                            assert_eq!(s.prepared_opening_count(&normal)?, n);
+                            assert_eq!(s.prepared_opening_statistics(&normal)?, stats);
+                            let normal_rows =
+                                s.prepared_opening_rows(&normal, &query, &target, &req)?;
+                            assert_eq!(normal_rows, rows);
+                            if n > 0 {
+                                let limits = OpeningPreparationLimits::new(
+                                    64 * 1024 * 1024,
+                                    128 * 1024 * 1024,
+                                    0,
+                                );
+                                let error = if hybrid {
+                                    s.prepare_opening_hybrid_screen(&query, &target, limits)
+                                } else {
+                                    s.prepare_opening(&query, &target, limits)
+                                };
+                                let control = s.prepare_opening(&query, &target, limits);
+                                assert!(
+                                    error.is_err() && control.is_err(),
+                                    "resource limit {name}"
+                                );
+                                assert_eq!(
+                                    format!("{:?}", error.unwrap_err()),
+                                    format!("{:?}", control.unwrap_err())
+                                );
+                            }
+                            if let Some(cursor) = rows.page.next.clone() {
+                                let req2 = req.clone().after(cursor);
+                                let r = s.prepared_opening_rows(&p, &query, &target, &req2)?;
+                                let independent =
+                                    s.shared_opening_page_replay_control(&query, &target, &req2)?;
+                                assert_eq!(r.page, independent.page);
+                                assert_eq!(r.rows, independent.rows);
+                                next = json!([
+                                    n,
+                                    format!("{:?}", stats.continuations),
+                                    r.rows
+                                        .iter()
+                                        .map(|r| (r.id.0, r.ply, r.next))
+                                        .collect::<Vec<_>>(),
+                                    page_signature(&r.page)
+                                ]);
+                            }
+                        }
+                        Ok(
+                            json!({"case":name,"elapsed_ns":elapsed_ns,"prepare_ns":prepare_ns,
+                        "retained_bytes":p.retained_bytes(),"signature":signature,"next":next}),
+                        )
+                    })
+                    .unwrap();
+                results.push(row);
+            }
+        }
+        db.close();
+        println!(
+            "{}",
+            json!({"open_ns":open_ns,"selection":selection,"rows":results})
+        );
+        return;
+    }
     let mut results = Vec::new();
     for (name, expr) in cases {
         let query = q::Query::new(expr);
@@ -319,11 +428,12 @@ fn main() {
         setup(Path::new(&a[2]), Path::new(&a[3]));
     } else {
         assert_eq!(a[1], "measure");
-        assert!(a.len() == 4 || a.len() == 5);
+        assert!((4..=6).contains(&a.len()));
         measure(
             Path::new(&a[2]),
             a[3] == "hybrid",
-            a.get(4).is_some_and(|x| x == "audit"),
+            a.iter().skip(4).any(|x| x == "audit"),
+            a.iter().skip(4).any(|x| x == "prepared"),
         );
     }
 }

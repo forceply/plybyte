@@ -176,16 +176,17 @@ fn encode_rows(rows: &[Row]) -> Vec<u8> {
     }
     out
 }
-fn decode_rows(v: &[u8]) -> Result<Vec<Row>> {
+fn walk_rows(v: &[u8], mut visit: impl FnMut(Row) -> Result<bool>) -> Result<bool> {
     if v.is_empty() || v.len() > ROW_GROUP as usize * 9 {
         return Err(bad("research first row size"));
     }
     let mut at = 0;
     let mut last = 0u64;
-    let mut rows = Vec::new();
+    let mut seen = false;
+    let mut keep_going = true;
     while at < v.len() {
         let gap = read_var(v, &mut at)?;
-        if gap == 0 && !rows.is_empty() {
+        if gap == 0 && seen {
             return Err(bad("research first row order"));
         }
         last = last
@@ -205,8 +206,19 @@ fn decode_rows(v: &[u8]) -> Result<Vec<Row>> {
         } else {
             None
         };
-        rows.push((last as u16, (ply, next)));
+        seen = true;
+        if keep_going {
+            keep_going = visit((last as u16, (ply, next)))?;
+        }
     }
+    Ok(keep_going)
+}
+fn decode_rows(v: &[u8]) -> Result<Vec<Row>> {
+    let mut rows = Vec::new();
+    walk_rows(v, |row| {
+        rows.push(row);
+        Ok(true)
+    })?;
     Ok(rows)
 }
 fn mix(mut x: u64) -> u64 {
@@ -775,7 +787,42 @@ pub(super) fn has_mainline_rows(
     let Some(k) = shared_key(target) else {
         return Ok(false);
     };
-    Ok(seal(p.tables, p.tx, p.sid)?.is_some_and(|s| s.row_keys.contains(&k)))
+    // Borrow the sorted persisted directory; no temporary tree of
+    // up to 512 hot keys is needed to authorize a streaming row read.
+    let Some(v) = p.tables.meta.get(p.tx, SEAL).map_err(io)? else {
+        return Ok(false);
+    };
+    if v.len() < 44 {
+        return Err(bad("research hybrid seal shape"));
+    }
+    if u64::from_le_bytes(v[..8].try_into().unwrap()) != p.sid.generation {
+        return Ok(false);
+    }
+    let n = u16::from_le_bytes(v[40..42].try_into().unwrap()) as usize;
+    let r = u16::from_le_bytes(v[42..44].try_into().unwrap()) as usize;
+    if n > MAX_HOT || r > MAX_ROW_KEYS || v.len() != 44 + 40 * (n + r) {
+        return Err(bad("research hybrid seal shape"));
+    }
+    let keys = &v[44..44 + 40 * n];
+    let rows = &v[44 + 40 * n..];
+    // The writer always serializes sorted sets. Validate the same
+    // cardinality/subset invariants without allocating intermediate sets.
+    for dir in [keys, rows] {
+        if dir
+            .chunks_exact(40)
+            .zip(dir.chunks_exact(40).skip(1))
+            .any(|(a, b)| a >= b)
+        {
+            return Err(bad("research hybrid selection"));
+        }
+    }
+    if rows
+        .chunks_exact(40)
+        .any(|r| !keys.chunks_exact(40).any(|k| k == r))
+    {
+        return Err(bad("research hybrid selection"));
+    }
+    Ok(rows.chunks_exact(40).any(|r| r == k))
 }
 pub(super) fn visit_mainline_rows(
     p: &Pinned<'_>,
@@ -786,7 +833,7 @@ pub(super) fn visit_mainline_rows(
     let Some(k) = shared_key(target) else {
         return Ok(false);
     };
-    if !seal(p.tables, p.tx, p.sid)?.is_some_and(|s| s.row_keys.contains(&k)) {
+    if !has_mainline_rows(p, target)? {
         return Ok(false);
     }
     for row in p
@@ -798,11 +845,11 @@ pub(super) fn visit_mainline_rows(
         c.check()?;
         let (rk, v) = row.map_err(io)?;
         let (_, group) = row_parts(rk)?;
-        for (lane, first) in decode_rows(v)? {
+        if !walk_rows(v, |(lane, first)| {
             c.check()?;
-            if !visit(GameId(group * ROW_GROUP + u64::from(lane)), first)? {
-                return Ok(true);
-            }
+            visit(GameId(group * ROW_GROUP + u64::from(lane)), first)
+        })? {
+            return Ok(true);
         }
     }
     Ok(true)

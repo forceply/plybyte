@@ -4346,6 +4346,19 @@ impl Pinned<'_> {
         limits: chessdb::read::OpeningPreparationLimits,
         c: &Cancel,
     ) -> Result<chessdb_exec::query::PreparedOpeningRows> {
+        self.shared_prepare_opening_mode(query, target, limits, c, false)
+    }
+
+    // Research-only opt-in; normal preparation and shipping behavior remain
+    // unchanged until the compact portfolio has passed independent review.
+    pub(crate) fn shared_prepare_opening_mode(
+        &self,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        limits: chessdb::read::OpeningPreparationLimits,
+        c: &Cancel,
+        _hybrid: bool,
+    ) -> Result<chessdb_exec::query::PreparedOpeningRows> {
         use chessdb::query as q;
         c.check()?;
         let snapshot = q::Snapshot {
@@ -4444,6 +4457,29 @@ impl Pinned<'_> {
             return Ok(builder.finish());
         }
 
+        #[cfg(feature = "research")]
+        let hot_rows = _hybrid
+            && !standard_root
+            && !self.coverage.exact_positions
+            && research_metadata::safe_gate(self, selection.expression())
+            && research_hybrid::has_mainline_rows(self, target)?;
+        #[cfg(feature = "research")]
+        if hot_rows
+            && selection.eligibility() == q::Eligibility::Games
+            && (domain.all_games() || !has_facts)
+            && matches!(selection.expression(), q::Expr::True)
+        {
+            research_hybrid::visit_mainline_rows(self, target, c, |id, (ply, next)| {
+                c.check()?;
+                builder
+                    .push(q::ExplorerRow { id, ply, next })
+                    .map_err(shared_query_error)?;
+                Ok(true)
+            })?;
+            c.check()?;
+            return Ok(builder.finish());
+        }
+
         let mut consume =
             |id: GameId, bytes: &[u8], posting: Option<(u32, Option<u16>)>| -> Result<()> {
                 c.check()?;
@@ -4522,6 +4558,24 @@ impl Pinned<'_> {
                 Ok(())
             };
 
+        // Filtered hot rows use precisely the existing eligibility and
+        // header evaluator. No speculative candidate allocation bypasses
+        // the preparation builder's working-memory limits.
+        #[cfg(feature = "research")]
+        if hot_rows {
+            research_hybrid::visit_mainline_rows(self, target, c, |id, posting| {
+                let bytes = self
+                    .tables
+                    .header
+                    .get(self.tx, &key(id))
+                    .map_err(io)?
+                    .ok_or_else(|| bad("research prepared row header missing"))?;
+                consume(id, bytes, Some(posting))?;
+                Ok(true)
+            })?;
+            c.check()?;
+            return Ok(builder.finish());
+        }
         let indexed = if choose_postings {
             mutable::visit_shared_mainline_first_allowed(
                 &index,

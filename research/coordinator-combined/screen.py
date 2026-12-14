@@ -3,6 +3,7 @@ import argparse, hashlib, json, pathlib, random, statistics, subprocess
 p=argparse.ArgumentParser()
 for k in ('a','b','fixtures','out'): p.add_argument('--'+k,required=True)
 p.add_argument('--samples',type=int,default=30)
+p.add_argument('--prepared',action='store_true')
 a=p.parse_args()
 root=pathlib.Path(a.fixtures);out=pathlib.Path(a.out);out.mkdir(exist_ok=True)
 arms={
@@ -19,7 +20,7 @@ def sha(path):
     with open(path,'rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
 def run(arm,audit=False):
     exe,db,mode=arms[arm]
-    return json.loads(subprocess.check_output([exe,'measure',str(root/db),mode,*(['audit'] if audit else [])],text=True))
+    return json.loads(subprocess.check_output([exe,'measure',str(root/db),mode,*(['audit'] if audit else []),*(['prepared'] if a.prepared else [])],text=True))
 def logical(result,audit):
     return {r['case']:[r['signature'],r['next']] if audit else r['signature'] for r in result['rows']}
 def ci(x,y):
@@ -38,11 +39,17 @@ with (out/'raw.jsonl').open('w',buffering=1) as log:
         if oracle is None:
             oracle=logical(r,True)
             selection=r['selection']
-            total=oracle['all'][0][1]
-            for name in ('e4','early','middle','terminal','event','rating','metadata-and','combined'):
-                n=oracle[name][0][1]
-                assert 0<n<total,('degenerate workload',name,n,total)
-            assert oracle['absent'][0][1]==0
+            if a.prepared:
+                total=oracle['prepared-root-all'][0][0]
+                for name in ('prepared-e4-all','prepared-e4-event','prepared-middle-all','prepared-middle-event'):
+                    n=oracle[name][0][0]
+                    assert 0<n<total,('degenerate prepared workload',name,n,total)
+            else:
+                total=oracle['all'][0][1]
+                for name in ('e4','early','middle','terminal','event','rating','metadata-and','combined'):
+                    n=oracle[name][0][1]
+                    assert 0<n<total,('degenerate workload',name,n,total)
+                assert oracle['absent'][0][1]==0
             assert selection['sample_plies']>=40
             assert len({selection[k] for k in ('early','middle','terminal')})==3
             (out/'selection.json').write_text(json.dumps(selection,indent=2))
@@ -57,6 +64,7 @@ with (out/'raw.jsonl').open('w',buffering=1) as log:
             assert logical(r,False)=={k:v[0] for k,v in oracle.items()},(arm,block)
             for row in r['rows']:
                 samples.setdefault(row['case'],{}).setdefault(arm,[]).append(row['elapsed_ns']/1e6)
+                if a.prepared:samples.setdefault(row['case']+'/prepare',{}).setdefault(arm,[]).append(row['prepare_ns']/1e6)
         print('completed paired block',block+1,flush=True)
         results=[]
         for case,rows in samples.items():

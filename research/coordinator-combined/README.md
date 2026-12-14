@@ -65,3 +65,27 @@ each audited query and explorer to the same-snapshot replay control,
 in addition to cross-arm parity. This is still not an exhaustive witness
 or independent external chess oracle. GigaChess remains unchanged;
 no stable API or production namespace change is promoted.
+
+## Prepared explorer convergence
+
+The V5-derived coordinator-only research lane streams generation-bound
+exact hot mainline first rows directly into the existing
+PreparedOpeningRowsBuilder. Unfiltered ordinary-game eligibility can use
+the exact rows without header decoding; filtered requests reuse the
+existing canonical metadata and record-kind evaluator. Unsupported or
+cold targets retain the existing preparation path. No unchecked replay,
+new persistent representation, or change to default production
+preparation. Row decoding and directory admission are borrowed/streamed
+rather than materializing a block of rows or a temporary key tree.
+The existing shared builder enforces match/retained/working limits.
+
+The separate coordinator-prepared suite exercises root, e4 and a real
+cold middle-game target with both unfiltered and positive event
+selection, normal vs experimental preparation, full continuation
+statistics, ranked and resumed pages, retained bytes, zero-match-limit
+rejection, same-snapshot control and paired A/A2/B/C/D/R/R2 timings.
+Preparation latency is recorded separately from total prepare/count/
+statistics/rows latency. Cold-target results intentionally expose the
+unchanged fallback. These are new research changes requiring CI;
+normal API remains unchanged. Neither GigaChess nor agent branches
+are modified.

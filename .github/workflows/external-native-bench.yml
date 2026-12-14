@@ -4,14 +4,14 @@ on:
     inputs:
       suite:
         type: choice
-        options: [synthetic, realistic, scid-retry, realistic-scid-retry, aix-ruru, realistic-aix-ruru, brett-full, realistic-brett-full, realistic-replay, realistic-index-audit, realistic-cold-index, realistic-membership-index, realistic-ordered-query, realistic-reachability, realistic-transactional-hybrid, realistic-hybrid-query, realistic-packed-metadata, realistic-hybrid-scale-rich, realistic-hybrid-scale-million, realistic-hybrid-reference, realistic-hybrid-scale-combined-rich, realistic-hybrid-scale-combined-million, coordinator-combined]
+        options: [synthetic, realistic, scid-retry, realistic-scid-retry, aix-ruru, realistic-aix-ruru, brett-full, realistic-brett-full, realistic-replay, realistic-index-audit, realistic-cold-index, realistic-membership-index, realistic-ordered-query, realistic-reachability, realistic-transactional-hybrid, realistic-hybrid-query, realistic-packed-metadata, realistic-hybrid-scale-rich, realistic-hybrid-scale-million, realistic-hybrid-reference, realistic-hybrid-scale-combined-rich, realistic-hybrid-scale-combined-million, coordinator-combined, coordinator-prepared]
         default: synthetic
         description: Select reproducible corpus suite
 permissions:
   contents: read
 jobs:
   compare:
-    if: inputs.suite != 'coordinator-combined'
+    if: inputs.suite != 'coordinator-combined' && inputs.suite != 'coordinator-prepared'
     strategy:
       fail-fast: false
       matrix:
@@ -321,7 +321,7 @@ jobs:
           name: external-${{ inputs.suite }}-${{ matrix.engine }}-${{ matrix.games }}
           path: evidence/
   coordinator-combined:
-    if: inputs.suite == 'coordinator-combined'
+    if: inputs.suite == 'coordinator-combined' || inputs.suite == 'coordinator-prepared'
     strategy:
       fail-fast: false
       matrix:
@@ -390,7 +390,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 research/coordinator-combined/screen.py --a "$RUNNER_TEMP/target-a/release/examples/coordinator_combined" --b "$RUNNER_TEMP/target-b/release/examples/coordinator_combined" --fixtures "$RUNNER_TEMP/fixtures" --out evidence --samples 30
+          extra=()
+          if test "${{ inputs.suite }}" = coordinator-prepared; then extra+=(--prepared); fi
+          python3 research/coordinator-combined/screen.py --a "$RUNNER_TEMP/target-a/release/examples/coordinator_combined" --b "$RUNNER_TEMP/target-b/release/examples/coordinator_combined" --fixtures "$RUNNER_TEMP/fixtures" --out evidence --samples 30 "${extra[@]}"
           sha256sum -c evidence/fixture-sha256.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
