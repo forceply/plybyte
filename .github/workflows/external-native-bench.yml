@@ -4,7 +4,7 @@ on:
     inputs:
       suite:
         type: choice
-        options: [synthetic, realistic, scid-retry, realistic-scid-retry, aix-ruru, realistic-aix-ruru, brett-full, realistic-brett-full, realistic-replay, realistic-index-audit, realistic-cold-index, realistic-membership-index, realistic-ordered-query, realistic-reachability, realistic-transactional-hybrid, realistic-hybrid-query, realistic-packed-metadata, realistic-hybrid-scale-rich, realistic-hybrid-scale-million, realistic-hybrid-reference, realistic-hybrid-scale-combined-rich, realistic-hybrid-scale-combined-million, realistic-compact-summary, realistic-fingerprint-routing, realistic-routed-hybrid, realistic-routed-scale, realistic-routed-bulk-rich]
+        options: [synthetic, realistic, scid-retry, realistic-scid-retry, aix-ruru, realistic-aix-ruru, brett-full, realistic-brett-full, realistic-replay, realistic-index-audit, realistic-cold-index, realistic-membership-index, realistic-ordered-query, realistic-reachability, realistic-transactional-hybrid, realistic-hybrid-query, realistic-packed-metadata, realistic-hybrid-scale-rich, realistic-hybrid-scale-million, realistic-hybrid-reference, realistic-hybrid-scale-combined-rich, realistic-hybrid-scale-combined-million, realistic-compact-summary, realistic-fingerprint-routing, realistic-routed-hybrid, realistic-routed-scale, realistic-routed-bulk-rich, realistic-routed-derived-rich-million, realistic-routed-derived-projected-million, routed-storage-unit]
         default: synthetic
         description: Select reproducible corpus suite
 permissions:
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.suite == 'realistic-routed-bulk-rich' && '[{"engine":"scale","games":100000}]' || inputs.suite == 'realistic-routed-scale' && '[{"engine":"scale","games":100000},{"engine":"scale","games":1000000}]' || inputs.suite == 'realistic-routed-hybrid' && '[{"engine":"routedhybrid","games":25000},{"engine":"routedhybrid","games":100000}]' || inputs.suite == 'realistic-fingerprint-routing' && '[{"engine":"routing","games":25000},{"engine":"routing","games":100000}]' || inputs.suite == 'realistic-compact-summary' && '[{"engine":"summary","games":25000},{"engine":"summary","games":100000}]' || inputs.suite == 'realistic-hybrid-reference' && '[{"engine":"hybridref","games":25000},{"engine":"hybridref","games":100000}]' || inputs.suite == 'realistic-hybrid-scale-combined-rich' && '[{"engine":"scale","games":100000}]' || inputs.suite == 'realistic-hybrid-scale-combined-million' && '[{"engine":"scale","games":1000000}]' || inputs.suite == 'realistic-hybrid-scale-rich' && '[{"engine":"scale","games":100000}]' || inputs.suite == 'realistic-hybrid-scale-million' && '[{"engine":"scale","games":1000000}]' || inputs.suite == 'realistic-packed-metadata' && '[{"engine":"metadata","games":25000},{"engine":"metadata","games":100000}]' || inputs.suite == 'realistic-hybrid-query' && '[{"engine":"hybridquery","games":25000},{"engine":"hybridquery","games":100000}]' || inputs.suite == 'realistic-transactional-hybrid' && '[{"engine":"transactional","games":25000},{"engine":"transactional","games":100000}]' || inputs.suite == 'realistic-reachability' && '[{"engine":"reach","games":25000},{"engine":"reach","games":100000}]' || inputs.suite == 'realistic-ordered-query' && '[{"engine":"ordered","games":25000},{"engine":"ordered","games":100000}]' || inputs.suite == 'realistic-membership-index' && '[{"engine":"membership","games":25000},{"engine":"membership","games":100000}]' || inputs.suite == 'realistic-cold-index' && '[{"engine":"cold","games":25000},{"engine":"cold","games":100000}]' || inputs.suite == 'realistic-index-audit' && '[{"engine":"audit","games":25000},{"engine":"audit","games":100000}]' || inputs.suite == 'realistic-replay' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000}]' || (inputs.suite == 'brett-full' || inputs.suite == 'realistic-brett-full') && '[{"engine":"brett","games":25000},{"engine":"brett","games":100000}]' || inputs.suite == 'aix-ruru' && '[{"engine":"aix","games":25000},{"engine":"aix","games":100000},{"engine":"ruru","games":25000},{"engine":"ruru","games":100000}]' || inputs.suite == 'realistic-aix-ruru' && '[{"engine":"aix","games":25000},{"engine":"aix","games":100000},{"engine":"ruru","games":25000},{"engine":"ruru","games":100000}]' || inputs.suite == 'scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"brett","games":100000}]' || inputs.suite == 'realistic-scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000}]' || inputs.suite == 'realistic' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"aix","games":25000},{"engine":"ruru","games":25000}]' || '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"aix","games":100000},{"engine":"ruru","games":100000},{"engine":"brett","games":100000}]') }}
+        include: ${{ fromJSON(inputs.suite == 'routed-storage-unit' && '[{"engine":"unit","games":0}]' || (inputs.suite == 'realistic-routed-derived-rich-million' || inputs.suite == 'realistic-routed-derived-projected-million') && '[{"engine":"scale","games":1000000}]' || inputs.suite == 'realistic-routed-bulk-rich' && '[{"engine":"scale","games":100000}]' || inputs.suite == 'realistic-routed-scale' && '[{"engine":"scale","games":100000},{"engine":"scale","games":1000000}]' || inputs.suite == 'realistic-routed-hybrid' && '[{"engine":"routedhybrid","games":25000},{"engine":"routedhybrid","games":100000}]' || inputs.suite == 'realistic-fingerprint-routing' && '[{"engine":"routing","games":25000},{"engine":"routing","games":100000}]' || inputs.suite == 'realistic-compact-summary' && '[{"engine":"summary","games":25000},{"engine":"summary","games":100000}]' || inputs.suite == 'realistic-hybrid-reference' && '[{"engine":"hybridref","games":25000},{"engine":"hybridref","games":100000}]' || inputs.suite == 'realistic-hybrid-scale-combined-rich' && '[{"engine":"scale","games":100000}]' || inputs.suite == 'realistic-hybrid-scale-combined-million' && '[{"engine":"scale","games":1000000}]' || inputs.suite == 'realistic-hybrid-scale-rich' && '[{"engine":"scale","games":100000}]' || inputs.suite == 'realistic-hybrid-scale-million' && '[{"engine":"scale","games":1000000}]' || inputs.suite == 'realistic-packed-metadata' && '[{"engine":"metadata","games":25000},{"engine":"metadata","games":100000}]' || inputs.suite == 'realistic-hybrid-query' && '[{"engine":"hybridquery","games":25000},{"engine":"hybridquery","games":100000}]' || inputs.suite == 'realistic-transactional-hybrid' && '[{"engine":"transactional","games":25000},{"engine":"transactional","games":100000}]' || inputs.suite == 'realistic-reachability' && '[{"engine":"reach","games":25000},{"engine":"reach","games":100000}]' || inputs.suite == 'realistic-ordered-query' && '[{"engine":"ordered","games":25000},{"engine":"ordered","games":100000}]' || inputs.suite == 'realistic-membership-index' && '[{"engine":"membership","games":25000},{"engine":"membership","games":100000}]' || inputs.suite == 'realistic-cold-index' && '[{"engine":"cold","games":25000},{"engine":"cold","games":100000}]' || inputs.suite == 'realistic-index-audit' && '[{"engine":"audit","games":25000},{"engine":"audit","games":100000}]' || inputs.suite == 'realistic-replay' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000}]' || (inputs.suite == 'brett-full' || inputs.suite == 'realistic-brett-full') && '[{"engine":"brett","games":25000},{"engine":"brett","games":100000}]' || inputs.suite == 'aix-ruru' && '[{"engine":"aix","games":25000},{"engine":"aix","games":100000},{"engine":"ruru","games":25000},{"engine":"ruru","games":100000}]' || inputs.suite == 'realistic-aix-ruru' && '[{"engine":"aix","games":25000},{"engine":"aix","games":100000},{"engine":"ruru","games":25000},{"engine":"ruru","games":100000}]' || inputs.suite == 'scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"brett","games":100000}]' || inputs.suite == 'realistic-scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000}]' || inputs.suite == 'realistic' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"aix","games":25000},{"engine":"ruru","games":25000}]' || '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"aix","games":100000},{"engine":"ruru","games":100000},{"engine":"brett","games":100000}]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -30,6 +30,15 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Routed storage unit and build qualification
+        if: matrix.engine == 'unit'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/revision.txt
+          cargo +1.97.1 test --locked -p plybyte-native --features research --lib research_ --target-dir "$RUNNER_TEMP/plybyte-build" 2>&1 | tee evidence/unit.log
+          cargo +1.97.1 check --locked -p plybyte-native --features research --example derive_scale_corpus --target-dir "$RUNNER_TEMP/plybyte-build" 2>&1 | tee evidence/derive-check.log
       - name: Build original native scale corpus without projection
         if: matrix.engine == 'scale'
         shell: bash
@@ -39,7 +48,7 @@ jobs:
           { git rev-parse HEAD; rustc +1.97.1 -vV; uname -a; lscpu; free -m; df -h .; } > evidence/environment.txt
           cp Cargo.lock evidence/
           tier=rich
-          if [[ "$GAMES" == 1000000 ]]; then tier=standard; fi
+          if [[ "$GAMES" == 1000000 && "$CORPUS_SUITE" != realistic-routed-derived-* ]]; then tier=standard; fi
           python3 scripts/verify-corpus.py "$tier" "$RUNNER_TEMP/public-native"
           cp "$RUNNER_TEMP/public-native/verified.json" evidence/source-members.json
           stem=$(python3 -c 'import json,sys;print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["stem"])' "$tier")
@@ -64,10 +73,18 @@ jobs:
             done
             exit 0
           fi
+          source="$RUNNER_TEMP/source.pb"
+          if [[ "$CORPUS_SUITE" == realistic-routed-derived-* ]]; then
+            cargo +1.97.1 build --release --locked -p plybyte-native --features research --example derive_scale_corpus --target-dir "$RUNNER_TEMP/plybyte-build"
+            projection=rich
+            if [[ "$CORPUS_SUITE" == realistic-routed-derived-projected-million ]]; then projection=projected; fi
+            /usr/bin/time -v -o evidence/derivation.resources.txt "$RUNNER_TEMP/plybyte-build/release/examples/derive_scale_corpus" "$source" "$RUNNER_TEMP/derived.pb" "$projection" > evidence/derivation.json
+            source="$RUNNER_TEMP/derived.pb"
+          fi
           flags=(--auto-hot --scale)
           if [[ "$CORPUS_SUITE" == realistic-hybrid-scale-combined-* ]]; then flags+=(--metadata); fi
-          if [[ "$CORPUS_SUITE" == realistic-routed-scale ]]; then flags+=(--metadata --routed); fi
-          /usr/bin/time -v -o evidence/scale.resources.txt "$RUNNER_TEMP/plybyte-build/release/examples/hybrid_query_screen" "$RUNNER_TEMP/source.pb" "$RUNNER_TEMP/portfolio.pb" "${flags[@]}" > evidence/scale.json 2> evidence/scale-scratch.log
+          if [[ "$CORPUS_SUITE" == realistic-routed-scale || "$CORPUS_SUITE" == realistic-routed-derived-* ]]; then flags+=(--metadata --routed); fi
+          /usr/bin/time -v -o evidence/scale.resources.txt "$RUNNER_TEMP/plybyte-build/release/examples/hybrid_query_screen" "$source" "$RUNNER_TEMP/portfolio.pb" "${flags[@]}" > evidence/scale.json 2> evidence/scale-scratch.log
           df -h . > evidence/disk-after.txt
           if [[ "$CORPUS_SUITE" == realistic-hybrid-scale-combined-rich || "$CORPUS_SUITE" == realistic-routed-scale ]]; then
             cargo +1.97.1 build --release --locked -p plybyte-native --features research --example transactional_hybrid_screen --target-dir "$RUNNER_TEMP/plybyte-build"
@@ -76,7 +93,7 @@ jobs:
             /usr/bin/time -v -o evidence/scale-mutation.resources.txt "$RUNNER_TEMP/plybyte-build/release/examples/transactional_hybrid_screen" "$RUNNER_TEMP/source.pb" "$RUNNER_TEMP/scale-mutation" "${mutation_flags[@]}" > evidence/scale-mutation.json 2> evidence/scale-mutation-scratch.log
           fi
       - name: Build current native comparator and common corpus
-        if: matrix.engine != 'scale'
+        if: matrix.engine != 'scale' && matrix.engine != 'unit'
         shell: bash
         run: |
           set -euo pipefail
@@ -355,7 +372,7 @@ jobs:
           /usr/bin/time -v -o evidence/aix-import.resources.txt "$s/pgn-to-aix/target/release/pgn-to-aix" -i "$RUNNER_TEMP/corpus/common.pgn" -o "$RUNNER_TEMP/corpus/aix" --duckdb-memory-limit-gb 4
           /usr/bin/time -v -o evidence/aix-query.resources.txt "$s/pgn-to-aix/target/release/plybyte_external_bench" "$RUNNER_TEMP/corpus/aix.duckdb" "$RUNNER_TEMP/aixchess.duckdb_extension" > evidence/aix.result.json
       - name: Verify independent outputs and summarize raw timing
-        if: always() && inputs.suite != 'realistic-index-audit' && inputs.suite != 'realistic-cold-index' && inputs.suite != 'realistic-membership-index' && inputs.suite != 'realistic-ordered-query' && inputs.suite != 'realistic-reachability' && inputs.suite != 'realistic-transactional-hybrid' && inputs.suite != 'realistic-hybrid-query' && inputs.suite != 'realistic-packed-metadata' && matrix.engine != 'scale' && matrix.engine != 'hybridref' && matrix.engine != 'summary' && matrix.engine != 'routing' && matrix.engine != 'routedhybrid'
+        if: always() && inputs.suite != 'realistic-index-audit' && inputs.suite != 'realistic-cold-index' && inputs.suite != 'realistic-membership-index' && inputs.suite != 'realistic-ordered-query' && inputs.suite != 'realistic-reachability' && inputs.suite != 'realistic-transactional-hybrid' && inputs.suite != 'realistic-hybrid-query' && inputs.suite != 'realistic-packed-metadata' && matrix.engine != 'scale' && matrix.engine != 'hybridref' && matrix.engine != 'summary' && matrix.engine != 'routing' && matrix.engine != 'routedhybrid' && matrix.engine != 'unit'
         shell: bash
         run: |
           du -ab "$RUNNER_TEMP/corpus" > evidence/physical-file-bytes.txt
