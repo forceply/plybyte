@@ -1,0 +1,15 @@
+- [x] Audit exact SCID public reference algorithms and current GigaChess/ChessDB/PlyByte hot paths; establish current replay and physical baseline.
+- [x] Recover prior P3 research and identify mutable-layout differences.
+- [x] Dispatch isolated verified-snapshot trusted replay attribution.
+- [ ] A01 finish causal profiling and same-sink ablations.
+- [ ] A02 implement and qualify demand-specialized GigaChess forward replay.
+- [ ] A03 implement and qualify exact reachability and monotone pruning in ChessDB Exec.
+- [ ] A04 implement specialized membership-only replay and fused stop decisions.
+- [ ] A05 implement and qualify native ordered streaming and bounded parallelism.
+- [ ] B00 capture actual per-namespace bytes, frequencies and mutation distributions.
+- [ ] B01/B02 prototype packed routing and adaptive posting codecs; compare previous P3.
+- [ ] B03/B04 prototype bounded hot indexes and conservative cold candidate index.
+- [ ] B05/B06 prototype compact chess summaries and metadata postings.
+- [ ] Construct Pareto frontiers; qualify winning combinations against both current Reference and Compact.
+- [ ] Independent review of semantics, durability, performance, licensing, compatibility.
+- [ ] Owner decision on new profile/format and downstream adoption. No publication from research branch.
