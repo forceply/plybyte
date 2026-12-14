@@ -364,3 +364,20 @@ Three measured triples per case are a bounded scale screen,
 not the final 30-pair qualification. Rich 100K precedes
 the prepared standard 1M suite. Both use the same existing
 workflow; no new external data sources or production change.
+
+Run 49315734289 completed both tiers successfully. Projected 100K
+control 24,588,288 B; v2 hybrid 42,094,592 B (1.712x compact).
+Incremental accelerator footprint 17,506,304 B vs v1 38,387,712 B,
+54.4% smaller. Counted absent 583.673 -> 2.351 ms; middle
+581.102 -> 2.769 ms; nested AND 688.913 -> 2.900 ms. Explorer
+optimized vs v2: middle 443.084 -> 2.455 ms; terminal
+443.579 -> 2.274; absent 444.131 -> 2.141; event-filtered
+middle 97.581 -> 1.535; filtered absent 97.542 -> 1.434.
+Dense root and early positions retain original paths. All
+combined/separate explorer output and resumed cursor checks passed.
+Original rich 100K transactional qualification remains outstanding;
+the projected all-variations query is not proof of rich branch parity.
+V3 learned-hot rich scale screen dispatched as 49318880267 at
+9f00c3449ed40ae1c79d7938557f8a7345075440. The standard million-game
+suite is prepared but deliberately not dispatched before V3 100K
+qualification; full combined portfolio still awaits B06 measurements.
