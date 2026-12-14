@@ -4576,6 +4576,23 @@ impl Pinned<'_> {
             c.check()?;
             return Ok(builder.finish());
         }
+        #[cfg(feature = "research")]
+        if _hybrid
+            && !standard_root
+            && !self.coverage.exact_positions
+            && research_metadata::safe_gate(self, selection.expression())
+            && research_hybrid::visit_ordered_cold_candidates(self, target, c, |id| {
+                let bytes = self
+                    .tables
+                    .header
+                    .get(self.tx, &key(id))
+                    .map_err(io)?
+                    .ok_or_else(|| bad("research prepared candidate header missing"))?;
+                consume(id, bytes, None)
+            })?
+        {
+            return Ok(builder.finish());
+        }
         let indexed = if choose_postings {
             mutable::visit_shared_mainline_first_allowed(
                 &index,

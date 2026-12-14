@@ -222,7 +222,12 @@ fn measure(path: &Path, hybrid: bool, audit: bool, prepared_only: bool) {
     if prepared_only {
         use chessdb::read::{OpeningPreparationLimits, PreparedOpening, PreparedOpeningExplorer};
         let mut results = Vec::new();
-        for (label, b) in [("root", root), ("e4", e4_board), ("middle", middle)] {
+        for (label, b) in [
+            ("root", root),
+            ("e4", e4_board),
+            ("middle", middle),
+            ("absent", absent),
+        ] {
             for filtered in [false, true] {
                 let query = q::Query::new(if filtered {
                     event.clone()

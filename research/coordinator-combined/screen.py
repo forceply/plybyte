@@ -44,6 +44,8 @@ with (out/'raw.jsonl').open('w',buffering=1) as log:
                 for name in ('prepared-e4-all','prepared-e4-event','prepared-middle-all','prepared-middle-event'):
                     n=oracle[name][0][0]
                     assert 0<n<total,('degenerate prepared workload',name,n,total)
+                assert oracle['prepared-absent-all'][0][0]==0
+                assert oracle['prepared-absent-event'][0][0]==0
             else:
                 total=oracle['all'][0][1]
                 for name in ('e4','early','middle','terminal','event','rating','metadata-and','combined'):

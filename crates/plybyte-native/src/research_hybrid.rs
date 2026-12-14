@@ -780,23 +780,21 @@ pub(super) fn configure(
     flush_rows(t, &mut s, &mut first_rows)?;
     write_seal(tables, t, &s)
 }
-pub(super) fn has_mainline_rows(
-    p: &Pinned<'_>,
-    target: &chessdb::query::ExactPosition,
-) -> Result<bool> {
-    let Some(k) = shared_key(target) else {
-        return Ok(false);
-    };
+fn current_row_directory<'a>(
+    tables: Tables,
+    tx: &'a RoTxn,
+    sid: Snapshot,
+) -> Result<Option<&'a [u8]>> {
     // Borrow the sorted persisted directory; no temporary tree of
     // up to 512 hot keys is needed to authorize a streaming row read.
-    let Some(v) = p.tables.meta.get(p.tx, SEAL).map_err(io)? else {
-        return Ok(false);
+    let Some(v) = tables.meta.get(tx, SEAL).map_err(io)? else {
+        return Ok(None);
     };
     if v.len() < 44 {
         return Err(bad("research hybrid seal shape"));
     }
-    if u64::from_le_bytes(v[..8].try_into().unwrap()) != p.sid.generation {
-        return Ok(false);
+    if u64::from_le_bytes(v[..8].try_into().unwrap()) != sid.generation {
+        return Ok(None);
     }
     let n = u16::from_le_bytes(v[40..42].try_into().unwrap()) as usize;
     let r = u16::from_le_bytes(v[42..44].try_into().unwrap()) as usize;
@@ -822,8 +820,83 @@ pub(super) fn has_mainline_rows(
     {
         return Err(bad("research hybrid selection"));
     }
-    Ok(rows.chunks_exact(40).any(|r| r == k))
+    Ok(Some(rows))
 }
+
+pub(super) fn has_mainline_rows(
+    p: &Pinned<'_>,
+    target: &chessdb::query::ExactPosition,
+) -> Result<bool> {
+    let Some(k) = shared_key(target) else {
+        return Ok(false);
+    };
+    Ok(current_row_directory(p.tables, p.tx, p.sid)?
+        .is_some_and(|rows| rows.chunks_exact(40).any(|r| r == k)))
+}
+
+/// Stream conservative candidates in strictly ascending ID order.
+/// Capacity classes interleave IDs within a group, so merge using one
+/// fixed-size lane mask, not an unbounded candidate vector. Caller must
+/// verify exact mainline membership and canonical eligibility.
+pub(super) fn visit_ordered_cold_candidates(
+    p: &Pinned<'_>,
+    target: &chessdb::query::ExactPosition,
+    c: &Cancel,
+    mut visit: impl FnMut(GameId) -> Result<()>,
+) -> Result<bool> {
+    let Some(k) = shared_key(target) else {
+        return Ok(false);
+    };
+    if current_row_directory(p.tables, p.tx, p.sid)?.is_none() {
+        return Ok(false);
+    }
+    let h = hash(&k);
+    let mut active = None;
+    let mut mask = [0u64; GROUP as usize / 64];
+    let mut flush = |group: u64, mask: &mut [u64; GROUP as usize / 64]| -> Result<()> {
+        for (i, bits) in mask.iter_mut().enumerate() {
+            let mut bits_left = *bits;
+            *bits = 0;
+            while bits_left != 0 {
+                c.check()?;
+                let lane = bits_left.trailing_zeros() as u64;
+                bits_left &= bits_left - 1;
+                visit(GameId(group * GROUP + i as u64 * 64 + lane))?;
+            }
+        }
+        Ok(())
+    };
+    for row in p.tables.meta.prefix_iter(p.tx, COLD).map_err(io)? {
+        c.check()?;
+        let (rk, v) = row.map_err(io)?;
+        let (group, m) = cold_parts(rk)?;
+        if active != Some(group) {
+            if let Some(prev) = active {
+                if group <= prev {
+                    return Err(bad("research cold group order"));
+                }
+                flush(prev, &mut mask)?;
+            }
+            active = Some(group);
+        }
+        let view = View::decode(v, m)?;
+        view.visit_matches(h, m, |lane| {
+            let word = &mut mask[lane as usize / 64];
+            let bit = 1u64 << (lane % 64);
+            if *word & bit != 0 {
+                return Err(bad("research duplicate candidates"));
+            }
+            *word |= bit;
+            Ok(true)
+        })?;
+    }
+    if let Some(group) = active {
+        flush(group, &mut mask)?;
+    }
+    c.check()?;
+    Ok(true)
+}
+
 pub(super) fn visit_mainline_rows(
     p: &Pinned<'_>,
     target: &chessdb::query::ExactPosition,

@@ -89,3 +89,20 @@ statistics/rows latency. Cold-target results intentionally expose the
 unchanged fallback. These are new research changes requiring CI;
 normal API remains unchanged. Neither GigaChess nor agent branches
 are modified.
+
+## Cold prepared explorer
+
+The first prepared qualification (49329092091, e81bb8b) passed both
+tiers and all 30 blocks. Rich 100K e4 preparation was 3.553 ms with
+candidate executor/hybrid versus 7.044 ms Reference, but middle-game
+preparation was 345.821 ms versus 0.109 ms. The latter still replayed
+the whole corpus. This follow-up consumes conservative cold candidates
+through the same header and exact checked mainline evaluator. Capacity
+classes within a 512-ID group are merged into one 64-byte stack mask,
+then emitted in ascending ID order, avoiding a candidate vector or
+additional heap allocation against the prepared builder's budget.
+Generation/shape admission, cancellation, duplicate candidate rejection
+and exact final membership remain mandatory. Missing/stale coverage
+falls back. The prepared test adds absent unfiltered/filtered positions
+to positive hot/cold workloads. No claims of Reference parity until
+the paired rerun passes. This is research-only.
