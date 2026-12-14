@@ -231,6 +231,59 @@ fn targets(g: &Game, result: &mut BTreeMap<Key, String>) {
         }
     }
 }
+// Bounded discovery is only a performance heuristic. Complete memberships
+// for selected exact keys are built from every game in a second pass.
+// Unselected keys always take the unchanged conservative cold path.
+fn sample_openings(g: &Game, frequencies: &mut BTreeMap<Key, u64>) {
+    let mut b = g.start.board().unwrap();
+    let mut unique = BTreeSet::new();
+    unique.insert(key(&b));
+    for node in g.line.moves.iter().take(16) {
+        b.play(Move::from_word(node.word)).unwrap();
+        unique.insert(key(&b));
+    }
+    for k in unique {
+        *frequencies.entry(k).or_default() += 1;
+    }
+}
+fn encode_members(ids: &[GameId]) -> Vec<u8> {
+    let mut v = (ids.len() as u64).to_le_bytes().to_vec();
+    let mut previous = 0;
+    for id in ids {
+        assert!(id.0 > previous);
+        let mut d = id.0 - previous;
+        while d >= 128 {
+            v.push((d as u8 & 127) | 128);
+            d >>= 7;
+        }
+        v.push(d as u8);
+        previous = id.0;
+    }
+    v
+}
+fn decode_members(v: &[u8]) -> Vec<GameId> {
+    let count = u64::from_le_bytes(v[..8].try_into().unwrap());
+    let mut out = Vec::new();
+    let mut at = 8;
+    let mut prev = 0u64;
+    while at < v.len() {
+        let mut d = 0u64;
+        for shift in (0..64).step_by(7) {
+            let b = v[at];
+            at += 1;
+            assert!(shift != 63 || b <= 1);
+            d |= u64::from(b & 127) << shift;
+            if b < 128 {
+                break;
+            }
+        }
+        assert!(d > 0);
+        prev = prev.checked_add(d).unwrap();
+        out.push(GameId(prev));
+    }
+    assert_eq!(out.len() as u64, count);
+    out
+}
 fn screen(
     db: &NativeDatabase,
     source_id: plybyte_core::Snapshot,
@@ -239,9 +292,11 @@ fn screen(
     oracle: &BTreeMap<Key, Vec<GameId>>,
     dir: &Path,
     c: &Cancel,
+    hot: Option<&BTreeMap<Key, Vec<GameId>>>,
 ) -> Value {
     let bits = arm.bits;
-    let path = dir.join(format!("bloom-{bits}.pb"));
+    let prefix = if hot.is_some() { "hybrid" } else { "bloom" };
+    let path = dir.join(format!("{prefix}-{bits}.pb"));
     assert!(!path.exists());
     let e = env(&path, false);
     let mut w = e.write_txn().unwrap();
@@ -253,10 +308,24 @@ fn screen(
     for (i, v) in arm.blocks.iter().enumerate() {
         t.put(&mut w, &(i as u64).to_be_bytes(), v).unwrap();
     }
+    let hot_payload = if let Some(hot) = hot {
+        let ht = e
+            .create_database::<Bytes, Bytes>(&mut w, Some("hot"))
+            .unwrap();
+        let mut payload = 0;
+        for (k, ids) in hot {
+            let v = encode_members(ids);
+            payload += k.len() + v.len();
+            ht.put(&mut w, k, &v).unwrap();
+        }
+        payload
+    } else {
+        0
+    };
     w.commit().unwrap();
     let commit_ns = start.elapsed().as_nanos() as u64;
     let allocated = fs::metadata(&path).unwrap().len();
-    let copy = dir.join(format!("bloom-{bits}.compact.pb"));
+    let copy = dir.join(format!("{prefix}-{bits}.compact.pb"));
     assert!(!copy.exists());
     e.copy_to_path(&copy, CompactionOption::Enabled).unwrap();
     drop(e);
@@ -275,11 +344,60 @@ fn screen(
         blocks.push(View::decode(v).expect("valid block"));
     }
     assert_eq!(blocks.len(), arm.blocks.len());
+    let hot_table = hot.map(|expected| {
+        let ht = e
+            .open_database::<Bytes, Bytes>(&tx, Some("hot"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(ht.len(&tx).unwrap(), expected.len() as u64);
+        for (k, ids) in expected {
+            assert_eq!(decode_members(ht.get(&tx, k).unwrap().unwrap()), *ids);
+        }
+        ht
+    });
     let mut reports = Vec::new();
     for (target, label) in targets {
         let h = hash(target);
         let mut expected = oracle[target].clone();
         expected.sort_unstable();
+        // Route exact canonical keys through the bounded hot dictionary.
+        // Missing dictionary keys always fall back to the full cold filter.
+        let direct = hot_table
+            .and_then(|t| t.get(&tx, target).unwrap())
+            .is_some();
+        if direct {
+            let mut samples = Vec::new();
+            let mut counts = Vec::new();
+            for i in 0..31 {
+                let start = Instant::now();
+                let v = hot_table.unwrap().get(&tx, target).unwrap().unwrap();
+                let got = decode_members(v);
+                let elapsed = start.elapsed().as_nanos() as u64;
+                assert_eq!(got, expected);
+                let start = Instant::now();
+                let v = hot_table.unwrap().get(&tx, target).unwrap().unwrap();
+                let count = std::hint::black_box(u64::from_le_bytes(v[..8].try_into().unwrap()));
+                let count_ns = start.elapsed().as_nanos() as u64;
+                assert_eq!(count, expected.len() as u64);
+                if i > 0 {
+                    samples.push(elapsed);
+                    counts.push(count_ns);
+                }
+            }
+            // Replay all members as a direct-positive control; completeness
+            // was established by the independent full-record oracle below.
+            db.read(c, |s| {
+                assert_eq!(s.id(), source_id);
+                for id in &expected {
+                    assert!(contains(&s.game(*id)?, target));
+                }
+                Ok(())
+            })
+            .unwrap();
+            reports.push(json!({"label":label,"route":"hot-exact","expected_members":expected.len(),
+                "candidate_members":expected.len(),"false_positives":0,"membership_samples_ns":samples,"count_samples_ns":counts}));
+            continue;
+        }
         let mut samples = Vec::new();
         let mut candidates = Vec::new();
         for run in 0..31 {
@@ -320,7 +438,7 @@ fn screen(
             .unwrap();
         let verify_ns = start.elapsed().as_nanos() as u64;
         assert_eq!(verified, expected);
-        reports.push(json!({"label":label,"expected_members":expected.len(),"candidate_members":candidates.len(),
+        reports.push(json!({"label":label,"route":"cold-verified","expected_members":expected.len(),"candidate_members":candidates.len(),
             "false_positives":candidates.len()-expected.len(),"candidate_samples_ns":samples,"verification_ns":verify_ns}));
     }
     let set_bits: u64 = blocks
@@ -332,11 +450,13 @@ fn screen(
     json!({"bits_per_capacity_position":bits,"hashes":nh(bits),"distinct_per_game_positions":arm.distinct,
         "capacity_positions":arm.capacity,"blocks":blocks.len(),"payload_bytes":payload,"allocated_file_bytes":allocated,
         "compacted_file_bytes":compacted,"commit_ns":commit_ns,"set_bits":set_bits,"logical_bits":logical_bits,
-        "queries":reports})
+        "hot_exact_keys":hot.map_or(0,|h|h.len()),"hot_key_and_value_payload_bytes":hot_payload,"queries":reports})
 }
 fn main() {
     let args: Vec<_> = std::env::args_os().collect();
-    assert_eq!(args.len(), 3);
+    assert!(args.len() == 3 || args.len() == 4);
+    let hybrid = args.get(3).is_some_and(|a| a == "--hybrid");
+    assert!(args.len() == 3 || hybrid);
     let src = PathBuf::from(&args[1]);
     let dir = PathBuf::from(&args[2]);
     fs::create_dir_all(&dir).unwrap();
@@ -351,6 +471,7 @@ fn main() {
     let c = Cancel::default();
     let source_id = db.snapshot_id().unwrap();
     let mut wanted = BTreeMap::new();
+    let mut frequencies = BTreeMap::new();
     let count = db
         .read(&c, |s| {
             assert_eq!(s.id(), source_id);
@@ -359,6 +480,9 @@ fn main() {
             s.visit(|r| {
                 if [0, n / 4, n / 2, 3 * n / 4].contains(&ordinal) {
                     targets(&r.game, &mut wanted);
+                }
+                if hybrid && ordinal % n.div_ceil(512).max(1) == 0 {
+                    sample_openings(&r.game, &mut frequencies);
                 }
                 ordinal += 1;
                 Ok(())
@@ -374,8 +498,24 @@ fn main() {
     .board()
     .unwrap();
     wanted.insert(key(&kings), "kings-only-probe".into());
+    let mut ranked: Vec<_> = frequencies.into_iter().collect();
+    ranked.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    ranked.truncate(512);
+    for rank in [0, 1, 15, 63, 127, 511] {
+        if let Some((k, _)) = ranked.get(rank) {
+            wanted
+                .entry(*k)
+                .or_insert_with(|| format!("hot-rank-{rank}"));
+        }
+    }
+    let mut hot: BTreeMap<Key, Vec<GameId>> =
+        ranked.iter().map(|(k, _)| (*k, Vec::new())).collect();
     let mut oracle: BTreeMap<Key, Vec<GameId>> = wanted.keys().map(|k| (*k, Vec::new())).collect();
-    let mut arms = [Arm::new(8), Arm::new(10), Arm::new(12)];
+    let mut arms = if hybrid {
+        vec![Arm::new(12)]
+    } else {
+        vec![Arm::new(8), Arm::new(10), Arm::new(12)]
+    };
     let start = Instant::now();
     db.read(&c, |s| {
         assert_eq!(s.id(), source_id);
@@ -384,6 +524,9 @@ fn main() {
             let set = keys(&r.game);
             let id = r.game.header.id;
             for k in &set {
+                if let Some(members) = hot.get_mut(k) {
+                    members.push(id);
+                }
                 if let Some(members) = oracle.get_mut(k) {
                     members.push(id);
                 }
@@ -402,14 +545,50 @@ fn main() {
     for arm in &mut arms {
         arm.finish();
     }
+    if hybrid {
+        // Separate replay pass: establish complete membership for every hot
+        // key, not merely the selected timed queries. No hash identity.
+        let mut verified: BTreeMap<Key, Vec<GameId>> =
+            hot.keys().map(|k| (*k, Vec::new())).collect();
+        db.read(&c, |s| {
+            assert_eq!(s.id(), source_id);
+            s.visit(|r| {
+                let mut hits = BTreeSet::new();
+                walk(r.game.start.board()?, &r.game.line, &mut |k| {
+                    if verified.contains_key(&k) {
+                        hits.insert(k);
+                    }
+                    true
+                });
+                for k in hits {
+                    verified.get_mut(&k).unwrap().push(r.game.header.id);
+                }
+                Ok(())
+            })?;
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(verified, hot);
+    }
     let shared_build_ns = start.elapsed().as_nanos() as u64;
     let results: Vec<_> = arms
         .into_iter()
-        .map(|arm| screen(&db, source_id, arm, &wanted, &oracle, &dir, &c))
+        .map(|arm| {
+            screen(
+                &db,
+                source_id,
+                arm,
+                &wanted,
+                &oracle,
+                &dir,
+                &c,
+                hybrid.then_some(&hot),
+            )
+        })
         .collect();
     println!(
         "{}",
-        json!({"games":count,"source_file_bytes":fs::metadata(src).unwrap().len(),"shared_three_arm_build_ns":shared_build_ns,
+        json!({"games":count,"source_file_bytes":fs::metadata(src).unwrap().len(),"shared_three_arm_build_ns":shared_build_ns,"hybrid":hybrid,"hot_discovery_limit_games":512,"hot_discovery_max_plies":16,
         "scope":"all stored branches, exact game membership only; same canonical key oracle and checked replay, offline separate index, no transactional production admission",
         "results":results})
     );
@@ -417,6 +596,18 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn hot_membership_codec() {
+        let ids = vec![
+            GameId(1),
+            GameId(2),
+            GameId(128),
+            GameId(1 << 40),
+            GameId(u64::MAX),
+        ];
+        assert_eq!(decode_members(&encode_members(&ids)), ids);
+        assert!(decode_members(&encode_members(&[])).is_empty());
+    }
     #[test]
     fn sparse_lanes_and_collisions() {
         for bits in [8, 10, 12] {

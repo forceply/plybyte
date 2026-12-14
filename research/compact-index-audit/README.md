@@ -121,3 +121,39 @@ on dense, early, middle, terminal, absent, combined and negative
 queries, counted and count-free. The first projected corpus does not
 qualify rich variations, sparse deletions, concurrent mutations or
 cancellation. No production adoption pending these gates.
+
+## B05 and bounded hot/cold combination
+
+The new compact_reachability_screen example builds four nested
+16/24/32/56-byte conservative summaries from every stored branch.
+They retain saturated piece-count intervals (counts above 15 share
+a conservative bucket), home-pawn union/intersection, total piece
+count intervals, castling-rights union/intersection, side/variant and
+legal EP presence, hashed joint home-pawn masks, pawn-square unions
+and hashed joint material phases. Hash equality is never accepted
+as identity. Every observed distinct canonical position is checked
+against every summary, and legacy FragmentSummary reachability is
+compared on selected exact query targets. Fixed-size payloads are
+packed in 256-record LMDB blocks with explicit sparse IDs and verified
+after compact/reopen. Synthetic underpromotion/variation and saturation
+tests are included. Full semantic independence, material/pawn query
+integration, irreversible event ordering, terminal and learned-prefix
+extensions, and mutable transactions remain open.
+
+The optional --hybrid screen now discovers up to 512 candidate hot
+keys from at most 512 uniformly spaced records and the first 16 plies.
+Discovery does not affect completeness: all records and branches are
+then replayed to build exact canonical-key membership lists. Every hot
+list is checked against a second full replay pass and after compact
+reopen. The exact directory and unchanged 12-bit cold filter share
+one experimental LMDB file. A directory miss takes the full cold
+filter followed by exact replay; a hit returns the exact membership
+or stored cardinality. No hot positions are removed from the cold
+filter in this first combination. The build timestamp includes the
+second hot-membership verification pass; discovery precedes it.
+The hybrid covers unwindowed all-branch membership, not witness,
+eligibility, continuation, ranked page or explorer statistics.
+The hosted reachability suite tests the common mainline projections
+and the actual imported unprojected CBH source, including the cold
+and hybrid representations. No production planner, native profile
+or format is changed.
