@@ -1,5 +1,12 @@
 name: Shared annotation adoption qualification
 on:
+  push:
+    branches: [research/shared-annotation-adoption]
+    paths:
+      - ".github/workflows/shared-annotation-adoption.yml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
   workflow_dispatch:
 permissions:
   contents: read
