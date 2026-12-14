@@ -141,3 +141,21 @@ position layout. All payload hashes, first/resumed pages, replay-control
 and prepared resource-limit checks remain mandatory. The prototype is
 not a release profile: in particular route build's current 25M-pair cap
 and write amplification are outstanding scale constraints.
+
+## Filtered prepared explorer metadata gate
+
+The qualified V5 routed prepared run 49357240510 reduces rich cold middle
+preparation to .121334 ms vs .098620 ms full Reference. Filtered root
+and e4 still cost 88.816778 and 58.738842 ms, respectively; the selected
+event has 27,142 root and 13,343 e4 matches. This experiment adds a
+generation-checked exact short text gate using the existing canonical
+packed metadata namespace. It borrows one current shard (sparse sorted
+offsets or dense bitmap) and validates shape/cardinality/order once;
+no candidate vector. The gate only excludes and leaves the existing
+header evaluator, record eligibility, checked replay, builder limits
+and cursor contract authoritative. Unsupported, uncertain, missing
+or stale coverage falls back. T2 vs T isolates the gate with the same
+routed physical file and same ChessDB candidate binary; full parity
+and resource-limit checks remain. No production API or index format
+change; eventual port must be reconciled with Agent 3's newer V7
+namespace/overlay contract after that candidate qualifies.

@@ -20,6 +20,7 @@ arms={
 # Prepared mode ignores the observer flag (all rows use canonical preparation).
 arms['T']=(a.b,'routed.pb','hybrid-native')
 arms['H2']=(a.b,'hybrid.pb','hybrid-native')
+if a.prepared: arms['T2']=(a.b,'routed.pb','hybrid-prepared-meta')
 rng=random.Random(20261214)
 def sha(path):
     with open(path,'rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
@@ -81,7 +82,7 @@ with (out/'raw.jsonl').open('w',buffering=1) as log:
         results=[]
         for case,rows in samples.items():
             results.append({'case':case,'median_ms':{k:statistics.median(v) for k,v in rows.items()},
-                'paired_ratios_median_ci95':{f'{y}/{x}':ci(rows[x],rows[y]) for x,y in [('A','A2'),('A','B'),('A','C'),('B','D'),('C','D'),('R','D'),('R','R2')]+[('D','H2'),('H2','T'),('R','T'),('R2','T')]}})
+                'paired_ratios_median_ci95':{f'{y}/{x}':ci(rows[x],rows[y]) for x,y in [('A','A2'),('A','B'),('A','C'),('B','D'),('C','D'),('R','D'),('R','R2')]+[('D','H2'),('H2','T'),('R','T'),('R2','T')]+([('T','T2'),('R','T2')] if a.prepared else [])}})
         (out/'summary.json').write_text(json.dumps({'completed_blocks':block+1,'results':results},indent=2))
 after={f.name:sha(f) for f in files}
 assert after==before,('durable payload changed',before,after)

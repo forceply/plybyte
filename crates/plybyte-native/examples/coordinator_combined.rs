@@ -128,6 +128,7 @@ fn explorer_signature(p: &chessdb_exec::query::ExplorerPage) -> Value {
 fn measure(path: &Path, mode: &str, audit: bool, prepared_only: bool, replay_only: bool) {
     let hybrid = mode != "normal";
     let native_observer = mode == "hybrid-native";
+    let prepared_metadata = mode == "hybrid-prepared-meta";
     let c = Cancel::default();
     let t = Instant::now();
     let db = NativeDatabase::open_read_only(path, options()).unwrap();
@@ -258,7 +259,13 @@ fn measure(path: &Path, mode: &str, audit: bool, prepared_only: bool, replay_onl
                 let row = db
                     .read(&c, |s| {
                         let t = Instant::now();
-                        let p = if hybrid {
+                        let p = if prepared_metadata {
+                            s.prepare_opening_hybrid_metadata_screen(
+                                &query,
+                                &target,
+                                Default::default(),
+                            )?
+                        } else if hybrid {
                             s.prepare_opening_hybrid_screen(&query, &target, Default::default())?
                         } else {
                             s.prepare_opening(&query, &target, Default::default())?
@@ -298,7 +305,11 @@ fn measure(path: &Path, mode: &str, audit: bool, prepared_only: bool, replay_onl
                                     128 * 1024 * 1024,
                                     0,
                                 );
-                                let error = if hybrid {
+                                let error = if prepared_metadata {
+                                    s.prepare_opening_hybrid_metadata_screen(
+                                        &query, &target, limits,
+                                    )
+                                } else if hybrid {
                                     s.prepare_opening_hybrid_screen(&query, &target, limits)
                                 } else {
                                     s.prepare_opening(&query, &target, limits)

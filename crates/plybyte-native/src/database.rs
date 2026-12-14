@@ -765,6 +765,24 @@ impl ReadSnapshot<'_> {
             limits,
             self.cancel,
             true,
+            false,
+        )?))
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn prepare_opening_hybrid_metadata_screen(
+        &self,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        limits: chessdb::read::OpeningPreparationLimits,
+    ) -> plybyte_core::Result<PreparedOpening> {
+        Ok(PreparedOpening(self.inner.shared_prepare_opening_mode(
+            query,
+            target,
+            limits,
+            self.cancel,
+            true,
+            true,
         )?))
     }
     #[doc(hidden)]

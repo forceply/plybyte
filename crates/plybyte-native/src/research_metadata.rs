@@ -392,6 +392,97 @@ pub(super) fn safe_gate(p: &Pinned<'_>, e: &q::Expr<q::RecordAtom>) -> bool {
         _ => false,
     }
 }
+// A single short exact-text predicate has one ordered shard directory.
+// Cache the borrowed current shard; no candidate vector is allocated.
+// This is exclusion only: the caller still evaluates the canonical header.
+pub(super) struct ExactTextGate<'a> {
+    prefix: Vec<u8>,
+    group: Option<u64>,
+    value: Option<&'a [u8]>,
+}
+impl<'a> ExactTextGate<'a> {
+    pub(super) fn new(p: &Pinned<'a>, query: &q::Query) -> Result<Option<Self>> {
+        use q::{Expr, MetadataAtom, RecordAtom, TextField};
+        let Expr::Atom(RecordAtom::Metadata(MetadataAtom::Text { field, mode, value })) =
+            query.expression()
+        else {
+            return Ok(None);
+        };
+        if *mode != chessdb::text::TextMatch::Exact
+            || !safe_gate(p, query.expression())
+            || seal(p.tables, p.tx, p.sid)?.is_none()
+        {
+            return Ok(None);
+        }
+        let tag = match field {
+            TextField::White => 1,
+            TextField::Black => 2,
+            TextField::Event => 3,
+            TextField::Site => 4,
+            TextField::Eco => 5,
+            _ => return Ok(None),
+        };
+        let mut folded = String::new();
+        chessdb::text::fold_into(value.trim(), &mut folded);
+        if folded.is_empty() || folded.len() >= TEXT_LIMIT {
+            return Ok(None);
+        }
+        Ok(Some(Self {
+            prefix: text_prefix(tag, &folded, true),
+            group: None,
+            value: None,
+        }))
+    }
+    pub(super) fn permits(&mut self, p: &Pinned<'a>, id: GameId) -> Result<bool> {
+        let group = id.0 / GROUP;
+        if self.group != Some(group) {
+            let key = shard(self.prefix.clone(), id);
+            let v = p.tables.meta.get(p.tx, &key).map_err(io)?;
+            if let Some(v) = v {
+                let n = cardinality(v)?;
+                if v[0] == 0 {
+                    let mut prev = None;
+                    for b in v[5..].chunks_exact(2) {
+                        let lane = u16::from_le_bytes(b.try_into().unwrap());
+                        if prev.is_some_and(|x| x >= lane) {
+                            return Err(bad("research metadata posting order"));
+                        }
+                        prev = Some(lane);
+                    }
+                } else if v[5..]
+                    .iter()
+                    .map(|b| b.count_ones() as usize)
+                    .sum::<usize>()
+                    != n
+                {
+                    return Err(bad("research metadata posting count"));
+                }
+            }
+            self.group = Some(group);
+            self.value = v;
+        }
+        let Some(v) = self.value else {
+            return Ok(false);
+        };
+        let lane = (id.0 % GROUP) as u16;
+        if v[0] == 1 {
+            return Ok(v[5 + usize::from(lane) / 8] & (1 << (lane % 8)) != 0);
+        }
+        let mut lo = 0;
+        let mut hi = (v.len() - 5) / 2;
+        while lo < hi {
+            let mid = (lo + hi) / 2;
+            let x = u16::from_le_bytes(v[5 + 2 * mid..7 + 2 * mid].try_into().unwrap());
+            match x.cmp(&lane) {
+                std::cmp::Ordering::Less => lo = mid + 1,
+                std::cmp::Ordering::Greater => hi = mid,
+                std::cmp::Ordering::Equal => return Ok(true),
+            }
+        }
+        Ok(false)
+    }
+}
+
 // Exact index-only page for a single certified scalar predicate.
 // One canonical value per record per field makes these posting ranges
 // disjoint. No header or replay is needed to prove membership.

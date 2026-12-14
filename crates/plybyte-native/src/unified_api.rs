@@ -4415,7 +4415,7 @@ impl Pinned<'_> {
         limits: chessdb::read::OpeningPreparationLimits,
         c: &Cancel,
     ) -> Result<chessdb_exec::query::PreparedOpeningRows> {
-        self.shared_prepare_opening_mode(query, target, limits, c, false)
+        self.shared_prepare_opening_mode(query, target, limits, c, false, false)
     }
 
     // Research-only opt-in; normal preparation and shipping behavior remain
@@ -4427,6 +4427,7 @@ impl Pinned<'_> {
         limits: chessdb::read::OpeningPreparationLimits,
         c: &Cancel,
         _hybrid: bool,
+        _metadata_gate: bool,
     ) -> Result<chessdb_exec::query::PreparedOpeningRows> {
         use chessdb::query as q;
         c.check()?;
@@ -4549,9 +4550,22 @@ impl Pinned<'_> {
             return Ok(builder.finish());
         }
 
+        #[cfg(feature = "research")]
+        let mut metadata_gate = if _hybrid && _metadata_gate {
+            research_metadata::ExactTextGate::new(self, &selection)?
+        } else {
+            None
+        };
+
         let mut consume =
             |id: GameId, bytes: &[u8], posting: Option<(u32, Option<u16>)>| -> Result<()> {
                 c.check()?;
+                #[cfg(feature = "research")]
+                if let Some(gate) = &mut metadata_gate {
+                    if !gate.permits(self, id)? {
+                        return Ok(());
+                    }
+                }
                 let facts = if has_facts && !domain.all_games() {
                     self.tables.facts.get(self.tx, &key(id)).map_err(io)?
                 } else {
