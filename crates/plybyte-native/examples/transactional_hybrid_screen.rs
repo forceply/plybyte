@@ -56,6 +56,37 @@ fn check(
         }
         if summary {
             assert_eq!(s.verify()?, s.verify_research_summary()?);
+            use chessdb::{
+                material::{Count, MaterialCondition},
+                query as q, MoveNumbering,
+            };
+            let mut rare = MaterialCondition::default();
+            rare.white.queens = Some(Count::exactly(3));
+            let mut pawns = MaterialCondition::default();
+            pawns.white.pawns = Some(Count::exactly(0));
+            pawns.black.pawns = Some(Count::exactly(0));
+            for condition in [rare, pawns] {
+                let expression = q::Expr::atom(q::RecordAtom::Exists(
+                    q::PositionSearch::new(
+                        q::Expr::atom(q::BoardAtom::Material(condition)),
+                        q::Window::new(
+                            1,
+                            65535,
+                            1,
+                            MoveNumbering::Relative,
+                            q::VariationScope::AllVariations,
+                        )
+                        .unwrap(),
+                    )
+                    .unwrap(),
+                ));
+                let query = q::Query::new(expression);
+                let req = q::PageRequest::count_only();
+                assert_eq!(
+                    s.shared_query_page_hybrid_screen(&query, &req)?.page,
+                    s.shared_query_page_replay_control(&query, &req)?.page
+                );
+            }
         }
         let expected = oracle(s, targets, c)?;
         for (target, ids) in targets.iter().zip(&expected) {
@@ -130,6 +161,11 @@ fn main() {
         sid
     };
 
+    let before_summary_bytes = if summary {
+        Some(db.compact_copy(&dir.join("before-summary.pb")).unwrap())
+    } else {
+        None
+    };
     let sid = if summary {
         db.configure_research_summary(sid, &c).unwrap()
     } else {
@@ -363,7 +399,7 @@ fn main() {
     db.close();
     println!(
         "{}",
-        json!({"compact_control_bytes":compact_before,"hybrid_compacted_bytes":compact_hybrid,"position_only_bytes":positions_bytes,"metadata_enabled":metadata,"summary_enabled":summary,"routed":routed,"auto_hot":auto_hot,"build_ns":build_ns,
+        json!({"compact_control_bytes":compact_before,"hybrid_compacted_bytes":compact_hybrid,"position_only_bytes":positions_bytes,"before_summary_bytes":before_summary_bytes,"metadata_enabled":metadata,"summary_enabled":summary,"routed":routed,"auto_hot":auto_hot,"build_ns":build_ns,
         "fixtures":fixtures,"batch_reports":batch_reports,"mutation_and_pinned_reader_check_ns":mutation_ns,"concurrent_commit_ns":commit_ns,"paired_tree_replace_ns":paired_replacements,"control_post_mutation_allocated_bytes":control_allocated,"control_post_mutation_compacted_bytes":control_compacted_after,"post_mutation_allocated_bytes":allocated,"post_mutation_compacted_bytes":after,
         "initial_queries":query_reports,"rollback_failed_batch":true,"cancelled_batch":true,"receipt_retry":true,"live_old_snapshot_verified":true,
         "reopen_verified":true,"compact_copy_verified":true,"prior_copy_verified":true,"stale_generation_fallback":true,

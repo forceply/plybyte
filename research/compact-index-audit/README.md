@@ -903,3 +903,23 @@ write cost and direct query tests. Derived million
 rich/projected still running. Coordinator V7 prepared
 49364281818 completed successfully; coordinator owns
 prepared mutation parity and convergence.
+
+## Pending-gate focused qualification
+
+New standard million mutation-only suite exercises the
+coalesced transaction implementation with the already
+qualified original source and nonempty fixture, without
+repeating the successful broad query timing suite.
+Optional summary scale suite covers original rich 100K
+and standard 1M with seven material/Boolean workloads
+only, paired native controls and full summary
+reconstruction. Rich mutation runs compare routed alone
+against routed+summary on the same corpus; report actual
+incremental compacted bytes and verify rare-queen and
+pawnless count queries after each checked mutation state.
+No claims before hosted completion. Derived rich/projected
+million, and same-fingerprint fanout screen, still pending.
+Draft native-profile-proposal.md describes explicit opt-in,
+version and older-reader/writer admission, rebuild,
+resource/cancellation policy and independent acceptance;
+not a public API change or authorized production migration.

@@ -25,8 +25,9 @@ fn pos(
 }
 fn main() {
     let args: Vec<_> = std::env::args_os().collect();
-    assert!(args.len() >= 3 && args.len() <= 9);
+    assert!(args.len() >= 3 && args.len() <= 10);
     let routed = args.iter().skip(3).any(|x| x == "--routed");
+    let material_only = args.iter().skip(3).any(|x| x == "--material-only");
     let summary = args.iter().skip(3).any(|x| x == "--summary");
     let metadata = args.iter().skip(3).any(|x| x == "--metadata");
     let auto_hot = args.iter().skip(3).any(|x| x == "--auto-hot");
@@ -35,8 +36,10 @@ fn main() {
         || x == "--auto-hot"
         || x == "--scale"
         || x == "--summary"
+        || x == "--material-only"
         || x == "--routed"
         || x.to_str().is_some_and(|s| s.starts_with("--reference="))));
+    assert!(!material_only || summary);
     let repeats = if scale { 4 } else { 8 };
     let reference_path = args
         .iter()
@@ -305,6 +308,9 @@ fn main() {
             ("material-and", terminal_mat.and(bishops)),
         ]);
     }
+    if material_only {
+        cases.retain(|(label, _)| label.starts_with("material-"));
+    }
     let mut reports = Vec::new();
     for (label, expr) in cases {
         let query = q::Query::new(expr);
@@ -371,7 +377,7 @@ fn main() {
     }
     use chessdb_exec::query::ExplorerOutput;
     let mut explorer = Vec::new();
-    for (label, board) in opening_targets {
+    for (label, board) in opening_targets.into_iter().filter(|_| !material_only) {
         let target = q::ExactPosition::from_board(&board);
         for filtered in [false, true] {
             let expr = if filtered {
@@ -458,6 +464,6 @@ fn main() {
     println!(
         "{}",
         json!({"control_bytes":control_bytes,"hybrid_bytes":hybrid_bytes,"position_only_bytes":positions_bytes,"metadata_build_ns":metadata_build_ns,"build_ns":build_ns,"cases":reports,"explorer_cases":explorer,
-        "routed":routed,"fixtures":fixtures,"before_summary_bytes":before_summary_bytes,"summary_build_ns":summary_build_ns,"reference_bytes":reference_path.map(|p|std::fs::metadata(p).unwrap().len()),"samples":repeats-1,"hot_keys":hot_keys,"auto_hot":auto_hot,"scale_screen":scale,"scope":"experimental native query and explorer gates; fixed or learned hot selection, same-snapshot semantic screen; not full release qualification"})
+        "routed":routed,"material_only":material_only,"fixtures":fixtures,"before_summary_bytes":before_summary_bytes,"summary_build_ns":summary_build_ns,"reference_bytes":reference_path.map(|p|std::fs::metadata(p).unwrap().len()),"samples":repeats-1,"hot_keys":hot_keys,"auto_hot":auto_hot,"scale_screen":scale,"scope":"experimental native query and explorer gates; fixed or learned hot selection, same-snapshot semantic screen; not full release qualification"})
     );
 }
