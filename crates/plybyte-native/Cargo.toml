@@ -42,3 +42,7 @@ required-features = ["research"]
 [[example]]
 name = "hybrid_query_screen"
 required-features = ["research"]
+
+[[example]]
+name = "portfolio_footprint"
+required-features = ["research"]

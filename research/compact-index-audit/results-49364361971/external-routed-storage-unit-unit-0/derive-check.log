@@ -1,0 +1,45 @@
+    Checking serde_core v1.0.230
+    Checking typenum v1.20.1
+    Checking arrayvec v0.7.8
+    Checking tinyvec v1.13.3
+    Checking unicode-normalization v0.1.26
+    Checking gigachess v0.5.1
+    Checking serde v1.0.230
+    Checking generic-array v0.14.7
+    Checking libc v0.2.191
+    Checking chessdb v0.4.0
+    Checking crypto-common v0.1.7
+    Checking crossbeam-utils v0.8.23
+    Checking byteorder v1.5.1
+    Checking crossbeam-queue v0.3.14
+    Checking zmij v1.0.23
+    Checking block-buffer v0.10.4
+    Checking heed-traits v0.20.0
+    Checking itoa v1.0.19
+    Checking cfg-if v1.0.5
+    Checking memchr v2.8.3
+    Checking heed-types v0.21.0
+    Checking digest v0.10.7
+    Checking synchronoise v1.0.1
+    Checking plybyte-core v0.3.0 (/home/runner/work/plybyte/plybyte/crates/plybyte-core)
+    Checking serde_json v1.0.154
+    Checking plybyte-lmdb-sys v0.3.0 (/home/runner/work/plybyte/plybyte/vendor/lmdb-master3-sys)
+    Checking aead v0.5.2
+    Checking page_size v0.6.0
+    Checking bitflags v2.13.2
+    Checking bytemuck v1.25.2
+    Checking adler2 v2.0.1
+    Checking cpufeatures v0.2.17
+    Checking once_cell v1.21.4
+    Checking roaring v0.10.12
+    Checking plybyte-heed3 v0.3.0 (/home/runner/work/plybyte/plybyte/vendor/heed3)
+    Checking sha2 v0.10.9
+    Checking miniz_oxide v0.8.9
+    Checking chessdb-exec v0.4.0
+    Checking getrandom v0.3.4
+    Checking plybyte-index v0.3.0 (/home/runner/work/plybyte/plybyte/crates/plybyte-index)
+    Checking bincode v1.3.3
+    Checking plybyte-conformance v0.3.0 (/home/runner/work/plybyte/plybyte/crates/plybyte-conformance)
+    Checking chessdb-conformance v0.4.0
+    Checking plybyte-native v0.3.0 (/home/runner/work/plybyte/plybyte/crates/plybyte-native)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.04s

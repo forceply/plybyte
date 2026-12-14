@@ -1,0 +1,122 @@
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded bincode v1.3.3
+  Downloaded aead v0.5.2
+  Downloaded adler2 v2.0.1
+  Downloaded bitflags v2.13.2
+  Downloaded crypto-common v0.1.7
+  Downloaded arrayvec v0.7.8
+  Downloaded block-buffer v0.10.4
+  Downloaded cpufeatures v0.2.17
+  Downloaded generic-array v0.14.7
+  Downloaded page_size v0.6.0
+  Downloaded heed-traits v0.20.0
+  Downloaded heed-types v0.21.0
+  Downloaded cfg-if v1.0.5
+  Downloaded itoa v1.0.19
+  Downloaded version_check v0.9.5
+  Downloaded synchronoise v1.0.1
+  Downloaded digest v0.10.7
+  Downloaded sha2 v0.10.9
+  Downloaded shlex v2.0.1
+  Downloaded crossbeam-queue v0.3.14
+  Downloaded chessdb-conformance v0.4.0
+  Downloaded byteorder v1.5.1
+  Downloaded quote v1.0.47
+  Downloaded zmij v1.0.23
+  Downloaded chessdb-exec v0.4.0
+  Downloaded unicode-ident v1.0.27
+  Downloaded crossbeam-utils v0.8.23
+  Downloaded find-msvc-tools v0.1.16
+  Downloaded tinyvec v1.13.3
+  Downloaded getrandom v0.3.4
+  Downloaded once_cell v1.21.4
+  Downloaded serde_core v1.0.230
+  Downloaded serde_derive v1.0.230
+  Downloaded bytemuck v1.25.2
+  Downloaded proc-macro2 v1.0.107
+  Downloaded typenum v1.20.1
+  Downloaded serde v1.0.230
+  Downloaded memchr v2.8.3
+  Downloaded miniz_oxide v0.8.9
+  Downloaded roaring v0.10.12
+  Downloaded chessdb v0.4.0
+  Downloaded unicode-normalization v0.1.26
+  Downloaded serde_json v1.0.154
+  Downloaded cc v1.12.0
+  Downloaded syn v3.0.10
+  Downloaded libc v0.2.191
+  Downloaded gigachess v0.5.1
+   Compiling proc-macro2 v1.0.107
+   Compiling serde_core v1.0.230
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling syn v3.0.10
+   Compiling serde v1.0.230
+   Compiling version_check v0.9.5
+   Compiling generic-array v0.14.7
+   Compiling gigachess v0.5.1
+   Compiling typenum v1.20.1
+   Compiling serde_derive v1.0.230
+   Compiling arrayvec v0.7.8
+   Compiling libc v0.2.191
+   Compiling shlex v2.0.1
+   Compiling tinyvec v1.13.3
+   Compiling find-msvc-tools v0.1.16
+   Compiling cc v1.12.0
+   Compiling unicode-normalization v0.1.26
+   Compiling crossbeam-utils v0.8.23
+   Compiling crypto-common v0.1.7
+   Compiling plybyte-lmdb-sys v0.3.0 (/home/runner/work/plybyte/plybyte/vendor/lmdb-master3-sys)
+   Compiling zmij v1.0.23
+   Compiling chessdb v0.4.0
+   Compiling serde_json v1.0.154
+   Compiling byteorder v1.5.1
+   Compiling crossbeam-queue v0.3.14
+   Compiling block-buffer v0.10.4
+   Compiling plybyte-heed3 v0.3.0 (/home/runner/work/plybyte/plybyte/vendor/heed3)
+   Compiling itoa v1.0.19
+   Compiling heed-traits v0.20.0
+   Compiling memchr v2.8.3
+   Compiling cfg-if v1.0.5
+   Compiling plybyte-core v0.3.0 (/home/runner/work/plybyte/plybyte/crates/plybyte-core)
+   Compiling heed-types v0.21.0
+   Compiling digest v0.10.7
+   Compiling synchronoise v1.0.1
+   Compiling page_size v0.6.0
+   Compiling aead v0.5.2
+   Compiling bitflags v2.13.2
+   Compiling once_cell v1.21.4
+   Compiling cpufeatures v0.2.17
+   Compiling getrandom v0.3.4
+   Compiling adler2 v2.0.1
+   Compiling bytemuck v1.25.2
+   Compiling miniz_oxide v0.8.9
+   Compiling roaring v0.10.12
+   Compiling sha2 v0.10.9
+   Compiling chessdb-exec v0.4.0
+   Compiling plybyte-index v0.3.0 (/home/runner/work/plybyte/plybyte/crates/plybyte-index)
+   Compiling plybyte-conformance v0.3.0 (/home/runner/work/plybyte/plybyte/crates/plybyte-conformance)
+   Compiling chessdb-conformance v0.4.0
+   Compiling bincode v1.3.3
+   Compiling plybyte-native v0.3.0 (/home/runner/work/plybyte/plybyte/crates/plybyte-native)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 22.33s
+     Running unittests src/lib.rs (/home/runner/work/_temp/plybyte-build/debug/deps/plybyte_native-8571e1dc23e32a43)
+
+running 13 tests
+test unified_api::research_hybrid::routing::tests::merged_candidate_stream ... ok
+test unified_api::research_hybrid::routing::tests::delta_roundtrip_and_merge ... ok
+test unified_api::research_hybrid::routing::tests::collision_dedup_before_mutation ... ok
+test unified_api::research_hybrid::routing::tests::codec_sparse_and_wide ... ok
+test unified_api::research_hybrid::tests::first_row_codec ... ok
+test unified_api::research_hybrid::tests::first_mainline_observation_not_variation_or_later_occurrence ... ok
+test unified_api::research_hybrid::routing::tests::spool_partition_and_cleanup ... ok
+test unified_api::research_metadata::tests::dense_edits_and_threshold ... ok
+test unified_api::research_hybrid::routing::tests::transactional_overlay_threshold_and_rollback ... ok
+test unified_api::research_summary::tests::edits_and_sparse_lanes ... ok
+test unified_api::research_summary::tests::saturated_counts_are_conservative ... ok
+test unified_api::research_metadata::tests::posting_roundtrip ... ok
+test unified_api::research_hybrid::tests::lane_edits ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 32 filtered out; finished in 0.15s
+

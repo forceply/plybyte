@@ -823,3 +823,40 @@ actual transaction unit coverage for 256 queued changes,
 inverse cancellation, flush, and rollback. Dedicated
 same-runner rich 100K bulk suite compares Bloom and routed
 with identical nonempty fixture and full post-edit verification.
+
+## Corrected 100K V6 and coalesced mutation acceptance
+
+49359181068 both tiers passed. 100K projected complete routed
+47,611,904 B / Compact 24,588,288 B = 1.936x, Reference
+421,773,312 B. Counted routed/Reference ms early
+.05373/.04356 (59,449), middle .06806/.04798, terminal
+.03692/.05320, absent .01835/.02557: all four <=2x.
+Rich complete 203,878,400 B; paired durable replacement
+routed 1.4812195 vs Bloom 1.5332575 ms (different runner
+from 25K; controls .2428485/.235863). Corrected dense
+opening count and full query/transaction parity passed.
+
+49363250104 exact 35278e0 rich coalesced batch passed.
+Matched Bloom/routed replacement .6637295/.861349 ms;
+256 typed insert 37.031495/50.935882 ms; delete
+34.914333/47.771156 ms; receipt retry 1.378191/1.655563 ms.
+Paired routed Compact .166144 ms replacement, 5.631241 ms
+insert, 3.094676 ms delete. Prior V7 same fixture routed
+138.039/155.771 ms insertion/deletion (cross-run, not
+paired statistical attribution). Full transaction checks
+passed. Storage unchanged at 203,878,400 B, after
+mutation compacted 203,923,456 B. Writes still slower
+than Compact; routed search/space advantage remains.
+
+49364361971 at 3d0e165: all 13 research unit tests and
+derive example typecheck passed. Workflow failed later
+because ordinary pgn_compare step was not skipped for
+unit engine; preserve all outputs, correct workflow guard.
+25K footprint attribution isolates actual named-table
+page counts before/after metadata and logical prefix
+payloads; same raw meta rows copied in sorted order to
+independent LMDB, full row parity. This measures page
+packing separately from format size, does not modify
+source or propose migration. Derived rich/projected
+million use repeated public 100K games, not independent
+games. No coordinator branch changes.
