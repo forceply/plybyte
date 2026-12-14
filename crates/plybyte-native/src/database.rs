@@ -698,6 +698,18 @@ impl ReadSnapshot<'_> {
         self.inner
             .shared_query_page_hybrid_screen(query, request, self.cancel)
     }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn shared_opening_hybrid_screen(
+        &self,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        request: &chessdb::query::PageRequest,
+        output: chessdb_exec::query::ExplorerOutput,
+    ) -> plybyte_core::Result<(chessdb_exec::query::ExplorerPage, bool, u64)> {
+        self.inner
+            .shared_opening_hybrid_screen(query, target, request, self.cancel, output)
+    }
     /// Full exact first-mainline explorer statistics and a bounded stable
     /// ranked page over the same snapshot and metadata selection.
     pub fn shared_opening_page(

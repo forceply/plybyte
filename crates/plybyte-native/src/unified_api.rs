@@ -3893,6 +3893,50 @@ impl Pinned<'_> {
         u64,
         ExplorerExecutionStats,
     )> {
+        self.shared_opening_output_profile_access(
+            query,
+            target,
+            request,
+            c,
+            use_postings,
+            output,
+            use_candidates,
+            profile,
+            false,
+        )
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn shared_opening_hybrid_screen(
+        &self,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        request: &chessdb::query::PageRequest,
+        c: &Cancel,
+        output: chessdb_exec::query::ExplorerOutput,
+    ) -> Result<(chessdb_exec::query::ExplorerPage, bool, u64)> {
+        let (page, indexed, examined, _) = self.shared_opening_output_profile_access(
+            query, target, request, c, true, output, true, false, true,
+        )?;
+        Ok((page, indexed, examined))
+    }
+    #[allow(clippy::too_many_arguments, clippy::type_complexity)]
+    fn shared_opening_output_profile_access(
+        &self,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        request: &chessdb::query::PageRequest,
+        c: &Cancel,
+        use_postings: bool,
+        output: chessdb_exec::query::ExplorerOutput,
+        use_candidates: bool,
+        profile: bool,
+        _hybrid: bool,
+    ) -> Result<(
+        chessdb_exec::query::ExplorerPage,
+        bool,
+        u64,
+        ExplorerExecutionStats,
+    )> {
         use chessdb::query as q;
         c.check()?;
         let wall = profile.then(Instant::now);
@@ -3994,6 +4038,19 @@ impl Pinned<'_> {
                         }
                     }
                 }
+            }
+        }
+        // The explorer target is a necessary positive exact position for
+        // every output mode. All-branch membership is a safe superset of
+        // mainline occurrences, never a continuation or statistic.
+        #[cfg(feature = "research")]
+        if _hybrid && !standard_root && !self.coverage.exact_positions {
+            if let Some(ids) = research_hybrid::exact_candidates(self, target, c)? {
+                let ids: std::collections::BTreeSet<_> = ids.into_iter().collect();
+                allowed = Some(match allowed.take() {
+                    Some(old) => old.intersection(&ids).copied().collect(),
+                    None => ids,
+                });
             }
         }
         diag.candidate_ns = elapsed(candidate_clock);

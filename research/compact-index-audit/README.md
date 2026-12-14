@@ -312,3 +312,18 @@ timing under a held reader and 30 alternating tree-replacement
 pairs against a Compact control; full post-edit membership
 parity, actual allocated/compacted bytes and 100K rich tier
 are included. Not yet qualified; no new production format.
+
+## Explorer candidate gate
+
+The separate research-only explorer entry point reuses the
+exact target as a necessary positive condition. Only Compact
+without exact-position postings and non-root targets use the
+bounded candidate scan. Existing numeric candidate sets are
+intersected where available. Existing first-mainline replay,
+metadata matching, ranking, continuation statistics and
+snapshot-bound cursor handling remain authoritative.
+The paired screen exercises root, early, middle, terminal
+and absent targets with/without an event filter, combined
+outputs, separate statistics/rows, and resumed ranked pages.
+It does not claim index-only explorer statistics; dense
+positions fall back and existing native paths remain unchanged.

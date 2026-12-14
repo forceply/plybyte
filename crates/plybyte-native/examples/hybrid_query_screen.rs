@@ -75,6 +75,13 @@ fn main() {
         Ok(())
     })
     .unwrap();
+    let opening_targets = [
+        ("root", root),
+        ("early", early),
+        ("middle", late),
+        ("terminal", terminal),
+        ("absent", absent_board),
+    ];
     let m = q::VariationScope::Mainline;
     let a = q::VariationScope::AllVariations;
     let early = pos(&early, m, 1, 65535, 1);
@@ -136,6 +143,56 @@ fn main() {
             reports.push(row);
         }
     }
+    use chessdb_exec::query::ExplorerOutput;
+    let mut explorer = Vec::new();
+    for (label, board) in opening_targets {
+        let target = q::ExactPosition::from_board(&board);
+        for filtered in [false, true] {
+            let expr = if filtered {
+                q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Text {
+                    field: q::TextField::Event,
+                    mode: chessdb::text::TextMatch::Exact,
+                    value: "Event07".into(),
+                }))
+            } else {
+                q::Expr::True
+            };
+            let query = q::Query::new(expr).with_sort(q::Sort::StrongestDescending);
+            let req = q::PageRequest::new(25).unwrap().with_total();
+            let row=db.read(&c,|s|{
+                let expected=s.shared_opening_page_replay_control(&query,&target,&req)?;
+                let (actual,_,examined)=s.shared_opening_hybrid_screen(&query,&target,&req,ExplorerOutput::Combined)?;
+                assert_eq!(actual,expected,"explorer {label}");
+                let (stats,_,_)=s.shared_opening_hybrid_screen(&query,&target,&req,ExplorerOutput::Statistics)?;
+                assert_eq!(stats.into_statistics(&query,&target),s.shared_opening_statistics(&query,&target)?);
+                let (rows,_,_)=s.shared_opening_hybrid_screen(&query,&target,&req,ExplorerOutput::Rows)?;
+                assert_eq!(rows.into_rows(),s.shared_opening_rows(&query,&target,&req)?);
+                if let Some(cursor)=expected.page.next.clone(){
+                    let next=req.clone().after(cursor);
+                    let (next_page,_,_)=s.shared_opening_hybrid_screen(&query,&target,&next,ExplorerOutput::Combined)?;
+                    assert_eq!(next_page,s.shared_opening_page_replay_control(&query,&target,&next)?);
+                }
+                let mut pairs=Vec::new();
+                for i in 0..8{
+                    let mut pair=Vec::new();
+                    for mode in if i%2==0{[0,1,2]}else{[2,1,0]}{
+                        let start=Instant::now();
+                        let page=match mode{
+                            0=>s.shared_opening_page_replay_control(&query,&target,&req)?,
+                            1=>s.shared_opening_hybrid_screen(&query,&target,&req,ExplorerOutput::Combined)?.0,
+                            _=>s.shared_opening_page_measured(&query,&target,&req)?.0,
+                        };
+                        let ns=start.elapsed().as_nanos()as u64;
+                        assert_eq!(page,expected);
+                        pair.push(json!({"mode":mode,"ns":ns}));
+                    }
+                    if i>0{pairs.push(pair);}
+                }
+                Ok(json!({"case":label,"metadata_filtered":filtered,"total":expected.total,"examined":examined,"pairs":pairs}))
+            }).unwrap();
+            explorer.push(row);
+        }
+    }
     let compact = dst.with_extension("compact.pb");
     let hybrid_bytes = db.compact_copy(&compact).unwrap();
     db.close();
@@ -149,7 +206,7 @@ fn main() {
     reopened.close();
     println!(
         "{}",
-        json!({"control_bytes":control_bytes,"hybrid_bytes":hybrid_bytes,"build_ns":build_ns,"cases":reports,
+        json!({"control_bytes":control_bytes,"hybrid_bytes":hybrid_bytes,"build_ns":build_ns,"cases":reports,"explorer_cases":explorer,
         "samples":7,"scope":"experimental native query gate with two fixed hot keys, validated same-snapshot page semantics; not full release qualification"})
     );
 }

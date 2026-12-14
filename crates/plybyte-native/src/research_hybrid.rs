@@ -671,6 +671,23 @@ pub(super) fn query_candidates(
     }
     Ok(best)
 }
+pub(super) fn exact_candidates(
+    p: &Pinned<'_>,
+    target: &chessdb::query::ExactPosition,
+    c: &impl QueryCancel,
+) -> Result<Option<Vec<GameId>>> {
+    let Some(k) = shared_key(target) else {
+        return Ok(None);
+    };
+    let Some(s) = seal(p.tables, p.tx, p.sid)? else {
+        return Ok(None);
+    };
+    let records = p.count()?;
+    if records < 1024 {
+        return Ok(None);
+    }
+    collect_candidates(p, &s, &k, (records / 4).min(65536) as usize, c)
+}
 fn collect_candidates(
     p: &Pinned<'_>,
     s: &Seal,
