@@ -1,0 +1,22 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.230
+   Compiling gigachess v0.5.1
+   Compiling serde v1.0.230
+   Compiling syn v3.0.10
+   Compiling serde_derive v1.0.230
+   Compiling tinyvec v1.13.3
+   Compiling arrayvec v0.7.8
+   Compiling unicode-normalization v0.1.26
+   Compiling chessdb v0.4.0 (https://github.com/forceply/chessdb.git?rev=ef232632366015ea5b7051640f2d91eb446d2b6e#ef232632)
+   Compiling plybyte-core v0.3.0 (/home/runner/work/plybyte/plybyte/crates/plybyte-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.61s
+     Running unittests src/lib.rs (target/debug/deps/plybyte_core-a129de19c355f31b)
+
+running 2 tests
+test pgn::shared_symbol_adoption::exact_pgn_suffixes_and_invalid_tokens ... ok
+test explicit_variant_tests::explicit_variant_roundtrips_without_castling_rights ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

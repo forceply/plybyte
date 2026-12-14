@@ -13,3 +13,8 @@ plybyte = { path = "../../crates/plybyte", features = ["native", "cbvault"] }
 cbvault-chess = "0.6.0"
 # Test-only, unpublished fixture builder. It is not in the shipped workspace.
 cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9" }
+
+# Standalone workspace: match the research root's exact annotation source.
+[patch.crates-io]
+chessdb = { git = "https://github.com/forceply/chessdb.git", rev = "ef232632366015ea5b7051640f2d91eb446d2b6e" }
+chessdb-exec = { git = "https://github.com/forceply/chessdb.git", rev = "ef232632366015ea5b7051640f2d91eb446d2b6e" }

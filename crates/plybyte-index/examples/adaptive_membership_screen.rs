@@ -3,7 +3,7 @@
 //! This is a game-membership screen, not an occurrence/witness or mutation format.
 use heed::{types::Bytes, CompactionOption, Database, Env, EnvFlags, EnvOpenOptions, RoTxn};
 use roaring::RoaringTreemap;
-use serde_json::{json, Value};
+use serde_json::json;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -491,7 +491,7 @@ fn main() {
             let best = adaptive(chunk);
             choices[best[0] as usize] += 1;
             for (j, (_, limit, adapt)) in configs.iter().enumerate() {
-                if *limit != usize::MAX && !hot.get(&key).is_some_and(|rank| *rank < *limit) {
+                if *limit != usize::MAX && hot.get(&key).is_none_or(|rank| *rank >= *limit) {
                     continue;
                 }
                 let b = if *adapt { &best } else { &delta };

@@ -28,3 +28,24 @@ pagination, count-only, cursor and cancellation. Re-run full
 native canonical integration tests and PGN unit tests with
 the pinned source. Any subsequent consolidated dependency
 change must be separately explicit and qualified.
+
+## Qualification checkpoint
+
+49411667929 PASS at 1fd9d4f1f444b3ff954fe389ebd1de609e6bd559.
+Raw hosted logs and dependency metadata retained under
+research/shared-annotation-evidence/49411667929, checksummed.
+Broader correctness 49411667875 exposed inherited research
+Clippy diagnostics and the separate canonical-api-consumer
+workspace missing the root patch (Cargo patches do not
+propagate into standalone workspace roots). Fix the standalone
+lock and patch explicitly at the same accepted annotation pin;
+correct reported research lint patterns with no blanket lint
+waiver (one narrow private experimental flag-arity allowance).
+No claim of broad pass until the next hosted run.
+
+Coordinator supplied combined immutable ChessDB b6749bcbf8291dd4617dd798cbd180a6740569d1.
+Combined consumer run 49411800499 failed before actual testing:
+mkdir evidence on a checkout already containing that directory.
+Agent 2 owns that repair. Keep annotation-only qualification
+separate until combined testing and explicit dependency switch.
+Owner publication HOLD until new GigaChess is available.

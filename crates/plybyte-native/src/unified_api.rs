@@ -3595,6 +3595,7 @@ impl Pinned<'_> {
             .0)
     }
     // Research comparison only. Normal entry points always pass false.
+    #[allow(clippy::too_many_arguments)]
     fn execute_query_page_access(
         &self,
         query: &chessdb::query::Query,

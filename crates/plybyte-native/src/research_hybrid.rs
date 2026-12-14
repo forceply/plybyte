@@ -505,8 +505,11 @@ fn change_lane(
     let count = old_count - usize::from(remove.is_some()) + usize::from(add.is_some());
     if count == 0 {
         if let (Some(v), Some(prior)) = (&old, remove) {
-            for p in 0..m {
-                if v.bit(p, rank) != prior[p] || !v.valid_padding(p) {
+            if prior.len() < m {
+                return Err(bad("research cold prior signature length"));
+            }
+            for (p, &prior_bit) in prior[..m].iter().enumerate() {
+                if v.bit(p, rank) != prior_bit || !v.valid_padding(p) {
                     return Err(bad("research cold prior signature"));
                 }
             }
@@ -553,8 +556,8 @@ fn change_lane(
                 dst[prefix] = (first & mask)
                     | ((first & !mask) << 1)
                     | ((add.unwrap()[p] as u8) << (rank % 8));
-                for j in prefix + 1..width {
-                    dst[j] = (src.get(j).copied().unwrap_or(0) << 1)
+                for (j, byte) in dst.iter_mut().enumerate().skip(prefix + 1) {
+                    *byte = (src.get(j).copied().unwrap_or(0) << 1)
                         | (src.get(j - 1).copied().unwrap_or(0) >> 7);
                 }
             } else if prefix < width {
@@ -562,8 +565,8 @@ fn change_lane(
                 dst[prefix] = (src[prefix] & mask)
                     | ((src[prefix] >> 1) & !mask)
                     | (src.get(prefix + 1).copied().unwrap_or(0) << 7);
-                for j in prefix + 1..width {
-                    dst[j] = (src[j] >> 1) | (src.get(j + 1).copied().unwrap_or(0) << 7);
+                for (j, byte) in dst.iter_mut().enumerate().skip(prefix + 1) {
+                    *byte = (src[j] >> 1) | (src.get(j + 1).copied().unwrap_or(0) << 7);
                 }
             }
         } else if add.unwrap()[p] {
@@ -1082,16 +1085,14 @@ pub(super) fn exact_mainline_page(
             let (_, group) = row_parts(rk)?;
             let count = row_count(v)?;
             let max_ply = u32::from_le_bytes(v[2..6].try_into().unwrap());
-            let covered = 1 + max_ply.saturating_sub(1) / 2 <= u32::from(search.window.last());
+            let covered = max_ply.saturating_sub(1) / 2 < u32::from(search.window.last());
             if request.wants_total() {
                 let matches = if covered {
                     count
                 } else {
                     decode_rows(v)?
                         .iter()
-                        .filter(|r| {
-                            1 + r.1 .0.saturating_sub(1) / 2 <= u32::from(search.window.last())
-                        })
+                        .filter(|r| r.1 .0.saturating_sub(1) / 2 < u32::from(search.window.last()))
                         .count()
                 };
                 n = n
