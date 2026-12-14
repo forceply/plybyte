@@ -102,10 +102,11 @@ where
     })
     .unwrap()
 }
-fn opening<D>(db: &D, target: &q::ExactPosition, prepared: bool) -> Value
+fn opening<D, P>(db: &D, target: &q::ExactPosition, prepared: bool) -> Value
 where
-    D: Database,
-    for<'a> D::Session<'a>: PreparedOpeningExplorer,
+    D: Database + 'static,
+    P: PreparedOpening + Send + Sync + 'static,
+    for<'a> D::Session<'a>: PreparedOpeningExplorer<Prepared = P>,
 {
     let q = q::Query::new(q::Expr::True);
     let req = q::PageRequest::new(25).unwrap().with_total();
