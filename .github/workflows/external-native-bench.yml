@@ -1,6 +1,12 @@
 name: External native chess database comparisons
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        type: choice
+        options: [synthetic, realistic]
+        default: synthetic
+        description: Select reproducible corpus suite
 permissions:
   contents: read
 jobs:
@@ -8,13 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {engine: scid, games: 25000}
-          - {engine: scid, games: 100000}
-          - {engine: scid, games: 1000000}
-          - {engine: aix, games: 100000}
-          - {engine: ruru, games: 100000}
-          - {engine: brett, games: 100000}
+        include: ${{ fromJSON(inputs.suite == 'realistic' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"aix","games":25000},{"engine":"ruru","games":25000}]' || '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"aix","games":100000},{"engine":"ruru","games":100000},{"engine":"brett","games":100000}]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -24,6 +24,7 @@ jobs:
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
       ENGINE: ${{ matrix.engine }}
       GAMES: ${{ matrix.games }}
+      CORPUS_SUITE: ${{ inputs.suite }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -36,7 +37,25 @@ jobs:
           mkdir -p evidence "$RUNNER_TEMP/corpus"
           { git rev-parse HEAD; rustc +1.97.1 -vV; uname -a; lscpu; free -m; } > evidence/environment.txt
           cp research/current-driver-bench/Cargo.lock evidence/Cargo.lock
-          python3 research/current-driver-bench/external/corpus.py "$GAMES" "$RUNNER_TEMP/corpus"
+          if test "$CORPUS_SUITE" = realistic; then
+            tier=smoke
+            if test "$GAMES" = 100000; then tier=rich; fi
+            python3 scripts/verify-corpus.py "$tier" "$RUNNER_TEMP/public-native"
+            cp "$RUNNER_TEMP/public-native/verified.json" evidence/source-members.json
+            stem=$(python3 -c 'import json,sys;print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["stem"])' "$tier")
+            cargo +1.97.1 build --release --locked -p plybyte-cli --target-dir "$RUNNER_TEMP/plybyte-build"
+            cli="$RUNNER_TEMP/plybyte-build/release/plybyte"
+            "$cli" create "$RUNNER_TEMP/source.pb" compact > evidence/source-create.json
+            "$cli" import "$RUNNER_TEMP/source.pb" "$RUNNER_TEMP/public-native/native/$stem.cbh" > evidence/source-import.json
+            "$cli" export "$RUNNER_TEMP/source.pb" "$RUNNER_TEMP/source.pgn" > evidence/source-export.json
+            python3 -m venv "$RUNNER_TEMP/oracle-venv"
+            "$RUNNER_TEMP/oracle-venv/bin/pip" install 'chess==1.11.2'
+            "$RUNNER_TEMP/oracle-venv/bin/python" research/current-driver-bench/external/realistic.py "$RUNNER_TEMP/source.pgn" "$RUNNER_TEMP/corpus"
+            cp "$RUNNER_TEMP/corpus/derivation.json" evidence/
+            sha256sum "$RUNNER_TEMP/source.pgn" > evidence/source-pgn.sha256
+          else
+            python3 research/current-driver-bench/external/corpus.py "$GAMES" "$RUNNER_TEMP/corpus"
+          fi
           cp "$RUNNER_TEMP/corpus/oracle.json" evidence/
           sha256sum "$RUNNER_TEMP/corpus/common.pgn" > evidence/corpus.sha256
           cargo +1.97.1 build --release --locked --manifest-path research/current-driver-bench/Cargo.toml --bin pgn_compare --target-dir "$RUNNER_TEMP/plybyte-build"
@@ -73,7 +92,7 @@ jobs:
           family=SCID5; suffix=si5
           if test "$ENGINE" = brett; then family=SCID4; suffix=si4; fi
           (cd "$RUNNER_TEMP/corpus"; "$RUNNER_TEMP/scid-build/plybyte_external_bench" import "$family" "official.$suffix") > evidence/scid-import.json
-          python3 -c 'import json,os; assert json.load(open("evidence/scid-import.json"))["games"]==int(os.environ["GAMES"])'
+          python3 -c 'import json,os; assert json.load(open("evidence/scid-import.json"))["games"]==json.load(open("evidence/oracle.json"))["all"][0]'
           /usr/bin/time -v -o evidence/official-scid.resources.txt "$RUNNER_TEMP/scid-build/plybyte_external_bench" query "$family" "$RUNNER_TEMP/corpus/official.$suffix" > evidence/official-scid.result.json
           /usr/bin/time -v -o evidence/scidvault.resources.txt "$RUNNER_TEMP/plybyte-build/release/pgn_compare" scidvault "$RUNNER_TEMP/corpus/official.$suffix" "$RUNNER_TEMP/corpus/oracle.json" > evidence/scidvault.result.json
       - name: Brett actual SCID accelerator
@@ -133,5 +152,5 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: external-${{ matrix.engine }}-${{ matrix.games }}
+          name: external-${{ inputs.suite }}-${{ matrix.engine }}-${{ matrix.games }}
           path: evidence/
