@@ -72,6 +72,7 @@ fn main() {
         fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1".into(),
         chess960: false,
     };
+    let e4_board = e4.board().unwrap();
     let start = Instant::now();
     let mut sid = db
         .configure_research_hybrid_auto(
@@ -107,6 +108,7 @@ fn main() {
     .unwrap();
     let opening_targets = [
         ("root", root),
+        ("e4", e4_board),
         ("early", early),
         ("middle", late),
         ("terminal", terminal),
@@ -212,7 +214,7 @@ fn main() {
             let req = q::PageRequest::new(25).unwrap().with_total();
             let row=db.read(&c,|s|{
                 let expected=s.shared_opening_page_replay_control(&query,&target,&req)?;
-                let (actual,_,examined)=s.shared_opening_hybrid_screen(&query,&target,&req,ExplorerOutput::Combined)?;
+                let (actual,indexed,examined)=s.shared_opening_hybrid_screen(&query,&target,&req,ExplorerOutput::Combined)?;
                 assert_eq!(actual,expected,"explorer {label}");
                 let (stats,_,_)=s.shared_opening_hybrid_screen(&query,&target,&req,ExplorerOutput::Statistics)?;
                 assert_eq!(stats.into_statistics(&query,&target),s.shared_opening_statistics(&query,&target)?);
@@ -239,7 +241,7 @@ fn main() {
                     }
                     if i>0{pairs.push(pair);}
                 }
-                Ok(json!({"case":label,"metadata_filtered":filtered,"total":expected.total,"examined":examined,"pairs":pairs}))
+                Ok(json!({"case":label,"metadata_filtered":filtered,"total":expected.total,"examined":examined,"indexed":indexed,"pairs":pairs}))
             }).unwrap();
             explorer.push(row);
         }

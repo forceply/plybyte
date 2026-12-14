@@ -381,3 +381,48 @@ V3 learned-hot rich scale screen dispatched as 49318880267 at
 9f00c3449ed40ae1c79d7938557f8a7345075440. The standard million-game
 suite is prepared but deliberately not dispatched before V3 100K
 qualification; full combined portfolio still awaits B06 measurements.
+
+## V2 rich transactional and B06 25K qualification
+
+49315475041 completed both transactional tiers. Rich 100K
+compacted control 147,542,016 B; V2 hybrid 214,740,992 B
+(1.456x). 30 paired durable tree replacements medians
+0.244709/0.3361945 ms. Live snapshot, rollback, cancellation,
+receipt retry, reopen, compact copy and full reconstruction passed.
+
+49318117009 25K combined metadata passed the projected query
+and original rich mutation screen. Projected compact control
+6,840,320 B; position only 10,964,992 B; combined 12,242,944 B
+(1.790x). Rich control 10,911,744 B; combined 17,424,384 B
+(1.597x). Rich paired replacements 0.139157/0.348171 ms;
+cost is meaningful and workload-specific. Projected counted
+exact/prefix event 4.802/1.261 and 4.816/1.272 ms;
+rating range 2.527/0.0345; metadata conjunction 19.354/0.0106
+(zero matches). Root event-filtered explorer 19.853/1.759,
+early filtered 26.034/0.501 ms. Full metadata reconstruction,
+accented/long name edits, wide Elo mutation, live reader and
+compact/reopen passed. 100K combined qualification pending.
+
+## V4 bounded exact first-mainline row tier
+
+V4 is a separate research namespace, retaining V3 cold and
+all-branch hot membership representations. For at most 16
+nonroot selected keys, explicit keys first and learned high
+frequency keys thereafter, it stores exact first MAINLINE ply
+and optional next move for each matching game. Stable 4096-ID
+shards encode lane deltas, ply/presence varints and optional
+u16 next move. Build and edit operations maintain first rows
+in the same native transaction and seal digest; full verify
+reconstructs all expected rows and rejects extras. A variation-only
+hit cannot contribute to first-mainline rows. A terminal first
+hit retains None; later repetitions cannot override the first.
+The explorer streams these rows through the established exact
+metadata/eligibility/ranking/statistics collector, using metadata
+candidate intersections where safe. The original root and
+Reference paths are retained. The row codec and deliberate
+variation-only, terminal and repeated-position unit tests are
+added; actual e4 explorer parity is tested in the paired
+query suite and after transactional edits/reopen.
+This is a separate candidate pending qualification, not a
+claim that dense positions are already accelerated or that
+the extra row footprint meets the 2x budget.

@@ -5,9 +5,14 @@ use super::*;
 use plybyte_index::Index;
 use std::collections::BTreeSet;
 type Key = [u8; 40];
-const SEAL: &[u8] = b"research-hybrid-v3-state";
-const COLD: &[u8] = b"research-hybrid-v3/c/";
-const HOT: &[u8] = b"research-hybrid-v3/h/";
+const SEAL: &[u8] = b"research-hybrid-v4-state";
+const COLD: &[u8] = b"research-hybrid-v4/c/";
+const HOT: &[u8] = b"research-hybrid-v4/h/";
+const ROWS: &[u8] = b"research-hybrid-v4/r/";
+const ROW_GROUP: u64 = 4096;
+const MAX_ROW_KEYS: usize = 16;
+type First = (u32, Option<u16>);
+type Row = (u16, First);
 const MAX_POS: usize = 1_048_576;
 const BITS: usize = 12;
 const PROBES: usize = 8;
@@ -19,40 +24,54 @@ const MAX_GROUP_BUILD_BYTES: usize = 64 * 1024 * 1024;
 pub(super) struct Seal {
     generation: u64,
     keys: BTreeSet<Key>,
+    row_keys: BTreeSet<Key>,
     digest: [u8; 32],
 }
 pub(super) fn seal(tables: Tables, t: &RoTxn, sid: Snapshot) -> Result<Option<Seal>> {
     let Some(v) = tables.meta.get(t, SEAL).map_err(io)? else {
         return Ok(None);
     };
-    if v.len() < 40 || (v.len() - 40) % 40 != 0 || (v.len() - 40) / 40 > MAX_HOT {
+    if v.len() < 44 {
         return Err(bad("research hybrid seal shape"));
     }
     let generation = u64::from_le_bytes(v[..8].try_into().unwrap());
     if generation != sid.generation {
         return Ok(None);
     }
-    let keys: BTreeSet<Key> = v[40..]
+    let n = u16::from_le_bytes(v[40..42].try_into().unwrap()) as usize;
+    let r = u16::from_le_bytes(v[42..44].try_into().unwrap()) as usize;
+    if n > MAX_HOT || r > MAX_ROW_KEYS || v.len() != 44 + 40 * (n + r) {
+        return Err(bad("research hybrid seal shape"));
+    }
+    let keys: BTreeSet<Key> = v[44..44 + 40 * n]
         .chunks_exact(40)
         .map(|k| k.try_into().unwrap())
         .collect();
-    if keys.len() != (v.len() - 40) / 40 {
-        return Err(bad("research hybrid duplicate key"));
+    let row_keys: BTreeSet<Key> = v[44 + 40 * n..]
+        .chunks_exact(40)
+        .map(|k| k.try_into().unwrap())
+        .collect();
+    if keys.len() != n || row_keys.len() != r || !row_keys.is_subset(&keys) {
+        return Err(bad("research hybrid selection"));
     }
     Ok(Some(Seal {
         generation,
         keys,
+        row_keys,
         digest: v[8..40].try_into().unwrap(),
     }))
 }
 fn write_seal(tables: Tables, t: &mut RwTxn, s: &Seal) -> Result<()> {
     let mut v = s.generation.to_le_bytes().to_vec();
     v.extend(s.digest);
-    for k in &s.keys {
+    v.extend((s.keys.len() as u16).to_le_bytes());
+    v.extend((s.row_keys.len() as u16).to_le_bytes());
+    for k in s.keys.iter().chain(s.row_keys.iter()) {
         v.extend(k);
     }
     tables.meta.put(t, SEAL, &v).map_err(io)
 }
+
 pub(super) fn finish(tables: Tables, t: &mut RwTxn, mut s: Seal, sid: Snapshot) -> Result<()> {
     s.generation = sid.generation;
     write_seal(tables, t, &s)
@@ -67,6 +86,128 @@ fn keys(g: &Game, c: &Cancel) -> Result<BTreeSet<Key>> {
         Ok(())
     })?;
     Ok(out)
+}
+fn observations(
+    g: &Game,
+    selected: &BTreeSet<Key>,
+    c: &Cancel,
+) -> Result<(BTreeSet<Key>, BTreeMap<Key, First>)> {
+    let mut all = BTreeSet::new();
+    let mut first = BTreeMap::new();
+    Index::visit_game_positions(g, Scope::AllVariations, c, |k, h| {
+        all.insert(k);
+        if all.len() > MAX_POS {
+            return Err(Error::Invalid("research hybrid position limit".into()));
+        }
+        if h.variation.is_empty() && selected.contains(&k) {
+            let item = first.entry(k).or_insert((h.ply, h.next));
+            if h.ply < item.0 {
+                *item = (h.ply, h.next);
+            }
+        }
+        Ok(())
+    })?;
+    Ok((all, first))
+}
+fn row_prefix(k: &Key) -> Vec<u8> {
+    let mut out = ROWS.to_vec();
+    out.extend(k);
+    out
+}
+fn row_key(k: &Key, id: GameId) -> Vec<u8> {
+    let mut out = row_prefix(k);
+    out.extend((id.0 / ROW_GROUP).to_be_bytes());
+    out
+}
+fn row_parts(k: &[u8]) -> Result<(Key, u64)> {
+    if !k.starts_with(ROWS) || k.len() != ROWS.len() + 48 {
+        return Err(bad("research first row key"));
+    }
+    let group = u64::from_be_bytes(k[ROWS.len() + 40..].try_into().unwrap());
+    if group > u64::MAX / ROW_GROUP {
+        return Err(bad("research first row group"));
+    }
+    Ok((k[ROWS.len()..ROWS.len() + 40].try_into().unwrap(), group))
+}
+// Small varints bound both payload and decode time. The first lane is
+// absolute, later lanes are positive deltas. Ply/presence use a u64.
+fn push_var(out: &mut Vec<u8>, mut v: u64) {
+    while v >= 128 {
+        out.push((v as u8 & 127) | 128);
+        v >>= 7;
+    }
+    out.push(v as u8);
+}
+fn read_var(v: &[u8], at: &mut usize) -> Result<u64> {
+    let mut out = 0;
+    for shift in (0..=63).step_by(7) {
+        let b = *v
+            .get(*at)
+            .ok_or_else(|| bad("research first row truncated"))?;
+        *at += 1;
+        if shift == 63 && b > 1 {
+            return Err(bad("research first row varint"));
+        }
+        out |= u64::from(b & 127) << shift;
+        if b & 128 == 0 {
+            if shift > 0 && b == 0 {
+                return Err(bad("research first row noncanonical"));
+            }
+            return Ok(out);
+        }
+    }
+    Err(bad("research first row varint"))
+}
+fn encode_rows(rows: &[Row]) -> Vec<u8> {
+    assert!(
+        !rows.is_empty()
+            && rows.len() <= ROW_GROUP as usize
+            && rows.windows(2).all(|w| w[0].0 < w[1].0)
+    );
+    let mut out = Vec::new();
+    let mut last = 0;
+    for &(lane, (ply, next)) in rows {
+        push_var(&mut out, u64::from(lane - last));
+        last = lane;
+        push_var(&mut out, u64::from(ply) * 2 + u64::from(next.is_some()));
+        if let Some(next) = next {
+            out.extend(next.to_le_bytes());
+        }
+    }
+    out
+}
+fn decode_rows(v: &[u8]) -> Result<Vec<Row>> {
+    if v.is_empty() || v.len() > ROW_GROUP as usize * 9 {
+        return Err(bad("research first row size"));
+    }
+    let mut at = 0;
+    let mut last = 0u64;
+    let mut rows = Vec::new();
+    while at < v.len() {
+        let gap = read_var(v, &mut at)?;
+        if gap == 0 && !rows.is_empty() {
+            return Err(bad("research first row order"));
+        }
+        last = last
+            .checked_add(gap)
+            .ok_or_else(|| bad("research first row lane"))?;
+        if last >= ROW_GROUP {
+            return Err(bad("research first row lane"));
+        }
+        let p = read_var(v, &mut at)?;
+        let ply = u32::try_from(p / 2).map_err(bad)?;
+        let next = if p & 1 != 0 {
+            let b = v
+                .get(at..at + 2)
+                .ok_or_else(|| bad("research first row next"))?;
+            at += 2;
+            Some(u16::from_le_bytes(b.try_into().unwrap()))
+        } else {
+            None
+        };
+        rows.push((last as u16, (ply, next)));
+    }
+    Ok(rows)
 }
 fn mix(mut x: u64) -> u64 {
     x ^= x >> 30;
@@ -393,8 +534,47 @@ pub(super) fn update(
         return Ok(());
     }
     let id = old.or(new).unwrap().header.id;
-    let a = old.map(|g| keys(g, c)).transpose()?;
-    let b = new.map(|g| keys(g, c)).transpose()?;
+    let a = old.map(|g| observations(g, &s.row_keys, c)).transpose()?;
+    let b = new.map(|g| observations(g, &s.row_keys, c)).transpose()?;
+    let ar = a.as_ref().map(|(_, r)| r);
+    let br = b.as_ref().map(|(_, r)| r);
+    for k in s.row_keys.clone() {
+        c.check()?;
+        let before = ar.and_then(|r| r.get(&k)).copied();
+        let after = br.and_then(|r| r.get(&k)).copied();
+        if before == after {
+            continue;
+        }
+        let dk = row_key(&k, id);
+        let mut rows = tables
+            .meta
+            .get(t, &dk)
+            .map_err(io)?
+            .map(decode_rows)
+            .transpose()?
+            .unwrap_or_default();
+        let lane = (id.0 % ROW_GROUP) as u16;
+        let rank = rows.binary_search_by_key(&lane, |r| r.0);
+        match (rank, before, after) {
+            (Ok(i), Some(prior), next) if rows[i].1 == prior => {
+                if let Some(n) = next {
+                    rows[i].1 = n;
+                } else {
+                    rows.remove(i);
+                }
+            }
+            (Err(i), None, Some(next)) => rows.insert(i, (lane, next)),
+            _ => return Err(bad("research first row mutation")),
+        }
+        if rows.is_empty() {
+            write_row(tables, t, s, &dk, None)?;
+        } else {
+            let v = encode_rows(&rows);
+            write_row(tables, t, s, &dk, Some(&v))?;
+        }
+    }
+    let a = a.map(|(k, _)| k);
+    let b = b.map(|(k, _)| k);
     let ab = a.as_ref().map(signature);
     let bb = b.as_ref().map(signature);
     match (&ab, &bb) {
@@ -465,6 +645,13 @@ pub(super) fn configure(
         .iter()
         .map(Index::compact_key)
         .collect::<Result<BTreeSet<_>>>()?;
+    let root = Index::compact_key(&Start::Standard)?;
+    let mut row_keys: BTreeSet<_> = selected
+        .iter()
+        .copied()
+        .filter(|k| *k != root)
+        .take(MAX_ROW_KEYS)
+        .collect();
     let ids = tables.ids(t)?;
     if auto_hot > selected.len() {
         // At most 512 evenly spaced samples, at most 17 mainline positions
@@ -494,11 +681,15 @@ pub(super) fn configure(
                 break;
             }
             selected.insert(k);
+            if k != root && row_keys.len() < MAX_ROW_KEYS {
+                row_keys.insert(k);
+            }
         }
     }
     let mut s = Seal {
         generation: sid.generation,
         keys: selected,
+        row_keys,
         digest: [0; 32],
     };
     // Build each group once, avoiding repeated full-block rewrites.
@@ -507,6 +698,18 @@ pub(super) fn configure(
     let mut cold: BTreeMap<usize, Vec<(u32, Vec<bool>)>> = BTreeMap::new();
     let mut hot: BTreeMap<Vec<u8>, Vec<u16>> = BTreeMap::new();
     let mut hot_group = None;
+    let mut row_group = None;
+    let mut first_rows: BTreeMap<Vec<u8>, Vec<Row>> = BTreeMap::new();
+    let flush_rows =
+        |t: &mut RwTxn, s: &mut Seal, rows: &mut BTreeMap<Vec<u8>, Vec<Row>>| -> Result<()> {
+            for (k, rows) in std::mem::take(rows) {
+                c.check()?;
+                let v = encode_rows(&rows);
+                write_row(tables, t, s, &k, Some(&v))?;
+            }
+            Ok(())
+        };
+
     let flush_cold = |tables: Tables,
                       t: &mut RwTxn,
                       s: &mut Seal,
@@ -537,6 +740,12 @@ pub(super) fn configure(
         c.check()?;
         let g = id.0 / GROUP;
         let hg = id.0 / HOT_GROUP;
+        let rg = id.0 / ROW_GROUP;
+        if row_group.is_some_and(|old| old != rg) {
+            flush_rows(t, &mut s, &mut first_rows)?;
+        }
+        row_group = Some(rg);
+
         if group.is_some_and(|previous| previous != g) {
             flush_cold(tables, t, &mut s, group.unwrap(), &mut cold)?;
             group_bytes = 0;
@@ -546,7 +755,14 @@ pub(super) fn configure(
         }
         group = Some(g);
         hot_group = Some(hg);
-        let positions = keys(&tables.game(t, id)?, c)?;
+        let (positions, rows) = observations(&tables.game(t, id)?, &s.row_keys, c)?;
+        for (k, first) in rows {
+            first_rows
+                .entry(row_key(&k, id))
+                .or_default()
+                .push(((id.0 % ROW_GROUP) as u16, first));
+        }
+
         let sig = signature(&positions);
         group_bytes = group_bytes
             .checked_add(sig.len())
@@ -567,7 +783,47 @@ pub(super) fn configure(
         flush_cold(tables, t, &mut s, g, &mut cold)?;
     }
     flush_hot(tables, t, &mut s, &mut hot)?;
+    flush_rows(t, &mut s, &mut first_rows)?;
     write_seal(tables, t, &s)
+}
+pub(super) fn has_mainline_rows(
+    p: &Pinned<'_>,
+    target: &chessdb::query::ExactPosition,
+) -> Result<bool> {
+    let Some(k) = shared_key(target) else {
+        return Ok(false);
+    };
+    Ok(seal(p.tables, p.tx, p.sid)?.is_some_and(|s| s.row_keys.contains(&k)))
+}
+pub(super) fn visit_mainline_rows(
+    p: &Pinned<'_>,
+    target: &chessdb::query::ExactPosition,
+    c: &Cancel,
+    mut visit: impl FnMut(GameId, First) -> Result<bool>,
+) -> Result<bool> {
+    let Some(k) = shared_key(target) else {
+        return Ok(false);
+    };
+    if !seal(p.tables, p.tx, p.sid)?.is_some_and(|s| s.row_keys.contains(&k)) {
+        return Ok(false);
+    }
+    for row in p
+        .tables
+        .meta
+        .prefix_iter(p.tx, &row_prefix(&k))
+        .map_err(io)?
+    {
+        c.check()?;
+        let (rk, v) = row.map_err(io)?;
+        let (_, group) = row_parts(rk)?;
+        for (lane, first) in decode_rows(v)? {
+            c.check()?;
+            if !visit(GameId(group * ROW_GROUP + u64::from(lane)), first)? {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(true)
 }
 pub(super) fn hot_count(p: &Pinned<'_>) -> Result<usize> {
     Ok(seal(p.tables, p.tx, p.sid)?.map_or(0, |s| s.keys.len()))
@@ -791,12 +1047,20 @@ fn collect_candidates(
 pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
     let s = seal(p.tables, p.tx, p.sid)?.ok_or_else(|| bad("research hybrid not current"))?;
     let mut expected_hot: BTreeMap<Vec<u8>, Vec<u16>> = BTreeMap::new();
+    let mut expected_rows: BTreeMap<Vec<u8>, Vec<Row>> = BTreeMap::new();
     let mut expected_cold: BTreeSet<(Vec<u8>, u32)> = BTreeSet::new();
     let mut count = 0;
     for id in p.tables.ids(p.tx)? {
         c.check()?;
         let g = p.tables.game(p.tx, id)?;
-        let keys = keys(&g, c)?;
+        let (keys, rows) = observations(&g, &s.row_keys, c)?;
+        for (k, first) in rows {
+            expected_rows
+                .entry(row_key(&k, id))
+                .or_default()
+                .push(((id.0 % ROW_GROUP) as u16, first));
+        }
+
         let sig = signature(&keys);
         let k = cold_key(id, sig.len());
         let lane = (id.0 % GROUP) as u32;
@@ -851,7 +1115,20 @@ pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
         }
         xor_record(&mut digest, 66, k, v);
     }
-    if !expected_cold.is_empty() || !expected_hot.is_empty() || digest != s.digest {
+    for row in p.tables.meta.prefix_iter(p.tx, ROWS).map_err(io)? {
+        c.check()?;
+        let (k, v) = row.map_err(io)?;
+        let _ = row_parts(k)?;
+        if expected_rows.remove(k) != Some(decode_rows(v)?) {
+            return Err(bad("research first mainline row mismatch"));
+        }
+        xor_record(&mut digest, 66, k, v);
+    }
+    if !expected_cold.is_empty()
+        || !expected_hot.is_empty()
+        || !expected_rows.is_empty()
+        || digest != s.digest
+    {
         return Err(bad("research hybrid verification"));
     }
     Ok(count)
@@ -859,6 +1136,65 @@ pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn first_mainline_observation_not_variation_or_later_occurrence() {
+        let c = Cancel::default();
+        let mut games = Vec::new();
+        pgn::read_pgn(
+            br#"[Event "variation only"]
+[Result "*"]
+
+1. d4 (1. e4 e5) d5 *
+
+[Event "terminal"]
+[Result "*"]
+
+1. e4 *
+
+[Event "repeat"]
+[Result "*"]
+
+1. e4 Nf6 2. Nf3 Ng8 3. Ng1 e5 *
+"#
+            .as_slice(),
+            &c,
+            |g| {
+                games.push(g);
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(games.len(), 3);
+        let e4 = Start::Fen {
+            fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1".into(),
+            chess960: false,
+        };
+        let key = Index::compact_key(&e4).unwrap();
+        let selected = BTreeSet::from([key]);
+        let (all, first) = observations(&games[0], &selected, &c).unwrap();
+        assert!(all.contains(&key) && !first.contains_key(&key));
+        let (_, first) = observations(&games[1], &selected, &c).unwrap();
+        assert_eq!(first.get(&key), Some(&(1, None)));
+        let (_, first) = observations(&games[2], &selected, &c).unwrap();
+        assert_eq!(
+            first.get(&key),
+            Some(&(1, Some(games[2].line.moves[1].word)))
+        );
+    }
+    #[test]
+    fn first_row_codec() {
+        let rows = vec![
+            (0, (0, Some(0))),
+            (1, (127, None)),
+            (129, (u32::MAX, Some(u16::MAX))),
+            (4095, (16, Some(42))),
+        ];
+        let bytes = encode_rows(&rows);
+        assert_eq!(decode_rows(&bytes).unwrap(), rows);
+        assert!(decode_rows(&[128, 0, 0]).is_err());
+        assert!(decode_rows(&[1, 1]).is_err());
+        assert!(decode_rows(&[1, 0, 0, 0]).is_err());
+    }
     #[test]
     fn lane_edits() {
         let a = vec![true, false, true];

@@ -52,6 +52,20 @@ fn check(db: &NativeDatabase, targets: &[Start], c: &Cancel, metadata: bool) -> 
         for (target, ids) in targets.iter().zip(&expected) {
             assert_eq!(s.research_hybrid_memberships(target)?.as_ref(), Some(ids));
         }
+        let target = chessdb::query::ExactPosition::from_board(&targets[1].board()?);
+        let query = chessdb::query::Query::new(chessdb::query::Expr::True);
+        let req = chessdb::query::PageRequest::new(25).unwrap().with_total();
+        let (indexed, used, _) = s.shared_opening_hybrid_screen(
+            &query,
+            &target,
+            &req,
+            chessdb_exec::query::ExplorerOutput::Combined,
+        )?;
+        assert!(used, "expected hot mainline row route");
+        assert_eq!(
+            indexed,
+            s.shared_opening_page_replay_control(&query, &target, &req)?
+        );
         Ok(expected)
     })
     .unwrap()
