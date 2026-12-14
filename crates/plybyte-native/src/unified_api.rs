@@ -3510,7 +3510,16 @@ impl Pinned<'_> {
         use_summary: bool,
         optimize: bool,
     ) -> Result<(chessdb_exec::query::MeasuredPage, AnnotationExecutionStats)> {
-        self.execute_query_page_access(query, request, c, use_summary, optimize, false, false)
+        self.execute_query_page_access(
+            query,
+            request,
+            c,
+            use_summary,
+            optimize,
+            false,
+            false,
+            false,
+        )
     }
     #[cfg(feature = "research")]
     pub(crate) fn shared_query_page_ordered_screen(
@@ -3520,7 +3529,7 @@ impl Pinned<'_> {
         c: &Cancel,
     ) -> Result<chessdb_exec::query::MeasuredPage> {
         Ok(self
-            .execute_query_page_access(query, request, c, false, true, true, false)?
+            .execute_query_page_access(query, request, c, false, true, true, false, false)?
             .0)
     }
     #[cfg(feature = "research")]
@@ -3531,7 +3540,18 @@ impl Pinned<'_> {
         c: &Cancel,
     ) -> Result<chessdb_exec::query::MeasuredPage> {
         Ok(self
-            .execute_query_page_access(query, request, c, false, true, false, true)?
+            .execute_query_page_access(query, request, c, false, true, false, true, false)?
+            .0)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn shared_query_page_compact_next(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+        c: &Cancel,
+    ) -> Result<chessdb_exec::query::MeasuredPage> {
+        Ok(self
+            .execute_query_page_access(query, request, c, false, true, true, false, true)?
             .0)
     }
     // Research comparison only. Normal entry points always pass false.
@@ -3544,6 +3564,7 @@ impl Pinned<'_> {
         optimize: bool,
         ordered: bool,
         _hybrid: bool,
+        compact_next: bool,
     ) -> Result<(chessdb_exec::query::MeasuredPage, AnnotationExecutionStats)> {
         use chessdb::query as q;
         c.check()?;
@@ -3710,15 +3731,44 @@ impl Pinned<'_> {
         let mut consume = |k: &[u8], bytes: &[u8]| -> Result<bool> {
             c.check()?;
             let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
+            let facts = if compact_next && !facts_empty {
+                self.tables.facts.get(self.tx, k).map_err(io)?
+            } else {
+                None
+            };
             let kind = if facts_empty {
                 RecordKind::Game
+            } else if compact_next {
+                facts
+                    .map(projected_record_kind)
+                    .transpose()?
+                    .unwrap_or(RecordKind::Game)
             } else {
                 self.tables.record_kind(self.tx, id)?
             };
             if !query.eligibility().accepts(kind) {
                 return Ok(false);
             }
-            let view = self.shared_header(id, bytes, numeric, needs_attributes, full_attrs)?;
+            let view = if compact_next {
+                let a = if full_attrs {
+                    facts.map(StoredAttributes::decode).transpose()?
+                } else if needs_attributes {
+                    facts.map(StoredAttributes::decode_indexed).transpose()?
+                } else {
+                    None
+                };
+                let view = if numeric {
+                    SharedHeader::Numeric(compact_record::opening_projection(bytes)?, a)
+                } else {
+                    SharedHeader::Full(self.tables.decode_header(self.tx, bytes)?, a)
+                };
+                if view.id_and_plies().0 != id {
+                    return Err(bad("shared header identity"));
+                }
+                view
+            } else {
+                self.shared_header(id, bytes, numeric, needs_attributes, full_attrs)?
+            };
             diagnostics.eligible_headers += 1;
             let before_annotation = stats.get();
             let annotation_view = annotations.then(|| AnnotationRecordView {
@@ -3783,14 +3833,38 @@ impl Pinned<'_> {
                             // Advance only when a body is required. Sparse/deleted IDs
                             // and metadata-rejected records do not imply alignment.
                             // Missing requested moves remain a corruption error.
+                            let mut skipped = 0usize;
                             let data = loop {
                                 c.check()?;
+                                if compact_next && skipped >= 16 {
+                                    let v = self
+                                        .tables
+                                        .moves
+                                        .get(self.tx, k)
+                                        .map_err(io)?
+                                        .ok_or_else(|| bad("missing moves"))?;
+                                    *rows = self
+                                        .tables
+                                        .moves
+                                        .range(
+                                            self.tx,
+                                            &(
+                                                std::ops::Bound::Excluded(k),
+                                                std::ops::Bound::Unbounded,
+                                            ),
+                                        )
+                                        .map_err(io)?;
+                                    break v;
+                                }
                                 let (mk, mv) = rows
                                     .next()
                                     .ok_or_else(|| bad("missing moves"))?
                                     .map_err(io)?;
                                 match mk.cmp(k) {
-                                    std::cmp::Ordering::Less => continue,
+                                    std::cmp::Ordering::Less => {
+                                        skipped += 1;
+                                        continue;
+                                    }
                                     std::cmp::Ordering::Equal => break mv,
                                     std::cmp::Ordering::Greater => {
                                         return Err(bad("missing moves"))

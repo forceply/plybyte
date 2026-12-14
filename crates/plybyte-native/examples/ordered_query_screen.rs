@@ -65,6 +65,16 @@ fn main() {
                 ("terminal", exact(&b)),
                 ("kings-only", exact(&absent)),
                 ("combined", exact(&early).and(event)),
+                (
+                    "sparse-combined",
+                    exact(&late).and(q::Expr::atom(q::RecordAtom::Metadata(
+                        q::MetadataAtom::Text {
+                            field: q::TextField::White,
+                            mode: chessdb::text::TextMatch::Exact,
+                            value: s.header(GameId(1))?.white.name.unwrap_or_default(),
+                        },
+                    ))),
+                ),
                 ("negative", exact(&late).negate()),
             ])
         })
@@ -81,22 +91,31 @@ fn main() {
             let result=db.read(&c,|s|{
                 let control=s.shared_query_page_replay_control(&query,&req)?;
                 let candidate=s.shared_query_page_ordered_screen(&query,&req)?;
+                assert_eq!(s.shared_query_page_compact_next(&query,&req)?.page,control.page);
+                assert_eq!(s.shared_query_page_measured(&query,&req)?.page,control.page);
                 assert_eq!(candidate.page,control.page,"{label}");
                 // Compare resumed page independently, if available.
                 if let Some(next)=control.page.next.clone(){
                     let next_req=req.clone().after(next);
                     assert_eq!(s.shared_query_page_ordered_screen(&query,&next_req)?.page,
                         s.shared_query_page_replay_control(&query,&next_req)?.page);
+                    assert_eq!(s.shared_query_page_compact_next(&query,&next_req)?.page,s.shared_query_page_replay_control(&query,&next_req)?.page);
                 }
                 let mut paired=Vec::new();
                 for r in 0..31{
                     let mut pair=Vec::new();
-                    for ordered in if r%2==0{[false,true]}else{[true,false]}{
+                    for n in 0..4{
+                        let mode=(n+r)%4;
                         let t=Instant::now();
-                        let out=black_box(if ordered{s.shared_query_page_ordered_screen(&query,&req)?}else{s.shared_query_page_replay_control(&query,&req)?});
+                        let out=black_box(match mode{
+                            0=>s.shared_query_page_replay_control(&query,&req)?,
+                            1=>s.shared_query_page_measured(&query,&req)?,
+                            2=>s.shared_query_page_ordered_screen(&query,&req)?,
+                            _=>s.shared_query_page_compact_next(&query,&req)?,
+                        });
                         let ns=t.elapsed().as_nanos() as u64;
                         assert_eq!(out.page,control.page);
-                        pair.push(json!({"ordered":ordered,"ns":ns}));
+                        pair.push(json!({"mode":mode,"ns":ns}));
                     }
                     if r>0{paired.push(pair);}
                 }
@@ -107,6 +126,6 @@ fn main() {
     }
     println!(
         "{}",
-        json!({"cases":reports,"scope":"same native interpreter and snapshot, ordered borrowed move cursor and empty facts proof vs replay control; no production planner changes"})
+        json!({"cases":reports,"scope":"four-arm native Compact scan: replay control, current native, prior ordered, bounded sparse fallback and shared facts; no production planner changes"})
     );
 }

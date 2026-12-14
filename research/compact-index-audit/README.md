@@ -952,3 +952,41 @@ Focused gates at 9d1bae028349d68460c1cb78909a40f9afccc4b4:
 standard 1M. Both dispatched. Profile contract proposal
 is available for coordinator review. No supported
 format or public API change in this checkpoint.
+
+## Owner direction: read-heavy profiles and retention before ADR
+
+Owner authorizes Compact and Full optimization research, one native .pb
+format; decide retention after measured evidence, then ADR if justified.
+Read-heavy use drives the default. Compact's write advantage is niche;
+transfer/copy/conversion/staging and storage are its intended niches.
+Measure time to ready-to-search including rebuilding indexes. Proposal:
+openspec/changes/qualify-distinct-native-profiles/proposal.md.
+
+Compact Next first candidate reuses borrowed facts for kind/attributes
+and caps sequential move skipping at 16 before direct lookup and
+cursor reseek. Four-arm ordered screen: replay, current native, prior
+ordered, Compact Next; 30 measured blocks and page/resume parity.
+Research-only, no production planner changes. Full Next count-projection
+and aggregate compression work remains outstanding; tool blocked the
+initial implementation call, no Full code change claimed.
+
+49365749744 derived projected million PASS. Repeated 1M records,
+67,173,850 mainline plies; logical digest
+aa0944826abd65f18746a08d204478a17ced6ef4bb33d6aef0ea6734a26ff888.
+Compact 367,579,136 B; routed 598,474,752 B (1.628x).
+Build 37.385s + metadata 2.825s. Native/routed counted ms
+early 2836.229/.10308, middle 5932.188/.58277, terminal
+5889.241/.23373, absent 5904.947/.02411. Not unique games.
+49371589544 coalesced standard million mutation PASS.
+Compact/routed replace .1385775/.874723 ms; insert 256
+3.327768/62.207471, delete 1.485352/59.766767, retry
+.708417/.966757. Prior routed 119.801/400.448 ms insert/delete
+(cross-run). After edits compacted 672,247,808 B.
+49371596412 rich 100K summary tier PASS. Before/after
+203,878,400/207,351,808 B (+3,473,408); build 8.488s.
+Native/summary counted ms three queens 2039.920/27.314,
+pawnless 2044.607/117.472, opposite bishops 659.849/705.947,
+terminal shape 2147.490/1898.379, NOT rare 2074.047/30.470.
+Same-runner routed/summary replace .8538465/.9106685,
+insert 50.249/58.731, delete 47.216/55.121 ms.
+Summary optional, opposite bishops adverse, million pending.

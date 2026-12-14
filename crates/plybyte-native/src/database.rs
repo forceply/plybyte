@@ -733,6 +733,16 @@ impl ReadSnapshot<'_> {
     }
     #[doc(hidden)]
     #[cfg(feature = "research")]
+    pub fn shared_query_page_compact_next(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb_exec::query::MeasuredPage> {
+        self.inner
+            .shared_query_page_compact_next(query, request, self.cancel)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
     pub fn shared_query_page_hybrid_screen(
         &self,
         query: &chessdb::query::Query,
