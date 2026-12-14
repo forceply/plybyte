@@ -38,6 +38,9 @@ mod opening_cache;
 #[cfg(feature = "research")]
 #[path = "research_hybrid.rs"]
 mod research_hybrid;
+#[cfg(feature = "research")]
+#[path = "research_metadata.rs"]
+mod research_metadata;
 use native_query::NativeDomain;
 fn projected_record_kind(bytes: &[u8]) -> Result<RecordKind> {
     use bincode::Options;
@@ -3553,7 +3556,12 @@ impl Pinned<'_> {
         }
         // A selected-field scan is eligible only when no supplemental
         // uncertainty can override the native dictionary facts.
-        if !self.uncertain_text && query.sort() == q::Sort::Id {
+        #[cfg(feature = "research")]
+        let packed_text =
+            _hybrid && research_metadata::seal(self.tables, self.tx, self.sid)?.is_some();
+        #[cfg(not(feature = "research"))]
+        let packed_text = false;
+        if !packed_text && !self.uncertain_text && query.sort() == q::Sort::Id {
             if let q::Expr::Atom(q::RecordAtom::Metadata(q::MetadataAtom::Text { field, .. })) =
                 query.expression()
             {
@@ -3634,8 +3642,17 @@ impl Pinned<'_> {
             None
         };
         #[cfg(feature = "research")]
-        let candidates = if _hybrid {
-            research_hybrid::query_candidates(self, query, c)?
+        let candidates = if _hybrid && research_metadata::safe_gate(self, query.expression()) {
+            let positions = research_hybrid::query_candidates(self, query, c)?;
+            let metadata = research_metadata::candidates(self, query, c)?;
+            match (positions, metadata) {
+                (Some(a), Some(b)) => Some(
+                    a.into_iter()
+                        .filter(|id| b.binary_search(id).is_ok())
+                        .collect(),
+                ),
+                (a, b) => a.or(b),
+            }
         } else {
             None
         };
@@ -4044,8 +4061,22 @@ impl Pinned<'_> {
         // every output mode. All-branch membership is a safe superset of
         // mainline occurrences, never a continuation or statistic.
         #[cfg(feature = "research")]
-        if _hybrid && !standard_root && !self.coverage.exact_positions {
+        if _hybrid
+            && !standard_root
+            && !self.coverage.exact_positions
+            && research_metadata::safe_gate(self, query.expression())
+        {
             if let Some(ids) = research_hybrid::exact_candidates(self, target, c)? {
+                let ids: std::collections::BTreeSet<_> = ids.into_iter().collect();
+                allowed = Some(match allowed.take() {
+                    Some(old) => old.intersection(&ids).copied().collect(),
+                    None => ids,
+                });
+            }
+        }
+        #[cfg(feature = "research")]
+        if _hybrid && !self.coverage.metadata {
+            if let Some(ids) = research_metadata::candidates(self, query, c)? {
                 let ids: std::collections::BTreeSet<_> = ids.into_iter().collect();
                 allowed = Some(match allowed.take() {
                     Some(old) => old.intersection(&ids).copied().collect(),
@@ -5103,6 +5134,10 @@ impl Pinned<'_> {
     pub(crate) fn verify_research_hybrid(&self, c: &Cancel) -> Result<usize> {
         research_hybrid::verify(self, c)
     }
+    #[cfg(feature = "research")]
+    pub(crate) fn verify_research_metadata(&self, c: &Cancel) -> Result<usize> {
+        research_metadata::verify(self, c)
+    }
     pub fn verify(&self, c: &Cancel) -> Result<usize> {
         let (_, next, _, _) = self.tables.state(self.tx)?;
         for row in self.tables.meta.iter(self.tx).map_err(io)? {
@@ -5650,6 +5685,8 @@ impl UnifiedLab {
         let mut opening = opening_cache::seal(self.tables, &t, sid)?;
         #[cfg(feature = "research")]
         let mut hybrid = research_hybrid::seal(self.tables, &t, sid)?;
+        #[cfg(feature = "research")]
+        let mut packed_metadata = research_metadata::seal(self.tables, &t, sid)?;
         let mut native_domain = NativeDomain::get(self.tables, &t, sid)?;
         let mut rating_exception = false;
         let mut inserted = Vec::new();
@@ -5744,6 +5781,17 @@ impl UnifiedLab {
                     self.tables,
                     &mut t,
                     hybrid,
+                    old.as_ref(),
+                    new.as_ref(),
+                    cancel,
+                )?;
+            }
+            #[cfg(feature = "research")]
+            if let Some(s) = &mut packed_metadata {
+                research_metadata::update(
+                    self.tables,
+                    &mut t,
+                    s,
                     old.as_ref(),
                     new.as_ref(),
                     cancel,
@@ -5934,6 +5982,10 @@ impl UnifiedLab {
         if let Some(hybrid) = hybrid {
             research_hybrid::finish(self.tables, &mut t, hybrid, sid)?;
         }
+        #[cfg(feature = "research")]
+        if let Some(s) = packed_metadata {
+            research_metadata::finish(self.tables, &mut t, s, sid)?;
+        }
 
         if let Some((key, fingerprint)) = request {
             self.tables
@@ -5968,7 +6020,46 @@ impl UnifiedLab {
             .generation
             .checked_add(1)
             .ok_or_else(|| bad("generation exhaustion"))?;
+        let packed = research_metadata::seal(self.tables, &t, expected)?;
         research_hybrid::configure(self.tables, &mut t, sid, starts, c)?;
+        if let Some(s) = packed {
+            research_metadata::finish(self.tables, &mut t, s, sid)?;
+        }
+
+        self.tables
+            .write_state(&mut t, sid, next, digest, index_digest, false)?;
+        native_domain.put(self.tables, &mut t, sid)?;
+        opening_cache::advance(self.tables, &mut t, expected, sid)?;
+        c.check()?;
+        t.commit().map_err(io)?;
+        Ok(sid)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn configure_research_metadata(
+        &self,
+        expected: Snapshot,
+        c: &Cancel,
+    ) -> Result<Snapshot> {
+        if self.read_only {
+            return Err(Error::ReadOnly);
+        }
+        c.check()?;
+        let _exclusive = self.gate.resize().map_err(admission)?;
+        let mut t = self.env.write_txn().map_err(io)?;
+        let (mut sid, next, digest, index_digest) = self.tables.state(&t)?;
+        if sid != expected {
+            return Err(Error::Conflict);
+        }
+        let native_domain = NativeDomain::get(self.tables, &t, sid)?;
+        let hybrid = research_hybrid::seal(self.tables, &t, sid)?;
+        sid.generation = sid
+            .generation
+            .checked_add(1)
+            .ok_or_else(|| bad("generation exhaustion"))?;
+        research_metadata::configure(self.tables, &mut t, sid, c)?;
+        if let Some(hybrid) = hybrid {
+            research_hybrid::finish(self.tables, &mut t, hybrid, sid)?;
+        }
         self.tables
             .write_state(&mut t, sid, next, digest, index_digest, false)?;
         native_domain.put(self.tables, &mut t, sid)?;

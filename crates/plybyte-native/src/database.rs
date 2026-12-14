@@ -243,6 +243,15 @@ impl NativeDatabase {
     ) -> plybyte_core::Result<Snapshot> {
         self.inner.configure_research_hybrid(expected, starts, c)
     }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn configure_research_metadata(
+        &self,
+        expected: Snapshot,
+        c: &Cancel,
+    ) -> plybyte_core::Result<Snapshot> {
+        self.inner.configure_research_metadata(expected, c)
+    }
     pub fn set_indexes(
         &self,
         expected: Snapshot,
@@ -1102,6 +1111,11 @@ impl ReadSnapshot<'_> {
     #[cfg(feature = "research")]
     pub fn verify_research_hybrid(&self) -> plybyte_core::Result<usize> {
         self.inner.verify_research_hybrid(self.cancel)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn verify_research_metadata(&self) -> plybyte_core::Result<usize> {
+        self.inner.verify_research_metadata(self.cancel)
     }
     pub fn verify(&self) -> plybyte_core::Result<usize> {
         self.inner.verify(self.cancel)

@@ -25,7 +25,9 @@ fn pos(
 }
 fn main() {
     let args: Vec<_> = std::env::args_os().collect();
-    assert_eq!(args.len(), 3);
+    assert!(args.len() == 3 || args.len() == 4);
+    let metadata = args.get(3).is_some_and(|x| x == "--metadata");
+    assert!(args.len() == 3 || metadata);
     let opts = NativeOptions {
         max_read_age: Duration::from_secs(900),
         ..Default::default()
@@ -65,13 +67,27 @@ fn main() {
         chess960: false,
     };
     let start = Instant::now();
-    let sid = db
+    let mut sid = db
         .configure_research_hybrid(db.snapshot_id().unwrap(), &[Start::Standard, e4], &c)
         .unwrap();
     let build_ns = start.elapsed().as_nanos() as u64;
+    let positions_bytes = db
+        .compact_copy(&dst.with_extension("positions.pb"))
+        .unwrap();
+    let metadata_build_ns = if metadata {
+        let t = Instant::now();
+        sid = db.configure_research_metadata(sid, &c).unwrap();
+        Some(t.elapsed().as_nanos() as u64)
+    } else {
+        None
+    };
+
     db.read(&c, |s| {
         assert_eq!(s.id(), sid);
         assert_eq!(s.verify()?, s.verify_research_hybrid()?);
+        if metadata {
+            assert_eq!(s.verify()?, s.verify_research_metadata()?);
+        }
         Ok(())
     })
     .unwrap();
@@ -91,6 +107,22 @@ fn main() {
         mode: chessdb::text::TextMatch::Exact,
         value: "Event07".into(),
     }));
+    let prefix = q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Text {
+        field: q::TextField::Event,
+        mode: chessdb::text::TextMatch::Prefix,
+        value: "Event07".into(),
+    }));
+    let year = q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Number {
+        field: q::NumberField::Year,
+        min: Some(2000),
+        max: Some(2001),
+    }));
+    let elo = q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Rating {
+        side: chessdb::metadata::PlayerSide::White,
+        kind: q::RatingKind::ELO,
+        min: Some(2400),
+        max: Some(2450),
+    }));
     let cases = [
         ("root", pos(&root, m, 1, 65535, 1)),
         ("early", early.clone()),
@@ -101,6 +133,11 @@ fn main() {
         ("window", pos(&late, a, 1, 5, 1)),
         ("persistence", pos(&late, a, 1, 65535, 2)),
         ("combined", middle.clone().and(event.clone())),
+        ("event-exact", event.clone()),
+        ("event-prefix", prefix.clone()),
+        ("year-range", year.clone()),
+        ("rating-range", elo.clone()),
+        ("metadata-conjunction", year.and(elo).and(prefix)),
         ("negative", middle.clone().negate()),
         ("or-fallback", middle.clone().or(event)),
         ("nested-and", early.and(middle)),
@@ -200,13 +237,16 @@ fn main() {
     reopened
         .read(&c, |s| {
             assert_eq!(s.verify()?, s.verify_research_hybrid()?);
+            if metadata {
+                assert_eq!(s.verify()?, s.verify_research_metadata()?);
+            }
             Ok(())
         })
         .unwrap();
     reopened.close();
     println!(
         "{}",
-        json!({"control_bytes":control_bytes,"hybrid_bytes":hybrid_bytes,"build_ns":build_ns,"cases":reports,"explorer_cases":explorer,
+        json!({"control_bytes":control_bytes,"hybrid_bytes":hybrid_bytes,"position_only_bytes":positions_bytes,"metadata_build_ns":metadata_build_ns,"build_ns":build_ns,"cases":reports,"explorer_cases":explorer,
         "samples":7,"scope":"experimental native query gate with two fixed hot keys, validated same-snapshot page semantics; not full release qualification"})
     );
 }
