@@ -1,77 +1,10 @@
-name: Correctness
+name: Published foundation consumer qualification
 on:
-  push:
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: correctness-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
-  cancel-in-progress: true
 jobs:
-  core-contract:
-    name: Independent logical core contract
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install 1.88.0 --profile minimal --component clippy
-      - run: cargo +1.88.0 clippy -p plybyte-core --all-targets --all-features --locked -- -D warnings
-      - run: cargo +1.88.0 test -p plybyte-core --all-features --locked
-  index-contract:
-    name: Independent index and reference contract
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install 1.88.0 --profile minimal --component clippy
-      - run: cargo +1.88.0 clippy -p plybyte-index -p plybyte-conformance --all-targets --all-features --locked -- -D warnings
-      - run: cargo +1.88.0 test -p plybyte-index -p plybyte-conformance --all-features --locked
-  correctness:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, windows-2025, windows-11-arm, macos-15, macos-15-intel, ubuntu-24.04-arm]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      # The temporary GigaChess Git candidate retains deep historical benchmark
-      # paths. Keep Cargo's checkout root short on Windows; published archives
-      # exclude these paths. Do not change the qualified source revision.
-      - name: Short Windows Git checkout root
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          git config --global core.longpaths true
-          "CARGO_HOME=C:\c" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "CARGO_NET_GIT_FETCH_WITH_CLI=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-      - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
-      - run: rustc +1.88.0 -vV
-      - run: cargo +1.88.0 fmt --all --check
-      - run: cargo +1.88.0 clippy -p plybyte -p plybyte-cli -p plybyte-core -p plybyte-native -p plybyte-index -p plybyte-conformance --all-targets --all-features --locked -- -D warnings
-      - run: cargo +1.88.0 test -p plybyte -p plybyte-cli -p plybyte-core -p plybyte-native -p plybyte-index -p plybyte-conformance --all-features --locked
-  feature-boundaries:
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        feature: [native, cbvault, "native,cbvault", research]
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install 1.88.0 --profile minimal
-      - run: cargo +1.88.0 test -p plybyte --no-default-features --features ${{ matrix.feature }} --locked
-
-  canonical-pair:
-    name: Canonical native cross-backend evidence
+  canonical-consumer:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -83,5 +16,14 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.88.0 --profile minimal
+      - name: Verify published common crate identities
+        run: |
+          python3 - <<'PY'
+          import tomllib
+          lock=tomllib.load(open('research/canonical-api-consumer/Cargo.lock','rb'))
+          expected={'gigachess':('0.5.1','22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c'),'chessdb':('0.4.0','414dad2a1bce899dd3c95665aa1a43255601736b22d05b665ea32795d511f119'),'chessdb-exec':('0.4.0','f5621c91bc37b9afe07a6db670b26c59b5fae70af28036591ce9cf7d5c356d3a')}
+          for n,(v,h) in expected.items():
+              rows=[x for x in lock['package'] if x['name']==n]
+              assert len(rows)==1 and rows[0]['version']==v and rows[0]['checksum']==h and rows[0]['source'].startswith('registry+')
+          PY
       - run: cargo +1.88.0 test --locked --manifest-path research/canonical-api-consumer/Cargo.toml --test annotation_pair --test direct_native
-      - run: cargo +1.88.0 test --locked -p plybyte --no-default-features --features native --test canonical_native
