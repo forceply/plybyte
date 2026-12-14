@@ -47,7 +47,10 @@ jobs:
             cli="$RUNNER_TEMP/plybyte-build/release/plybyte"
             "$cli" create "$RUNNER_TEMP/source.pb" compact > evidence/source-create.json
             "$cli" import "$RUNNER_TEMP/source.pb" "$RUNNER_TEMP/public-native/native/$stem.cbh" > evidence/source-import.json
-            "$cli" export "$RUNNER_TEMP/source.pb" "$RUNNER_TEMP/source.pgn" > evidence/source-export.json
+            "$cli" export "$RUNNER_TEMP/source.pb" "$RUNNER_TEMP/source.jsonl" > evidence/source-export.json
+            sha256sum "$RUNNER_TEMP/source.jsonl" > evidence/source-jsonl.sha256
+            cargo +1.97.1 build --release --locked --manifest-path research/current-driver-bench/Cargo.toml --bin project_mainlines --target-dir "$RUNNER_TEMP/plybyte-build"
+            "$RUNNER_TEMP/plybyte-build/release/project_mainlines" "$RUNNER_TEMP/source.jsonl" "$RUNNER_TEMP/source.pgn" > evidence/mainline-projection.json
             python3 -m venv "$RUNNER_TEMP/oracle-venv"
             "$RUNNER_TEMP/oracle-venv/bin/pip" install 'chess==1.11.2'
             "$RUNNER_TEMP/oracle-venv/bin/python" research/current-driver-bench/external/realistic.py "$RUNNER_TEMP/source.pgn" "$RUNNER_TEMP/corpus"

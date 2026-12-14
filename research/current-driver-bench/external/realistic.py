@@ -34,7 +34,7 @@ with source.open(encoding="utf-8",errors="strict") as f,(out/"common.pgn").open(
                     if b.castling_rights!=root.castling_rights or b.has_legal_en_passant():
                         hits[j].append(-1)
                     else:hits[j].append(ply)
-        if hits[0]!=[0] or len(hits[1])>1 or any(not 0<x<=16 for x in hits[1]):
+        if hits[0]!=[0] or len(hits[1])>1 or any(not 0<x<min(16,len(moves)) for x in hits[1]):
             skips["non_equivalent_position_occurrences"]+=1;continue
         if not moves:
             skips["empty"]+=1;continue
@@ -49,4 +49,4 @@ with source.open(encoding="utf-8",errors="strict") as f,(out/"common.pgn").open(
         if hits[1]:add("e4",count)
 assert count>=seen*0.9 and count>0,(count,seen,skips)
 (out/"oracle.json").write_text(json.dumps(oracle,indent=2)+"\n")
-(out/"derivation.json").write_text(json.dumps({"source_games":seen,"included_games":count,"mainline_plies":plies,"excluded":dict(skips),"projection":"standard legal mainlines, normalized event/round, no comments or variations","position_contract":"root/e4 unique occurrences, e4 within 16 plies"},indent=2)+"\n")
+(out/"derivation.json").write_text(json.dumps({"source_games":seen,"included_games":count,"mainline_plies":plies,"excluded":dict(skips),"projection":"standard legal mainlines, normalized event/round, no comments or variations","position_contract":"root/e4 unique occurrences, e4 with a continuation before the 16-ply index boundary"},indent=2)+"\n")

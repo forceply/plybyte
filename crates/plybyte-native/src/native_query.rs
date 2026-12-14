@@ -432,7 +432,13 @@ impl Pinned<'_> {
             if limit > 0 && domain.all_games() && total == Some(self.next_id - 1) {
                 let first = after.map_or(1, |id| id.0.saturating_add(1));
                 let end = first.saturating_add(limit as u64 + 1).min(self.next_id);
-                keys.extend((first..end).map(|id| q::SortKey::by_id(GameId(id))));
+                c.check()?;
+                for id in first..end {
+                    if (id - first) & 63 == 63 {
+                        c.check()?;
+                    }
+                    keys.push(q::SortKey::by_id(GameId(id)));
+                }
                 diag.eligible_headers += keys.len() as u64;
             } else if limit > 0 {
                 let lower = after.map(key);
