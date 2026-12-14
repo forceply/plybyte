@@ -3554,14 +3554,22 @@ impl Pinned<'_> {
                 return Ok((page, Default::default()));
             }
         }
+        #[cfg(feature = "research")]
+        if _hybrid {
+            if let Some(page) = research_metadata::exact_page(self, query, request, c)? {
+                return Ok((page, Default::default()));
+            }
+            if let Some(native) = c.native() {
+                if let Some(page) =
+                    research_hybrid::exact_mainline_page(self, query, request, native)?
+                {
+                    return Ok((page, Default::default()));
+                }
+            }
+        }
         // A selected-field scan is eligible only when no supplemental
         // uncertainty can override the native dictionary facts.
-        #[cfg(feature = "research")]
-        let packed_text =
-            _hybrid && research_metadata::seal(self.tables, self.tx, self.sid)?.is_some();
-        #[cfg(not(feature = "research"))]
-        let packed_text = false;
-        if !packed_text && !self.uncertain_text && query.sort() == q::Sort::Id {
+        if !self.uncertain_text && query.sort() == q::Sort::Id {
             if let q::Expr::Atom(q::RecordAtom::Metadata(q::MetadataAtom::Text { field, .. })) =
                 query.expression()
             {

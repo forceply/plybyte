@@ -72,9 +72,13 @@ fn check(db: &NativeDatabase, targets: &[Start], c: &Cancel, metadata: bool) -> 
 }
 fn main() {
     let args: Vec<_> = std::env::args_os().collect();
-    assert!(args.len() == 3 || args.len() == 4);
-    let metadata = args.get(3).is_some_and(|x| x == "--metadata");
-    assert!(args.len() == 3 || metadata);
+    assert!(args.len() >= 3 && args.len() <= 5);
+    let metadata = args.iter().skip(3).any(|x| x == "--metadata");
+    let auto_hot = args.iter().skip(3).any(|x| x == "--auto-hot");
+    assert!(args
+        .iter()
+        .skip(3)
+        .all(|x| x == "--metadata" || x == "--auto-hot"));
     let src = Path::new(&args[1]);
     let dir = PathBuf::from(&args[2]);
     std::fs::create_dir_all(&dir).unwrap();
@@ -99,7 +103,7 @@ fn main() {
     let sid = db.snapshot_id().unwrap();
     let t = Instant::now();
     let sid = db
-        .configure_research_hybrid(sid, &targets[..2], &c)
+        .configure_research_hybrid_auto(sid, &targets[..2], if auto_hot { 512 } else { 0 }, &c)
         .unwrap();
     let build_ns = t.elapsed().as_nanos() as u64;
     let positions_bytes = db.compact_copy(&dir.join("positions-before.pb")).unwrap();
@@ -251,7 +255,7 @@ fn main() {
     db.close();
     println!(
         "{}",
-        json!({"compact_control_bytes":compact_before,"hybrid_compacted_bytes":compact_hybrid,"position_only_bytes":positions_bytes,"metadata_enabled":metadata,"build_ns":build_ns,
+        json!({"compact_control_bytes":compact_before,"hybrid_compacted_bytes":compact_hybrid,"position_only_bytes":positions_bytes,"metadata_enabled":metadata,"auto_hot":auto_hot,"build_ns":build_ns,
         "mutation_and_pinned_reader_check_ns":mutation_ns,"concurrent_commit_ns":commit_ns,"paired_tree_replace_ns":paired_replacements,"control_post_mutation_allocated_bytes":control_allocated,"control_post_mutation_compacted_bytes":control_compacted_after,"post_mutation_allocated_bytes":allocated,"post_mutation_compacted_bytes":after,
         "initial_queries":query_reports,"rollback_failed_batch":true,"cancelled_batch":true,"receipt_retry":true,"live_old_snapshot_verified":true,
         "reopen_verified":true,"compact_copy_verified":true,"prior_copy_verified":true,"stale_generation_fallback":true,

@@ -123,6 +123,57 @@ pub(super) fn encode(ids: &[u16]) -> Vec<u8> {
     }
     v
 }
+// Count-only requests read the maintained cardinality and validate the
+// physical shape. Full verification independently reconstructs every member.
+fn cardinality(v: &[u8]) -> Result<usize> {
+    if v.len() < 5 {
+        return Err(bad("research posting cardinality shape"));
+    }
+    let n = u32::from_le_bytes(v[1..5].try_into().unwrap()) as usize;
+    if n == 0 || n > GROUP as usize {
+        return Err(bad("research posting cardinality"));
+    }
+    match v[0] {
+        0 if n <= 4096 && v.len() == 5 + 2 * n => Ok(n),
+        1 if n > 4096 && v.len() == 8197 => Ok(n),
+        _ => Err(bad("research posting cardinality codec")),
+    }
+}
+// Mutating a dense bitmap does not require expanding 65K IDs.
+// The only conversion occurs when crossing the sparse/dense threshold.
+pub(super) fn edit(v: Option<&[u8]>, lane: u16, add: bool) -> Result<Option<Vec<u8>>> {
+    if let Some(v) = v {
+        let n = cardinality(v)?;
+        if v[0] == 1 && (add || n > 4097) {
+            let at = 5 + usize::from(lane) / 8;
+            let mask = 1u8 << (lane % 8);
+            if (v[at] & mask != 0) == add {
+                return Err(bad("research dense posting membership"));
+            }
+            let mut out = v.to_vec();
+            if add {
+                out[at] |= mask;
+            } else {
+                out[at] &= !mask;
+            }
+            let next = if add { n + 1 } else { n - 1 };
+            if next > GROUP as usize {
+                return Err(bad("research dense posting overflow"));
+            }
+            out[1..5].copy_from_slice(&(next as u32).to_le_bytes());
+            return Ok(Some(out));
+        }
+    }
+    let mut ids = v.map(decode).transpose()?.unwrap_or_default();
+    match (ids.binary_search(&lane), add) {
+        (Err(i), true) => ids.insert(i, lane),
+        (Ok(i), false) => {
+            ids.remove(i);
+        }
+        _ => return Err(bad("research posting membership")),
+    }
+    Ok((!ids.is_empty()).then(|| encode(&ids)))
+}
 pub(super) fn decode(v: &[u8]) -> Result<Vec<u16>> {
     if v.len() < 5 {
         return Err(bad("research metadata posting shape"));
@@ -185,21 +236,17 @@ pub(super) fn update(
         .chain(b.difference(&a).map(|k| (k, true)))
     {
         c.check()?;
-        let mut ids = tables
-            .meta
-            .get(t, k)
-            .map_err(io)?
-            .map(decode)
-            .transpose()?
-            .unwrap_or_default();
-        match (ids.binary_search(&lane), add) {
-            (Err(i), true) => ids.insert(i, lane),
-            (Ok(i), false) => {
-                ids.remove(i);
-            }
-            _ => return Err(bad("research metadata mutation membership")),
+        let prior = tables.meta.get(t, k).map_err(io)?;
+        let next = edit(prior, lane, add)?;
+        if let Some(v) = prior {
+            xor_record(&mut s.digest, 67, k, v);
         }
-        put(tables, t, s, k, &ids)?;
+        if let Some(v) = next {
+            xor_record(&mut s.digest, 67, k, &v);
+            tables.meta.put(t, k, &v).map_err(io)?;
+        } else if !tables.meta.delete(t, k).map_err(io)? {
+            return Err(bad("research metadata missing deletion"));
+        }
     }
     Ok(())
 }
@@ -345,6 +392,121 @@ pub(super) fn safe_gate(p: &Pinned<'_>, e: &q::Expr<q::RecordAtom>) -> bool {
         _ => false,
     }
 }
+// Exact index-only page for a single certified scalar predicate.
+// One canonical value per record per field makes these posting ranges
+// disjoint. No header or replay is needed to prove membership.
+pub(super) fn exact_page(
+    p: &Pinned<'_>,
+    query: &q::Query,
+    request: &q::PageRequest,
+    c: &impl QueryCancel,
+) -> Result<Option<chessdb_exec::query::MeasuredPage>> {
+    if query.sort() != q::Sort::Id
+        || query.eligibility() != q::Eligibility::Games
+        || !matches!(
+            query.expression(),
+            q::Expr::Atom(q::RecordAtom::Metadata(_))
+        )
+        || !safe_gate(p, query.expression())
+        || seal(p.tables, p.tx, p.sid)?.is_none()
+    {
+        return Ok(None);
+    }
+    let domain = NativeDomain::get(p.tables, p.tx, p.sid)?;
+    if !domain.all_games() && p.tables.facts.stat(p.tx).map_err(io)?.entries != 0 {
+        return Ok(None);
+    }
+    let mut ranges = Vec::new();
+    required(query.expression(), &mut ranges);
+    if ranges.len() != 1 {
+        return Ok(None);
+    }
+    q::validate_capabilities(query, &NativeQueryCapabilities::page())
+        .map_err(shared_query_error)?;
+    let prepared = request
+        .prepare(p.sid, query, None)
+        .map_err(shared_query_error)?;
+    let after = prepared.boundary().map(|k| k.id());
+    let limit = request.limit();
+    let (lo, hi) = ranges.pop().unwrap();
+    let mut best = BTreeSet::new();
+    let mut n = 0u64;
+    use std::ops::Bound;
+    for row in p
+        .tables
+        .meta
+        .range(
+            p.tx,
+            &(
+                Bound::Included(lo.as_slice()),
+                Bound::Excluded(hi.as_slice()),
+            ),
+        )
+        .map_err(io)?
+    {
+        c.check()?;
+        let (k, v) = row.map_err(io)?;
+        if k.len() < PREFIX.len() + 9 {
+            return Err(bad("research metadata exact key"));
+        }
+        let group = u64::from_be_bytes(k[k.len() - 8..].try_into().unwrap());
+        if group > u64::MAX / GROUP {
+            return Err(bad("research metadata exact group"));
+        }
+        if request.wants_total() {
+            n = n
+                .checked_add(cardinality(v)? as u64)
+                .ok_or_else(|| bad("research metadata total"))?;
+        }
+        if limit == 0 || after.is_some_and(|a| group < a.0 / GROUP) {
+            continue;
+        }
+        // For an arbitrary value range, retain only the smallest page+1 IDs.
+        // Later shards of a value may be skipped once the retained boundary
+        // is before this shard, but still contribute to counted totals.
+        if best.len() > limit
+            && best
+                .last()
+                .is_some_and(|k: &q::SortKey| k.id().0 / GROUP < group)
+        {
+            continue;
+        }
+        for lane in decode(v)? {
+            let id = GameId(group * GROUP + u64::from(lane));
+            if after.is_some_and(|a| id <= a) {
+                continue;
+            }
+            let k = q::SortKey::by_id(id);
+            if best.len() > limit && best.last().is_some_and(|last| k >= *last) {
+                break;
+            }
+            best.insert(k);
+            if best.len() > limit + 1 {
+                best.pop_last();
+            }
+        }
+    }
+    let more = best.len() > limit;
+    if more {
+        best.pop_last();
+    }
+    let total = request.wants_total().then_some(n);
+    let mut diagnostics = chessdb_exec::query::ExecutionDiagnostics::default();
+    diagnostics.header_only = true;
+    diagnostics.resumed_id_scan = after.is_some() && !request.wants_total();
+    diagnostics.matches = total.unwrap_or(best.len() as u64 + u64::from(more));
+    let page = prepared
+        .finish_ordered(
+            best.into_iter().collect::<Vec<_>>().into_iter(),
+            more,
+            total,
+        )
+        .map_err(shared_query_error)?;
+    Ok(Some(chessdb_exec::query::MeasuredPage {
+        page,
+        diagnostics,
+    }))
+}
 pub(super) fn candidates(
     p: &Pinned<'_>,
     query: &q::Query,
@@ -441,6 +603,22 @@ pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn dense_edits_and_threshold() {
+        let members: Vec<u16> = (0..4096).collect();
+        let v = encode(&members);
+        let dense = edit(Some(&v), 65535, true).unwrap().unwrap();
+        assert_eq!(cardinality(&dense).unwrap(), 4097);
+        assert_eq!(dense[0], 1);
+        let more = edit(Some(&dense), 65534, true).unwrap().unwrap();
+        assert_eq!(cardinality(&more).unwrap(), 4098);
+        assert!(edit(Some(&more), 65534, true).is_err());
+        assert!(edit(Some(&more), 65533, false).is_err());
+        let dense = edit(Some(&more), 65534, false).unwrap().unwrap();
+        let sparse = edit(Some(&dense), 65535, false).unwrap().unwrap();
+        assert_eq!(sparse, v);
+        assert_eq!(decode(&sparse).unwrap(), members);
+    }
     #[test]
     fn posting_roundtrip() {
         for n in [1, 4096, 4097, 65536] {

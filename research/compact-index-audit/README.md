@@ -449,3 +449,71 @@ and the original standard million-game corpus dispatched as
 9c5739761acbb520bbba441d1409bd6613401a88, with query suite
 49320829482 and transaction suite 49320834732. Neither V4
 nor combined 100K metadata is promoted by the V3 result.
+
+## V3 million-game screen; V4 and B06 qualification
+
+49320958997 completed on pinned V3 9f00c344, original standard
+CBH tier, one million committed games. Compact 407,187,456 B;
+hybrid with 512 learned hot keys 624,922,624 B (1.5347x).
+Build 32.881 s; peak screen RSS 855,584 KiB; all implemented
+parity/reconstruction/reopen checks passed. Absent counted
+position 4752.452 -> 24.976 ms; absent explorer
+3602.442 -> 23.945 ms (three measured triples).
+**Fixture defect:** game 1 generated root-equivalent early,
+middle and terminal targets, so their measurements are NOT
+independent positive midgame/terminal qualification. The
+import report also records incomplete source metadata coverage;
+parity concerns the imported logical records, not all proprietary
+source facts. Preserve the original run as a limited scale
+screen, not final million-game acceptance.
+
+49318117009 projected 100K combined B06 passed: Compact
+24,588,288 B; position-only 42,094,592 B; combined
+44,871,680 B (1.825x). Metadata increment 2,777,088 B,
+build 0.335 s. Exact event 27.721 -> 7.856 ms; prefix
+27.818 -> 7.821; root filtered explorer 103.573 -> 10.747.
+Year and conjunction fixtures zero matches; rating range
+one match; do not generalize those speedups.
+
+49320829482 V4 projected 25K/100K query/explorer passed.
+100K position footprint 42,184,704 B; e4 combined explorer
+209.353 -> 17.742 ms, event-filtered 85.772 -> 53.169.
+25K e4 51.067 -> 4.623. V4 original rich 100K transactional
+49320834732 also passed, 214,855,680 B vs 147,542,016 B,
+median paired durable replacement 0.264054/0.406309 ms.
+These are fixed two-key transaction and query tests, not yet
+a complete learned V4+B06 portfolio.
+
+## Next candidate: corrected fixtures and exact scalar pages
+
+Workload sample now selects a rated nonempty standard-start
+game with at least 24 plies and three distinct nonroot boards.
+Metadata event, prefix, year and rating ranges derive from
+the same actual header; positive source-derived cases must
+not be empty. Sample ID, plies and bounds recorded. Count-only
+parity added. Old results remain immutable.
+
+The new research-only scalar path handles a single certified
+text exact/prefix or numeric/rating range for ID order and
+Games eligibility, using maintained shard cardinalities and
+bounded page+1 selection. The all-games/domain and uncertainty
+checks are mandatory; unsupported or complex predicates
+continue through the authoritative evaluator. Dense bitmap
+edits now change the bit/cardinality directly without expanding
+all members, except at codec thresholds. Exact first-mainline
+rows also answer simple positive mainline position pages when
+standard-start and all-games proofs are current, the window
+starts at 1 and persistence is 1. Later start windows and
+variation/persistence cases retain replay. No production
+caller opts in.
+
+New same-corpus projected Reference comparison suite verifies
+IDs, totals, continuation statistics, rows and independently
+bound resumed cursors, records timing mode 3 and actual file
+bytes. Reference timings include its scoped read admission
+(unlike modes 0-2 in the existing pinned snapshot), so any
+small latency difference must be interpreted accordingly.
+Combined learned hot/metadata rich 100K scale suite also
+exercises full transactional checks after edits with automatic
+selection. Corrected million-game combined suite prepared,
+pending smaller-tier evidence.
