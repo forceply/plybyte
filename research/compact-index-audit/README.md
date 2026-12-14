@@ -1205,3 +1205,31 @@ New same-snapshot Adaptive order arm (mode 5) versus
 old Adaptive and ordered Full on both conjunction orders,
 30 paired blocks. No new speed claim until hosted result.
 Prior blocked ID-only decoder changes excluded.
+
+## Full distinctive corpus-wide evidence benefit; rich 100K scale follow-up
+
+49392897445 PASS at 2654c8226d1bbe6ce0077629d26d9f41ab475ce4,
+original rich 25K; 30 paired blocks; complete ordered
+witness counts and field digests match canonical replay.
+Adaptive candidate stream + replay / Full direct stream
+median ms: root (25,184 witnesses) 183.090038/4.193495;
+early (14,310) 105.231084/2.399253; early finite window
+23.379375/2.388666; rare branch .013062/.014889;
+branch window .011204/.014819; mainline absent
+.011390/.014524. Full has a genuinely distinct dense
+cross-record evidence advantage (43.7x/43.9x/9.8x)
+under the measured execution paths, unlike individual
+game witnesses. No general search superiority claim.
+Compacted 10,911,744 / 19,800,064 / 111,607,808 B
+(Compact / Adaptive / legacy Full). Full costs 5.64x
+Adaptive size. Further research is justified, not yet
+profile retention or format approval.
+
+Scale follow-up uses actual original rich 100K, not
+repeated 25K, adds root/e4 mainline-only and finite
+mainline window evidence, preserves all previous
+all-variation and rare controls and 30 paired blocks,
+records actual copy/build and compacted bytes. Existing
+25K qualification remains immutable. No new result yet.
+Adaptive frequency order run 49392007422 still pending.
+Unqualified ID decoder remains excluded.

@@ -198,10 +198,17 @@ fn main() {
         .board()
         .unwrap();
         let mut reports = Vec::new();
+        assert_eq!(count, 100_000, "original rich scale expected");
         for (name, expr) in [
             ("root", query(&Board::startpos(), all, 1, u16::MAX, 1)),
             ("early", query(&early, all, 1, u16::MAX, 1)),
             ("early-window", query(&early, all, 1, 1, 1)),
+            (
+                "root-mainline",
+                query(&Board::startpos(), main, 1, u16::MAX, 1),
+            ),
+            ("early-mainline", query(&early, main, 1, u16::MAX, 1)),
+            ("early-mainline-window", query(&early, main, 1, 1, 1)),
             ("branch", branch.clone()),
             ("branch-window", query(&b, all, label, label, 1)),
             ("mainline", mainline.clone()),
@@ -226,7 +233,7 @@ fn main() {
         }
         println!(
             "{}",
-            json!({"records":count,"compact_bytes":compact_bytes,"adaptive_bytes":adaptive_bytes,"full_bytes":full_bytes,"cases":reports,
+            json!({"records":count,"compact_bytes":compact_bytes,"adaptive_bytes":adaptive_bytes,"full_bytes":full_bytes,"compact_copy_ns":compact_copy_ns,"adaptive_ready_verified_ns":adaptive_ready_ns,"full_ready_verified_ns":full_ready_ns,"cases":reports,
         "scope":"cross-record complete exact occurrence streams; same canonical evidence digest; Adaptive candidate+replay vs Full direct groups; 30 paired batches; experimental only"})
         );
         return;

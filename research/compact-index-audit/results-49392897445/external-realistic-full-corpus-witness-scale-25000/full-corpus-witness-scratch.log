@@ -1,0 +1,2 @@
+routing-spool phase=build partitions=4096 peak_scratch_bytes=19349868 peak_sort_records=615 buffer_budget_bytes=16760832 peak_sort_payload_bytes=9840
+routing-spool phase=verify partitions=4096 peak_scratch_bytes=19349868 peak_sort_records=615 buffer_budget_bytes=16760832 peak_sort_payload_bytes=9840
