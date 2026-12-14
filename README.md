@@ -1,29 +1,53 @@
 # PlyByte
 
-**Native chess database engine for Rust — a ForcePly project.**
+**Native, transactional chess database engine for Rust.**
 
-PlyByte provides transactional game editing and optimized reference-database
-search through one typed API. It uses official LMDB 1.0.3, Heed3 and compact
-native chess representations from GigaChess. Search contracts are shared with
-CBVault through ChessDB; the default public facade does not require a database
-adapter or a separate query language.
+PlyByte is ForcePly's own writable database engine: compact binary game storage, durable edits, configurable indexes and high-performance chess search. One shared ChessDB query contract serves both personal game collections and large reference databases, while the native LMDB engine owns storage and execution.
 
-> **Developer preview 0.3:** The API and physical database format are
-> experimental. Keep canonical JSONL backups of important data. Before 1.0,
-> breaking changes may be made without compatibility layers.
+[![Rust 1.88+](https://img.shields.io/badge/Rust-1.88%2B-orange)](https://www.rust-lang.org/) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-## Features
+## Version 0.3.0
 
-- Durable transactions and snapshot-scoped reads; compact, personal and
-  reference index configurations.
-- Typed metadata, exact-position, fragment, Material, annotation and
-  variation-aware search with explicit backend capabilities.
-- Inclusive move windows, persistence, cancellation, count-optional pagination
-  and separately collected occurrence witnesses.
-- Annotated PGN and canonical JSONL import/export; optional native ChessBase
-  CBH and 2CBH import through CBVault.
-- Opening continuation statistics, index maintenance, verification and
-  compacted copies.
+The first public Rust and native CLI release is in final registry qualification. The engine is implemented; no crates.io availability or stable physical format is claimed until publication. Pre-1.0 API and storage formats can change. Keep canonical JSONL backups.
+
+### What PlyByte offers
+
+- **Transactional editing:** official LMDB 1.0.3, snapshot-scoped reads, durable insert/replace/delete, explicit conflict handling and verified compacted copies.
+- **Chess-aware search:** typed metadata, exact positions, fragments, Material and pawn conditions, annotation membership, variations, move windows, persistence, counts, bounded pagination and separate witnesses.
+- **Native opening exploration:** continuation statistics, ranked game pages and snapshot-bound reusable preparation.
+- **Configurable indexes:** choose compact storage, personal metadata/advanced search or a heavily indexed reference database; opening acceleration is independently configurable.
+- **Direct exchange:** annotated PGN, canonical logical JSONL and optional native CBH/2CBH import through published CBVault 0.6.0, without intermediate PGN.
+- **Shared foundation:** ChessDB 0.4.0, GigaChess 0.5.1, Board96 positions and compact 16-bit moves2.
+
+## Performance and design trade-offs
+
+Earlier paired native qualification demonstrated the benefits of conservative reachability pruning, terminal classification and borrowed move traversal. In a 25k-game four-worker comparison with the then-current CBVault baseline, matching query output was checked:
+
+| Workload | PlyByte auto | CBVault historical | Relative result |
+|---|---:|---:|---|
+| Rare fragment | 4.27 ms | 42.85 ms | **10.0× faster** |
+| Compound mirrored fragment | 4.65 ms | 54.70 ms | **11.8× faster** |
+| Ending + position | 5.24 ms | 41.07 ms | **7.8× faster** |
+| Initial fragment | 4.62 ms | 1.92 ms | 2.4× slower |
+| Strict last two moves | 8.78 ms | 5.15 ms | 1.7× slower |
+
+[Historical paired run](https://github.com/forceply/plybyte/actions/runs/47317198597). These are not final 0.3.0 versus published CBVault 0.6.0 results.
+
+Earlier million-game reference-profile qualification measured a counted initial-position page in 0.247 ms and a cached opening aggregate in 0.007 ms. Durable single-game edits and inserts/deletes measured approximately 0.4–2.2 ms in a separate million-game qualification. Index construction and storage costs matter: historical compacted one-million-game files were approximately 389 MB for Compact, 389 MB for Opening-only, 1.12 GB for Personal and 4.63 GB for Reference.
+
+[Performance evidence and comparison boundaries](docs/performance-0.3.md) · [Native qualification](https://github.com/forceply/plybyte/actions/runs/49180608018)
+
+## Architecture
+
+| Layer | Role |
+|---|---|
+| PlyByte facade | Native database, scoped reads, transactional writes and query API |
+| ChessDB / ChessDB Exec | Shared typed record, capability, query, witness, cancellation and explorer contracts |
+| GigaChess | Chess rules, Board96 and moves2 |
+| PlyByte native / index | Binary game storage, candidate planning, exact validation, persistent indexing |
+| Heed3 / LMDB 1.0.3 | Single authoritative storage engine and native transactions |
+
+No separate SQL storage or mandatory second database engine. Persistent acceleration and preparation are choices, not prerequisites for opening a compact database. Source-local identity, read snapshots and transaction generations are explicit.
 
 ## Getting started
 
@@ -74,8 +98,10 @@ bindings are not part of this release.
 ## Related projects
 
 - [GigaChess](https://github.com/itshak/gigachess-rs): chess rules, Board96 and moves2.
-- [ChessDB](https://github.com/itshak/chessdb): shared native query contracts.
+- [ChessDB](https://github.com/forceply/chessdb): shared native query contracts.
 - [CBVault](https://github.com/itshak/cbvault): native ChessBase access.
+- [ScidVault](https://github.com/forceply/scidvault): native SCID access.
+- [PlyBridge](https://github.com/itshak/plybridge): database conversion application.
 
 See [integration evidence](docs/canonical-native-v03-integration.md),
 [release preparation](release/README.md), and the
