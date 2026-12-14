@@ -1237,6 +1237,47 @@ pub fn aggregate_bits(
     Ok(stats)
 }
 
+/// Canonical native adapter: full exact key, collision-checked singleton,
+/// ID-ordered occurrence groups, including variations and original ply labels.
+/// A false visitor return stops at the first complete group.
+#[doc(hidden)]
+pub fn visit_shared_exact_groups(
+    r: &impl DiskRead,
+    source: &impl Source,
+    target: &chessdb::query::ExactPosition,
+    c: &Cancel,
+    after: Option<GameId>,
+    visit: impl FnMut(&[Hit]) -> Result<bool>,
+) -> Result<()> {
+    visit_exact_from(
+        r,
+        &Key::from_shared_position(target),
+        DEFAULT_BITS,
+        source,
+        c,
+        after,
+        None,
+        visit,
+    )
+}
+
+/// Count distinct mainline records from the maintained first-hit aggregate.
+/// None denotes a rare/singleton position, requiring the ordinary visitor.
+#[doc(hidden)]
+pub fn shared_cached_mainline_count(
+    r: &impl DiskRead,
+    target: &chessdb::query::ExactPosition,
+    c: &Cancel,
+) -> Result<Option<u64>> {
+    let Some(bytes) = r.get(&akey(&Key::from_shared_position(target)), MAX_BLOCK)? else {
+        return Ok(None);
+    };
+    let stats = sidecar::read_stats(&bytes, 0, c)?;
+    Ok(Some(stats.values().try_fold(0u64, |n, s| {
+        n.checked_add(s.count).ok_or_else(|| err("count overflow"))
+    })?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1632,45 +1673,4 @@ mod tests {
             assert!(m.records.is_empty());
         }
     }
-}
-
-/// Canonical native adapter: full exact key, collision-checked singleton,
-/// ID-ordered occurrence groups, including variations and original ply labels.
-/// A false visitor return stops at the first complete group.
-#[doc(hidden)]
-pub fn visit_shared_exact_groups(
-    r: &impl DiskRead,
-    source: &impl Source,
-    target: &chessdb::query::ExactPosition,
-    c: &Cancel,
-    after: Option<GameId>,
-    visit: impl FnMut(&[Hit]) -> Result<bool>,
-) -> Result<()> {
-    visit_exact_from(
-        r,
-        &Key::from_shared_position(target),
-        DEFAULT_BITS,
-        source,
-        c,
-        after,
-        None,
-        visit,
-    )
-}
-
-/// Count distinct mainline records from the maintained first-hit aggregate.
-/// None denotes a rare/singleton position, requiring the ordinary visitor.
-#[doc(hidden)]
-pub fn shared_cached_mainline_count(
-    r: &impl DiskRead,
-    target: &chessdb::query::ExactPosition,
-    c: &Cancel,
-) -> Result<Option<u64>> {
-    let Some(bytes) = r.get(&akey(&Key::from_shared_position(target)), MAX_BLOCK)? else {
-        return Ok(None);
-    };
-    let stats = sidecar::read_stats(&bytes, 0, c)?;
-    Ok(Some(stats.values().try_fold(0u64, |n, s| {
-        n.checked_add(s.count).ok_or_else(|| err("count overflow"))
-    })?))
 }
