@@ -27,6 +27,7 @@ fn main() {
     let args: Vec<_> = std::env::args_os().collect();
     assert!(args.len() >= 3 && args.len() <= 10);
     let routed = args.iter().skip(3).any(|x| x == "--routed");
+    let full_order_only = args.iter().skip(3).any(|x| x == "--full-order-only");
     let full_gate_only = args.iter().skip(3).any(|x| x == "--full-gate-only");
     let material_only = args.iter().skip(3).any(|x| x == "--material-only");
     let summary = args.iter().skip(3).any(|x| x == "--summary");
@@ -39,10 +40,11 @@ fn main() {
         || x == "--summary"
         || x == "--material-only"
         || x == "--full-gate-only"
+        || x == "--full-order-only"
         || x == "--routed"
         || x.to_str().is_some_and(|s| s.starts_with("--reference="))));
     assert!(!material_only || summary);
-    let repeats = if full_gate_only {
+    let repeats = if full_gate_only || full_order_only {
         31
     } else if scale {
         4
@@ -282,7 +284,8 @@ fn main() {
         ("metadata-conjunction", year.and(elo).and(prefix)),
         ("negative", middle.clone().negate()),
         ("or-fallback", middle.clone().or(event)),
-        ("nested-and", early.and(middle)),
+        ("nested-and", early.clone().and(middle.clone())),
+        ("nested-and-reversed", middle.and(early)),
     ];
     if summary {
         use chessdb::material::{Count, MaterialCondition};
@@ -326,6 +329,11 @@ fn main() {
                 "persistence" | "combined" | "nested-and" | "negative" | "or-fallback"
             )
         });
+    }
+    if full_order_only {
+        cases.retain(|(label, _)| matches!(*label, "nested-and" | "nested-and-reversed"));
+    } else {
+        cases.retain(|(label, _)| *label != "nested-and-reversed");
     }
     let mut reports = Vec::new();
     for (label, expr) in cases {
@@ -400,7 +408,7 @@ fn main() {
     let mut explorer = Vec::new();
     for (label, board) in opening_targets
         .into_iter()
-        .filter(|_| !material_only && !full_gate_only)
+        .filter(|_| !material_only && !full_gate_only && !full_order_only)
     {
         let target = q::ExactPosition::from_board(&board);
         for filtered in [false, true] {

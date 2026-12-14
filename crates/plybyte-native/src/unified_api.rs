@@ -3720,11 +3720,22 @@ impl Pinned<'_> {
                     table: self.tables.index,
                     tx: self.tx,
                 };
-                let mut best: Option<Vec<GameId>> = None;
+                // Ordering only: missing directory means singleton OR absent,
+                // never proven absence. The exact visitor certifies every gate.
+                let mut ranked = Vec::with_capacity(targets.len());
+                let multi = targets.len() > 1;
                 for target in targets {
-                    let limit = best
-                        .as_ref()
-                        .map_or((self.count()? / 4).min(65536) as usize, Vec::len);
+                    let hint = if multi {
+                        mutable::shared_position_game_count_hint(&index, target)?.unwrap_or(1)
+                    } else {
+                        1
+                    };
+                    ranked.push((hint, target));
+                }
+                ranked.sort_by_key(|x| x.0);
+                let mut best: Option<Vec<GameId>> = None;
+                let limit = (self.count()? / 4).min(65536) as usize;
+                for (_, target) in ranked {
                     if limit == 0 {
                         break;
                     }
@@ -3747,7 +3758,10 @@ impl Pinned<'_> {
                         },
                     )?;
                     if !exceeded {
+                        // Every candidate is verified by the canonical query,
+                        // so one selective required position suffices.
                         best = Some(ids);
+                        break;
                     }
                 }
                 best.or(candidates)

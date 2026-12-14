@@ -1132,3 +1132,44 @@ packing wins space and slightly improves lookup over
 singleton-only. Not a whole-database footprint or
 semantic query result. 100K pending. Do not promote
 until physical and integrated mutable/semantic evidence.
+
+## Full gate and packed 100K PASS; frequency-order follow-up
+
+49380413325 exact 1a51b552 PASS, 30 paired blocks.
+100K counted routed / legacy Reference / Full gate ms:
+persistence .07136/608.92789/.05572;
+combined .05917/117.58061/.05410;
+nested AND .34735/662.53853/2.81381;
+negative 597.98735/596.95089/595.29935;
+OR fallback 670.42999/670.72536/672.92968.
+Full closes replay gap but nested AND still 8.1x routed.
+Likely unnecessary broad first required position scan;
+new candidate ranks required positions by existing cheap
+directory frequency hints and chooses first completed
+bounded list. Missing header is ranked as singleton/absent,
+never interpreted as no match. No hint used for membership.
+Final canonical query verifies every candidate. New
+focused 100K 30-block nested AND and reverse order test;
+not yet qualified. No new physical storage changes.
+
+49379009341 both physical tiers PASS. 100K isolated
+raw / singleton / shared exact pages compacted bytes
+220,094,464 / 189,726,720 / 169,439,232.
+All 6,227,361 raw rows byte-exact after compact/reopen.
+23.02% reduction vs raw, 10.69% vs singleton.
+Median 4,098 raw point probes: 1.28442/1.60772/1.56433 ms.
+Combined ~21.8% slower than raw; storage not free.
+These are isolated tables, not a native format or
+whole-file savings claim. Do not promote integrated
+Full storage merely on this evidence.
+
+Transfer interpretation: original rich 25K Compact
+10,911,744 B vs Adaptive 19,800,064 B saves 8,888,320 B.
+Measured verified Adaptive copy/build from Compact 2.537s.
+Simplified transfer crossover ~3.5 MB/s (28 Mbit/s)
+if the destination needs to rebuild and direct Adaptive
+transfer needs no equivalent verification/build cost.
+This is an illustrative model from local measurements,
+not measured network transfer. Archive/copy use without
+rebuild still saves bytes. Read-heavy users should not
+trade query latency for infrequent writes.
