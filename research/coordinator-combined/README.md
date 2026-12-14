@@ -121,3 +121,23 @@ covers negative, OR, middle, all branches, window, persistence, combined
 and nested conjunction with replay-control and resumed-page parity.
 Only successful paired measurements may establish recovery. No changes
 to normal production entry points or to agents' worktrees.
+
+## Mutable routed portfolio convergence
+
+Agent candidate 57cf93dce3929c234892b6f67d4ee1dff5d6b212 passed
+49345116509, including 25K and 100K projected queries and rich mutation
+tests. It replaces Bloom with direct 22-bit candidate routing optionally
+and introduces a new research seal format. This coordinator merge
+reconciles the borrowed seal reader with the new format, streams routed
+cold IDs directly into the existing prepared builder without a candidate
+vector, and explicitly falls back for hot keys omitted from routing when
+first-row coverage is absent. Exact mainline replay and metadata checks
+remain authoritative. Two independently constructed hybrid files from
+the same source contain Bloom or routed cold coverage, with identical
+hot selection and packed metadata. H2/T compare the same candidate
+executor and native observer on these files, and R/R2 remain full
+Reference controls. No summary build in this experiment, to isolate the
+position layout. All payload hashes, first/resumed pages, replay-control
+and prepared resource-limit checks remain mandatory. The prototype is
+not a release profile: in particular route build's current 25M-pair cap
+and write amplification are outstanding scale constraints.

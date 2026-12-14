@@ -517,3 +517,157 @@ Combined learned hot/metadata rich 100K scale suite also
 exercises full transactional checks after edits with automatic
 selection. Corrected million-game combined suite prepared,
 pending smaller-tier evidence.
+
+## Corrected V4 + B06 qualification and direct Reference screen
+
+49325283601 projected 25K Reference comparison passed. Compact
+6,840,320 B; complete learned 512-key V4+B06 12,791,808 B
+(1.870x); Reference allocated file 101,695,488 B (hybrid
+87.4% smaller). All tested pages, independently bound cursors,
+counts and explorer outputs matched. Seven timing triples
+plus Reference mode. Counted Reference/hybrid ms: early
+0.0365/0.6413, middle 0.0498/0.5820, absent 0.0227/0.5318,
+all branches 117.874/0.463, persistence 115.882/0.558,
+combined 23.966/0.320, event exact 0.0049/0.0033,
+prefix 4.658/0.0185, rating range 0.0931/0.0076.
+Explorer root 5.713/5.623, e4 4.655/3.716, e4 filtered
+12.572/1.301, early 0.376/0.560, middle 88.177/0.509,
+absent 90.616/0.543. Reference scope-read overhead included.
+Ordinary selective exact-position latency remains above 2x
+Reference. Do not claim performance objective met universally.
+
+49325290742 complete original rich 100K passed: Compact
+147,542,016 B; V4 learned position 216,330,240 B; complete
+219,332,608 B (1.487x). Position build 9.311 s; metadata
+0.259 s. Corrected source-derived fixtures had meaningful
+counts, including exact event 34,446, rating 9,923,
+early 59,449, middle 1. Counted native/hybrid ms: early
+259.939/1.975, all branches 1502.124/7.447, persistence
+1532.307/7.392, exact event 32.274/0.279, rating 24.911/0.040.
+Three measured timing triples. Full learned combined mutable
+test passed held snapshot, cancellation, rollback, receipt,
+reopen and reconstruction. Thirty paired replacement medians
+0.2532155/0.8243055 ms (3.26x). Write tradeoff retained.
+The exact candidate 8dd801998146e6e61d1ae3880a176d9048faefb4
+is pinned on research/compact-adaptive-native-indexes-combined-scale
+for the corrected complete million-game qualification.
+
+## B05 transactional 32-byte material summary candidate
+
+New independent generation/digest-sealed experimental namespace,
+same native transaction and preservation across research
+configuration. Each record stores saturated role-count intervals,
+both pawn square unions, home-pawn intersections and bishop
+square-colour reachability. Saturation at 15 expands the upper
+bound to 64; unknown nonpawn square planes are universal and
+unknown intersections empty. All stored branches are observed.
+Stable 120-ID shards hold a 15-byte presence mask and compact
+32-byte records, maximum 3855-byte payload. Updates validate
+old lane then atomically replace/remove/insert; reconstruction
+checks each record, orphan count and digest. Cached borrowed
+block access feeds the existing ChessDB Exec MaterialBounds
+and material_exclusions/summary_decision logic. Sampling is
+only a plan choice. No new interpretation of material, Boolean,
+variation, persistence or metadata semantics. Current shared
+planner exposes material bounds only; this tier does not claim
+standalone fragment/pawn-mask acceleration or temporal pruning.
+Optional, separately measured before/after footprint; no default
+production behavior change. Qualification suite includes rare
+material, pawnless, opposite bishops, terminal material,
+Boolean NOT/OR/AND, actual native Reference comparison, and
+rich 25K transactional full-reconstruction tests. It may exceed
+the projected Compact budget; retain separate Pareto point
+rather than mandate this summary in the complete portfolio.
+
+## B04 alternate: direct inverted fingerprint routing
+
+The previous complete portfolio still missed the 2x Reference
+objective for simple selective exact-position lookup. Test an
+independent conservative alternative to scanning every Bloom
+block. Hash the same canonical 40-byte position key; retain
+20/21/22 bits at 25K, 22/23/24 bits at 100K. Prefix selects
+one LMDB row (10/12 bits), remaining suffix selects a posting
+interval using a unary delimiter bitvector (one zero per suffix,
+one one per distinct fingerprint/game pair). Store sorted game
+IDs bit-packed to the minimum width required by actual max ID.
+Fingerprint collisions merge memberships, never overwrite them.
+Query uses one point get and two bounded select-zero operations;
+exact replay is mandatory. Every pair is checked after compact
+copy/reopen, and sampled memberships checked against all-branch
+exact-key replay oracle. 30 lookup timing samples plus separate
+one-shot verification latency. Both projected and original rich
+25K/100K corpora. This is an immutable screen, not a production
+format; fixed-width IDs, memory-bounded 25M pair build, dense
+fingerprint buckets and mutation design still require qualification.
+Compare actual compacted size and complete verification cost
+against the existing Bloom portfolio, not merely lookup time.
+
+## Complete million-game portfolio and remaining Reference gap
+
+49327486605 (8dd80199) passed corrected complete million-game
+qualification. Real sample game 124, 115 plies, three distinct
+nonroot positions. Compact 407,187,456 B; learned positions
+637,272,064 B; positions+metadata 698,642,432 B (1.716x).
+Position build 31.121 s, metadata 3.303 s. Counted native/hybrid
+ms: early 4251.128/1.291 (36,973 matches); middle 4391.973/23.353;
+terminal 4472.943/27.306; all variations 4839.196/25.604;
+persistence 5015.264/26.264; exact event 299.208/0.0175
+(145 matches); rating range 229.135/0.0907 (38,029 matches).
+Three measured triples; original imported records, not proof of
+complete proprietary source metadata coverage. Full tested parity
+and reconstruction/reopen passed. No million-game mutation proof.
+
+49325283601 100K Reference comparison passed. Compact 24,588,288 B;
+learned positions 43,950,080 B; complete portfolio 46,829,568 B
+(1.9045x); allocated Reference 421,773,312 B (88.9% smaller).
+Reference/hybrid counted ms: early .0431/2.1245; middle
+.0512/2.6747; absent .0270/2.3240; all branches 588.709/2.735;
+persistence 589.614/2.677; exact event .01293/.00983; rating
+.70873/.02071. Explorer root 27.798/24.942; e4 20.397/16.635;
+filtered e4 57.557/6.391; middle 441.942/2.263. Reference
+ordinary exact-position latency gap remains 49-86x on these
+counted fixtures. Comparison includes Reference read admission.
+
+## B05 disposition and B04 routed candidate
+
+49327602996 summary tests passed. Projected 100K complete
+portfolio with summary 50,298,880 B versus 46,829,568 without
+(2.046x Compact, misses target); 25K 13,651,968 B (1.996x).
+100K native/Reference/summary counted ms: three queens
+711.334/87.605/17.618 (99,950 pruned); pawnless
+715.851/129.228/57.640; opposite bishops 656.123/658.403/699.644
+(regression); terminal material 747.126/694.439/621.635;
+NOT three queens 729.626/89.810/19.591. Keep optional,
+not default; full rich 25K combined mutation passed at
+18,276,352 B versus 10,911,744 B, paired median .255824/.518323 ms.
+
+49328746920 immutable fingerprint routing passed all projected
+and original rich 25K/100K cases. Projected 100K 22/23/24-bit
+sidecars 19,111,936/19,615,744/22,515,712 B; rare median
+candidate counts 2/2/1; median lookup .197/.226/.283 us;
+median one-shot verification 41.451/43.119/23.922 us.
+Absent fixture zero candidates all three, lookup .164-.261 us.
+Rich 100K sidecars 51,429,376/51,453,952/51,494,912 B;
+rare median candidates 5/3/2 and verification
+441.974/272.946/70.923 us. Isolated lookup is not complete
+query latency. The absence fixture is not a universal FPR claim.
+
+V5 introduces optional same-transaction 22-bit routing instead
+of cold Bloom rows, with retained learned hot memberships and
+first-mainline continuations. Cold excludes only selected exact
+hot keys; collision membership is deduplicated per game before
+old/new set difference. Each prefix bucket stores a unary
+suffix directory plus bit-packed stable u64 IDs, width chosen
+per bucket, and rebuilds changed buckets atomically. Direct
+candidate lookup never establishes exact equality; original
+query collector/replay still verifies all semantics. Full verify
+sorts and compares all reconstructed fingerprint memberships,
+and includes routing bytes in generation-bound digest. Build
+bounded at 25M memberships, individual bucket at 1,048,576
+pairs; no million-game routing promotion yet. Unit tests cover
+wide IDs and deterministic collisions. The initial same-run
+25K/100K screen compares Bloom, routed and Reference query
+paths, plus actual rich transactional edits and footprint.
+Bucket rewrite cost may be substantial; preserve Bloom as
+control and do not choose routed until paired results arrive.
+New V5 namespace is experimental and not a migration.

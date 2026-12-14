@@ -2,13 +2,15 @@
 //! Fixed ID groups and capacity classes allow bounded lane replacement.
 //! Never use a stale generation, a hash match, or an omitted key as proof.
 use super::*;
+#[path = "research_routing.rs"]
+mod routing;
 use plybyte_index::Index;
 use std::collections::BTreeSet;
 type Key = [u8; 40];
-const SEAL: &[u8] = b"research-hybrid-v4-state";
-const COLD: &[u8] = b"research-hybrid-v4/c/";
-const HOT: &[u8] = b"research-hybrid-v4/h/";
-const ROWS: &[u8] = b"research-hybrid-v4/r/";
+const SEAL: &[u8] = b"research-hybrid-v5-state";
+const COLD: &[u8] = b"research-hybrid-v5/c/";
+const HOT: &[u8] = b"research-hybrid-v5/h/";
+const ROWS: &[u8] = b"research-hybrid-v5/r/";
 const ROW_GROUP: u64 = 4096;
 const MAX_ROW_KEYS: usize = 16;
 type First = (u32, Option<u16>);
@@ -25,13 +27,14 @@ pub(super) struct Seal {
     generation: u64,
     keys: BTreeSet<Key>,
     row_keys: BTreeSet<Key>,
+    routed: bool,
     digest: [u8; 32],
 }
 pub(super) fn seal(tables: Tables, t: &RoTxn, sid: Snapshot) -> Result<Option<Seal>> {
     let Some(v) = tables.meta.get(t, SEAL).map_err(io)? else {
         return Ok(None);
     };
-    if v.len() < 44 {
+    if v.len() < 45 {
         return Err(bad("research hybrid seal shape"));
     }
     let generation = u64::from_le_bytes(v[..8].try_into().unwrap());
@@ -40,14 +43,14 @@ pub(super) fn seal(tables: Tables, t: &RoTxn, sid: Snapshot) -> Result<Option<Se
     }
     let n = u16::from_le_bytes(v[40..42].try_into().unwrap()) as usize;
     let r = u16::from_le_bytes(v[42..44].try_into().unwrap()) as usize;
-    if n > MAX_HOT || r > MAX_ROW_KEYS || v.len() != 44 + 40 * (n + r) {
+    if n > MAX_HOT || r > MAX_ROW_KEYS || v[44] > 1 || v.len() != 45 + 40 * (n + r) {
         return Err(bad("research hybrid seal shape"));
     }
-    let keys: BTreeSet<Key> = v[44..44 + 40 * n]
+    let keys: BTreeSet<Key> = v[45..45 + 40 * n]
         .chunks_exact(40)
         .map(|k| k.try_into().unwrap())
         .collect();
-    let row_keys: BTreeSet<Key> = v[44 + 40 * n..]
+    let row_keys: BTreeSet<Key> = v[45 + 40 * n..]
         .chunks_exact(40)
         .map(|k| k.try_into().unwrap())
         .collect();
@@ -58,6 +61,7 @@ pub(super) fn seal(tables: Tables, t: &RoTxn, sid: Snapshot) -> Result<Option<Se
         generation,
         keys,
         row_keys,
+        routed: v[44] != 0,
         digest: v[8..40].try_into().unwrap(),
     }))
 }
@@ -66,6 +70,7 @@ fn write_seal(tables: Tables, t: &mut RwTxn, s: &Seal) -> Result<()> {
     v.extend(s.digest);
     v.extend((s.keys.len() as u16).to_le_bytes());
     v.extend((s.row_keys.len() as u16).to_le_bytes());
+    v.push(u8::from(s.routed));
     for k in s.keys.iter().chain(s.row_keys.iter()) {
         v.extend(k);
     }
@@ -587,20 +592,24 @@ pub(super) fn update(
     }
     let a = a.map(|(k, _)| k);
     let b = b.map(|(k, _)| k);
-    let ab = a.as_ref().map(signature);
-    let bb = b.as_ref().map(signature);
-    match (&ab, &bb) {
-        (Some(x), Some(y)) if x.len() == y.len() => {
-            if x != y {
-                edit_lane(tables, t, s, id, x.len(), Some(x), Some(y))?;
+    if s.routed {
+        routing::update(tables, t, s, id, a.as_ref(), b.as_ref(), c)?;
+    } else {
+        let ab = a.as_ref().map(signature);
+        let bb = b.as_ref().map(signature);
+        match (&ab, &bb) {
+            (Some(x), Some(y)) if x.len() == y.len() => {
+                if x != y {
+                    edit_lane(tables, t, s, id, x.len(), Some(x), Some(y))?;
+                }
             }
-        }
-        (x, y) => {
-            if let Some(x) = x {
-                edit_lane(tables, t, s, id, x.len(), Some(x), None)?;
-            }
-            if let Some(y) = y {
-                edit_lane(tables, t, s, id, y.len(), None, Some(y))?;
+            (x, y) => {
+                if let Some(x) = x {
+                    edit_lane(tables, t, s, id, x.len(), Some(x), None)?;
+                }
+                if let Some(y) = y {
+                    edit_lane(tables, t, s, id, y.len(), None, Some(y))?;
+                }
             }
         }
     }
@@ -625,6 +634,7 @@ pub(super) fn configure(
     sid: Snapshot,
     starts: &[Start],
     auto_hot: usize,
+    routed: bool,
     c: &Cancel,
 ) -> Result<()> {
     if starts.len() > MAX_HOT || auto_hot > MAX_HOT {
@@ -684,9 +694,11 @@ pub(super) fn configure(
         generation: sid.generation,
         keys: selected,
         row_keys,
+        routed,
         digest: [0; 32],
     };
     // Build each group once, avoiding repeated full-block rewrites.
+    let mut route_pairs = Vec::new();
     let mut group = None;
     let mut group_bytes = 0usize;
     let mut cold: BTreeMap<usize, Vec<(u32, Vec<bool>)>> = BTreeMap::new();
@@ -757,16 +769,20 @@ pub(super) fn configure(
                 .push(((id.0 % ROW_GROUP) as u16, first));
         }
 
-        let sig = signature(&positions);
-        group_bytes = group_bytes
-            .checked_add(sig.len())
-            .ok_or_else(|| bad("research hybrid group size"))?;
-        if group_bytes > MAX_GROUP_BUILD_BYTES {
-            return Err(Error::Invalid("research hybrid group build budget".into()));
+        if s.routed {
+            routing::append(&mut route_pairs, id, &positions, &s.keys)?;
+        } else {
+            let sig = signature(&positions);
+            group_bytes = group_bytes
+                .checked_add(sig.len())
+                .ok_or_else(|| bad("research hybrid group size"))?;
+            if group_bytes > MAX_GROUP_BUILD_BYTES {
+                return Err(Error::Invalid("research hybrid group build budget".into()));
+            }
+            cold.entry(sig.len())
+                .or_default()
+                .push(((id.0 % GROUP) as u32, sig));
         }
-        cold.entry(sig.len())
-            .or_default()
-            .push(((id.0 % GROUP) as u32, sig));
         for k in s.keys.intersection(&positions) {
             hot.entry(hot_key(k, id))
                 .or_default()
@@ -778,19 +794,22 @@ pub(super) fn configure(
     }
     flush_hot(tables, t, &mut s, &mut hot)?;
     flush_rows(t, &mut s, &mut first_rows)?;
+    if s.routed {
+        routing::build(tables, t, &mut s, route_pairs, c)?;
+    }
     write_seal(tables, t, &s)
 }
 fn current_row_directory<'a>(
     tables: Tables,
     tx: &'a RoTxn,
     sid: Snapshot,
-) -> Result<Option<&'a [u8]>> {
+) -> Result<Option<(&'a [u8], &'a [u8], bool)>> {
     // Borrow the sorted persisted directory; no temporary tree of
     // up to 512 hot keys is needed to authorize a streaming row read.
     let Some(v) = tables.meta.get(tx, SEAL).map_err(io)? else {
         return Ok(None);
     };
-    if v.len() < 44 {
+    if v.len() < 45 {
         return Err(bad("research hybrid seal shape"));
     }
     if u64::from_le_bytes(v[..8].try_into().unwrap()) != sid.generation {
@@ -798,11 +817,11 @@ fn current_row_directory<'a>(
     }
     let n = u16::from_le_bytes(v[40..42].try_into().unwrap()) as usize;
     let r = u16::from_le_bytes(v[42..44].try_into().unwrap()) as usize;
-    if n > MAX_HOT || r > MAX_ROW_KEYS || v.len() != 44 + 40 * (n + r) {
+    if n > MAX_HOT || r > MAX_ROW_KEYS || v[44] > 1 || v.len() != 45 + 40 * (n + r) {
         return Err(bad("research hybrid seal shape"));
     }
-    let keys = &v[44..44 + 40 * n];
-    let rows = &v[44 + 40 * n..];
+    let keys = &v[45..45 + 40 * n];
+    let rows = &v[45 + 40 * n..];
     // The writer always serializes sorted sets. Validate the same
     // cardinality/subset invariants without allocating intermediate sets.
     for dir in [keys, rows] {
@@ -820,7 +839,7 @@ fn current_row_directory<'a>(
     {
         return Err(bad("research hybrid selection"));
     }
-    Ok(Some(rows))
+    Ok(Some((keys, rows, v[44] != 0)))
 }
 
 pub(super) fn has_mainline_rows(
@@ -831,7 +850,7 @@ pub(super) fn has_mainline_rows(
         return Ok(false);
     };
     Ok(current_row_directory(p.tables, p.tx, p.sid)?
-        .is_some_and(|rows| rows.chunks_exact(40).any(|r| r == k)))
+        .is_some_and(|(_, rows, _)| rows.chunks_exact(40).any(|r| r == k)))
 }
 
 /// Stream conservative candidates in strictly ascending ID order.
@@ -847,8 +866,18 @@ pub(super) fn visit_ordered_cold_candidates(
     let Some(k) = shared_key(target) else {
         return Ok(false);
     };
-    if current_row_directory(p.tables, p.tx, p.sid)?.is_none() {
+    let Some((hot, _, routed)) = current_row_directory(p.tables, p.tx, p.sid)? else {
         return Ok(false);
+    };
+    if routed {
+        // The routed layout deliberately omits hot keys. If a hot key
+        // has no first-row coverage, use the ordinary exact fallback,
+        // never interpret absence from the cold directory as absence.
+        if hot.chunks_exact(40).any(|r| r == k) {
+            return Ok(false);
+        }
+        routing::visit_candidates(p, &k, c, visit)?;
+        return Ok(true);
     }
     let h = hash(&k);
     let mut active = None;
@@ -1019,6 +1048,13 @@ pub(super) fn memberships(
                     .map(|i| GameId(group * HOT_GROUP + u64::from(i))),
             );
         }
+    } else if s.routed {
+        for id in routing::candidates(p, &k, usize::MAX, c)?.expect("unbounded routing candidates")
+        {
+            if keys(&p.tables.game(p.tx, id)?, c)?.contains(&k) {
+                ids.push(id);
+            }
+        }
     } else {
         let h = hash(&k);
         for row in p.tables.meta.prefix_iter(p.tx, COLD).map_err(io)? {
@@ -1184,6 +1220,8 @@ fn collect_candidates(
                     .map(|i| GameId(group * HOT_GROUP + u64::from(i))),
             );
         }
+    } else if s.routed {
+        return routing::candidates(p, k, limit, c);
     } else {
         let h = hash(k);
         for row in p.tables.meta.prefix_iter(p.tx, COLD).map_err(io)? {
@@ -1213,6 +1251,7 @@ pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
     let mut expected_hot: BTreeMap<Vec<u8>, Vec<u16>> = BTreeMap::new();
     let mut expected_rows: BTreeMap<Vec<u8>, Vec<Row>> = BTreeMap::new();
     let mut expected_cold: BTreeSet<(Vec<u8>, u32)> = BTreeSet::new();
+    let mut expected_route = Vec::new();
     let mut count = 0;
     for id in p.tables.ids(p.tx)? {
         c.check()?;
@@ -1225,25 +1264,29 @@ pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
                 .push(((id.0 % ROW_GROUP) as u16, first));
         }
 
-        let sig = signature(&keys);
-        let k = cold_key(id, sig.len());
-        let lane = (id.0 % GROUP) as u32;
-        let v = p
-            .tables
-            .meta
-            .get(p.tx, &k)
-            .map_err(io)?
-            .ok_or_else(|| bad("research missing cold block"))?;
-        let view = View::decode(v, sig.len())?;
-        let rank = view
-            .rank(lane)
-            .map_err(|_| bad("research missing cold lane"))?;
-        for (i, &bit) in sig.iter().enumerate() {
-            if view.bit(i, rank) != bit {
-                return Err(bad("research cold signature mismatch"));
+        if s.routed {
+            routing::append(&mut expected_route, id, &keys, &s.keys)?;
+        } else {
+            let sig = signature(&keys);
+            let k = cold_key(id, sig.len());
+            let lane = (id.0 % GROUP) as u32;
+            let v = p
+                .tables
+                .meta
+                .get(p.tx, &k)
+                .map_err(io)?
+                .ok_or_else(|| bad("research missing cold block"))?;
+            let view = View::decode(v, sig.len())?;
+            let rank = view
+                .rank(lane)
+                .map_err(|_| bad("research missing cold lane"))?;
+            for (i, &bit) in sig.iter().enumerate() {
+                if view.bit(i, rank) != bit {
+                    return Err(bad("research cold signature mismatch"));
+                }
             }
+            expected_cold.insert((k, lane));
         }
-        expected_cold.insert((k, lane));
         for k in s.keys.intersection(&keys) {
             expected_hot
                 .entry(hot_key(k, id))
@@ -1288,6 +1331,7 @@ pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
         }
         xor_record(&mut digest, 66, k, v);
     }
+    routing::verify(p, expected_route, &mut digest, c)?;
     if !expected_cold.is_empty()
         || !expected_hot.is_empty()
         || !expected_rows.is_empty()

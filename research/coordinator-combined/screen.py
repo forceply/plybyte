@@ -16,9 +16,10 @@ arms={
     'R':(a.a,'reference.pb','normal'),
     'R2':(a.b,'reference.pb','normal'),
 }
-if a.replay:
-    arms['H']=(a.a,'hybrid.pb','hybrid-native')
-    arms['H2']=(a.b,'hybrid.pb','hybrid-native')
+# Compare both layouts under the same candidate executor and observer.
+# Prepared mode ignores the observer flag (all rows use canonical preparation).
+arms['T']=(a.b,'routed.pb','hybrid-native')
+arms['H2']=(a.b,'hybrid.pb','hybrid-native')
 rng=random.Random(20261214)
 def sha(path):
     with open(path,'rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
@@ -31,7 +32,7 @@ def ci(x,y):
     ratios=[b/a for a,b in zip(x,y)]
     boot=sorted(statistics.median(rng.choices(ratios,k=len(ratios))) for _ in range(3000))
     return [statistics.median(ratios),boot[75],boot[2924]]
-files=[root/n for n in ('compact.pb','hybrid.pb','reference.pb')]
+files=[root/n for n in ('compact.pb','hybrid.pb','routed.pb','reference.pb')]
 before={f.name:sha(f) for f in files}
 (out/'identities.json').write_text(json.dumps({'arms':arms,'binaries':{k:sha(v[0]) for k,v in arms.items()},'payloads':before},indent=2))
 samples={}
@@ -80,7 +81,7 @@ with (out/'raw.jsonl').open('w',buffering=1) as log:
         results=[]
         for case,rows in samples.items():
             results.append({'case':case,'median_ms':{k:statistics.median(v) for k,v in rows.items()},
-                'paired_ratios_median_ci95':{f'{y}/{x}':ci(rows[x],rows[y]) for x,y in [('A','A2'),('A','B'),('A','C'),('B','D'),('C','D'),('R','D'),('R','R2')]+([('B','H'),('D','H2'),('C','H2'),('R','H2')] if a.replay else [])}})
+                'paired_ratios_median_ci95':{f'{y}/{x}':ci(rows[x],rows[y]) for x,y in [('A','A2'),('A','B'),('A','C'),('B','D'),('C','D'),('R','D'),('R','R2')]+[('D','H2'),('H2','T'),('R','T'),('R2','T')]}})
         (out/'summary.json').write_text(json.dumps({'completed_blocks':block+1,'results':results},indent=2))
 after={f.name:sha(f) for f in files}
 assert after==before,('durable payload changed',before,after)

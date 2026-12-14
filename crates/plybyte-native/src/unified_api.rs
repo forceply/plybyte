@@ -41,6 +41,9 @@ mod research_hybrid;
 #[cfg(feature = "research")]
 #[path = "research_metadata.rs"]
 mod research_metadata;
+#[cfg(feature = "research")]
+#[path = "research_summary.rs"]
+mod research_summary;
 use native_query::NativeDomain;
 fn projected_record_kind(bytes: &[u8]) -> Result<RecordKind> {
     use bincode::Options;
@@ -3680,6 +3683,44 @@ impl Pinned<'_> {
         };
         #[cfg(not(feature = "research"))]
         let candidates: Option<Vec<GameId>> = None;
+        #[cfg(feature = "research")]
+        let mut compact_cache = None;
+        #[cfg(feature = "research")]
+        let compact_prune = if _hybrid
+            && plan.has_material_bounds()
+            && research_summary::seal(self.tables, self.tx, self.sid)?.is_some()
+        {
+            if candidates.is_some() {
+                true
+            } else {
+                let mut n = 0;
+                let mut excluded = 0;
+                for row in self
+                    .tables
+                    .header
+                    .range(self.tx, &bounds)
+                    .map_err(io)?
+                    .take(64)
+                {
+                    c.check()?;
+                    let (k, _) = row.map_err(io)?;
+                    let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
+                    n += 1;
+                    excluded += usize::from(
+                        research_summary::exclusions(
+                            self.tables,
+                            self.tx,
+                            id,
+                            &mut compact_cache,
+                            &plan,
+                        )? != 0,
+                    );
+                }
+                n < 64 || excluded >= 8
+            }
+        } else {
+            false
+        };
         let mut consume = |k: &[u8], bytes: &[u8]| -> Result<bool> {
             c.check()?;
             let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
@@ -3717,6 +3758,20 @@ impl Pinned<'_> {
                         }
                     } else {
                         0
+                    };
+                    #[cfg(feature = "research")]
+                    let excluded = if compact_prune {
+                        diagnostics.summary_records += 1;
+                        excluded
+                            | research_summary::exclusions(
+                                self.tables,
+                                self.tx,
+                                id,
+                                &mut compact_cache,
+                                &plan,
+                            )?
+                    } else {
+                        excluded
                     };
                     if let Some(answer) = if excluded != 0 {
                         plan.summary_decision(&view, &mut scratch, excluded)
@@ -5264,6 +5319,10 @@ impl Pinned<'_> {
         research_hybrid::verify(self, c)
     }
     #[cfg(feature = "research")]
+    pub(crate) fn verify_research_summary(&self, c: &Cancel) -> Result<usize> {
+        research_summary::verify(self, c)
+    }
+    #[cfg(feature = "research")]
     pub(crate) fn verify_research_metadata(&self, c: &Cancel) -> Result<usize> {
         research_metadata::verify(self, c)
     }
@@ -5816,6 +5875,8 @@ impl UnifiedLab {
         let mut hybrid = research_hybrid::seal(self.tables, &t, sid)?;
         #[cfg(feature = "research")]
         let mut packed_metadata = research_metadata::seal(self.tables, &t, sid)?;
+        #[cfg(feature = "research")]
+        let mut compact_summary = research_summary::seal(self.tables, &t, sid)?;
         let mut native_domain = NativeDomain::get(self.tables, &t, sid)?;
         let mut rating_exception = false;
         let mut inserted = Vec::new();
@@ -5918,6 +5979,17 @@ impl UnifiedLab {
             #[cfg(feature = "research")]
             if let Some(s) = &mut packed_metadata {
                 research_metadata::update(
+                    self.tables,
+                    &mut t,
+                    s,
+                    old.as_ref(),
+                    new.as_ref(),
+                    cancel,
+                )?;
+            }
+            #[cfg(feature = "research")]
+            if let Some(s) = &mut compact_summary {
+                research_summary::update(
                     self.tables,
                     &mut t,
                     s,
@@ -6115,6 +6187,10 @@ impl UnifiedLab {
         if let Some(s) = packed_metadata {
             research_metadata::finish(self.tables, &mut t, s, sid)?;
         }
+        #[cfg(feature = "research")]
+        if let Some(s) = compact_summary {
+            research_summary::finish(self.tables, &mut t, s, sid)?;
+        }
 
         if let Some((key, fingerprint)) = request {
             self.tables
@@ -6144,6 +6220,17 @@ impl UnifiedLab {
         auto_hot: usize,
         c: &Cancel,
     ) -> Result<Snapshot> {
+        self.configure_research_hybrid_layout(expected, starts, auto_hot, false, c)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn configure_research_hybrid_layout(
+        &self,
+        expected: Snapshot,
+        starts: &[Start],
+        auto_hot: usize,
+        routed: bool,
+        c: &Cancel,
+    ) -> Result<Snapshot> {
         if self.read_only {
             return Err(Error::ReadOnly);
         }
@@ -6160,7 +6247,11 @@ impl UnifiedLab {
             .checked_add(1)
             .ok_or_else(|| bad("generation exhaustion"))?;
         let packed = research_metadata::seal(self.tables, &t, expected)?;
-        research_hybrid::configure(self.tables, &mut t, sid, starts, auto_hot, c)?;
+        let summary = research_summary::seal(self.tables, &t, expected)?;
+        research_hybrid::configure(self.tables, &mut t, sid, starts, auto_hot, routed, c)?;
+        if let Some(s) = summary {
+            research_summary::finish(self.tables, &mut t, s, sid)?;
+        }
         if let Some(s) = packed {
             research_metadata::finish(self.tables, &mut t, s, sid)?;
         }
@@ -6195,13 +6286,55 @@ impl UnifiedLab {
             .generation
             .checked_add(1)
             .ok_or_else(|| bad("generation exhaustion"))?;
+        let summary = research_summary::seal(self.tables, &t, expected)?;
         research_metadata::configure(self.tables, &mut t, sid, c)?;
+        if let Some(s) = summary {
+            research_summary::finish(self.tables, &mut t, s, sid)?;
+        }
         if let Some(hybrid) = hybrid {
             research_hybrid::finish(self.tables, &mut t, hybrid, sid)?;
         }
         self.tables
             .write_state(&mut t, sid, next, digest, index_digest, false)?;
         native_domain.put(self.tables, &mut t, sid)?;
+        opening_cache::advance(self.tables, &mut t, expected, sid)?;
+        c.check()?;
+        t.commit().map_err(io)?;
+        Ok(sid)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn configure_research_summary(
+        &self,
+        expected: Snapshot,
+        c: &Cancel,
+    ) -> Result<Snapshot> {
+        if self.read_only {
+            return Err(Error::ReadOnly);
+        }
+        c.check()?;
+        let _exclusive = self.gate.resize().map_err(admission)?;
+        let mut t = self.env.write_txn().map_err(io)?;
+        let (mut sid, next, digest, index_digest) = self.tables.state(&t)?;
+        if sid != expected {
+            return Err(Error::Conflict);
+        }
+        let domain = NativeDomain::get(self.tables, &t, sid)?;
+        let hybrid = research_hybrid::seal(self.tables, &t, sid)?;
+        let metadata = research_metadata::seal(self.tables, &t, sid)?;
+        sid.generation = sid
+            .generation
+            .checked_add(1)
+            .ok_or_else(|| bad("generation exhaustion"))?;
+        research_summary::configure(self.tables, &mut t, sid, c)?;
+        if let Some(s) = hybrid {
+            research_hybrid::finish(self.tables, &mut t, s, sid)?;
+        }
+        if let Some(s) = metadata {
+            research_metadata::finish(self.tables, &mut t, s, sid)?;
+        }
+        self.tables
+            .write_state(&mut t, sid, next, digest, index_digest, false)?;
+        domain.put(self.tables, &mut t, sid)?;
         opening_cache::advance(self.tables, &mut t, expected, sid)?;
         c.check()?;
         t.commit().map_err(io)?;

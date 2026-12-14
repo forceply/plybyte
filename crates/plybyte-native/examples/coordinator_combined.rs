@@ -29,28 +29,41 @@ fn setup(source: &Path, dir: &Path) {
     let count = src.read(&c, |s| s.verify()).unwrap();
     let compact = dir.join("compact.pb");
     let compact_bytes = src.compact_copy(&compact).unwrap();
-    let hybrid_raw = dir.join("hybrid-build.pb");
-    src.compact_copy(&hybrid_raw).unwrap();
-    let h = NativeDatabase::open(&hybrid_raw, opts).unwrap();
-    let t = Instant::now();
-    let sid = h
-        .configure_research_hybrid_auto(h.snapshot_id().unwrap(), &[Start::Standard, e4()], 512, &c)
-        .unwrap();
-    let position_build_ns = t.elapsed().as_nanos() as u64;
-    let t = Instant::now();
-    h.configure_research_metadata(sid, &c).unwrap();
-    let metadata_build_ns = t.elapsed().as_nanos() as u64;
-    let hot_keys = h
-        .read(&c, |s| {
-            assert_eq!(s.verify()?, count);
-            assert_eq!(s.verify_research_hybrid()?, count);
-            assert_eq!(s.verify_research_metadata()?, count);
-            s.research_hybrid_hot_count()
-        })
-        .unwrap();
-    let hybrid = dir.join("hybrid.pb");
-    let hybrid_bytes = h.compact_copy(&hybrid).unwrap();
-    h.close();
+    let mut profiles = serde_json::Map::new();
+    for (name, routed) in [("hybrid", false), ("routed", true)] {
+        let raw = dir.join(format!("{name}-build.pb"));
+        src.compact_copy(&raw).unwrap();
+        let h = NativeDatabase::open(&raw, opts).unwrap();
+        let t = Instant::now();
+        let sid = h
+            .configure_research_hybrid_layout(
+                h.snapshot_id().unwrap(),
+                &[Start::Standard, e4()],
+                512,
+                routed,
+                &c,
+            )
+            .unwrap();
+        let position_build_ns = t.elapsed().as_nanos() as u64;
+        let t = Instant::now();
+        h.configure_research_metadata(sid, &c).unwrap();
+        let metadata_build_ns = t.elapsed().as_nanos() as u64;
+        let hot_keys = h
+            .read(&c, |s| {
+                assert_eq!(s.verify()?, count);
+                assert_eq!(s.verify_research_hybrid()?, count);
+                assert_eq!(s.verify_research_metadata()?, count);
+                s.research_hybrid_hot_count()
+            })
+            .unwrap();
+        let bytes = h.compact_copy(&dir.join(format!("{name}.pb"))).unwrap();
+        h.close();
+        profiles.insert(
+            name.into(),
+            json!({"bytes":bytes,"position_build_ns":position_build_ns,
+            "metadata_build_ns":metadata_build_ns,"hot_keys":hot_keys}),
+        );
+    }
     let reference_raw = dir.join("reference-build.pb");
     let t = Instant::now();
     src.prepare_indexed_copy(
@@ -66,11 +79,11 @@ fn setup(source: &Path, dir: &Path) {
     let r = NativeDatabase::open_read_only(&reference_raw, opts).unwrap();
     let reference_bytes = r.compact_copy(&dir.join("reference.pb")).unwrap();
     r.close();
-    for name in ["compact.pb", "hybrid.pb", "reference.pb"] {
+    for name in ["compact.pb", "hybrid.pb", "routed.pb", "reference.pb"] {
         let db = NativeDatabase::open_read_only(&dir.join(name), opts).unwrap();
         db.read(&c, |s| {
             assert_eq!(s.verify()?, count);
-            if name == "hybrid.pb" {
+            if name == "hybrid.pb" || name == "routed.pb" {
                 assert_eq!(s.verify_research_hybrid()?, count);
                 assert_eq!(s.verify_research_metadata()?, count);
             }
@@ -81,9 +94,8 @@ fn setup(source: &Path, dir: &Path) {
     }
     println!(
         "{}",
-        json!({"records":count,"compact_bytes":compact_bytes,"hybrid_bytes":hybrid_bytes,
-        "reference_bytes":reference_bytes,"hot_keys":hot_keys,"position_build_ns":position_build_ns,
-        "metadata_build_ns":metadata_build_ns,"reference_build_including_copy_verify_ns":reference_build_ns})
+        json!({"records":count,"compact_bytes":compact_bytes,"profiles":profiles,
+        "reference_bytes":reference_bytes,"reference_build_including_copy_verify_ns":reference_build_ns})
     );
 }
 fn exact(b: &Board, scope: q::VariationScope, last: u16, persist: u16) -> q::Expr<q::RecordAtom> {

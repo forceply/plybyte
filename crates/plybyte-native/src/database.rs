@@ -257,6 +257,28 @@ impl NativeDatabase {
     }
     #[doc(hidden)]
     #[cfg(feature = "research")]
+    pub fn configure_research_hybrid_layout(
+        &self,
+        expected: Snapshot,
+        starts: &[Start],
+        auto_hot: usize,
+        routed: bool,
+        c: &Cancel,
+    ) -> plybyte_core::Result<Snapshot> {
+        self.inner
+            .configure_research_hybrid_layout(expected, starts, auto_hot, routed, c)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn configure_research_summary(
+        &self,
+        expected: Snapshot,
+        c: &Cancel,
+    ) -> plybyte_core::Result<Snapshot> {
+        self.inner.configure_research_summary(expected, c)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
     pub fn configure_research_metadata(
         &self,
         expected: Snapshot,
@@ -1154,6 +1176,11 @@ impl ReadSnapshot<'_> {
     #[cfg(feature = "research")]
     pub fn verify_research_hybrid(&self) -> plybyte_core::Result<usize> {
         self.inner.verify_research_hybrid(self.cancel)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn verify_research_summary(&self) -> plybyte_core::Result<usize> {
+        self.inner.verify_research_summary(self.cancel)
     }
     #[doc(hidden)]
     #[cfg(feature = "research")]

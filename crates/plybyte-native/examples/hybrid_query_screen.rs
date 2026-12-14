@@ -25,13 +25,17 @@ fn pos(
 }
 fn main() {
     let args: Vec<_> = std::env::args_os().collect();
-    assert!(args.len() >= 3 && args.len() <= 7);
+    assert!(args.len() >= 3 && args.len() <= 9);
+    let routed = args.iter().skip(3).any(|x| x == "--routed");
+    let summary = args.iter().skip(3).any(|x| x == "--summary");
     let metadata = args.iter().skip(3).any(|x| x == "--metadata");
     let auto_hot = args.iter().skip(3).any(|x| x == "--auto-hot");
     let scale = args.iter().skip(3).any(|x| x == "--scale");
     assert!(args.iter().skip(3).all(|x| x == "--metadata"
         || x == "--auto-hot"
         || x == "--scale"
+        || x == "--summary"
+        || x == "--routed"
         || x.to_str().is_some_and(|s| s.starts_with("--reference="))));
     let repeats = if scale { 4 } else { 8 };
     let reference_path = args
@@ -167,10 +171,11 @@ fn main() {
     let e4_board = e4.board().unwrap();
     let start = Instant::now();
     let mut sid = db
-        .configure_research_hybrid_auto(
+        .configure_research_hybrid_layout(
             db.snapshot_id().unwrap(),
             &[Start::Standard, e4],
             if auto_hot { 512 } else { 0 },
+            routed,
             &c,
         )
         .unwrap();
@@ -189,9 +194,27 @@ fn main() {
         None
     };
 
+    let before_summary_bytes = if summary {
+        Some(
+            db.compact_copy(&dst.with_extension("before-summary.pb"))
+                .unwrap(),
+        )
+    } else {
+        None
+    };
+    let summary_build_ns = if summary {
+        let t = Instant::now();
+        sid = db.configure_research_summary(sid, &c).unwrap();
+        Some(t.elapsed().as_nanos() as u64)
+    } else {
+        None
+    };
     db.read(&c, |s| {
         assert_eq!(s.id(), sid);
         assert_eq!(s.verify()?, s.verify_research_hybrid()?);
+        if summary {
+            assert_eq!(s.verify()?, s.verify_research_summary()?);
+        }
         if metadata {
             assert_eq!(s.verify()?, s.verify_research_metadata()?);
         }
@@ -231,7 +254,7 @@ fn main() {
         min: Some(elo_lo),
         max: Some(elo_hi),
     }));
-    let cases = [
+    let mut cases = vec![
         ("root", pos(&root, m, 1, 65535, 1)),
         ("early", early.clone()),
         ("middle", middle.clone()),
@@ -250,6 +273,38 @@ fn main() {
         ("or-fallback", middle.clone().or(event)),
         ("nested-and", early.and(middle)),
     ];
+    if summary {
+        use chessdb::material::{Count, MaterialCondition};
+        let material = |condition, scope, persistence| {
+            q::Expr::atom(q::RecordAtom::Exists(
+                q::PositionSearch::new(
+                    q::Expr::atom(q::BoardAtom::Material(condition)),
+                    q::Window::new(1, 65535, persistence, MoveNumbering::Relative, scope).unwrap(),
+                )
+                .unwrap(),
+            ))
+        };
+        let mut rare = MaterialCondition::default();
+        rare.white.queens = Some(Count::exactly(3));
+        let rare = material(rare, a, 1);
+        let mut pawns = MaterialCondition::default();
+        pawns.white.pawns = Some(Count::exactly(0));
+        pawns.black.pawns = Some(Count::exactly(0));
+        let pawns = material(pawns, a, 1);
+        let mut bishops = MaterialCondition::default();
+        bishops.opposite_bishops = true;
+        let bishops = material(bishops, m, 2);
+        let terminal_mat = material(MaterialCondition::from_board(&terminal), a, 1);
+        cases.extend([
+            ("material-three-queens", rare.clone()),
+            ("material-pawnless", pawns.clone()),
+            ("material-opposite-bishops", bishops.clone()),
+            ("material-terminal-shape", terminal_mat.clone()),
+            ("material-not", rare.clone().negate()),
+            ("material-or", rare.clone().or(pawns)),
+            ("material-and", terminal_mat.and(bishops)),
+        ]);
+    }
     let mut reports = Vec::new();
     for (label, expr) in cases {
         let query = q::Query::new(expr);
@@ -309,7 +364,7 @@ fn main() {
                     if i>0{pairs.push(pair);}
                 }
                 Ok(json!({"case":label,"counted":total,"exact_total":expected.page.exact_total,
-                    "control_replayed":expected.diagnostics.replayed_records,"hybrid_replayed":actual.diagnostics.replayed_records,"pairs":pairs}))
+                    "control_replayed":expected.diagnostics.replayed_records,"hybrid_replayed":actual.diagnostics.replayed_records,"summary_records":actual.diagnostics.summary_records,"summary_decided":actual.diagnostics.summary_decided,"pairs":pairs}))
             }).unwrap();
             reports.push(row);
         }
@@ -390,6 +445,9 @@ fn main() {
     reopened
         .read(&c, |s| {
             assert_eq!(s.verify()?, s.verify_research_hybrid()?);
+            if summary {
+                assert_eq!(s.verify()?, s.verify_research_summary()?);
+            }
             if metadata {
                 assert_eq!(s.verify()?, s.verify_research_metadata()?);
             }
@@ -400,6 +458,6 @@ fn main() {
     println!(
         "{}",
         json!({"control_bytes":control_bytes,"hybrid_bytes":hybrid_bytes,"position_only_bytes":positions_bytes,"metadata_build_ns":metadata_build_ns,"build_ns":build_ns,"cases":reports,"explorer_cases":explorer,
-        "fixtures":fixtures,"reference_bytes":reference_path.map(|p|std::fs::metadata(p).unwrap().len()),"samples":repeats-1,"hot_keys":hot_keys,"auto_hot":auto_hot,"scale_screen":scale,"scope":"experimental native query and explorer gates; fixed or learned hot selection, same-snapshot semantic screen; not full release qualification"})
+        "routed":routed,"fixtures":fixtures,"before_summary_bytes":before_summary_bytes,"summary_build_ns":summary_build_ns,"reference_bytes":reference_path.map(|p|std::fs::metadata(p).unwrap().len()),"samples":repeats-1,"hot_keys":hot_keys,"auto_hot":auto_hot,"scale_screen":scale,"scope":"experimental native query and explorer gates; fixed or learned hot selection, same-snapshot semantic screen; not full release qualification"})
     );
 }
