@@ -352,6 +352,7 @@ fn main() {
                     assert!(expected.page.exact_total.is_some_and(|n|n>0),"positive source-derived case unexpectedly empty: {label}");
                 }
                 assert_eq!(actual.page,expected.page,"{label}");assert_eq!(production.page,expected.page,"{label}");
+                if full_order_only{assert_eq!(s.shared_query_page_adaptive_order(&query,&req)?.page,expected.page);if total{let count=q::PageRequest::count_only();assert_eq!(s.shared_query_page_adaptive_order(&query,&count)?.page,s.shared_query_page_replay_control(&query,&count)?.page);}}
                 if total{
                     let count=q::PageRequest::count_only();
                     assert_eq!(s.shared_query_page_hybrid_screen(&query,&count)?.page,s.shared_query_page_replay_control(&query,&count)?.page);
@@ -388,6 +389,11 @@ fn main() {
                         };
                         let ns=start.elapsed().as_nanos()as u64;assert_eq!(out.page,expected.page);
                         pair.push(json!({"mode":mode,"ns":ns,"replayed":out.diagnostics.replayed_records}));
+                    }
+                    if full_order_only{
+                        let start=Instant::now();let out=s.shared_query_page_adaptive_order(&query,&req)?;let ns=start.elapsed().as_nanos()as u64;
+                        assert_eq!(out.page,expected.page);
+                        pair.push(json!({"mode":5,"ns":ns,"replayed":out.diagnostics.replayed_records}));
                     }
                     if let Some(reference)=&reference{
                         for mode in if i%2==0{[3,4]}else{[4,3]}{

@@ -3520,6 +3520,7 @@ impl Pinned<'_> {
             false,
             false,
             false,
+            false,
         )
     }
     #[cfg(feature = "research")]
@@ -3530,7 +3531,9 @@ impl Pinned<'_> {
         c: &Cancel,
     ) -> Result<chessdb_exec::query::MeasuredPage> {
         Ok(self
-            .execute_query_page_access(query, request, c, false, true, true, false, false, false)?
+            .execute_query_page_access(
+                query, request, c, false, true, true, false, false, false, false,
+            )?
             .0)
     }
     #[cfg(feature = "research")]
@@ -3541,7 +3544,22 @@ impl Pinned<'_> {
         c: &Cancel,
     ) -> Result<chessdb_exec::query::MeasuredPage> {
         Ok(self
-            .execute_query_page_access(query, request, c, false, true, false, true, false, false)?
+            .execute_query_page_access(
+                query, request, c, false, true, false, true, false, false, false,
+            )?
+            .0)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn shared_query_page_adaptive_order(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+        c: &Cancel,
+    ) -> Result<chessdb_exec::query::MeasuredPage> {
+        Ok(self
+            .execute_query_page_access(
+                query, request, c, false, true, false, true, false, false, true,
+            )?
             .0)
     }
     #[cfg(feature = "research")]
@@ -3558,7 +3576,9 @@ impl Pinned<'_> {
             return Ok(page);
         }
         Ok(self
-            .execute_query_page_access(query, request, c, true, true, false, false, false, true)?
+            .execute_query_page_access(
+                query, request, c, true, true, false, false, false, true, false,
+            )?
             .0)
     }
     #[cfg(feature = "research")]
@@ -3569,7 +3589,9 @@ impl Pinned<'_> {
         c: &Cancel,
     ) -> Result<chessdb_exec::query::MeasuredPage> {
         Ok(self
-            .execute_query_page_access(query, request, c, false, true, true, false, true, false)?
+            .execute_query_page_access(
+                query, request, c, false, true, true, false, true, false, false,
+            )?
             .0)
     }
     // Research comparison only. Normal entry points always pass false.
@@ -3584,6 +3606,7 @@ impl Pinned<'_> {
         _hybrid: bool,
         compact_next: bool,
         _full_gate: bool,
+        _adaptive_order: bool,
     ) -> Result<(chessdb_exec::query::MeasuredPage, AnnotationExecutionStats)> {
         use chessdb::query as q;
         c.check()?;
@@ -3694,7 +3717,7 @@ impl Pinned<'_> {
         };
         #[cfg(feature = "research")]
         let candidates = if _hybrid && research_metadata::safe_gate(self, query.expression()) {
-            let positions = research_hybrid::query_candidates(self, query, c)?;
+            let positions = research_hybrid::query_candidates(self, query, c, _adaptive_order)?;
             let metadata = research_metadata::candidates(self, query, c)?;
             match (positions, metadata) {
                 (Some(a), Some(b)) => Some(

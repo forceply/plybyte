@@ -125,7 +125,7 @@ pub(super) fn encode(ids: &[u16]) -> Vec<u8> {
 }
 // Count-only requests read the maintained cardinality and validate the
 // physical shape. Full verification independently reconstructs every member.
-fn cardinality(v: &[u8]) -> Result<usize> {
+pub(super) fn cardinality(v: &[u8]) -> Result<usize> {
     if v.len() < 5 {
         return Err(bad("research posting cardinality shape"));
     }

@@ -1231,6 +1231,7 @@ pub(super) fn query_candidates(
     p: &Pinned<'_>,
     query: &chessdb::query::Query,
     c: &impl QueryCancel,
+    frequency_order: bool,
 ) -> Result<Option<Vec<GameId>>> {
     let mut targets = Vec::new();
     required_exact(query.expression(), &mut targets);
@@ -1242,6 +1243,44 @@ pub(super) fn query_candidates(
     };
     let records = p.count()?;
     if records < 1024 {
+        return Ok(None);
+    }
+    if frequency_order && s.routed && targets.len() > 1 {
+        let mut ranked = Vec::new();
+        let mut unique = BTreeSet::new();
+        for target in &targets {
+            let Some(k) = shared_key(target) else {
+                continue;
+            };
+            if !unique.insert(k) {
+                continue;
+            }
+            let hint = if s.hot(&k) {
+                let mut count = 0usize;
+                for row in p
+                    .tables
+                    .meta
+                    .prefix_iter(p.tx, &hot_prefix(&k))
+                    .map_err(io)?
+                {
+                    c.check()?;
+                    let (rk, v) = row.map_err(io)?;
+                    hot_parts(rk)?;
+                    count = count.saturating_add(research_metadata::cardinality(v)?);
+                }
+                count
+            } else {
+                routing::candidate_hint(p, &k, c)?
+            };
+            ranked.push((hint, k));
+        }
+        ranked.sort_by_key(|x| x.0);
+        let limit = (records / 4).min(65536) as usize;
+        for (_, k) in ranked {
+            if let Some(ids) = collect_candidates(p, &s, &k, limit, c)? {
+                return Ok(Some(ids));
+            }
+        }
         return Ok(None);
     }
     let mut best: Option<Vec<GameId>> = None;

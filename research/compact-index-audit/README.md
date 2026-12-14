@@ -1173,3 +1173,35 @@ This is an illustrative model from local measurements,
 not measured network transfer. Archive/copy use without
 rebuild still saves bytes. Read-heavy users should not
 trade query latency for infrequent writes.
+
+## Frequency-ordered Full and direct witness results
+
+49388336159 PASS, exact 023ec4543bd6e2c98ffc189e3423fdfda4cea3d5,
+100K, 30 paired blocks. Counted routed / Reference / Full
+ordered gate ms nested AND .385950/663.802271/.059711;
+reversed .384780/654.863387/.059849. Full is 6.46x faster
+than routed for this selective conjunction, but ordering
+is a transferable planner improvement, not a unique
+capability of the Full index. Prior Full gate 2.81381ms
+was from a different run.
+
+49390042205 PASS, exact b9bfe1020f5bc1419e4c3f477af89bad64442a1b,
+rich 25K, 30 paired blocks, first/all evidence exact parity.
+All-witness batches routed/Reference/direct Full ms:
+64 roots .387816/.387551/.450571;
+64 terminals .402128/.392408/1.061239;
+66 branch/window probes .389193/.389719/.823781.
+First-witness batches similarly adverse. Reject this
+direct witness path for tested single-record workloads;
+no claim for unmeasured cross-record occurrence analytics.
+
+Adaptive ordering follow-up: use current hot posting
+cardinality headers and cold unary-range length adjusted
+by bounded delta to rank required positive exact targets.
+No additional storage; hints schedule only, exact merged
+candidate visitor and canonical verifier remain authoritative.
+Keep existing single-target and Bloom paths unchanged.
+New same-snapshot Adaptive order arm (mode 5) versus
+old Adaptive and ordered Full on both conjunction orders,
+30 paired blocks. No new speed claim until hosted result.
+Prior blocked ID-only decoder changes excluded.

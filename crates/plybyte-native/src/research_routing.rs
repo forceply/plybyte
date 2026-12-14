@@ -586,6 +586,37 @@ fn visit_merged(
     }
     Ok(true)
 }
+// Scheduling estimate only: the merged visitor remains the membership authority.
+pub(super) fn candidate_hint(p: &Pinned<'_>, k: &Key, c: &impl QueryCancel) -> Result<usize> {
+    c.check()?;
+    let f = fp(k);
+    let prefix = bucket(f);
+    let suf = suffix(f);
+    let base = p
+        .tables
+        .meta
+        .get(p.tx, &row_key(prefix))
+        .map_err(io)?
+        .map(Route::new)
+        .transpose()?;
+    let mut n = base
+        .as_ref()
+        .map(|r| r.range(suf as usize))
+        .transpose()?
+        .map_or(0, |r| r.len());
+    if let Some(v) = p.tables.meta.get(p.tx, &delta_key(prefix)).map_err(io)? {
+        for (s, _, add) in decode_delta(v)? {
+            if s == suf {
+                n = if add {
+                    n.saturating_add(1)
+                } else {
+                    n.saturating_sub(1)
+                };
+            }
+        }
+    }
+    Ok(n)
+}
 pub(super) fn visit_candidates(
     p: &Pinned<'_>,
     k: &Key,
