@@ -1,0 +1,20 @@
+{
+  "compact": {
+    "fresh_scope_native_count": 594.09423828125,
+    "fresh_scope_page": 881.85693359375,
+    "scoped_canonical_count": 186.6806640625,
+    "scoped_native_count": 1.9541015625,
+    "scoped_page": 225.419921875
+  },
+  "official-scid": {
+    "scoped_native_count": 0.38330078125,
+    "scoped_page": 107.8251953125
+  },
+  "reference": {
+    "fresh_scope_native_count": 600.6298828125,
+    "fresh_scope_page": 922.328125,
+    "scoped_canonical_count": 187.46826171875,
+    "scoped_native_count": 1.955078125,
+    "scoped_page": 233.13037109375
+  }
+}
