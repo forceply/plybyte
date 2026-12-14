@@ -12,7 +12,7 @@ PlyByte is ForcePly's own writable database engine: compact binary game storage,
 
 ## Version 0.3.0
 
-The first public Rust and native CLI release is in final registry qualification. The engine is implemented; [full release preparation source](https://github.com/forceply/plybyte/tree/ce547d53257790a5b9c0463497709f5e2d3e66e1) is available. No crates.io availability or stable physical format is claimed until publication. Pre-1.0 API and storage formats can change. Keep canonical JSONL backups.
+The first public Rust and native CLI release is in final registry qualification. The engine is implemented; [full release preparation source](https://github.com/forceply/plybyte/tree/144ceb4d46cb33a58144737b9460dc2b31a4d612) is available. No crates.io availability or stable physical format is claimed until publication. Pre-1.0 API and storage formats can change. Keep canonical JSONL backups.
 
 ### What PlyByte offers
 
@@ -39,7 +39,20 @@ Earlier paired native qualification demonstrated the benefits of conservative re
 
 Earlier million-game reference-profile qualification measured a counted initial-position page in 0.247 ms and a cached opening aggregate in 0.007 ms. Durable single-game edits and inserts/deletes measured approximately 0.4–2.2 ms in a separate million-game qualification. Index construction and storage costs matter: historical compacted one-million-game files were approximately 389 MB for Compact, 389 MB for Opening-only, 1.12 GB for Personal and 4.63 GB for Reference.
 
-[Performance evidence and comparison boundaries](https://github.com/forceply/plybyte/blob/ce547d53257790a5b9c0463497709f5e2d3e66e1/docs/performance-0.3.md) · [Native qualification](https://github.com/forceply/plybyte/actions/runs/49180608018)
+### Current cross-engine results
+
+The latest direct comparison suites use the released CBVault and ScidVault libraries, official SCID C++, Brett and RuruChess. They confirm expected result counts and ordered fixture IDs, but expose a substantial gap in the current canonical indexed-query path. On identical 100K synthetic PGN games:
+
+| Counted page | PlyByte Reference | Official SCID C++ | ScidVault |
+|---|---:|---:|---:|
+| All games | 14.51 ms | 0.000121 ms | 1.97 ms |
+| Event | 20.34 ms | 0.608 ms | 0.669 ms |
+| Root position | 41.20 ms | 0.084 ms | 35.52 ms |
+| After e4 | 75.05 ms | 0.293 ms | 37.18 ms |
+
+These warm queries exclude import/index construction. SCID uses its native filter/search fast paths; the corpus consists of short standard-start games. In a separate 100K job, RuruChess's indexed e4 lookup measured 0.047 ms versus 70.82 ms for PlyByte Reference. Historical selective structural-search wins above are not proof of current competitive leadership. Native correctness and six-platform packaging passed; publication remains pending targeted canonical index-path performance remediation. En Croissant/Aix and realistic-corpus jobs failed during preparation, not query measurement.
+
+[Performance evidence and comparison boundaries](https://github.com/forceply/plybyte/blob/144ceb4d46cb33a58144737b9460dc2b31a4d612/docs/performance-0.3.md) · [Native qualification](https://github.com/forceply/plybyte/actions/runs/49180608018)
 
 ## Architecture
 
@@ -78,8 +91,8 @@ plybyte = "0.3.0"
 
 Use `plybyte::query` and `QuerySession` with a scoped native read snapshot.
 The canonical typed model supports richer search than the CLI options.
-See the [native facade documentation](https://github.com/forceply/plybyte/blob/ce547d53257790a5b9c0463497709f5e2d3e66e1/crates/plybyte/README.md) and
-[canonical session tests](https://github.com/forceply/plybyte/blob/ce547d53257790a5b9c0463497709f5e2d3e66e1/crates/plybyte/tests/canonical_native.rs) for
+See the [native facade documentation](https://github.com/forceply/plybyte/blob/144ceb4d46cb33a58144737b9460dc2b31a4d612/crates/plybyte/README.md) and
+[canonical session tests](https://github.com/forceply/plybyte/blob/144ceb4d46cb33a58144737b9460dc2b31a4d612/crates/plybyte/tests/canonical_native.rs) for
 concrete usage.
 
 ## Packages
@@ -107,8 +120,8 @@ bindings are not part of this release.
 - [ScidVault](https://github.com/forceply/scidvault): native SCID access.
 - [PlyBridge](https://github.com/itshak/plybridge): database conversion application.
 
-See [integration evidence](https://github.com/forceply/plybyte/blob/ce547d53257790a5b9c0463497709f5e2d3e66e1/docs/canonical-native-v03-integration.md),
-[release preparation](https://github.com/forceply/plybyte/blob/ce547d53257790a5b9c0463497709f5e2d3e66e1/release/README.md), and the
+See [integration evidence](https://github.com/forceply/plybyte/blob/144ceb4d46cb33a58144737b9460dc2b31a4d612/docs/canonical-native-v03-integration.md),
+[release preparation](https://github.com/forceply/plybyte/blob/144ceb4d46cb33a58144737b9460dc2b31a4d612/release/README.md), and the
 [ForcePly repository](https://github.com/forceply/plybyte).
 The supported distribution targets are Linux, macOS and Windows on x64
 and ARM64; final release receipts establish the exact qualified packages.
