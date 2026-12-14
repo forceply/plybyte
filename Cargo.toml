@@ -17,11 +17,3 @@ plybyte = { path = "crates/plybyte", version = "=0.3.0" }
 plybyte-conformance = { path = "crates/plybyte-conformance" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# Temporary development overrides; registry-only publication requires published 0.4.0 / 0.6.0 archives.
-[patch.crates-io]
-chessdb = { git = "https://github.com/forceply/chessdb.git", rev = "86bdaeb75f037595f6a580a410e8b636ea8bb2b3" }
-chessdb-exec = { git = "https://github.com/forceply/chessdb.git", rev = "86bdaeb75f037595f6a580a410e8b636ea8bb2b3" }
-chessdb-conformance = { git = "https://github.com/forceply/chessdb.git", rev = "86bdaeb75f037595f6a580a410e8b636ea8bb2b3" }
-cbvault = { git = "https://github.com/itshak/cbvault.git", rev = "82ecbeafa0734a898a29789bb5775973601e613a" }
-cbvault-format = { git = "https://github.com/itshak/cbvault.git", rev = "82ecbeafa0734a898a29789bb5775973601e613a" }
-cbvault-chess = { git = "https://github.com/itshak/cbvault.git", rev = "82ecbeafa0734a898a29789bb5775973601e613a" }
