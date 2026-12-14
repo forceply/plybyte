@@ -6135,6 +6135,17 @@ impl UnifiedLab {
         auto_hot: usize,
         c: &Cancel,
     ) -> Result<Snapshot> {
+        self.configure_research_hybrid_layout(expected, starts, auto_hot, false, c)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn configure_research_hybrid_layout(
+        &self,
+        expected: Snapshot,
+        starts: &[Start],
+        auto_hot: usize,
+        routed: bool,
+        c: &Cancel,
+    ) -> Result<Snapshot> {
         if self.read_only {
             return Err(Error::ReadOnly);
         }
@@ -6152,7 +6163,7 @@ impl UnifiedLab {
             .ok_or_else(|| bad("generation exhaustion"))?;
         let packed = research_metadata::seal(self.tables, &t, expected)?;
         let summary = research_summary::seal(self.tables, &t, expected)?;
-        research_hybrid::configure(self.tables, &mut t, sid, starts, auto_hot, c)?;
+        research_hybrid::configure(self.tables, &mut t, sid, starts, auto_hot, routed, c)?;
         if let Some(s) = summary {
             research_summary::finish(self.tables, &mut t, s, sid)?;
         }

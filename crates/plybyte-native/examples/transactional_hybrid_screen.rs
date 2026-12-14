@@ -81,14 +81,15 @@ fn check(
 }
 fn main() {
     let args: Vec<_> = std::env::args_os().collect();
-    assert!(args.len() >= 3 && args.len() <= 6);
+    assert!(args.len() >= 3 && args.len() <= 7);
+    let routed = args.iter().skip(3).any(|x| x == "--routed");
     let summary = args.iter().skip(3).any(|x| x == "--summary");
     let metadata = args.iter().skip(3).any(|x| x == "--metadata");
     let auto_hot = args.iter().skip(3).any(|x| x == "--auto-hot");
     assert!(args
         .iter()
         .skip(3)
-        .all(|x| x == "--metadata" || x == "--auto-hot" || x == "--summary"));
+        .all(|x| x == "--metadata" || x == "--auto-hot" || x == "--summary" || x == "--routed"));
     let src = Path::new(&args[1]);
     let dir = PathBuf::from(&args[2]);
     std::fs::create_dir_all(&dir).unwrap();
@@ -113,7 +114,13 @@ fn main() {
     let sid = db.snapshot_id().unwrap();
     let t = Instant::now();
     let sid = db
-        .configure_research_hybrid_auto(sid, &targets[..2], if auto_hot { 512 } else { 0 }, &c)
+        .configure_research_hybrid_layout(
+            sid,
+            &targets[..2],
+            if auto_hot { 512 } else { 0 },
+            routed,
+            &c,
+        )
         .unwrap();
     let build_ns = t.elapsed().as_nanos() as u64;
     let positions_bytes = db.compact_copy(&dir.join("positions-before.pb")).unwrap();
@@ -273,10 +280,10 @@ fn main() {
     db.close();
     println!(
         "{}",
-        json!({"compact_control_bytes":compact_before,"hybrid_compacted_bytes":compact_hybrid,"position_only_bytes":positions_bytes,"metadata_enabled":metadata,"summary_enabled":summary,"auto_hot":auto_hot,"build_ns":build_ns,
+        json!({"compact_control_bytes":compact_before,"hybrid_compacted_bytes":compact_hybrid,"position_only_bytes":positions_bytes,"metadata_enabled":metadata,"summary_enabled":summary,"routed":routed,"auto_hot":auto_hot,"build_ns":build_ns,
         "mutation_and_pinned_reader_check_ns":mutation_ns,"concurrent_commit_ns":commit_ns,"paired_tree_replace_ns":paired_replacements,"control_post_mutation_allocated_bytes":control_allocated,"control_post_mutation_compacted_bytes":control_compacted_after,"post_mutation_allocated_bytes":allocated,"post_mutation_compacted_bytes":after,
         "initial_queries":query_reports,"rollback_failed_batch":true,"cancelled_batch":true,"receipt_retry":true,"live_old_snapshot_verified":true,
         "reopen_verified":true,"compact_copy_verified":true,"prior_copy_verified":true,"stale_generation_fallback":true,
-        "scope":"research-only all-branch membership; supplied two hot keys; stable 512-ID/class blocks; no production planner"})
+        "scope":"research-only transactional hybrid membership and explorer; no production planner"})
     );
 }

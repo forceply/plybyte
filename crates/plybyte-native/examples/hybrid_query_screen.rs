@@ -25,7 +25,8 @@ fn pos(
 }
 fn main() {
     let args: Vec<_> = std::env::args_os().collect();
-    assert!(args.len() >= 3 && args.len() <= 8);
+    assert!(args.len() >= 3 && args.len() <= 9);
+    let routed = args.iter().skip(3).any(|x| x == "--routed");
     let summary = args.iter().skip(3).any(|x| x == "--summary");
     let metadata = args.iter().skip(3).any(|x| x == "--metadata");
     let auto_hot = args.iter().skip(3).any(|x| x == "--auto-hot");
@@ -34,6 +35,7 @@ fn main() {
         || x == "--auto-hot"
         || x == "--scale"
         || x == "--summary"
+        || x == "--routed"
         || x.to_str().is_some_and(|s| s.starts_with("--reference="))));
     let repeats = if scale { 4 } else { 8 };
     let reference_path = args
@@ -169,10 +171,11 @@ fn main() {
     let e4_board = e4.board().unwrap();
     let start = Instant::now();
     let mut sid = db
-        .configure_research_hybrid_auto(
+        .configure_research_hybrid_layout(
             db.snapshot_id().unwrap(),
             &[Start::Standard, e4],
             if auto_hot { 512 } else { 0 },
+            routed,
             &c,
         )
         .unwrap();
@@ -455,6 +458,6 @@ fn main() {
     println!(
         "{}",
         json!({"control_bytes":control_bytes,"hybrid_bytes":hybrid_bytes,"position_only_bytes":positions_bytes,"metadata_build_ns":metadata_build_ns,"build_ns":build_ns,"cases":reports,"explorer_cases":explorer,
-        "fixtures":fixtures,"before_summary_bytes":before_summary_bytes,"summary_build_ns":summary_build_ns,"reference_bytes":reference_path.map(|p|std::fs::metadata(p).unwrap().len()),"samples":repeats-1,"hot_keys":hot_keys,"auto_hot":auto_hot,"scale_screen":scale,"scope":"experimental native query and explorer gates; fixed or learned hot selection, same-snapshot semantic screen; not full release qualification"})
+        "routed":routed,"fixtures":fixtures,"before_summary_bytes":before_summary_bytes,"summary_build_ns":summary_build_ns,"reference_bytes":reference_path.map(|p|std::fs::metadata(p).unwrap().len()),"samples":repeats-1,"hot_keys":hot_keys,"auto_hot":auto_hot,"scale_screen":scale,"scope":"experimental native query and explorer gates; fixed or learned hot selection, same-snapshot semantic screen; not full release qualification"})
     );
 }

@@ -257,6 +257,19 @@ impl NativeDatabase {
     }
     #[doc(hidden)]
     #[cfg(feature = "research")]
+    pub fn configure_research_hybrid_layout(
+        &self,
+        expected: Snapshot,
+        starts: &[Start],
+        auto_hot: usize,
+        routed: bool,
+        c: &Cancel,
+    ) -> plybyte_core::Result<Snapshot> {
+        self.inner
+            .configure_research_hybrid_layout(expected, starts, auto_hot, routed, c)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
     pub fn configure_research_summary(
         &self,
         expected: Snapshot,

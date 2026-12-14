@@ -601,3 +601,73 @@ format; fixed-width IDs, memory-bounded 25M pair build, dense
 fingerprint buckets and mutation design still require qualification.
 Compare actual compacted size and complete verification cost
 against the existing Bloom portfolio, not merely lookup time.
+
+## Complete million-game portfolio and remaining Reference gap
+
+49327486605 (8dd80199) passed corrected complete million-game
+qualification. Real sample game 124, 115 plies, three distinct
+nonroot positions. Compact 407,187,456 B; learned positions
+637,272,064 B; positions+metadata 698,642,432 B (1.716x).
+Position build 31.121 s, metadata 3.303 s. Counted native/hybrid
+ms: early 4251.128/1.291 (36,973 matches); middle 4391.973/23.353;
+terminal 4472.943/27.306; all variations 4839.196/25.604;
+persistence 5015.264/26.264; exact event 299.208/0.0175
+(145 matches); rating range 229.135/0.0907 (38,029 matches).
+Three measured triples; original imported records, not proof of
+complete proprietary source metadata coverage. Full tested parity
+and reconstruction/reopen passed. No million-game mutation proof.
+
+49325283601 100K Reference comparison passed. Compact 24,588,288 B;
+learned positions 43,950,080 B; complete portfolio 46,829,568 B
+(1.9045x); allocated Reference 421,773,312 B (88.9% smaller).
+Reference/hybrid counted ms: early .0431/2.1245; middle
+.0512/2.6747; absent .0270/2.3240; all branches 588.709/2.735;
+persistence 589.614/2.677; exact event .01293/.00983; rating
+.70873/.02071. Explorer root 27.798/24.942; e4 20.397/16.635;
+filtered e4 57.557/6.391; middle 441.942/2.263. Reference
+ordinary exact-position latency gap remains 49-86x on these
+counted fixtures. Comparison includes Reference read admission.
+
+## B05 disposition and B04 routed candidate
+
+49327602996 summary tests passed. Projected 100K complete
+portfolio with summary 50,298,880 B versus 46,829,568 without
+(2.046x Compact, misses target); 25K 13,651,968 B (1.996x).
+100K native/Reference/summary counted ms: three queens
+711.334/87.605/17.618 (99,950 pruned); pawnless
+715.851/129.228/57.640; opposite bishops 656.123/658.403/699.644
+(regression); terminal material 747.126/694.439/621.635;
+NOT three queens 729.626/89.810/19.591. Keep optional,
+not default; full rich 25K combined mutation passed at
+18,276,352 B versus 10,911,744 B, paired median .255824/.518323 ms.
+
+49328746920 immutable fingerprint routing passed all projected
+and original rich 25K/100K cases. Projected 100K 22/23/24-bit
+sidecars 19,111,936/19,615,744/22,515,712 B; rare median
+candidate counts 2/2/1; median lookup .197/.226/.283 us;
+median one-shot verification 41.451/43.119/23.922 us.
+Absent fixture zero candidates all three, lookup .164-.261 us.
+Rich 100K sidecars 51,429,376/51,453,952/51,494,912 B;
+rare median candidates 5/3/2 and verification
+441.974/272.946/70.923 us. Isolated lookup is not complete
+query latency. The absence fixture is not a universal FPR claim.
+
+V5 introduces optional same-transaction 22-bit routing instead
+of cold Bloom rows, with retained learned hot memberships and
+first-mainline continuations. Cold excludes only selected exact
+hot keys; collision membership is deduplicated per game before
+old/new set difference. Each prefix bucket stores a unary
+suffix directory plus bit-packed stable u64 IDs, width chosen
+per bucket, and rebuilds changed buckets atomically. Direct
+candidate lookup never establishes exact equality; original
+query collector/replay still verifies all semantics. Full verify
+sorts and compares all reconstructed fingerprint memberships,
+and includes routing bytes in generation-bound digest. Build
+bounded at 25M memberships, individual bucket at 1,048,576
+pairs; no million-game routing promotion yet. Unit tests cover
+wide IDs and deterministic collisions. The initial same-run
+25K/100K screen compares Bloom, routed and Reference query
+paths, plus actual rich transactional edits and footprint.
+Bucket rewrite cost may be substantial; preserve Bloom as
+control and do not choose routed until paired results arrive.
+New V5 namespace is experimental and not a migration.
