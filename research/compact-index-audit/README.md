@@ -923,3 +923,32 @@ Draft native-profile-proposal.md describes explicit opt-in,
 version and older-reader/writer admission, rebuild,
 resource/cancellation policy and independent acceptance;
 not a public API change or authorized production migration.
+
+## Fixed 22-bit fanout disposition
+
+49370627485 (55d21ab6) PASS: all 1,550,188 distinct
+fingerprint/ID pairs and all nonroute meta rows identical
+after compact/reopen. Stream SHA-256
+92dfdd600db44cdcc48d9e747a5e2a9a9392ff55517264496f595412ef87a26d.
+Suffix bits 9/10/11/12, estimated full bytes respectively
+15,474,688 / 14,073,856 / 14,110,720 / 14,082,048.
+Actual routed complete 14,241,792 B; target 13,680,640 B.
+Repacked 10-bit arm is best, but still exceeds target
+by 393,216 B. This difference is isolated allocation
+estimate, not integrated footprint proof. Reject changing
+fanout: 9 is worse, 11/12 bring no meaningful advantage
+over existing 10. Retain V7 format and 100K/million
+qualified fanout. The 25K is a screening tier; original
+OpenSpec explicitly sets 2x accelerated file stretch
+for realistic 100K/1M. Keep small-tier miss visible,
+do not trade semantic coverage for size or claim all
+tiers pass. Further effort should focus on measured
+metadata physical packing or explicit optional profile
+selection, not speculative fanout or silent field omission.
+
+Focused gates at 9d1bae028349d68460c1cb78909a40f9afccc4b4:
+49371589544 coalesced standard million durable mutations;
+49371596412 optional summary on original rich 100K and
+standard 1M. Both dispatched. Profile contract proposal
+is available for coordinator review. No supported
+format or public API change in this checkpoint.
