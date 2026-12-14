@@ -42,3 +42,7 @@ required-features = ["research"]
 [[example]]
 name = "hybrid_query_screen"
 required-features = ["research"]
+
+[[example]]
+name = "coordinator_combined"
+required-features = ["research"]

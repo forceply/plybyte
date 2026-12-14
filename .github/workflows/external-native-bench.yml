@@ -4,13 +4,14 @@ on:
     inputs:
       suite:
         type: choice
-        options: [synthetic, realistic, scid-retry, realistic-scid-retry, aix-ruru, realistic-aix-ruru, brett-full, realistic-brett-full, realistic-replay, realistic-index-audit, realistic-cold-index, realistic-membership-index, realistic-ordered-query, realistic-reachability, realistic-transactional-hybrid, realistic-hybrid-query, realistic-packed-metadata, realistic-hybrid-scale-rich, realistic-hybrid-scale-million]
+        options: [synthetic, realistic, scid-retry, realistic-scid-retry, aix-ruru, realistic-aix-ruru, brett-full, realistic-brett-full, realistic-replay, realistic-index-audit, realistic-cold-index, realistic-membership-index, realistic-ordered-query, realistic-reachability, realistic-transactional-hybrid, realistic-hybrid-query, realistic-packed-metadata, realistic-hybrid-scale-rich, realistic-hybrid-scale-million, coordinator-combined]
         default: synthetic
         description: Select reproducible corpus suite
 permissions:
   contents: read
 jobs:
   compare:
+    if: inputs.suite != 'coordinator-combined'
     strategy:
       fail-fast: false
       matrix:
@@ -304,3 +305,76 @@ jobs:
         with:
           name: external-${{ inputs.suite }}-${{ matrix.engine }}-${{ matrix.games }}
           path: evidence/
+  coordinator-combined:
+    if: inputs.suite == 'coordinator-combined'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: fat
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Freeze source and build published-dependency control
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence "$RUNNER_TEMP/fixtures"
+          rustup toolchain install 1.97.1 --profile minimal
+          { git rev-parse HEAD; rustc +1.97.1 -vV; uname -a; lscpu; free -m; df -h .; } > evidence/environment.txt
+          cp Cargo.lock evidence/A.lock
+          cargo +1.97.1 build --release --locked -p plybyte-cli --target-dir "$RUNNER_TEMP/target-a"
+          cargo +1.97.1 build --release --locked -p plybyte-native --features research --example coordinator_combined --target-dir "$RUNNER_TEMP/target-a"
+      - name: Build candidate executor from immutable revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          rev=a5bde9e41d421e2302649bc95043bb60bfd3a5a3
+          s="$RUNNER_TEMP/chessdb-candidate"
+          git init -q "$s"
+          git -C "$s" fetch --depth=1 https://github.com/forceply/chessdb.git "$rev"
+          git -C "$s" checkout --detach FETCH_HEAD
+          test "$(git -C "$s" rev-parse HEAD)" = "$rev"
+          printf '%s\n' "$rev" > evidence/chessdb-candidate.txt
+          cp Cargo.toml evidence/A.toml
+          printf '\n[patch.crates-io]\nchessdb = { path = "%s" }\nchessdb-exec = { path = "%s/crates/chessdb-exec" }\n' "$s" "$s" >> Cargo.toml
+          cargo +1.97.1 build --release -p plybyte-native --features research --example coordinator_combined --target-dir "$RUNNER_TEMP/target-b"
+          cp Cargo.lock evidence/B.lock
+          cp Cargo.toml evidence/B.toml
+          python3 - <<'PY'
+          import tomllib
+          a=tomllib.load(open('evidence/A.lock','rb'))
+          b=tomllib.load(open('evidence/B.lock','rb'))
+          for j in (a,b):
+              j['package']=[p for p in j['package'] if p['name'] not in ('chessdb','chessdb-exec')]
+          assert a==b, 'unrelated dependency lock change'
+          print('Only ChessDB / ChessDB Exec package sources changed')
+          PY
+          cargo +1.97.1 build --release --locked -p plybyte-native --features research --example coordinator_combined --target-dir "$RUNNER_TEMP/target-b"
+      - name: Construct and verify all three physical profiles once
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-corpus.py smoke "$RUNNER_TEMP/public-native"
+          cp "$RUNNER_TEMP/public-native/verified.json" evidence/source-members.json
+          stem=$(python3 -c 'import json;print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"]["smoke"]["stem"])')
+          cli="$RUNNER_TEMP/target-a/release/plybyte"
+          "$cli" create "$RUNNER_TEMP/source.pb" compact > evidence/source-create.json
+          /usr/bin/time -v -o evidence/import.resources.txt "$cli" import "$RUNNER_TEMP/source.pb" "$RUNNER_TEMP/public-native/native/$stem.cbh" > evidence/source-import.json
+          /usr/bin/time -v -o evidence/setup.resources.txt "$RUNNER_TEMP/target-a/release/examples/coordinator_combined" setup "$RUNNER_TEMP/source.pb" "$RUNNER_TEMP/fixtures" > evidence/physical.json
+          sha256sum "$RUNNER_TEMP/fixtures/"{compact,hybrid,reference}.pb > evidence/fixture-sha256.txt
+      - name: Paired same-runner native execution and footprint comparison
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 research/coordinator-combined/screen.py --a "$RUNNER_TEMP/target-a/release/examples/coordinator_combined" --b "$RUNNER_TEMP/target-b/release/examples/coordinator_combined" --fixtures "$RUNNER_TEMP/fixtures" --out evidence --samples 30
+          sha256sum -c evidence/fixture-sha256.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: coordinator-combined-25k
+          path: evidence/
+          if-no-files-found: error
