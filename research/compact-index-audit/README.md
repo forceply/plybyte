@@ -517,3 +517,64 @@ Combined learned hot/metadata rich 100K scale suite also
 exercises full transactional checks after edits with automatic
 selection. Corrected million-game combined suite prepared,
 pending smaller-tier evidence.
+
+## Corrected V4 + B06 qualification and direct Reference screen
+
+49325283601 projected 25K Reference comparison passed. Compact
+6,840,320 B; complete learned 512-key V4+B06 12,791,808 B
+(1.870x); Reference allocated file 101,695,488 B (hybrid
+87.4% smaller). All tested pages, independently bound cursors,
+counts and explorer outputs matched. Seven timing triples
+plus Reference mode. Counted Reference/hybrid ms: early
+0.0365/0.6413, middle 0.0498/0.5820, absent 0.0227/0.5318,
+all branches 117.874/0.463, persistence 115.882/0.558,
+combined 23.966/0.320, event exact 0.0049/0.0033,
+prefix 4.658/0.0185, rating range 0.0931/0.0076.
+Explorer root 5.713/5.623, e4 4.655/3.716, e4 filtered
+12.572/1.301, early 0.376/0.560, middle 88.177/0.509,
+absent 90.616/0.543. Reference scope-read overhead included.
+Ordinary selective exact-position latency remains above 2x
+Reference. Do not claim performance objective met universally.
+
+49325290742 complete original rich 100K passed: Compact
+147,542,016 B; V4 learned position 216,330,240 B; complete
+219,332,608 B (1.487x). Position build 9.311 s; metadata
+0.259 s. Corrected source-derived fixtures had meaningful
+counts, including exact event 34,446, rating 9,923,
+early 59,449, middle 1. Counted native/hybrid ms: early
+259.939/1.975, all branches 1502.124/7.447, persistence
+1532.307/7.392, exact event 32.274/0.279, rating 24.911/0.040.
+Three measured timing triples. Full learned combined mutable
+test passed held snapshot, cancellation, rollback, receipt,
+reopen and reconstruction. Thirty paired replacement medians
+0.2532155/0.8243055 ms (3.26x). Write tradeoff retained.
+The exact candidate 8dd801998146e6e61d1ae3880a176d9048faefb4
+is pinned on research/compact-adaptive-native-indexes-combined-scale
+for the corrected complete million-game qualification.
+
+## B05 transactional 32-byte material summary candidate
+
+New independent generation/digest-sealed experimental namespace,
+same native transaction and preservation across research
+configuration. Each record stores saturated role-count intervals,
+both pawn square unions, home-pawn intersections and bishop
+square-colour reachability. Saturation at 15 expands the upper
+bound to 64; unknown nonpawn square planes are universal and
+unknown intersections empty. All stored branches are observed.
+Stable 120-ID shards hold a 15-byte presence mask and compact
+32-byte records, maximum 3855-byte payload. Updates validate
+old lane then atomically replace/remove/insert; reconstruction
+checks each record, orphan count and digest. Cached borrowed
+block access feeds the existing ChessDB Exec MaterialBounds
+and material_exclusions/summary_decision logic. Sampling is
+only a plan choice. No new interpretation of material, Boolean,
+variation, persistence or metadata semantics. Current shared
+planner exposes material bounds only; this tier does not claim
+standalone fragment/pawn-mask acceleration or temporal pruning.
+Optional, separately measured before/after footprint; no default
+production behavior change. Qualification suite includes rare
+material, pawnless, opposite bishops, terminal material,
+Boolean NOT/OR/AND, actual native Reference comparison, and
+rich 25K transactional full-reconstruction tests. It may exceed
+the projected Compact budget; retain separate Pareto point
+rather than mandate this summary in the complete portfolio.

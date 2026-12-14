@@ -42,11 +42,20 @@ fn oracle(
     })?;
     Ok(out)
 }
-fn check(db: &NativeDatabase, targets: &[Start], c: &Cancel, metadata: bool) -> Vec<Vec<GameId>> {
+fn check(
+    db: &NativeDatabase,
+    targets: &[Start],
+    c: &Cancel,
+    metadata: bool,
+    summary: bool,
+) -> Vec<Vec<GameId>> {
     db.read(c, |s| {
         assert_eq!(s.verify()?, s.verify_research_hybrid()?);
         if metadata {
             assert_eq!(s.verify()?, s.verify_research_metadata()?);
+        }
+        if summary {
+            assert_eq!(s.verify()?, s.verify_research_summary()?);
         }
         let expected = oracle(s, targets, c)?;
         for (target, ids) in targets.iter().zip(&expected) {
@@ -72,13 +81,14 @@ fn check(db: &NativeDatabase, targets: &[Start], c: &Cancel, metadata: bool) -> 
 }
 fn main() {
     let args: Vec<_> = std::env::args_os().collect();
-    assert!(args.len() >= 3 && args.len() <= 5);
+    assert!(args.len() >= 3 && args.len() <= 6);
+    let summary = args.iter().skip(3).any(|x| x == "--summary");
     let metadata = args.iter().skip(3).any(|x| x == "--metadata");
     let auto_hot = args.iter().skip(3).any(|x| x == "--auto-hot");
     assert!(args
         .iter()
         .skip(3)
-        .all(|x| x == "--metadata" || x == "--auto-hot"));
+        .all(|x| x == "--metadata" || x == "--auto-hot" || x == "--summary"));
     let src = Path::new(&args[1]);
     let dir = PathBuf::from(&args[2]);
     std::fs::create_dir_all(&dir).unwrap();
@@ -113,7 +123,12 @@ fn main() {
         sid
     };
 
-    assert_eq!(check(&db, &targets, &c, metadata), expected);
+    let sid = if summary {
+        db.configure_research_summary(sid, &c).unwrap()
+    } else {
+        sid
+    };
+    assert_eq!(check(&db, &targets, &c, metadata, summary), expected);
     let baseline = dir.join("hybrid-before.pb");
     let compact_hybrid = db.compact_copy(&baseline).unwrap();
     let mut query_reports = Vec::new();
@@ -155,7 +170,7 @@ fn main() {
     ];
     assert!(db.commit(sid, failed, &c).is_err());
     assert_eq!(db.snapshot_id().unwrap(), sid);
-    assert_eq!(check(&db, &targets, &c, metadata), expected);
+    assert_eq!(check(&db, &targets, &c, metadata, summary), expected);
     let cancelled = Cancel::default();
     cancelled.cancel();
     assert!(db.commit(sid, changes.clone(), &cancelled).is_err());
@@ -182,6 +197,9 @@ fn main() {
             assert_eq!(old.verify()?, old.verify_research_hybrid()?);
             if metadata {
                 assert_eq!(old.verify()?, old.verify_research_metadata()?);
+            }
+            if summary {
+                assert_eq!(old.verify()?, old.verify_research_summary()?);
             }
             Ok((receipt, commit_ns))
         })
@@ -215,7 +233,7 @@ fn main() {
             paired_replacements.push(times);
         }
     }
-    let changed = check(&db, &targets, &c, metadata);
+    let changed = check(&db, &targets, &c, metadata, summary);
     let control_expected = control
         .read(&c, |s| {
             s.verify()?;
@@ -231,17 +249,17 @@ fn main() {
     let after = db.compact_copy(&copied).unwrap();
     db.close();
     let reopened = NativeDatabase::open(&path, options).unwrap();
-    assert_eq!(check(&reopened, &targets, &c, metadata), changed);
+    assert_eq!(check(&reopened, &targets, &c, metadata, summary), changed);
     assert_eq!(
         reopened.read(&c, |s| s.mutation_receipt(key)).unwrap(),
         Some(receipt.clone())
     );
     reopened.close();
     let copy = NativeDatabase::open_read_only(&copied, options).unwrap();
-    assert_eq!(check(&copy, &targets, &c, metadata), changed);
+    assert_eq!(check(&copy, &targets, &c, metadata, summary), changed);
     copy.close();
     let before = NativeDatabase::open_read_only(&baseline, options).unwrap();
-    assert_eq!(check(&before, &targets, &c, metadata), expected);
+    assert_eq!(check(&before, &targets, &c, metadata, summary), expected);
     before.close();
     // Unmaintained generation change disables the experimental index.
     let db = NativeDatabase::open(&path, options).unwrap();
@@ -255,7 +273,7 @@ fn main() {
     db.close();
     println!(
         "{}",
-        json!({"compact_control_bytes":compact_before,"hybrid_compacted_bytes":compact_hybrid,"position_only_bytes":positions_bytes,"metadata_enabled":metadata,"auto_hot":auto_hot,"build_ns":build_ns,
+        json!({"compact_control_bytes":compact_before,"hybrid_compacted_bytes":compact_hybrid,"position_only_bytes":positions_bytes,"metadata_enabled":metadata,"summary_enabled":summary,"auto_hot":auto_hot,"build_ns":build_ns,
         "mutation_and_pinned_reader_check_ns":mutation_ns,"concurrent_commit_ns":commit_ns,"paired_tree_replace_ns":paired_replacements,"control_post_mutation_allocated_bytes":control_allocated,"control_post_mutation_compacted_bytes":control_compacted_after,"post_mutation_allocated_bytes":allocated,"post_mutation_compacted_bytes":after,
         "initial_queries":query_reports,"rollback_failed_batch":true,"cancelled_batch":true,"receipt_retry":true,"live_old_snapshot_verified":true,
         "reopen_verified":true,"compact_copy_verified":true,"prior_copy_verified":true,"stale_generation_fallback":true,
