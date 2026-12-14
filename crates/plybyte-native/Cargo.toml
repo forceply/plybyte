@@ -30,3 +30,7 @@ plybyte-conformance.workspace = true
 
 [features]
 research = []
+
+[[example]]
+name = "ordered_query_screen"
+required-features = ["research"]

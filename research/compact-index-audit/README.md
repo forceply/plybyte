@@ -63,3 +63,61 @@ corpus; all-branch code remains to be qualified on rich fixtures.
 The experimental sidecar is not transactionally admitted to production.
 Length-class grouping is a measured storage hypothesis, not a final
 mutable layout.
+
+## Completed screens at 1330aba
+
+Runs 49244095783 and 49244100094 passed. Both original failed audit job
+logs are archived, unchanged in gzip form, with raw-log checksums. See
+RESULTS-SHA256SUMS for the successful artifacts.
+
+100K mainline projection: position table 311,197,696 B, ordered raw
+one-table control 220,094,464 B, packed 16-bit prefix 189,726,720 B,
+packed 24-bit prefix 226,676,736 B. All 6,227,361 raw rows verified.
+The 24-bit prefix loses to ordered control. Metadata table 66,535,424 B,
+ordered raw control 38,887,424 B, delta postings 7,888,896 B; all
+1,306,928 rows verified. The 16-bit packing and metadata codec are not
+yet transactional. Ordered creation changes B-tree utilization; do not
+attribute the whole production-to-candidate difference to encoding.
+
+The 100K matched header/move access sink medians are 14.540645 ms point
+lookups and 2.3443895 ms aligned cursors. No query speed claim follows
+without end-to-end paired qualification.
+
+24,813-game cold screen: 1,668,690 distinct per-game positions, 1,855,920
+rounded capacity positions. Compacted Bloom sidecars: 2,908,160,
+3,534,848, 3,993,600 B for 8/10/12 bits. All sampled memberships equal
+full replay collection. Absent kings-only probe: 349/130/29 candidates;
+candidate scan medians ~9/8/7 us, one measured verification 2.09/0.85/
+0.24 ms. Dense root still requires all games and ~38–40 ms verification.
+These are separate files, not native-profile total sizes. Verification
+latency is single-shot; no independent chess engine or cold-cache result.
+
+## Follow-up implementation: B02/B03 and A05
+
+Adaptive membership screen reads complete repeated-position game
+memberships from the native inline headers and 128-ID-range postings.
+It coalesces into at most 256 sorted IDs per experimental row, tests
+delta-varint, fixed-width bit packing, Elias–Fano, bounded bitmap,
+runs, dense complements, and RoaringTreemap. Every eligible encoding
+is decoded and checked before writing. It builds matched delta and
+minimum-encoded-size arms and top-frequency 128/512/2048 exact
+membership subsets. It reopens compacted files, checks all included
+memberships and omitted repeated keys, and times sampled complete
+membership retrieval. Codec payload totals for different eligibility
+sets are not directly comparable. No singleton coverage or occurrence
+information is claimed for these membership-only sidecars; they must
+not be used as exhaustive indexes. Hot selection uses exact counts
+from the existing full index, not a bounded production discovery
+algorithm. No direct explorer aggregates are implemented here.
+
+A05 adds a research-feature-only opt-in path through the real shared
+query interpreter. It uses a lazy ascending move-column cursor for
+replayed records and proves empty facts once per snapshot; missing
+requested moves remain errors. Normal API entry points select the
+unchanged point-get path. Candidate and replay control both disable
+summary pruning so the access difference is isolated. The benchmark
+checks identical pages and resumed cursors, with 30 alternating pairs
+on dense, early, middle, terminal, absent, combined and negative
+queries, counted and count-free. The first projected corpus does not
+qualify rich variations, sparse deletions, concurrent mutations or
+cancellation. No production adoption pending these gates.

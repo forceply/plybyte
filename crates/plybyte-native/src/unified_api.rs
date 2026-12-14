@@ -3501,6 +3501,29 @@ impl Pinned<'_> {
         use_summary: bool,
         optimize: bool,
     ) -> Result<(chessdb_exec::query::MeasuredPage, AnnotationExecutionStats)> {
+        self.execute_query_page_access(query, request, c, use_summary, optimize, false)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn shared_query_page_ordered_screen(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+        c: &Cancel,
+    ) -> Result<chessdb_exec::query::MeasuredPage> {
+        Ok(self
+            .execute_query_page_access(query, request, c, false, true, true)?
+            .0)
+    }
+    // Research comparison only. Normal entry points always pass false.
+    fn execute_query_page_access(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+        c: &impl QueryCancel,
+        use_summary: bool,
+        optimize: bool,
+        ordered: bool,
+    ) -> Result<(chessdb_exec::query::MeasuredPage, AnnotationExecutionStats)> {
         use chessdb::query as q;
         c.check()?;
         if query.projection() != q::Projection::Ids {
@@ -3589,14 +3612,22 @@ impl Pinned<'_> {
             }),
             std::ops::Bound::Unbounded,
         );
+        let facts_empty = ordered && self.tables.facts.stat(self.tx).map_err(io)?.entries == 0;
+        let mut move_rows = if ordered && plan.needs_replay() {
+            Some(self.tables.moves.range(self.tx, &bounds).map_err(io)?)
+        } else {
+            None
+        };
         for row in self.tables.header.range(self.tx, &bounds).map_err(io)? {
             c.check()?;
             let (k, bytes) = row.map_err(io)?;
             let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
-            if !query
-                .eligibility()
-                .accepts(self.tables.record_kind(self.tx, id)?)
-            {
+            let kind = if facts_empty {
+                RecordKind::Game
+            } else {
+                self.tables.record_kind(self.tx, id)?
+            };
+            if !query.eligibility().accepts(kind) {
                 continue;
             }
             let view = self.shared_header(id, bytes, numeric, needs_attributes, full_attrs)?;
@@ -3646,13 +3677,36 @@ impl Pinned<'_> {
                         state.reset();
                         state.exclude_material(excluded);
                         diagnostics.replayed_records += 1;
-                        let observed = self.replay_shared_record(
-                            id,
-                            view.id_and_plies().1,
-                            &mut state,
-                            c,
-                            use_summary,
-                        )?;
+                        let observed = if let Some(rows) = &mut move_rows {
+                            // Advance only when a body is required. Sparse/deleted IDs
+                            // and metadata-rejected records do not imply alignment.
+                            // Missing requested moves remain a corruption error.
+                            let data = loop {
+                                c.check()?;
+                                let (mk, mv) = rows
+                                    .next()
+                                    .ok_or_else(|| bad("missing moves"))?
+                                    .map_err(io)?;
+                                match mk.cmp(k) {
+                                    std::cmp::Ordering::Less => continue,
+                                    std::cmp::Ordering::Equal => break mv,
+                                    std::cmp::Ordering::Greater => {
+                                        return Err(bad("missing moves"))
+                                    }
+                                }
+                            };
+                            let (start, words) =
+                                compact_record::borrowed(data, view.id_and_plies().1)?;
+                            self.replay_shared_words(id, start, words, &mut state, c, use_summary)?
+                        } else {
+                            self.replay_shared_record(
+                                id,
+                                view.id_and_plies().1,
+                                &mut state,
+                                c,
+                                use_summary,
+                            )?
+                        };
                         if annotations {
                             stats.set(stats.get().add(AnnotationExecutionStats {
                                 replayed_positions: observed,
@@ -4682,8 +4736,19 @@ impl Pinned<'_> {
         c: &impl QueryCancel,
         reuse_material: bool,
     ) -> Result<u64> {
-        use chessdb::query::MoveLabels;
         let (start, words) = self.tables.borrowed_moves(self.tx, id, plies)?;
+        self.replay_shared_words(id, start, words, state, c, reuse_material)
+    }
+    fn replay_shared_words(
+        &self,
+        id: GameId,
+        start: Start,
+        words: &[u8],
+        state: &mut chessdb_exec::query::ReplayState<'_>,
+        c: &impl QueryCancel,
+        reuse_material: bool,
+    ) -> Result<u64> {
+        use chessdb::query::MoveLabels;
         let board = start.board()?;
         let mut branches = SharedBranches::default();
         if state.needs_variations() {
