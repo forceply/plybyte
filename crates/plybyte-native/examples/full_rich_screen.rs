@@ -21,7 +21,7 @@ fn query(b: &Board, scope: q::VariationScope, lo: u16, hi: u16, persist: u16) ->
 
 fn main() {
     let a: Vec<_> = std::env::args().collect();
-    assert_eq!(a.len(), 3);
+    assert!(a.len() == 3 || a.len() == 4 && a[3] == "--witness-only");
     let dir = Path::new(&a[2]);
     std::fs::create_dir_all(dir).unwrap();
     let opts = NativeOptions {
@@ -118,7 +118,10 @@ fn main() {
             assert_eq!(s.id(), sid);
             assert_eq!(s.verify()?, usize::try_from(count).unwrap());
             assert_eq!(s.verify_research_hybrid()?, usize::try_from(count).unwrap());
-            assert_eq!(s.verify_research_metadata()?, usize::try_from(count).unwrap());
+            assert_eq!(
+                s.verify_research_metadata()?,
+                usize::try_from(count).unwrap()
+            );
             Ok(())
         })
         .unwrap();
@@ -149,6 +152,122 @@ fn main() {
             Ok(())
         })
         .unwrap();
+    }
+    if a.len() == 4 {
+        // Same source records and same query per game across all arms.
+        // Repeated root/branch probes and each sampled game's terminal
+        // position exercise dense, absent, rare and terminal evidence.
+        let fixtures = src
+            .read(&c, |s| {
+                let mut rows = Vec::new();
+                for raw in 1..=count.min(4096) {
+                    if rows.len() == 64 {
+                        break;
+                    }
+                    let id = GameId(raw);
+                    let v = match s.mainline(id) {
+                        Ok(v) => v,
+                        Err(plybyte_core::Error::NotFound) => continue,
+                        Err(e) => return Err(e),
+                    };
+                    if v.start() != &Start::Standard || v.len() < 24 {
+                        continue;
+                    }
+                    let mut terminal = v.start().board()?;
+                    for w in v.moves() {
+                        terminal.play(Move::from_word(w)).unwrap();
+                    }
+                    rows.push((id, terminal));
+                }
+                assert_eq!(rows.len(), 64);
+                Ok(rows)
+            })
+            .unwrap();
+        let mut reports = Vec::new();
+        for projection in [
+            q::Projection::FirstWitnessPerClause,
+            q::Projection::AllWitnesses,
+        ] {
+            for (name, inputs) in [
+                (
+                    "root",
+                    fixtures
+                        .iter()
+                        .map(|(id, _)| (*id, query(&Board::startpos(), all, 1, u16::MAX, 1)))
+                        .collect::<Vec<_>>(),
+                ),
+                (
+                    "terminal",
+                    fixtures
+                        .iter()
+                        .map(|(id, b)| (*id, query(b, all, 1, u16::MAX, 1)))
+                        .collect::<Vec<_>>(),
+                ),
+                (
+                    "branch-and-window",
+                    std::iter::once((sample, branch.clone()))
+                        .chain(std::iter::once((sample, query(&b, all, label, label, 1))))
+                        .chain(fixtures.iter().map(|(id, _)| (*id, branch.clone())))
+                        .collect::<Vec<_>>(),
+                ),
+            ] {
+                let inputs = inputs
+                    .into_iter()
+                    .map(|(id, q)| (id, q.with_projection(projection)))
+                    .collect::<Vec<_>>();
+                let expected = src
+                    .read(&c, |s| {
+                        inputs
+                            .iter()
+                            .map(|(id, q)| s.shared_record_witnesses_replay_control(*id, q))
+                            .collect::<plybyte_core::Result<Vec<_>>>()
+                    })
+                    .unwrap();
+                let mut timings = Vec::new();
+                for i in 0..31 {
+                    let mut block = Vec::new();
+                    for n in 0..3 {
+                        let mode = (i + n) % 3;
+                        let t = Instant::now();
+                        let result = match mode {
+                            0 => adaptive.read(&c, |s| {
+                                inputs
+                                    .iter()
+                                    .map(|(id, q)| s.shared_record_witnesses(*id, q))
+                                    .collect::<plybyte_core::Result<Vec<_>>>()
+                            }),
+                            1 => full.read(&c, |s| {
+                                inputs
+                                    .iter()
+                                    .map(|(id, q)| s.shared_record_witnesses(*id, q))
+                                    .collect::<plybyte_core::Result<Vec<_>>>()
+                            }),
+                            _ => full.read(&c, |s| {
+                                inputs
+                                    .iter()
+                                    .map(|(id, q)| s.shared_record_witnesses_full_next(*id, q))
+                                    .collect::<plybyte_core::Result<Vec<_>>>()
+                            }),
+                        }
+                        .unwrap();
+                        let ns = t.elapsed().as_nanos() as u64;
+                        assert_eq!(result, expected, "{name} {projection:?}");
+                        block.push(json!({"mode":mode,"ns":ns}));
+                    }
+                    if i > 0 {
+                        timings.push(block);
+                    }
+                }
+                reports.push(json!({"case":name,"projection":format!("{projection:?}"),"queries":inputs.len(),
+                    "matched":expected.iter().filter(|w|w.is_some()).count(),"witnesses":expected.iter().filter_map(|w|w.as_ref()).map(Vec::len).sum::<usize>(),"samples":timings}));
+            }
+        }
+        println!(
+            "{}",
+            json!({"records":count,"compact_bytes":compact_bytes,"adaptive_bytes":adaptive_bytes,"full_bytes":full_bytes,
+            "cases":reports,"scope":"single exact length-one witness projection, 30 paired batches, complete canonical evidence parity; experimental only"})
+        );
+        return;
     }
     let mut cases = vec![
         ("branch-only", branch),

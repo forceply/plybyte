@@ -936,6 +936,16 @@ impl ReadSnapshot<'_> {
         self.inner
             .shared_record_witnesses_replay_control(id, query, self.cancel)
     }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn shared_record_witnesses_full_next(
+        &self,
+        id: GameId,
+        query: &chessdb::query::Query,
+    ) -> plybyte_core::Result<Option<Vec<chessdb::query::Witness>>> {
+        self.inner
+            .shared_record_witnesses_full_next(id, query, self.cancel)
+    }
     /// Visit borrowed logical annotation evidence in this snapshot.
     /// This visits the stored record independently of search eligibility.
     /// A successful true completeness flag describes only the stored logical

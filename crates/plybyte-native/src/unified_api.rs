@@ -5057,6 +5057,127 @@ impl Pinned<'_> {
     ) -> Result<Option<Vec<chessdb::query::Witness>>> {
         self.shared_record_witnesses_mode(id, query, c, false)
     }
+    /// Research-only single exact existential evidence projection.
+    /// Keep every unsupported or nonstandard case on canonical replay.
+    #[cfg(feature = "research")]
+    pub(crate) fn shared_record_witnesses_full_next(
+        &self,
+        id: GameId,
+        query: &chessdb::query::Query,
+        c: &Cancel,
+    ) -> Result<Option<Vec<chessdb::query::Witness>>> {
+        use chessdb::query as q;
+        let fallback = || self.shared_record_witnesses(id, query, c);
+        if !self.coverage.exact_positions
+            || query.eligibility() != q::Eligibility::Games
+            || !matches!(
+                query.projection(),
+                q::Projection::FirstWitnessPerClause | q::Projection::AllWitnesses
+            )
+        {
+            return fallback();
+        }
+        let q::Expr::Atom(q::RecordAtom::Exists(p)) = query.expression() else {
+            return fallback();
+        };
+        let q::Expr::Atom(q::BoardAtom::Exact(target)) = &p.expression else {
+            return fallback();
+        };
+        if p.window.length() != 1 {
+            return fallback();
+        }
+        c.check()?;
+        // Same validation, record existence, identity and eligibility as replay.
+        let _plan =
+            chessdb_exec::query::ReplayPlan::new(query, &NativeQueryCapabilities::witnesses())
+                .map_err(shared_query_error)?;
+        let bytes = self
+            .tables
+            .header
+            .get(self.tx, &key(id))
+            .map_err(io)?
+            .ok_or(Error::NotFound)?;
+        let view = self.shared_header(
+            id,
+            bytes,
+            shared_numeric_header(query),
+            shared_needs_attributes(query, self.uncertain_text),
+            shared_needs_full_attributes(query),
+        )?;
+        if !query
+            .eligibility()
+            .accepts(self.tables.record_kind(self.tx, id)?)
+        {
+            return Ok(None);
+        }
+        let (start, _) = self
+            .tables
+            .borrowed_moves(self.tx, id, view.id_and_plies().1)?;
+        if start != Start::Standard {
+            return fallback();
+        }
+        let labels = q::MoveLabels::new(&gigachess::Board::startpos());
+        let index = Lmdb {
+            table: self.tables.index,
+            tx: self.tx,
+        };
+        let mut result = Vec::new();
+        let mut charged = 0usize;
+        let first = query.projection() == q::Projection::FirstWitnessPerClause;
+        mutable::visit_shared_exact_groups(
+            &index,
+            self,
+            target,
+            c,
+            id.0.checked_sub(1).map(GameId),
+            |hits| {
+                if hits[0].game != id {
+                    return Ok(false);
+                }
+                for h in hits {
+                    c.check()?;
+                    if p.window.scope() == q::VariationScope::Mainline && !h.variation.is_empty() {
+                        continue;
+                    }
+                    let label = labels.at(h.ply, p.window.numbering());
+                    if !(u32::from(p.window.first())..=u32::from(p.window.last())).contains(&label)
+                    {
+                        continue;
+                    }
+                    let w = q::Witness {
+                        clause: 0,
+                        game: chessdb::GameId(id.0),
+                        variation: h.variation.clone(),
+                        ply: h.ply,
+                        next: h.next,
+                        start_ply: h.ply,
+                    };
+                    if first {
+                        if result.first().is_none_or(|old: &q::Witness| {
+                            (&w.variation, w.ply, w.next) < (&old.variation, old.ply, old.next)
+                        }) {
+                            result.clear();
+                            result.push(w);
+                        }
+                    } else {
+                        charged = charged
+                            .checked_add(std::mem::size_of::<q::Witness>() + w.variation.len() * 4)
+                            .ok_or_else(|| shared_query_error(q::QueryError::ResourceLimit))?;
+                        if charged > q::MAX_WITNESS_BYTES {
+                            return Err(shared_query_error(q::QueryError::ResourceLimit));
+                        }
+                        result.push(w);
+                    }
+                }
+                Ok(false)
+            },
+        )?;
+        c.check()?;
+        result.sort_unstable_by(|a, b| {
+            (&a.variation, a.ply, a.next, a.clause).cmp(&(&b.variation, b.ply, b.next, b.clause))
+        });
+        Ok((!result.is_empty()).then_some(result))
+    }
     pub(crate) fn shared_record_witnesses_mode(
         &self,
         id: GameId,
