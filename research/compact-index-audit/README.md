@@ -1024,3 +1024,21 @@ rich branch coverage and adversarial branch tests
 remain mandatory before adoption. Lossless occurrence
 storage redesign remains outstanding; no aggregate
 compression implementation claimed.
+
+## Compact Next first screen and rich fixture repair
+
+49375881171 projected 25K PASS (24,813 records, 30 paired
+blocks). Current native / prior ordered / Compact Next
+counted milliseconds early 141.298/136.329/136.273,
+middle 143.361/138.461/138.208, terminal
+143.858/139.387/139.207, absent 143.791/139.277/139.380,
+combined 28.081/28.697/29.030, sparse combined
+19.642/19.454/19.513. Root current .00193ms versus
+experimental 6.413ms because the existing shortcut is
+intentionally not admitted in the ordered research arm.
+Do not replace current native planner; marginal incremental
+benefit over ordered, 100K evidence pending. Rich Full
+49377292728 failed compilation only: verification APIs
+return usize, count returns u64. Corrected checked conversion;
+original failed log and SHA-256 retained. No performance
+result claimed from failed run.

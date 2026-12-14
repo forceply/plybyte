@@ -116,9 +116,9 @@ fn main() {
     adaptive
         .read(&c, |s| {
             assert_eq!(s.id(), sid);
-            assert_eq!(s.verify()?, count);
-            assert_eq!(s.verify_research_hybrid()?, count);
-            assert_eq!(s.verify_research_metadata()?, count);
+            assert_eq!(s.verify()?, usize::try_from(count).unwrap());
+            assert_eq!(s.verify_research_hybrid()?, usize::try_from(count).unwrap());
+            assert_eq!(s.verify_research_metadata()?, usize::try_from(count).unwrap());
             Ok(())
         })
         .unwrap();
