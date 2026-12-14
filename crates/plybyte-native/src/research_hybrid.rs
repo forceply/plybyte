@@ -227,6 +227,7 @@ fn encode_rows(rows: &[Row]) -> Vec<u8> {
             && rows.windows(2).all(|w| w[0].0 < w[1].0)
     );
     let mut out = (rows.len() as u16).to_le_bytes().to_vec();
+    out.extend(rows.iter().map(|r| r.1 .0).max().unwrap().to_le_bytes());
     let mut last = 0;
     for &(lane, (ply, next)) in rows {
         push_var(&mut out, u64::from(lane - last));
@@ -239,7 +240,7 @@ fn encode_rows(rows: &[Row]) -> Vec<u8> {
     out
 }
 fn row_count(v: &[u8]) -> Result<usize> {
-    if v.len() < 3 || v.len() > 2 + ROW_GROUP as usize * 9 {
+    if v.len() < 8 || v.len() > 6 + ROW_GROUP as usize * 9 {
         return Err(bad("research first row size"));
     }
     let n = u16::from_le_bytes(v[..2].try_into().unwrap()) as usize;
@@ -250,7 +251,7 @@ fn row_count(v: &[u8]) -> Result<usize> {
 }
 fn decode_rows(v: &[u8]) -> Result<Vec<Row>> {
     let n = row_count(v)?;
-    let mut at = 2;
+    let mut at = 6;
     let mut last = 0u64;
     let mut rows = Vec::new();
     while at < v.len() {
@@ -277,7 +278,10 @@ fn decode_rows(v: &[u8]) -> Result<Vec<Row>> {
         };
         rows.push((last as u16, (ply, next)));
     }
-    if rows.len() != n {
+    if rows.len() != n
+        || rows.iter().map(|r| r.1 .0).max()
+            != Some(u32::from_le_bytes(v[2..6].try_into().unwrap()))
+    {
         return Err(bad("research first row count mismatch"));
     }
     Ok(rows)
@@ -941,16 +945,31 @@ pub(super) fn exact_mainline_page(
             let (rk, v) = row.map_err(io)?;
             let (_, group) = row_parts(rk)?;
             let count = row_count(v)?;
+            let max_ply = u32::from_le_bytes(v[2..6].try_into().unwrap());
+            let covered = 1 + max_ply.saturating_sub(1) / 2 <= u32::from(search.window.last());
             if request.wants_total() {
+                let matches = if covered {
+                    count
+                } else {
+                    decode_rows(v)?
+                        .iter()
+                        .filter(|r| {
+                            1 + r.1 .0.saturating_sub(1) / 2 <= u32::from(search.window.last())
+                        })
+                        .count()
+                };
                 n = n
-                    .checked_add(count as u64)
+                    .checked_add(matches as u64)
                     .ok_or_else(|| bad("research first row total"))?;
             }
             if limit == 0 || keys.len() > limit || after.is_some_and(|id| group < id.0 / ROW_GROUP)
             {
                 continue;
             }
-            for (lane, _) in decode_rows(v)? {
+            for (lane, (ply, _)) in decode_rows(v)? {
+                if 1 + ply.saturating_sub(1) / 2 > u32::from(search.window.last()) {
+                    continue;
+                }
                 let id = GameId(group * ROW_GROUP + u64::from(lane));
                 if after.is_none_or(|a| id > a) {
                     keys.push(q::SortKey::by_id(id));
@@ -1381,6 +1400,14 @@ mod tests {
         assert!(decode_rows(&[128, 0, 0]).is_err());
         assert!(decode_rows(&[1, 1]).is_err());
         assert!(decode_rows(&[1, 0, 0, 0]).is_err());
+        let valid = encode_rows(&[(0, (0, None))]);
+        assert_eq!(decode_rows(&valid).unwrap(), vec![(0, (0, None))]);
+        let mut truncated = valid.clone();
+        truncated.pop();
+        assert!(decode_rows(&truncated).is_err());
+        let mut bad_max = valid.clone();
+        bad_max[2] = 1;
+        assert!(decode_rows(&bad_max).is_err());
     }
     #[test]
     fn lane_edits() {
