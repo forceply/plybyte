@@ -4,6 +4,7 @@ p=argparse.ArgumentParser()
 for k in ('a','b','fixtures','out'): p.add_argument('--'+k,required=True)
 p.add_argument('--samples',type=int,default=30)
 p.add_argument('--prepared',action='store_true')
+p.add_argument('--replay',action='store_true')
 a=p.parse_args()
 root=pathlib.Path(a.fixtures);out=pathlib.Path(a.out);out.mkdir(exist_ok=True)
 arms={
@@ -15,12 +16,15 @@ arms={
     'R':(a.a,'reference.pb','normal'),
     'R2':(a.b,'reference.pb','normal'),
 }
+if a.replay:
+    arms['H']=(a.a,'hybrid.pb','hybrid-native')
+    arms['H2']=(a.b,'hybrid.pb','hybrid-native')
 rng=random.Random(20261214)
 def sha(path):
     with open(path,'rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
 def run(arm,audit=False):
     exe,db,mode=arms[arm]
-    return json.loads(subprocess.check_output([exe,'measure',str(root/db),mode,*(['audit'] if audit else []),*(['prepared'] if a.prepared else [])],text=True))
+    return json.loads(subprocess.check_output([exe,'measure',str(root/db),mode,*(['audit'] if audit else []),*(['prepared'] if a.prepared else []),*(['replay'] if a.replay else [])],text=True))
 def logical(result,audit):
     return {r['case']:[r['signature'],r['next']] if audit else r['signature'] for r in result['rows']}
 def ci(x,y):
@@ -46,6 +50,11 @@ with (out/'raw.jsonl').open('w',buffering=1) as log:
                     assert 0<n<total,('degenerate prepared workload',name,n,total)
                 assert oracle['prepared-absent-all'][0][0]==0
                 assert oracle['prepared-absent-event'][0][0]==0
+            elif a.replay:
+                assert oracle['middle'][0][1]>0
+                assert oracle['combined'][0][1]>0
+                assert oracle['negative'][0][1]>0
+                assert oracle['or'][0][1]>0
             else:
                 total=oracle['all'][0][1]
                 for name in ('e4','early','middle','terminal','event','rating','metadata-and','combined'):
@@ -71,7 +80,7 @@ with (out/'raw.jsonl').open('w',buffering=1) as log:
         results=[]
         for case,rows in samples.items():
             results.append({'case':case,'median_ms':{k:statistics.median(v) for k,v in rows.items()},
-                'paired_ratios_median_ci95':{f'{y}/{x}':ci(rows[x],rows[y]) for x,y in [('A','A2'),('A','B'),('A','C'),('B','D'),('C','D'),('R','D'),('R','R2')]}})
+                'paired_ratios_median_ci95':{f'{y}/{x}':ci(rows[x],rows[y]) for x,y in [('A','A2'),('A','B'),('A','C'),('B','D'),('C','D'),('R','D'),('R','R2')]+([('B','H'),('D','H2'),('C','H2'),('R','H2')] if a.replay else [])}})
         (out/'summary.json').write_text(json.dumps({'completed_blocks':block+1,'results':results},indent=2))
 after={f.name:sha(f) for f in files}
 assert after==before,('durable payload changed',before,after)

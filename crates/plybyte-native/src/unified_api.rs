@@ -3531,6 +3531,20 @@ impl Pinned<'_> {
             .execute_query_page_access(query, request, c, false, true, false, true)?
             .0)
     }
+    #[cfg(feature = "research")]
+    pub(crate) fn shared_query_page_hybrid_native_replay_screen(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+        c: &Cancel,
+    ) -> Result<chessdb_exec::query::MeasuredPage> {
+        // Same hybrid candidate planner and canonical checked move replay;
+        // enable the same native observer and summary policy as normal
+        // production execution. Compact/hybrid control has no old summary.
+        Ok(self
+            .execute_query_page_access(query, request, c, true, true, false, true)?
+            .0)
+    }
     // Research comparison only. Normal entry points always pass false.
     fn execute_query_page_access(
         &self,

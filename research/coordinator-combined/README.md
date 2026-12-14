@@ -106,3 +106,18 @@ and exact final membership remain mandatory. Missing/stale coverage
 falls back. The prepared test adds absent unfiltered/filtered positions
 to positive hot/cold workloads. No claims of Reference parity until
 the paired rerun passes. This is research-only.
+
+## Shared native observer ablation
+
+V5 rich 100K hybrid negative and OR were 601.354 and 536.300 ms
+with candidate ChessDB; candidate Compact was 161.016 and 203.749 ms.
+The hybrid-only entry passed use_summary=false into SharedWalk, selecting
+observe rather than observe_native. The new opt-in experimental mode
+uses the existing native observer and summary policy, with identical
+checked replay, index, snapshot and query contracts. H/H2 are the old/new
+executor binaries using this mode; B/D retain the previous hybrid mode
+on the identical file in the same randomized block. The focused suite
+covers negative, OR, middle, all branches, window, persistence, combined
+and nested conjunction with replay-control and resumed-page parity.
+Only successful paired measurements may establish recovery. No changes
+to normal production entry points or to agents' worktrees.

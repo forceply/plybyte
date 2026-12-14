@@ -113,7 +113,9 @@ fn explorer_signature(p: &chessdb_exec::query::ExplorerPage) -> Value {
         page_signature(&p.page)
     ])
 }
-fn measure(path: &Path, hybrid: bool, audit: bool, prepared_only: bool) {
+fn measure(path: &Path, mode: &str, audit: bool, prepared_only: bool, replay_only: bool) {
+    let hybrid = mode != "normal";
+    let native_observer = mode == "hybrid-native";
     let c = Cancel::default();
     let t = Instant::now();
     let db = NativeDatabase::open_read_only(path, options()).unwrap();
@@ -335,6 +337,21 @@ fn measure(path: &Path, hybrid: bool, audit: bool, prepared_only: bool) {
     }
     let mut results = Vec::new();
     for (name, expr) in cases {
+        if replay_only
+            && !matches!(
+                name,
+                "middle"
+                    | "all-branches"
+                    | "window"
+                    | "persistence"
+                    | "negative"
+                    | "or"
+                    | "nested-and"
+                    | "combined"
+            )
+        {
+            continue;
+        }
         let query = q::Query::new(expr);
         for counted in [true, false] {
             if !counted && !matches!(name, "e4" | "middle" | "event" | "rating") {
@@ -353,7 +370,7 @@ fn measure(path: &Path, hybrid: bool, audit: bool, prepared_only: bool) {
             let row = db
             .read(&c, |s| {
                 let t = Instant::now();
-                let p = if hybrid {
+                let p = if native_observer {s.shared_query_page_hybrid_native_replay_screen(&query,&req)?}else if hybrid {
                     s.shared_query_page_hybrid_screen(&query, &req)?
                 } else {
                     s.shared_query_page_measured(&query, &req)?
@@ -365,7 +382,7 @@ fn measure(path: &Path, hybrid: bool, audit: bool, prepared_only: bool) {
                     assert_eq!(p.page,control.page,"canonical replay control {name}");
                     if let Some(cursor) = p.page.next.clone() {
                         let req2 = req.clone().after(cursor);
-                        let page = if hybrid {
+                        let page = if native_observer {s.shared_query_page_hybrid_native_replay_screen(&query,&req2)?}else if hybrid {
                             s.shared_query_page_hybrid_screen(&query, &req2)?
                         } else {
                             s.shared_query_page_measured(&query, &req2)?
@@ -381,6 +398,14 @@ fn measure(path: &Path, hybrid: bool, audit: bool, prepared_only: bool) {
             .unwrap();
             results.push(row);
         }
+    }
+    if replay_only {
+        db.close();
+        println!(
+            "{}",
+            json!({"open_ns":open_ns,"selection":selection,"rows":results})
+        );
+        return;
     }
     for (label, b) in [
         ("root", root),
@@ -436,9 +461,10 @@ fn main() {
         assert!((4..=6).contains(&a.len()));
         measure(
             Path::new(&a[2]),
-            a[3] == "hybrid",
+            &a[3],
             a.iter().skip(4).any(|x| x == "audit"),
             a.iter().skip(4).any(|x| x == "prepared"),
+            a.iter().skip(4).any(|x| x == "replay"),
         );
     }
 }
