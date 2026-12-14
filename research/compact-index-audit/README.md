@@ -1042,3 +1042,42 @@ benefit over ordered, 100K evidence pending. Rich Full
 return usize, count returns u64. Corrected checked conversion;
 original failed log and SHA-256 retained. No performance
 result claimed from failed run.
+
+## Full Next projected 25K and bounded shared-key screen
+
+49376686313 projected 25K PASS at ef3affd9. Seven timing
+blocks, same Reference snapshot, cross-profile semantic
+parity, count-only and resumed pages. Counted routed /
+current Reference / Full Next milliseconds:
+all branches .03950/189.88656/.04956;
+window .02596/45.84929/.04078;
+persistence .03678/188.41304/186.73352;
+combined .04061/37.08808/37.10345.
+Full Next closes single exact branch/window replay gap,
+but does not beat routed on these representative queries;
+persistence and conjunction remain replay-bound.
+Actual complete projected 25K: Compact 6,840,320 B,
+routed 14,241,792 B, Reference 101,695,488 B.
+Reference still requires substantial space/read benefit
+to justify retention. Original rich branch test pending.
+
+Derived rich million 49365742961 PASS; complete
+1,980,194,816 B / Compact 1,469,968,384 B = 1.347x.
+All evidence archived; issue #14 checkpoint 7711996932
+records exact measured query and construction results.
+No independent million or dedicated rich mutation claim.
+
+2508188252cf86ef8457d42481d5845c6a4d302a:
+lossless FullPacked(2) experimental page layout combines
+the prior 16-bit singleton packing and bounded sharing
+of complete 40-byte exact position keys for frequent
+posting blocks. Delta-coded bucket IDs and length
+framing preserve raw posting payload, full original
+key/value order and complete round-trip validation.
+Screen compares raw, singleton-only, combined packing,
+actual compacted bytes and borrowed point lookup
+parity/timing on original projected 25K/100K Reference.
+49379009341 dispatched. Not native index admission,
+mutation support or format promotion. Prior local
+ID projection remains uncommitted and unqualified;
+do not include in this physical-screen candidate.
