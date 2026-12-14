@@ -5,13 +5,15 @@ use super::*;
 use plybyte_index::Index;
 use std::collections::BTreeSet;
 type Key = [u8; 40];
-const SEAL: &[u8] = b"research-hybrid-v1-state";
-const COLD: &[u8] = b"research-hybrid-v1/c/";
-const HOT: &[u8] = b"research-hybrid-v1/h/";
+const SEAL: &[u8] = b"research-hybrid-v2-state";
+const COLD: &[u8] = b"research-hybrid-v2/c/";
+const HOT: &[u8] = b"research-hybrid-v2/h/";
 const MAX_POS: usize = 1_048_576;
 const BITS: usize = 12;
 const PROBES: usize = 8;
 const MAX_HOT: usize = 512;
+const GROUP: u64 = 512;
+const MAX_GROUP_BUILD_BYTES: usize = 64 * 1024 * 1024;
 #[derive(Clone)]
 pub(super) struct Seal {
     generation: u64,
@@ -99,7 +101,7 @@ fn signature(keys: &BTreeSet<Key>) -> Vec<bool> {
 }
 fn cold_key(id: GameId, m: usize) -> Vec<u8> {
     let mut k = COLD.to_vec();
-    k.extend((id.0 / 64).to_be_bytes());
+    k.extend((id.0 / GROUP).to_be_bytes());
     k.extend((m as u32).to_be_bytes());
     k
 }
@@ -109,7 +111,7 @@ fn cold_parts(k: &[u8]) -> Result<(u64, usize)> {
     }
     let group = u64::from_be_bytes(k[COLD.len()..COLD.len() + 8].try_into().unwrap());
     let m = u32::from_be_bytes(k[COLD.len() + 8..].try_into().unwrap()) as usize;
-    if group > u64::MAX / 64 || m == 0 || m > class(MAX_POS) * BITS || m % (16 * BITS) != 0 {
+    if group > u64::MAX / GROUP || m == 0 || m > class(MAX_POS) * BITS || m % (16 * BITS) != 0 {
         return Err(bad("research cold key bounds"));
     }
     Ok((group, m))
@@ -135,49 +137,124 @@ fn hot_parts(k: &[u8]) -> Result<(Key, u64)> {
     }
     Ok((k[HOT.len()..HOT.len() + 40].try_into().unwrap(), group))
 }
-fn low(n: u32) -> u64 {
-    if n == 64 {
-        u64::MAX
-    } else {
-        (1u64 << n) - 1
-    }
-}
+// Stable 512-ID shard, sorted u16 lane offsets, bit-packed dense slices.
+// A sparse class pays only two bytes per active lane, not a full shard bitmap.
+// The maximum block is bounded independently of total database size.
 struct View<'a> {
-    active: u64,
+    lanes: &'a [u8],
+    count: usize,
     width: usize,
     body: &'a [u8],
 }
 impl<'a> View<'a> {
     fn decode(v: &'a [u8], m: usize) -> Result<Self> {
-        if v.len() < 8 {
+        if v.len() < 2 {
             return Err(bad("research cold block"));
         }
-        let active = u64::from_le_bytes(v[..8].try_into().unwrap());
-        let width = (active.count_ones() as usize).div_ceil(8);
-        if width == 0 || v.len() != 8 + m * width {
+        let count = u16::from_le_bytes(v[..2].try_into().unwrap()) as usize;
+        if count == 0 || count > GROUP as usize {
+            return Err(bad("research cold lane count"));
+        }
+        let width = count.div_ceil(8);
+        if v.len() != 2 + 2 * count + m * width {
             return Err(bad("research cold block size"));
         }
-        Ok(Self {
-            active,
+        let lanes = &v[2..2 + 2 * count];
+        let view = Self {
+            lanes,
+            count,
             width,
-            body: &v[8..],
-        })
+            body: &v[2 + 2 * count..],
+        };
+        let mut previous = None;
+        for i in 0..count {
+            let lane = view.lane(i);
+            if lane >= GROUP as u32 || previous.is_some_and(|p| p >= lane) {
+                return Err(bad("research cold lane order"));
+            }
+            previous = Some(lane);
+        }
+        Ok(view)
     }
-    fn slice(&self, p: usize) -> u64 {
-        let mut a = [0; 8];
-        a[..self.width].copy_from_slice(&self.body[p * self.width..(p + 1) * self.width]);
-        u64::from_le_bytes(a)
+    fn lane(&self, i: usize) -> u32 {
+        u32::from(u16::from_le_bytes(
+            self.lanes[2 * i..2 * i + 2].try_into().unwrap(),
+        ))
     }
-    fn mask(&self, h: u64, m: usize) -> u64 {
-        let mut mask = low(self.active.count_ones());
-        for p in probes(h, m) {
-            mask &= self.slice(p);
-            if mask == 0 {
-                break;
+    fn rank(&self, lane: u32) -> std::result::Result<usize, usize> {
+        let mut lo = 0;
+        let mut hi = self.count;
+        while lo < hi {
+            let mid = (lo + hi) / 2;
+            match self.lane(mid).cmp(&lane) {
+                std::cmp::Ordering::Less => lo = mid + 1,
+                std::cmp::Ordering::Greater => hi = mid,
+                std::cmp::Ordering::Equal => return Ok(mid),
             }
         }
-        mask
+        Err(lo)
     }
+    fn slice(&self, p: usize) -> &[u8] {
+        &self.body[p * self.width..(p + 1) * self.width]
+    }
+    fn bit(&self, p: usize, rank: usize) -> bool {
+        self.slice(p)[rank / 8] & (1 << (rank % 8)) != 0
+    }
+    fn valid_padding(&self, p: usize) -> bool {
+        self.count % 8 == 0 || self.slice(p)[self.width - 1] >> (self.count % 8) == 0
+    }
+    fn visit_matches(
+        &self,
+        h: u64,
+        m: usize,
+        mut visit: impl FnMut(u32) -> Result<bool>,
+    ) -> Result<bool> {
+        let mut mask = [255u8; GROUP as usize / 8];
+        for p in probes(h, m) {
+            let mut any = false;
+            for (a, b) in mask[..self.width].iter_mut().zip(self.slice(p)) {
+                *a &= *b;
+                any |= *a != 0;
+            }
+            if !any {
+                return Ok(true);
+            }
+        }
+        for (i, b) in mask[..self.width].iter().enumerate() {
+            let mut b = *b;
+            while b != 0 {
+                let r = i * 8 + b.trailing_zeros() as usize;
+                b &= b - 1;
+                if r >= self.count {
+                    return Err(bad("research cold padding"));
+                }
+                if !visit(self.lane(r))? {
+                    return Ok(false);
+                }
+            }
+        }
+        Ok(true)
+    }
+}
+fn encode_block(m: usize, lanes: &[(u32, Vec<bool>)]) -> Vec<u8> {
+    assert!(!lanes.is_empty() && lanes.len() <= GROUP as usize);
+    let n = lanes.len();
+    let width = n.div_ceil(8);
+    let mut out = (n as u16).to_le_bytes().to_vec();
+    for (lane, _) in lanes {
+        out.extend((*lane as u16).to_le_bytes());
+    }
+    let offset = out.len();
+    out.resize(offset + m * width, 0);
+    for (rank, (_, bits)) in lanes.iter().enumerate() {
+        assert_eq!(bits.len(), m);
+        for (i, &bit) in bits.iter().enumerate() {
+            if bit {
+                out[offset + i * width + rank / 8] |= 1 << (rank % 8);
+            }
+        }
+    }
+    out
 }
 fn change_lane(
     old: Option<&[u8]>,
@@ -187,36 +264,81 @@ fn change_lane(
     add: Option<&[bool]>,
 ) -> Result<Option<Vec<u8>>> {
     let old = old.map(|v| View::decode(v, m)).transpose()?;
-    let active = old.as_ref().map_or(0, |v| v.active);
-    let bit = 1u64 << lane;
-    if (active & bit != 0) != remove.is_some() {
+    let found = old.as_ref().map_or(Err(0), |v| v.rank(lane));
+    if found.is_ok() != remove.is_some() {
         return Err(bad("research cold lane membership"));
     }
-    let next = (active & !bit) | if add.is_some() { bit } else { 0 };
-    let rank = (active & low(lane)).count_ones();
-    let width = (next.count_ones() as usize).div_ceil(8);
-    let mut out = next.to_le_bytes().to_vec();
-    for p in 0..m {
-        let mut s = old.as_ref().map_or(0, |v| v.slice(p));
-        if s & !low(active.count_ones()) != 0 {
-            return Err(bad("research cold padding"));
+    let rank = found.unwrap_or_else(|r| r);
+    let old_count = old.as_ref().map_or(0, |v| v.count);
+    let count = old_count - usize::from(remove.is_some()) + usize::from(add.is_some());
+    if count == 0 {
+        if let (Some(v), Some(prior)) = (&old, remove) {
+            for p in 0..m {
+                if v.bit(p, rank) != prior[p] || !v.valid_padding(p) {
+                    return Err(bad("research cold prior signature"));
+                }
+            }
         }
-        if let Some(prior) = remove {
-            if ((s >> rank) & 1 != 0) != prior[p] {
+        return Ok(None);
+    }
+    let width = count.div_ceil(8);
+    let mut out = (count as u16).to_le_bytes().to_vec();
+    for i in 0..old_count + 1 {
+        if i == rank {
+            if add.is_some() {
+                out.extend((lane as u16).to_le_bytes());
+            }
+            if remove.is_some() {
+                continue;
+            }
+        }
+        if i < old_count {
+            out.extend((old.as_ref().unwrap().lane(i) as u16).to_le_bytes());
+        }
+    }
+    let offset = out.len();
+    out.resize(offset + m * width, 0);
+    for p in 0..m {
+        if let Some(v) = &old {
+            if !v.valid_padding(p) || remove.is_some_and(|r| v.bit(p, rank) != r[p]) {
                 return Err(bad("research cold prior signature"));
             }
-            if rank == 63 {
-                s &= low(rank);
-            } else {
-                s = (s & low(rank)) | ((s >> (rank + 1)) << rank);
+            let src = v.slice(p);
+            let dst = &mut out[offset + p * width..offset + (p + 1) * width];
+            // Preserve unchanged prefix bytes. Only shift the suffix if
+            // the number of active lanes changes.
+            let prefix = rank / 8;
+            dst[..prefix].copy_from_slice(&src[..prefix]);
+            if remove.is_some() == add.is_some() {
+                dst[prefix..].copy_from_slice(&src[prefix..]);
+                if let Some(new) = add {
+                    let bit = 1u8 << (rank % 8);
+                    dst[prefix] = (dst[prefix] & !bit) | if new[p] { bit } else { 0 };
+                }
+            } else if add.is_some() {
+                let mask = (1u8 << (rank % 8)) - 1;
+                let first = src.get(prefix).copied().unwrap_or(0);
+                dst[prefix] = (first & mask)
+                    | ((first & !mask) << 1)
+                    | ((add.unwrap()[p] as u8) << (rank % 8));
+                for j in prefix + 1..width {
+                    dst[j] = (src.get(j).copied().unwrap_or(0) << 1)
+                        | (src.get(j - 1).copied().unwrap_or(0) >> 7);
+                }
+            } else if prefix < width {
+                let mask = (1u8 << (rank % 8)) - 1;
+                dst[prefix] = (src[prefix] & mask)
+                    | ((src[prefix] >> 1) & !mask)
+                    | (src.get(prefix + 1).copied().unwrap_or(0) << 7);
+                for j in prefix + 1..width {
+                    dst[j] = (src[j] >> 1) | (src.get(j + 1).copied().unwrap_or(0) << 7);
+                }
             }
+        } else if add.unwrap()[p] {
+            out[offset + p * width] = 1;
         }
-        if let Some(new) = add {
-            s = (s & low(rank)) | ((s & !low(rank)) << 1) | ((new[p] as u64) << rank);
-        }
-        out.extend(&s.to_le_bytes()[..width]);
     }
-    Ok((next != 0).then_some(out))
+    Ok(Some(out))
 }
 fn write_row(
     tables: Tables,
@@ -249,7 +371,7 @@ fn edit_lane(
     let next = change_lane(
         tables.meta.get(t, &k).map_err(io)?,
         m,
-        (id.0 % 64) as u32,
+        (id.0 % GROUP) as u32,
         remove,
         add,
     )?;
@@ -346,10 +468,56 @@ pub(super) fn configure(
         keys: selected,
         digest: [0; 32],
     };
+    // Build each group once, avoiding repeated full-block rewrites.
+    let mut group = None;
+    let mut group_bytes = 0usize;
+    let mut cold: BTreeMap<usize, Vec<(u32, Vec<bool>)>> = BTreeMap::new();
+    let mut hot: BTreeMap<Vec<u8>, u128> = BTreeMap::new();
+    let flush = |tables: Tables,
+                 t: &mut RwTxn,
+                 s: &mut Seal,
+                 group: u64,
+                 cold: &mut BTreeMap<usize, Vec<(u32, Vec<bool>)>>,
+                 hot: &mut BTreeMap<Vec<u8>, u128>|
+     -> Result<()> {
+        for (m, lanes) in std::mem::take(cold) {
+            c.check()?;
+            let k = cold_key(GameId(group * GROUP), m);
+            let v = encode_block(m, &lanes);
+            write_row(tables, t, s, &k, Some(&v))?;
+        }
+        for (k, mask) in std::mem::take(hot) {
+            c.check()?;
+            write_row(tables, t, s, &k, Some(&mask.to_le_bytes()))?;
+        }
+        Ok(())
+    };
     for id in tables.ids(t)? {
         c.check()?;
-        let g = tables.game(t, id)?;
-        update(tables, t, &mut s, None, Some(&g), c)?;
+        let g = id.0 / GROUP;
+        if group.is_some_and(|previous| previous != g) {
+            flush(tables, t, &mut s, group.unwrap(), &mut cold, &mut hot)?;
+            group_bytes = 0;
+        }
+        group = Some(g);
+        let positions = keys(&tables.game(t, id)?, c)?;
+        let sig = signature(&positions);
+        group_bytes = group_bytes
+            .checked_add(sig.len())
+            .ok_or_else(|| bad("research hybrid group size"))?;
+        if group_bytes > MAX_GROUP_BUILD_BYTES {
+            return Err(Error::Invalid("research hybrid group build budget".into()));
+        }
+
+        cold.entry(sig.len())
+            .or_default()
+            .push(((id.0 % GROUP) as u32, sig));
+        for k in s.keys.intersection(&positions) {
+            *hot.entry(hot_key(k, id)).or_default() |= 1u128 << (id.0 % 128);
+        }
+    }
+    if let Some(g) = group {
+        flush(tables, t, &mut s, g, &mut cold, &mut hot)?;
     }
     write_seal(tables, t, &s)
 }
@@ -390,20 +558,13 @@ pub(super) fn memberships(
             let (rk, v) = row.map_err(io)?;
             let (group, m) = cold_parts(rk)?;
             let view = View::decode(v, m)?;
-            let mask = view.mask(h, m);
-            let mut active = view.active;
-            let mut rank = 0;
-            while active != 0 {
-                let i = active.trailing_zeros();
-                active &= active - 1;
-                if mask & (1u64 << rank) != 0 {
-                    let id = GameId(group * 64 + u64::from(i));
-                    if keys(&p.tables.game(p.tx, id)?, c)?.contains(&k) {
-                        ids.push(id);
-                    }
+            view.visit_matches(h, m, |lane| {
+                let id = GameId(group * GROUP + u64::from(lane));
+                if keys(&p.tables.game(p.tx, id)?, c)?.contains(&k) {
+                    ids.push(id);
                 }
-                rank += 1;
-            }
+                Ok(true)
+            })?;
         }
         ids.sort_unstable();
     }
@@ -415,24 +576,40 @@ pub(super) fn memberships(
 // Required-positive gate extraction: never infer a requirement from OR or
 // NOT. A record satisfying an existential with a required exact board
 // must contain that board somewhere, irrespective of its window/scope.
-fn required_board(
-    expr: &chessdb::query::Expr<chessdb::query::BoardAtom>,
-) -> Option<&chessdb::query::ExactPosition> {
+fn required_board<'a>(
+    expr: &'a chessdb::query::Expr<chessdb::query::BoardAtom>,
+    out: &mut Vec<&'a chessdb::query::ExactPosition>,
+) {
     use chessdb::query::{BoardAtom, Expr};
+    if out.len() >= 4 {
+        return;
+    }
     match expr {
-        Expr::Atom(BoardAtom::Exact(k)) => Some(k),
-        Expr::All(children) => children.iter().find_map(required_board),
-        _ => None,
+        Expr::Atom(BoardAtom::Exact(k)) => out.push(k),
+        Expr::All(children) => {
+            for x in children {
+                required_board(x, out);
+            }
+        }
+        _ => {}
     }
 }
-fn required_exact(
-    expr: &chessdb::query::Expr<chessdb::query::RecordAtom>,
-) -> Option<&chessdb::query::ExactPosition> {
+fn required_exact<'a>(
+    expr: &'a chessdb::query::Expr<chessdb::query::RecordAtom>,
+    out: &mut Vec<&'a chessdb::query::ExactPosition>,
+) {
     use chessdb::query::{Expr, RecordAtom};
+    if out.len() >= 4 {
+        return;
+    }
     match expr {
-        Expr::Atom(RecordAtom::Exists(p)) => required_board(&p.expression),
-        Expr::All(children) => children.iter().find_map(required_exact),
-        _ => None,
+        Expr::Atom(RecordAtom::Exists(p)) => required_board(&p.expression, out),
+        Expr::All(children) => {
+            for x in children {
+                required_exact(x, out);
+            }
+        }
+        _ => {}
     }
 }
 fn shared_key(target: &chessdb::query::ExactPosition) -> Option<Key> {
@@ -461,27 +638,52 @@ pub(super) fn query_candidates(
     query: &chessdb::query::Query,
     c: &impl QueryCancel,
 ) -> Result<Option<Vec<GameId>>> {
-    let Some(target) = required_exact(query.expression()) else {
+    let mut targets = Vec::new();
+    required_exact(query.expression(), &mut targets);
+    if targets.is_empty() {
         return Ok(None);
-    };
-    let Some(k) = shared_key(target) else {
-        return Ok(None);
-    };
+    }
     let Some(s) = seal(p.tables, p.tx, p.sid)? else {
         return Ok(None);
     };
-    // Full traversal is generally worse for dense or very small databases.
     let records = p.count()?;
     if records < 1024 {
         return Ok(None);
     }
-    let limit = (records / 4).min(65536) as usize;
+    let mut best: Option<Vec<GameId>> = None;
+    let mut seen = BTreeSet::new();
+    for target in targets {
+        let Some(k) = shared_key(target) else {
+            continue;
+        };
+        if !seen.insert(k) {
+            continue;
+        }
+        let limit = best
+            .as_ref()
+            .map_or((records / 4).min(65536) as usize, Vec::len);
+        if limit == 0 {
+            break;
+        }
+        if let Some(ids) = collect_candidates(p, &s, &k, limit, c)? {
+            best = Some(ids);
+        }
+    }
+    Ok(best)
+}
+fn collect_candidates(
+    p: &Pinned<'_>,
+    s: &Seal,
+    k: &Key,
+    limit: usize,
+    c: &impl QueryCancel,
+) -> Result<Option<Vec<GameId>>> {
     let mut ids = Vec::new();
-    if s.keys.contains(&k) {
+    if s.keys.contains(k) {
         for row in p
             .tables
             .meta
-            .prefix_iter(p.tx, &hot_prefix(&k))
+            .prefix_iter(p.tx, &hot_prefix(k))
             .map_err(io)?
         {
             c.check()?;
@@ -501,25 +703,20 @@ pub(super) fn query_candidates(
             }
         }
     } else {
-        let h = hash(&k);
+        let h = hash(k);
         for row in p.tables.meta.prefix_iter(p.tx, COLD).map_err(io)? {
             c.check()?;
             let (rk, v) = row.map_err(io)?;
             let (group, m) = cold_parts(rk)?;
             let view = View::decode(v, m)?;
-            let mask = view.mask(h, m);
-            let mut active = view.active;
-            let mut rank = 0;
-            while active != 0 {
-                let i = active.trailing_zeros();
-                active &= active - 1;
-                if mask & (1u64 << rank) != 0 {
-                    if ids.len() >= limit {
-                        return Ok(None);
-                    }
-                    ids.push(GameId(group * 64 + u64::from(i)));
+            if !view.visit_matches(h, m, |lane| {
+                if ids.len() >= limit {
+                    return Ok(false);
                 }
-                rank += 1;
+                ids.push(GameId(group * GROUP + u64::from(lane)));
+                Ok(true)
+            })? {
+                return Ok(None);
             }
         }
         ids.sort_unstable();
@@ -540,7 +737,7 @@ pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
         let keys = keys(&g, c)?;
         let sig = signature(&keys);
         let k = cold_key(id, sig.len());
-        let lane = (id.0 % 64) as u32;
+        let lane = (id.0 % GROUP) as u32;
         let v = p
             .tables
             .meta
@@ -548,12 +745,11 @@ pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
             .map_err(io)?
             .ok_or_else(|| bad("research missing cold block"))?;
         let view = View::decode(v, sig.len())?;
-        if view.active & (1u64 << lane) == 0 {
-            return Err(bad("research missing cold lane"));
-        }
-        let rank = (view.active & low(lane)).count_ones();
+        let rank = view
+            .rank(lane)
+            .map_err(|_| bad("research missing cold lane"))?;
         for (i, &bit) in sig.iter().enumerate() {
-            if (view.slice(i) & (1u64 << rank) != 0) != bit {
+            if view.bit(i, rank) != bit {
                 return Err(bad("research cold signature mismatch"));
             }
         }
@@ -569,16 +765,13 @@ pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
         let (k, v) = row.map_err(io)?;
         let (_, m) = cold_parts(k)?;
         let view = View::decode(v, m)?;
-        let mut active = view.active;
-        while active != 0 {
-            let lane = active.trailing_zeros();
-            active &= active - 1;
-            if !expected_cold.remove(&(k.to_vec(), lane)) {
+        for rank in 0..view.count {
+            if !expected_cold.remove(&(k.to_vec(), view.lane(rank))) {
                 return Err(bad("research orphan cold lane"));
             }
         }
         for i in 0..m {
-            if view.slice(i) & !low(view.active.count_ones()) != 0 {
+            if !view.valid_padding(i) {
                 return Err(bad("research cold padding"));
             }
         }
@@ -612,30 +805,41 @@ mod tests {
         let a = vec![true, false, true];
         let b = vec![false, true, true];
         let mut v = None;
-        for i in (0..64).rev() {
+        let mut model = BTreeMap::new();
+        for i in (0..GROUP as u32).rev() {
             v = change_lane(v.as_deref(), 3, i, None, Some(&a)).unwrap();
+            model.insert(i, a.clone());
+            let lanes: Vec<_> = model.iter().map(|(k, v)| (*k, v.clone())).collect();
+            assert_eq!(v.as_ref().unwrap(), &encode_block(3, &lanes));
         }
-        let view = View::decode(v.as_ref().unwrap(), 3).unwrap();
-        assert_eq!(view.active, u64::MAX);
-        assert_eq!(view.slice(0), u64::MAX);
-        v = change_lane(v.as_deref(), 3, 63, Some(&a), Some(&b)).unwrap();
-        v = change_lane(v.as_deref(), 3, 0, Some(&a), None).unwrap();
-        let view = View::decode(v.as_ref().unwrap(), 3).unwrap();
-        assert_eq!(view.active, u64::MAX - 1);
-        assert_eq!(view.slice(1), 1u64 << 62);
-        v = change_lane(v.as_deref(), 3, 0, None, Some(&a)).unwrap();
-        let view = View::decode(v.as_ref().unwrap(), 3).unwrap();
-        assert_eq!(view.slice(1), 1u64 << 63);
-        for i in 0..64 {
-            v = change_lane(
-                v.as_deref(),
-                3,
-                i,
-                Some(if i == 63 { &b } else { &a }),
-                None,
-            )
-            .unwrap();
+        for i in [0, 7, 8, 63, 64, 127, 255, 256, 511] {
+            v = change_lane(v.as_deref(), 3, i, Some(&a), Some(&b)).unwrap();
+            model.insert(i, b.clone());
+            let lanes: Vec<_> = model.iter().map(|(k, v)| (*k, v.clone())).collect();
+            assert_eq!(v.as_ref().unwrap(), &encode_block(3, &lanes));
         }
-        assert!(v.is_none());
+        for i in [511, 0, 257, 8, 7] {
+            let old = model.remove(&i).unwrap();
+            v = change_lane(v.as_deref(), 3, i, Some(&old), None).unwrap();
+            let lanes: Vec<_> = model.iter().map(|(k, v)| (*k, v.clone())).collect();
+            assert_eq!(v.as_ref().unwrap(), &encode_block(3, &lanes));
+            v = change_lane(v.as_deref(), 3, i, None, Some(&old)).unwrap();
+            model.insert(i, old);
+            let lanes: Vec<_> = model.iter().map(|(k, v)| (*k, v.clone())).collect();
+            assert_eq!(v.as_ref().unwrap(), &encode_block(3, &lanes));
+        }
+        for i in (0..GROUP as u32)
+            .step_by(2)
+            .chain((1..GROUP as u32).step_by(2))
+        {
+            let old = model.remove(&i).unwrap();
+            v = change_lane(v.as_deref(), 3, i, Some(&old), None).unwrap();
+            let lanes: Vec<_> = model.iter().map(|(k, v)| (*k, v.clone())).collect();
+            if lanes.is_empty() {
+                assert!(v.is_none());
+            } else {
+                assert_eq!(v.as_ref().unwrap(), &encode_block(3, &lanes));
+            }
+        }
     }
 }

@@ -3546,7 +3546,7 @@ impl Pinned<'_> {
                 "use shared record witnesses for evidence",
             ));
         }
-        if optimize && use_summary {
+        if optimize && (use_summary || _hybrid) {
             if let Some(page) = self.try_native_query_page(query, request, c)? {
                 return Ok((page, Default::default()));
             }

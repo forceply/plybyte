@@ -269,3 +269,46 @@ must remain unchanged in the old snapshot. The reported mutation
 timing now includes pinned-reader verification and is not a
 standalone write-latency measurement. No transactional acceptance
 is claimed until the corrected hosted run passes.
+
+## Qualified first mutable implementation and next layout
+
+Run 49252419255 passed all corrected rich 25K transactional
+checks, including a live old snapshot and durable receipt retry,
+failed-batch rollback, cancellation, compact/reopen, and stale
+seal fallback. Compacted control 10,911,744 B; hybrid
+20,996,096 B. Initial build 0.965 s. The reported 1.15 s
+mutation-and-reader-check includes whole-database verification
+and cannot be interpreted as standalone write latency.
+
+Run 49252205854 passed both 25K and 100K actual native query
+suites, all page/total/resume assertions. At 100K counted
+middle 579.52 -> 7.23 ms; terminal 579.94 -> 6.95;
+absent 582.30 -> 6.77; all-variation 597.52 -> 7.12;
+window 137.34 -> 6.08; persistence 596.17 -> 7.21;
+combined 107.94 -> 5.99 ms (normal optimized vs hybrid).
+Seven measured triples: screening, not final benchmark.
+Dense early and NOT/OR fallbacks remain scan-bound; root
+specialized native path is faster than the initial hybrid
+entry point. First mutable 100K projected compact file grew
+from 24,588,288 to 62,976,000 B (2.56x, before metadata).
+This does not meet the storage objective.
+
+The next experimental version uses an isolated v2 namespace
+and stable 512-ID shards instead of 64, with sorted u16 lane
+offsets, dense bit slices and a single bulk write per
+shard/class. Larger shards trade local mutation write cost
+against fewer page-rounded overflow records; actual outcome
+requires measurement. In-memory shard signatures capped at
+64 MiB (explicit rejection, no partial accelerator). The
+lane edit unit test checks exact bytes against a reconstructed
+model across every boundary and sparse removal/reinsertion.
+Candidate planner evaluates up to four distinct positive
+required exact boards, retains the smallest bounded candidate
+list, and preserves existing specialized native fast paths.
+No speculative OR/NOT admission. Existing v1 research
+artifacts are deliberately not migrated or reused.
+Paired transactional screen now includes standalone commit
+timing under a held reader and 30 alternating tree-replacement
+pairs against a Compact control; full post-edit membership
+parity, actual allocated/compacted bytes and 100K rich tier
+are included. Not yet qualified; no new production format.

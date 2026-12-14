@@ -66,6 +66,8 @@ fn main() {
     let source = NativeDatabase::open_read_only(src, options).unwrap();
     let path = dir.join("mutable.pb");
     let compact_before = source.compact_copy(&path).unwrap();
+    let control_path = dir.join("control.pb");
+    source.compact_copy(&control_path).unwrap();
     source.close();
     let db = NativeDatabase::open(&path, options).unwrap();
     let c = Cancel::default();
@@ -107,7 +109,7 @@ fn main() {
     let mut replacement = third;
     replacement.game.header.id = GameId(1);
     let changes = vec![
-        Mutation::ReplaceRecord(replacement),
+        Mutation::ReplaceRecord(replacement.clone()),
         Mutation::Delete(GameId(2)),
         Mutation::InsertRecord(first.clone()),
     ];
@@ -124,12 +126,16 @@ fn main() {
     assert_eq!(db.snapshot_id().unwrap(), sid);
     let key = MutationKey([69; 16]);
     let t = Instant::now();
-    let receipt = std::thread::scope(|scope| {
+    let (receipt, commit_ns) = std::thread::scope(|scope| {
         db.read(&c, |old| {
             assert_eq!(old.id(), sid);
             assert_eq!(old.mutation_receipt(key)?, None);
-            let receipt = scope
-                .spawn(|| db.commit_idempotent(sid, key, changes.clone(), &c))
+            let (receipt, commit_ns) = scope
+                .spawn(|| {
+                    let start = Instant::now();
+                    let receipt = db.commit_idempotent(sid, key, changes.clone(), &c)?;
+                    Ok::<_, plybyte_core::Error>((receipt, start.elapsed().as_nanos() as u64))
+                })
                 .join()
                 .unwrap()?;
             assert_eq!(old.id(), sid);
@@ -138,16 +144,49 @@ fn main() {
                 assert_eq!(old.research_hybrid_memberships(target)?.as_ref(), Some(ids));
             }
             assert_eq!(old.verify()?, old.verify_research_hybrid()?);
-            Ok(receipt)
+            Ok((receipt, commit_ns))
         })
     })
     .unwrap();
     let mutation_ns = t.elapsed().as_nanos() as u64;
     assert_eq!(
         receipt,
-        db.commit_idempotent(sid, key, changes, &c).unwrap()
+        db.commit_idempotent(sid, key, changes.clone(), &c).unwrap()
     );
+    let control = NativeDatabase::open(&control_path, options).unwrap();
+    let control_receipt = control
+        .commit_idempotent(control.snapshot_id().unwrap(), key, changes, &c)
+        .unwrap();
+    assert_eq!(control_receipt.inserted, receipt.inserted);
+    let mut paired_replacements = Vec::new();
+    // Alternate the same complete typed trees on two independent copies of
+    // the same logical dataset. Both calls include durable native commit.
+    for i in 0..31 {
+        let record = if i % 2 == 0 { &first } else { &replacement };
+        let mut times = [0u64; 2];
+        for mode in if i % 2 == 0 { [0, 1] } else { [1, 0] } {
+            let target = if mode == 0 { &control } else { &db };
+            let sid = target.snapshot_id().unwrap();
+            let change = Mutation::ReplaceRecord(record.clone());
+            let t = Instant::now();
+            target.commit(sid, vec![change], &c).unwrap();
+            times[mode] = t.elapsed().as_nanos() as u64;
+        }
+        if i > 0 {
+            paired_replacements.push(times);
+        }
+    }
     let changed = check(&db, &targets, &c);
+    let control_expected = control
+        .read(&c, |s| {
+            s.verify()?;
+            oracle(s, &targets, &c)
+        })
+        .unwrap();
+    assert_eq!(control_expected, changed);
+    let control_allocated = control.allocated_bytes();
+    let control_compacted_after = control.compact_copy(&dir.join("control-after.pb")).unwrap();
+    control.close();
     let allocated = db.allocated_bytes();
     let copied = dir.join("hybrid-after.pb");
     let after = db.compact_copy(&copied).unwrap();
@@ -178,9 +217,9 @@ fn main() {
     println!(
         "{}",
         json!({"compact_control_bytes":compact_before,"hybrid_compacted_bytes":compact_hybrid,"build_ns":build_ns,
-        "mutation_and_pinned_reader_check_ns":mutation_ns,"post_mutation_allocated_bytes":allocated,"post_mutation_compacted_bytes":after,
+        "mutation_and_pinned_reader_check_ns":mutation_ns,"concurrent_commit_ns":commit_ns,"paired_tree_replace_ns":paired_replacements,"control_post_mutation_allocated_bytes":control_allocated,"control_post_mutation_compacted_bytes":control_compacted_after,"post_mutation_allocated_bytes":allocated,"post_mutation_compacted_bytes":after,
         "initial_queries":query_reports,"rollback_failed_batch":true,"cancelled_batch":true,"receipt_retry":true,"live_old_snapshot_verified":true,
         "reopen_verified":true,"compact_copy_verified":true,"prior_copy_verified":true,"stale_generation_fallback":true,
-        "scope":"research-only all-branch membership; supplied two hot keys; stable 64-ID/class blocks; no production planner"})
+        "scope":"research-only all-branch membership; supplied two hot keys; stable 512-ID/class blocks; no production planner"})
     );
 }
