@@ -709,6 +709,18 @@ impl ReadSnapshot<'_> {
     ) -> plybyte_core::Result<u64> {
         use chessdb::query as q;
         let selection = query.clone().with_sort(q::Sort::Id);
+        if let Some(rows) = self.inner.try_native_opening_rows(
+            &selection,
+            target,
+            &q::PageRequest::count_only(),
+            self.cancel,
+        )? {
+            return rows.page.exact_total.ok_or_else(|| {
+                crate::unified_api::shared_query_error(q::QueryError::Backend(
+                    "missing native opening count",
+                ))
+            });
+        }
         Ok(self
             .inner
             .shared_opening_output(
@@ -741,6 +753,12 @@ impl ReadSnapshot<'_> {
         target: &chessdb::query::ExactPosition,
         request: &chessdb::query::PageRequest,
     ) -> plybyte_core::Result<chessdb::query::OpeningRows> {
+        if let Some(rows) =
+            self.inner
+                .try_native_opening_rows(query, target, request, self.cancel)?
+        {
+            return Ok(rows);
+        }
         Ok(self
             .inner
             .shared_opening_output(
@@ -1061,8 +1079,25 @@ impl chessdb::query::QueryPages for ReadSnapshot<'_> {
         request: &chessdb::query::PageRequest,
         cancel: chessdb::query::Cancellation<'_>,
     ) -> plybyte_core::Result<chessdb::query::Page> {
-        let cancelled = || self.cancel.check().is_err() || cancel.check().is_err();
-        let scoped = chessdb::query::Cancellation(Some(&cancelled));
+        struct Scoped<'a> {
+            native: &'a Cancel,
+            query: chessdb::query::Cancellation<'a>,
+        }
+        impl crate::QueryCancel for Scoped<'_> {
+            fn check(&self) -> plybyte_core::Result<()> {
+                self.native.check()?;
+                self.query
+                    .check()
+                    .map_err(crate::unified_api::shared_query_error)
+            }
+            fn native(&self) -> Option<&Cancel> {
+                Some(self.native)
+            }
+        }
+        let scoped = Scoped {
+            native: self.cancel,
+            query: cancel,
+        };
         Ok(self
             .inner
             .execute_query_page(query, request, &scoped, true, true)?

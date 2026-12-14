@@ -3,8 +3,14 @@
 /// borrowed common-query cancellation are observed by the same replay.
 pub(crate) trait QueryCancel: Sync {
     fn check(&self) -> plybyte_core::Result<()>;
+    fn native(&self) -> Option<&plybyte_core::Cancel> {
+        None
+    }
 }
 impl QueryCancel for plybyte_core::Cancel {
+    fn native(&self) -> Option<&plybyte_core::Cancel> {
+        Some(self)
+    }
     fn check(&self) -> plybyte_core::Result<()> {
         plybyte_core::Cancel::check(self)
     }

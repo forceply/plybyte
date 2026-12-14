@@ -31,8 +31,11 @@ use std::{
     path::Path,
     time::{Duration, Instant},
 };
+#[path = "native_query.rs"]
+mod native_query;
 #[path = "opening_cache.rs"]
 mod opening_cache;
+use native_query::NativeDomain;
 fn projected_record_kind(bytes: &[u8]) -> Result<RecordKind> {
     use bincode::Options;
     if bytes.len() < 4 || bytes.len() > MAX_PAYLOAD {
@@ -3492,6 +3495,11 @@ impl Pinned<'_> {
                 "use shared record witnesses for evidence",
             ));
         }
+        if optimize && use_summary {
+            if let Some(page) = self.try_native_query_page(query, request, c)? {
+                return Ok((page, Default::default()));
+            }
+        }
         // A selected-field scan is eligible only when no supplemental
         // uncertainty can override the native dictionary facts.
         if !self.uncertain_text && query.sort() == q::Sort::Id {
@@ -4128,15 +4136,45 @@ impl Pinned<'_> {
         };
         let choose_postings = self.coverage.exact_positions && !standard_root;
 
+        // Unfiltered indexed preparation needs only the exact native
+        // occurrence groups. No header/attribute loads for membership.
+        let domain = NativeDomain::get(self.tables, self.tx, self.sid)?;
+        if self.coverage.exact_positions
+            && !standard_root
+            && selection.eligibility() == q::Eligibility::Games
+            && (domain.all_games() || !has_facts)
+            && matches!(selection.expression(), q::Expr::True)
+        {
+            mutable::visit_shared_exact_groups(&index, self, target, c, None, |hits| {
+                c.check()?;
+                if let Some(hit) = hits
+                    .iter()
+                    .filter(|h| h.variation.is_empty())
+                    .min_by_key(|h| h.ply)
+                {
+                    builder
+                        .push(q::ExplorerRow {
+                            id: hit.game,
+                            ply: hit.ply,
+                            next: hit.next,
+                        })
+                        .map_err(shared_query_error)?;
+                }
+                Ok(true)
+            })?;
+            c.check()?;
+            return Ok(builder.finish());
+        }
+
         let mut consume =
             |id: GameId, bytes: &[u8], posting: Option<(u32, Option<u16>)>| -> Result<()> {
                 c.check()?;
-                let facts = if has_facts {
+                let facts = if has_facts && !domain.all_games() {
                     self.tables.facts.get(self.tx, &key(id)).map_err(io)?
                 } else {
                     None
                 };
-                let kind = if !has_facts {
+                let kind = if !has_facts || domain.all_games() {
                     RecordKind::Game
                 } else {
                     facts
@@ -4844,10 +4882,12 @@ impl Pinned<'_> {
         }
         let mut n = 0;
         let mut digest = [0u8; 32];
+        let native_domain = NativeDomain::get(self.tables, self.tx, self.sid)?;
         for id in self.tables.ids(self.tx)? {
             c.check()?;
             let g = self.game(id, c)?;
             projection::validate_game(&g, c)?;
+            native_domain.validate(&g, self.tables.record_kind(self.tx, id)?)?;
             if self.narrow_rating_domain && !narrow_ratings(&g.header) {
                 return Err(bad("incorrect narrow rating domain marker"));
             }
@@ -5135,6 +5175,7 @@ impl UnifiedLab {
                 .meta
                 .put(&mut t, b"state", &meta_bytes(sid, 1, [0; 32], [0; 32]))
                 .map_err(io)?;
+            NativeDomain::empty().put(tables, &mut t, sid)?;
             tables
                 .meta
                 .put(&mut t, b"narrow-rating-domain", &[1])
@@ -5350,6 +5391,7 @@ impl UnifiedLab {
         }
         let (coverage, summaries) = self.tables.coverage(&t)?;
         let mut opening = opening_cache::seal(self.tables, &t, sid)?;
+        let mut native_domain = NativeDomain::get(self.tables, &t, sid)?;
         let mut rating_exception = false;
         let mut inserted = Vec::new();
         let mut stats = MutationStats::default();
@@ -5406,6 +5448,12 @@ impl UnifiedLab {
             }
             if let Some(g) = &new {
                 projection::validate_game(g, cancel)?;
+                native_domain.observe(
+                    g,
+                    new_attrs
+                        .as_ref()
+                        .map_or(RecordKind::Game, StoredAttributes::kind),
+                );
                 rating_exception |= !narrow_ratings(&g.header);
                 if let Some(a) = &new_attrs {
                     a.validate_playable(g)?;
@@ -5452,6 +5500,15 @@ impl UnifiedLab {
             let old_encoded = old.as_ref().map(encode_storage).transpose().map_err(io)?;
             let new_encoded = new.as_ref().map(encode_storage).transpose().map_err(io)?;
             if coverage.metadata {
+                if native_domain.folded() {
+                    native_query::update_folded(
+                        self.tables,
+                        &mut t,
+                        &mut index_digest,
+                        old.as_ref(),
+                        new.as_ref(),
+                    )?;
+                }
                 let old_meta =
                     crate::metadata_index::metadata_keys(id, old_encoded.as_deref()).map_err(io)?;
                 let new_meta =
@@ -5595,6 +5652,7 @@ impl UnifiedLab {
             .ok_or_else(|| Error::Invalid("generation exhaustion".into()))?;
         self.tables
             .write_state(&mut t, sid, next, digest, index_digest, extended)?;
+        native_domain.put(self.tables, &mut t, sid)?;
         opening_cache::finish(self.tables, &mut t, opening, sid)?;
         if let Some((key, fingerprint)) = request {
             self.tables
@@ -5639,6 +5697,7 @@ impl UnifiedLab {
         if sid != expected {
             return Err(Error::Conflict);
         }
+        let mut native_domain = NativeDomain::get(self.tables, &t, sid)?;
         let (old, old_summary) = self.tables.coverage(&t)?;
         let summary = if target.advanced_search {
             SummaryMode::SparseEarlyTerminal
@@ -5676,6 +5735,7 @@ impl UnifiedLab {
             || change_meta && target.metadata
             || change_summary && target.advanced_search
         {
+            native_domain.begin_rescan();
             loop {
                 c.check()?;
                 let batch = {
@@ -5703,7 +5763,15 @@ impl UnifiedLab {
                     last = Some(k);
                     let id = GameId(u64::from_be_bytes(k));
                     let g = self.tables.game(&t, id)?;
+                    native_domain.observe(&g, self.tables.record_kind(&t, id)?);
                     if change_meta && target.metadata {
+                        native_query::update_folded(
+                            self.tables,
+                            &mut t,
+                            &mut index_digest,
+                            None,
+                            Some(&g),
+                        )?;
                         narrow &= narrow_ratings(&g.header);
                         let encoded = crate::encode_storage(&g).map_err(io)?;
                         for k in
@@ -5734,6 +5802,7 @@ impl UnifiedLab {
             }
         }
         if change_meta && target.metadata {
+            native_domain.certify_folded();
             self.tables
                 .meta
                 .put(&mut t, b"narrow-rating-domain", &[u8::from(narrow)])
@@ -5753,6 +5822,7 @@ impl UnifiedLab {
             .map_err(io)?;
         self.tables
             .write_state(&mut t, sid, next, digest, index_digest, false)?;
+        native_domain.put(self.tables, &mut t, sid)?;
         opening_cache::advance(self.tables, &mut t, expected, sid)?;
         c.check()?;
         t.commit().map_err(io)?;
@@ -5793,6 +5863,7 @@ impl UnifiedLab {
         if sid != expected {
             return Err(Error::Conflict);
         }
+        let native_domain = NativeDomain::get(self.tables, &t, sid)?;
         let (coverage, _) = self.tables.coverage(&t)?;
         sid.generation = sid
             .generation
@@ -5812,6 +5883,7 @@ impl UnifiedLab {
             .map_err(io)?;
         self.tables
             .write_state(&mut t, sid, next, digest, index_digest, false)?;
+        native_domain.put(self.tables, &mut t, sid)?;
         c.check()?;
         t.commit().map_err(io)?;
         Ok(sid)
@@ -5839,6 +5911,7 @@ impl UnifiedLab {
         if sid != expected {
             return Err(Error::Conflict);
         }
+        let native_domain = NativeDomain::get(self.tables, &t, sid)?;
         let entries = self.tables.dictionary.stat(&t).map_err(io)?.entries;
         if entries % 2 != 0 || entries > 2_000_000 {
             return Err(Error::Invalid("dictionary maintenance entry limit".into()));
@@ -5961,6 +6034,7 @@ impl UnifiedLab {
             .ok_or_else(|| bad("generation exhaustion"))?;
         self.tables
             .write_state(&mut t, sid, next, digest, index_digest, false)?;
+        native_domain.put(self.tables, &mut t, sid)?;
         opening_cache::advance(self.tables, &mut t, expected, sid)?;
         c.check()?;
         t.commit().map_err(io)?;

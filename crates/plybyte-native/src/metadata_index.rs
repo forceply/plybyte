@@ -215,3 +215,76 @@ pub(crate) fn candidates_from(
 }
 
 include!("shared_number_ranges.rs");
+
+// Canonically folded text postings are separate from the legacy lowercase
+// namespace. The generation-bound native-domain marker certifies completeness.
+const FOLDED_WHITE: u8 = 20;
+const FOLDED_BLACK: u8 = 21;
+const FOLDED_EVENT: u8 = 22;
+const FOLDED_SITE: u8 = 23;
+fn canonical_field(field: chessdb::query::TextField) -> Option<u8> {
+    use chessdb::query::TextField as F;
+    Some(match field {
+        F::White => FOLDED_WHITE,
+        F::Black => FOLDED_BLACK,
+        F::Event => FOLDED_EVENT,
+        F::Site => FOLDED_SITE,
+        _ => return None,
+    })
+}
+fn folded_prefix(field: u8, name: &str) -> Option<Vec<u8>> {
+    let mut folded = String::new();
+    chessdb::text::fold_into(name, &mut folded);
+    let mut key = vec![field];
+    if folded.is_empty() || folded.len() >= MAX_TEXT {
+        return None;
+    }
+    for &b in folded.as_bytes() {
+        if b == 0 {
+            key.extend_from_slice(&[0, 255]);
+        } else {
+            key.push(b);
+        }
+    }
+    key.extend_from_slice(&[0, 0]);
+    Some(key)
+}
+pub(crate) fn folded_keys(game: Option<&plybyte_core::Game>) -> BTreeSet<Vec<u8>> {
+    let Some(g) = game else {
+        return BTreeSet::new();
+    };
+    [
+        (FOLDED_WHITE, &g.header.white),
+        (FOLDED_BLACK, &g.header.black),
+        (FOLDED_EVENT, &g.header.event),
+        (FOLDED_SITE, &g.header.site),
+    ]
+    .into_iter()
+    .filter_map(|(field, e)| {
+        let name = e.name.as_deref().filter(|s| !s.is_empty())?;
+        Some(with_id(folded_prefix(field, name)?, g.header.id))
+    })
+    .collect()
+}
+pub(crate) fn folded_count_key(posting: &[u8]) -> Vec<u8> {
+    let mut key = posting[..posting.len() - 8].to_vec();
+    key[0] += 4;
+    key
+}
+pub(crate) fn folded_exact_range(
+    field: chessdb::query::TextField,
+    text: &str,
+) -> Option<(Vec<u8>, Vec<u8>, Vec<u8>)> {
+    let field = canonical_field(field)?;
+    let mut folded = String::new();
+    chessdb::text::fold_into(text.trim(), &mut folded);
+    // Long folded names are not indexed at all; truncation cannot alias
+    // a shorter name. Equal-to-limit and longer needles use the scan.
+    if folded.is_empty() || folded.len() >= MAX_TEXT {
+        return None;
+    }
+    let lo = folded_prefix(field, text.trim())?;
+    let mut count = lo.clone();
+    count[0] += 4;
+    Some((lo.clone(), successor(lo), count))
+}
