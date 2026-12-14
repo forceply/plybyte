@@ -11,7 +11,12 @@ The production implementation at a2e924631f4fe0a6c4752b84762916b9a9f90cd3 passed
 - [47346489870](https://github.com/forceply/plybyte/actions/runs/47346489870): historical compacted sizes, million-game reference initial-position counted page 0.247 ms and cached aggregate 0.007 ms. See [detailed footprint and index build costs](native-preview-performance.md). The index footprint and initial construction are not included in these warm query timings.
 - [49177699565](https://github.com/forceply/plybyte/actions/runs/49177699565): earlier integrated source dacc30d9, 64 paired opening cells, none adverse versus either engineering incumbent; nine inconclusive versus historical baseline. Root first-page reductions of 27.3–28.6% at 25k and 26.8–27.0% at 100k. See [integrated qualification](qualification/030-integrated/README.md).
 
-## Current competitive qualification (2026-12-14)
+## Historical pre-recovery competitive qualification (2026-12-14)
+
+The native indexed recovery supersedes these engineering candidates.
+See the [native competitive recovery report](qualification/030-native-competitive-recovery.md)
+for current evidence and outstanding work. Preserve the following
+historical negative results without retroactive changes.
 
 All production correctness, durability, prepared explorer, historical benchmark laboratories and six-platform logo-inclusive package rehearsals passed. These results do not establish competitive leadership. The final paired opening suite [49194360519](https://github.com/forceply/plybyte/actions/runs/49194360519) had zero adverse timing flags across 64 cells (50 significantly faster, 14 inconclusive versus its earlier engineering baseline). That is not a cross-engine comparison.
 
