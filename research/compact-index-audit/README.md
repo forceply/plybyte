@@ -175,3 +175,47 @@ retrieval ~0.09–0.10 ms; not equivalent to complete shared query or
 opening statistics. The 25K cold rerun reproduced all three original
 compacted sizes and absent-query candidate counts exactly. 100K jobs
 remain outstanding at this checkpoint.
+
+## Successful additional screens
+
+25K ordered query (49248367937): all 14 page/total cases and resumed
+cursor checks matched. Counted root 10.9687 -> 8.0488 ms; early
+172.9247 -> 168.4518; absent 175.7088 -> 171.5440; combined
+37.1706 -> 38.2506 ms (regression). Do not enable universally.
+
+100K cold (49248372365): 6,789,627 distinct per-record positions,
+compacted 8/10/12-bit files 11,636,736/14,168,064/15,994,880 B.
+Absent probe 1413/478/131 candidates, 10.78/4.31/1.32 ms single
+verification. The 12-bit file is 19.46x smaller than the production
+position table, not a semantic substitute. 25K rich source and
+hybrid suite (49249454562) passed: 25,000 source games, 607 with
+variations, 1,743,814 observed positions checked for four B05
+projections. 16/24/32/56-byte rich summary sidecars occupy
+823,296/1,224,704/1,224,704/2,023,424 B; legacy summary is often
+more selective. The 512-hot-key hybrid is 4,243,456 B projected
+and 4,468,736 B rich. Root full membership ~20–21 us, direct
+count ~0.11–0.12 us; these are not complete ChessDB query timings.
+
+## Same-transaction research candidate
+
+The research-only module stores 12-bit bit-sliced signatures in
+stable 64-ID/capacity-class blocks in the authoritative LMDB meta
+table, with dense active-lane packing. Old and new game trees
+determine the lane/class; no shared bit is blindly cleared. Exact
+hot keys have 128-ID membership bitmaps. An independent generation
+seal and XOR row digest are maintained in the existing mutation
+transaction, with the native content state and durable receipts.
+A stale generation yields None (no admission). Normal query APIs
+do not consult this experimental accelerator. Explicit configure
+on a fresh copy only; ordinary maintenance advances generation
+and therefore disables this candidate until rebuilt on a fresh copy.
+The verifier reconstructs every game signature and exact hot bitmap
+and detects orphan lanes, row digest and padding mismatches.
+The first hosted screen uses two explicit hot keys, the original
+25K source, a replacement/deletion/insertion, failed batch rollback,
+pre-cancelled batch, idempotent receipt retry, reopen, compact copies
+and stale-generation fallback. Live held readers, concurrent writer,
+crash/MapFull, independent oracle, bounded large-import performance
+and million-game qualification remain open. This layout differs from
+the optimized offline length-class grouping and must be measured
+independently. No production profile or format is authorized.

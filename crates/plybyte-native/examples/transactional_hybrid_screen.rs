@@ -1,0 +1,169 @@
+//! Research-only native transaction and footprint qualification.
+use plybyte_core::{Cancel, GameId, Scope, Start};
+use plybyte_index::Index;
+use plybyte_native::{
+    unified_api::{Mutation, MutationKey},
+    NativeDatabase, NativeOptions,
+};
+use serde_json::json;
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
+fn fen(s: &str) -> Start {
+    Start::Fen {
+        fen: s.into(),
+        chess960: false,
+    }
+}
+fn oracle(
+    s: &plybyte_native::ReadSnapshot<'_>,
+    targets: &[Start],
+    c: &Cancel,
+) -> plybyte_core::Result<Vec<Vec<GameId>>> {
+    let ks = targets
+        .iter()
+        .map(Index::compact_key)
+        .collect::<plybyte_core::Result<Vec<_>>>()?;
+    let mut out = vec![Vec::new(); ks.len()];
+    s.visit(|r| {
+        let mut seen = BTreeSet::new();
+        Index::visit_game_positions(&r.game, Scope::AllVariations, c, |k, _| {
+            seen.insert(k);
+            Ok(())
+        })?;
+        for (i, k) in ks.iter().enumerate() {
+            if seen.contains(k) {
+                out[i].push(r.game.header.id);
+            }
+        }
+        Ok(())
+    })?;
+    Ok(out)
+}
+fn check(db: &NativeDatabase, targets: &[Start], c: &Cancel) -> Vec<Vec<GameId>> {
+    db.read(c, |s| {
+        assert_eq!(s.verify()?, s.verify_research_hybrid()?);
+        let expected = oracle(s, targets, c)?;
+        for (target, ids) in targets.iter().zip(&expected) {
+            assert_eq!(s.research_hybrid_memberships(target)?.as_ref(), Some(ids));
+        }
+        Ok(expected)
+    })
+    .unwrap()
+}
+fn main() {
+    let args: Vec<_> = std::env::args_os().collect();
+    assert_eq!(args.len(), 3);
+    let src = Path::new(&args[1]);
+    let dir = PathBuf::from(&args[2]);
+    std::fs::create_dir_all(&dir).unwrap();
+    let options = NativeOptions {
+        max_read_age: Duration::from_secs(900),
+        ..Default::default()
+    };
+    let source = NativeDatabase::open_read_only(src, options).unwrap();
+    let path = dir.join("mutable.pb");
+    let compact_before = source.compact_copy(&path).unwrap();
+    source.close();
+    let db = NativeDatabase::open(&path, options).unwrap();
+    let c = Cancel::default();
+    let targets = [
+        Start::Standard,
+        fen("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"),
+        fen("8/8/8/8/8/8/4k3/K7 w - - 0 1"),
+    ];
+    let expected = db.read(&c, |s| oracle(s, &targets, &c)).unwrap();
+    let sid = db.snapshot_id().unwrap();
+    let t = Instant::now();
+    let sid = db
+        .configure_research_hybrid(sid, &targets[..2], &c)
+        .unwrap();
+    let build_ns = t.elapsed().as_nanos() as u64;
+    assert_eq!(check(&db, &targets, &c), expected);
+    let baseline = dir.join("hybrid-before.pb");
+    let compact_hybrid = db.compact_copy(&baseline).unwrap();
+    let mut query_reports = Vec::new();
+    for (target, ids) in targets.iter().zip(&expected) {
+        let mut samples = Vec::new();
+        for i in 0..31 {
+            let t = Instant::now();
+            let got = db
+                .read(&c, |s| s.research_hybrid_memberships(target))
+                .unwrap()
+                .unwrap();
+            let elapsed = t.elapsed().as_nanos() as u64;
+            assert_eq!(&got, ids);
+            if i > 0 {
+                samples.push(elapsed);
+            }
+        }
+        query_reports.push(json!({"members":ids.len(),"samples_ns":samples}));
+    }
+    let (first, third) = db
+        .read(&c, |s| Ok((s.game(GameId(1))?, s.game(GameId(3))?)))
+        .unwrap();
+    let mut replacement = third;
+    replacement.header.id = GameId(1);
+    let changes = vec![
+        Mutation::Replace(replacement),
+        Mutation::Delete(GameId(2)),
+        Mutation::Insert(first.clone()),
+    ];
+    let failed = vec![
+        Mutation::Insert(first.clone()),
+        Mutation::Delete(GameId(u64::MAX)),
+    ];
+    assert!(db.commit(sid, failed, &c).is_err());
+    assert_eq!(db.snapshot_id().unwrap(), sid);
+    assert_eq!(check(&db, &targets, &c), expected);
+    let cancelled = Cancel::default();
+    cancelled.cancel();
+    assert!(db.commit(sid, changes.clone(), &cancelled).is_err());
+    assert_eq!(db.snapshot_id().unwrap(), sid);
+    let key = MutationKey([69; 16]);
+    let t = Instant::now();
+    let receipt = db.commit_idempotent(sid, key, changes.clone(), &c).unwrap();
+    let mutation_ns = t.elapsed().as_nanos() as u64;
+    assert_eq!(
+        receipt,
+        db.commit_idempotent(sid, key, changes, &c).unwrap()
+    );
+    let changed = check(&db, &targets, &c);
+    let allocated = db.allocated_bytes();
+    let copied = dir.join("hybrid-after.pb");
+    let after = db.compact_copy(&copied).unwrap();
+    db.close();
+    let reopened = NativeDatabase::open(&path, options).unwrap();
+    assert_eq!(check(&reopened, &targets, &c), changed);
+    assert_eq!(
+        reopened.read(&c, |s| s.mutation_receipt(key)).unwrap(),
+        Some(receipt.clone())
+    );
+    reopened.close();
+    let copy = NativeDatabase::open_read_only(&copied, options).unwrap();
+    assert_eq!(check(&copy, &targets, &c), changed);
+    copy.close();
+    let before = NativeDatabase::open_read_only(&baseline, options).unwrap();
+    assert_eq!(check(&before, &targets, &c), expected);
+    before.close();
+    // Unmaintained generation change disables the experimental index.
+    let db = NativeDatabase::open(&path, options).unwrap();
+    let sid = db.snapshot_id().unwrap();
+    db.configure_opening_cache(sid, &[], &c).unwrap();
+    assert_eq!(
+        db.read(&c, |s| s.research_hybrid_memberships(&Start::Standard))
+            .unwrap(),
+        None
+    );
+    db.close();
+    println!(
+        "{}",
+        json!({"compact_control_bytes":compact_before,"hybrid_compacted_bytes":compact_hybrid,"build_ns":build_ns,
+        "mutation_ns":mutation_ns,"post_mutation_allocated_bytes":allocated,"post_mutation_compacted_bytes":after,
+        "initial_queries":query_reports,"rollback_failed_batch":true,"cancelled_batch":true,"receipt_retry":true,
+        "reopen_verified":true,"compact_copy_verified":true,"prior_copy_verified":true,"stale_generation_fallback":true,
+        "scope":"research-only all-branch membership; supplied two hot keys; stable 64-ID/class blocks; no production planner"})
+    );
+}

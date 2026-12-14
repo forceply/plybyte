@@ -35,6 +35,9 @@ use std::{
 mod native_query;
 #[path = "opening_cache.rs"]
 mod opening_cache;
+#[cfg(feature = "research")]
+#[path = "research_hybrid.rs"]
+mod research_hybrid;
 use native_query::NativeDomain;
 fn projected_record_kind(bytes: &[u8]) -> Result<RecordKind> {
     use bincode::Options;
@@ -4986,6 +4989,18 @@ impl Pinned<'_> {
             .map(|bytes| parse_receipt(bytes, self.sid, next).map(|(_, receipt)| receipt))
             .transpose()
     }
+    #[cfg(feature = "research")]
+    pub(crate) fn research_hybrid_memberships(
+        &self,
+        target: &Start,
+        c: &Cancel,
+    ) -> Result<Option<Vec<GameId>>> {
+        research_hybrid::memberships(self, target, c)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn verify_research_hybrid(&self, c: &Cancel) -> Result<usize> {
+        research_hybrid::verify(self, c)
+    }
     pub fn verify(&self, c: &Cancel) -> Result<usize> {
         let (_, next, _, _) = self.tables.state(self.tx)?;
         for row in self.tables.meta.iter(self.tx).map_err(io)? {
@@ -5531,6 +5546,8 @@ impl UnifiedLab {
         }
         let (coverage, summaries) = self.tables.coverage(&t)?;
         let mut opening = opening_cache::seal(self.tables, &t, sid)?;
+        #[cfg(feature = "research")]
+        let mut hybrid = research_hybrid::seal(self.tables, &t, sid)?;
         let mut native_domain = NativeDomain::get(self.tables, &t, sid)?;
         let mut rating_exception = false;
         let mut inserted = Vec::new();
@@ -5614,6 +5631,17 @@ impl UnifiedLab {
                     self.tables,
                     &mut t,
                     opening,
+                    old.as_ref(),
+                    new.as_ref(),
+                    cancel,
+                )?;
+            }
+            #[cfg(feature = "research")]
+            if let Some(hybrid) = &mut hybrid {
+                research_hybrid::update(
+                    self.tables,
+                    &mut t,
+                    hybrid,
                     old.as_ref(),
                     new.as_ref(),
                     cancel,
@@ -5800,6 +5828,11 @@ impl UnifiedLab {
             .write_state(&mut t, sid, next, digest, index_digest, extended)?;
         native_domain.put(self.tables, &mut t, sid)?;
         opening_cache::finish(self.tables, &mut t, opening, sid)?;
+        #[cfg(feature = "research")]
+        if let Some(hybrid) = hybrid {
+            research_hybrid::finish(self.tables, &mut t, hybrid, sid)?;
+        }
+
         if let Some((key, fingerprint)) = request {
             self.tables
                 .meta
@@ -5810,6 +5843,37 @@ impl UnifiedLab {
         t.commit().map_err(io)?;
         drop(ticket);
         Ok((sid, inserted, stats))
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn configure_research_hybrid(
+        &self,
+        expected: Snapshot,
+        starts: &[Start],
+        c: &Cancel,
+    ) -> Result<Snapshot> {
+        if self.read_only {
+            return Err(Error::ReadOnly);
+        }
+        c.check()?;
+        let _exclusive = self.gate.resize().map_err(admission)?;
+        let mut t = self.env.write_txn().map_err(io)?;
+        let (mut sid, next, digest, index_digest) = self.tables.state(&t)?;
+        if sid != expected {
+            return Err(Error::Conflict);
+        }
+        let native_domain = NativeDomain::get(self.tables, &t, sid)?;
+        sid.generation = sid
+            .generation
+            .checked_add(1)
+            .ok_or_else(|| bad("generation exhaustion"))?;
+        research_hybrid::configure(self.tables, &mut t, sid, starts, c)?;
+        self.tables
+            .write_state(&mut t, sid, next, digest, index_digest, false)?;
+        native_domain.put(self.tables, &mut t, sid)?;
+        opening_cache::advance(self.tables, &mut t, expected, sid)?;
+        c.check()?;
+        t.commit().map_err(io)?;
+        Ok(sid)
     }
     /// Atomically construct or remove selected accelerators. This operation
     /// can be large: run on a private maintenance generation with sufficient

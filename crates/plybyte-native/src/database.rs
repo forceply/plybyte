@@ -233,6 +233,16 @@ impl NativeDatabase {
     ) -> plybyte_core::Result<CommitReceipt> {
         self.inner.apply_idempotent(expected, key, mutations, c)
     }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn configure_research_hybrid(
+        &self,
+        expected: Snapshot,
+        starts: &[Start],
+        c: &Cancel,
+    ) -> plybyte_core::Result<Snapshot> {
+        self.inner.configure_research_hybrid(expected, starts, c)
+    }
     pub fn set_indexes(
         &self,
         expected: Snapshot,
@@ -1057,6 +1067,19 @@ impl ReadSnapshot<'_> {
             },
             d,
         ))
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn research_hybrid_memberships(
+        &self,
+        target: &Start,
+    ) -> plybyte_core::Result<Option<Vec<GameId>>> {
+        self.inner.research_hybrid_memberships(target, self.cancel)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn verify_research_hybrid(&self) -> plybyte_core::Result<usize> {
+        self.inner.verify_research_hybrid(self.cancel)
     }
     pub fn verify(&self) -> plybyte_core::Result<usize> {
         self.inner.verify(self.cancel)
