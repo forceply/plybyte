@@ -81,7 +81,7 @@ fn record(i: u64, n: u64) -> PlayableRecord {
     let attributes = RecordAttributes::authored(&game).unwrap();
     PlayableRecord { game, attributes }
 }
-fn page_query<D>(db: &D, q: &q::Query) -> Value
+fn page_query<D>(db: &D, q: &q::Query, offset: u64) -> Value
 where
     D: Database,
     for<'a> D::Session<'a>: QueryPages + SearchCount,
@@ -97,12 +97,12 @@ where
         assert_eq!(p.exact_total, Some(count));
         Ok(json!([
             count,
-            p.ids.iter().map(|x| x.0).collect::<Vec<_>>()
+            p.ids.iter().map(|x| x.0 + offset).collect::<Vec<_>>()
         ]))
     })
     .unwrap()
 }
-fn opening<D, P>(db: &D, target: &q::ExactPosition, prepared: bool) -> Value
+fn opening<D, P>(db: &D, target: &q::ExactPosition, prepared: bool, offset: u64) -> Value
 where
     D: Database + 'static,
     P: PreparedOpening + Send + Sync + 'static,
@@ -131,7 +131,11 @@ where
                 .iter()
                 .map(|(k, v)| (*k, v.count))
                 .collect::<Vec<_>>(),
-            rows.page.ids.iter().map(|x| x.0).collect::<Vec<_>>()
+            rows.page
+                .ids
+                .iter()
+                .map(|x| x.0 + offset)
+                .collect::<Vec<_>>()
         ])
     } else {
         let (count, stats, rows) = db
@@ -150,7 +154,11 @@ where
                 .iter()
                 .map(|(k, v)| (*k, v.count))
                 .collect::<Vec<_>>(),
-            rows.page.ids.iter().map(|x| x.0).collect::<Vec<_>>()
+            rows.page
+                .ids
+                .iter()
+                .map(|x| x.0 + offset)
+                .collect::<Vec<_>>()
         ])
     }
 }
@@ -161,8 +169,8 @@ fn bench(
     repeats: usize,
 ) -> Value {
     let mut samples = vec![Vec::new(); arms.len()];
-    for (_, f) in arms {
-        assert_eq!(f(), expected, "{label} warmup");
+    for (name, f) in arms {
+        assert_eq!(f(), expected, "{label} {name} warmup");
     }
     for r in 0..repeats {
         for j in 0..arms.len() {
@@ -268,12 +276,15 @@ fn main() {
     ] {
         let expected = json!([ids.len(), ids.iter().take(25).collect::<Vec<_>>()]);
         let arms: Vec<(&str, Box<dyn Fn() -> Value>)> = vec![
-            ("cbvault", Box::new(|| page_query(&cb, &query))),
-            ("scidvault", Box::new(|| page_query(&sc, &query))),
-            ("plybyte-compact", Box::new(|| page_query(&compact, &query))),
+            ("cbvault", Box::new(|| page_query(&cb, &query, 1))),
+            ("scidvault", Box::new(|| page_query(&sc, &query, 1))),
+            (
+                "plybyte-compact",
+                Box::new(|| page_query(&compact, &query, 0)),
+            ),
             (
                 "plybyte-reference",
-                Box::new(|| page_query(&reference, &query)),
+                Box::new(|| page_query(&reference, &query, 0)),
             ),
         ];
         results.push(bench(label, &arms, expected, 15));
@@ -286,15 +297,18 @@ fn main() {
     let expected = json!([n, expected_buckets, (1..=25).collect::<Vec<_>>()]);
     for prepared in [false, true] {
         let arms: Vec<(&str, Box<dyn Fn() -> Value>)> = vec![
-            ("cbvault", Box::new(|| opening(&cb, &rootpos, prepared))),
-            ("scidvault", Box::new(|| opening(&sc, &rootpos, prepared))),
+            ("cbvault", Box::new(|| opening(&cb, &rootpos, prepared, 1))),
+            (
+                "scidvault",
+                Box::new(|| opening(&sc, &rootpos, prepared, 1)),
+            ),
             (
                 "plybyte-compact",
-                Box::new(|| opening(&compact, &rootpos, prepared)),
+                Box::new(|| opening(&compact, &rootpos, prepared, 0)),
             ),
             (
                 "plybyte-reference",
-                Box::new(|| opening(&reference, &rootpos, prepared)),
+                Box::new(|| opening(&reference, &rootpos, prepared, 0)),
             ),
         ];
         results.push(bench(
