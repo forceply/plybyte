@@ -893,6 +893,45 @@ pub(super) fn has_mainline_rows(
 /// Capacity classes interleave IDs within a group, so merge using one
 /// fixed-size lane mask, not an unbounded candidate vector. Caller must
 /// verify exact mainline membership and canonical eligibility.
+// Research evidence streaming: use exact hot membership or the
+// collision-tolerant cold route; the caller still evaluates each game.
+pub(super) fn visit_ordered_evidence_candidates(
+    p: &Pinned<'_>,
+    target: &chessdb::query::ExactPosition,
+    c: &Cancel,
+    mut visit: impl FnMut(GameId) -> Result<()>,
+) -> Result<bool> {
+    let Some(k) = shared_key(target) else {
+        return Ok(false);
+    };
+    let Some(s) = view(p.tables, p.tx, p.sid)? else {
+        return Ok(false);
+    };
+    if !s.hot(&k) {
+        return visit_ordered_cold_candidates(p, target, c, visit);
+    }
+    let mut last = None;
+    for row in p
+        .tables
+        .meta
+        .prefix_iter(p.tx, &hot_prefix(&k))
+        .map_err(io)?
+    {
+        c.check()?;
+        let (rk, v) = row.map_err(io)?;
+        let (_, group) = hot_parts(rk)?;
+        for lane in research_metadata::decode(v)? {
+            c.check()?;
+            let id = GameId(group * HOT_GROUP + u64::from(lane));
+            if last.is_some_and(|old| old >= id) {
+                return Err(bad("research evidence candidate order"));
+            }
+            last = Some(id);
+            visit(id)?;
+        }
+    }
+    Ok(true)
+}
 pub(super) fn visit_ordered_cold_candidates(
     p: &Pinned<'_>,
     target: &chessdb::query::ExactPosition,

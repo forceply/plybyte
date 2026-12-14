@@ -5201,6 +5201,110 @@ impl Pinned<'_> {
         });
         Ok((!result.is_empty()).then_some(result))
     }
+    // Cross-record evidence experiment. Stream complete, ordered witness
+    // groups; never retain an unbounded corpus-wide occurrence vector.
+    // mode 0: canonical replay; 1: Adaptive candidate stream + replay;
+    // mode 2: certified Full exact occurrence stream.
+    #[cfg(feature = "research")]
+    pub(crate) fn shared_visit_exact_witnesses_screen(
+        &self,
+        query: &chessdb::query::Query,
+        mode: u8,
+        c: &Cancel,
+        mut visit: impl FnMut(GameId, &[chessdb::query::Witness]) -> Result<()>,
+    ) -> Result<bool> {
+        use chessdb::query as q;
+        c.check()?;
+        let _plan =
+            chessdb_exec::query::ReplayPlan::new(query, &NativeQueryCapabilities::witnesses())
+                .map_err(shared_query_error)?;
+        let q::Expr::Atom(q::RecordAtom::Exists(p)) = query.expression() else {
+            return Err(Error::Unsupported("evidence screen expression"));
+        };
+        let q::Expr::Atom(q::BoardAtom::Exact(target)) = &p.expression else {
+            return Err(Error::Unsupported("evidence screen target"));
+        };
+        if query.eligibility() != q::Eligibility::Games
+            || query.projection() != q::Projection::AllWitnesses
+            || query.sort() != q::Sort::Id
+            || p.window.length() != 1
+        {
+            return Err(Error::Unsupported("evidence screen scope"));
+        }
+        if mode == 2 {
+            let domain = NativeDomain::get(self.tables, self.tx, self.sid)?;
+            if !self.coverage.exact_positions || !domain.standard() || !domain.all_games() {
+                return Ok(false);
+            }
+            let labels = q::MoveLabels::new(&gigachess::Board::startpos());
+            let index = Lmdb {
+                table: self.tables.index,
+                tx: self.tx,
+            };
+            mutable::visit_shared_exact_groups(&index, self, target, c, None, |hits| {
+                let id = hits[0].game;
+                let mut ws = Vec::new();
+                let mut charged = 0usize;
+                for h in hits {
+                    c.check()?;
+                    if p.window.scope() == q::VariationScope::Mainline && !h.variation.is_empty() {
+                        continue;
+                    }
+                    let label = labels.at(h.ply, p.window.numbering());
+                    if !(u32::from(p.window.first())..=u32::from(p.window.last())).contains(&label)
+                    {
+                        continue;
+                    }
+                    charged = charged
+                        .checked_add(std::mem::size_of::<q::Witness>() + h.variation.len() * 4)
+                        .ok_or_else(|| shared_query_error(q::QueryError::ResourceLimit))?;
+                    if charged > q::MAX_WITNESS_BYTES {
+                        return Err(shared_query_error(q::QueryError::ResourceLimit));
+                    }
+                    ws.push(q::Witness {
+                        clause: 0,
+                        game: chessdb::GameId(id.0),
+                        variation: h.variation.clone(),
+                        ply: h.ply,
+                        next: h.next,
+                        start_ply: h.ply,
+                    });
+                }
+                ws.sort_unstable_by(|a, b| {
+                    (&a.variation, a.ply, a.next, a.clause).cmp(&(
+                        &b.variation,
+                        b.ply,
+                        b.next,
+                        b.clause,
+                    ))
+                });
+                if !ws.is_empty() {
+                    visit(id, &ws)?;
+                }
+                Ok(true)
+            })?;
+            c.check()?;
+            return Ok(true);
+        }
+        let mut evaluate = |id| {
+            c.check()?;
+            if let Some(ws) = self.shared_record_witnesses_mode(id, query, c, mode != 0)? {
+                visit(id, &ws)?;
+            }
+            Ok(())
+        };
+        if mode == 1 {
+            return research_hybrid::visit_ordered_evidence_candidates(self, target, c, evaluate);
+        }
+        if mode != 0 {
+            return Err(Error::Invalid("evidence screen mode".into()));
+        }
+        for row in self.tables.header.iter(self.tx).map_err(io)? {
+            let (k, _) = row.map_err(io)?;
+            evaluate(GameId(u64::from_be_bytes(k.try_into().map_err(bad)?)))?;
+        }
+        Ok(true)
+    }
     pub(crate) fn shared_record_witnesses_mode(
         &self,
         id: GameId,

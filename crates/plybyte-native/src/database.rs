@@ -956,6 +956,17 @@ impl ReadSnapshot<'_> {
         self.inner
             .shared_record_witnesses_full_next(id, query, self.cancel)
     }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn shared_visit_exact_witnesses_screen(
+        &self,
+        query: &chessdb::query::Query,
+        mode: u8,
+        visit: impl FnMut(GameId, &[chessdb::query::Witness]) -> plybyte_core::Result<()>,
+    ) -> plybyte_core::Result<bool> {
+        self.inner
+            .shared_visit_exact_witnesses_screen(query, mode, self.cancel, visit)
+    }
     /// Visit borrowed logical annotation evidence in this snapshot.
     /// This visits the stored record independently of search eligibility.
     /// A successful true completeness flag describes only the stored logical

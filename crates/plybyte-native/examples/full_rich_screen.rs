@@ -21,7 +21,10 @@ fn query(b: &Board, scope: q::VariationScope, lo: u16, hi: u16, persist: u16) ->
 
 fn main() {
     let a: Vec<_> = std::env::args().collect();
-    assert!(a.len() == 3 || a.len() == 4 && a[3] == "--witness-only");
+    assert!(
+        a.len() == 3
+            || a.len() == 4 && matches!(a[3].as_str(), "--witness-only" | "--corpus-witness")
+    );
     let dir = Path::new(&a[2]);
     std::fs::create_dir_all(dir).unwrap();
     let opts = NativeOptions {
@@ -152,6 +155,81 @@ fn main() {
             Ok(())
         })
         .unwrap();
+    }
+    if a.get(3).is_some_and(|a| a == "--corpus-witness") {
+        use sha2::{Digest, Sha256};
+        // Compare complete ordered evidence streams by length-delimited
+        // field digest, without materializing all matches in RAM.
+        let summarize = |db: &NativeDatabase, q: &q::Query, mode: u8| {
+            db.read(&c, |s| {
+                let mut hash = Sha256::new();
+                let mut games = 0u64;
+                let mut witnesses = 0u64;
+                let mut last = None;
+                let admitted = s.shared_visit_exact_witnesses_screen(q, mode, |id, ws| {
+                    assert!(last.is_none_or(|old| old < id));
+                    last = Some(id);
+                    games += 1;
+                    witnesses += ws.len() as u64;
+                    hash.update(id.0.to_le_bytes());
+                    hash.update((ws.len() as u64).to_le_bytes());
+                    for w in ws {
+                        hash.update(w.clause.to_le_bytes());
+                        hash.update(w.game.0.to_le_bytes());
+                        hash.update((w.variation.len() as u64).to_le_bytes());
+                        for part in &w.variation {
+                            hash.update(part.to_le_bytes());
+                        }
+                        hash.update(w.ply.to_le_bytes());
+                        hash.update(w.start_ply.to_le_bytes());
+                        hash.update(w.next.map_or(65536u32, u32::from).to_le_bytes());
+                    }
+                    Ok(())
+                })?;
+                assert!(admitted, "stream not admitted");
+                Ok((games, witnesses, format!("{:x}", hash.finalize())))
+            })
+            .unwrap()
+        };
+        let early = Start::Fen {
+            fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1".into(),
+            chess960: false,
+        }
+        .board()
+        .unwrap();
+        let mut reports = Vec::new();
+        for (name, expr) in [
+            ("root", query(&Board::startpos(), all, 1, u16::MAX, 1)),
+            ("early", query(&early, all, 1, u16::MAX, 1)),
+            ("early-window", query(&early, all, 1, 1, 1)),
+            ("branch", branch.clone()),
+            ("branch-window", query(&b, all, label, label, 1)),
+            ("mainline", mainline.clone()),
+        ] {
+            let q = expr.with_projection(q::Projection::AllWitnesses);
+            let expected = summarize(&src, &q, 0);
+            let mut samples = Vec::new();
+            for i in 0..31 {
+                let mut pair = Vec::new();
+                for mode in if i % 2 == 0 { [1, 2] } else { [2, 1] } {
+                    let t = Instant::now();
+                    let actual = summarize(if mode == 1 { &adaptive } else { &full }, &q, mode);
+                    let ns = t.elapsed().as_nanos() as u64;
+                    assert_eq!(actual, expected, "{name} mode {mode}");
+                    pair.push(json!({"mode":mode,"ns":ns}));
+                }
+                if i > 0 {
+                    samples.push(pair);
+                }
+            }
+            reports.push(json!({"case":name,"matched":expected.0,"witnesses":expected.1,"sha256":expected.2,"samples":samples}));
+        }
+        println!(
+            "{}",
+            json!({"records":count,"compact_bytes":compact_bytes,"adaptive_bytes":adaptive_bytes,"full_bytes":full_bytes,"cases":reports,
+        "scope":"cross-record complete exact occurrence streams; same canonical evidence digest; Adaptive candidate+replay vs Full direct groups; 30 paired batches; experimental only"})
+        );
+        return;
     }
     if a.len() == 4 {
         // Same source records and same query per game across all arms.
