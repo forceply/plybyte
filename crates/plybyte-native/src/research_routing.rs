@@ -529,12 +529,69 @@ fn apply_bucket(tables: Tables, t: &mut RwTxn, s: &mut Seal, p: u32, edits: &[Ed
     }
     Ok(())
 }
-pub(super) fn candidates(
+// Sorted merge of one borrowed base posting with at most 64 delta edits.
+fn visit_merged(
+    base: Option<&Route<'_>>,
+    range: std::ops::Range<usize>,
+    delta: &[Edit],
+    suf: u32,
+    mut visit: impl FnMut(GameId) -> Result<bool>,
+) -> Result<bool> {
+    let mut base = range.map(|i| base.unwrap().id(i)).peekable();
+    let mut delta = delta.iter().filter(|r| r.0 == suf).peekable();
+    let mut last = None;
+    loop {
+        let id = match (base.peek().copied(), delta.peek().copied()) {
+            (None, None) => break,
+            (Some(id), None) => {
+                base.next();
+                Some(id)
+            }
+            (None, Some(&(_, id, add))) => {
+                delta.next();
+                if !add {
+                    return Err(bad("routing orphan removal"));
+                }
+                Some(id)
+            }
+            (Some(id), Some(&(_, d, _))) if id < d => {
+                base.next();
+                Some(id)
+            }
+            (Some(id), Some(&(_, d, add))) if id == d => {
+                base.next();
+                delta.next();
+                if add {
+                    return Err(bad("routing duplicate addition"));
+                }
+                None
+            }
+            (Some(_), Some(&(_, d, add))) => {
+                delta.next();
+                if !add {
+                    return Err(bad("routing orphan removal"));
+                }
+                Some(d)
+            }
+        };
+        if let Some(id) = id {
+            if last.is_some_and(|old| old >= id) {
+                return Err(bad("routing candidate order"));
+            }
+            last = Some(id);
+            if !visit(GameId(id))? {
+                return Ok(false);
+            }
+        }
+    }
+    Ok(true)
+}
+pub(super) fn visit_candidates(
     p: &Pinned<'_>,
     k: &Key,
-    limit: usize,
     c: &impl QueryCancel,
-) -> Result<Option<Vec<GameId>>> {
+    mut visit: impl FnMut(GameId) -> Result<bool>,
+) -> Result<bool> {
     c.check()?;
     let f = fp(k);
     let prefix = bucket(f);
@@ -559,34 +616,26 @@ pub(super) fn candidates(
         .map(|r| r.range(suf as usize))
         .transpose()?
         .unwrap_or(0..0);
-    if range.len() > limit.saturating_add(delta.len()) {
+    visit_merged(base.as_ref(), range, &delta, suf, |id| {
+        c.check()?;
+        visit(id)
+    })
+}
+pub(super) fn candidates(
+    p: &Pinned<'_>,
+    k: &Key,
+    limit: usize,
+    c: &impl QueryCancel,
+) -> Result<Option<Vec<GameId>>> {
+    let mut ids = Vec::new();
+    if !visit_candidates(p, k, c, |id| {
+        if ids.len() >= limit {
+            return Ok(false);
+        }
+        ids.push(id);
+        Ok(true)
+    })? {
         return Ok(None);
-    }
-    let mut ids = Vec::with_capacity(range.len() + delta.len());
-    if let Some(r) = base {
-        for i in range {
-            c.check()?;
-            ids.push(GameId(r.id(i)));
-        }
-    }
-    for (s, id, add) in delta {
-        if s != suf {
-            continue;
-        }
-        let id = GameId(id);
-        match (ids.binary_search(&id), add) {
-            (Err(i), true) => ids.insert(i, id),
-            (Ok(i), false) => {
-                ids.remove(i);
-            }
-            _ => return Err(bad("routing delta membership")),
-        }
-    }
-    if ids.len() > limit {
-        return Ok(None);
-    }
-    if !ids.windows(2).all(|w| w[0] < w[1]) {
-        return Err(bad("routing candidate order"));
     }
     Ok(Some(ids))
 }
@@ -655,6 +704,41 @@ pub(super) fn verify_empty(p: &Pinned<'_>) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn merged_candidate_stream() {
+        let bytes = encode(&[(0, 1), (0, 3), (0, 7), (1, 2)]).unwrap();
+        let r = Route::new(&bytes).unwrap();
+        let edits = [(0, 1, false), (0, 2, true), (0, 8, true), (1, 2, false)];
+        let mut ids = Vec::new();
+        assert!(
+            visit_merged(Some(&r), r.range(0).unwrap(), &edits, 0, |id| {
+                ids.push(id.0);
+                Ok(true)
+            })
+            .unwrap()
+        );
+        assert_eq!(ids, vec![2, 3, 7, 8]);
+        assert!(!visit_merged(Some(&r), r.range(0).unwrap(), &edits, 0, |_| Ok(false)).unwrap());
+        assert!(
+            visit_merged(Some(&r), r.range(0).unwrap(), &[(0, 4, false)], 0, |_| Ok(
+                true
+            ))
+            .is_err()
+        );
+        assert!(
+            visit_merged(Some(&r), r.range(0).unwrap(), &[(0, 3, true)], 0, |_| Ok(
+                true
+            ))
+            .is_err()
+        );
+        let mut ids = Vec::new();
+        assert!(visit_merged(None, 0..0, &[(0, 5, true)], 0, |id| {
+            ids.push(id.0);
+            Ok(true)
+        })
+        .unwrap());
+        assert_eq!(ids, vec![5]);
+    }
     #[test]
     fn spool_partition_and_cleanup() {
         let mut s = Spool::new().unwrap();

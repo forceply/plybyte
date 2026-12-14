@@ -888,6 +888,83 @@ pub(super) fn has_mainline_rows(
     };
     Ok(view(p.tables, p.tx, p.sid)?.is_some_and(|s| s.first(&k)))
 }
+#[allow(dead_code)]
+/// Stream conservative candidates in strictly ascending ID order.
+/// Capacity classes interleave IDs within a group, so merge using one
+/// fixed-size lane mask, not an unbounded candidate vector. Caller must
+/// verify exact mainline membership and canonical eligibility.
+pub(super) fn visit_ordered_cold_candidates(
+    p: &Pinned<'_>,
+    target: &chessdb::query::ExactPosition,
+    c: &Cancel,
+    mut visit: impl FnMut(GameId) -> Result<()>,
+) -> Result<bool> {
+    let Some(k) = shared_key(target) else {
+        return Ok(false);
+    };
+    let Some(s) = view(p.tables, p.tx, p.sid)? else {
+        return Ok(false);
+    };
+    if s.routed {
+        // The routed layout deliberately omits hot keys. If a hot key
+        // has no first-row coverage, use the ordinary exact fallback,
+        // never interpret absence from the cold directory as absence.
+        if s.hot(&k) {
+            return Ok(false);
+        }
+        routing::visit_candidates(p, &k, c, |id| {
+            visit(id)?;
+            Ok(true)
+        })?;
+        return Ok(true);
+    }
+    let h = hash(&k);
+    let mut active = None;
+    let mut mask = [0u64; GROUP as usize / 64];
+    let mut flush = |group: u64, mask: &mut [u64; GROUP as usize / 64]| -> Result<()> {
+        for (i, bits) in mask.iter_mut().enumerate() {
+            let mut bits_left = *bits;
+            *bits = 0;
+            while bits_left != 0 {
+                c.check()?;
+                let lane = bits_left.trailing_zeros() as u64;
+                bits_left &= bits_left - 1;
+                visit(GameId(group * GROUP + i as u64 * 64 + lane))?;
+            }
+        }
+        Ok(())
+    };
+    for row in p.tables.meta.prefix_iter(p.tx, COLD).map_err(io)? {
+        c.check()?;
+        let (rk, v) = row.map_err(io)?;
+        let (group, m) = cold_parts(rk)?;
+        if active != Some(group) {
+            if let Some(prev) = active {
+                if group <= prev {
+                    return Err(bad("research cold group order"));
+                }
+                flush(prev, &mut mask)?;
+            }
+            active = Some(group);
+        }
+        let view = View::decode(v, m)?;
+        view.visit_matches(h, m, |lane| {
+            let word = &mut mask[lane as usize / 64];
+            let bit = 1u64 << (lane % 64);
+            if *word & bit != 0 {
+                return Err(bad("research duplicate candidates"));
+            }
+            *word |= bit;
+            Ok(true)
+        })?;
+    }
+    if let Some(group) = active {
+        flush(group, &mut mask)?;
+    }
+    c.check()?;
+    Ok(true)
+}
+
 pub(super) fn visit_mainline_rows(
     p: &Pinned<'_>,
     target: &chessdb::query::ExactPosition,
