@@ -38,3 +38,7 @@ required-features = ["research"]
 [[example]]
 name = "transactional_hybrid_screen"
 required-features = ["research"]
+
+[[example]]
+name = "hybrid_query_screen"
+required-features = ["research"]

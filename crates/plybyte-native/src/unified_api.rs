@@ -3504,7 +3504,7 @@ impl Pinned<'_> {
         use_summary: bool,
         optimize: bool,
     ) -> Result<(chessdb_exec::query::MeasuredPage, AnnotationExecutionStats)> {
-        self.execute_query_page_access(query, request, c, use_summary, optimize, false)
+        self.execute_query_page_access(query, request, c, use_summary, optimize, false, false)
     }
     #[cfg(feature = "research")]
     pub(crate) fn shared_query_page_ordered_screen(
@@ -3514,7 +3514,18 @@ impl Pinned<'_> {
         c: &Cancel,
     ) -> Result<chessdb_exec::query::MeasuredPage> {
         Ok(self
-            .execute_query_page_access(query, request, c, false, true, true)?
+            .execute_query_page_access(query, request, c, false, true, true, false)?
+            .0)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn shared_query_page_hybrid_screen(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+        c: &Cancel,
+    ) -> Result<chessdb_exec::query::MeasuredPage> {
+        Ok(self
+            .execute_query_page_access(query, request, c, false, true, false, true)?
             .0)
     }
     // Research comparison only. Normal entry points always pass false.
@@ -3526,6 +3537,7 @@ impl Pinned<'_> {
         use_summary: bool,
         optimize: bool,
         ordered: bool,
+        _hybrid: bool,
     ) -> Result<(chessdb_exec::query::MeasuredPage, AnnotationExecutionStats)> {
         use chessdb::query as q;
         c.check()?;
@@ -3621,9 +3633,16 @@ impl Pinned<'_> {
         } else {
             None
         };
-        for row in self.tables.header.range(self.tx, &bounds).map_err(io)? {
+        #[cfg(feature = "research")]
+        let candidates = if _hybrid {
+            research_hybrid::query_candidates(self, query, c)?
+        } else {
+            None
+        };
+        #[cfg(not(feature = "research"))]
+        let candidates: Option<Vec<GameId>> = None;
+        let mut consume = |k: &[u8], bytes: &[u8]| -> Result<bool> {
             c.check()?;
-            let (k, bytes) = row.map_err(io)?;
             let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
             let kind = if facts_empty {
                 RecordKind::Game
@@ -3631,7 +3650,7 @@ impl Pinned<'_> {
                 self.tables.record_kind(self.tx, id)?
             };
             if !query.eligibility().accepts(kind) {
-                continue;
+                return Ok(false);
             }
             let view = self.shared_header(id, bytes, numeric, needs_attributes, full_attrs)?;
             diagnostics.eligible_headers += 1;
@@ -3764,6 +3783,32 @@ impl Pinned<'_> {
                 diagnostics.matches += 1;
                 page.push(id, &view).map_err(shared_query_error)?;
                 if page.ordered_id_complete() {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        };
+        if let Some(ids) = candidates {
+            for id in ids {
+                c.check()?;
+                let k = key(id);
+                if resume.as_ref().is_some_and(|r| k <= *r) {
+                    continue;
+                }
+                let bytes = self
+                    .tables
+                    .header
+                    .get(self.tx, &k)
+                    .map_err(io)?
+                    .ok_or_else(|| bad("research missing candidate header"))?;
+                if consume(&k, bytes)? {
+                    break;
+                }
+            }
+        } else {
+            for row in self.tables.header.range(self.tx, &bounds).map_err(io)? {
+                let (k, bytes) = row.map_err(io)?;
+                if consume(k, bytes)? {
                     break;
                 }
             }

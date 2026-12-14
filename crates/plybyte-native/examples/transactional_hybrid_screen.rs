@@ -102,17 +102,17 @@ fn main() {
         query_reports.push(json!({"members":ids.len(),"samples_ns":samples}));
     }
     let (first, third) = db
-        .read(&c, |s| Ok((s.game(GameId(1))?, s.game(GameId(3))?)))
+        .read(&c, |s| Ok((s.record(GameId(1))?, s.record(GameId(3))?)))
         .unwrap();
     let mut replacement = third;
-    replacement.header.id = GameId(1);
+    replacement.game.header.id = GameId(1);
     let changes = vec![
-        Mutation::Replace(replacement),
+        Mutation::ReplaceRecord(replacement),
         Mutation::Delete(GameId(2)),
-        Mutation::Insert(first.clone()),
+        Mutation::InsertRecord(first.clone()),
     ];
     let failed = vec![
-        Mutation::Insert(first.clone()),
+        Mutation::InsertRecord(first.clone()),
         Mutation::Delete(GameId(u64::MAX)),
     ];
     assert!(db.commit(sid, failed, &c).is_err());

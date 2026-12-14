@@ -219,3 +219,28 @@ crash/MapFull, independent oracle, bounded large-import performance
 and million-game qualification remain open. This layout differs from
 the optimized offline length-class grouping and must be measured
 independently. No production profile or format is authorized.
+
+## Actual shared query candidate gate
+
+The research-only shared_query_page_hybrid_screen entry point
+extracts a necessary exact board from positive existential
+conjuncts, including nested AND, but not OR/NOT. The 40-byte
+compact key conversion matches the existing native index and
+rejects overlapping bitboards. A current generation seal is
+required. At most min(N/4,65536) candidate IDs are collected;
+dense/small databases or stale/absent seals fall back. A hot
+bitmap supplies exact all-branch membership, while cold
+signatures provide only conservative candidates. Neither
+decides query truth: the existing ReplayPlan and PageCollector
+evaluate every admitted record with original metadata,
+eligibility, scope, move-label and persistence semantics.
+Sparse candidates perform ordered header point gets; all
+normal production entry points still choose their previous
+scan path. The paired query screen compares experimental,
+same-snapshot replay control and normal optimized execution,
+including OR/NOT fallback, mainline/all-variation scope, narrow
+windows, persistence, conjunction and resumed ID pages.
+Seven measured triples are an initial screen only, not final
+30-pair qualification. No actual query latency is claimed yet.
+The transactional example now uses typed record mutations to
+preserve supplemental attributes on the original rich corpus.

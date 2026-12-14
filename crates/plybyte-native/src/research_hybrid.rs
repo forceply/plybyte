@@ -412,6 +412,123 @@ pub(super) fn memberships(
     }
     Ok(Some(ids))
 }
+// Required-positive gate extraction: never infer a requirement from OR or
+// NOT. A record satisfying an existential with a required exact board
+// must contain that board somewhere, irrespective of its window/scope.
+fn required_board(
+    expr: &chessdb::query::Expr<chessdb::query::BoardAtom>,
+) -> Option<&chessdb::query::ExactPosition> {
+    use chessdb::query::{BoardAtom, Expr};
+    match expr {
+        Expr::Atom(BoardAtom::Exact(k)) => Some(k),
+        Expr::All(children) => children.iter().find_map(required_board),
+        _ => None,
+    }
+}
+fn required_exact(
+    expr: &chessdb::query::Expr<chessdb::query::RecordAtom>,
+) -> Option<&chessdb::query::ExactPosition> {
+    use chessdb::query::{Expr, RecordAtom};
+    match expr {
+        Expr::Atom(RecordAtom::Exists(p)) => required_board(&p.expression),
+        Expr::All(children) => children.iter().find_map(required_exact),
+        _ => None,
+    }
+}
+fn shared_key(target: &chessdb::query::ExactPosition) -> Option<Key> {
+    let full = target.key();
+    let mut out = [0u8; 40];
+    for i in 0..12 {
+        let mut bb = u64::from_le_bytes(full[i * 8..i * 8 + 8].try_into().unwrap());
+        while bb != 0 {
+            let sq = bb.trailing_zeros() as usize;
+            bb &= bb - 1;
+            let shift = (sq % 2) * 4;
+            if out[sq / 2] & (15 << shift) != 0 {
+                return None;
+            }
+            out[sq / 2] |= (i as u8 + 1) << shift;
+        }
+    }
+    out[32..].copy_from_slice(&full[96..]);
+    Some(out)
+}
+/// Candidate-only, not membership truth. The authoritative query evaluator
+/// still checks scope, move labels, persistence, metadata and record kind.
+/// Stop a speculative scan as soon as its bounded candidate budget is full.
+pub(super) fn query_candidates(
+    p: &Pinned<'_>,
+    query: &chessdb::query::Query,
+    c: &impl QueryCancel,
+) -> Result<Option<Vec<GameId>>> {
+    let Some(target) = required_exact(query.expression()) else {
+        return Ok(None);
+    };
+    let Some(k) = shared_key(target) else {
+        return Ok(None);
+    };
+    let Some(s) = seal(p.tables, p.tx, p.sid)? else {
+        return Ok(None);
+    };
+    // Full traversal is generally worse for dense or very small databases.
+    let records = p.count()?;
+    if records < 1024 {
+        return Ok(None);
+    }
+    let limit = (records / 4).min(65536) as usize;
+    let mut ids = Vec::new();
+    if s.keys.contains(&k) {
+        for row in p
+            .tables
+            .meta
+            .prefix_iter(p.tx, &hot_prefix(&k))
+            .map_err(io)?
+        {
+            c.check()?;
+            let (rk, v) = row.map_err(io)?;
+            let (_, group) = hot_parts(rk)?;
+            let mut mask = u128::from_le_bytes(v.try_into().map_err(bad)?);
+            if mask == 0 {
+                return Err(bad("research empty hot block"));
+            }
+            while mask != 0 {
+                let i = mask.trailing_zeros();
+                mask &= mask - 1;
+                if ids.len() >= limit {
+                    return Ok(None);
+                }
+                ids.push(GameId(group * 128 + u64::from(i)));
+            }
+        }
+    } else {
+        let h = hash(&k);
+        for row in p.tables.meta.prefix_iter(p.tx, COLD).map_err(io)? {
+            c.check()?;
+            let (rk, v) = row.map_err(io)?;
+            let (group, m) = cold_parts(rk)?;
+            let view = View::decode(v, m)?;
+            let mask = view.mask(h, m);
+            let mut active = view.active;
+            let mut rank = 0;
+            while active != 0 {
+                let i = active.trailing_zeros();
+                active &= active - 1;
+                if mask & (1u64 << rank) != 0 {
+                    if ids.len() >= limit {
+                        return Ok(None);
+                    }
+                    ids.push(GameId(group * 64 + u64::from(i)));
+                }
+                rank += 1;
+            }
+        }
+        ids.sort_unstable();
+    }
+    if !ids.windows(2).all(|w| w[0] < w[1]) {
+        return Err(bad("research duplicate candidates"));
+    }
+    Ok(Some(ids))
+}
 pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
     let s = seal(p.tables, p.tx, p.sid)?.ok_or_else(|| bad("research hybrid not current"))?;
     let mut expected_hot: BTreeMap<Vec<u8>, u128> = BTreeMap::new();
