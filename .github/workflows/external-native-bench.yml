@@ -4,7 +4,7 @@ on:
     inputs:
       suite:
         type: choice
-        options: [synthetic, realistic, scid-retry, realistic-scid-retry]
+        options: [synthetic, realistic, scid-retry, realistic-scid-retry, aix-ruru, realistic-aix-ruru]
         default: synthetic
         description: Select reproducible corpus suite
 permissions:
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.suite == 'scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"brett","games":100000}]' || inputs.suite == 'realistic-scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000}]' || inputs.suite == 'realistic' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"aix","games":25000},{"engine":"ruru","games":25000}]' || '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"aix","games":100000},{"engine":"ruru","games":100000},{"engine":"brett","games":100000}]') }}
+        include: ${{ fromJSON(inputs.suite == 'aix-ruru' && '[{"engine":"aix","games":25000},{"engine":"aix","games":100000},{"engine":"ruru","games":25000},{"engine":"ruru","games":100000}]' || inputs.suite == 'realistic-aix-ruru' && '[{"engine":"aix","games":25000},{"engine":"aix","games":100000},{"engine":"ruru","games":25000},{"engine":"ruru","games":100000}]' || inputs.suite == 'scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"brett","games":100000}]' || inputs.suite == 'realistic-scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000}]' || inputs.suite == 'realistic' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"aix","games":25000},{"engine":"ruru","games":25000}]' || '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"aix","games":100000},{"engine":"ruru","games":100000},{"engine":"brett","games":100000}]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -141,7 +141,27 @@ jobs:
           echo "348217722f1bbe4cc93db84b3c128a2b7db4be6fb30d9f7cd1b12f57367dc96b  $RUNNER_TEMP/aixchess.duckdb_extension" | sha256sum -c
           mkdir -p "$s/pgn-to-aix/src/bin"
           cp research/current-driver-bench/external/aix.rs "$s/pgn-to-aix/src/bin/plybyte_external_bench.rs"
-          (cd "$s/pgn-to-aix"; cargo +1.97.1 generate-lockfile; CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo +1.97.1 build --release --locked --bins)
+          # En Croissant v0.16.2 pins DuckDB 2.0.0 via this exact duckdb-rs revision.
+          # The standalone encoder instead pins 1.5.6; that cannot load the
+          # released 2.0 extension. Use the application's ABI for both tools.
+          python3 - "$s/pgn-to-aix/Cargo.toml" <<'PYCODE'
+          import sys,pathlib
+          p=pathlib.Path(sys.argv[1])
+          s=p.read_text()
+          old='duckdb = { version = "=1.10506.0", features = ["bundled"] }'
+          new='duckdb = { git = "https://github.com/duckdb/duckdb-rs", rev = "4acbea84794582c4cd962ee971a3d7a5dcb72e39" }'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,new))
+          PYCODE
+          cp "$s/pgn-to-aix/Cargo.toml" evidence/aix-Cargo.toml
+          # Link the pinned upstream 2.0.0 shared library instead of rebuilding
+          # the entire C++ engine. The Rust wrapper's exact release pin supplies it.
+          (cd "$s/pgn-to-aix"; cargo +1.97.1 generate-lockfile; DUCKDB_DOWNLOAD_LIB=1 CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo +1.97.1 build --release --locked --bins)
+          # The shared library must resolve at runtime on fresh hosted runners.
+          lib=$(find "$s/pgn-to-aix/target" -type f -name 'libduckdb.so' -print -quit)
+          if test -n "$lib"; then export LD_LIBRARY_PATH="$(dirname "$lib"):${LD_LIBRARY_PATH:-}"; fi
+          ldd "$s/pgn-to-aix/target/release/plybyte_external_bench" > evidence/aix-linkage.txt
+          printf 'En Croissant DuckDB wrapper 4acbea84794582c4cd962ee971a3d7a5dcb72e39; DuckDB v2.0.0\n' >> evidence/references.txt
           cp "$s/pgn-to-aix/Cargo.lock" evidence/aix-Cargo.lock
           /usr/bin/time -v -o evidence/aix-import.resources.txt "$s/pgn-to-aix/target/release/pgn-to-aix" -i "$RUNNER_TEMP/corpus/common.pgn" -o "$RUNNER_TEMP/corpus/aix" --duckdb-memory-limit-gb 4
           /usr/bin/time -v -o evidence/aix-query.resources.txt "$s/pgn-to-aix/target/release/plybyte_external_bench" "$RUNNER_TEMP/corpus/aix.duckdb" "$RUNNER_TEMP/aixchess.duckdb_extension" > evidence/aix.result.json

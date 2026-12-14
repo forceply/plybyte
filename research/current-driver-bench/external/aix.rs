@@ -6,6 +6,9 @@ fn main(){
  let a:Vec<_>=env::args().collect();
  let cfg=Config::default().allow_unsigned_extensions().unwrap();
  let t=Instant::now();let db=Connection::open_with_flags(&a[1],cfg).unwrap();
+ let version:String=db.query_row("SELECT version()",[],|r|r.get(0)).unwrap();
+ assert_eq!(version,"v2.0.0","extension ABI");
+ eprintln!("DuckDB runtime {version}");
  db.execute_batch(&format!("SET threads=4; LOAD '{}';",a[2].replace("'","''"))).unwrap();
  let open=t.elapsed().as_nanos();
  let root="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
