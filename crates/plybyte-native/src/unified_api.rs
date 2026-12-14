@@ -4424,7 +4424,7 @@ impl Pinned<'_> {
         use chessdb::query as q;
         use chessdb_exec::query::PreparedOpeningRowsBuilder;
         use gigachess::replay::{research::ValidatedReplayStart, Flow};
-        if targets.is_empty() || targets.len() > 4 || mode > 2 {
+        if targets.is_empty() || targets.len() > 4 || mode > 4 {
             return Err(Error::Invalid("research opening targets/mode".into()));
         }
         c.check()?;
@@ -4461,7 +4461,7 @@ impl Pinned<'_> {
                 continue;
             }
             let (start, words) = self.tables.borrowed_moves(self.tx, id, n)?;
-            let cert = if mode != 0 && start == Start::Standard && n <= 256 {
+            let cert = if matches!(mode, 1 | 2 | 4) && start == Start::Standard && n <= 256 {
                 // Frozen upstream admission has no per-word poll. Bound one
                 // admission to 256 plies and check cancellation on both sides.
                 // No change to the shipping cancellation contract.
@@ -4478,6 +4478,80 @@ impl Pinned<'_> {
                 fallback += 1;
                 None
             };
+            // A separate comparison lane observes each endpoint once and
+            // removes matched targets from a bounded active mask.
+            if mode >= 3 {
+                let mut active = (1u8 << targets.len()) - 1;
+                let mut found = [None; 4];
+                let next_at = |ply: usize| {
+                    words
+                        .get(ply * 2..ply * 2 + 2)
+                        .map(|b| u16::from_le_bytes([b[0], b[1]]))
+                };
+                let mut observe = |board: &gigachess::Board, ply: usize| {
+                    observed += 1;
+                    let mut pending = active;
+                    while pending != 0 {
+                        let i = pending.trailing_zeros() as usize;
+                        let bit = 1u8 << i;
+                        pending &= !bit;
+                        if targets[i].holds(board) {
+                            found[i] = Some((ply as u32, next_at(ply)));
+                            active &= !bit;
+                        }
+                    }
+                    active == 0
+                };
+                if let Some(cert) = &cert {
+                    let mut error = None;
+                    cert.replay_positions_minimal::<true, _>(|b, ply| {
+                        if let Err(e) = c.check() {
+                            error = Some(e);
+                            return Flow::Break;
+                        }
+                        let mut refreshed;
+                        let board = if b.en_passant().is_some() {
+                            refreshed = *b;
+                            if let Err(e) = refreshed.refresh_caches() {
+                                error = Some(bad(format!("{e:?}")));
+                                return Flow::Break;
+                            }
+                            &refreshed
+                        } else {
+                            b
+                        };
+                        if observe(board, ply) {
+                            Flow::Break
+                        } else {
+                            Flow::Continue
+                        }
+                    });
+                    if let Some(e) = error {
+                        return Err(e);
+                    }
+                } else {
+                    let mut board = start.board()?;
+                    for ply in 0..=words.len() / 2 {
+                        c.check()?;
+                        if observe(&board, ply) {
+                            break;
+                        }
+                        if let Some(word) = next_at(ply) {
+                            board
+                                .play_checkered(gigachess::Move::from_word(word))
+                                .map_err(|_| bad("illegal research opening moves2"))?;
+                        }
+                    }
+                }
+                for (builder, hit) in builders.iter_mut().zip(found) {
+                    if let Some((ply, next)) = hit {
+                        builder
+                            .push(q::ExplorerRow { id, ply, next })
+                            .map_err(shared_query_error)?;
+                    }
+                }
+                continue;
+            }
             for (target, builder) in targets.iter().zip(&mut builders) {
                 let next_at = |ply: usize| {
                     words

@@ -571,18 +571,24 @@ jobs:
           j=json.load(open('evidence/consumer.json'));rng=random.Random(17)
           out=[]
           for width in (1,4):
-              d={i:[r for r in j['samples'] if r['targets']==width and r['mode']==i] for i in range(3)}
+              d={i:[r for r in j['samples'] if r['targets']==width and r['mode']==i] for i in range(5)}
               assert all(len(v)==30 for v in d.values())
               for i in (1,2):
                   for a,b in zip(d[0],d[i]):
                       assert a['block']==b['block']
                       assert a['metrics']['observed']==b['metrics']['observed']
                       assert b['metrics']['admitted']>0
+              for a,b in zip(d[3],d[4]):
+                  assert a['block']==b['block']
+                  assert a['metrics']['observed']==b['metrics']['observed']
+                  assert b['metrics']['admitted']>0
+              for a,b in zip(d[0],d[3]):
+                  assert b['metrics']['observed']<=a['metrics']['observed']
               ratios={}
-              for i in (1,2):
-                  r=[b['prepare_ns']/a['prepare_ns'] for a,b in zip(d[0],d[i])]
+              for base,i in ((0,1),(0,2),(0,3),(0,4),(3,4),(2,4)):
+                  r=[b['prepare_ns']/a['prepare_ns'] for a,b in zip(d[base],d[i])]
                   boot=sorted(statistics.median(rng.choices(r,k=30)) for _ in range(3000))
-                  ratios[i]=[statistics.median(r),boot[75],boot[2924]]
+                  ratios[f'{i}/{base}']=[statistics.median(r),boot[75],boot[2924]]
               out.append({'targets':width,'median_ms':{i:statistics.median(r['prepare_ns'] for r in v)/1e6 for i,v in d.items()},'admission_ms':{i:statistics.median(r['metrics']['admission_ns'] for r in v)/1e6 for i,v in d.items()},'paired_ratio_ci':ratios})
           json.dump(out,open('evidence/summary.json','w'),indent=2)
           PY

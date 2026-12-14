@@ -233,3 +233,21 @@ from each paired preparation time. The research feature requires the
 explicit temporary GigaChess patch and replay-research feature; do not
 merge it into default or all-feature production packaging. This does
 not clear upstream strict primitive gates or ScidVault provenance.
+
+## Fused multi-target consumer ablation
+
+49378134182 passed both original tiers. Rich 100K: one target checked
+532.403 ms vs role-plane certified 626.667 ms (1.1773 paired ratio);
+four targets checked 1646.603 vs certified 1441.783 ms (.8763 paired
+ratio), including admission. This does not compare against the better
+one-pass alternative. Add mode 3 (checked fused) and mode 4 (certified
+fused) to the same native consumer. A four-bit active mask ensures
+one observation per visited endpoint and at most one hit per target.
+Same immutable record, builder, admission cap and error handling;
+no persisted proof or production API. Keep all prior arms and add
+paired 3/0, 4/0, 4/3 and 4/2, compare endpoint counts and admission.
+Full ordered membership and first-ply/continuation parity is audited
+against normal prepared handles in legal 1000-row pages; replay
+control first/resumed and all prior per-block checks retained.
+Balanced order across 30 blocks. Not an index replacement; no
+claim of speedup until measured.

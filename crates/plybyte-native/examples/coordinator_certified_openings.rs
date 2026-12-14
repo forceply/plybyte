@@ -56,10 +56,18 @@ fn main() {
         }
         assert!(oracle[0].total>1 && oracle[1].total>0 && oracle[2].total>0);
         assert_eq!(oracle[3].total,0);
+        let mut controls=Vec::new();
+        for target in &targets {
+            controls.push(s.prepare_opening(&query,target,Default::default())?);
+        }
         let mut samples=Vec::new();
         for width in [1,4] {
             for block in 0..=30 {
-                let order=[[0u8,1,2],[1,2,0],[2,0,1],[2,1,0],[1,0,2],[0,2,1]][block%6];
+                // Ten balanced cyclic and reverse-cyclic orders, each
+                // used three times in the measured 30-block sequence.
+                let mut order=[0u8,1,2,3,4];
+                order.rotate_left(block%5);
+                if block%10>=5 {order.reverse();}
                 for mode in order {
                     let subset=if width==1 {&targets[1..2]}else{&targets[..]};
                     let t=Instant::now();
@@ -74,6 +82,17 @@ fn main() {
                         assert_eq!(page.page,expected.page);
                         assert_eq!(page.rows,expected.rows);
                         if block==0 {
+                            let full=q::PageRequest::new(1000).unwrap().with_total();
+                            let mut current=Some(full.clone());
+                            let mut visited=0u64;
+                            while let Some(r)=current {
+                                let a=s.prepared_opening_rows(p,&query,target,&r)?;
+                                let control=s.prepared_opening_rows(&controls[if width==1 {1}else{i}],&query,target,&r)?;
+                                assert_eq!(a.page,control.page);assert_eq!(a.rows,control.rows);
+                                visited+=a.rows.len() as u64;
+                                current=a.page.next.clone().map(|cursor|full.clone().after(cursor));
+                            }
+                            assert_eq!(visited,expected.total);
                             if let Some(cursor)=page.page.next.clone() {
                                 let next=req.clone().after(cursor);
                                 let a=s.prepared_opening_rows(p,&query,target,&next)?;
