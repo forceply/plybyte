@@ -578,3 +578,26 @@ Boolean NOT/OR/AND, actual native Reference comparison, and
 rich 25K transactional full-reconstruction tests. It may exceed
 the projected Compact budget; retain separate Pareto point
 rather than mandate this summary in the complete portfolio.
+
+## B04 alternate: direct inverted fingerprint routing
+
+The previous complete portfolio still missed the 2x Reference
+objective for simple selective exact-position lookup. Test an
+independent conservative alternative to scanning every Bloom
+block. Hash the same canonical 40-byte position key; retain
+20/21/22 bits at 25K, 22/23/24 bits at 100K. Prefix selects
+one LMDB row (10/12 bits), remaining suffix selects a posting
+interval using a unary delimiter bitvector (one zero per suffix,
+one one per distinct fingerprint/game pair). Store sorted game
+IDs bit-packed to the minimum width required by actual max ID.
+Fingerprint collisions merge memberships, never overwrite them.
+Query uses one point get and two bounded select-zero operations;
+exact replay is mandatory. Every pair is checked after compact
+copy/reopen, and sampled memberships checked against all-branch
+exact-key replay oracle. 30 lookup timing samples plus separate
+one-shot verification latency. Both projected and original rich
+25K/100K corpora. This is an immutable screen, not a production
+format; fixed-width IDs, memory-bounded 25M pair build, dense
+fingerprint buckets and mutation design still require qualification.
+Compare actual compacted size and complete verification cost
+against the existing Bloom portfolio, not merely lookup time.
