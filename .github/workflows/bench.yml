@@ -90,11 +90,11 @@ jobs:
           cargo +1.88.0 build --release --locked -p plybyte --features research --example native_oracle_lab
           python3 scripts/check-native-oracle-lab.py target/release/examples/native_oracle_lab "$RUNNER_TEMP/plybyte-canonical/games.jsonl" results/streaming-workload-plan.json "$RUNNER_TEMP/plybyte-native-oracle" results/native-oracle-lab.json
       - name: Reproduce original cross-engine research matrix at frozen source
-        if: ${{ !cancelled() && steps.stream.outcome == 'success' && github.ref == 'refs/heads/integration/plybyte-030-final-closure' }}
+        if: ${{ !cancelled() && steps.stream.outcome == 'success' && hashFiles('crates/plybyte-index-lab/Cargo.toml') == '' }}
         run: bash benchmarks/integrated/frozen-history.sh
       - name: Build registered integrated release comparisons
         id: integrated_build
-        if: ${{ !cancelled() && steps.stream.outcome == 'success' && github.ref != 'refs/heads/integration/plybyte-030-final-closure' && hashFiles('benchmarks/integrated/registrations.json') != '' }}
+        if: ${{ !cancelled() && steps.stream.outcome == 'success' && hashFiles('crates/plybyte-index-lab/Cargo.toml') != '' && hashFiles('benchmarks/integrated/registrations.json') != '' }}
         run: |
           # The integration branch owns candidate-specific build commands, not P0.
           bash benchmarks/integrated/build.sh
