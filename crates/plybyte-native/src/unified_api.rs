@@ -5215,7 +5215,7 @@ impl Pinned<'_> {
     ) -> Result<bool> {
         use chessdb::query as q;
         c.check()?;
-        let _plan =
+        let plan =
             chessdb_exec::query::ReplayPlan::new(query, &NativeQueryCapabilities::witnesses())
                 .map_err(shared_query_error)?;
         let q::Expr::Atom(q::RecordAtom::Exists(p)) = query.expression() else {
@@ -5285,6 +5285,44 @@ impl Pinned<'_> {
             })?;
             c.check()?;
             return Ok(true);
+        }
+        if mode == 4 {
+            // Same admitted single exact query, but compile once and reuse
+            // replay state across candidates. Each record still gets its own
+            // reset, header, eligibility, move frame and complete verification.
+            let mut state = plan.state();
+            let mut scratch = String::new();
+            let numeric = shared_numeric_header(query);
+            let attributes = shared_needs_attributes(query, self.uncertain_text);
+            let full_attributes = shared_needs_full_attributes(query);
+            return research_hybrid::visit_ordered_evidence_candidates(self, target, c, |id| {
+                c.check()?;
+                let bytes = self
+                    .tables
+                    .header
+                    .get(self.tx, &key(id))
+                    .map_err(io)?
+                    .ok_or(Error::NotFound)?;
+                let view = self.shared_header(id, bytes, numeric, attributes, full_attributes)?;
+                if !query
+                    .eligibility()
+                    .accepts(self.tables.record_kind(self.tx, id)?)
+                {
+                    return Ok(());
+                }
+                state.reset();
+                if plan.needs_replay() {
+                    self.replay_shared_record(id, view.id_and_plies().1, &mut state, c, true)?;
+                }
+                let (truth, ws) = state
+                    .finish(&view, &mut scratch)
+                    .map_err(shared_query_error)?;
+                c.check()?;
+                if truth == q::Truth::Yes {
+                    visit(id, ws)?;
+                }
+                Ok(())
+            });
         }
         let mut evaluate = |id| {
             c.check()?;

@@ -28,7 +28,10 @@ fn main() {
             || a.len() == 4
                 && matches!(
                     a[3].as_str(),
-                    "--witness-only" | "--corpus-witness" | "--dense-witness"
+                    "--witness-only"
+                        | "--corpus-witness"
+                        | "--dense-witness"
+                        | "--prepared-witness"
                 )
     );
     let dir = Path::new(&a[2]);
@@ -162,9 +165,10 @@ fn main() {
         })
         .unwrap();
     }
-    if a.get(3)
-        .is_some_and(|a| a == "--corpus-witness" || a == "--dense-witness")
-    {
+    if a.get(3).is_some_and(|a| {
+        a == "--corpus-witness" || a == "--dense-witness" || a == "--prepared-witness"
+    }) {
+        let prepared = a[3] == "--prepared-witness";
         let dense = if a[3] == "--dense-witness" {
             Some(dense_evidence::Dense::build(&src, dir, &c))
         } else {
@@ -249,6 +253,12 @@ fn main() {
                         vec![1, 2, 3]
                     } else {
                         vec![3, 2, 1]
+                    }
+                } else if prepared {
+                    if i % 2 == 0 {
+                        vec![1, 2, 4]
+                    } else {
+                        vec![4, 2, 1]
                     }
                 } else if i % 2 == 0 {
                     vec![1, 2]

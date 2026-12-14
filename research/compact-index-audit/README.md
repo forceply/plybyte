@@ -1294,3 +1294,19 @@ Repair commits this read transaction as UnifiedLab
 does, preserving the same codec and benchmark.
 Failure log and original artifacts retained and checked.
 No dense latency or storage result claimed before rerun.
+
+## Prepared Adaptive witness stream
+
+The earlier corpus evidence benchmark compiled the same
+ReplayPlan separately for every Adaptive candidate.
+The mode-4 research arm compiles once, precomputes header
+demand, resets the same replay state for every eligible
+record, reuses scratch, and streams the canonical witness
+slice without an extra copy. Scope remains the admitted
+single exact length-one AllWitnesses query. Compare old
+Adaptive, prepared Adaptive and Full with identical
+complete field digest, on original rich 100K, 30 paired
+blocks. No storage change; no new measured performance
+claim before hosted qualification. The corrected dense
+25K run remains independent. Prior unqualified local
+ID projection is excluded.
