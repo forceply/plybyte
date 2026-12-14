@@ -1,7 +1,7 @@
 //! Research cold routing: exact hashed membership, conservative chess candidates.
 use super::*;
-const PREFIX: &[u8] = b"research-hybrid-v6/f/";
-const DELTA: &[u8] = b"research-hybrid-v6/d/";
+const PREFIX: &[u8] = b"research-hybrid-v7/f/";
+const DELTA: &[u8] = b"research-hybrid-v7/d/";
 const MAX_DELTA: usize = 64;
 type Edit = (u32, u64, bool);
 fn delta_key(p: u32) -> Vec<u8> {
@@ -61,7 +61,127 @@ fn merge(base: &mut Vec<Pair>, edits: &[Edit]) -> Result<()> {
 const SUFFIX: usize = 10;
 const SLOTS: usize = 1 << SUFFIX;
 const FP_BITS: usize = 22;
-const MAX_PAIRS: usize = 25_000_000;
+// Fixed fanout and per-bucket memory, independent of total memberships.
+const BUCKETS: usize = 1 << (FP_BITS - SUFFIX);
+const BUFFER_BYTES: usize = 4092;
+const MAX_SCRATCH_BYTES: u64 = 16 * 1024 * 1024 * 1024;
+use std::{
+    fs::{self, OpenOptions},
+    io::{BufReader, Write},
+    path::PathBuf,
+};
+pub(super) struct Spool {
+    root: PathBuf,
+    buffers: Vec<Vec<u8>>,
+    counts: Vec<usize>,
+    bytes: u64,
+    peak_records: usize,
+}
+impl Drop for Spool {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.root);
+    }
+}
+impl Spool {
+    pub(super) fn new() -> Result<Self> {
+        let root = plybyte_index::create_scratch_dir(&std::env::temp_dir(), "plybyte-routing")
+            .map_err(io)?;
+        Ok(Self {
+            root,
+            buffers: (0..BUCKETS).map(|_| Vec::new()).collect(),
+            counts: vec![0; BUCKETS],
+            bytes: 0,
+            peak_records: 0,
+        })
+    }
+    fn path(&self, p: usize) -> PathBuf {
+        self.root.join(format!("{p:04x}.pairs"))
+    }
+    fn flush(&mut self, p: usize) -> Result<()> {
+        if self.buffers[p].is_empty() {
+            return Ok(());
+        }
+        let mut f = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(self.path(p))
+            .map_err(io)?;
+        f.write_all(&self.buffers[p]).map_err(io)?;
+        self.buffers[p].clear();
+        Ok(())
+    }
+    fn push(&mut self, f: u32, id: u64) -> Result<()> {
+        let p = bucket(f) as usize;
+        if self.counts[p] >= MAX_BUCKET {
+            return Err(Error::Invalid(
+                "research routing per-bucket format bound".into(),
+            ));
+        }
+        self.bytes = self
+            .bytes
+            .checked_add(12)
+            .ok_or_else(|| bad("routing scratch overflow"))?;
+        if self.bytes > MAX_SCRATCH_BYTES {
+            return Err(Error::Invalid(
+                "research routing scratch byte budget".into(),
+            ));
+        }
+        self.counts[p] += 1;
+        self.peak_records = self.peak_records.max(self.counts[p]);
+        if self.buffers[p].capacity() == 0 {
+            self.buffers[p] = Vec::with_capacity(BUFFER_BYTES);
+        }
+        self.buffers[p].extend(suffix(f).to_le_bytes());
+        self.buffers[p].extend(id.to_le_bytes());
+        if self.buffers[p].len() >= BUFFER_BYTES {
+            self.flush(p)?;
+        }
+        Ok(())
+    }
+    fn finish(&mut self, c: &Cancel) -> Result<()> {
+        for p in 0..BUCKETS {
+            c.check()?;
+            self.flush(p)?;
+        }
+        Ok(())
+    }
+    fn take(&mut self, p: usize, c: &Cancel) -> Result<Vec<Pair>> {
+        c.check()?;
+        let n = self.counts[p];
+        if n == 0 {
+            return Ok(Vec::new());
+        }
+        let path = self.path(p);
+        let file = fs::File::open(&path).map_err(io)?;
+        if file.metadata().map_err(io)?.len() != n as u64 * 12 {
+            return Err(bad("routing scratch length"));
+        }
+        let mut reader = BufReader::with_capacity(64 * 1024, file);
+        let mut rows = Vec::with_capacity(n);
+        let mut raw = [0u8; 12];
+        for i in 0..n {
+            if i % 4096 == 0 {
+                c.check()?;
+            }
+            reader.read_exact(&mut raw).map_err(io)?;
+            let s = u32::from_le_bytes(raw[..4].try_into().unwrap());
+            if s >= SLOTS as u32 {
+                return Err(bad("routing scratch suffix"));
+            }
+            rows.push((s, u64::from_le_bytes(raw[4..].try_into().unwrap())));
+        }
+        drop(reader);
+        fs::remove_file(path).map_err(io)?;
+        rows.sort_unstable();
+        if !rows.windows(2).all(|w| w[0] < w[1]) {
+            return Err(bad("routing scratch duplicate pair"));
+        }
+        Ok(rows)
+    }
+    fn report(&self, phase: &str) {
+        eprintln!("routing-spool phase={phase} partitions={} peak_scratch_bytes={} peak_sort_records={} buffer_budget_bytes={} peak_sort_payload_bytes={}",self.counts.iter().filter(|&&n|n!=0).count(),self.bytes,self.peak_records,BUCKETS*BUFFER_BYTES,self.peak_records*std::mem::size_of::<Pair>());
+    }
+}
 const MAX_BUCKET: usize = 1_048_576;
 type Pair = (u32, u64);
 pub(super) fn fingerprints(keys: Option<&BTreeSet<Key>>, hot: &BTreeSet<Key>) -> BTreeSet<u32> {
@@ -233,18 +353,13 @@ impl<'a> Route<'a> {
     }
 }
 pub(super) fn append(
-    out: &mut Vec<Pair>,
+    out: &mut Spool,
     id: GameId,
     keys: &BTreeSet<Key>,
     hot: &BTreeSet<Key>,
 ) -> Result<()> {
     for f in fingerprints(Some(keys), hot) {
-        if out.len() >= MAX_PAIRS {
-            return Err(Error::Invalid(
-                "research routing 25M membership build bound".into(),
-            ));
-        }
-        out.push((f, id.0));
+        out.push(f, id.0)?;
     }
     Ok(())
 }
@@ -252,18 +367,17 @@ pub(super) fn build(
     tables: Tables,
     t: &mut RwTxn,
     s: &mut Seal,
-    mut pairs: Vec<Pair>,
+    mut spool: Spool,
     c: &Cancel,
 ) -> Result<()> {
-    pairs.sort_unstable();
-    if !pairs.windows(2).all(|w| w[0] < w[1]) {
-        return Err(bad("routing duplicate pair"));
-    }
-    for block in pairs.chunk_by(|a, b| bucket(a.0) == bucket(b.0)) {
-        c.check()?;
-        let rows: Vec<_> = block.iter().map(|&(f, id)| (suffix(f), id)).collect();
-        let v = encode(&rows)?;
-        write_row(tables, t, s, &row_key(bucket(block[0].0)), Some(&v))?;
+    spool.finish(c)?;
+    spool.report("build");
+    for p in 0..BUCKETS {
+        let rows = spool.take(p, c)?;
+        if !rows.is_empty() {
+            let v = encode(&rows)?;
+            write_row(tables, t, s, &row_key(p as u32), Some(&v))?;
+        }
     }
     Ok(())
 }
@@ -409,59 +523,88 @@ pub(super) fn candidates(
 }
 pub(super) fn verify(
     p: &Pinned<'_>,
-    mut expected: Vec<Pair>,
+    mut expected: Spool,
     digest: &mut [u8; 32],
     c: &Cancel,
 ) -> Result<()> {
-    expected.sort_unstable();
-    let mut overlays = BTreeMap::new();
-    for row in p.tables.meta.prefix_iter(p.tx, DELTA).map_err(io)? {
-        c.check()?;
-        let (k, v) = row.map_err(io)?;
-        overlays.insert(delta_bucket(k)?, decode_delta(v)?);
-        xor_record(digest, 66, k, v);
-    }
-    let mut at = 0;
-    let mut check = |prefix: u32, rows: Vec<Pair>| -> Result<()> {
-        for (s, id) in rows {
-            if expected.get(at) != Some(&((prefix << SUFFIX) | s, id)) {
-                return Err(bad("routing reconstruction mismatch"));
-            }
-            at += 1;
-        }
-        Ok(())
-    };
+    expected.finish(c)?;
+    expected.report("verify");
+    // Check keys as well as all merged per-bucket memberships. No orphan row
+    // can hide outside the fixed directory. Digest covers both namespaces.
     for row in p.tables.meta.prefix_iter(p.tx, PREFIX).map_err(io)? {
         c.check()?;
         let (k, v) = row.map_err(io)?;
-        let prefix = row_bucket(k)?;
-        // Overlay-only buckets can appear between existing base buckets.
-        while overlays.first_key_value().is_some_and(|(p, _)| *p < prefix) {
-            let (p, edits) = overlays.pop_first().unwrap();
-            let mut rows = Vec::new();
-            merge(&mut rows, &edits)?;
-            check(p, rows)?;
-        }
-        let mut rows = Route::new(v)?.decode()?;
-        if let Some(edits) = overlays.remove(&prefix) {
-            merge(&mut rows, &edits)?;
-        }
-        check(prefix, rows)?;
+        row_bucket(k)?;
         xor_record(digest, 66, k, v);
     }
-    for (p, edits) in overlays {
-        let mut rows = Vec::new();
-        merge(&mut rows, &edits)?;
-        check(p, rows)?;
+    for row in p.tables.meta.prefix_iter(p.tx, DELTA).map_err(io)? {
+        c.check()?;
+        let (k, v) = row.map_err(io)?;
+        delta_bucket(k)?;
+        xor_record(digest, 66, k, v);
     }
-    if at != expected.len() {
-        return Err(bad("routing missing pairs"));
+    for prefix in 0..BUCKETS {
+        c.check()?;
+        let mut rows = p
+            .tables
+            .meta
+            .get(p.tx, &row_key(prefix as u32))
+            .map_err(io)?
+            .map(|v| Route::new(v)?.decode())
+            .transpose()?
+            .unwrap_or_default();
+        if let Some(v) = p
+            .tables
+            .meta
+            .get(p.tx, &delta_key(prefix as u32))
+            .map_err(io)?
+        {
+            merge(&mut rows, &decode_delta(v)?)?;
+        }
+        if expected.take(prefix, c)? != rows {
+            return Err(bad("routing reconstruction mismatch"));
+        }
+    }
+    Ok(())
+}
+pub(super) fn verify_empty(p: &Pinned<'_>) -> Result<()> {
+    for prefix in [PREFIX, DELTA] {
+        if p.tables
+            .meta
+            .prefix_iter(p.tx, prefix)
+            .map_err(io)?
+            .next()
+            .transpose()
+            .map_err(io)?
+            .is_some()
+        {
+            return Err(bad("routing rows in Bloom layout"));
+        }
     }
     Ok(())
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn spool_partition_and_cleanup() {
+        let mut s = Spool::new().unwrap();
+        let root = s.root.clone();
+        let c = Cancel::default();
+        for id in (1..=2000).rev() {
+            s.push(1024, id).unwrap();
+        }
+        s.push((1 << FP_BITS) - 1, u64::MAX).unwrap();
+        s.finish(&c).unwrap();
+        assert_eq!(s.bytes, 2001 * 12);
+        assert_eq!(
+            s.take(1, &c).unwrap(),
+            (1..=2000).map(|id| (0, id)).collect::<Vec<_>>()
+        );
+        assert_eq!(s.take(BUCKETS - 1, &c).unwrap(), vec![(1023, u64::MAX)]);
+        drop(s);
+        assert!(!root.exists());
+    }
     #[test]
     fn transactional_overlay_threshold_and_rollback() {
         let dir =
@@ -488,7 +631,9 @@ mod tests {
         let positions = BTreeSet::from([k]);
         let p = bucket(fp(&k));
         let f = suffix(fp(&k));
-        build(tables, &mut tx, &mut s, vec![(fp(&k), 1)], &c).unwrap();
+        let mut spool = Spool::new().unwrap();
+        spool.push(fp(&k), 1).unwrap();
+        build(tables, &mut tx, &mut s, spool, &c).unwrap();
         for i in 2..=65 {
             update(
                 tables,

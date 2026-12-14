@@ -715,3 +715,58 @@ sum shard counts and decode only necessary page rows.
 Shorter windows still inspect first ply. All changes use V6
 namespace, no production caller opts in. Repeat matched
 Bloom/routed 25K/100K qualification before promotion.
+
+## Issue #14 continuation: V6 correction and V7 bounded build
+
+The governing issue is forceply/plybyte#14, including the
+coordinator's linked prepared-query/native-observer work.
+V6 run 49357402526 failed its 25K first-row codec unit
+test: the old malformed input [1,0,0,0] became a valid
+one-row encoding after adding the count header. Six other
+unit tests passed, including transactional threshold/rollback.
+Failure logs and partial artifacts preserved under
+failed-49357402526 with SHA256SUMS. Corrected candidate
+880d5ec6367fae402ba5c6bcb8b65ab2cf909ffc also stores
+maximum first-occurrence ply in each row block: a u16::MAX
+window is not an unlimited window for arbitrary long games.
+Exact counts can skip decoding only when the entire block
+fits the specified label boundary. Corrected hosted run
+49359181068 dispatched.
+
+V7 removes the routed 25M total pair RAM limit from both
+construction and verification. It spools 12-byte pairs into
+4096 fixed fingerprint-prefix partitions, with at most 4092
+buffer bytes per partition, one open writer at a time, sorts
+one bucket in memory, removes its scratch file after reading,
+and builds the same canonical base membership representation.
+Verification independently spills reconstructed memberships,
+checks every merged base/delta bucket including empty and
+orphan buckets, and incorporates both namespaces into the
+seal digest. Scratch directories uniquely owned and removed
+on ordinary return/error; abnormal termination may leave
+scratch requiring cleanup. Explicit 16 GiB scratch budget
+and existing 1,048,576-pair per-bucket format bound remain;
+these are not a raised all-corpus in-memory cap. Sort payload
+is at most 16 MiB per bucket plus ~16 MiB of spool buffers;
+whole-process RSS includes existing replay/hot/metadata
+and LMDB work and must be measured. Scratch root currently
+OS temporary directory, not yet supported user configuration.
+Counters record actual scratch payload and peak bucket sort
+records in hosted stderr artifacts. Namespace V7 intentionally
+separate from older experimental layouts.
+
+Mutation benchmark selects three distinct nonempty trees
+with differing mainline lengths (the standard million source
+has empty early slots), records source/target/delete IDs and
+plies, and adds paired durable 256-record insert/delete batches
+and receipt-retry timings. This fixture is different from
+the older V5/V6 fixed-record mutation comparisons; use the
+paired controls for attribution. New scale suite runs original
+public rich 100K and standard 1M, including full transactional
+verification. The manifest does not contain a rich 1M tier;
+a reproducible derived rich 1M and same-logical projected
+1M comparison are still outstanding. No claim of qualification
+before CI evidence. Coordinator owns convergence; no merge
+or publication authorized. Candidate integration must reconcile
+the new row header and V7 seal/overlay with coordinator
+prepared and observer paths instead of copying V5 format.

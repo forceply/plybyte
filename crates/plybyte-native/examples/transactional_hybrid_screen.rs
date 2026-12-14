@@ -155,11 +155,47 @@ fn main() {
         }
         query_reports.push(json!({"members":ids.len(),"samples_ns":samples}));
     }
-    let (first, third) = db
-        .read(&c, |s| Ok((s.record(GameId(1))?, s.record(GameId(3))?)))
+    // Select real, distinct trees rather than assuming the first records
+    // are populated. The million-game input has empty initial slots.
+    let (first, delete_id, third) = db
+        .read(&c, |s| {
+            let mut found = Vec::new();
+            for id in 1..=s.count()?.min(8192) {
+                let r = match s.record(GameId(id)) {
+                    Ok(r) => r,
+                    Err(plybyte_core::Error::NotFound) => continue,
+                    Err(e) => return Err(e),
+                };
+                if r.game.header.mainline_plies < 24 {
+                    continue;
+                }
+                if found
+                    .iter()
+                    .any(|p: &plybyte_core::records::PlayableRecord| {
+                        p.game.header.mainline_plies == r.game.header.mainline_plies
+                    })
+                {
+                    continue;
+                }
+                found.push(r);
+                if found.len() == 3 {
+                    break;
+                }
+            }
+            if found.len() != 3 {
+                return Err(plybyte_core::Error::Invalid(
+                    "need three distinct nonempty mutation fixtures".into(),
+                ));
+            }
+            let third = found.pop().unwrap();
+            let delete_id = found.pop().unwrap().game.header.id;
+            let first = found.pop().unwrap();
+            Ok((first, delete_id, third))
+        })
         .unwrap();
+    let fixtures = json!({"replace_id":first.game.header.id.0,"replace_plies":first.game.header.mainline_plies,"source_id":third.game.header.id.0,"source_plies":third.game.header.mainline_plies,"delete_id":delete_id.0});
     let mut replacement = third;
-    replacement.game.header.id = GameId(1);
+    replacement.game.header.id = first.game.header.id;
     if metadata {
         replacement.game.header.event.name = Some("González Open".into());
         replacement.game.header.site.name = Some("Ж".repeat(100));
@@ -168,7 +204,7 @@ fn main() {
 
     let changes = vec![
         Mutation::ReplaceRecord(replacement.clone()),
-        Mutation::Delete(GameId(2)),
+        Mutation::Delete(delete_id),
         Mutation::InsertRecord(first.clone()),
     ];
     let failed = vec![
@@ -240,6 +276,53 @@ fn main() {
             paired_replacements.push(times);
         }
     }
+    // Measure committed insert/delete batches and receipt retry separately.
+    // Both control and accelerator get exactly the same typed records/IDs.
+    let mut batch_reports = Vec::new();
+    for (mode, target) in [(0, &control), (1, &db)] {
+        let items: Vec<_> = (0..256)
+            .map(|i| {
+                Mutation::InsertRecord(if i % 2 == 0 {
+                    first.clone()
+                } else {
+                    replacement.clone()
+                })
+            })
+            .collect();
+        let sid = target.snapshot_id().unwrap();
+        let key = MutationKey([70; 16]);
+        let t = Instant::now();
+        let added = target
+            .commit_idempotent(sid, key, items.clone(), &c)
+            .unwrap();
+        let insert_ns = t.elapsed().as_nanos() as u64;
+        let t = Instant::now();
+        assert_eq!(
+            target.commit_idempotent(sid, key, items, &c).unwrap(),
+            added
+        );
+        let retry_ns = t.elapsed().as_nanos() as u64;
+        assert_eq!(added.inserted.len(), 256);
+        let deletes = added
+            .inserted
+            .iter()
+            .copied()
+            .map(Mutation::Delete)
+            .collect();
+        let sid = target.snapshot_id().unwrap();
+        let t = Instant::now();
+        target.commit(sid, deletes, &c).unwrap();
+        let delete_ns = t.elapsed().as_nanos() as u64;
+        batch_reports.push(json!({"mode":mode,"count":256,"insert_ns":insert_ns,"delete_ns":delete_ns,"receipt_retry_ns":retry_ns,"first_inserted":added.inserted[0].0,"last_inserted":added.inserted[255].0}));
+    }
+    assert_eq!(
+        batch_reports[0]["first_inserted"],
+        batch_reports[1]["first_inserted"]
+    );
+    assert_eq!(
+        batch_reports[0]["last_inserted"],
+        batch_reports[1]["last_inserted"]
+    );
     let changed = check(&db, &targets, &c, metadata, summary);
     let control_expected = control
         .read(&c, |s| {
@@ -281,7 +364,7 @@ fn main() {
     println!(
         "{}",
         json!({"compact_control_bytes":compact_before,"hybrid_compacted_bytes":compact_hybrid,"position_only_bytes":positions_bytes,"metadata_enabled":metadata,"summary_enabled":summary,"routed":routed,"auto_hot":auto_hot,"build_ns":build_ns,
-        "mutation_and_pinned_reader_check_ns":mutation_ns,"concurrent_commit_ns":commit_ns,"paired_tree_replace_ns":paired_replacements,"control_post_mutation_allocated_bytes":control_allocated,"control_post_mutation_compacted_bytes":control_compacted_after,"post_mutation_allocated_bytes":allocated,"post_mutation_compacted_bytes":after,
+        "fixtures":fixtures,"batch_reports":batch_reports,"mutation_and_pinned_reader_check_ns":mutation_ns,"concurrent_commit_ns":commit_ns,"paired_tree_replace_ns":paired_replacements,"control_post_mutation_allocated_bytes":control_allocated,"control_post_mutation_compacted_bytes":control_compacted_after,"post_mutation_allocated_bytes":allocated,"post_mutation_compacted_bytes":after,
         "initial_queries":query_reports,"rollback_failed_batch":true,"cancelled_batch":true,"receipt_retry":true,"live_old_snapshot_verified":true,
         "reopen_verified":true,"compact_copy_verified":true,"prior_copy_verified":true,"stale_generation_fallback":true,
         "scope":"research-only transactional hybrid membership and explorer; no production planner"})

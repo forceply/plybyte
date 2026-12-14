@@ -7,10 +7,10 @@ mod routing;
 use plybyte_index::Index;
 use std::collections::BTreeSet;
 type Key = [u8; 40];
-const SEAL: &[u8] = b"research-hybrid-v6-state";
-const COLD: &[u8] = b"research-hybrid-v6/c/";
-const HOT: &[u8] = b"research-hybrid-v6/h/";
-const ROWS: &[u8] = b"research-hybrid-v6/r/";
+const SEAL: &[u8] = b"research-hybrid-v7-state";
+const COLD: &[u8] = b"research-hybrid-v7/c/";
+const HOT: &[u8] = b"research-hybrid-v7/h/";
+const ROWS: &[u8] = b"research-hybrid-v7/r/";
 const ROW_GROUP: u64 = 4096;
 const MAX_ROW_KEYS: usize = 16;
 type First = (u32, Option<u16>);
@@ -758,7 +758,11 @@ pub(super) fn configure(
         digest: [0; 32],
     };
     // Build each group once, avoiding repeated full-block rewrites.
-    let mut route_pairs = Vec::new();
+    let mut route_pairs = if routed {
+        Some(routing::Spool::new()?)
+    } else {
+        None
+    };
     let mut group = None;
     let mut group_bytes = 0usize;
     let mut cold: BTreeMap<usize, Vec<(u32, Vec<bool>)>> = BTreeMap::new();
@@ -830,7 +834,7 @@ pub(super) fn configure(
         }
 
         if s.routed {
-            routing::append(&mut route_pairs, id, &positions, &s.keys)?;
+            routing::append(route_pairs.as_mut().unwrap(), id, &positions, &s.keys)?;
         } else {
             let sig = signature(&positions);
             group_bytes = group_bytes
@@ -854,8 +858,8 @@ pub(super) fn configure(
     }
     flush_hot(tables, t, &mut s, &mut hot)?;
     flush_rows(t, &mut s, &mut first_rows)?;
-    if s.routed {
-        routing::build(tables, t, &mut s, route_pairs, c)?;
+    if let Some(spool) = route_pairs {
+        routing::build(tables, t, &mut s, spool, c)?;
     }
     write_seal(tables, t, &s)
 }
@@ -1244,7 +1248,11 @@ pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
     let mut expected_hot: BTreeMap<Vec<u8>, Vec<u16>> = BTreeMap::new();
     let mut expected_rows: BTreeMap<Vec<u8>, Vec<Row>> = BTreeMap::new();
     let mut expected_cold: BTreeSet<(Vec<u8>, u32)> = BTreeSet::new();
-    let mut expected_route = Vec::new();
+    let mut expected_route = if s.routed {
+        Some(routing::Spool::new()?)
+    } else {
+        None
+    };
     let mut count = 0;
     for id in p.tables.ids(p.tx)? {
         c.check()?;
@@ -1258,7 +1266,7 @@ pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
         }
 
         if s.routed {
-            routing::append(&mut expected_route, id, &keys, &s.keys)?;
+            routing::append(expected_route.as_mut().unwrap(), id, &keys, &s.keys)?;
         } else {
             let sig = signature(&keys);
             let k = cold_key(id, sig.len());
@@ -1324,7 +1332,11 @@ pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
         }
         xor_record(&mut digest, 66, k, v);
     }
-    routing::verify(p, expected_route, &mut digest, c)?;
+    if let Some(spool) = expected_route {
+        routing::verify(p, spool, &mut digest, c)?;
+    } else {
+        routing::verify_empty(p)?;
+    }
     if !expected_cold.is_empty()
         || !expected_hot.is_empty()
         || !expected_rows.is_empty()
