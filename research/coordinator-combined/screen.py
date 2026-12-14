@@ -32,15 +32,28 @@ before={f.name:sha(f) for f in files}
 samples={}
 with (out/'raw.jsonl').open('w',buffering=1) as log:
     oracle=None
+    selection=None
     for arm in arms:
         r=run(arm,True);log.write(json.dumps({'arm':arm,'audit':True,**r})+'\n')
-        if oracle is None:oracle=logical(r,True)
+        if oracle is None:
+            oracle=logical(r,True)
+            selection=r['selection']
+            total=oracle['all'][0][1]
+            for name in ('e4','early','middle','terminal','event','rating','metadata-and','combined'):
+                n=oracle[name][0][1]
+                assert 0<n<total,('degenerate workload',name,n,total)
+            assert oracle['absent'][0][1]==0
+            assert selection['sample_plies']>=40
+            assert len({selection[k] for k in ('early','middle','terminal')})==3
+            (out/'selection.json').write_text(json.dumps(selection,indent=2))
+        assert r['selection']==selection,('query selection differs',arm)
         assert logical(r,True)==oracle,('first and resumed page / explorer parity',arm)
     (out/'oracle.json').write_text(json.dumps(oracle,indent=2))
     for block in range(a.samples):
         order=list(arms);rng.shuffle(order)
         for arm in order:
             r=run(arm);log.write(json.dumps({'arm':arm,'block':block,**r})+'\n')
+            assert r['selection']==selection
             assert logical(r,False)=={k:v[0] for k,v in oracle.items()},(arm,block)
             for row in r['rows']:
                 samples.setdefault(row['case'],{}).setdefault(arm,[]).append(row['elapsed_ns']/1e6)

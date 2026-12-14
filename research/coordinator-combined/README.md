@@ -40,3 +40,28 @@ dependency on the same hybrid file. D/R directly measures the desired
 space/time compromise. R2/R checks shared dependency effects on the
 incumbent full-index lane. No claim of full coverage or cold-cache timing.
 No GigaChess production integration, migration or publication authorization.
+
+## Correction after first completed screen
+
+Run 49321704789 (ca41bddc8991b3b77a820fca39f361c89a53120f) completed
+30 blocks. Compact 10,911,744 bytes, V3 + metadata 17,608,704 bytes,
+Reference 111,607,808 bytes. All tested first/resumed pages, explorer
+outputs and immutable payloads matched. However game 1 had no moves:
+root, early, middle and terminal all had 25,000 matches, and Event07
+had zero matches. Those cells must not be represented as evidence of
+nontrivial positional or metadata-query leadership. Keep the original
+result and do not retroactively change its labels.
+
+The revised screen pins the V4 source 9c5739761a (native hot first-row
+tier) and runs the original 25K and rich 100K corpora independently.
+Choose a deterministic eligible standard-start game with at least 40
+plies, actual nonempty event and valid rating, requiring distinct root,
+first, middle and terminal semantic keys. Include e4 explicitly. Require
+nonzero nonuniversal counts for representative queries, including
+combined metadata + position, and no matches for the absent target.
+Record the selected game, event, rating and exact FENs and require the
+same selections across all processes. Add count-free pages and compare
+each audited query and explorer to the same-snapshot replay control,
+in addition to cross-arm parity. This is still not an exhaustive witness
+or independent external chess oracle. GigaChess remains unchanged;
+no stable API or production namespace change is promoted.

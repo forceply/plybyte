@@ -2,7 +2,7 @@
 use chessdb::{query as q, MoveNumbering};
 use chessdb_exec::query::ExplorerOutput;
 use gigachess::{Board, Move};
-use plybyte_core::{Cancel, GameId, Start};
+use plybyte_core::{Cancel, Fact, Start};
 use plybyte_native::{IndexOptions, NativeDatabase, NativeOptions};
 use serde_json::{json, Value};
 use std::{
@@ -118,25 +118,67 @@ fn measure(path: &Path, hybrid: bool, audit: bool) {
     let t = Instant::now();
     let db = NativeDatabase::open_read_only(path, options()).unwrap();
     let open_ns = t.elapsed().as_nanos() as u64;
-    let (early, middle, terminal) = db
+    // Select an actual eligible, rated, nonempty standard-start game,
+    // without inspecting any arm's performance. Game 1 may be an empty
+    // record: selecting it silently duplicates the root workload.
+    let root = Board::startpos();
+    let (sample_id, sample_plies, event_name, rating, early, middle, terminal) = db
         .read(&c, |s| {
-            let v = s.mainline(GameId(1))?;
-            let mut b = v.start().board()?;
-            let mut early = b;
-            let mut middle = b;
-            for (i, w) in v.moves().enumerate() {
-                b.play(Move::from_word(w)).unwrap();
-                if i == 0 {
-                    early = b;
+            let query = q::Query::new(q::Expr::True);
+            let req = q::PageRequest::new(1000).unwrap();
+            let mut page = s.shared_query_page_measured(&query, &req)?.page;
+            for _ in 0..10 {
+                for id in page.ids {
+                    let view = s.mainline(id)?;
+                    if view.start() != &Start::Standard || view.len() < 40 {
+                        continue;
+                    }
+                    let h = s.header(id)?;
+                    let Some(event) = h
+                        .event
+                        .name
+                        .filter(|n| n.bytes().any(|b| b.is_ascii_alphanumeric()))
+                    else {
+                        continue;
+                    };
+                    let Fact::Value(rating) = h.white_elo else {
+                        continue;
+                    };
+                    if rating == 0 || rating > 4000 {
+                        continue;
+                    }
+                    let mut b = view.start().board()?;
+                    let mut early = b;
+                    let mut middle = b;
+                    for (i, w) in view.moves().enumerate() {
+                        b.play(Move::from_word(w)).unwrap();
+                        if i == 0 {
+                            early = b;
+                        }
+                        if i + 1 == view.len() / 2 {
+                            middle = b;
+                        }
+                    }
+                    let keys = [root, early, middle, b].map(|b| q::ExactPosition::from_board(&b));
+                    if (0..4).any(|i| (0..i).any(|j| keys[i] == keys[j])) {
+                        continue;
+                    }
+                    return Ok((id.0, view.len(), event, rating, early, middle, b));
                 }
-                if i == v.len() / 2 {
-                    middle = b;
-                }
+                let Some(cursor) = page.next else {
+                    break;
+                };
+                page = s
+                    .shared_query_page_measured(&query, &req.clone().after(cursor))?
+                    .page;
             }
-            Ok((early, middle, b))
+            panic!("no suitable nonempty rated sample in first 10000 eligible records")
         })
         .unwrap();
-    let root = Board::startpos();
+    let e4_board = e4().board().unwrap();
+    let selection = json!({"sample_id":sample_id,"sample_plies":sample_plies,
+        "event":event_name,"rating":rating,"early":early.to_fen(),
+        "middle":middle.to_fen(),"terminal":terminal.to_fen(),"dense_e4":e4_board.to_fen()});
     let absent = Start::Fen {
         fen: "8/8/8/8/8/8/4k3/K7 w - - 0 1".into(),
         chess960: false,
@@ -150,17 +192,18 @@ fn measure(path: &Path, hybrid: bool, audit: bool) {
     let event = q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Text {
         field: q::TextField::Event,
         mode: chessdb::text::TextMatch::Exact,
-        value: "Event07".into(),
+        value: event_name.clone(),
     }));
     let elo = q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Rating {
         side: chessdb::metadata::PlayerSide::White,
         kind: q::RatingKind::ELO,
-        min: Some(2400),
-        max: Some(2450),
+        min: Some(rating.saturating_sub(25)),
+        max: Some(rating + 25),
     }));
     let cases = [
         ("all", q::Expr::True),
         ("root", exact(&root, m, 65535, 1)),
+        ("e4", exact(&e4_board, m, 65535, 1)),
         ("early", early_q.clone()),
         ("middle", middle_q.clone()),
         ("terminal", exact(&terminal, m, 65535, 1)),
@@ -179,8 +222,21 @@ fn measure(path: &Path, hybrid: bool, audit: bool) {
     let mut results = Vec::new();
     for (name, expr) in cases {
         let query = q::Query::new(expr);
-        let req = q::PageRequest::new(25).unwrap().with_total();
-        let row = db
+        for counted in [true, false] {
+            if !counted && !matches!(name, "e4" | "middle" | "event" | "rating") {
+                continue;
+            }
+            let req = if counted {
+                q::PageRequest::new(25).unwrap().with_total()
+            } else {
+                q::PageRequest::new(25).unwrap()
+            };
+            let name = if counted {
+                name.to_string()
+            } else {
+                format!("{name}-no-count")
+            };
+            let row = db
             .read(&c, |s| {
                 let t = Instant::now();
                 let p = if hybrid {
@@ -191,6 +247,8 @@ fn measure(path: &Path, hybrid: bool, audit: bool) {
                 let elapsed_ns = t.elapsed().as_nanos() as u64;
                 let mut next = Value::Null;
                 if audit {
+                    let control=s.shared_query_page_replay_control(&query,&req)?;
+                    assert_eq!(p.page,control.page,"canonical replay control {name}");
                     if let Some(cursor) = p.page.next.clone() {
                         let req2 = req.clone().after(cursor);
                         let page = if hybrid {
@@ -207,10 +265,12 @@ fn measure(path: &Path, hybrid: bool, audit: bool) {
                 )
             })
             .unwrap();
-        results.push(row);
+            results.push(row);
+        }
     }
     for (label, b) in [
         ("root", root),
+        ("e4", e4_board),
         ("early", early),
         ("middle", middle),
         ("absent", absent),
@@ -234,6 +294,7 @@ fn measure(path: &Path, hybrid: bool, audit: bool) {
                 let elapsed_ns=t.elapsed().as_nanos() as u64;
                 let mut next=Value::Null;
                 if audit {
+                    assert_eq!(p,s.shared_opening_page_replay_control(&query,&target,&req)?,"canonical explorer {name}");
                     if let Some(cursor)=p.page.next.clone(){
                         let req2=req.clone().after(cursor);
                         let page=if hybrid{s.shared_opening_hybrid_screen(&query,&target,&req2,ExplorerOutput::Combined)?.0}else{s.shared_opening_page(&query,&target,&req2)?};
@@ -246,7 +307,10 @@ fn measure(path: &Path, hybrid: bool, audit: bool) {
         }
     }
     db.close();
-    println!("{}", json!({"open_ns":open_ns,"rows":results}));
+    println!(
+        "{}",
+        json!({"open_ns":open_ns,"selection":selection,"rows":results})
+    );
 }
 fn main() {
     let a: Vec<_> = std::env::args().collect();

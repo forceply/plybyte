@@ -308,9 +308,14 @@ jobs:
           path: evidence/
   coordinator-combined:
     if: inputs.suite == 'coordinator-combined'
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
+      TIER: ${{ matrix.tier }}
       CARGO_BUILD_JOBS: 2
       CARGO_INCREMENTAL: 0
       CARGO_PROFILE_RELEASE_LTO: fat
@@ -359,9 +364,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/verify-corpus.py smoke "$RUNNER_TEMP/public-native"
+          python3 scripts/verify-corpus.py "$TIER" "$RUNNER_TEMP/public-native"
           cp "$RUNNER_TEMP/public-native/verified.json" evidence/source-members.json
-          stem=$(python3 -c 'import json;print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"]["smoke"]["stem"])')
+          stem=$(python3 -c 'import json,sys;print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["stem"])' "$TIER")
           cli="$RUNNER_TEMP/target-a/release/plybyte"
           "$cli" create "$RUNNER_TEMP/source.pb" compact > evidence/source-create.json
           /usr/bin/time -v -o evidence/import.resources.txt "$cli" import "$RUNNER_TEMP/source.pb" "$RUNNER_TEMP/public-native/native/$stem.cbh" > evidence/source-import.json
@@ -376,6 +381,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: coordinator-combined-25k
+          name: coordinator-combined-${{ matrix.tier }}
           path: evidence/
           if-no-files-found: error
