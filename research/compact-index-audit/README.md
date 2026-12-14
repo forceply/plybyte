@@ -1346,3 +1346,21 @@ real-world query frequency. No integrated layout or
 new performance claim until measured. Existing prepared
 100K run remains independent; earlier unqualified local
 ID projection excluded.
+
+## Missing rich million mutation gate
+
+The previous derived rich million qualification
+49365742961 established full reconstruction and query
+parity, not durable mutations. A focused new workflow
+realistic-routed-derived-rich-mutation imports the
+original rich 100K, derives the same ten-copy rich
+million corpus with canonical digest, then runs only
+the existing coalesced routed/Compact transaction
+screen. No repeat of the completed query experiment.
+Measure full typed-tree replacements, durable 256
+insert/delete batches, receipt retry, rollback and
+cancellation, pinned readers, reconstruction, reopen,
+compact copy and stale generation fallback. Preserve
+actual footprint, scratch and RSS evidence. Repeated
+corpus remains a scale control, not one million unique
+games. No new results before hosted completion.
