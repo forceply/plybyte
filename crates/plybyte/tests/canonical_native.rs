@@ -1770,3 +1770,70 @@ fn native_indexed_pages_match_canonical_fallback_across_mutation_and_rebuild() {
     let db = NativeDatabase::open(&path, opts()).unwrap();
     check(&db, 31).unwrap();
 }
+
+#[test]
+fn dense_native_counted_pages_preserve_deleted_ids_and_snapshot_boundaries() {
+    use chessdb::query as q;
+    use q::QueryPages;
+    let root = scratch();
+    let path = root.0.join("dense-id");
+    let c = Cancel::default();
+    let db = NativeDatabase::create(&path, IndexOptions::REFERENCE, opts()).unwrap();
+    db.import_pgn(Input::new(PGN.repeat(16)), 16, &c).unwrap();
+    let query = q::Query::new(q::Expr::True);
+    let control = q::Query::new(q::Expr::All(vec![q::Expr::True, q::Expr::True]));
+    let req = q::PageRequest::new(3).unwrap().with_total();
+    let check = |expected: &[GameId]| -> chessdb::record::Result<q::Cursor> {
+        db.read(&c, |s| {
+            let p = QueryPages::page(s, &query, &req, q::Cancellation::default())?;
+            let p2 = QueryPages::page(s, &control, &req, q::Cancellation::default())?;
+            assert_eq!(p.ids, p2.ids);
+            assert_eq!(p.exact_total, Some(expected.len() as u64));
+            assert_eq!(s.count()?, expected.len() as u64);
+            assert_eq!(s.count()?, expected.len() as u64);
+            let cursor = p.next.clone().unwrap();
+            let mut ids = p.ids.clone();
+            let mut next = p.next;
+            while let Some(cursor) = next {
+                let page = QueryPages::page(
+                    s,
+                    &query,
+                    &req.clone().after(cursor),
+                    q::Cancellation::default(),
+                )?;
+                ids.extend(page.ids);
+                next = page.next;
+            }
+            assert_eq!(ids, expected);
+            Ok(cursor)
+        })
+    };
+    let before: Vec<_> = (1..=32).map(GameId).collect();
+    let stale = check(&before).unwrap();
+    db.commit(
+        db.snapshot_id().unwrap(),
+        vec![Mutation::Delete(GameId(1)), Mutation::Delete(GameId(12))],
+        &c,
+    )
+    .unwrap();
+    let after: Vec<_> = before
+        .into_iter()
+        .filter(|id| id.0 != 1 && id.0 != 12)
+        .collect();
+    check(&after).unwrap();
+    db.read(&c, |s| {
+        assert!(matches!(
+            QueryPages::page(
+                s,
+                &query,
+                &req.clone().after(stale),
+                q::Cancellation::default()
+            ),
+            Err(Error::StaleCursor)
+        ));
+        assert_eq!(s.verify()?, 30);
+        Ok(())
+    })
+    .unwrap();
+    db.close();
+}

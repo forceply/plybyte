@@ -1031,6 +1031,10 @@ pub struct Pinned<'a> {
     tables: Tables,
     tx: &'a RoTxn<'a>,
     sid: Snapshot,
+    next_id: u64,
+    // Immutable MVCC snapshot: the header cardinality cannot change during
+    // this scope. Lazily obtain it so other operations pay no LMDB stat call.
+    count_cache: std::sync::OnceLock<u64>,
     coverage: IndexOptions,
     summaries: SummaryMode,
     extended: bool,
@@ -3306,7 +3310,15 @@ impl Pinned<'_> {
         opening_cache::count(self.tables, self.tx, self.sid)
     }
     pub fn count(&self) -> Result<u64> {
-        Ok(self.tables.header.stat(self.tx).map_err(io)?.entries as u64)
+        if let Some(&count) = self.count_cache.get() {
+            return Ok(count);
+        }
+        let count = self.tables.header.stat(self.tx).map_err(io)?.entries as u64;
+        if count >= self.next_id {
+            return Err(bad("native header count exceeds ID high water"));
+        }
+        let _ = self.count_cache.set(count);
+        Ok(count)
     }
     /// One compiled query, native borrowed move replay per eligible
     /// record, and bounded page collection, with final mainline terminal
@@ -4933,6 +4945,9 @@ impl Pinned<'_> {
         let mut root_stats = BTreeMap::new();
         for id in self.tables.ids(self.tx)? {
             c.check()?;
+            if id.0 == 0 || id.0 >= next {
+                return Err(bad("record ID outside allocation domain"));
+            }
             let g = self.game(id, c)?;
             projection::validate_game(&g, c)?;
             native_domain.validate(&g, self.tables.record_kind(self.tx, id)?)?;
@@ -5351,7 +5366,7 @@ impl UnifiedLab {
             )
             .map_err(admission)?;
         let t = self.env.read_txn().map_err(io)?;
-        let (sid, _, _, _) = self.tables.state(&t)?;
+        let (sid, next_id, _, _) = self.tables.state(&t)?;
         lease.snapshot = sid;
         let (coverage, summaries) = self.tables.coverage(&t)?;
         let cancel = lease.cancellation().linked(caller);
@@ -5360,6 +5375,8 @@ impl UnifiedLab {
                 tables: self.tables,
                 tx: &t,
                 sid,
+                next_id,
+                count_cache: std::sync::OnceLock::new(),
                 coverage,
                 summaries,
                 extended: self.tables.extended(&t)?,
@@ -7348,6 +7365,8 @@ mod tests {
             tables: db.tables,
             tx: &old,
             sid,
+            next_id: db.tables.state(&old).unwrap().1,
+            count_cache: std::sync::OnceLock::new(),
             coverage: db.tables.coverage(&old).unwrap().0,
             summaries: mode,
             extended: db.tables.extended(&old).unwrap(),

@@ -424,7 +424,17 @@ impl Pinned<'_> {
             if request.wants_total() {
                 total = Some(self.count()?);
             }
-            if limit > 0 {
+            // IDs are unique, positive and monotonically allocated. If
+            // cardinality equals the high-water mark minus one, there are no
+            // deleted IDs. Only use this for a current certified generation.
+            // The bounded canonical page builder still validates every key
+            // and creates the full snapshot/query-bound resume cursor.
+            if limit > 0 && domain.all_games() && total == Some(self.next_id - 1) {
+                let first = after.map_or(1, |id| id.0.saturating_add(1));
+                let end = first.saturating_add(limit as u64 + 1).min(self.next_id);
+                keys.extend((first..end).map(|id| q::SortKey::by_id(GameId(id))));
+                diag.eligible_headers += keys.len() as u64;
+            } else if limit > 0 {
                 let lower = after.map(key);
                 let bounds = (
                     lower
