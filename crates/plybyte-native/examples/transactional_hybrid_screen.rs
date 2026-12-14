@@ -79,17 +79,78 @@ fn check(
     })
     .unwrap()
 }
+// Coordinator-only prepared consumer audit. Compare both research lanes
+// with the ordinary replay control in the *same* committed snapshot.
+fn audit_prepared(
+    s: &plybyte_native::ReadSnapshot<'_>,
+    targets: &[Start],
+    event: &str,
+) -> plybyte_core::Result<Vec<u64>> {
+    use chessdb::{query as q, read::PreparedOpeningExplorer};
+    let req = q::PageRequest::new(25).unwrap().with_total();
+    let mut counts = Vec::new();
+    for start in targets {
+        let target = q::ExactPosition::from_board(&start.board()?);
+        for selection in [
+            q::Expr::True,
+            q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Text {
+                field: q::TextField::Event,
+                mode: chessdb::text::TextMatch::Exact,
+                value: event.to_owned(),
+            })),
+            q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Text {
+                field: q::TextField::Event,
+                mode: chessdb::text::TextMatch::Exact,
+                value: "González Open".into(),
+            })),
+        ] {
+            let query = q::Query::new(selection).with_sort(q::Sort::StrongestDescending);
+            let control = s.shared_opening_page_replay_control(&query, &target, &req)?;
+            let mut first_count = None;
+            for gated in [false, true] {
+                let p = if gated {
+                    s.prepare_opening_hybrid_metadata_screen(&query, &target, Default::default())?
+                } else {
+                    s.prepare_opening_hybrid_screen(&query, &target, Default::default())?
+                };
+                let count = s.prepared_opening_count(&p)?;
+                let stats = s.prepared_opening_statistics(&p)?;
+                let rows = s.prepared_opening_rows(&p, &query, &target, &req)?;
+                assert_eq!(count, control.total);
+                assert_eq!(stats.total, control.total);
+                assert_eq!(stats.continuations, control.continuations);
+                assert_eq!(rows.rows, control.rows);
+                assert_eq!(rows.page, control.page);
+                if let Some(cursor) = rows.page.next.clone() {
+                    let next = req.clone().after(cursor);
+                    let actual = s.prepared_opening_rows(&p, &query, &target, &next)?;
+                    let expected = s.shared_opening_page_replay_control(&query, &target, &next)?;
+                    assert_eq!(actual.rows, expected.rows);
+                    assert_eq!(actual.page, expected.page);
+                }
+                if let Some(previous) = first_count {
+                    assert_eq!(previous, count);
+                }
+                first_count = Some(count);
+            }
+            counts.push(first_count.unwrap());
+        }
+    }
+    Ok(counts)
+}
 fn main() {
     let args: Vec<_> = std::env::args_os().collect();
-    assert!(args.len() >= 3 && args.len() <= 7);
+    assert!(args.len() >= 3 && args.len() <= 8);
+    let prepared = args.iter().skip(3).any(|x| x == "--prepared");
     let routed = args.iter().skip(3).any(|x| x == "--routed");
     let summary = args.iter().skip(3).any(|x| x == "--summary");
     let metadata = args.iter().skip(3).any(|x| x == "--metadata");
     let auto_hot = args.iter().skip(3).any(|x| x == "--auto-hot");
-    assert!(args
-        .iter()
-        .skip(3)
-        .all(|x| x == "--metadata" || x == "--auto-hot" || x == "--summary" || x == "--routed"));
+    assert!(args.iter().skip(3).all(|x| x == "--metadata"
+        || x == "--auto-hot"
+        || x == "--summary"
+        || x == "--routed"
+        || x == "--prepared"));
     let src = Path::new(&args[1]);
     let dir = PathBuf::from(&args[2]);
     std::fs::create_dir_all(&dir).unwrap();
@@ -166,7 +227,9 @@ fn main() {
                     Err(plybyte_core::Error::NotFound) => continue,
                     Err(e) => return Err(e),
                 };
-                if r.game.header.mainline_plies < 24 {
+                if r.game.header.mainline_plies < 24
+                    || (prepared && r.game.start != Start::Standard)
+                {
                     continue;
                 }
                 if found
@@ -193,6 +256,64 @@ fn main() {
             Ok((first, delete_id, third))
         })
         .unwrap();
+    // Pick non-opening positions from the actual edited trees, not
+    // constant fixtures whose membership cannot change across the batch.
+    let mut prepared_targets = targets.to_vec();
+    let sample_event = first
+        .game
+        .header
+        .event
+        .name
+        .clone()
+        .unwrap_or_else(|| "González Open".into());
+    if prepared {
+        for id in [first.game.header.id, third.game.header.id] {
+            let start = db
+                .read(&c, |s| {
+                    let v = s.mainline(id)?;
+                    let mut board = v.start().board()?;
+                    for w in v.moves() {
+                        board.play(gigachess::Move::from_word(w)).map_err(|_| {
+                            plybyte_core::Error::Invalid("prepared fixture replay".into())
+                        })?;
+                    }
+                    Ok(Start::Fen {
+                        fen: board.to_fen(),
+                        chess960: false,
+                    })
+                })
+                .unwrap();
+            assert!(!prepared_targets.contains(&start), "distinct edited target");
+            prepared_targets.push(start);
+        }
+    }
+    let prepared_initial = if prepared {
+        Some(
+            db.read(&c, |s| audit_prepared(s, &prepared_targets, &sample_event))
+                .unwrap(),
+        )
+    } else {
+        None
+    };
+    let held_query = chessdb::query::Query::new(chessdb::query::Expr::True);
+    let held_target = chessdb::query::ExactPosition::from_board(
+        &prepared_targets.last().unwrap().board().unwrap(),
+    );
+    let held = if prepared {
+        Some(
+            db.read(&c, |s| {
+                s.prepare_opening_hybrid_metadata_screen(
+                    &held_query,
+                    &held_target,
+                    Default::default(),
+                )
+            })
+            .unwrap(),
+        )
+    } else {
+        None
+    };
+    use chessdb::read::PreparedOpeningExplorer;
     let fixtures = json!({"replace_id":first.game.header.id.0,"replace_plies":first.game.header.mainline_plies,"source_id":third.game.header.id.0,"source_plies":third.game.header.mainline_plies,"delete_id":delete_id.0});
     let mut replacement = third;
     replacement.game.header.id = first.game.header.id;
@@ -234,6 +355,22 @@ fn main() {
                 .unwrap()?;
             assert_eq!(old.id(), sid);
             assert_eq!(old.mutation_receipt(key)?, None);
+            if let Some(h) = &held {
+                let count = old.prepared_opening_count(h)?;
+                assert_eq!(
+                    count,
+                    old.shared_opening_page_replay_control(
+                        &held_query,
+                        &held_target,
+                        &chessdb::query::PageRequest::count_only()
+                    )?
+                    .total
+                );
+                assert_eq!(
+                    Some(audit_prepared(old, &prepared_targets, &sample_event)?),
+                    prepared_initial
+                );
+            }
             for (target, ids) in targets.iter().zip(&expected) {
                 assert_eq!(old.research_hybrid_memberships(target)?.as_ref(), Some(ids));
             }
@@ -249,6 +386,40 @@ fn main() {
     })
     .unwrap();
     let mutation_ns = t.elapsed().as_nanos() as u64;
+    let prepared_after_commit = if let Some(h) = &held {
+        Some(
+            db.read(&c, |s| {
+                // All prepared operations must reject the prior generation.
+                assert!(matches!(
+                    s.prepared_opening_count(h),
+                    Err(plybyte_core::Error::StaleCursor)
+                ));
+                assert!(matches!(
+                    s.prepared_opening_statistics(h),
+                    Err(plybyte_core::Error::StaleCursor)
+                ));
+                assert!(s
+                    .prepared_opening_rows(
+                        h,
+                        &held_query,
+                        &held_target,
+                        &chessdb::query::PageRequest::new(25).unwrap()
+                    )
+                    .is_err());
+                audit_prepared(s, &prepared_targets, &sample_event)
+            })
+            .unwrap(),
+        )
+    } else {
+        None
+    };
+    if prepared {
+        assert_ne!(
+            prepared_initial, prepared_after_commit,
+            "edited-target membership must change"
+        );
+    }
+
     assert_eq!(
         receipt,
         db.commit_idempotent(sid, key, changes.clone(), &c).unwrap()
@@ -303,6 +474,12 @@ fn main() {
         );
         let retry_ns = t.elapsed().as_nanos() as u64;
         assert_eq!(added.inserted.len(), 256);
+        if prepared && mode == 1 {
+            let inserted = target
+                .read(&c, |s| audit_prepared(s, &prepared_targets, &sample_event))
+                .unwrap();
+            assert!(inserted[0] >= 256);
+        }
         let deletes = added
             .inserted
             .iter()
@@ -324,6 +501,14 @@ fn main() {
         batch_reports[1]["last_inserted"]
     );
     let changed = check(&db, &targets, &c, metadata, summary);
+    let prepared_final = if prepared {
+        Some(
+            db.read(&c, |s| audit_prepared(s, &prepared_targets, &sample_event))
+                .unwrap(),
+        )
+    } else {
+        None
+    };
     let control_expected = control
         .read(&c, |s| {
             s.verify()?;
@@ -344,12 +529,41 @@ fn main() {
         reopened.read(&c, |s| s.mutation_receipt(key)).unwrap(),
         Some(receipt.clone())
     );
+    if prepared {
+        assert_eq!(
+            Some(
+                reopened
+                    .read(&c, |s| audit_prepared(s, &prepared_targets, &sample_event))
+                    .unwrap()
+            ),
+            prepared_final
+        );
+    }
     reopened.close();
     let copy = NativeDatabase::open_read_only(&copied, options).unwrap();
     assert_eq!(check(&copy, &targets, &c, metadata, summary), changed);
+    if prepared {
+        assert_eq!(
+            Some(
+                copy.read(&c, |s| audit_prepared(s, &prepared_targets, &sample_event))
+                    .unwrap()
+            ),
+            prepared_final
+        );
+    }
     copy.close();
     let before = NativeDatabase::open_read_only(&baseline, options).unwrap();
     assert_eq!(check(&before, &targets, &c, metadata, summary), expected);
+    if prepared {
+        assert_eq!(
+            Some(
+                before
+                    .read(&c, |s| audit_prepared(s, &prepared_targets, &sample_event))
+                    .unwrap()
+            ),
+            prepared_initial
+        );
+    }
     before.close();
     // Unmaintained generation change disables the experimental index.
     let db = NativeDatabase::open(&path, options).unwrap();
@@ -360,6 +574,15 @@ fn main() {
             .unwrap(),
         None
     );
+    if prepared {
+        assert_eq!(
+            Some(
+                db.read(&c, |s| audit_prepared(s, &prepared_targets, &sample_event))
+                    .unwrap()
+            ),
+            prepared_final
+        );
+    }
     db.close();
     println!(
         "{}",
@@ -367,6 +590,7 @@ fn main() {
         "fixtures":fixtures,"batch_reports":batch_reports,"mutation_and_pinned_reader_check_ns":mutation_ns,"concurrent_commit_ns":commit_ns,"paired_tree_replace_ns":paired_replacements,"control_post_mutation_allocated_bytes":control_allocated,"control_post_mutation_compacted_bytes":control_compacted_after,"post_mutation_allocated_bytes":allocated,"post_mutation_compacted_bytes":after,
         "initial_queries":query_reports,"rollback_failed_batch":true,"cancelled_batch":true,"receipt_retry":true,"live_old_snapshot_verified":true,
         "reopen_verified":true,"compact_copy_verified":true,"prior_copy_verified":true,"stale_generation_fallback":true,
+        "prepared_enabled":prepared,"prepared_targets":prepared_targets.iter().map(|t|format!("{t:?}")).collect::<Vec<_>>(),"prepared_initial":prepared_initial,"prepared_after_commit":prepared_after_commit,"prepared_final":prepared_final,"prepared_stale_handle_and_reopen_checked":prepared,
         "scope":"research-only transactional hybrid membership and explorer; no production planner"})
     );
 }

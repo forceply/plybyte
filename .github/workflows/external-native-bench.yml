@@ -4,14 +4,14 @@ on:
     inputs:
       suite:
         type: choice
-        options: [synthetic, realistic, scid-retry, realistic-scid-retry, aix-ruru, realistic-aix-ruru, brett-full, realistic-brett-full, realistic-replay, realistic-index-audit, realistic-cold-index, realistic-membership-index, realistic-ordered-query, realistic-reachability, realistic-transactional-hybrid, realistic-hybrid-query, realistic-packed-metadata, realistic-hybrid-scale-rich, realistic-hybrid-scale-million, realistic-hybrid-reference, realistic-hybrid-scale-combined-rich, realistic-hybrid-scale-combined-million, realistic-compact-summary, realistic-fingerprint-routing, realistic-routed-hybrid, realistic-routed-scale, realistic-routed-bulk-rich, coordinator-combined, coordinator-prepared, coordinator-replay]
+        options: [synthetic, realistic, scid-retry, realistic-scid-retry, aix-ruru, realistic-aix-ruru, brett-full, realistic-brett-full, realistic-replay, realistic-index-audit, realistic-cold-index, realistic-membership-index, realistic-ordered-query, realistic-reachability, realistic-transactional-hybrid, realistic-hybrid-query, realistic-packed-metadata, realistic-hybrid-scale-rich, realistic-hybrid-scale-million, realistic-hybrid-reference, realistic-hybrid-scale-combined-rich, realistic-hybrid-scale-combined-million, realistic-compact-summary, realistic-fingerprint-routing, realistic-routed-hybrid, realistic-routed-scale, realistic-routed-bulk-rich, coordinator-combined, coordinator-prepared, coordinator-replay, coordinator-prepared-mutation]
         default: synthetic
         description: Select reproducible corpus suite
 permissions:
   contents: read
 jobs:
   compare:
-    if: inputs.suite != 'coordinator-combined' && inputs.suite != 'coordinator-prepared' && inputs.suite != 'coordinator-replay'
+    if: inputs.suite != 'coordinator-combined' && inputs.suite != 'coordinator-prepared' && inputs.suite != 'coordinator-replay' && inputs.suite != 'coordinator-prepared-mutation'
     strategy:
       fail-fast: false
       matrix:
@@ -446,5 +446,60 @@ jobs:
         if: always()
         with:
           name: coordinator-combined-${{ matrix.tier }}
+          path: evidence/
+          if-no-files-found: error
+  coordinator-prepared-mutation:
+    if: inputs.suite == 'coordinator-prepared-mutation'
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      TIER: ${{ matrix.tier }}
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: fat
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and qualify prepared consumer against candidate shared executor
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          rustup toolchain install 1.97.1 --profile minimal
+          { git rev-parse HEAD; rustc +1.97.1 -vV; uname -a; lscpu; free -m; df -h .; } > evidence/environment.txt
+          cp Cargo.lock evidence/published.lock
+          git init -q "$RUNNER_TEMP/chessdb"
+          # Resolve through the exact recorded full revision below.
+          git -C "$RUNNER_TEMP/chessdb" fetch --depth=1 https://github.com/forceply/chessdb.git 827672554c46df2da1b967b107f2c70c6e13e6f3
+          git -C "$RUNNER_TEMP/chessdb" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/chessdb" rev-parse HEAD)" = 827672554c46df2da1b967b107f2c70c6e13e6f3
+          git -C "$RUNNER_TEMP/chessdb" rev-parse HEAD > evidence/chessdb-revision.txt
+          printf '\n[patch.crates-io]\nchessdb = { path = "%s" }\nchessdb-exec = { path = "%s/crates/chessdb-exec" }\n' "$RUNNER_TEMP/chessdb" "$RUNNER_TEMP/chessdb" >> Cargo.toml
+          cargo +1.97.1 build --release -p plybyte-native --features research --example transactional_hybrid_screen --target-dir "$RUNNER_TEMP/target"
+          cargo +1.97.1 build --release --locked -p plybyte-cli --target-dir "$RUNNER_TEMP/target"
+          cp Cargo.lock evidence/candidate.lock
+          cargo +1.97.1 test --release --locked -p plybyte-native --features research --lib research_ --target-dir "$RUNNER_TEMP/target" 2>&1 | tee evidence/research-tests.txt
+      - name: Original corpus and durable prepared consumer parity
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-corpus.py "$TIER" "$RUNNER_TEMP/public-native"
+          cp "$RUNNER_TEMP/public-native/verified.json" evidence/source-members.json
+          stem=$(python3 -c 'import json,sys;print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["stem"])' "$TIER")
+          cli="$RUNNER_TEMP/target/release/plybyte"
+          "$cli" create "$RUNNER_TEMP/source.pb" compact > evidence/source-create.json
+          "$cli" import "$RUNNER_TEMP/source.pb" "$RUNNER_TEMP/public-native/native/$stem.cbh" > evidence/source-import.json
+          /usr/bin/time -v -o evidence/prepared-mutation.resources.txt "$RUNNER_TEMP/target/release/examples/transactional_hybrid_screen" "$RUNNER_TEMP/source.pb" "$RUNNER_TEMP/mutated" --routed --metadata --auto-hot --prepared > evidence/prepared-mutation.json
+          sha256sum "$RUNNER_TEMP/target/release/examples/transactional_hybrid_screen" "$RUNNER_TEMP/source.pb" > evidence/identities.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: coordinator-prepared-mutation-${{ matrix.tier }}
           path: evidence/
           if-no-files-found: error

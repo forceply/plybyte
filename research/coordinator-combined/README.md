@@ -179,3 +179,22 @@ the paired prepared benchmark. Keep the previously qualified V5
 evidence separate; V7 is a new candidate. T/T2 retain metadata-gate
 ablation. ChessDB remains pinned to previously qualified a5bde9e for
 this isolation; no speculative event or GigaChess dependency changes.
+
+## V7 prepared consumer durable qualification
+
+3233667 / run 49364281818 passed 30 paired blocks at both original
+sizes. The routed rich 100K file is 203,878,400 B vs 147,542,016 B
+Compact and 1,102,921,728 B Reference. T2 e4 preparation 4.145 ms vs
+8.204 ms Reference; cold middle .08848 vs .12154 ms. The prior
+qualification used unmodified snapshots. This follow-up adds an opt-in
+prepared audit to the agent's existing durable harness, with targets
+from the actual nonempty standard-start edited trees, hot/root/absent
+targets and real event plus edited event predicates. Both prepared lanes
+are checked against canonical replay control, including counts, full
+continuations, ranked and resumed pages. Audit the original reader
+after commit, new generation with old handle rejection, changed target
+counts, inserted bulk batch, post-batch state, reopen/compact copy and
+stale index fallback. Pins ChessDB 827672554c46df2da1b967b107f2c70c6e13e6f3
+(platform qualification 49360173972), not an experimental GigaChess
+dependency. A successful run would establish this consumer's mutation
+contract, not publishable readiness or performance of the new executor.
