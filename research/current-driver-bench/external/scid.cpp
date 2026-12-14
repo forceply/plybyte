@@ -4,7 +4,8 @@
 #endif
 #include "scidbase.h"
 #include "searchpos.h"
-#include "tkscid.h"
+// Upstream declaration, without Tcl UI-only type dependencies.
+errorT search_index(const scidBaseT*, HFilter&, int, const char**, const Progress&);
 #include <chrono>
 #include <iostream>
 #include <stdexcept>
