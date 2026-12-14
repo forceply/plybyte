@@ -10,18 +10,19 @@ use std::ops::Bound;
 const DOMAIN_KEY: &[u8] = b"canonical-native-domain-v1";
 const GAMES: u8 = 1;
 const STANDARD: u8 = 2; // standard start and every mainline move label <= u16::MAX
+const ROOT_STATS: u8 = 8; // exact standard-start opening aggregates
 const FOLDED: u8 = 4; // complete canonical folded secondary namespace
 #[derive(Clone, Copy, Default)]
 pub(super) struct NativeDomain(u8);
 impl NativeDomain {
     pub(super) fn empty() -> Self {
-        Self(GAMES | STANDARD | FOLDED)
+        Self(GAMES | STANDARD | FOLDED | ROOT_STATS)
     }
     pub(super) fn get(tables: Tables, tx: &RoTxn, sid: Snapshot) -> Result<Self> {
         let Some(b) = tables.meta.get(tx, DOMAIN_KEY).map_err(io)? else {
             return Ok(Self::default());
         };
-        if b.len() != 9 || b[8] & !7 != 0 {
+        if b.len() != 9 || b[8] & !15 != 0 {
             return Err(bad("native query domain marker"));
         }
         if u64::from_le_bytes(b[..8].try_into().unwrap()) != sid.generation {
@@ -37,10 +38,10 @@ impl NativeDomain {
     }
     pub(super) fn observe(&mut self, g: &Game, kind: RecordKind) {
         if kind != RecordKind::Game {
-            self.0 &= !GAMES;
+            self.0 &= !(GAMES | ROOT_STATS);
         }
         if g.start != Start::Standard || g.header.mainline_plies > 131070 {
-            self.0 &= !STANDARD;
+            self.0 &= !(STANDARD | ROOT_STATS);
         }
     }
     pub(super) fn folded(self) -> bool {
@@ -65,6 +66,215 @@ impl NativeDomain {
             return Err(bad("native query domain proof contradicted"));
         }
         Ok(())
+    }
+}
+// Standard-start root is a single, ubiquitous exact opening position.
+// Its first continuation and complete ChessDB statistics can be maintained
+// in the same transaction as the game. Unsupported facts disable the cache
+// instead of changing the observable error behavior of the explorer.
+const ROOT_PREFIX: &[u8] = b"canonical-root-statistics-v1/";
+type Counters = [u64; 11];
+
+fn counters(s: &q::ExplorerStats) -> Counters {
+    [
+        s.count,
+        s.white_wins,
+        s.black_wins,
+        s.draws,
+        s.both_lost,
+        s.unfinished,
+        s.unscored,
+        s.rating_sum[0],
+        s.rating_sum[1],
+        s.rating_count[0],
+        s.rating_count[1],
+    ]
+}
+fn stats(v: Counters) -> q::ExplorerStats {
+    q::ExplorerStats {
+        count: v[0],
+        white_wins: v[1],
+        black_wins: v[2],
+        draws: v[3],
+        both_lost: v[4],
+        unfinished: v[5],
+        unscored: v[6],
+        rating_sum: [v[7], v[8]],
+        rating_count: [v[9], v[10]],
+    }
+}
+fn decode_counters(bytes: &[u8]) -> Result<Counters> {
+    if bytes.len() != 88 {
+        return Err(bad("native root aggregate length"));
+    }
+    let mut v = [0; 11];
+    for (slot, chunk) in v.iter_mut().zip(bytes.chunks_exact(8)) {
+        *slot = u64::from_le_bytes(chunk.try_into().map_err(bad)?);
+    }
+    if v[0] == 0
+        || v[1..7].iter().try_fold(0u64, |a, b| a.checked_add(*b)) != Some(v[0])
+        || v[9] > v[0]
+        || v[10] > v[0]
+    {
+        return Err(bad("native root aggregate invariant"));
+    }
+    Ok(v)
+}
+fn root_contribution(g: &Game, attrs: Option<&StoredAttributes>) -> Option<(u32, Counters)> {
+    let next = g.line.moves.first().map_or(0, |n| u32::from(n.word) + 1);
+    let mut s = q::ExplorerStats::default();
+    s.observe(&SharedHeader::Full(g.header.clone(), attrs.cloned()))
+        .ok()?;
+    Some((next, counters(&s)))
+}
+fn root_delta(v: &mut Counters, change: Counters, add: bool) -> Result<()> {
+    for (slot, delta) in v.iter_mut().zip(change) {
+        *slot = if add {
+            slot.checked_add(delta)
+        } else {
+            slot.checked_sub(delta)
+        }
+        .ok_or_else(|| bad("native root aggregate delta"))?;
+    }
+    Ok(())
+}
+impl NativeDomain {
+    pub(super) fn root_stats(self) -> bool {
+        self.0 & (ROOT_STATS | GAMES | STANDARD) == ROOT_STATS | GAMES | STANDARD
+    }
+    pub(super) fn update_root(
+        &mut self,
+        tables: Tables,
+        t: &mut RwTxn,
+        old: Option<(&Game, Option<&StoredAttributes>)>,
+        new: Option<(&Game, Option<&StoredAttributes>)>,
+    ) -> Result<()> {
+        if !self.root_stats() {
+            return Ok(());
+        }
+        let a = old.and_then(|(g, attrs)| root_contribution(g, attrs));
+        let b = new.and_then(|(g, attrs)| root_contribution(g, attrs));
+        if old.is_some() != a.is_some() || new.is_some() != b.is_some() {
+            self.0 &= !ROOT_STATS;
+            return Ok(());
+        }
+        if a == b {
+            return Ok(());
+        }
+        for ((word, change), add) in a
+            .into_iter()
+            .map(|v| (v, false))
+            .chain(b.into_iter().map(|v| (v, true)))
+        {
+            let mut k = ROOT_PREFIX.to_vec();
+            k.extend(word.to_be_bytes());
+            let mut v = tables
+                .meta
+                .get(t, &k)
+                .map_err(io)?
+                .map(decode_counters)
+                .transpose()?
+                .unwrap_or([0; 11]);
+            root_delta(&mut v, change, add)?;
+            if v[0] == 0 {
+                if v != [0; 11] || !tables.meta.delete(t, &k).map_err(io)? {
+                    return Err(bad("native root aggregate removal"));
+                }
+            } else {
+                let mut bytes = [0; 88];
+                for (chunk, n) in bytes.chunks_exact_mut(8).zip(v) {
+                    chunk.copy_from_slice(&n.to_le_bytes());
+                }
+                tables.meta.put(t, &k, &bytes).map_err(io)?;
+            }
+        }
+        Ok(())
+    }
+    pub(super) fn verify_root(
+        self,
+        tables: Tables,
+        t: &RoTxn,
+        games: &BTreeMap<u32, Counters>,
+        c: &Cancel,
+    ) -> Result<()> {
+        if self.root_stats() && read_root(tables, t, c)? != *games {
+            return Err(bad("native root aggregate semantic mismatch"));
+        }
+        Ok(())
+    }
+}
+pub(super) fn verify_root_game(
+    games: &mut BTreeMap<u32, Counters>,
+    g: &Game,
+    attrs: Option<&StoredAttributes>,
+) -> Result<()> {
+    let (word, v) =
+        root_contribution(g, attrs).ok_or_else(|| bad("native root aggregate fact proof"))?;
+    root_delta(games.entry(word).or_default(), v, true)
+}
+fn read_root(tables: Tables, t: &RoTxn, c: &Cancel) -> Result<BTreeMap<u32, Counters>> {
+    let mut out = BTreeMap::new();
+    for row in tables.meta.prefix_iter(t, ROOT_PREFIX).map_err(io)? {
+        c.check()?;
+        let (k, v) = row.map_err(io)?;
+        let word = u32::from_be_bytes(k[ROOT_PREFIX.len()..].try_into().map_err(bad)?);
+        if word > u32::from(u16::MAX) + 1 {
+            return Err(bad("native root aggregate word"));
+        }
+        out.insert(word, decode_counters(v)?);
+    }
+    Ok(out)
+}
+impl Pinned<'_> {
+    pub(crate) fn try_native_root_statistics(
+        &self,
+        query: &q::Query,
+        target: &q::ExactPosition,
+        c: &Cancel,
+    ) -> Result<Option<q::OpeningStatistics>> {
+        c.check()?;
+        if query.sort() != q::Sort::Id
+            || query.eligibility() != q::Eligibility::Games
+            || query.projection() != q::Projection::Ids
+            || !matches!(query.expression(), q::Expr::True)
+            || !target.holds(&gigachess::Board::startpos())
+            || !self.native_domain()?.root_stats()
+        {
+            return Ok(None);
+        }
+        let req = q::PageRequest::new(1).map_err(shared_query_error)?;
+        let _validator = chessdb_exec::query::ExplorerCollector::new_mode(
+            self.sid,
+            query,
+            target,
+            &req,
+            &NativeQueryCapabilities::page(),
+            chessdb_exec::query::ExplorerOutput::Statistics,
+        )
+        .map_err(shared_query_error)?;
+        let mut total = 0u64;
+        let mut continuations = BTreeMap::new();
+        for (word, v) in read_root(self.tables, self.tx, c)? {
+            total = total
+                .checked_add(v[0])
+                .ok_or_else(|| bad("native root aggregate total"))?;
+            let next = if word == 0 {
+                None
+            } else {
+                Some((word - 1) as u16)
+            };
+            continuations.insert(next, stats(v));
+        }
+        if total != self.count()? {
+            return Err(bad("native root aggregate membership"));
+        }
+        Ok(Some(q::OpeningStatistics {
+            snapshot: self.sid,
+            selection: query.clone(),
+            target: target.clone(),
+            continuations,
+            total,
+        }))
     }
 }
 fn read_count(bytes: &[u8]) -> Result<u64> {

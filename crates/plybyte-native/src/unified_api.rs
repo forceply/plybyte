@@ -4139,8 +4139,43 @@ impl Pinned<'_> {
         // Unfiltered indexed preparation needs only the exact native
         // occurrence groups. No header/attribute loads for membership.
         let domain = NativeDomain::get(self.tables, self.tx, self.sid)?;
+        if standard_root
+            && domain.standard()
+            && domain.all_games()
+            && selection.eligibility() == q::Eligibility::Games
+            && matches!(selection.expression(), q::Expr::True)
+        {
+            let mut moves = self.tables.moves.iter(self.tx).map_err(io)?;
+            for row in self.tables.header.iter(self.tx).map_err(io)? {
+                c.check()?;
+                let (k, bytes) = row.map_err(io)?;
+                let (mk, words) = moves
+                    .next()
+                    .ok_or_else(|| bad("missing opening moves"))?
+                    .map_err(io)?;
+                let (id, plies) = compact_record::header_identity(bytes)?;
+                if k != mk || k != key(id) {
+                    return Err(bad("opening native cursor alignment"));
+                }
+                let (start, words) = compact_record::borrowed(words, plies)?;
+                if start != Start::Standard {
+                    return Err(bad("opening standard-start proof"));
+                }
+                builder
+                    .push(q::ExplorerRow {
+                        id,
+                        ply: 0,
+                        next: words.get(..2).map(|b| u16::from_le_bytes([b[0], b[1]])),
+                    })
+                    .map_err(shared_query_error)?;
+            }
+            if moves.next().is_some() {
+                return Err(bad("orphan opening moves"));
+            }
+            c.check()?;
+            return Ok(builder.finish());
+        }
         if self.coverage.exact_positions
-            && !standard_root
             && selection.eligibility() == q::Eligibility::Games
             && (domain.all_games() || !has_facts)
             && matches!(selection.expression(), q::Expr::True)
@@ -4289,6 +4324,18 @@ impl Pinned<'_> {
             source: self.sid.source,
             generation: self.sid.generation,
         };
+        use chessdb::read::PreparedOpening;
+        prepared
+            .validate_snapshot(snapshot)
+            .map_err(shared_query_error)?;
+        if let Some(stats) =
+            self.try_native_root_statistics(prepared.selection(), prepared.target(), c)?
+        {
+            if stats.total != prepared.rows_slice().len() as u64 {
+                return Err(bad("prepared native root membership"));
+            }
+            return Ok(stats);
+        }
         let stopped = || c.check().is_err();
         let has_facts = self.tables.facts.stat(self.tx).map_err(io)?.entries != 0;
         prepared
@@ -4883,11 +4930,19 @@ impl Pinned<'_> {
         let mut n = 0;
         let mut digest = [0u8; 32];
         let native_domain = NativeDomain::get(self.tables, self.tx, self.sid)?;
+        let mut root_stats = BTreeMap::new();
         for id in self.tables.ids(self.tx)? {
             c.check()?;
             let g = self.game(id, c)?;
             projection::validate_game(&g, c)?;
             native_domain.validate(&g, self.tables.record_kind(self.tx, id)?)?;
+            if native_domain.root_stats() {
+                native_query::verify_root_game(
+                    &mut root_stats,
+                    &g,
+                    self.tables.attributes(self.tx, id)?.as_ref(),
+                )?;
+            }
             if self.narrow_rating_domain && !narrow_ratings(&g.header) {
                 return Err(bad("incorrect narrow rating domain marker"));
             }
@@ -4912,6 +4967,7 @@ impl Pinned<'_> {
             xor_record(&mut digest, 0, &key(id), &encoded);
             n += 1;
         }
+        native_domain.verify_root(self.tables, self.tx, &root_stats, c)?;
         let (_, _, expected, expected_index) = self.tables.state(self.tx)?;
         if digest != expected {
             return Err(bad("game content digest mismatch"));
@@ -5463,6 +5519,12 @@ impl UnifiedLab {
                     return Err(Error::Unsupported("score requires typed record facts"));
                 }
             }
+            native_domain.update_root(
+                self.tables,
+                &mut t,
+                old.as_ref().map(|g| (g, old_attrs.as_ref())),
+                new.as_ref().map(|g| (g, new_attrs.as_ref())),
+            )?;
             if let Some(opening) = &mut opening {
                 opening_cache::update(
                     self.tables,

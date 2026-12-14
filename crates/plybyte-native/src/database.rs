@@ -687,6 +687,12 @@ impl ReadSnapshot<'_> {
     ) -> plybyte_core::Result<chessdb::query::OpeningStatistics> {
         use chessdb::query as q;
         let selection = query.clone().with_sort(q::Sort::Id);
+        if let Some(stats) =
+            self.inner
+                .try_native_root_statistics(&selection, target, self.cancel)?
+        {
+            return Ok(stats);
+        }
         let req = q::PageRequest::new(1).map_err(crate::unified_api::shared_query_error)?;
         Ok(self
             .inner
