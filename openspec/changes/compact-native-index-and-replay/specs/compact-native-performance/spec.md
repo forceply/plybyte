@@ -33,3 +33,8 @@ and mutation costs and paired query latency on matched corpora.
 No candidate SHALL enter a shipping crate without full correctness,
 durability, cancellation, compatibility and performance evidence and
 independent engineering acceptance.
+
+#### Scenario: Promote a research candidate
+- WHEN an accelerator is proposed for integration
+- THEN the exact candidate SHALL pass the full independent acceptance gate
+- AND the owner SHALL approve its format and downstream implications.
