@@ -860,3 +860,46 @@ packing separately from format size, does not modify
 source or propose migration. Derived rich/projected
 million use repeated public 100K games, not independent
 games. No coordinator branch changes.
+
+## Original standard million V7 PASS; projected 25K attribution
+
+49359850258 both tiers passed. Original standard million:
+Compact 407,187,456 B; positions 610,840,576 B; complete
+672,202,752 B (1.651x Compact, 3.78% less than prior
+Bloom 698,642,432 B, cross-run). Position build 39.690 s;
+metadata 4.013 s. Actual scratch 785,388,024 B /
+65,449,002 memberships; largest bucket 27,283 pairs /
+436,528 B sorting payload. Query example peak RSS
+893,488 KiB, mutation example 1,328,184 KiB. Three
+measured timing triples; native/routed counted ms early
+5706.430/.08205 (36,973 matches), middle 5917.594/.18105,
+terminal 5916.315/.18952, absent 5929.574/.23160,
+all variations 6572.694/.21021, persistence
+6571.978/.21191, combined 1064.813/.07217.
+No direct million Reference comparison in this run.
+Full mutation/reconstruction/receipt/rollback/cancel/
+held reader/reopen/compaction PASS. Original before
+coalescing: durable paired replace .137279/.904976 ms,
+256 insert 3.384/119.801 ms, delete 1.634/400.448 ms,
+receipt retry .835/1.040 ms. Coalesced million mutation
+qualification remains outstanding.
+
+49365735899 projected 25K footprint reproduced routed
+14,241,792 B vs 6,840,320 B Compact. 4096 cold route
+values total 3,648,724 B, all <=1410 B; positions
+meta 29 branch +1145 leaf +71 overflow pages; complete
+36+1675+97. Adding metadata increases physical file
+2,306,048 B despite substantially smaller logical row
+payload. Plain sorted repack complete meta 19+1721+97
+pages (worse), so simple sorted rewrite not recommended.
+New same-fingerprint fanout ablation varies suffix bits
+9/10/11/12, preserving complete sorted (22-bit fp,ID)
+stream and every nonroute row after compaction/reopen.
+Measures isolated meta table physical pages with same
+phase order and explicitly estimates full file size;
+not a valid index/seal or mutable format change. No
+new architecture promotion without integrated parity,
+write cost and direct query tests. Derived million
+rich/projected still running. Coordinator V7 prepared
+49364281818 completed successfully; coordinator owns
+prepared mutation parity and convergence.
