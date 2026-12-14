@@ -1,0 +1,22 @@
+   Compiling plybyte-conformance v0.3.0 (/home/runner/work/plybyte/plybyte/crates/plybyte-conformance)
+   Compiling plybyte-native v0.3.0 (/home/runner/work/plybyte/plybyte/crates/plybyte-native)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.81s
+     Running unittests src/lib.rs (target/debug/deps/plybyte_native-d1e01e8fa79fff1e)
+
+running 13 tests
+test unified_api::research_hybrid::routing::tests::delta_roundtrip_and_merge ... ok
+test unified_api::research_hybrid::routing::tests::merged_candidate_stream ... ok
+test unified_api::research_hybrid::routing::tests::collision_dedup_before_mutation ... ok
+test unified_api::research_hybrid::routing::tests::codec_sparse_and_wide ... ok
+test unified_api::research_hybrid::tests::first_row_codec ... ok
+test unified_api::research_hybrid::tests::first_mainline_observation_not_variation_or_later_occurrence ... ok
+test unified_api::research_hybrid::routing::tests::spool_partition_and_cleanup ... ok
+test unified_api::research_metadata::tests::dense_edits_and_threshold ... ok
+test unified_api::research_summary::tests::edits_and_sparse_lanes ... ok
+test unified_api::research_summary::tests::saturated_counts_are_conservative ... ok
+test unified_api::research_metadata::tests::posting_roundtrip ... ok
+test unified_api::research_hybrid::routing::tests::transactional_overlay_threshold_and_rollback ... ok
+test unified_api::research_hybrid::tests::lane_edits ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 32 filtered out; finished in 0.13s
+

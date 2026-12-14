@@ -1,0 +1,87 @@
+   Compiling version_check v0.9.5
+   Compiling typenum v1.20.1
+   Compiling generic-array v0.14.7
+   Compiling find-msvc-tools v0.1.16
+   Compiling shlex v2.0.1
+   Compiling libc v0.2.191
+   Compiling cc v1.12.0
+   Compiling crossbeam-utils v0.8.23
+   Compiling crypto-common v0.1.7
+   Compiling plybyte-lmdb-sys v0.3.0 (/home/runner/work/plybyte/plybyte/vendor/lmdb-master3-sys)
+   Compiling byteorder v1.5.1
+   Compiling zmij v1.0.23
+   Compiling crossbeam-queue v0.3.14
+   Compiling block-buffer v0.10.4
+   Compiling cfg-if v1.0.5
+   Compiling heed-traits v0.20.0
+   Compiling plybyte-heed3 v0.3.0 (/home/runner/work/plybyte/plybyte/vendor/heed3)
+   Compiling serde_json v1.0.154
+   Compiling heed-types v0.21.0
+   Compiling digest v0.10.7
+   Compiling synchronoise v1.0.1
+   Compiling page_size v0.6.0
+   Compiling aead v0.5.2
+   Compiling bitflags v2.13.2
+   Compiling getrandom v0.3.4
+   Compiling bytemuck v1.25.2
+   Compiling adler2 v2.0.1
+   Compiling memchr v2.8.3
+   Compiling cpufeatures v0.2.17
+   Compiling itoa v1.0.19
+   Compiling once_cell v1.21.4
+   Compiling sha2 v0.10.9
+   Compiling miniz_oxide v0.8.9
+   Compiling roaring v0.10.12
+   Compiling chessdb-exec v0.4.0 (https://github.com/forceply/chessdb.git?rev=ef232632366015ea5b7051640f2d91eb446d2b6e#ef232632)
+   Compiling plybyte-core v0.3.0 (/home/runner/work/plybyte/plybyte/crates/plybyte-core)
+   Compiling bincode v1.3.3
+   Compiling plybyte-index v0.3.0 (/home/runner/work/plybyte/plybyte/crates/plybyte-index)
+   Compiling chessdb-conformance v0.4.0 (https://github.com/forceply/chessdb.git?rev=ef232632366015ea5b7051640f2d91eb446d2b6e#ef232632)
+   Compiling plybyte-native v0.3.0 (/home/runner/work/plybyte/plybyte/crates/plybyte-native)
+warning: unused variable: `first_rows`
+    --> crates/plybyte-native/src/unified_api.rs:4314:13
+     |
+4314 |         let first_rows = false;
+     |             ^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_first_rows`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `fragment_visit_auto_until` is never used
+    --> crates/plybyte-native/src/unified_api.rs:2640:19
+     |
+1961 | impl Pinned<'_> {
+     | --------------- method in this implementation
+...
+2640 |     pub(crate) fn fragment_visit_auto_until(
+     |                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling plybyte v0.3.0 (/home/runner/work/plybyte/plybyte/crates/plybyte)
+warning: `plybyte-native` (lib) generated 2 warnings (run `cargo fix --lib -p plybyte-native` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.04s
+     Running tests/canonical_native.rs (target/debug/deps/canonical_native-e1be9fc46fbedc00)
+
+running 19 tests
+test canonical_session_identity_capabilities_and_scoped_cancellation ... ok
+test canonical_wide_rating_native_storage_and_index_parity ... ok
+test canonical_metadata_pairs_eco_and_stored_name_parts ... ok
+test empty_native_text_is_missing_in_every_canonical_projection ... ok
+test extended_portable_metadata_survives_transactions_and_compaction ... ok
+test shared_annotation_scope_absence_and_combined_queries ... ok
+test shared_exact_and_terminal_native_replay ... ok
+test shared_golden_annotation_query_pages_native ... ok
+test shared_material_independent_and_simultaneous_native ... ok
+test dense_native_counted_pages_preserve_deleted_ids_and_snapshot_boundaries ... ok
+test shared_measured_resume_and_header_decision ... ok
+test shared_native_metadata_pages_and_borrowed_access ... ok
+test shared_opening_explorer_first_mainline_terminal_and_ranked_snapshot ... ok
+test exact_dictionary_count_is_transaction_local_and_matches_generic_control ... ok
+test shared_query_native_mainline_independent_and_simultaneous ... ok
+test shared_query_native_variations_preserve_paths_and_persistence ... ok
+test supplemental_header_query_projection_preserves_fact_states ... ok
+test universal_durable_writer_keeps_native_atomicity_and_idempotency ... ok
+test native_indexed_pages_match_canonical_fallback_across_mutation_and_rebuild ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+

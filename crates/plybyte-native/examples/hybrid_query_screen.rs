@@ -140,7 +140,7 @@ fn main() {
                     q::ExactPosition::from_board(&late),
                     q::ExactPosition::from_board(&b),
                 ];
-                if keys.iter().any(|k| *k == root_key)
+                if keys.contains(&root_key)
                     || keys[0] == keys[1]
                     || keys[0] == keys[2]
                     || keys[1] == keys[2]
@@ -194,7 +194,7 @@ fn main() {
         .unwrap();
     let build_ns = start.elapsed().as_nanos() as u64;
     let hot_keys = db.read(&c, |s| s.research_hybrid_hot_count()).unwrap();
-    assert!(hot_keys >= 2 && hot_keys <= 512);
+    assert!((2..=512).contains(&hot_keys));
 
     let positions_bytes = db
         .compact_copy(&dst.with_extension("positions.pb"))
@@ -305,8 +305,10 @@ fn main() {
         pawns.white.pawns = Some(Count::exactly(0));
         pawns.black.pawns = Some(Count::exactly(0));
         let pawns = material(pawns, a, 1);
-        let mut bishops = MaterialCondition::default();
-        bishops.opposite_bishops = true;
+        let bishops = MaterialCondition {
+            opposite_bishops: true,
+            ..Default::default()
+        };
         let bishops = material(bishops, m, 2);
         let terminal_mat = material(MaterialCondition::from_board(&terminal), a, 1);
         cases.extend([

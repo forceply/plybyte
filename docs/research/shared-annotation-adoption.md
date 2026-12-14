@@ -49,3 +49,17 @@ mkdir evidence on a checkout already containing that directory.
 Agent 2 owns that repair. Keep annotation-only qualification
 separate until combined testing and explicit dependency switch.
 Owner publication HOLD until new GigaChess is available.
+
+Second dedicated annotation qualification 49412764730 PASS
+at 8e4fb8e0e8754a23e8481e3b3d1b1174e1fc098e.
+Broader 49412764751: canonical cross-backend consumer,
+independent index and logical core, all four feature
+boundaries passed. Six platform jobs failed strict Clippy
+on the same three inherited hybrid_query_screen example
+diagnostics (manual contains, manual inclusive range,
+field reassign with default). Correct those exact patterns,
+no lint waiver. Full platform tests not yet complete.
+Combined source workspace 49411800412 PASS; its separate
+disposable consumer workflow had failed before testing.
+Prepare independent actual-driver combined pin qualification
+without changing this annotation-only branch's source pin.
