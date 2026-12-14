@@ -1,0 +1,267 @@
+//! Offline, immutable selected occurrence experiment. Not a supported native file.
+use chessdb::query as q;
+use heed::{types::Bytes, CompactionOption, Database, Env, EnvFlags, EnvOpenOptions};
+use plybyte_core::{Cancel, Error, GameId, Hit, Result, Scope, Start};
+use plybyte_index::{
+    disk::{research_decode_occurrences, research_encode_occurrences, research_exact_key},
+    Index,
+};
+use plybyte_native::NativeDatabase;
+use sha2::{Digest, Sha256};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+    time::Instant,
+};
+type Key = [u8; 40];
+const SPAN: u64 = 128;
+const MAX_SELECTED: usize = 17;
+const MAX_BUFFER: usize = 64 * 1024 * 1024;
+pub struct Dense {
+    env: Env,
+    table: Database<Bytes, Bytes>,
+    selected: BTreeSet<Key>,
+    pub bytes: u64,
+    pub build_ns: u64,
+    pub rows: u64,
+    pub hits: u64,
+    pub payload_bytes: u64,
+}
+fn open(path: &Path, ro: bool) -> Env {
+    unsafe {
+        EnvOpenOptions::new()
+            .map_size(2usize << 30)
+            .max_dbs(2)
+            .flags(
+                EnvFlags::NO_SUB_DIR
+                    | if ro {
+                        EnvFlags::READ_ONLY
+                    } else {
+                        EnvFlags::empty()
+                    },
+            )
+            .open(path)
+    }
+    .unwrap()
+}
+fn hash_row(hash: &mut Sha256, k: &[u8], v: &[u8]) {
+    hash.update((k.len() as u64).to_le_bytes());
+    hash.update(k);
+    hash.update((v.len() as u64).to_le_bytes());
+    hash.update(v);
+}
+impl Dense {
+    pub fn build(src: &NativeDatabase, dir: &Path, c: &Cancel) -> Self {
+        let root = Index::compact_key(&Start::Standard).unwrap();
+        let e4 = Index::compact_key(&Start::Fen {
+            fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1".into(),
+            chess960: false,
+        })
+        .unwrap();
+        let selected = src
+            .read(c, |s| {
+                let count = s.count()?;
+                let step = count.max(1).div_ceil(512);
+                let mut freq = BTreeMap::<Key, u32>::new();
+                for raw in (1..=count).step_by(step as usize).take(512) {
+                    c.check()?;
+                    let mut g = s.game(GameId(raw))?;
+                    g.line.moves.truncate(16);
+                    g.header.mainline_plies = g.line.moves.len() as u32;
+                    let mut seen = BTreeSet::new();
+                    Index::visit_game_positions(&g, Scope::Mainline, c, |k, _| {
+                        seen.insert(k);
+                        Ok(())
+                    })?;
+                    for k in seen {
+                        *freq.entry(k).or_default() += 1;
+                    }
+                }
+                let mut ranked = freq.into_iter().collect::<Vec<_>>();
+                ranked.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+                let mut selected = BTreeSet::from([root, e4]);
+                for (k, _) in ranked {
+                    if selected.len() >= MAX_SELECTED {
+                        break;
+                    }
+                    selected.insert(k);
+                }
+                Ok(selected)
+            })
+            .unwrap();
+        let path = dir.join("dense-occurrences.pb");
+        let env = open(&path, false);
+        let mut w = env.write_txn().unwrap();
+        let table = env
+            .create_database::<Bytes, Bytes>(&mut w, Some("occurrences"))
+            .unwrap();
+        let t = Instant::now();
+        let mut rows = 0u64;
+        let mut hits = 0u64;
+        let mut payload_bytes = 0u64;
+        let mut blocks = BTreeMap::<Key, Vec<Hit>>::new();
+        let mut group = None;
+        let mut charged = 0usize;
+        let mut flush =
+            |w: &mut heed::RwTxn, group: u64, blocks: &mut BTreeMap<Key, Vec<Hit>>| -> Result<()> {
+                for (k, mut hs) in std::mem::take(blocks) {
+                    c.check()?;
+                    hs.sort_unstable();
+                    let v = research_encode_occurrences(&hs)?;
+                    assert_eq!(research_decode_occurrences(&v, c)?, hs);
+                    let mut key = k.to_vec();
+                    key.extend(group.to_be_bytes());
+                    table.put(w, &key, &v).unwrap();
+                    rows += 1;
+                    hits += hs.len() as u64;
+                    payload_bytes += v.len() as u64;
+                }
+                Ok(())
+            };
+        src.read(c, |s| {
+            let count = s.count()?;
+            for raw in 1..=count {
+                c.check()?;
+                let id = GameId(raw);
+                let g = s.game(id)?;
+                assert_eq!(g.header.id, id);
+                assert_eq!(g.start, Start::Standard);
+                let next = raw / SPAN;
+                if group != Some(next) {
+                    if let Some(old) = group {
+                        flush(&mut w, old, &mut blocks)?;
+                    }
+                    group = Some(next);
+                    charged = 0;
+                }
+                Index::visit_game_positions(&g, Scope::AllVariations, c, |k, h| {
+                    if selected.contains(&k) {
+                        charged = charged
+                            .checked_add(std::mem::size_of::<Hit>() + h.variation.len() * 4)
+                            .ok_or_else(|| Error::Invalid("dense occurrence budget".into()))?;
+                        if charged > MAX_BUFFER {
+                            return Err(Error::Invalid("dense occurrence group budget".into()));
+                        }
+                        blocks.entry(k).or_default().push(h);
+                    }
+                    Ok(())
+                })?;
+            }
+            if let Some(old) = group {
+                flush(&mut w, old, &mut blocks)?;
+            }
+            Ok(())
+        })
+        .unwrap();
+        w.commit().unwrap();
+        let build_ns = t.elapsed().as_nanos() as u64;
+        let compact = dir.join("dense-occurrences-compact.pb");
+        env.copy_to_path(&compact, CompactionOption::Enabled)
+            .unwrap();
+        let copy = open(&compact, true);
+        let r = copy.read_txn().unwrap();
+        let ct = copy
+            .open_database::<Bytes, Bytes>(&r, Some("occurrences"))
+            .unwrap()
+            .unwrap();
+        let original = env.read_txn().unwrap();
+        assert_eq!(ct.len(&r).unwrap(), rows);
+        let mut a = Sha256::new();
+        let mut b = Sha256::new();
+        for (x, y) in table.iter(&original).unwrap().zip(ct.iter(&r).unwrap()) {
+            let (k, v) = x.unwrap();
+            let (ck, cv) = y.unwrap();
+            assert_eq!((k, v), (ck, cv));
+            hash_row(&mut a, k, v);
+            hash_row(&mut b, ck, cv);
+        }
+        assert_eq!(a.finalize(), b.finalize());
+        drop(r);
+        Self {
+            env: copy,
+            table: ct,
+            selected,
+            bytes: std::fs::metadata(compact).unwrap().len(),
+            build_ns,
+            rows,
+            hits,
+            payload_bytes,
+        }
+    }
+    pub fn visit(
+        &self,
+        query: &q::Query,
+        c: &Cancel,
+        mut visit: impl FnMut(GameId, &[q::Witness]) -> Result<()>,
+    ) -> Result<bool> {
+        let q::Expr::Atom(q::RecordAtom::Exists(p)) = query.expression() else {
+            return Ok(false);
+        };
+        let q::Expr::Atom(q::BoardAtom::Exact(target)) = &p.expression else {
+            return Ok(false);
+        };
+        if p.window.length() != 1
+            || query.projection() != q::Projection::AllWitnesses
+            || query.eligibility() != q::Eligibility::Games
+            || query.sort() != q::Sort::Id
+        {
+            return Ok(false);
+        }
+        let key = research_exact_key(target);
+        if !self.selected.contains(&key) {
+            return Ok(false);
+        }
+        let t = self.env.read_txn().unwrap();
+        let labels = q::MoveLabels::new(&gigachess::Board::startpos());
+        let mut last = None;
+        for row in self.table.prefix_iter(&t, &key).unwrap() {
+            c.check()?;
+            let (k, v) = row.unwrap();
+            assert_eq!(k.len(), 48);
+            let group = u64::from_be_bytes(k[40..].try_into().unwrap());
+            let hs = research_decode_occurrences(v, c)?;
+            for block in hs.chunk_by(|a, b| a.game == b.game) {
+                let id = block[0].game;
+                assert_eq!(id.0 / SPAN, group);
+                assert!(last.is_none_or(|x| x < id));
+                last = Some(id);
+                let mut ws = Vec::new();
+                let mut bytes = 0usize;
+                for h in block {
+                    if p.window.scope() == q::VariationScope::Mainline && !h.variation.is_empty() {
+                        continue;
+                    }
+                    let label = labels.at(h.ply, p.window.numbering());
+                    if !(u32::from(p.window.first())..=u32::from(p.window.last())).contains(&label)
+                    {
+                        continue;
+                    }
+                    bytes += std::mem::size_of::<q::Witness>() + h.variation.len() * 4;
+                    if bytes > q::MAX_WITNESS_BYTES {
+                        return Err(q::QueryError::ResourceLimit.into());
+                    }
+                    ws.push(q::Witness {
+                        clause: 0,
+                        game: chessdb::GameId(id.0),
+                        variation: h.variation.clone(),
+                        ply: h.ply,
+                        next: h.next,
+                        start_ply: h.ply,
+                    });
+                }
+                ws.sort_unstable_by(|a, b| {
+                    (&a.variation, a.ply, a.next, a.clause).cmp(&(
+                        &b.variation,
+                        b.ply,
+                        b.next,
+                        b.clause,
+                    ))
+                });
+                if !ws.is_empty() {
+                    visit(id, &ws)?;
+                }
+            }
+        }
+        Ok(true)
+    }
+}

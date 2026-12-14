@@ -130,6 +130,29 @@ fn block(hits: &[Hit]) -> Result<Vec<u8>> {
     }
     Ok(b)
 }
+/// Research-only bounded occurrence payload codec, shared with native postings.
+#[doc(hidden)]
+pub fn research_encode_occurrences(hits: &[Hit]) -> Result<Vec<u8>> {
+    if hits.is_empty() || !hits.windows(2).all(|w| w[0] <= w[1]) {
+        return Err(err("research occurrence order"));
+    }
+    block(hits)
+}
+#[doc(hidden)]
+pub fn research_decode_occurrences(bytes: &[u8], c: &Cancel) -> Result<Vec<Hit>> {
+    if bytes.is_empty() || bytes.len() > MAX_BLOCK {
+        return Err(err("research occurrence block"));
+    }
+    let hits = unpack(bytes, c)?;
+    if !hits.windows(2).all(|w| w[0] <= w[1]) {
+        return Err(err("research occurrence order"));
+    }
+    Ok(hits)
+}
+#[doc(hidden)]
+pub fn research_exact_key(p: &chessdb::query::ExactPosition) -> [u8; 40] {
+    Key::from_shared_position(p).0
+}
 /// Experimental construction configuration. Fingerprints route candidates only;
 /// all singleton matches still require full board verification.
 #[derive(Clone, Copy, Debug)]

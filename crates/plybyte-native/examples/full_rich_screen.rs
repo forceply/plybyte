@@ -1,4 +1,6 @@
 //! Full Next: actual branch-only witnesses and matched profile timings.
+#[path = "support/dense_evidence.rs"]
+mod dense_evidence;
 use chessdb::{query as q, MoveNumbering};
 use gigachess::{Board, Move};
 use plybyte_core::{Cancel, GameId, Start};
@@ -23,7 +25,11 @@ fn main() {
     let a: Vec<_> = std::env::args().collect();
     assert!(
         a.len() == 3
-            || a.len() == 4 && matches!(a[3].as_str(), "--witness-only" | "--corpus-witness")
+            || a.len() == 4
+                && matches!(
+                    a[3].as_str(),
+                    "--witness-only" | "--corpus-witness" | "--dense-witness"
+                )
     );
     let dir = Path::new(&a[2]);
     std::fs::create_dir_all(dir).unwrap();
@@ -156,7 +162,14 @@ fn main() {
         })
         .unwrap();
     }
-    if a.get(3).is_some_and(|a| a == "--corpus-witness") {
+    if a.get(3)
+        .is_some_and(|a| a == "--corpus-witness" || a == "--dense-witness")
+    {
+        let dense = if a[3] == "--dense-witness" {
+            Some(dense_evidence::Dense::build(&src, dir, &c))
+        } else {
+            None
+        };
         use sha2::{Digest, Sha256};
         // Compare complete ordered evidence streams by length-delimited
         // field digest, without materializing all matches in RAM.
@@ -166,7 +179,7 @@ fn main() {
                 let mut games = 0u64;
                 let mut witnesses = 0u64;
                 let mut last = None;
-                let admitted = s.shared_visit_exact_witnesses_screen(q, mode, |id, ws| {
+                let mut consume = |id: GameId, ws: &[q::Witness]| {
                     assert!(last.is_none_or(|old| old < id));
                     last = Some(id);
                     games += 1;
@@ -185,7 +198,16 @@ fn main() {
                         hash.update(w.next.map_or(65536u32, u32::from).to_le_bytes());
                     }
                     Ok(())
-                })?;
+                };
+                let admitted = if mode == 3 {
+                    if dense.as_ref().unwrap().visit(q, &c, &mut consume)? {
+                        true
+                    } else {
+                        s.shared_visit_exact_witnesses_screen(q, 1, &mut consume)?
+                    }
+                } else {
+                    s.shared_visit_exact_witnesses_screen(q, mode, &mut consume)?
+                };
                 assert!(admitted, "stream not admitted");
                 Ok((games, witnesses, format!("{:x}", hash.finalize())))
             })
@@ -198,7 +220,11 @@ fn main() {
         .board()
         .unwrap();
         let mut reports = Vec::new();
-        assert_eq!(count, 100_000, "original rich scale expected");
+        assert_eq!(
+            count,
+            if dense.is_some() { 25_000 } else { 100_000 },
+            "original rich scale expected"
+        );
         for (name, expr) in [
             ("root", query(&Board::startpos(), all, 1, u16::MAX, 1)),
             ("early", query(&early, all, 1, u16::MAX, 1)),
@@ -218,9 +244,19 @@ fn main() {
             let mut samples = Vec::new();
             for i in 0..31 {
                 let mut pair = Vec::new();
-                for mode in if i % 2 == 0 { [1, 2] } else { [2, 1] } {
+                for mode in if dense.is_some() {
+                    if i % 2 == 0 {
+                        vec![1, 2, 3]
+                    } else {
+                        vec![3, 2, 1]
+                    }
+                } else if i % 2 == 0 {
+                    vec![1, 2]
+                } else {
+                    vec![2, 1]
+                } {
                     let t = Instant::now();
-                    let actual = summarize(if mode == 1 { &adaptive } else { &full }, &q, mode);
+                    let actual = summarize(if mode == 2 { &full } else { &adaptive }, &q, mode);
                     let ns = t.elapsed().as_nanos() as u64;
                     assert_eq!(actual, expected, "{name} mode {mode}");
                     pair.push(json!({"mode":mode,"ns":ns}));
@@ -233,7 +269,7 @@ fn main() {
         }
         println!(
             "{}",
-            json!({"records":count,"compact_bytes":compact_bytes,"adaptive_bytes":adaptive_bytes,"full_bytes":full_bytes,"compact_copy_ns":compact_copy_ns,"adaptive_ready_verified_ns":adaptive_ready_ns,"full_ready_verified_ns":full_ready_ns,"cases":reports,
+            json!({"records":count,"compact_bytes":compact_bytes,"adaptive_bytes":adaptive_bytes,"full_bytes":full_bytes,"compact_copy_ns":compact_copy_ns,"adaptive_ready_verified_ns":adaptive_ready_ns,"full_ready_verified_ns":full_ready_ns,"dense":dense.as_ref().map(|d|json!({"isolated_bytes":d.bytes,"build_ns":d.build_ns,"rows":d.rows,"hits":d.hits,"payload_bytes":d.payload_bytes,"adaptive_plus_isolated_bytes":adaptive_bytes+d.bytes})),"cases":reports,
         "scope":"cross-record complete exact occurrence streams; same canonical evidence digest; Adaptive candidate+replay vs Full direct groups; 30 paired batches; experimental only"})
         );
         return;

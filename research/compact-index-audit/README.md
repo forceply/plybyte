@@ -1233,3 +1233,32 @@ records actual copy/build and compacted bytes. Existing
 25K qualification remains immutable. No new result yet.
 Adaptive frequency order run 49392007422 still pending.
 Unqualified ID decoder remains excluded.
+
+## Adaptive ordering PASS; selected dense evidence alternative
+
+49392007422 PASS, exact 31580e12ba8c4a06d36f182fb0b9612bf053dac5,
+100K, 30 paired blocks. Counted old Adaptive / ordered
+Adaptive / ordered Full ms nested AND .375262/.081684/.058372,
+reversed .377086/.083126/.056120. Adaptive 4.59x faster
+without additional bytes; Full advantage now only 1.40x
+on original order, 1.48x reversed. Preserve transferable
+ordering optimization subject to coordinator integration
+and broader admission/mutation qualification.
+
+New offline dense occurrence alternative: learn up to
+17 exact positions (root/e4 explicitly, others by
+512 evenly spaced samples, first 16 plies). Build selected
+all-variation occurrences from authoritative games, using
+existing lossless native posting codec, bounded stable
+128-ID groups and 64MiB group budget. Separate experimental
+LMDB table, full raw roundtrip after compaction/reopen.
+Compare Adaptive candidate+replay, Full direct groups and
+selected dense evidence with Adaptive fallback for uncovered
+positions against canonical complete evidence digest.
+Original rich 25K, 30 blocks, root/e4 mainline and all-branch
+controls, rare branch fallback; report actual isolated bytes
+and build cost. Sum with Adaptive bytes is an estimate,
+not integrated native file measurement. Immutable offline
+screen only; no stale/mutation admission or production
+profile changes. Prior uncommitted ID decoder excluded.
+Rich 100K Full witness 49394699566 still pending.
