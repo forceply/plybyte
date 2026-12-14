@@ -1,0 +1,243 @@
+//! Full Next: actual branch-only witnesses and matched profile timings.
+use chessdb::{query as q, MoveNumbering};
+use gigachess::{Board, Move};
+use plybyte_core::{Cancel, GameId, Start};
+use plybyte_native::{unified_api::IndexOptions, NativeDatabase, NativeOptions};
+use serde_json::json;
+use std::{
+    path::Path,
+    time::{Duration, Instant},
+};
+
+fn query(b: &Board, scope: q::VariationScope, lo: u16, hi: u16, persist: u16) -> q::Query {
+    q::Query::new(q::Expr::atom(q::RecordAtom::Exists(
+        q::PositionSearch::new(
+            q::Expr::atom(q::BoardAtom::Exact(q::ExactPosition::from_board(b))),
+            q::Window::new(lo, hi, persist, MoveNumbering::Relative, scope).unwrap(),
+        )
+        .unwrap(),
+    )))
+}
+
+fn main() {
+    let a: Vec<_> = std::env::args().collect();
+    assert_eq!(a.len(), 3);
+    let dir = Path::new(&a[2]);
+    std::fs::create_dir_all(dir).unwrap();
+    let opts = NativeOptions {
+        max_read_age: Duration::from_secs(900),
+        ..Default::default()
+    };
+    let c = Cancel::default();
+    let src = NativeDatabase::open_read_only(Path::new(&a[1]), opts).unwrap();
+    let count = src.read(&c, |s| s.count()).unwrap();
+    let (sample, b, ply, anchor, alt) = src
+        .read(&c, |s| {
+            for raw in 1..=count.min(8192) {
+                let id = GameId(raw);
+                let g = match s.game(id) {
+                    Ok(g) => g,
+                    Err(plybyte_core::Error::NotFound) => continue,
+                    Err(e) => return Err(e),
+                };
+                if g.start != Start::Standard {
+                    continue;
+                }
+                let mut board = g.start.board()?;
+                let mut keys = vec![q::ExactPosition::from_board(&board)];
+                for n in &g.line.moves {
+                    board.play(Move::from_word(n.word)).unwrap();
+                    keys.push(q::ExactPosition::from_board(&board));
+                }
+                board = g.start.board()?;
+                for (i, n) in g.line.moves.iter().enumerate() {
+                    for (j, branch) in n.alternatives.iter().enumerate() {
+                        let mut v = board;
+                        for (k, node) in branch.moves.iter().enumerate() {
+                            v.play(Move::from_word(node.word)).unwrap();
+                            if !keys.contains(&q::ExactPosition::from_board(&v)) {
+                                return Ok((id, v, (i + k + 1) as u32, i as u32, j as u32));
+                            }
+                        }
+                    }
+                    board.play(Move::from_word(n.word)).unwrap();
+                }
+            }
+            Err(plybyte_core::Error::Invalid(
+                "no real branch-only position in rich sample".into(),
+            ))
+        })
+        .unwrap();
+    let label = u16::try_from(1 + ply.saturating_sub(1) / 2).unwrap();
+    let all = q::VariationScope::AllVariations;
+    let main = q::VariationScope::Mainline;
+    let branch = query(&b, all, 1, u16::MAX, 1);
+    let mainline = query(&b, main, 1, u16::MAX, 1);
+    let witness = branch.clone().with_projection(q::Projection::AllWitnesses);
+    let main_witness = mainline
+        .clone()
+        .with_projection(q::Projection::AllWitnesses);
+    let expected = src
+        .read(&c, |s| {
+            assert!(s
+                .shared_record_witnesses_replay_control(sample, &main_witness)?
+                .is_none());
+            let w = s
+                .shared_record_witnesses_replay_control(sample, &witness)?
+                .expect("branch witness");
+            assert!(w
+                .iter()
+                .any(|x| x.ply == ply && x.variation.starts_with(&[anchor, alt])));
+            Ok(w)
+        })
+        .unwrap();
+    let compact_path = dir.join("compact.pb");
+    let t = Instant::now();
+    let compact_bytes = src.compact_copy(&compact_path).unwrap();
+    let compact_copy_ns = t.elapsed().as_nanos() as u64;
+    let adaptive_path = dir.join("adaptive.pb");
+    let t = Instant::now();
+    src.compact_copy(&adaptive_path).unwrap();
+    let adaptive = NativeDatabase::open(&adaptive_path, opts).unwrap();
+    let e4 = Start::Fen {
+        fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1".into(),
+        chess960: false,
+    };
+    let sid = adaptive
+        .configure_research_hybrid_layout(
+            adaptive.snapshot_id().unwrap(),
+            &[Start::Standard, e4],
+            512,
+            true,
+            &c,
+        )
+        .unwrap();
+    let sid = adaptive.configure_research_metadata(sid, &c).unwrap();
+    adaptive
+        .read(&c, |s| {
+            assert_eq!(s.id(), sid);
+            assert_eq!(s.verify()?, count);
+            assert_eq!(s.verify_research_hybrid()?, count);
+            assert_eq!(s.verify_research_metadata()?, count);
+            Ok(())
+        })
+        .unwrap();
+    let adaptive_ready_ns = t.elapsed().as_nanos() as u64;
+    let adaptive_bytes = adaptive
+        .compact_copy(&dir.join("adaptive-compact.pb"))
+        .unwrap();
+    let full_path = dir.join("full.pb");
+    let t = Instant::now();
+    src.prepare_indexed_copy(
+        src.snapshot_id().unwrap(),
+        &full_path,
+        IndexOptions::REFERENCE,
+        opts,
+        &c,
+    )
+    .unwrap();
+    let full_ready_ns = t.elapsed().as_nanos() as u64;
+    let full = NativeDatabase::open(&full_path, opts).unwrap();
+    let full_bytes = full.compact_copy(&dir.join("full-compact.pb")).unwrap();
+    for db in [&adaptive, &full] {
+        db.read(&c, |s| {
+            assert_eq!(
+                s.shared_record_witnesses(sample, &witness)?.unwrap(),
+                expected
+            );
+            assert!(s.shared_record_witnesses(sample, &main_witness)?.is_none());
+            Ok(())
+        })
+        .unwrap();
+    }
+    let mut cases = vec![
+        ("branch-only", branch),
+        ("mainline", mainline),
+        ("branch-window", query(&b, all, label, label, 1)),
+        ("branch-persistence", query(&b, all, 1, u16::MAX, 2)),
+    ];
+    if label > 1 {
+        cases.push(("before-branch-window", query(&b, all, 1, label - 1, 1)));
+    }
+    let mut reports = Vec::new();
+    for (name, q) in cases {
+        for req in [
+            q::PageRequest::new(25).unwrap(),
+            q::PageRequest::new(25).unwrap().with_total(),
+            q::PageRequest::count_only(),
+        ] {
+            let control = src
+                .read(&c, |s| s.shared_query_page_replay_control(&q, &req))
+                .unwrap()
+                .page;
+            let reference = full
+                .read(&c, |s| s.shared_query_page_measured(&q, &req))
+                .unwrap()
+                .page;
+            assert_eq!(control.ids, reference.ids);
+            assert_eq!(control.exact_total, reference.exact_total);
+            assert_eq!(control.next.is_some(), reference.next.is_some());
+            let mut samples = Vec::new();
+            for i in 0..31 {
+                let mut block = Vec::new();
+                for n in 0..3 {
+                    let mode = (i + n) % 3;
+                    let t = Instant::now();
+                    let r = match mode {
+                        0 => adaptive.read(&c, |s| s.shared_query_page_hybrid_screen(&q, &req)),
+                        1 => full.read(&c, |s| s.shared_query_page_measured(&q, &req)),
+                        _ => full.read(&c, |s| s.shared_query_page_full_next(&q, &req)),
+                    }
+                    .unwrap();
+                    let ns = t.elapsed().as_nanos() as u64;
+                    assert_eq!(r.page.ids, control.ids, "{name}");
+                    assert_eq!(r.page.exact_total, control.exact_total);
+                    assert_eq!(r.page.next.is_some(), control.next.is_some());
+                    if i == 0 {
+                        if let Some(cursor) = r.page.next.clone() {
+                            let next = req.clone().after(cursor);
+                            let next_page = match mode {
+                                0 => adaptive.read(&c, |s| {
+                                    let a = s.shared_query_page_hybrid_screen(&q, &next)?.page;
+                                    assert_eq!(
+                                        a,
+                                        s.shared_query_page_replay_control(&q, &next)?.page
+                                    );
+                                    Ok(a)
+                                }),
+                                1 => full.read(&c, |s| {
+                                    s.shared_query_page_measured(&q, &next).map(|x| x.page)
+                                }),
+                                _ => full.read(&c, |s| {
+                                    let a = s.shared_query_page_full_next(&q, &next)?.page;
+                                    assert_eq!(
+                                        a,
+                                        s.shared_query_page_replay_control(&q, &next)?.page
+                                    );
+                                    Ok(a)
+                                }),
+                            }
+                            .unwrap();
+                            assert!(!next_page.ids.is_empty());
+                        }
+                    }
+                    block.push(
+                        json!({"mode":mode,"ns":ns,"replayed":r.diagnostics.replayed_records}),
+                    );
+                }
+                if i > 0 {
+                    samples.push(block);
+                }
+            }
+            reports.push(json!({"case":name,"limit":req.limit(),"counted":req.wants_total(),"total":control.exact_total,"samples":samples}));
+        }
+    }
+    println!(
+        "{}",
+        json!({"records":count,"sample_id":sample.0,"ply":ply,"move_label":label,"path":[anchor,alt],
+        "branch_witness_count":expected.len(),"branch_only_in_sample":true,"compact_bytes":compact_bytes,
+        "adaptive_bytes":adaptive_bytes,"full_bytes":full_bytes,"compact_copy_ns":compact_copy_ns,
+        "adaptive_ready_verified_ns":adaptive_ready_ns,"full_ready_verified_ns":full_ready_ns,
+        "cases":reports,"scope":"original rich native corpus; same logical records; real branch-only witness in sampled game; 30 paired blocks; current Reference physical layout, no Full storage redesign; verified ready times include construction and verification"})
+    );
+}

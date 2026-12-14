@@ -46,3 +46,7 @@ required-features = ["research"]
 [[example]]
 name = "portfolio_footprint"
 required-features = ["research"]
+
+[[example]]
+name = "full_rich_screen"
+required-features = ["research"]
