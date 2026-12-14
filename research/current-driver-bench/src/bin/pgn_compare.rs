@@ -6,27 +6,24 @@ use chessdb::{
     MoveNumbering,
 };
 use serde_json::{json, Value};
-use std::{io::BufReader, path::Path, time::Instant};
+use std::{hint::black_box, io::BufReader, path::Path, time::Instant};
 const ROOT: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const E4: &str = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
-fn page<D>(db: &D, q: &q::Query, offset: u64) -> Value
+fn page<D>(db: &D, query: &q::Query, req: &q::PageRequest, c: &Cancel) -> q::Page
 where
     D: Database,
     for<'a> D::Session<'a>: QueryPages,
 {
-    db.read(&Cancel::default(), |s| {
-        let p = QueryPages::page(
-            s,
-            q,
-            &q::PageRequest::new(25).unwrap().with_total(),
-            q::Cancellation::default(),
-        )?;
-        Ok(json!([
-            p.exact_total.unwrap(),
-            p.ids.iter().map(|id| id.0 + offset).collect::<Vec<_>>()
-        ]))
+    db.read(c, |s| {
+        QueryPages::page(s, query, req, q::Cancellation::default())
     })
     .unwrap()
+}
+fn output(p: &q::Page, offset: u64) -> Value {
+    json!([
+        p.exact_total.unwrap(),
+        p.ids.iter().map(|id| id.0 + offset).collect::<Vec<_>>()
+    ])
 }
 fn pos(fen: &str) -> q::Query {
     let b = Start::Fen {
@@ -61,14 +58,20 @@ where
         ("e4", pos(E4)),
     ];
     let mut results = serde_json::Map::new();
+    let req = q::PageRequest::new(25).unwrap().with_total();
+    let c = Cancel::default();
     for (label, q) in workloads {
-        assert_eq!(page(db, &q, offset), oracle[label], "{label} warmup");
+        assert_eq!(
+            output(&page(db, &q, &req, &c), offset),
+            oracle[label],
+            "{label} warmup"
+        );
         let mut samples = Vec::new();
         for _ in 0..15 {
             let t = Instant::now();
-            let p = page(db, &q, offset);
+            let p = black_box(page(db, black_box(&q), &req, &c));
             samples.push(t.elapsed().as_nanos() as u64);
-            assert_eq!(p, oracle[label], "{label} parity");
+            assert_eq!(output(&p, offset), oracle[label], "{label} parity");
         }
         results.insert(
             label.into(),
@@ -76,6 +79,78 @@ where
         );
     }
     json!(results)
+}
+// Batched timing for sub-microsecond operations. Keep native count,
+// canonical count, scoped page and fresh scope page distinct. Never use
+// JSON conversion, import, open, or oracle comparison in the timed loop.
+fn micro(db: &plybyte::NativeDatabase, oracle: &Value) -> Value {
+    const BATCH: usize = 1024;
+    const REPEATS: usize = 30;
+    let c = Cancel::default();
+    let query = q::Query::new(q::Expr::True);
+    let req = q::PageRequest::new(25).unwrap().with_total();
+    let expected = oracle["all"][0].as_u64().unwrap();
+    let mut result = serde_json::Map::new();
+    for mode in [
+        "scoped_native_count",
+        "scoped_canonical_count",
+        "scoped_page",
+        "fresh_scope_native_count",
+        "fresh_scope_page",
+    ] {
+        let mut samples = Vec::new();
+        for _ in 0..REPEATS {
+            let elapsed = if mode.starts_with("scoped_") {
+                db.read(&c, |s| {
+                    assert_eq!(s.count()?, expected);
+                    assert_eq!(s.shared_query_count(&query)?, expected);
+                    assert_eq!(
+                        output(&s.shared_query_page(&query, &req)?, 0),
+                        oracle["all"]
+                    );
+                    let t = Instant::now();
+                    for _ in 0..BATCH {
+                        match mode {
+                            "scoped_native_count" => {
+                                black_box(black_box(s).count()?);
+                            }
+                            "scoped_canonical_count" => {
+                                black_box(black_box(s).shared_query_count(black_box(&query))?);
+                            }
+                            _ => {
+                                drop(black_box(
+                                    black_box(s).shared_query_page(black_box(&query), &req)?,
+                                ));
+                            }
+                        }
+                    }
+                    Ok(t.elapsed().as_nanos() as u64)
+                })
+                .unwrap()
+            } else {
+                let t = Instant::now();
+                for _ in 0..BATCH {
+                    if mode == "fresh_scope_native_count" {
+                        black_box(db.read(&c, |s| s.count()).unwrap());
+                    } else {
+                        drop(black_box(page(db, black_box(&query), &req, &c)));
+                    }
+                }
+                t.elapsed().as_nanos() as u64
+            };
+            samples.push(elapsed);
+        }
+        let value = if mode.ends_with("page") {
+            oracle["all"].clone()
+        } else {
+            json!(expected)
+        };
+        result.insert(
+            mode.into(),
+            json!({"output":value,"batch":BATCH,"batch_samples_ns":samples}),
+        );
+    }
+    json!(result)
 }
 fn main() {
     let a: Vec<_> = std::env::args().collect();
@@ -119,7 +194,7 @@ fn main() {
         let open = t.elapsed().as_nanos() as u64;
         println!(
             "{}",
-            json!({"engine":mode,"import_ns":import,"index_ns":index,"open_ns":open,"results":run(&db,0,&oracle)})
+            json!({"engine":mode,"import_ns":import,"index_ns":index,"open_ns":open,"results":run(&db,0,&oracle),"micro":micro(&db,&oracle)})
         );
     }
 }

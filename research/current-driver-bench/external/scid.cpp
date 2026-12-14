@@ -59,6 +59,40 @@ int main(int argc,char**argv){
    for(size_t i=0;i<samples.size();i++){if(i)std::cout<<",";std::cout<<samples[i];}
    std::cout<<"]}";
   }
+  std::cout<<"},\"micro\":{";
+  // Native open-handle count and first-25 filter page are distinct.
+  // Compiler barrier prevents loop-invariant hoisting of the constant count.
+  constexpr int batch=1024;
+  for(int w=0;w<2;w++){
+   std::vector<long long> samples;
+   const auto expected=db.numGames();
+   for(int r=0;r<30;r++){
+    auto begin=Clock::now();
+    for(int i=0;i<batch;i++){
+     asm volatile("" : : "g"(&db) : "memory");
+     if(w==0){
+      auto n=db.numGames();asm volatile("" : : "g"(n) : "memory");
+     }else{
+      Filter storage(db.numGames());HFilter f(&storage);
+      size_t n=f.size();std::vector<gamenumT> ids;
+      for(auto id:f){if(ids.size()==25)break;ids.push_back(id+1);}
+      asm volatile("" : : "g"(n), "g"(ids.data()), "g"(ids.size()) : "memory");
+     }
+    }
+    samples.push_back(ns(begin));
+   }
+   if(w)std::cout<<",";
+   std::cout<<"\""<<(w?"scoped_page":"scoped_native_count")<<"\":{\"output\":";
+   if(w){
+    Filter storage(db.numGames());HFilter f(&storage);
+    std::cout<<"["<<f.size()<<",[";
+    size_t n=0;for(auto id:f){if(n==25)break;if(n++)std::cout<<",";std::cout<<id+1;}
+    std::cout<<"]]";
+   }else{std::cout<<expected;}
+   std::cout<<",\"batch\":"<<batch<<",\"batch_samples_ns\":[";
+   for(size_t i=0;i<samples.size();i++){if(i)std::cout<<",";std::cout<<samples[i];}
+   std::cout<<"]}";
+  }
   std::cout<<"}}\n";
  }catch(const std::exception&e){std::cerr<<e.what()<<"\n";return 1;}
 }
