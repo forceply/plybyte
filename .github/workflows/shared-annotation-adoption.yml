@@ -1,7 +1,7 @@
 name: Shared annotation adoption qualification
 on:
   push:
-    branches: [research/shared-annotation-adoption]
+    branches: [research/shared-annotation-adoption, research/shared-combined-adoption]
     paths:
       - ".github/workflows/shared-annotation-adoption.yml"
       - "Cargo.toml"

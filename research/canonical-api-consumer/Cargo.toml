@@ -16,5 +16,5 @@ cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "1833e
 
 # Standalone workspace: match the research root's exact annotation source.
 [patch.crates-io]
-chessdb = { git = "https://github.com/forceply/chessdb.git", rev = "ef232632366015ea5b7051640f2d91eb446d2b6e" }
-chessdb-exec = { git = "https://github.com/forceply/chessdb.git", rev = "ef232632366015ea5b7051640f2d91eb446d2b6e" }
+chessdb = { git = "https://github.com/forceply/chessdb.git", rev = "b6749bcbf8291dd4617dd798cbd180a6740569d1" }
+chessdb-exec = { git = "https://github.com/forceply/chessdb.git", rev = "b6749bcbf8291dd4617dd798cbd180a6740569d1" }
