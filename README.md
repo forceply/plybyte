@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./assets/logo.png" width="220" alt="PlyByte logo — compact binary chess encoding" />
+</p>
+
 # PlyByte
 
 **Native, transactional chess database engine for Rust.**
