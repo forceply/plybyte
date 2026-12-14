@@ -159,7 +159,8 @@ jobs:
           cp "$s/pgn-to-aix/Cargo.toml" evidence/aix-Cargo.toml
           # Link the pinned upstream 2.0.0 shared library instead of rebuilding
           # the entire C++ engine. The Rust wrapper's exact release pin supplies it.
-          (cd "$s/pgn-to-aix"; cargo +1.97.1 generate-lockfile; DUCKDB_DOWNLOAD_LIB=1 CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo +1.97.1 build --release --locked --bins)
+          cp research/current-driver-bench/external/aix-duckdb-2.0.Cargo.lock "$s/pgn-to-aix/Cargo.lock"
+          (cd "$s/pgn-to-aix"; DUCKDB_DOWNLOAD_LIB=1 CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo +1.97.1 build --release --locked --bins)
           # The shared library must resolve at runtime on fresh hosted runners.
           lib=$(find "$s/pgn-to-aix/target" -type f -name 'libduckdb.so' -print -quit)
           if test -n "$lib"; then export LD_LIBRARY_PATH="$(dirname "$lib"):${LD_LIBRARY_PATH:-}"; fi

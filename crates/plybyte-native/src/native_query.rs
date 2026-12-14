@@ -335,7 +335,12 @@ pub(super) fn update_folded(
 
 impl Pinned<'_> {
     fn native_domain(&self) -> Result<NativeDomain> {
-        NativeDomain::get(self.tables, self.tx, self.sid)
+        if let Some(&domain) = self.native_domain_cache.get() {
+            return Ok(domain);
+        }
+        let domain = NativeDomain::get(self.tables, self.tx, self.sid)?;
+        let _ = self.native_domain_cache.set(domain);
+        Ok(domain)
     }
 
     // Shared validation and canonical cursor construction stay authoritative.
@@ -415,32 +420,52 @@ impl Pinned<'_> {
             .map_err(shared_query_error)?;
         let after = prepared.boundary().map(|k| k.id());
         let limit = request.limit();
-        let mut keys = Vec::with_capacity(limit.saturating_add(1));
         let mut diag = chessdb_exec::query::ExecutionDiagnostics::default();
         diag.header_only = exact.is_none();
         diag.resumed_id_scan = after.is_some() && !request.wants_total();
-        let mut total = None;
-        if all || root {
-            if request.wants_total() {
-                total = Some(self.count()?);
-            }
-            // IDs are unique, positive and monotonically allocated. If
-            // cardinality equals the high-water mark minus one, there are no
-            // deleted IDs. Only use this for a current certified generation.
-            // The bounded canonical page builder still validates every key
-            // and creates the full snapshot/query-bound resume cursor.
-            if limit > 0 && domain.all_games() && total == Some(self.next_id - 1) {
-                let first = after.map_or(1, |id| id.0.saturating_add(1));
-                let end = first.saturating_add(limit as u64 + 1).min(self.next_id);
+        let mut total = if (all || root) && request.wants_total() {
+            Some(self.count()?)
+        } else {
+            None
+        };
+        // Dense IDs need no temporary sort-key vector. The shared page
+        // finisher still validates every key and owns the bound cursor.
+        if let Some(count) = total {
+            if limit == 0 || domain.all_games() && count == self.next_id - 1 {
                 c.check()?;
-                for id in first..end {
-                    if (id - first) & 63 == 63 {
-                        c.check()?;
-                    }
-                    keys.push(q::SortKey::by_id(GameId(id)));
+                let first = after.map_or(1, |id| id.0.saturating_add(1));
+                let available = self.next_id.saturating_sub(first);
+                let n = available.min(limit as u64) as usize;
+                let more = limit != 0 && available > n as u64;
+                let mut check_error = None;
+                let page = prepared
+                    .finish_ordered(
+                        (0..n).map(|i| {
+                            if i & 63 == 63 && check_error.is_none() {
+                                check_error = c.check().err();
+                            }
+                            q::SortKey::by_id(GameId(first + i as u64))
+                        }),
+                        more,
+                        total,
+                    )
+                    .map_err(shared_query_error)?;
+                if let Some(error) = check_error {
+                    return Err(error);
                 }
-                diag.eligible_headers += keys.len() as u64;
-            } else if limit > 0 {
+                c.check()?;
+                diag.matches = count;
+                diag.eligible_headers = n as u64 + u64::from(more);
+                diag.header_accepted = diag.eligible_headers;
+                return Ok(Some(chessdb_exec::query::MeasuredPage {
+                    page,
+                    diagnostics: diag,
+                }));
+            }
+        }
+        let mut keys = Vec::with_capacity(limit.saturating_add(1));
+        if all || root {
+            if limit > 0 {
                 let lower = after.map(key);
                 let bounds = (
                     lower

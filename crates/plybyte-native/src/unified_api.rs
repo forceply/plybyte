@@ -1035,6 +1035,7 @@ pub struct Pinned<'a> {
     // Immutable MVCC snapshot: the header cardinality cannot change during
     // this scope. Lazily obtain it so other operations pay no LMDB stat call.
     count_cache: std::sync::OnceLock<u64>,
+    native_domain_cache: std::sync::OnceLock<NativeDomain>,
     coverage: IndexOptions,
     summaries: SummaryMode,
     extended: bool,
@@ -5377,6 +5378,7 @@ impl UnifiedLab {
                 sid,
                 next_id,
                 count_cache: std::sync::OnceLock::new(),
+                native_domain_cache: std::sync::OnceLock::new(),
                 coverage,
                 summaries,
                 extended: self.tables.extended(&t)?,
@@ -7367,6 +7369,7 @@ mod tests {
             sid,
             next_id: db.tables.state(&old).unwrap().1,
             count_cache: std::sync::OnceLock::new(),
+            native_domain_cache: std::sync::OnceLock::new(),
             coverage: db.tables.coverage(&old).unwrap().0,
             summaries: mode,
             extended: db.tables.extended(&old).unwrap(),
