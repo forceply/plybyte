@@ -176,7 +176,9 @@ impl Dense {
             hash_row(&mut b, ck, cv);
         }
         assert_eq!(a.finalize(), b.finalize());
-        drop(r);
+        // Publish the DBI opened in this read transaction before using it
+        // in subsequent transactions (same rule as UnifiedLab::open).
+        r.commit().unwrap();
         Self {
             env: copy,
             table: ct,

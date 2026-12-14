@@ -1262,3 +1262,35 @@ not integrated native file measurement. Immutable offline
 screen only; no stale/mutation admission or production
 profile changes. Prior uncommitted ID decoder excluded.
 Rich 100K Full witness 49394699566 still pending.
+
+## Full original rich 100K evidence PASS; dense prototype repair
+
+49394699566 PASS at cb4c2f727079e5c1e44ca49bea8aa4431f867c42.
+Actual original rich 100K; 30 paired blocks, all exact
+ordered witness digests equal canonical replay.
+Adaptive / Full median ms:
+root 2080.692321/22.205376 (128,150 witnesses);
+e4 1269.231988/13.449514 (76,640);
+e4 finite window 212.743799/13.398179;
+root mainline 693.862757/20.529339;
+e4 mainline 417.957538/12.292250;
+e4 mainline window 81.299062/12.354376;
+branch 4.448094/.029074 (88 games, 90 witnesses);
+branch window .854839/.026579;
+mainline target .544492/.019034 (2 games).
+Compacted Compact/Adaptive/Full 147,542,016 /
+203,878,400 / 1,102,921,728 B. Verified local
+Adaptive construction 24.090510069s, Full 132.046829705s,
+Compact copy .099554087s. Strong analytical advantage
+for tested workload; Full physical cost 5.41x Adaptive.
+No claim for other queries or production readiness.
+
+49395447900 dense prototype compiled and built, passed
+compacted raw-table comparison, then failed on the
+first subsequent prefix iterator: OS EINVAL at
+dense_evidence.rs:217. The read transaction opening the
+reopened table DBI was dropped rather than committed.
+Repair commits this read transaction as UnifiedLab
+does, preserving the same codec and benchmark.
+Failure log and original artifacts retained and checked.
+No dense latency or storage result claimed before rerun.
