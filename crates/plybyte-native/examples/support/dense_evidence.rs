@@ -190,6 +190,15 @@ impl Dense {
             payload_bytes,
         }
     }
+    pub fn covers(&self, query: &q::Query) -> bool {
+        let q::Expr::Atom(q::RecordAtom::Exists(p)) = query.expression() else {
+            return false;
+        };
+        let q::Expr::Atom(q::BoardAtom::Exact(target)) = &p.expression else {
+            return false;
+        };
+        self.selected.contains(&research_exact_key(target))
+    }
     pub fn visit(
         &self,
         query: &q::Query,

@@ -1310,3 +1310,39 @@ blocks. No storage change; no new measured performance
 claim before hosted qualification. The corrected dense
 25K run remains independent. Prior unqualified local
 ID projection is excluded.
+
+## Selected dense occurrence proof at rich 25K; scale and coverage
+
+49397911853 PASS at 4783df90ccb52d82c076b1d7711b2617053557ef.
+Original rich 25K, all nine complete canonical evidence
+digests equal, 30 paired blocks. Adaptive/Full/selected
+dense median ms: root 240.383743/4.870474/2.126663,
+e4 137.655753/2.800443/1.244158, e4 finite
+32.963997/2.784108/1.242761, root mainline
+222.153149/4.839950/2.098708, e4 mainline
+126.571755/2.775842/1.240322, e4 mainline finite
+27.214275/2.786959/1.246984. Rare branch
+.017377/.022442/.017423; fallback retained.
+Isolated compacted dense table 999,424 B, 3,310 rows,
+70,995 occurrences, 360,164 payload bytes; construction
+.643582729s. Adaptive 19,800,064 B; estimated combined
+20,799,488 B (+5.05%), versus Full 111,607,808 B.
+Dense root 113x Adaptive and 2.29x faster than Full
+on covered target. Sum is only an isolated-file estimate,
+not integrated native footprint. Immutable prototype;
+no transactional maintenance/admission claim.
+
+Follow-up original rich 100K, 17 selected positions
+unchanged. Four-arm rotated 30-block comparison with
+old Adaptive, Full, dense+fallback and prepared Adaptive
+(mode 4). Dense uncovered path uses prepared replay.
+Add 12 depth-stratified exact positions from records
+excluded from the 512-record training sample (three
+unique positions each at plies 2,4,8,16), without
+choosing by accelerator membership. Explicit coverage
+flag and source game/ply in evidence. Heldout sample
+is a controlled coverage screen, not an estimate of
+real-world query frequency. No integrated layout or
+new performance claim until measured. Existing prepared
+100K run remains independent; earlier unqualified local
+ID projection excluded.

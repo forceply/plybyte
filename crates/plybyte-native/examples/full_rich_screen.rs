@@ -207,7 +207,7 @@ fn main() {
                     if dense.as_ref().unwrap().visit(q, &c, &mut consume)? {
                         true
                     } else {
-                        s.shared_visit_exact_witnesses_screen(q, 1, &mut consume)?
+                        s.shared_visit_exact_witnesses_screen(q, 4, &mut consume)?
                     }
                 } else {
                     s.shared_visit_exact_witnesses_screen(q, mode, &mut consume)?
@@ -224,12 +224,8 @@ fn main() {
         .board()
         .unwrap();
         let mut reports = Vec::new();
-        assert_eq!(
-            count,
-            if dense.is_some() { 25_000 } else { 100_000 },
-            "original rich scale expected"
-        );
-        for (name, expr) in [
+        assert_eq!(count, 100_000, "original rich scale expected");
+        let mut cases = [
             ("root", query(&Board::startpos(), all, 1, u16::MAX, 1)),
             ("early", query(&early, all, 1, u16::MAX, 1)),
             ("early-window", query(&early, all, 1, 1, 1)),
@@ -242,18 +238,66 @@ fn main() {
             ("branch", branch.clone()),
             ("branch-window", query(&b, all, label, label, 1)),
             ("mainline", mainline.clone()),
-        ] {
+        ]
+        .into_iter()
+        .map(|(name, q)| (name.to_owned(), q, None))
+        .collect::<Vec<_>>();
+        if dense.is_some() {
+            // Hold out source records from the frequency-learning sample.
+            // Deterministic depth-stratified probes; never select according
+            // to coverage, and never interpret them as user query frequency.
+            let extra = src
+                .read(&c, |s| {
+                    let step = count.div_ceil(512);
+                    let mut out = Vec::new();
+                    let mut seen = std::collections::BTreeSet::new();
+                    for (depth, offset) in [(2usize, 101u64), (4, 211), (8, 307), (16, 401)] {
+                        let mut added = 0;
+                        for i in 0..64u64 {
+                            let raw = 1 + (offset + i * 7919) % count;
+                            if (raw - 1) % step == 0 {
+                                continue;
+                            }
+                            let v = s.mainline(GameId(raw))?;
+                            if v.start() != &Start::Standard || v.len() < depth {
+                                continue;
+                            }
+                            let mut b = v.start().board()?;
+                            for w in v.moves().take(depth) {
+                                b.play(Move::from_word(w)).unwrap();
+                            }
+                            let target = q::ExactPosition::from_board(&b);
+                            let k = plybyte_index::disk::research_exact_key(&target);
+                            if !seen.insert(k) {
+                                continue;
+                            }
+                            out.push((
+                                format!("heldout-ply-{depth}-game-{raw}"),
+                                query(&b, all, 1, u16::MAX, 1),
+                                Some((raw, depth)),
+                            ));
+                            added += 1;
+                            if added == 3 {
+                                break;
+                            }
+                        }
+                        assert_eq!(added, 3, "heldout sample diversity");
+                    }
+                    Ok(out)
+                })
+                .unwrap();
+            cases.extend(extra);
+        }
+        for (name, expr, heldout) in cases {
             let q = expr.with_projection(q::Projection::AllWitnesses);
             let expected = summarize(&src, &q, 0);
             let mut samples = Vec::new();
             for i in 0..31 {
                 let mut pair = Vec::new();
                 for mode in if dense.is_some() {
-                    if i % 2 == 0 {
-                        vec![1, 2, 3]
-                    } else {
-                        vec![3, 2, 1]
-                    }
+                    (0..4)
+                        .map(|n| [1, 2, 3, 4][(i + n) % 4])
+                        .collect::<Vec<_>>()
                 } else if prepared {
                     if i % 2 == 0 {
                         vec![1, 2, 4]
@@ -275,7 +319,7 @@ fn main() {
                     samples.push(pair);
                 }
             }
-            reports.push(json!({"case":name,"matched":expected.0,"witnesses":expected.1,"sha256":expected.2,"samples":samples}));
+            reports.push(json!({"case":name,"heldout":heldout,"dense_covered":dense.as_ref().map(|d|d.covers(&q)),"matched":expected.0,"witnesses":expected.1,"sha256":expected.2,"samples":samples}));
         }
         println!(
             "{}",
