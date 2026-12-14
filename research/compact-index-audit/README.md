@@ -244,3 +244,28 @@ Seven measured triples are an initial screen only, not final
 30-pair qualification. No actual query latency is claimed yet.
 The transactional example now uses typed record mutations to
 preserve supplemental attributes on the original rich corpus.
+
+## 100K offline hybrid and first transactional failure
+
+Run 49249454562 passed both corpus tiers. The 100K projected
+hybrid occupies 16,760,832 B and the rich hybrid 33,869,824 B;
+the latter covers 17,417,670 distinct per-game positions and
+100,000 games with variations. All 18,874,280 observed rich
+positions were traversed in the B05 screen. The 16/24/32/56-byte
+summary files are 3,235,840/4,837,376/4,837,376/8,036,352 B.
+The projected hot root membership retrieval is ~0.104 ms;
+rich ~0.101 ms. Absent probe projected 131 candidates and
+1.09 ms verification; rich 215 candidates and 5.25 ms
+verification. These are offline results, not production query
+times or mutable layout sizes.
+
+The first transactional run 49250921398 compiled and passed the
+lane unit test, then rejected the fixture's untyped replacement
+at the native typed-record admission guard. Full failure log
+archived with raw SHA-256. The corrected fixture uses
+ReplaceRecord/InsertRecord, and holds a real old snapshot across
+the writer thread's commit; both memberships and receipt visibility
+must remain unchanged in the old snapshot. The reported mutation
+timing now includes pinned-reader verification and is not a
+standalone write-latency measurement. No transactional acceptance
+is claimed until the corrected hosted run passes.

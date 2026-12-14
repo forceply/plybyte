@@ -124,7 +124,24 @@ fn main() {
     assert_eq!(db.snapshot_id().unwrap(), sid);
     let key = MutationKey([69; 16]);
     let t = Instant::now();
-    let receipt = db.commit_idempotent(sid, key, changes.clone(), &c).unwrap();
+    let receipt = std::thread::scope(|scope| {
+        db.read(&c, |old| {
+            assert_eq!(old.id(), sid);
+            assert_eq!(old.mutation_receipt(key)?, None);
+            let receipt = scope
+                .spawn(|| db.commit_idempotent(sid, key, changes.clone(), &c))
+                .join()
+                .unwrap()?;
+            assert_eq!(old.id(), sid);
+            assert_eq!(old.mutation_receipt(key)?, None);
+            for (target, ids) in targets.iter().zip(&expected) {
+                assert_eq!(old.research_hybrid_memberships(target)?.as_ref(), Some(ids));
+            }
+            assert_eq!(old.verify()?, old.verify_research_hybrid()?);
+            Ok(receipt)
+        })
+    })
+    .unwrap();
     let mutation_ns = t.elapsed().as_nanos() as u64;
     assert_eq!(
         receipt,
@@ -161,8 +178,8 @@ fn main() {
     println!(
         "{}",
         json!({"compact_control_bytes":compact_before,"hybrid_compacted_bytes":compact_hybrid,"build_ns":build_ns,
-        "mutation_ns":mutation_ns,"post_mutation_allocated_bytes":allocated,"post_mutation_compacted_bytes":after,
-        "initial_queries":query_reports,"rollback_failed_batch":true,"cancelled_batch":true,"receipt_retry":true,
+        "mutation_and_pinned_reader_check_ns":mutation_ns,"post_mutation_allocated_bytes":allocated,"post_mutation_compacted_bytes":after,
+        "initial_queries":query_reports,"rollback_failed_batch":true,"cancelled_batch":true,"receipt_retry":true,"live_old_snapshot_verified":true,
         "reopen_verified":true,"compact_copy_verified":true,"prior_copy_verified":true,"stale_generation_fallback":true,
         "scope":"research-only all-branch membership; supplied two hot keys; stable 64-ID/class blocks; no production planner"})
     );
