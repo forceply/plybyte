@@ -1,0 +1,8 @@
+routing-spool phase=build partitions=4096 peak_scratch_bytes=202863156 peak_sort_records=5874 buffer_budget_bytes=16760832 peak_sort_payload_bytes=93984
+routing-spool phase=verify partitions=4096 peak_scratch_bytes=202863156 peak_sort_records=5874 buffer_budget_bytes=16760832 peak_sort_payload_bytes=93984
+routing-spool phase=verify partitions=4096 peak_scratch_bytes=202863156 peak_sort_records=5874 buffer_budget_bytes=16760832 peak_sort_payload_bytes=93984
+routing-spool phase=verify partitions=4096 peak_scratch_bytes=202863156 peak_sort_records=5874 buffer_budget_bytes=16760832 peak_sort_payload_bytes=93984
+routing-spool phase=verify partitions=4096 peak_scratch_bytes=202862832 peak_sort_records=5874 buffer_budget_bytes=16760832 peak_sort_payload_bytes=93984
+routing-spool phase=verify partitions=4096 peak_scratch_bytes=202862832 peak_sort_records=5874 buffer_budget_bytes=16760832 peak_sort_payload_bytes=93984
+routing-spool phase=verify partitions=4096 peak_scratch_bytes=202862832 peak_sort_records=5874 buffer_budget_bytes=16760832 peak_sort_payload_bytes=93984
+routing-spool phase=verify partitions=4096 peak_scratch_bytes=202863156 peak_sort_records=5874 buffer_budget_bytes=16760832 peak_sort_payload_bytes=93984

@@ -671,3 +671,155 @@ paths, plus actual rich transactional edits and footprint.
 Bucket rewrite cost may be substantial; preserve Bloom as
 control and do not choose routed until paired results arrive.
 New V5 namespace is experimental and not a migration.
+
+## V5 routed integration disposition; V6 bounded overlay
+
+49345116509 passed both 25K and 100K projected query and
+original rich transactional tiers. 100K projected Compact
+24,588,288 B; Bloom 46,829,568 B; routed 47,603,712 B
+(1.936x); Reference 421,773,312 B. Rich 100K Bloom
+219,332,608 B; routed 203,870,208 B (1.382x Compact).
+100K counted Bloom/routed/Reference ms: middle
+2.71373/.11799/.05122; terminal 2.52578/.08141/.05865;
+absent 2.36321/.06278/.02552; all branches
+2.75929/.10734/591.60477; persistence
+2.73154/.10091/591.03477; combined
+1.31360/.04349/108.08411. Tested candidate counts middle
+175 -> 6, terminal 139 -> 2, absent 132 -> 0.
+All pages, count-only, resumed cursors, statistics and
+reconstruction passed. 25K projected routed 13,209,600 B
+(1.931x). Ordinary middle and absent still slightly exceed
+2x Reference; dense early 2.070 ms versus .044 ms.
+Rich 100K paired durable tree replacement Bloom
+.6892625 ms versus routed 5.5156405 ms; corresponding
+Compact .1443095/.1588275 ms. Routed write cost unacceptable
+as default without further improvement.
+
+V6 replaces per-edit whole-bucket rebuild with bounded
+64-entry sorted transactional deltas (11 bytes per change).
+Delta is relative to base: inverse edits cancel, additions
+and removals validate existing membership. Only threshold
+overflow merges and re-encodes one bucket, in the same
+transaction, then removes delta. Query merges only relevant
+suffix members; no base/delta omission can be treated as
+proof of exact board equality. Full reconstruction compares
+merged rows against sorted fingerprints, including overlay-only
+buckets, and digest includes both namespaces. Tests cover
+actual threshold compaction, inverse edits, rollback, sparse
+and wide IDs, collision dedup and invalid deltas. Additional
+read-side optimization borrows sorted seal key slices and
+binary-searches them rather than allocating BTreeSets for
+each query. First-mainline row blocks now carry exact u16
+cardinalities; standard-start, all-game full-window ID pages
+sum shard counts and decode only necessary page rows.
+Shorter windows still inspect first ply. All changes use V6
+namespace, no production caller opts in. Repeat matched
+Bloom/routed 25K/100K qualification before promotion.
+
+## Issue #14 continuation: V6 correction and V7 bounded build
+
+The governing issue is forceply/plybyte#14, including the
+coordinator's linked prepared-query/native-observer work.
+V6 run 49357402526 failed its 25K first-row codec unit
+test: the old malformed input [1,0,0,0] became a valid
+one-row encoding after adding the count header. Six other
+unit tests passed, including transactional threshold/rollback.
+Failure logs and partial artifacts preserved under
+failed-49357402526 with SHA256SUMS. Corrected candidate
+880d5ec6367fae402ba5c6bcb8b65ab2cf909ffc also stores
+maximum first-occurrence ply in each row block: a u16::MAX
+window is not an unlimited window for arbitrary long games.
+Exact counts can skip decoding only when the entire block
+fits the specified label boundary. Corrected hosted run
+49359181068 dispatched.
+
+V7 removes the routed 25M total pair RAM limit from both
+construction and verification. It spools 12-byte pairs into
+4096 fixed fingerprint-prefix partitions, with at most 4092
+buffer bytes per partition, one open writer at a time, sorts
+one bucket in memory, removes its scratch file after reading,
+and builds the same canonical base membership representation.
+Verification independently spills reconstructed memberships,
+checks every merged base/delta bucket including empty and
+orphan buckets, and incorporates both namespaces into the
+seal digest. Scratch directories uniquely owned and removed
+on ordinary return/error; abnormal termination may leave
+scratch requiring cleanup. Explicit 16 GiB scratch budget
+and existing 1,048,576-pair per-bucket format bound remain;
+these are not a raised all-corpus in-memory cap. Sort payload
+is at most 16 MiB per bucket plus ~16 MiB of spool buffers;
+whole-process RSS includes existing replay/hot/metadata
+and LMDB work and must be measured. Scratch root currently
+OS temporary directory, not yet supported user configuration.
+Counters record actual scratch payload and peak bucket sort
+records in hosted stderr artifacts. Namespace V7 intentionally
+separate from older experimental layouts.
+
+Mutation benchmark selects three distinct nonempty trees
+with differing mainline lengths (the standard million source
+has empty early slots), records source/target/delete IDs and
+plies, and adds paired durable 256-record insert/delete batches
+and receipt-retry timings. This fixture is different from
+the older V5/V6 fixed-record mutation comparisons; use the
+paired controls for attribution. New scale suite runs original
+public rich 100K and standard 1M, including full transactional
+verification. The manifest does not contain a rich 1M tier;
+a reproducible derived rich 1M and same-logical projected
+1M comparison are still outstanding. No claim of qualification
+before CI evidence. Coordinator owns convergence; no merge
+or publication authorized. Candidate integration must reconcile
+the new row header and V7 seal/overlay with coordinator
+prepared and observer paths instead of copying V5 format.
+
+## V6 corrected 25K and V7 original rich 100K checkpoints
+
+49359181068 corrected 25K passed all query and transaction
+checks. Median Bloom/routed/Reference counted ms: middle
+.62310/.03551/.05064; terminal .69795/.02643/.05431;
+absent .64853/.02737/.02502; all branches
+.61201/.03614/147.81718; persistence .62156/.03719/147.58948.
+Early (418 matches) .59007/.55857/.03913 remains outside
+2x Reference. Rich durable replacement Bloom .3437635 ms,
+routed .375931 ms; paired Compact .1363335/.1404775 ms.
+Projected V6 routed 14,241,792 B vs 6,840,320 B Compact
+(2.082x): failed storage target; position-only bytes almost
+unchanged vs V5, total after metadata grew. Investigate
+actual LMDB physical footprint, not logical payload alone.
+
+49359850258 original rich 100K V7 passed full query and
+transaction checks. Compact 147,542,016 B; routed+metadata
+203,878,400 B (1.382x); position build 13.564 s, metadata
+.362 s. Bounded spool actual peak scratch payload
+202,863,156 B (16,905,263 pairs), largest partition 5874
+records (93,984 B sort payload); whole query example peak
+RSS 277,508 KiB; mutation example peak RSS 425,936 KiB.
+Counted native/routed ms: early 364.170/.05409 (59,449
+matches); middle 755.984/.12282; terminal 752.639/.08264;
+absent 756.386/.05572; all branches 2262.609/.35973;
+persistence 2275.170/.37111. Three measured triples.
+New nonempty mutation fixture replaces game 1 (25 plies)
+with game 4 (94 plies), deletes game 2. Paired replacement
+.3493115/1.482095 ms Compact/routed; not directly comparable
+to older fixture. Durable 256-record insert 7.253/138.039 ms,
+delete 5.465/155.771 ms, receipt retry 1.379/1.541 ms.
+Bulk write amplification remains unacceptable as default
+without improvement. Full rollback, cancellation, receipts,
+held snapshot, reopen, compact copy and reconstruction passed.
+Standard 1M job remains outstanding at this checkpoint.
+
+V7 storage-compatible transaction optimization coalesces
+cold fingerprint changes by (fingerprint, stable ID) in
+a bounded 32,768-entry transient map. Flush before seal
+commit, or when budget is full, within the original native
+write transaction. Inverse edits cancel; repeated equal
+edits error. Each affected bucket processed once per flush;
+large merged batches use linear sorted merges of prior
+base, persisted overlay, and pending edits, rather than
+per-game rewrite and vector shifts. Small edits retain
+64-entry persistent delta overlay. No new physical format;
+hot membership updates consider only changed observed keys
+instead of cloning/iterating the entire selection. Added
+actual transaction unit coverage for 256 queued changes,
+inverse cancellation, flush, and rollback. Dedicated
+same-runner rich 100K bulk suite compares Bloom and routed
+with identical nonempty fixture and full post-edit verification.

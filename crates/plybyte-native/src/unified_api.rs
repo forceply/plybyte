@@ -6194,7 +6194,8 @@ impl UnifiedLab {
         native_domain.put(self.tables, &mut t, sid)?;
         opening_cache::finish(self.tables, &mut t, opening, sid)?;
         #[cfg(feature = "research")]
-        if let Some(hybrid) = hybrid {
+        if let Some(mut hybrid) = hybrid {
+            research_hybrid::finish_updates(self.tables, &mut t, &mut hybrid, cancel)?;
             research_hybrid::finish(self.tables, &mut t, hybrid, sid)?;
         }
         #[cfg(feature = "research")]

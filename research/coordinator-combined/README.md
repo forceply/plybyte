@@ -159,3 +159,23 @@ routed physical file and same ChessDB candidate binary; full parity
 and resource-limit checks remain. No production API or index format
 change; eventual port must be reconciled with Agent 3's newer V7
 namespace/overlay contract after that candidate qualifies.
+
+## V7 convergence (diagnostic, not release promotion)
+
+Integrated agent revision 35278e0396ff262ad04ee0b9385881cf4d3f8fd4,
+which adds bounded partition construction, persisted bounded deltas and
+coalesced durable batches. Its full mutation/scale acceptance remains
+outstanding. Retain the agent's V7 storage implementation and namespace.
+The coordinator's prepared reader must not treat the immutable base
+alone as coverage. It now streams the sorted base range and the at-most
+64 persisted edits, including delta-only rows, validating contradictory
+deletes/adds and order; hot keys absent from cold coverage retain the
+canonical fallback. The first-row visitor reads V7's count/max-ply
+header, retaining streaming and final cardinality/max-ply validation.
+No additional persistent format or new production opt-in. Added unit
+tests for the merged reader, including overlay-only, invalid edits,
+and callback error. The workflow runs research codec tests before
+the paired prepared benchmark. Keep the previously qualified V5
+evidence separate; V7 is a new candidate. T/T2 retain metadata-gate
+ablation. ChessDB remains pinned to previously qualified a5bde9e for
+this isolation; no speculative event or GigaChess dependency changes.
