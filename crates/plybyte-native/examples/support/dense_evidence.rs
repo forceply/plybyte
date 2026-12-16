@@ -9,14 +9,15 @@ use plybyte_index::{
 use plybyte_native::NativeDatabase;
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, HashMap},
     path::Path,
     time::Instant,
 };
-type Key = [u8; 40];
+pub type Key = [u8; 40];
 const SPAN: u64 = 128;
 const MAX_SELECTED: usize = 17;
 const MAX_BUFFER: usize = 64 * 1024 * 1024;
+const MAP_SIZE: usize = 8usize << 30;
 pub struct Dense {
     env: Env,
     table: Database<Bytes, Bytes>,
@@ -30,7 +31,7 @@ pub struct Dense {
 fn open(path: &Path, ro: bool) -> Env {
     unsafe {
         EnvOpenOptions::new()
-            .map_size(2usize << 30)
+            .map_size(MAP_SIZE)
             .max_dbs(2)
             .flags(
                 EnvFlags::NO_SUB_DIR
@@ -50,46 +51,106 @@ fn hash_row(hash: &mut Sha256, k: &[u8], v: &[u8]) {
     hash.update((v.len() as u64).to_le_bytes());
     hash.update(v);
 }
+pub struct CorpusCounts {
+    pub counts: HashMap<Key, u64>,
+    pub total_hits: u64,
+    pub scan_ns: u64,
+}
+pub fn sample_frequencies(src: &NativeDatabase, c: &Cancel) -> Result<BTreeMap<Key, u32>> {
+    src.read(c, |s| {
+        let count = s.count()?;
+        let step = count.max(1).div_ceil(512);
+        let mut freq = BTreeMap::<Key, u32>::new();
+        for raw in (1..=count).step_by(step as usize).take(512) {
+            c.check()?;
+            let mut g = s.game(GameId(raw))?;
+            g.line.moves.truncate(16);
+            g.header.mainline_plies = g.line.moves.len() as u32;
+            let mut seen = BTreeSet::new();
+            Index::visit_game_positions(&g, Scope::Mainline, c, |k, _| {
+                seen.insert(k);
+                Ok(())
+            })?;
+            for k in seen {
+                *freq.entry(k).or_default() += 1;
+            }
+        }
+        Ok(freq)
+    })
+}
+pub fn select_sample(freq: &BTreeMap<Key, u32>, max_selected: usize) -> BTreeSet<Key> {
+    let root = Index::compact_key(&Start::Standard).unwrap();
+    let e4 = Index::compact_key(&Start::Fen {
+        fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1".into(),
+        chess960: false,
+    })
+    .unwrap();
+    let mut ranked = freq.iter().collect::<Vec<_>>();
+    ranked.sort_unstable_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
+    let mut selected = BTreeSet::from([root, e4]);
+    for (k, _) in ranked {
+        if selected.len() >= max_selected.max(2) {
+            break;
+        }
+        selected.insert(*k);
+    }
+    selected
+}
+pub fn corpus_counts(src: &NativeDatabase, c: &Cancel) -> Result<CorpusCounts> {
+    let t = Instant::now();
+    let counts = src.read(c, |s| {
+        let count = s.count()?;
+        let mut counts = HashMap::<Key, u64>::new();
+        for raw in 1..=count {
+            c.check()?;
+            let g = s.game(GameId(raw))?;
+            Index::visit_game_positions(&g, Scope::AllVariations, c, |k, _| {
+                *counts.entry(k).or_insert(0) += 1;
+                Ok(())
+            })?;
+        }
+        Ok(counts)
+    })?;
+    let total_hits = counts.values().copied().sum();
+    Ok(CorpusCounts {
+        counts,
+        total_hits,
+        scan_ns: t.elapsed().as_nanos() as u64,
+    })
+}
+pub fn select_threshold(
+    counts: &HashMap<Key, u64>,
+    min_occurrences: u64,
+    max_selected: usize,
+) -> (BTreeSet<Key>, usize, bool, u64) {
+    let mut ranked = counts
+        .iter()
+        .filter(|(_, v)| **v >= min_occurrences)
+        .collect::<Vec<_>>();
+    ranked.sort_unstable_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
+    let eligible = ranked.len();
+    let mut selected = BTreeSet::new();
+    let mut hits = 0u64;
+    for (k, v) in ranked.into_iter().take(max_selected) {
+        selected.insert(*k);
+        hits += *v;
+    }
+    (selected, eligible, eligible > max_selected, hits)
+}
 impl Dense {
     pub fn build(src: &NativeDatabase, dir: &Path, c: &Cancel) -> Self {
-        let root = Index::compact_key(&Start::Standard).unwrap();
-        let e4 = Index::compact_key(&Start::Fen {
-            fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1".into(),
-            chess960: false,
-        })
-        .unwrap();
-        let selected = src
-            .read(c, |s| {
-                let count = s.count()?;
-                let step = count.max(1).div_ceil(512);
-                let mut freq = BTreeMap::<Key, u32>::new();
-                for raw in (1..=count).step_by(step as usize).take(512) {
-                    c.check()?;
-                    let mut g = s.game(GameId(raw))?;
-                    g.line.moves.truncate(16);
-                    g.header.mainline_plies = g.line.moves.len() as u32;
-                    let mut seen = BTreeSet::new();
-                    Index::visit_game_positions(&g, Scope::Mainline, c, |k, _| {
-                        seen.insert(k);
-                        Ok(())
-                    })?;
-                    for k in seen {
-                        *freq.entry(k).or_default() += 1;
-                    }
-                }
-                let mut ranked = freq.into_iter().collect::<Vec<_>>();
-                ranked.sort_unstable_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-                let mut selected = BTreeSet::from([root, e4]);
-                for (k, _) in ranked {
-                    if selected.len() >= MAX_SELECTED {
-                        break;
-                    }
-                    selected.insert(k);
-                }
-                Ok(selected)
-            })
-            .unwrap();
-        let path = dir.join("dense-occurrences.pb");
+        let freq = sample_frequencies(src, c).unwrap();
+        let selected = select_sample(&freq, MAX_SELECTED);
+        Self::build_selected(src, dir, "dense-occurrences", &selected, c)
+    }
+    pub fn build_selected(
+        src: &NativeDatabase,
+        dir: &Path,
+        stem: &str,
+        selected: &BTreeSet<Key>,
+        c: &Cancel,
+    ) -> Self {
+        let path = dir.join(format!("{stem}.pb"));
         let env = open(&path, false);
         let mut w = env.write_txn().unwrap();
         let table = env
@@ -155,7 +216,7 @@ impl Dense {
         .unwrap();
         w.commit().unwrap();
         let build_ns = t.elapsed().as_nanos() as u64;
-        let compact = dir.join("dense-occurrences-compact.pb");
+        let compact = dir.join(format!("{stem}-compact.pb"));
         env.copy_to_path(&compact, CompactionOption::Enabled)
             .unwrap();
         let copy = open(&compact, true);
@@ -182,13 +243,16 @@ impl Dense {
         Self {
             env: copy,
             table: ct,
-            selected,
+            selected: selected.clone(),
             bytes: std::fs::metadata(compact).unwrap().len(),
             build_ns,
             rows,
             hits,
             payload_bytes,
         }
+    }
+    pub fn covers_key(&self, target: &q::ExactPosition) -> bool {
+        self.selected.contains(&research_exact_key(target))
     }
     pub fn covers(&self, query: &q::Query) -> bool {
         let q::Expr::Atom(q::RecordAtom::Exists(p)) = query.expression() else {
@@ -197,7 +261,7 @@ impl Dense {
         let q::Expr::Atom(q::BoardAtom::Exact(target)) = &p.expression else {
             return false;
         };
-        self.selected.contains(&research_exact_key(target))
+        self.covers_key(target)
     }
     pub fn visit(
         &self,

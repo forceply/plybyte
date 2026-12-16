@@ -7,6 +7,7 @@ use plybyte_core::{Cancel, GameId, Start};
 use plybyte_native::{unified_api::IndexOptions, NativeDatabase, NativeOptions};
 use serde_json::json;
 use std::{
+    collections::{BTreeMap, BTreeSet},
     path::Path,
     time::{Duration, Instant},
 };
@@ -21,6 +22,54 @@ fn query(b: &Board, scope: q::VariationScope, lo: u16, hi: u16, persist: u16) ->
     )))
 }
 
+fn stream_digest(
+    db: &NativeDatabase,
+    query: &q::Query,
+    mode: u8,
+    dense: Option<&dense_evidence::Dense>,
+    c: &Cancel,
+) -> (u64, u64, String) {
+    use sha2::{Digest, Sha256};
+    db.read(c, |s| {
+        let mut hash = Sha256::new();
+        let mut games = 0u64;
+        let mut witnesses = 0u64;
+        let mut last = None;
+        let mut consume = |id: GameId, ws: &[q::Witness]| {
+            assert!(last.is_none_or(|old| old < id));
+            last = Some(id);
+            games += 1;
+            witnesses += ws.len() as u64;
+            hash.update(id.0.to_le_bytes());
+            hash.update((ws.len() as u64).to_le_bytes());
+            for w in ws {
+                hash.update(w.clause.to_le_bytes());
+                hash.update(w.game.0.to_le_bytes());
+                hash.update((w.variation.len() as u64).to_le_bytes());
+                for part in &w.variation {
+                    hash.update(part.to_le_bytes());
+                }
+                hash.update(w.ply.to_le_bytes());
+                hash.update(w.start_ply.to_le_bytes());
+                hash.update(w.next.map_or(65536u32, u32::from).to_le_bytes());
+            }
+            Ok(())
+        };
+        let admitted = if mode == 3 {
+            if dense.expect("dense arm").visit(query, c, &mut consume)? {
+                true
+            } else {
+                s.shared_visit_exact_witnesses_screen(query, 4, &mut consume)?
+            }
+        } else {
+            s.shared_visit_exact_witnesses_screen(query, mode, &mut consume)?
+        };
+        assert!(admitted, "stream not admitted");
+        Ok((games, witnesses, format!("{:x}", hash.finalize())))
+    })
+    .unwrap()
+}
+
 fn main() {
     let a: Vec<_> = std::env::args().collect();
     assert!(
@@ -32,6 +81,7 @@ fn main() {
                         | "--corpus-witness"
                         | "--dense-witness"
                         | "--prepared-witness"
+                        | "--conditional-dense"
                 )
     );
     let dir = Path::new(&a[2]);
@@ -164,6 +214,237 @@ fn main() {
             Ok(())
         })
         .unwrap();
+    }
+    if a.get(3).is_some_and(|a| a == "--conditional-dense") {
+        struct Probe {
+            name: String,
+            query: q::Query,
+            target: q::ExactPosition,
+            depth: usize,
+        }
+        struct VariantSpec {
+            name: &'static str,
+            policy: &'static str,
+            threshold: Option<u64>,
+            selected: BTreeSet<dense_evidence::Key>,
+            eligible: usize,
+            truncated: bool,
+            selected_corpus_hits: u64,
+        }
+        assert_eq!(count, 100_000, "original rich scale expected");
+        let probes = src
+            .read(&c, |s| {
+                let step = count.div_ceil(512);
+                let mut probes = Vec::<Probe>::new();
+                let mut seen = BTreeSet::new();
+                for (depth, offset) in [
+                    (2usize, 101u64),
+                    (4, 211),
+                    (8, 307),
+                    (16, 401),
+                    (24, 503),
+                    (32, 601),
+                ] {
+                    let mut added = 0usize;
+                    for i in 0..512u64 {
+                        let raw = 1 + (offset + i * 7919) % count;
+                        if (raw - 1) % step == 0 {
+                            continue;
+                        }
+                        let v = match s.mainline(GameId(raw)) {
+                            Ok(v) => v,
+                            Err(plybyte_core::Error::NotFound) => continue,
+                            Err(e) => return Err(e),
+                        };
+                        if v.start() != &Start::Standard || v.len() < depth {
+                            continue;
+                        }
+                        let mut b = v.start().board()?;
+                        for w in v.moves().take(depth) {
+                            b.play(Move::from_word(w)).unwrap();
+                        }
+                        let target = q::ExactPosition::from_board(&b);
+                        let key = plybyte_index::disk::research_exact_key(&target);
+                        if !seen.insert(key) {
+                            continue;
+                        }
+                        probes.push(Probe {
+                            name: format!("probe-ply-{depth}-game-{raw}"),
+                            query: query(&b, all, 1, u16::MAX, 1),
+                            target,
+                            depth,
+                        });
+                        added += 1;
+                        if added == 12 {
+                            break;
+                        }
+                    }
+                    assert_eq!(added, 12, "probe sample diversity at depth {depth}");
+                }
+                Ok(probes)
+            })
+            .unwrap();
+        let mut cases = vec![
+            (
+                "root".to_owned(),
+                query(&Board::startpos(), all, 1, u16::MAX, 1),
+            ),
+            (
+                "root-mainline".to_owned(),
+                query(&Board::startpos(), main, 1, u16::MAX, 1),
+            ),
+            ("branch".to_owned(), branch.clone()),
+        ];
+        for depth in [2usize, 4, 8, 16, 24, 32] {
+            if let Some(p) = probes.iter().find(|p| p.depth == depth) {
+                cases.push((p.name.clone(), p.query.clone()));
+            }
+        }
+        let mut cases_with_expected = Vec::new();
+        for (name, expr) in cases {
+            let q = expr.with_projection(q::Projection::AllWitnesses);
+            let expected = stream_digest(&src, &q, 0, None, &c);
+            cases_with_expected.push((name, q, expected));
+        }
+        let sample_freq = dense_evidence::sample_frequencies(&src, &c).unwrap();
+        let corpus = dense_evidence::corpus_counts(&src, &c).unwrap();
+        let mut specs = Vec::new();
+        for (name, max_selected) in [("sample17", 17usize), ("sample256", 256)] {
+            let selected = dense_evidence::select_sample(&sample_freq, max_selected);
+            let selected_corpus_hits = selected
+                .iter()
+                .map(|k| corpus.counts.get(k).copied().unwrap_or(0))
+                .sum::<u64>();
+            specs.push(VariantSpec {
+                name,
+                policy: "sample-top",
+                threshold: None,
+                selected,
+                eligible: sample_freq.len(),
+                truncated: false,
+                selected_corpus_hits,
+            });
+        }
+        let density_cap = 16_384usize;
+        for (name, threshold) in [("density128", 128u64), ("density64", 64), ("density32", 32)] {
+            let (selected, eligible, truncated, selected_corpus_hits) =
+                dense_evidence::select_threshold(&corpus.counts, threshold, density_cap);
+            specs.push(VariantSpec {
+                name,
+                policy: "corpus-occurrence-threshold",
+                threshold: Some(threshold),
+                selected,
+                eligible,
+                truncated,
+                selected_corpus_hits,
+            });
+        }
+        let mut variant_reports = Vec::new();
+        for spec in specs {
+            let variant_dir = dir.join(format!("conditional-{}", spec.name));
+            std::fs::create_dir_all(&variant_dir).unwrap();
+            let t = Instant::now();
+            let dense = dense_evidence::Dense::build_selected(
+                &src,
+                &variant_dir,
+                spec.name,
+                &spec.selected,
+                &c,
+            );
+            let total_build_ns = t.elapsed().as_nanos() as u64;
+            let mut covered_by_depth = BTreeMap::<usize, (u64, u64)>::new();
+            let mut covered_total = 0u64;
+            for p in &probes {
+                let entry = covered_by_depth.entry(p.depth).or_insert((0, 0));
+                entry.1 += 1;
+                if dense.covers_key(&p.target) {
+                    entry.0 += 1;
+                    covered_total += 1;
+                }
+            }
+            let coverage = covered_by_depth
+                .into_iter()
+                .map(|(depth, (covered, total))| {
+                    json!({"depth": depth, "covered": covered, "total": total})
+                })
+                .collect::<Vec<_>>();
+            let mut case_reports = Vec::new();
+            for (name, q, expected) in &cases_with_expected {
+                let mut samples = Vec::new();
+                for i in 0..31 {
+                    let mut block = Vec::new();
+                    for n in 0..3 {
+                        let (arm, mode) =
+                            [("prepared", 4u8), ("full", 2u8), ("conditional", 3u8)][(i + n) % 3];
+                        let t = Instant::now();
+                        let actual = stream_digest(
+                            if mode == 2 { &full } else { &adaptive },
+                            q,
+                            mode,
+                            (mode == 3).then_some(&dense),
+                            &c,
+                        );
+                        let ns = t.elapsed().as_nanos() as u64;
+                        assert_eq!(actual, *expected, "{name} {arm}");
+                        block.push(json!({"arm": arm, "ns": ns}));
+                    }
+                    if i > 0 {
+                        samples.push(block);
+                    }
+                }
+                case_reports.push(json!({
+                    "case": name,
+                    "covered": dense.covers(q),
+                    "matched": expected.0,
+                    "witnesses": expected.1,
+                    "sha256": expected.2,
+                    "samples": samples,
+                }));
+            }
+            variant_reports.push(json!({
+                "name": spec.name,
+                "policy": spec.policy,
+                "threshold": spec.threshold,
+                "selected": spec.selected.len(),
+                "eligible": spec.eligible,
+                "truncated": spec.truncated,
+                "selected_corpus_hits": spec.selected_corpus_hits,
+                "isolated_bytes": dense.bytes,
+                "build_ns": dense.build_ns,
+                "total_build_ns": total_build_ns,
+                "rows": dense.rows,
+                "hits": dense.hits,
+                "payload_bytes": dense.payload_bytes,
+                "adaptive_plus_isolated_bytes": adaptive_bytes + dense.bytes,
+                "coverage": {
+                    "total": probes.len(),
+                    "covered": covered_total,
+                    "by_depth": coverage,
+                },
+                "cases": case_reports,
+            }));
+        }
+        println!(
+            "{}",
+            json!({
+                "records": count,
+                "compact_bytes": compact_bytes,
+                "adaptive_bytes": adaptive_bytes,
+                "full_bytes": full_bytes,
+                "compact_copy_ns": compact_copy_ns,
+                "adaptive_ready_verified_ns": adaptive_ready_ns,
+                "full_ready_verified_ns": full_ready_ns,
+                "sample_positions": sample_freq.len(),
+                "corpus_unique_positions": corpus.counts.len(),
+                "corpus_total_hits": corpus.total_hits,
+                "corpus_scan_ns": corpus.scan_ns,
+                "density_cap": density_cap,
+                "probe_count": probes.len(),
+                "variants": variant_reports,
+                "scope": "original rich native corpus; conditional complete occurrence index vs prepared Adaptive and Full Reference; 3 rotated arms, 30 paired blocks; complete canonical evidence digest parity; isolated experimental tables, no transactional integration"
+            })
+        );
+        return;
     }
     if a.get(3).is_some_and(|a| {
         a == "--corpus-witness" || a == "--dense-witness" || a == "--prepared-witness"
