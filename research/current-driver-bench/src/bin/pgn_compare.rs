@@ -1,4 +1,4 @@
-// Benchmark-only adapter: actual PlyByte/ScidVault APIs on the same PGN.
+// Benchmark-only adapter: actual PlyByte APIs on the same PGN.
 use chessdb::{
     query::{self as q, QueryPages},
     read::Database,
@@ -158,43 +158,30 @@ fn main() {
     let path = Path::new(&a[2]);
     let c = Cancel::default();
     let oracle: Value = serde_json::from_reader(std::fs::File::open(&a[3]).unwrap()).unwrap();
-    if mode == "scidvault" {
-        let t = Instant::now();
-        let db = scidvault::Database::open(path, Default::default(), &c).unwrap();
-        let open = t.elapsed().as_nanos() as u64;
-        println!(
-            "{}",
-            json!({"engine":mode,"open_ns":open,"results":run(&db,1,&oracle)})
-        );
+    let options = if mode == "compact" {
+        plybyte::IndexOptions::COMPACT
     } else {
-        let options = if mode == "compact" {
-            plybyte::IndexOptions::COMPACT
-        } else {
-            assert_eq!(mode, "reference");
-            plybyte::IndexOptions::REFERENCE
-        };
-        let t = Instant::now();
-        let db = plybyte::NativeDatabase::create(
-            path,
-            plybyte::IndexOptions::COMPACT,
-            Default::default(),
-        )
-        .unwrap();
-        let r = db
-            .import_pgn(BufReader::new(std::fs::File::open(&a[4]).unwrap()), 256, &c)
+        assert_eq!(mode, "reference");
+        plybyte::IndexOptions::REFERENCE
+    };
+    let t = Instant::now();
+    let db =
+        plybyte::NativeDatabase::create(path, plybyte::IndexOptions::COMPACT, Default::default())
             .unwrap();
-        assert_eq!(r.committed, oracle["all"][0].as_u64().unwrap());
-        let import = t.elapsed().as_nanos() as u64;
-        let t = Instant::now();
-        db.set_indexes(r.snapshot, options, &c).unwrap();
-        let index = t.elapsed().as_nanos() as u64;
-        drop(db);
-        let t = Instant::now();
-        let db = plybyte::NativeDatabase::open(path, Default::default()).unwrap();
-        let open = t.elapsed().as_nanos() as u64;
-        println!(
-            "{}",
-            json!({"engine":mode,"import_ns":import,"index_ns":index,"open_ns":open,"results":run(&db,0,&oracle),"micro":micro(&db,&oracle)})
-        );
-    }
+    let r = db
+        .import_pgn(BufReader::new(std::fs::File::open(&a[4]).unwrap()), 256, &c)
+        .unwrap();
+    assert_eq!(r.committed, oracle["all"][0].as_u64().unwrap());
+    let import = t.elapsed().as_nanos() as u64;
+    let t = Instant::now();
+    db.set_indexes(r.snapshot, options, &c).unwrap();
+    let index = t.elapsed().as_nanos() as u64;
+    drop(db);
+    let t = Instant::now();
+    let db = plybyte::NativeDatabase::open(path, Default::default()).unwrap();
+    let open = t.elapsed().as_nanos() as u64;
+    println!(
+        "{}",
+        json!({"engine":mode,"import_ns":import,"index_ns":index,"open_ns":open,"results":run(&db,0,&oracle),"micro":micro(&db,&oracle)})
+    );
 }

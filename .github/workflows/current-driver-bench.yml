@@ -1,4 +1,6 @@
 name: Current published native driver comparison
+# Current stack (ChessDB 0.5/GigaChess 0.6/CBVault 0.7) plus an isolated
+# ScidVault 0.2.0 comparator pinned to its published ChessDB 0.4 foundation.
 on:
   workflow_dispatch:
 permissions:
@@ -28,16 +30,25 @@ jobs:
           mkdir evidence
           { git rev-parse HEAD; uname -a; lscpu; free -m; } > evidence/environment.txt
           cp research/current-driver-bench/Cargo.lock evidence/Cargo.lock
+          cp research/scidvault-legacy-bench/Cargo.lock evidence/scidvault-Cargo.lock
           python3 - <<'PY'
           import tomllib
           lock=tomllib.load(open("evidence/Cargo.lock","rb"))["package"]
-          expected={"cbvault":("0.6.0","3ca7c234efa9720d7088f5295aa239cbc86461fd687bcc676d326f83ce033fab"),"scidvault":("0.2.0","be894e383d541cd87c919df65ccaeeff4857ef8318941f9fee1d5807d0e5554c"),"chessdb":("0.4.0","414dad2a1bce899dd3c95665aa1a43255601736b22d05b665ea32795d511f119"),"gigachess":("0.5.1","22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c")}
+          expected={"cbvault":("0.7.0","0cecbc4d5ae32d45d19467ba09efbdea18cdadc5dc85a8a4328979c9258cd875"),"chessdb":("0.5.0","24e2f57de6b29ffaa7cb43b5bca9afb8718a28c8cc5dbad07f354d1e3bb84682"),"gigachess":("0.6.0","3b09ff077ebd66cddb3a28e73fc522fce514b41f7322c371d50dd74d60deca77")}
           for n,(v,h) in expected.items():
               p=[r for r in lock if r["name"]==n]
               assert len(p)==1 and p[0]["version"]==v and p[0]["checksum"]==h and p[0]["source"].startswith("registry+"),(n,p)
+          fixtures=[r for r in lock if r["name"]=="cbvault-fixtures"]
+          assert len(fixtures)==1 and fixtures[0]["version"]=="0.7.0" and "39bddee01a6045bf4784da4d42662327d44fe536" in fixtures[0]["source"],fixtures
+          legacy=tomllib.load(open("evidence/scidvault-Cargo.lock","rb"))["package"]
+          expected_legacy={"scidvault":("0.2.0","be894e383d541cd87c919df65ccaeeff4857ef8318941f9fee1d5807d0e5554c"),"chessdb":("0.4.0","414dad2a1bce899dd3c95665aa1a43255601736b22d05b665ea32795d511f119"),"gigachess":("0.5.1","22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c")}
+          for n,(v,h) in expected_legacy.items():
+              p=[r for r in legacy if r["name"]==n]
+              assert len(p)==1 and p[0]["version"]==v and p[0]["checksum"]==h and p[0]["source"].startswith("registry+"),(n,p)
           PY
           cargo +1.97.1 build --release --locked --manifest-path research/current-driver-bench/Cargo.toml --bins --target-dir "$RUNNER_TEMP/build"
-          sha256sum "$RUNNER_TEMP/build/release/fixture" "$RUNNER_TEMP/build/release/compare" > evidence/binaries.sha256
+          cargo +1.97.1 build --release --locked --manifest-path research/scidvault-legacy-bench/Cargo.toml --bin scidvault_compare --target-dir "$RUNNER_TEMP/scidvault-build"
+          sha256sum "$RUNNER_TEMP/build/release/fixture" "$RUNNER_TEMP/build/release/compare" "$RUNNER_TEMP/scidvault-build/release/scidvault_compare" > evidence/binaries.sha256
       - name: Common synthetic corpus and parity-gated timings
         run: |
           set -euo pipefail
@@ -45,7 +56,8 @@ jobs:
           source=$(cat evidence/source-path.txt)
           find "$(dirname "$source")" -type f -print0 | sort -z | xargs -0 sha256sum > evidence/corpus.sha256
           /usr/bin/time -v -o evidence/combined-process-resources.txt "$RUNNER_TEMP/build/release/compare" "${{ matrix.games }}" "$source" "$RUNNER_TEMP/dbs" > evidence/report.json
-          du -ab "$RUNNER_TEMP/dbs" "$(dirname "$source")" > evidence/physical-file-bytes.txt
+          /usr/bin/time -v -o evidence/scidvault-resources.txt "$RUNNER_TEMP/scidvault-build/release/scidvault_compare" synthetic "${{ matrix.games }}" "$RUNNER_TEMP/scid-dbs" > evidence/scidvault-report.json
+          du -ab "$RUNNER_TEMP/dbs" "$RUNNER_TEMP/scid-dbs" "$(dirname "$source")" > evidence/physical-file-bytes.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

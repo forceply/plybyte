@@ -27,13 +27,13 @@ for name in names:
 c=out/"consumer";c.mkdir();(c/"src").mkdir();(c/"tests").mkdir()
 (c/"src/main.rs").write_text("fn main() {}\n")
 (c/"tests/native.rs").write_text((ROOT/"crates/plybyte/tests/native_preview.rs").read_text().replace('#![cfg(feature = "native")]','').replace("chessdb_core_poc::","chessdb::") if version=="0.3.0" else (ROOT/"crates/plybyte/tests/native_preview.rs").read_text().replace('#![cfg(feature = "native")]',''))
-(c/"Cargo.toml").write_text('[package]\nname="release-consumer"\nversion="0.0.0"\nedition="2021"\n[dependencies]\nplybyte={version="='+version+'",features=["cbvault"]}\n[dev-dependencies]\nserde_json="1"\n'+('chessdb="=0.1.0"\ngigachess="=0.4.0"\ncbvault="=0.5.0"\nplybyte-core="=0.3.0"\n' if version=="0.3.0" else "")+'[patch.crates-io]\n'+'\n'.join(f'{n}={{path={json.dumps(str(unpacked/f"{n}-{version}"))}}}' for n in names)+'\n')
+(c/"Cargo.toml").write_text('[package]\nname="release-consumer"\nversion="0.0.0"\nedition="2021"\n[dependencies]\nplybyte={version="='+version+'",features=["cbvault"]}\n[dev-dependencies]\nserde_json="1"\n'+('chessdb="=0.5.0"\ngigachess="=0.6.0"\ncbvault="=0.7.0"\nplybyte-core="=0.3.0"\n' if version=="0.3.0" else "")+'[patch.crates-io]\n'+'\n'.join(f'{n}={{path={json.dumps(str(unpacked/f"{n}-{version}"))}}}' for n in names)+'\n')
 if version=="0.3.0":
     (c/"tests/identity.rs").write_text("""
 #[test]
 fn public_nominal_identity() {
     let query = chessdb::query::Query::new(chessdb::query::Expr::True);
-    let _: &cbvault::query::native_expression::contracts::Query = &query;
+    let _: &cbvault::query::contracts::Query = &query;
     let _: &plybyte::native_query::Query = &query;
     let _ = chessdb::query::ExactPosition::from_board(&gigachess::Board::startpos());
 }

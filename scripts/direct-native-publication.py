@@ -210,7 +210,8 @@ def main():
         assert not any((p["source"] or "").startswith("git+") for p in meta["packages"]),sources
         assert all(s==REGISTRY for s in sources.values()),sources
         # P0 owns final upstream version selection. Do not accept old public contracts.
-        assert next(p["version"] for p in meta["packages"] if p["name"]=="chessdb") == "0.4.0"
+        assert next(p["version"] for p in meta["packages"] if p["name"]=="chessdb") == "0.5.0"
+        assert next(p["version"] for p in meta["packages"] if p["name"]=="gigachess") == "0.6.0"
     if a.mode in ("registry","staged"):
         mirror_locked(lockfiles,registry)
     staged_upstream = None
@@ -302,6 +303,8 @@ chessdb="={cdver}"
 gigachess="={gcver}"
 serde_json="1"
 sha2="=0.10.9"
+[dev-dependencies]
+chessdb-conformance="={cdver}"
 [features]
 research=["plybyte/research"]
 [[test]]

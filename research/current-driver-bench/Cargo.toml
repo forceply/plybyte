@@ -5,10 +5,9 @@ edition = "2021"
 publish = false
 [workspace]
 [dependencies]
-chessdb = "=0.4.0"
-gigachess = "=0.5.1"
-cbvault = "=0.6.0"
-scidvault = "=0.2.0"
+chessdb = "=0.5.0"
+gigachess = "=0.6.0"
+cbvault = "=0.7.0"
 plybyte = { path = "../../crates/plybyte", features = ["native", "cbvault"] }
-cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "1833ee88e2c6ceab53e8ad470e2fe2abadc0e4a9" }
+cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "39bddee01a6045bf4784da4d42662327d44fe536" }
 serde_json = "1"

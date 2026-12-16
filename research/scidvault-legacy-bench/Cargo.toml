@@ -1,0 +1,11 @@
+[package]
+name = "scidvault-legacy-bench"
+version = "0.0.0"
+edition = "2021"
+publish = false
+[workspace]
+[dependencies]
+chessdb = "=0.4.0"
+gigachess = "=0.5.1"
+scidvault = "=0.2.0"
+serde_json = "1"

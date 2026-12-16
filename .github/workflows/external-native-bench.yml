@@ -105,7 +105,9 @@ jobs:
           (cd "$RUNNER_TEMP/corpus"; "$RUNNER_TEMP/scid-build/plybyte_external_bench" import "$family" "official.$suffix") > evidence/scid-import.json
           python3 -c 'import json,os; assert json.load(open("evidence/scid-import.json"))["games"]==json.load(open("evidence/oracle.json"))["all"][0]'
           /usr/bin/time -v -o evidence/official-scid.resources.txt "$RUNNER_TEMP/scid-build/plybyte_external_bench" query "$family" "$RUNNER_TEMP/corpus/official.$suffix" > evidence/official-scid.result.json
-          /usr/bin/time -v -o evidence/scidvault.resources.txt "$RUNNER_TEMP/plybyte-build/release/pgn_compare" scidvault "$RUNNER_TEMP/corpus/official.$suffix" "$RUNNER_TEMP/corpus/oracle.json" > evidence/scidvault.result.json
+          cargo +1.97.1 build --release --locked --manifest-path research/scidvault-legacy-bench/Cargo.toml --bin scidvault_compare --target-dir "$RUNNER_TEMP/scidvault-build"
+          cp research/scidvault-legacy-bench/Cargo.lock evidence/scidvault-Cargo.lock
+          /usr/bin/time -v -o evidence/scidvault.resources.txt "$RUNNER_TEMP/scidvault-build/release/scidvault_compare" scidvault "$RUNNER_TEMP/corpus/official.$suffix" "$RUNNER_TEMP/corpus/oracle.json" > evidence/scidvault.result.json
       - name: Native move replay and compacted footprint attribution
         if: inputs.suite == 'realistic-replay'
         shell: bash

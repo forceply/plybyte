@@ -202,15 +202,7 @@ fn numbered<'a>(s: &'a str, board: &Board) -> Result<(bool, &'a str)> {
 }
 fn symbolic(s: &str) -> (&str, Option<u16>) {
     let bare = s.trim_end_matches(['!', '?']);
-    let n = match &s[bare.len()..] {
-        "!" => Some(1),
-        "?" => Some(2),
-        "!!" => Some(3),
-        "??" => Some(4),
-        "!?" => Some(5),
-        "?!" => Some(6),
-        _ => None,
-    };
+    let n = chessdb::annotation::move_quality_nag(&s[bare.len()..]);
     (bare, n)
 }
 fn parse_line<R: BufRead>(
@@ -628,4 +620,29 @@ pub fn write_pgn(game: &Game, mut out: impl std::io::Write, cancel: &Cancel) -> 
     writeln!(out).map_err(io)?;
     line(&mut out, b, &game.line, cancel, 0)?;
     writeln!(out, "{r}\n").map_err(io)
+}
+
+#[cfg(test)]
+mod shared_symbol_adoption {
+    use super::symbolic;
+    #[test]
+    fn exact_pgn_suffixes_and_invalid_tokens() {
+        for (suffix, n) in [
+            ("!", 1),
+            ("?", 2),
+            ("!!", 3),
+            ("??", 4),
+            ("!?", 5),
+            ("?!", 6),
+        ] {
+            let token = format!("e4{suffix}");
+            assert_eq!(symbolic(&token), ("e4", Some(n)));
+        }
+        for token in ["e4!!!", "e4??!"] {
+            assert_eq!(symbolic(token), ("e4", None));
+        }
+        for token in ["e4", "e4$1", "e4！"] {
+            assert_eq!(symbolic(token), (token, None));
+        }
+    }
 }

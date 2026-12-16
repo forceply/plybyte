@@ -2,7 +2,7 @@
 
 ## Final native implementation
 
-The production implementation at a2e924631f4fe0a6c4752b84762916b9a9f90cd3 passed six-platform staged archive rehearsal [49182723973](https://github.com/forceply/plybyte/actions/runs/49182723973). Its immediate predecessor bec7bf81238aff32149a3127271d57f60b663d94 passed correctness, prepared explorer, durability and benchmark laboratory (171 native workload correctness cells across smoke and rich). These are not the final live-registry archive receipts. The release branch replaces the staged CBVault checksums with the verified published 0.6.0 checksums and removes test runtime source overrides. The unpublished fixture generator remains test-only.
+The production implementation at a2e924631f4fe0a6c4752b84762916b9a9f90cd3 passed six-platform staged archive rehearsal [49182723973](https://github.com/forceply/plybyte/actions/runs/49182723973). Its immediate predecessor bec7bf81238aff32149a3127271d57f60b663d94 passed correctness, prepared explorer, durability and benchmark laboratory (171 native workload correctness cells across smoke and rich). These are not the final live-registry archive receipts. The current integration branch replaces the staged checksums with the verified published ChessDB 0.5.0, GigaChess 0.6.0 and CBVault 0.7.0 checksums and removes test runtime source overrides. The unpublished fixture generator remains test-only.
 
 ## Measured historical performance
 
@@ -76,8 +76,8 @@ The indexed position-query gap is substantial. Ruru's bounded position index is 
 - Realistic native-source comparisons [49198499910](https://github.com/forceply/plybyte/actions/runs/49198499910) and [49198660016](https://github.com/forceply/plybyte/actions/runs/49198660016): PGN export correctly rejected native-only facts requiring canonical export. No realistic comparator timings admitted. Fix the benchmark projection explicitly; do not weaken loss handling.
 - Current private BlindBase BBDB/BBRB and licensed ChessBase application comparisons have not been run. Generic DuckDB/SQLite comparisons and CBVault file-reading measurements do not substitute for those applications.
 
-The current canonical QueryPages path in plybyte-native routes to execute_query_page, which iterates the header table (including selected-name scans) rather than consistently using the already-built metadata/exact postings. This explains why the public Reference path does not demonstrate the historical indexed performance potential; the exact causal contributions still require profiling and a paired fix qualification. The chosen LMDB storage architecture is not reopened. Publication is held pending targeted remediation or explicit acceptance of the measured limitations. No universal fastest-database claim.
+At that historical qualification point, the canonical QueryPages path in plybyte-native routed to execute_query_page, which iterated the header table (including selected-name scans) rather than consistently using the already-built metadata/exact postings. This explained why the public Reference path did not demonstrate the historical indexed performance potential. The later native recovery superseded this path; the chosen LMDB storage architecture is not reopened. No universal fastest-database claim.
 
 ## Distribution
 
-Six Rust packages and six native CLI distributions. The default facade uses published ChessDB 0.4.0, GigaChess 0.5.1 and optional CBVault 0.6.0. Python/npm packages are outside 0.3.0 scope. The public API and disk format remain pre-1.0; canonical JSONL backups recommended.
+Six Rust packages and six native CLI distributions. The default facade uses published ChessDB 0.5.0, GigaChess 0.6.0 and optional CBVault 0.7.0. Python/npm packages are outside 0.3.0 scope. The public API and disk format remain pre-1.0; canonical JSONL backups recommended.

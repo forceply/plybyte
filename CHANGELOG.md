@@ -2,8 +2,10 @@
 
 ## 0.3.0 — native developer preview
 
-- Canonical ChessDB 0.4.0 query, identity and evidence contracts.
-- GigaChess 0.5.1 and optional CBVault 0.6.0 import.
+- Canonical ChessDB 0.5.0 query, identity and evidence contracts.
+- GigaChess 0.6.0 and optional CBVault 0.7.0 import.
+- Shared annotation PGN suffixes use ChessDB's published NAG helper, with
+  canonical annotation-query conformance coverage.
 - Official LMDB 1.0.3 with pre-generated native bindings and direct Cargo
   workspace packaging; no default libclang requirement.
 - Transactional editing, reference search, annotation and variation

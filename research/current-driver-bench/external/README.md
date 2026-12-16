@@ -4,8 +4,10 @@ and exact independently generated expected counts and first 25 fixture ordinals.
 Each competitor imports identical PGN bytes. Timings are warm opened-handle query
 latency (15 raw repetitions), import/index cost and physical footprint separately.
 SCID uses SearchPos::setFilter and search_index from the pinned upstream C++ code.
-ScidVault uses the same native SI5 family produced by SCID. Brett uses SI4 and its
-actual event postings accelerator. RuruChess uses its native importer, GameDatabase
+ScidVault uses the same native SI5 family produced by SCID. Because ScidVault
+0.2.0 pins ChessDB 0.4.0 and GigaChess 0.5.1, its comparator is built separately
+from research/scidvault-legacy-bench rather than linked into pgn_compare.
+Brett uses SI4 and its actual event postings accelerator. RuruChess uses its native importer, GameDatabase
 and PositionIndex. En Croissant uses the actual pinned Aix extension and upstream
 PGN-to-Aix Low encoder, SQL predicates from the application backend; not full GUI
 latency. Its query counts and first IDs are computed in one materialized relation.

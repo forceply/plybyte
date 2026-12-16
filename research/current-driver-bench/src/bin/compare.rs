@@ -5,82 +5,13 @@ use chessdb::{
         Database, OpeningCount, OpeningRows, OpeningStatistics, PreparedOpening,
         PreparedOpeningExplorer, SearchCount,
     },
-    record::{
-        records::{PlayableRecord, RecordAttributes},
-        Annotation, Cancel, Entity, Fact, Game, Header, Line, Node, Start,
-    },
-    GameId, MoveNumbering,
+    record::Cancel,
+    MoveNumbering,
 };
 use gigachess::{Board, Move, Square};
 use serde_json::{json, Value};
 use std::{path::Path, time::Instant};
 
-// Independently authored counterpart of the pinned CBVault fixture recipe.
-// Only common query fields are claimed equivalent; this is not a conversion test.
-fn record(i: u64, n: u64) -> PlayableRecord {
-    let names = (n / 10).clamp(100, 100_000);
-    let name = |i| Entity {
-        id: None,
-        name: Some(format!("Player{i:06} First")),
-    };
-    let word =
-        |a, b, c, d| Move::quiet(Square::from_coords(a, b), Square::from_coords(c, d)).word();
-    let moves = if i % 101 == 0 {
-        vec![
-            word(5, 1, 5, 2),
-            word(4, 6, 4, 4),
-            word(6, 1, 6, 3),
-            word(3, 7, 7, 3),
-        ]
-    } else {
-        vec![word(4, 1, 4, 3), word(4, 6, 4, 4)]
-    };
-    let game = Game {
-        header: Header {
-            id: GameId(i + 1),
-            white: name(i % names),
-            black: name((i * 17 + 9) % names),
-            event: Entity {
-                id: None,
-                name: Some(format!("Event{:02}", i % 20)),
-            },
-            site: Entity {
-                id: None,
-                name: Some("City".into()),
-            },
-            date: chessdb::metadata::PartialDate {
-                year: 2025,
-                month: Some(1),
-                day: Some(1),
-            },
-            white_elo: Fact::Value((2100 + i % 801) as u32),
-            black_elo: Fact::Value((2100 + (i * 7) % 801) as u32),
-            result: Fact::Value(chessdb::metadata::Score::Draw),
-            eco: None,
-            round: None,
-            tags: Default::default(),
-            mainline_plies: moves.len() as u32,
-        },
-        start: Start::Standard,
-        line: Line {
-            initial_comments: vec![],
-            moves: moves
-                .into_iter()
-                .map(|word| Node {
-                    word,
-                    annotation: Annotation {
-                        before: vec![],
-                        after: vec![],
-                        nags: vec![],
-                    },
-                    alternatives: vec![],
-                })
-                .collect(),
-        },
-    };
-    let attributes = RecordAttributes::authored(&game).unwrap();
-    PlayableRecord { game, attributes }
-}
 fn page_query<D>(db: &D, q: &q::Query, offset: u64) -> Value
 where
     D: Database,
@@ -196,17 +127,6 @@ fn main() {
     std::fs::create_dir_all(root).unwrap();
     let c = Cancel::default();
     let t = Instant::now();
-    let scdir = root.join("scid");
-    assert_eq!(
-        scidvault::si4_export::create(&scdir, (0..n).map(|i| Ok(record(i, n))), &c).unwrap(),
-        n
-    );
-    let sc_build = t.elapsed().as_nanos() as u64;
-    let t = Instant::now();
-    let sc =
-        scidvault::Database::open(&scdir.join("database.si4"), Default::default(), &c).unwrap();
-    let sc_open = t.elapsed().as_nanos() as u64;
-    let t = Instant::now();
     let cb = cbvault::bridge::Database::open(cbpath).unwrap();
     let cb_open = t.elapsed().as_nanos() as u64;
     let t = Instant::now();
@@ -277,7 +197,6 @@ fn main() {
         let expected = json!([ids.len(), ids.iter().take(25).collect::<Vec<_>>()]);
         let arms: Vec<(&str, Box<dyn Fn() -> Value>)> = vec![
             ("cbvault", Box::new(|| page_query(&cb, &query, 0))),
-            ("scidvault", Box::new(|| page_query(&sc, &query, 1))),
             (
                 "plybyte-compact",
                 Box::new(|| page_query(&compact, &query, 0)),
@@ -298,10 +217,6 @@ fn main() {
     for prepared in [false, true] {
         let arms: Vec<(&str, Box<dyn Fn() -> Value>)> = vec![
             ("cbvault", Box::new(|| opening(&cb, &rootpos, prepared, 0))),
-            (
-                "scidvault",
-                Box::new(|| opening(&sc, &rootpos, prepared, 1)),
-            ),
             (
                 "plybyte-compact",
                 Box::new(|| opening(&compact, &rootpos, prepared, 0)),
@@ -324,6 +239,6 @@ fn main() {
     }
     println!(
         "{}",
-        json!({"corpus":"synthetic short mainlines; independent canonical SI4 counterpart; exact count + first 25 ordered IDs; continuation count parity","games":n,"samples":15,"build_ns":{"scid":sc_build,"compact":compact_build,"reference_import":ref_import,"reference_index":ref_index},"open_ns":{"cb":cb_open,"scid":sc_open},"results":results})
+        json!({"corpus":"synthetic short mainlines; canonical CBH/2CBH fixtures; exact count + first 25 ordered IDs; continuation count parity","games":n,"samples":15,"build_ns":{"compact":compact_build,"reference_import":ref_import,"reference_index":ref_index},"open_ns":{"cb":cb_open},"results":results})
     );
 }

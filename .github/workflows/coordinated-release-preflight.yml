@@ -45,12 +45,10 @@ jobs:
           python-version: '3.12'
       - name: Retrieve immutable upstream archive set
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh run download 49181344255 -R itshak/cbvault -n staged-cbvault-060-archives -D "$RUNNER_TEMP/upstream"
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/forceply/chessdb/25bfd6e71cb437dd067b79a6cf8b45bb64463732/ci/rehearse-unified-archives.py -o "$RUNNER_TEMP/helpers.py"
+          echo "All current upstream dependencies are published; use the Registry-only native release preparation workflow." >&2
+          exit 1
       - name: Strict staged source packaging and native qualification
         shell: bash
         run: python scripts/stage-plybyte-030.py --bundle "$RUNNER_TEMP/upstream" --helpers "$RUNNER_TEMP/helpers.py" --output "$RUNNER_TEMP/direct-publication"

@@ -10,8 +10,8 @@ rust-version = "1.88"
 repository = "https://github.com/forceply/plybyte"
 
 [workspace.dependencies]
-gigachess = "0.5.1"
-chessdb = { version = "0.4.0", features = ["serde"] }
+gigachess = "0.6.0"
+chessdb = { version = "0.5.0", features = ["serde"] }
 plybyte-core = { path = "crates/plybyte-core", version = "=0.3.0" }
 plybyte = { path = "crates/plybyte", version = "=0.3.0" }
 plybyte-conformance = { path = "crates/plybyte-conformance" }

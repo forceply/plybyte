@@ -12,7 +12,7 @@ PlyByte is ForcePly's own writable database engine: compact binary game storage,
 
 ## Version 0.3.0
 
-The first public Rust and native CLI release is in final registry qualification. The engine is implemented; no crates.io availability or stable physical format is claimed until publication. Pre-1.0 API and storage formats can change. Keep canonical JSONL backups.
+The first public Rust and native CLI release is being prepared for final registry qualification. The engine is implemented; no crates.io availability or stable physical format is claimed until publication. Pre-1.0 API and storage formats can change. Keep canonical JSONL backups.
 
 ### What PlyByte offers
 
@@ -20,8 +20,8 @@ The first public Rust and native CLI release is in final registry qualification.
 - **Chess-aware search:** typed metadata, exact positions, fragments, Material and pawn conditions, annotation membership, variations, move windows, persistence, counts, bounded pagination and separate witnesses.
 - **Native opening exploration:** continuation statistics, ranked game pages and snapshot-bound reusable preparation.
 - **Configurable indexes:** choose compact storage, personal metadata/advanced search or a heavily indexed reference database; opening acceleration is independently configurable.
-- **Direct exchange:** annotated PGN, canonical logical JSONL and optional native CBH/2CBH import through published CBVault 0.6.0, without intermediate PGN.
-- **Shared foundation:** ChessDB 0.4.0, GigaChess 0.5.1, Board96 positions and compact 16-bit moves2.
+- **Direct exchange:** annotated PGN, canonical logical JSONL and optional native CBH/2CBH import through published CBVault 0.7.0, without intermediate PGN.
+- **Shared foundation:** ChessDB 0.5.0, GigaChess 0.6.0, Board96 positions and compact 16-bit moves2.
 
 ## Performance and design trade-offs
 
@@ -35,24 +35,17 @@ Earlier paired native qualification demonstrated the benefits of conservative re
 | Initial fragment | 4.62 ms | 1.92 ms | 2.4× slower |
 | Strict last two moves | 8.78 ms | 5.15 ms | 1.7× slower |
 
-[Historical paired run](https://github.com/forceply/plybyte/actions/runs/47317198597). These are not final 0.3.0 versus published CBVault 0.6.0 results.
+[Historical paired run](https://github.com/forceply/plybyte/actions/runs/47317198597). These historical figures are not results for the current 0.7.0 dependency stack.
 
 Earlier million-game reference-profile qualification measured a counted initial-position page in 0.247 ms and a cached opening aggregate in 0.007 ms. Durable single-game edits and inserts/deletes measured approximately 0.4–2.2 ms in a separate million-game qualification. Index construction and storage costs matter: historical compacted one-million-game files were approximately 389 MB for Compact, 389 MB for Opening-only, 1.12 GB for Personal and 4.63 GB for Reference.
 
 ### Current cross-engine results
 
-The latest direct comparison suites use the released CBVault and ScidVault libraries, official SCID C++, Brett and RuruChess. They confirm expected result counts and ordered fixture IDs, but expose a substantial gap in the current canonical indexed-query path. On identical 100K synthetic PGN games:
+The latest published native driver comparison is the [competitive recovery qualification](docs/qualification/030-native-competitive-recovery.md). On identical 100K classic synthetic fixtures (five workloads, fifteen repetitions, exact count/ordered-ID and continuation parity), PlyByte Reference had the lowest median of all three drivers in 20/20 workload configurations; the external Aix/Ruru suite placed Reference ahead in all 16 matched comparisons. These are synthetic short-mainline workloads; full ChessBase application and private BlindBase comparisons remain unqualified.
 
-| Counted page | PlyByte Reference | Official SCID C++ | ScidVault |
-|---|---:|---:|---:|
-| All games | 14.51 ms | 0.000121 ms | 1.97 ms |
-| Event | 20.34 ms | 0.608 ms | 0.669 ms |
-| Root position | 41.20 ms | 0.084 ms | 35.52 ms |
-| After e4 | 75.05 ms | 0.293 ms | 37.18 ms |
+The current integration updates the foundation to ChessDB 0.5.0, GigaChess 0.6.0 and optional CBVault 0.7.0. Local parity-gated comparisons on that stack preserved expected outputs and placed Reference below CBVault 0.7.0 and the isolated ScidVault 0.2.0 comparator in all matched workloads; six-platform hosted CI on this exact revision has not yet run. No universal fastest-database claim is made.
 
-These warm queries exclude import/index construction. SCID uses its native filter/search fast paths; the corpus consists of short standard-start games. In a separate 100K job, RuruChess's indexed e4 lookup measured 0.047 ms versus 70.82 ms for PlyByte Reference. Historical selective structural-search wins above are not proof of current competitive leadership. Native correctness and six-platform packaging passed; publication remains pending targeted canonical index-path performance remediation. En Croissant/Aix and realistic-corpus jobs failed during preparation, not query measurement.
-
-[Performance evidence and comparison boundaries](docs/performance-0.3.md) · [Native qualification](https://github.com/forceply/plybyte/actions/runs/49180608018)
+[Performance evidence and comparison boundaries](docs/performance-0.3.md) · [Native competitive recovery](docs/qualification/030-native-competitive-recovery.md)
 
 ## Architecture
 
