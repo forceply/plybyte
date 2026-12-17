@@ -70,6 +70,41 @@ fn stream_digest(
     .unwrap()
 }
 
+
+fn batch_stream_digest(
+    db: &NativeDatabase,
+    queries: &[q::Query],
+    mode: u8,
+    dense: Option<&dense_evidence::Dense>,
+    c: &Cancel,
+) -> (u64, u64, String) {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    let mut total_games = 0u64;
+    let mut total_witnesses = 0u64;
+    for q in queries {
+        let (g, w, d) = stream_digest(db, q, mode, dense, c);
+        total_games += g;
+        total_witnesses += w;
+        hash.update(g.to_le_bytes());
+        hash.update(w.to_le_bytes());
+        hash.update(d.as_bytes());
+    }
+    (total_games, total_witnesses, format!("{:x}", hash.finalize()))
+}
+
+fn median_ms(mut samples_ns: Vec<u64>) -> f64 {
+    samples_ns.sort_unstable();
+    let n = samples_ns.len();
+    let ns = if n == 0 {
+        0.0
+    } else if n % 2 == 1 {
+        samples_ns[n / 2] as f64
+    } else {
+        (samples_ns[n / 2 - 1] as f64 + samples_ns[n / 2] as f64) / 2.0
+    };
+    (ns / 1_000_000.0 * 1000.0).round() / 1000.0
+}
 fn main() {
     let a: Vec<_> = std::env::args().collect();
     assert!(
@@ -82,6 +117,8 @@ fn main() {
                         | "--dense-witness"
                         | "--prepared-witness"
                         | "--conditional-dense"
+                        | "--full-vs-adaptive-plus"
+                        | "--adaptive-plus-scale"
                 )
     );
     let dir = Path::new(&a[2]);
@@ -93,6 +130,247 @@ fn main() {
     let c = Cancel::default();
     let src = NativeDatabase::open_read_only(Path::new(&a[1]), opts).unwrap();
     let count = src.read(&c, |s| s.count()).unwrap();
+    if a.get(3).is_some_and(|a| a == "--adaptive-plus-scale") {
+        let compact_path = dir.join("compact.pb");
+        let t = Instant::now();
+        let compact_bytes = src.compact_copy(&compact_path).unwrap();
+        let compact_copy_ns = t.elapsed().as_nanos() as u64;
+        let adaptive_path = dir.join("adaptive.pb");
+        let t = Instant::now();
+        src.compact_copy(&adaptive_path).unwrap();
+        let adaptive = NativeDatabase::open(&adaptive_path, opts).unwrap();
+        let e4 = Start::Fen {
+            fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1".into(),
+            chess960: false,
+        };
+        let sid = adaptive
+            .configure_research_hybrid_layout(
+                adaptive.snapshot_id().unwrap(),
+                &[Start::Standard, e4],
+                512,
+                true,
+                &c,
+            )
+            .unwrap();
+        let sid = adaptive.configure_research_metadata(sid, &c).unwrap();
+        adaptive
+            .read(&c, |s| {
+                assert_eq!(s.id(), sid);
+                assert_eq!(s.verify()?, usize::try_from(count).unwrap());
+                assert_eq!(s.verify_research_hybrid()?, usize::try_from(count).unwrap());
+                assert_eq!(s.verify_research_metadata()?, usize::try_from(count).unwrap());
+                Ok(())
+            })
+            .unwrap();
+        let adaptive_ready_ns = t.elapsed().as_nanos() as u64;
+        let adaptive_bytes = adaptive
+            .compact_copy(&dir.join("adaptive-compact.pb"))
+            .unwrap();
+        let all = q::VariationScope::AllVariations;
+        let corpus = dense_evidence::corpus_counts_above(&src, 32, &c).unwrap();
+        let count_ge_64 = corpus.counts.values().filter(|&&v| v >= 64).count();
+        let count_ge_32 = corpus.counts.len();
+
+        // Collect 72 held-out depth probes (12 per depth: 2, 4, 8, 16, 24, 32)
+        // + 4-game full mainline sweep (plies 2,4,6,8,12,16,20,24)
+        let (probes, sweep_queries) = src
+            .read(&c, |s| {
+                let mut seen = BTreeSet::new();
+                let mut probes = Vec::new();
+                for (depth, offset) in [
+                    (2usize, 101u64),
+                    (4, 211),
+                    (8, 307),
+                    (16, 401),
+                    (24, 503),
+                    (32, 601),
+                ] {
+                    let mut added = 0usize;
+                    for i in 0..1024u64 {
+                        let raw = 1 + (offset + i * 7919) % count;
+                        let v = match s.mainline(GameId(raw)) {
+                            Ok(v) => v,
+                            Err(plybyte_core::Error::NotFound) => continue,
+                            Err(e) => return Err(e),
+                        };
+                        if v.start() != &Start::Standard || v.len() < depth {
+                            continue;
+                        }
+                        let mut b = v.start().board()?;
+                        for w in v.moves().take(depth) {
+                            b.play(Move::from_word(w)).unwrap();
+                        }
+                        let target = q::ExactPosition::from_board(&b);
+                        let key = plybyte_index::disk::research_exact_key(&target);
+                        if !seen.insert(key) {
+                            continue;
+                        }
+                        probes.push((depth, target, query(&b, all, 1, u16::MAX, 1).with_projection(q::Projection::AllWitnesses)));
+                        added += 1;
+                        if added == 12 {
+                            break;
+                        }
+                    }
+                    assert_eq!(added, 12, "scale probe diversity at depth {depth}");
+                }
+                let mut sweep = Vec::new();
+                let mut games_added = 0usize;
+                for i in 0..512u64 {
+                    let raw = 1 + (911 + i * 3571) % count;
+                    let v = match s.mainline(GameId(raw)) {
+                        Ok(v) => v,
+                        Err(plybyte_core::Error::NotFound) => continue,
+                        Err(e) => return Err(e),
+                    };
+                    if v.start() != &Start::Standard || v.len() < 24 {
+                        continue;
+                    }
+                    let mut b = v.start().board()?;
+                    for (ply_idx, w) in v.moves().take(24).enumerate() {
+                        b.play(Move::from_word(w)).unwrap();
+                        let ply = ply_idx + 1;
+                        if matches!(ply, 2 | 4 | 6 | 8 | 12 | 16 | 20 | 24) {
+                            sweep.push(query(&b, all, 1, u16::MAX, 1).with_projection(q::Projection::AllWitnesses));
+                        }
+                    }
+                    games_added += 1;
+                    if games_added == 4 {
+                        break;
+                    }
+                }
+                Ok((probes, sweep))
+            })
+            .unwrap();
+
+        let e4_board = {
+            let mut b = Board::startpos();
+            for m in b.legal_moves() {
+                if format!("{m}") == "e2e4" {
+                    b.play(m).unwrap();
+                    break;
+                }
+            }
+            b
+        };
+        let workloads: Vec<(&str, Vec<q::Query>)> = vec![
+            ("e4", vec![query(&e4_board, all, 1, u16::MAX, 1).with_projection(q::Projection::AllWitnesses)]),
+            ("probe-ply-4", vec![probes.iter().find(|p| p.0 == 4).unwrap().2.clone()]),
+            ("probe-ply-8", vec![probes.iter().find(|p| p.0 == 8).unwrap().2.clone()]),
+            ("probe-ply-16", vec![probes.iter().find(|p| p.0 == 16).unwrap().2.clone()]),
+            ("game-sweep-32", sweep_queries),
+        ];
+        let mut expected_workloads = Vec::new();
+        for (wname, qs) in &workloads {
+            let exp = batch_stream_digest(&adaptive, qs, 4, None, &c);
+            expected_workloads.push((*wname, qs.clone(), exp));
+        }
+
+        let mut variant_reports = Vec::new();
+        for (name, threshold, span, cap) in [
+            ("density64-span16k", 64u64, 16_384u64, 65_536usize),
+            ("density32-span16k", 32u64, 16_384u64, 131_072usize),
+        ] {
+            let (selected, eligible, truncated, selected_corpus_hits) =
+                dense_evidence::select_threshold(&corpus.counts, threshold, cap);
+            let variant_dir = dir.join(format!("scale-{name}"));
+            std::fs::create_dir_all(&variant_dir).unwrap();
+            let t = Instant::now();
+            let dense = dense_evidence::Dense::build_selected_with_span(
+                &src,
+                &variant_dir,
+                name,
+                &selected,
+                span,
+                &c,
+            );
+            let total_build_ns = t.elapsed().as_nanos() as u64;
+            let mut covered_by_depth = BTreeMap::<usize, (u64, u64)>::new();
+            let mut covered_total = 0u64;
+            for (depth, target, _) in &probes {
+                let e = covered_by_depth.entry(*depth).or_insert((0, 0));
+                e.1 += 1;
+                if dense.covers_key(target) {
+                    e.0 += 1;
+                    covered_total += 1;
+                }
+            }
+            let mut w_reports = Vec::new();
+            for (wname, qs, exp) in &expected_workloads {
+                let covered_qs = qs.iter().filter(|q| dense.covers(q)).count();
+                let mut prep_ns = Vec::new();
+                let mut cond_ns = Vec::new();
+                for i in 0..6 {
+                    for n in 0..2 {
+                        let mode = if (i + n) % 2 == 0 { 4u8 } else { 3u8 };
+                        let t = Instant::now();
+                        let actual = batch_stream_digest(
+                            &adaptive,
+                            qs,
+                            mode,
+                            (mode == 3).then_some(&dense),
+                            &c,
+                        );
+                        let ns = t.elapsed().as_nanos() as u64;
+                        assert_eq!(actual, *exp, "{name} {wname} mode={mode}");
+                        if i > 0 {
+                            if mode == 4 { prep_ns.push(ns); } else { cond_ns.push(ns); }
+                        }
+                    }
+                }
+                w_reports.push(json!({
+                    "workload": wname,
+                    "queries": qs.len(),
+                    "covered_queries": covered_qs,
+                    "matched_games": exp.0,
+                    "witnesses": exp.1,
+                    "prepared_median_ms": median_ms(prep_ns),
+                    "adaptive_plus_median_ms": median_ms(cond_ns),
+                }));
+            }
+            variant_reports.push(json!({
+                "name": name,
+                "threshold": threshold,
+                "span": span,
+                "selected": selected.len(),
+                "eligible": eligible,
+                "truncated": truncated,
+                "selected_corpus_hits": selected_corpus_hits,
+                "isolated_bytes": dense.bytes,
+                "payload_bytes": dense.payload_bytes,
+                "rows": dense.rows,
+                "hits": dense.hits,
+                "build_ns": dense.build_ns,
+                "total_build_ns": total_build_ns,
+                "adaptive_plus_isolated_bytes": adaptive_bytes + dense.bytes,
+                "ratio_vs_compact": ((adaptive_bytes + dense.bytes) as f64 / compact_bytes as f64 * 1000.0).round() / 1000.0,
+                "ratio_vs_adaptive": ((adaptive_bytes + dense.bytes) as f64 / adaptive_bytes as f64 * 1000.0).round() / 1000.0,
+                "coverage": {
+                    "total": probes.len(),
+                    "covered": covered_total,
+                    "by_depth": covered_by_depth.into_iter().map(|(d, (cov, tot))| json!({"depth": d, "covered": cov, "total": tot})).collect::<Vec<_>>(),
+                },
+                "workloads": w_reports,
+            }));
+        }
+        println!(
+            "{}",
+            json!({
+                "records": count,
+                "compact_bytes": compact_bytes,
+                "adaptive_bytes": adaptive_bytes,
+                "compact_copy_ns": compact_copy_ns,
+                "adaptive_ready_verified_ns": adaptive_ready_ns,
+                "corpus_total_hits": corpus.total_hits,
+                "corpus_scan_ns": corpus.scan_ns,
+                "positions_ge_32": count_ge_32,
+                "positions_ge_64": count_ge_64,
+                "variants": variant_reports,
+                "scope": "standard 1M scale qualification of Adaptive+ compact-span conditional dense occurrence index vs prepared Adaptive V7; 5 timed paired iterations; complete SHA-256 canonical evidence parity; isolated experimental tables"
+            })
+        );
+        return;
+    }
+
     let (sample, b, ply, anchor, alt) = src
         .read(&c, |s| {
             for raw in 1..=count.min(8192) {
@@ -214,6 +492,269 @@ fn main() {
             Ok(())
         })
         .unwrap();
+    }
+
+    if a.get(3).is_some_and(|a| a == "--full-vs-adaptive-plus") {
+        let corpus = dense_evidence::corpus_counts(&src, &c).unwrap();
+        let mut band_1 = 0u64;
+        let mut band_2_3 = 0u64;
+        let mut band_4_7 = 0u64;
+        let mut band_8_15 = 0u64;
+        let mut band_16_31 = 0u64;
+        let mut band_32_63 = 0u64;
+        let mut band_64_plus = 0u64;
+        for &v in corpus.counts.values() {
+            match v {
+                1 => band_1 += 1,
+                2..=3 => band_2_3 += 1,
+                4..=7 => band_4_7 += 1,
+                8..=15 => band_8_15 += 1,
+                16..=31 => band_16_31 += 1,
+                32..=63 => band_32_63 += 1,
+                _ => band_64_plus += 1,
+            }
+        }
+
+        // Collect real chess workloads from the corpus:
+        // 1. midfreq (4..=31 occurrences): 16 distinct positions
+        // 2. rare_recurring (2..=3 occurrences): 16 distinct positions
+        // 3. deep_singletons (1 occurrence, ply 16..=32): 16 distinct positions
+        // 4. game_sweep (4 full games x 8 plies [2,4,6,8,12,16,20,24] = 32 positions)
+        let (midfreq_qs, rare_rec_qs, singleton_qs, sweep_qs, probes) = src
+            .read(&c, |s| {
+                let mut seen_mid = BTreeSet::new();
+                let mut seen_rare = BTreeSet::new();
+                let mut seen_sing = BTreeSet::new();
+                let mut midfreq = Vec::new();
+                let mut rare_rec = Vec::new();
+                let mut singletons = Vec::new();
+                for i in 0..8192u64 {
+                    if midfreq.len() == 16 && rare_rec.len() == 16 && singletons.len() == 16 {
+                        break;
+                    }
+                    let raw = 1 + (137 + i * 7919) % count;
+                    let v = match s.mainline(GameId(raw)) {
+                        Ok(v) => v,
+                        Err(plybyte_core::Error::NotFound) => continue,
+                        Err(e) => return Err(e),
+                    };
+                    if v.start() != &Start::Standard || v.len() < 24 {
+                        continue;
+                    }
+                    let mut b = v.start().board()?;
+                    for (idx, w) in v.moves().take(32).enumerate() {
+                        b.play(Move::from_word(w)).unwrap();
+                        let ply = idx + 1;
+                        let target = q::ExactPosition::from_board(&b);
+                        let key = plybyte_index::disk::research_exact_key(&target);
+                        let freq = corpus.counts.get(&key).copied().unwrap_or(0);
+                        if (4..=31).contains(&freq) && midfreq.len() < 16 && seen_mid.insert(key) {
+                            midfreq.push(query(&b, all, 1, u16::MAX, 1).with_projection(q::Projection::AllWitnesses));
+                        } else if (2..=3).contains(&freq) && rare_rec.len() < 16 && seen_rare.insert(key) {
+                            rare_rec.push(query(&b, all, 1, u16::MAX, 1).with_projection(q::Projection::AllWitnesses));
+                        } else if freq == 1 && ply >= 16 && singletons.len() < 16 && seen_sing.insert(key) {
+                            singletons.push(query(&b, all, 1, u16::MAX, 1).with_projection(q::Projection::AllWitnesses));
+                        }
+                    }
+                }
+                let mut sweep = Vec::new();
+                let mut games_added = 0usize;
+                for i in 0..512u64 {
+                    let raw = 1 + (911 + i * 3571) % count;
+                    let v = match s.mainline(GameId(raw)) {
+                        Ok(v) => v,
+                        Err(plybyte_core::Error::NotFound) => continue,
+                        Err(e) => return Err(e),
+                    };
+                    if v.start() != &Start::Standard || v.len() < 24 {
+                        continue;
+                    }
+                    let mut b = v.start().board()?;
+                    for (idx, w) in v.moves().take(24).enumerate() {
+                        b.play(Move::from_word(w)).unwrap();
+                        let ply = idx + 1;
+                        if matches!(ply, 2 | 4 | 6 | 8 | 12 | 16 | 20 | 24) {
+                            sweep.push(query(&b, all, 1, u16::MAX, 1).with_projection(q::Projection::AllWitnesses));
+                        }
+                    }
+                    games_added += 1;
+                    if games_added == 4 {
+                        break;
+                    }
+                }
+                let mut seen_p = BTreeSet::new();
+                let mut probes = Vec::new();
+                for (depth, offset) in [(2usize, 101u64), (4, 211), (8, 307), (16, 401), (24, 503), (32, 601)] {
+                    let mut added = 0usize;
+                    for i in 0..512u64 {
+                        let raw = 1 + (offset + i * 7919) % count;
+                        let v = match s.mainline(GameId(raw)) {
+                            Ok(v) => v,
+                            Err(plybyte_core::Error::NotFound) => continue,
+                            Err(e) => return Err(e),
+                        };
+                        if v.start() != &Start::Standard || v.len() < depth {
+                            continue;
+                        }
+                        let mut b = v.start().board()?;
+                        for w in v.moves().take(depth) {
+                            b.play(Move::from_word(w)).unwrap();
+                        }
+                        let target = q::ExactPosition::from_board(&b);
+                        let key = plybyte_index::disk::research_exact_key(&target);
+                        if !seen_p.insert(key) {
+                            continue;
+                        }
+                        probes.push((depth, target));
+                        added += 1;
+                        if added == 12 {
+                            break;
+                        }
+                    }
+                }
+                Ok((midfreq, rare_rec, singletons, sweep, probes))
+            })
+            .unwrap();
+
+        let workloads: Vec<(&str, Vec<q::Query>)> = vec![
+            ("root", vec![query(&Board::startpos(), all, 1, u16::MAX, 1).with_projection(q::Projection::AllWitnesses)]),
+            ("branch", vec![branch.clone().with_projection(q::Projection::AllWitnesses)]),
+            ("midfreq-4-31-batch16", midfreq_qs),
+            ("rare-recurring-2-3-batch16", rare_rec_qs),
+            ("game-sweep-32", sweep_qs),
+            ("deep-singleton-batch16", singleton_qs),
+        ];
+        let mut expected_workloads = Vec::new();
+        for (wname, qs) in &workloads {
+            let exp = batch_stream_digest(&src, qs, 0, None, &c);
+            expected_workloads.push((*wname, qs.clone(), exp));
+        }
+
+        let specs: Vec<(&str, u64, u64, usize)> = vec![
+            ("adaptive-plus-density64", 64, 16_384, 32_768),
+            ("adaptive-plus-density32", 32, 16_384, 65_536),
+            ("adaptive-plus-density16", 16, 16_384, 131_072),
+            ("adaptive-plus-density8", 8, 16_384, 262_144),
+            ("full-recurring-packed-ge2", 2, 4_096, usize::MAX),
+        ];
+        let mut variant_reports = Vec::new();
+        for (name, threshold, span, cap) in specs {
+            let (selected, eligible, truncated, selected_corpus_hits) =
+                dense_evidence::select_threshold(&corpus.counts, threshold, cap);
+            let variant_dir = dir.join(format!("fva-{name}"));
+            std::fs::create_dir_all(&variant_dir).unwrap();
+            let t = Instant::now();
+            let dense = dense_evidence::Dense::build_selected_with_span(
+                &src,
+                &variant_dir,
+                name,
+                &selected,
+                span,
+                &c,
+            );
+            let total_build_ns = t.elapsed().as_nanos() as u64;
+            let mut covered_by_depth = BTreeMap::<usize, (u64, u64)>::new();
+            let mut covered_total = 0u64;
+            for (depth, target) in &probes {
+                let e = covered_by_depth.entry(*depth).or_insert((0, 0));
+                e.1 += 1;
+                if dense.covers_key(target) {
+                    e.0 += 1;
+                    covered_total += 1;
+                }
+            }
+            let mut w_reports = Vec::new();
+            for (wname, qs, exp) in &expected_workloads {
+                let covered_qs = qs.iter().filter(|q| dense.covers(q)).count();
+                let mut prep_ns = Vec::new();
+                let mut full_ns = Vec::new();
+                let mut cond_ns = Vec::new();
+                for i in 0..11 {
+                    for n in 0..3 {
+                        let (arm, mode) = [("prepared", 4u8), ("full", 2u8), ("conditional", 3u8)][(i + n) % 3];
+                        let t = Instant::now();
+                        let actual = batch_stream_digest(
+                            if mode == 2 { &full } else { &adaptive },
+                            qs,
+                            mode,
+                            (mode == 3).then_some(&dense),
+                            &c,
+                        );
+                        let ns = t.elapsed().as_nanos() as u64;
+                        assert_eq!(actual, *exp, "{name} {wname} {arm}");
+                        if i > 0 {
+                            match mode {
+                                4 => prep_ns.push(ns),
+                                2 => full_ns.push(ns),
+                                _ => cond_ns.push(ns),
+                            }
+                        }
+                    }
+                }
+                w_reports.push(json!({
+                    "workload": wname,
+                    "queries": qs.len(),
+                    "covered_queries": covered_qs,
+                    "matched_games": exp.0,
+                    "witnesses": exp.1,
+                    "prepared_median_ms": median_ms(prep_ns),
+                    "full_legacy_median_ms": median_ms(full_ns),
+                    "variant_median_ms": median_ms(cond_ns),
+                }));
+            }
+            variant_reports.push(json!({
+                "name": name,
+                "threshold": threshold,
+                "span": span,
+                "selected": selected.len(),
+                "eligible": eligible,
+                "truncated": truncated,
+                "selected_corpus_hits": selected_corpus_hits,
+                "isolated_bytes": dense.bytes,
+                "payload_bytes": dense.payload_bytes,
+                "rows": dense.rows,
+                "hits": dense.hits,
+                "build_ns": dense.build_ns,
+                "total_build_ns": total_build_ns,
+                "adaptive_plus_isolated_bytes": adaptive_bytes + dense.bytes,
+                "ratio_vs_compact": ((adaptive_bytes + dense.bytes) as f64 / compact_bytes as f64 * 1000.0).round() / 1000.0,
+                "ratio_vs_adaptive": ((adaptive_bytes + dense.bytes) as f64 / adaptive_bytes as f64 * 1000.0).round() / 1000.0,
+                "ratio_vs_full_legacy": ((adaptive_bytes + dense.bytes) as f64 / full_bytes as f64 * 1000.0).round() / 1000.0,
+                "coverage": {
+                    "total": probes.len(),
+                    "covered": covered_total,
+                    "by_depth": covered_by_depth.into_iter().map(|(d, (cov, tot))| json!({"depth": d, "covered": cov, "total": tot})).collect::<Vec<_>>(),
+                },
+                "workloads": w_reports,
+            }));
+        }
+        println!(
+            "{}",
+            json!({
+                "records": count,
+                "compact_bytes": compact_bytes,
+                "adaptive_bytes": adaptive_bytes,
+                "full_bytes": full_bytes,
+                "compact_copy_ns": compact_copy_ns,
+                "adaptive_ready_verified_ns": adaptive_ready_ns,
+                "full_ready_verified_ns": full_ready_ns,
+                "corpus_unique_positions": corpus.counts.len(),
+                "corpus_total_hits": corpus.total_hits,
+                "corpus_scan_ns": corpus.scan_ns,
+                "frequency_bands": {
+                    "eq_1": band_1,
+                    "2_to_3": band_2_3,
+                    "4_to_7": band_4_7,
+                    "8_to_15": band_8_15,
+                    "16_to_31": band_16_31,
+                    "32_to_63": band_32_63,
+                    "ge_64": band_64_plus,
+                },
+                "variants": variant_reports,
+                "scope": "original rich 100K corpus; Full (legacy Reference & packed Full-Recurring >=2) vs Adaptive V7 & Adaptive+ (density64/32/16/8, compact span); 10 timed paired blocks; complete SHA-256 canonical evidence parity; isolated experimental tables"
+            })
+        );
+        return;
     }
     if a.get(3).is_some_and(|a| a == "--conditional-dense") {
         struct Probe {

@@ -16,12 +16,13 @@ use std::{
 pub type Key = [u8; 40];
 const SPAN: u64 = 128;
 const MAX_SELECTED: usize = 17;
-const MAX_BUFFER: usize = 64 * 1024 * 1024;
+const MAX_BUFFER: usize = 256 * 1024 * 1024;
 const MAP_SIZE: usize = 8usize << 30;
 pub struct Dense {
     env: Env,
     table: Database<Bytes, Bytes>,
     selected: BTreeSet<Key>,
+    pub span: u64,
     pub bytes: u64,
     pub build_ns: u64,
     pub rows: u64,
@@ -118,6 +119,59 @@ pub fn corpus_counts(src: &NativeDatabase, c: &Cancel) -> Result<CorpusCounts> {
         scan_ns: t.elapsed().as_nanos() as u64,
     })
 }
+pub fn corpus_counts_above(
+    src: &NativeDatabase,
+    min_threshold: u8,
+    c: &Cancel,
+) -> Result<CorpusCounts> {
+    assert!(min_threshold >= 2);
+    let t = Instant::now();
+    const SLOTS: usize = 1 << 26; // 64 MiB saturating byte sketch
+    const MASK: usize = SLOTS - 1;
+    let slot = |k: &Key| -> usize {
+        let a = u64::from_le_bytes(k[0..8].try_into().unwrap());
+        let b = u64::from_le_bytes(k[8..16].try_into().unwrap());
+        let h = a.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ b.rotate_left(29);
+        (h as usize) & MASK
+    };
+    let mut sketch = vec![0u8; SLOTS];
+    let mut total_hits = 0u64;
+    src.read(c, |s| {
+        let count = s.count()?;
+        for raw in 1..=count {
+            c.check()?;
+            let g = s.game(GameId(raw))?;
+            Index::visit_game_positions(&g, Scope::AllVariations, c, |k, _| {
+                total_hits += 1;
+                let idx = slot(&k);
+                sketch[idx] = sketch[idx].saturating_add(1);
+                Ok(())
+            })?;
+        }
+        Ok(())
+    })?;
+    let counts = src.read(c, |s| {
+        let count = s.count()?;
+        let mut counts = HashMap::<Key, u64>::new();
+        for raw in 1..=count {
+            c.check()?;
+            let g = s.game(GameId(raw))?;
+            Index::visit_game_positions(&g, Scope::AllVariations, c, |k, _| {
+                if sketch[slot(&k)] >= min_threshold {
+                    *counts.entry(k).or_insert(0) += 1;
+                }
+                Ok(())
+            })?;
+        }
+        counts.retain(|_, v| *v >= u64::from(min_threshold));
+        Ok(counts)
+    })?;
+    Ok(CorpusCounts {
+        counts,
+        total_hits,
+        scan_ns: t.elapsed().as_nanos() as u64,
+    })
+}
 pub fn select_threshold(
     counts: &HashMap<Key, u64>,
     min_occurrences: u64,
@@ -150,6 +204,17 @@ impl Dense {
         selected: &BTreeSet<Key>,
         c: &Cancel,
     ) -> Self {
+        Self::build_selected_with_span(src, dir, stem, selected, SPAN, c)
+    }
+    pub fn build_selected_with_span(
+        src: &NativeDatabase,
+        dir: &Path,
+        stem: &str,
+        selected: &BTreeSet<Key>,
+        span: u64,
+        c: &Cancel,
+    ) -> Self {
+        assert!(span > 0);
         let path = dir.join(format!("{stem}.pb"));
         let env = open(&path, false);
         let mut w = env.write_txn().unwrap();
@@ -187,7 +252,7 @@ impl Dense {
                 let g = s.game(id)?;
                 assert_eq!(g.header.id, id);
                 assert_eq!(g.start, Start::Standard);
-                let next = raw / SPAN;
+                let next = raw / span;
                 if group != Some(next) {
                     if let Some(old) = group {
                         flush(&mut w, old, &mut blocks)?;
@@ -244,6 +309,7 @@ impl Dense {
             env: copy,
             table: ct,
             selected: selected.clone(),
+            span,
             bytes: std::fs::metadata(compact).unwrap().len(),
             build_ns,
             rows,
@@ -297,7 +363,7 @@ impl Dense {
             let hs = research_decode_occurrences(v, c)?;
             for block in hs.chunk_by(|a, b| a.game == b.game) {
                 let id = block[0].game;
-                assert_eq!(id.0 / SPAN, group);
+                assert_eq!(id.0 / self.span, group);
                 assert!(last.is_none_or(|x| x < id));
                 last = Some(id);
                 let mut ws = Vec::new();
