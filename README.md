@@ -1,18 +1,29 @@
 <p align="center">
-  <img src="./assets/logo.png" width="220" alt="PlyByte logo — compact binary chess encoding" />
+  <img src="https://raw.githubusercontent.com/forceply/plybyte/main/assets/logo.png" width="220" alt="PlyByte logo" />
 </p>
 
-# PlyByte
+<h1 align="center">PlyByte</h1>
 
-**Native, transactional chess database engine for Rust.**
+<p align="center">
+  <strong>Native, transactional chess database engine for Rust.</strong><br />
+  Compact binary storage · durable edits · configurable indexes · chess-aware search. Experimental; not yet published.
+</p>
 
-PlyByte is ForcePly's own writable database engine: compact binary game storage, durable edits, configurable indexes and high-performance chess search. One shared ChessDB query contract serves both personal game collections and large reference databases, while the native LMDB engine owns storage and execution.
+<p align="center">
+  <a href="https://github.com/forceply/plybyte/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT license"></a>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-1.88%2B-orange?style=flat-square" alt="Rust 1.88 or newer"></a>
+  <img src="https://img.shields.io/badge/status-experimental-orange?style=flat-square" alt="Experimental; unreleased">
+</p>
 
-[![Rust 1.88+](https://img.shields.io/badge/Rust-1.88%2B-orange)](https://www.rust-lang.org/) [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+<p align="center">
+  <a href="https://forceply.com/libraries">ForcePly libraries</a> · <a href="https://github.com/forceply/plybyte">Source repository</a>
+</p>
 
-## Version 0.3.0
+---
 
-The first public Rust and native CLI release is in final registry qualification. The engine is implemented; [full release preparation source](https://github.com/forceply/plybyte/tree/144ceb4d46cb33a58144737b9460dc2b31a4d612) is available. No crates.io availability or stable physical format is claimed until publication. Pre-1.0 API and storage formats can change. Keep canonical JSONL backups.
+## Experimental 0.3.0 candidate
+
+The first public Rust and native CLI release is not yet published; registry qualification is ongoing. The engine is implemented; [full release preparation source](https://github.com/forceply/plybyte/tree/144ceb4d46cb33a58144737b9460dc2b31a4d612) is available. No crates.io availability or stable physical format is claimed until publication. Pre-1.0 API and storage formats can change. Keep canonical JSONL backups.
 
 ### What PlyByte offers
 
@@ -112,17 +123,23 @@ should depend on the public facade. The non-default research feature exposes
 qualification controls, not a supported consumer query API. Python and npm
 bindings are not part of this release.
 
-## Related projects
+## ForcePly ecosystem
 
-- [GigaChess](https://github.com/itshak/gigachess-rs): chess rules, Board96 and moves2.
-- [ChessDB](https://github.com/forceply/chessdb): shared native query contracts.
-- [CBVault](https://github.com/itshak/cbvault): native ChessBase access.
-- [ScidVault](https://github.com/forceply/scidvault): native SCID access.
-- [PlyBridge](https://github.com/itshak/plybridge): database conversion application.
+PlyByte is an experimental writable native database engine, not a released library.
+
+- [ChessDB](https://github.com/forceply/chessdb) — Shared typed query, record and capability contracts.
+- [GigaChess Rust](https://github.com/forceply/gigachess-rs) — Native chess rules, Board96 and moves2.
+- [CBVault](https://github.com/itshak/cbvault) — Read ChessBase databases, opening books and archives directly.
+- [ScidVault](https://github.com/forceply/scidvault) — Read SCID v3/v4/v5 and export fresh SI4 databases.
+- [PgnVault](https://github.com/forceply/pgnvault) — Parse, validate, stream and edit PGN; optional native ChessDB driver.
+
+Choose only the libraries you need. Each is independently distributed; check the compatibility matrix before combining different published Rust versions.
+
+[Explore ForcePly](https://forceply.com/libraries) · [Architecture and compatibility](https://forceply.com/developers#compatibility)
 
 See [integration evidence](https://github.com/forceply/plybyte/blob/144ceb4d46cb33a58144737b9460dc2b31a4d612/docs/canonical-native-v03-integration.md),
 [release preparation](https://github.com/forceply/plybyte/blob/144ceb4d46cb33a58144737b9460dc2b31a4d612/release/README.md), and the
-[ForcePly repository](https://github.com/forceply/plybyte).
+[ForcePly ecosystem](https://forceply.com/libraries).
 The supported distribution targets are Linux, macOS and Windows on x64
 and ARM64; final release receipts establish the exact qualified packages.
 Historical research documents retain their original context.
