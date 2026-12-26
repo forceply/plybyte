@@ -1,8 +1,8 @@
 ## 1. Convergence and profile decision
 - [ ] Audit ancestry and all applicable existing OpenSpec tasks; select exact safe integration base and reconcile main branding.
 - [ ] Recompute raw profile artifacts; inventory production code vs isolated research; port only selected, provably complete implementations.
-- [ ] Select Compact/Adaptive/Full (or fewer if unsupported), document profile semantics, exact fallback, persisted format and migration/backup ADR.
-- [ ] Qualify adaptive index build, lookup, mutation, cancellation, compaction, recovery and singleton/deep fallback; preserve distinct Full performance where useful.
+- [ ] Select Compact/Adaptive/Extended Adaptive (or two if extended fails production gates; legacy Full is comparison-only), document profile semantics, exact fallback, persisted format and migration/backup ADR.
+- [ ] Qualify V7 adaptive index build, lookup, mutation, cancellation, compaction, recovery and singleton/deep exact fallback. Integrate compact-span conditional occurrence layer for Extended Adaptive; compare density64/32 and packed recurring >=2 only as justified by the archived results, demonstrate meaningful distinct utility and qualify lifecycle at 1M.
 
 ## 2. Current ecosystem and native interchange
 - [ ] Pin exact published registry GigaChess/ChessDB/Exec/conformance and optional CBVault; verify nominal identities/checksums and no Git dependencies.

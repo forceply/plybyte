@@ -4,7 +4,7 @@ The native engine, publication rehearsal and comparative recovery exist but main
 
 ## What Changes
 
-- Converge the accepted native implementation with the latest measured index research, preserve provenance, and select only qualified physical profiles.
+- Converge the accepted native implementation with the latest measured index research, preserve provenance, and qualify Compact, Adaptive (V7 default) and Extended Adaptive (conditional compact occurrence layer), keeping legacy Full as a research control rather than a public profile.
 - Pin current published common libraries (GigaChess 0.6.0, ChessDB and Exec 0.5.0, CBVault 0.8.0 initially; requalify any subsequent published update). Integrate independent PgnVault 0.2.0 for PGN-only work where exact semantic parity and a material benefit are demonstrated.
 - Finish storage, query, transactional, interchange, 1M performance, external comparator and packaging qualification on one immutable candidate.
 - Reconcile the main presentation history without force-pushing; retain truthful claims, exact evidence, and maintainer-controlled publication gates.
