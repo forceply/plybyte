@@ -35,6 +35,15 @@ use std::{
 mod native_query;
 #[path = "opening_cache.rs"]
 mod opening_cache;
+#[cfg(feature = "research")]
+#[path = "research_hybrid.rs"]
+mod research_hybrid;
+#[cfg(feature = "research")]
+#[path = "research_metadata.rs"]
+mod research_metadata;
+#[cfg(feature = "research")]
+#[path = "research_summary.rs"]
+mod research_summary;
 use native_query::NativeDomain;
 fn projected_record_kind(bytes: &[u8]) -> Result<RecordKind> {
     use bincode::Options;
@@ -3501,6 +3510,104 @@ impl Pinned<'_> {
         use_summary: bool,
         optimize: bool,
     ) -> Result<(chessdb_exec::query::MeasuredPage, AnnotationExecutionStats)> {
+        self.execute_query_page_access(
+            query,
+            request,
+            c,
+            use_summary,
+            optimize,
+            false,
+            false,
+            false,
+            false,
+            false,
+        )
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn shared_query_page_ordered_screen(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+        c: &Cancel,
+    ) -> Result<chessdb_exec::query::MeasuredPage> {
+        Ok(self
+            .execute_query_page_access(
+                query, request, c, false, true, true, false, false, false, false,
+            )?
+            .0)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn shared_query_page_hybrid_screen(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+        c: &Cancel,
+    ) -> Result<chessdb_exec::query::MeasuredPage> {
+        Ok(self
+            .execute_query_page_access(
+                query, request, c, false, true, false, true, false, false, false,
+            )?
+            .0)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn shared_query_page_adaptive_order(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+        c: &Cancel,
+    ) -> Result<chessdb_exec::query::MeasuredPage> {
+        Ok(self
+            .execute_query_page_access(
+                query, request, c, false, true, false, true, false, false, true,
+            )?
+            .0)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn shared_query_page_full_next(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+        c: &Cancel,
+    ) -> Result<chessdb_exec::query::MeasuredPage> {
+        if query.projection() != chessdb::query::Projection::Ids {
+            return self.shared_query_page_measured(query, request, c);
+        }
+        if let Some(page) = self.try_native_query_page_full_next(query, request, c)? {
+            return Ok(page);
+        }
+        Ok(self
+            .execute_query_page_access(
+                query, request, c, true, true, false, false, false, true, false,
+            )?
+            .0)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn shared_query_page_compact_next(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+        c: &Cancel,
+    ) -> Result<chessdb_exec::query::MeasuredPage> {
+        Ok(self
+            .execute_query_page_access(
+                query, request, c, false, true, true, false, true, false, false,
+            )?
+            .0)
+    }
+    // Research comparison only. Normal entry points always pass false.
+    fn execute_query_page_access(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+        c: &impl QueryCancel,
+        use_summary: bool,
+        optimize: bool,
+        ordered: bool,
+        _hybrid: bool,
+        compact_next: bool,
+        _full_gate: bool,
+        _adaptive_order: bool,
+    ) -> Result<(chessdb_exec::query::MeasuredPage, AnnotationExecutionStats)> {
         use chessdb::query as q;
         c.check()?;
         if query.projection() != q::Projection::Ids {
@@ -3508,9 +3615,22 @@ impl Pinned<'_> {
                 "use shared record witnesses for evidence",
             ));
         }
-        if optimize && use_summary {
+        if optimize && (use_summary || _hybrid) {
             if let Some(page) = self.try_native_query_page(query, request, c)? {
                 return Ok((page, Default::default()));
+            }
+        }
+        #[cfg(feature = "research")]
+        if _hybrid {
+            if let Some(page) = research_metadata::exact_page(self, query, request, c)? {
+                return Ok((page, Default::default()));
+            }
+            if let Some(native) = c.native() {
+                if let Some(page) =
+                    research_hybrid::exact_mainline_page(self, query, request, native)?
+                {
+                    return Ok((page, Default::default()));
+                }
             }
         }
         // A selected-field scan is eligible only when no supplemental
@@ -3589,17 +3709,172 @@ impl Pinned<'_> {
             }),
             std::ops::Bound::Unbounded,
         );
-        for row in self.tables.header.range(self.tx, &bounds).map_err(io)? {
-            c.check()?;
-            let (k, bytes) = row.map_err(io)?;
-            let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
-            if !query
-                .eligibility()
-                .accepts(self.tables.record_kind(self.tx, id)?)
-            {
-                continue;
+        let facts_empty = ordered && self.tables.facts.stat(self.tx).map_err(io)?.entries == 0;
+        let mut move_rows = if ordered && plan.needs_replay() {
+            Some(self.tables.moves.range(self.tx, &bounds).map_err(io)?)
+        } else {
+            None
+        };
+        #[cfg(feature = "research")]
+        let candidates = if _hybrid && research_metadata::safe_gate(self, query.expression()) {
+            let positions = research_hybrid::query_candidates(self, query, c, _adaptive_order)?;
+            let metadata = research_metadata::candidates(self, query, c)?;
+            match (positions, metadata) {
+                (Some(a), Some(b)) => Some(
+                    a.into_iter()
+                        .filter(|id| b.binary_search(id).is_ok())
+                        .collect(),
+                ),
+                (a, b) => a.or(b),
             }
-            let view = self.shared_header(id, bytes, numeric, needs_attributes, full_attrs)?;
+        } else {
+            None
+        };
+        #[cfg(feature = "research")]
+        let candidates = if _full_gate
+            && query.eligibility() == q::Eligibility::Games
+            && self.coverage.exact_positions
+            && research_metadata::safe_gate(self, query.expression())
+        {
+            if let Some(native) = c.native() {
+                let mut targets = Vec::new();
+                research_hybrid::required_exact(query.expression(), &mut targets);
+                let index = Lmdb {
+                    table: self.tables.index,
+                    tx: self.tx,
+                };
+                // Ordering only: missing directory means singleton OR absent,
+                // never proven absence. The exact visitor certifies every gate.
+                let mut ranked = Vec::with_capacity(targets.len());
+                let multi = targets.len() > 1;
+                for target in targets {
+                    let hint = if multi {
+                        mutable::shared_position_game_count_hint(&index, target)?.unwrap_or(1)
+                    } else {
+                        1
+                    };
+                    ranked.push((hint, target));
+                }
+                ranked.sort_by_key(|x| x.0);
+                let mut best: Option<Vec<GameId>> = None;
+                let limit = (self.count()? / 4).min(65536) as usize;
+                for (_, target) in ranked {
+                    if limit == 0 {
+                        break;
+                    }
+                    let mut ids = Vec::new();
+                    let mut exceeded = false;
+                    mutable::visit_shared_exact_groups(
+                        &index,
+                        self,
+                        target,
+                        native,
+                        None,
+                        |hits| {
+                            c.check()?;
+                            if ids.len() >= limit {
+                                exceeded = true;
+                                return Ok(false);
+                            }
+                            ids.push(hits[0].game);
+                            Ok(true)
+                        },
+                    )?;
+                    if !exceeded {
+                        // Every candidate is verified by the canonical query,
+                        // so one selective required position suffices.
+                        best = Some(ids);
+                        break;
+                    }
+                }
+                best.or(candidates)
+            } else {
+                candidates
+            }
+        } else {
+            candidates
+        };
+        #[cfg(not(feature = "research"))]
+        let candidates: Option<Vec<GameId>> = None;
+        #[cfg(feature = "research")]
+        let mut compact_cache = None;
+        #[cfg(feature = "research")]
+        let compact_prune = if _hybrid
+            && plan.has_material_bounds()
+            && research_summary::seal(self.tables, self.tx, self.sid)?.is_some()
+        {
+            if candidates.is_some() {
+                true
+            } else {
+                let mut n = 0;
+                let mut excluded = 0;
+                for row in self
+                    .tables
+                    .header
+                    .range(self.tx, &bounds)
+                    .map_err(io)?
+                    .take(64)
+                {
+                    c.check()?;
+                    let (k, _) = row.map_err(io)?;
+                    let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
+                    n += 1;
+                    excluded += usize::from(
+                        research_summary::exclusions(
+                            self.tables,
+                            self.tx,
+                            id,
+                            &mut compact_cache,
+                            &plan,
+                        )? != 0,
+                    );
+                }
+                n < 64 || excluded >= 8
+            }
+        } else {
+            false
+        };
+        let mut consume = |k: &[u8], bytes: &[u8]| -> Result<bool> {
+            c.check()?;
+            let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
+            let facts = if compact_next && !facts_empty {
+                self.tables.facts.get(self.tx, k).map_err(io)?
+            } else {
+                None
+            };
+            let kind = if facts_empty {
+                RecordKind::Game
+            } else if compact_next {
+                facts
+                    .map(projected_record_kind)
+                    .transpose()?
+                    .unwrap_or(RecordKind::Game)
+            } else {
+                self.tables.record_kind(self.tx, id)?
+            };
+            if !query.eligibility().accepts(kind) {
+                return Ok(false);
+            }
+            let view = if compact_next {
+                let a = if full_attrs {
+                    facts.map(StoredAttributes::decode).transpose()?
+                } else if needs_attributes {
+                    facts.map(StoredAttributes::decode_indexed).transpose()?
+                } else {
+                    None
+                };
+                let view = if numeric {
+                    SharedHeader::Numeric(compact_record::opening_projection(bytes)?, a)
+                } else {
+                    SharedHeader::Full(self.tables.decode_header(self.tx, bytes)?, a)
+                };
+                if view.id_and_plies().0 != id {
+                    return Err(bad("shared header identity"));
+                }
+                view
+            } else {
+                self.shared_header(id, bytes, numeric, needs_attributes, full_attrs)?
+            };
             diagnostics.eligible_headers += 1;
             let before_annotation = stats.get();
             let annotation_view = annotations.then(|| AnnotationRecordView {
@@ -3626,6 +3901,20 @@ impl Pinned<'_> {
                     } else {
                         0
                     };
+                    #[cfg(feature = "research")]
+                    let excluded = if compact_prune {
+                        diagnostics.summary_records += 1;
+                        excluded
+                            | research_summary::exclusions(
+                                self.tables,
+                                self.tx,
+                                id,
+                                &mut compact_cache,
+                                &plan,
+                            )?
+                    } else {
+                        excluded
+                    };
                     if let Some(answer) = if excluded != 0 {
                         plan.summary_decision(&view, &mut scratch, excluded)
                     } else {
@@ -3646,13 +3935,60 @@ impl Pinned<'_> {
                         state.reset();
                         state.exclude_material(excluded);
                         diagnostics.replayed_records += 1;
-                        let observed = self.replay_shared_record(
-                            id,
-                            view.id_and_plies().1,
-                            &mut state,
-                            c,
-                            use_summary,
-                        )?;
+                        let observed = if let Some(rows) = &mut move_rows {
+                            // Advance only when a body is required. Sparse/deleted IDs
+                            // and metadata-rejected records do not imply alignment.
+                            // Missing requested moves remain a corruption error.
+                            let mut skipped = 0usize;
+                            let data = loop {
+                                c.check()?;
+                                if compact_next && skipped >= 16 {
+                                    let v = self
+                                        .tables
+                                        .moves
+                                        .get(self.tx, k)
+                                        .map_err(io)?
+                                        .ok_or_else(|| bad("missing moves"))?;
+                                    *rows = self
+                                        .tables
+                                        .moves
+                                        .range(
+                                            self.tx,
+                                            &(
+                                                std::ops::Bound::Excluded(k),
+                                                std::ops::Bound::Unbounded,
+                                            ),
+                                        )
+                                        .map_err(io)?;
+                                    break v;
+                                }
+                                let (mk, mv) = rows
+                                    .next()
+                                    .ok_or_else(|| bad("missing moves"))?
+                                    .map_err(io)?;
+                                match mk.cmp(k) {
+                                    std::cmp::Ordering::Less => {
+                                        skipped += 1;
+                                        continue;
+                                    }
+                                    std::cmp::Ordering::Equal => break mv,
+                                    std::cmp::Ordering::Greater => {
+                                        return Err(bad("missing moves"))
+                                    }
+                                }
+                            };
+                            let (start, words) =
+                                compact_record::borrowed(data, view.id_and_plies().1)?;
+                            self.replay_shared_words(id, start, words, &mut state, c, use_summary)?
+                        } else {
+                            self.replay_shared_record(
+                                id,
+                                view.id_and_plies().1,
+                                &mut state,
+                                c,
+                                use_summary,
+                            )?
+                        };
                         if annotations {
                             stats.set(stats.get().add(AnnotationExecutionStats {
                                 replayed_positions: observed,
@@ -3707,6 +4043,32 @@ impl Pinned<'_> {
                 diagnostics.matches += 1;
                 page.push(id, &view).map_err(shared_query_error)?;
                 if page.ordered_id_complete() {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        };
+        if let Some(ids) = candidates {
+            for id in ids {
+                c.check()?;
+                let k = key(id);
+                if resume.as_ref().is_some_and(|r| k <= *r) {
+                    continue;
+                }
+                let bytes = self
+                    .tables
+                    .header
+                    .get(self.tx, &k)
+                    .map_err(io)?
+                    .ok_or_else(|| bad("research missing candidate header"))?;
+                if consume(&k, bytes)? {
+                    break;
+                }
+            }
+        } else {
+            for row in self.tables.header.range(self.tx, &bounds).map_err(io)? {
+                let (k, bytes) = row.map_err(io)?;
+                if consume(k, bytes)? {
                     break;
                 }
             }
@@ -3785,6 +4147,50 @@ impl Pinned<'_> {
         output: chessdb_exec::query::ExplorerOutput,
         use_candidates: bool,
         profile: bool,
+    ) -> Result<(
+        chessdb_exec::query::ExplorerPage,
+        bool,
+        u64,
+        ExplorerExecutionStats,
+    )> {
+        self.shared_opening_output_profile_access(
+            query,
+            target,
+            request,
+            c,
+            use_postings,
+            output,
+            use_candidates,
+            profile,
+            false,
+        )
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn shared_opening_hybrid_screen(
+        &self,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        request: &chessdb::query::PageRequest,
+        c: &Cancel,
+        output: chessdb_exec::query::ExplorerOutput,
+    ) -> Result<(chessdb_exec::query::ExplorerPage, bool, u64)> {
+        let (page, indexed, examined, _) = self.shared_opening_output_profile_access(
+            query, target, request, c, true, output, true, false, true,
+        )?;
+        Ok((page, indexed, examined))
+    }
+    #[allow(clippy::too_many_arguments, clippy::type_complexity)]
+    fn shared_opening_output_profile_access(
+        &self,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        request: &chessdb::query::PageRequest,
+        c: &Cancel,
+        use_postings: bool,
+        output: chessdb_exec::query::ExplorerOutput,
+        use_candidates: bool,
+        profile: bool,
+        _hybrid: bool,
     ) -> Result<(
         chessdb_exec::query::ExplorerPage,
         bool,
@@ -3892,6 +4298,42 @@ impl Pinned<'_> {
                         }
                     }
                 }
+            }
+        }
+        // The explorer target is a necessary positive exact position for
+        // every output mode. All-branch membership is a safe superset of
+        // mainline occurrences, never a continuation or statistic.
+        #[cfg(feature = "research")]
+        let first_rows = _hybrid
+            && !standard_root
+            && !self.coverage.exact_positions
+            && research_metadata::safe_gate(self, query.expression())
+            && research_hybrid::has_mainline_rows(self, target)?;
+        #[cfg(not(feature = "research"))]
+        let first_rows = false;
+        #[cfg(feature = "research")]
+        if _hybrid
+            && !first_rows
+            && !standard_root
+            && !self.coverage.exact_positions
+            && research_metadata::safe_gate(self, query.expression())
+        {
+            if let Some(ids) = research_hybrid::exact_candidates(self, target, c)? {
+                let ids: std::collections::BTreeSet<_> = ids.into_iter().collect();
+                allowed = Some(match allowed.take() {
+                    Some(old) => old.intersection(&ids).copied().collect(),
+                    None => ids,
+                });
+            }
+        }
+        #[cfg(feature = "research")]
+        if _hybrid && !self.coverage.metadata {
+            if let Some(ids) = research_metadata::candidates(self, query, c)? {
+                let ids: std::collections::BTreeSet<_> = ids.into_iter().collect();
+                allowed = Some(match allowed.take() {
+                    Some(old) => old.intersection(&ids).copied().collect(),
+                    None => ids,
+                });
             }
         }
         diag.candidate_ns = elapsed(candidate_clock);
@@ -4042,7 +4484,30 @@ impl Pinned<'_> {
                 )
             };
         let scan_clock = clock();
-        let indexed = if choose_postings {
+        #[cfg(feature = "research")]
+        let hot_indexed = if first_rows {
+            research_hybrid::visit_mainline_rows(self, target, c, |id, posting| {
+                if allowed.as_ref().is_some_and(|ids| !ids.contains(&id))
+                    || resume.as_ref().is_some_and(|r| key(id) <= *r)
+                {
+                    return Ok(true);
+                }
+                let bytes = self
+                    .tables
+                    .header
+                    .get(self.tx, &key(id))
+                    .map_err(io)?
+                    .ok_or_else(|| bad("research first row header missing"))?;
+                Ok(!consume(id, bytes, Some(posting))?)
+            })?
+        } else {
+            false
+        };
+        #[cfg(not(feature = "research"))]
+        let hot_indexed = false;
+        let indexed = if hot_indexed {
+            true
+        } else if choose_postings {
             mutable::visit_shared_mainline_first_allowed(
                 &index,
                 self,
@@ -4615,6 +5080,269 @@ impl Pinned<'_> {
     ) -> Result<Option<Vec<chessdb::query::Witness>>> {
         self.shared_record_witnesses_mode(id, query, c, false)
     }
+    /// Research-only single exact existential evidence projection.
+    /// Keep every unsupported or nonstandard case on canonical replay.
+    #[cfg(feature = "research")]
+    pub(crate) fn shared_record_witnesses_full_next(
+        &self,
+        id: GameId,
+        query: &chessdb::query::Query,
+        c: &Cancel,
+    ) -> Result<Option<Vec<chessdb::query::Witness>>> {
+        use chessdb::query as q;
+        let fallback = || self.shared_record_witnesses(id, query, c);
+        if !self.coverage.exact_positions
+            || query.eligibility() != q::Eligibility::Games
+            || !matches!(
+                query.projection(),
+                q::Projection::FirstWitnessPerClause | q::Projection::AllWitnesses
+            )
+        {
+            return fallback();
+        }
+        let q::Expr::Atom(q::RecordAtom::Exists(p)) = query.expression() else {
+            return fallback();
+        };
+        let q::Expr::Atom(q::BoardAtom::Exact(target)) = &p.expression else {
+            return fallback();
+        };
+        if p.window.length() != 1 {
+            return fallback();
+        }
+        c.check()?;
+        // Same validation, record existence, identity and eligibility as replay.
+        let _plan =
+            chessdb_exec::query::ReplayPlan::new(query, &NativeQueryCapabilities::witnesses())
+                .map_err(shared_query_error)?;
+        let bytes = self
+            .tables
+            .header
+            .get(self.tx, &key(id))
+            .map_err(io)?
+            .ok_or(Error::NotFound)?;
+        let view = self.shared_header(
+            id,
+            bytes,
+            shared_numeric_header(query),
+            shared_needs_attributes(query, self.uncertain_text),
+            shared_needs_full_attributes(query),
+        )?;
+        if !query
+            .eligibility()
+            .accepts(self.tables.record_kind(self.tx, id)?)
+        {
+            return Ok(None);
+        }
+        let (start, _) = self
+            .tables
+            .borrowed_moves(self.tx, id, view.id_and_plies().1)?;
+        if start != Start::Standard {
+            return fallback();
+        }
+        let labels = q::MoveLabels::new(&gigachess::Board::startpos());
+        let index = Lmdb {
+            table: self.tables.index,
+            tx: self.tx,
+        };
+        let mut result = Vec::new();
+        let mut charged = 0usize;
+        let first = query.projection() == q::Projection::FirstWitnessPerClause;
+        mutable::visit_shared_exact_groups(
+            &index,
+            self,
+            target,
+            c,
+            id.0.checked_sub(1).map(GameId),
+            |hits| {
+                if hits[0].game != id {
+                    return Ok(false);
+                }
+                for h in hits {
+                    c.check()?;
+                    if p.window.scope() == q::VariationScope::Mainline && !h.variation.is_empty() {
+                        continue;
+                    }
+                    let label = labels.at(h.ply, p.window.numbering());
+                    if !(u32::from(p.window.first())..=u32::from(p.window.last())).contains(&label)
+                    {
+                        continue;
+                    }
+                    let w = q::Witness {
+                        clause: 0,
+                        game: chessdb::GameId(id.0),
+                        variation: h.variation.clone(),
+                        ply: h.ply,
+                        next: h.next,
+                        start_ply: h.ply,
+                    };
+                    if first {
+                        if result.first().is_none_or(|old: &q::Witness| {
+                            (&w.variation, w.ply, w.next) < (&old.variation, old.ply, old.next)
+                        }) {
+                            result.clear();
+                            result.push(w);
+                        }
+                    } else {
+                        charged = charged
+                            .checked_add(std::mem::size_of::<q::Witness>() + w.variation.len() * 4)
+                            .ok_or_else(|| shared_query_error(q::QueryError::ResourceLimit))?;
+                        if charged > q::MAX_WITNESS_BYTES {
+                            return Err(shared_query_error(q::QueryError::ResourceLimit));
+                        }
+                        result.push(w);
+                    }
+                }
+                Ok(false)
+            },
+        )?;
+        c.check()?;
+        result.sort_unstable_by(|a, b| {
+            (&a.variation, a.ply, a.next, a.clause).cmp(&(&b.variation, b.ply, b.next, b.clause))
+        });
+        Ok((!result.is_empty()).then_some(result))
+    }
+    // Cross-record evidence experiment. Stream complete, ordered witness
+    // groups; never retain an unbounded corpus-wide occurrence vector.
+    // mode 0: canonical replay; 1: Adaptive candidate stream + replay;
+    // mode 2: certified Full exact occurrence stream.
+    #[cfg(feature = "research")]
+    pub(crate) fn shared_visit_exact_witnesses_screen(
+        &self,
+        query: &chessdb::query::Query,
+        mode: u8,
+        c: &Cancel,
+        mut visit: impl FnMut(GameId, &[chessdb::query::Witness]) -> Result<()>,
+    ) -> Result<bool> {
+        use chessdb::query as q;
+        c.check()?;
+        let plan =
+            chessdb_exec::query::ReplayPlan::new(query, &NativeQueryCapabilities::witnesses())
+                .map_err(shared_query_error)?;
+        let q::Expr::Atom(q::RecordAtom::Exists(p)) = query.expression() else {
+            return Err(Error::Unsupported("evidence screen expression"));
+        };
+        let q::Expr::Atom(q::BoardAtom::Exact(target)) = &p.expression else {
+            return Err(Error::Unsupported("evidence screen target"));
+        };
+        if query.eligibility() != q::Eligibility::Games
+            || query.projection() != q::Projection::AllWitnesses
+            || query.sort() != q::Sort::Id
+            || p.window.length() != 1
+        {
+            return Err(Error::Unsupported("evidence screen scope"));
+        }
+        if mode == 2 {
+            let domain = NativeDomain::get(self.tables, self.tx, self.sid)?;
+            if !self.coverage.exact_positions || !domain.standard() || !domain.all_games() {
+                return Ok(false);
+            }
+            let labels = q::MoveLabels::new(&gigachess::Board::startpos());
+            let index = Lmdb {
+                table: self.tables.index,
+                tx: self.tx,
+            };
+            mutable::visit_shared_exact_groups(&index, self, target, c, None, |hits| {
+                let id = hits[0].game;
+                let mut ws = Vec::new();
+                let mut charged = 0usize;
+                for h in hits {
+                    c.check()?;
+                    if p.window.scope() == q::VariationScope::Mainline && !h.variation.is_empty() {
+                        continue;
+                    }
+                    let label = labels.at(h.ply, p.window.numbering());
+                    if !(u32::from(p.window.first())..=u32::from(p.window.last())).contains(&label)
+                    {
+                        continue;
+                    }
+                    charged = charged
+                        .checked_add(std::mem::size_of::<q::Witness>() + h.variation.len() * 4)
+                        .ok_or_else(|| shared_query_error(q::QueryError::ResourceLimit))?;
+                    if charged > q::MAX_WITNESS_BYTES {
+                        return Err(shared_query_error(q::QueryError::ResourceLimit));
+                    }
+                    ws.push(q::Witness {
+                        clause: 0,
+                        game: chessdb::GameId(id.0),
+                        variation: h.variation.clone(),
+                        ply: h.ply,
+                        next: h.next,
+                        start_ply: h.ply,
+                    });
+                }
+                ws.sort_unstable_by(|a, b| {
+                    (&a.variation, a.ply, a.next, a.clause).cmp(&(
+                        &b.variation,
+                        b.ply,
+                        b.next,
+                        b.clause,
+                    ))
+                });
+                if !ws.is_empty() {
+                    visit(id, &ws)?;
+                }
+                Ok(true)
+            })?;
+            c.check()?;
+            return Ok(true);
+        }
+        if mode == 4 {
+            // Same admitted single exact query, but compile once and reuse
+            // replay state across candidates. Each record still gets its own
+            // reset, header, eligibility, move frame and complete verification.
+            let mut state = plan.state();
+            let mut scratch = String::new();
+            let numeric = shared_numeric_header(query);
+            let attributes = shared_needs_attributes(query, self.uncertain_text);
+            let full_attributes = shared_needs_full_attributes(query);
+            return research_hybrid::visit_ordered_evidence_candidates(self, target, c, |id| {
+                c.check()?;
+                let bytes = self
+                    .tables
+                    .header
+                    .get(self.tx, &key(id))
+                    .map_err(io)?
+                    .ok_or(Error::NotFound)?;
+                let view = self.shared_header(id, bytes, numeric, attributes, full_attributes)?;
+                if !query
+                    .eligibility()
+                    .accepts(self.tables.record_kind(self.tx, id)?)
+                {
+                    return Ok(());
+                }
+                state.reset();
+                if plan.needs_replay() {
+                    self.replay_shared_record(id, view.id_and_plies().1, &mut state, c, true)?;
+                }
+                let (truth, ws) = state
+                    .finish(&view, &mut scratch)
+                    .map_err(shared_query_error)?;
+                c.check()?;
+                if truth == q::Truth::Yes {
+                    visit(id, ws)?;
+                }
+                Ok(())
+            });
+        }
+        let mut evaluate = |id| {
+            c.check()?;
+            if let Some(ws) = self.shared_record_witnesses_mode(id, query, c, mode != 0)? {
+                visit(id, &ws)?;
+            }
+            Ok(())
+        };
+        if mode == 1 {
+            return research_hybrid::visit_ordered_evidence_candidates(self, target, c, evaluate);
+        }
+        if mode != 0 {
+            return Err(Error::Invalid("evidence screen mode".into()));
+        }
+        for row in self.tables.header.iter(self.tx).map_err(io)? {
+            let (k, _) = row.map_err(io)?;
+            evaluate(GameId(u64::from_be_bytes(k.try_into().map_err(bad)?)))?;
+        }
+        Ok(true)
+    }
     pub(crate) fn shared_record_witnesses_mode(
         &self,
         id: GameId,
@@ -4682,8 +5410,19 @@ impl Pinned<'_> {
         c: &impl QueryCancel,
         reuse_material: bool,
     ) -> Result<u64> {
-        use chessdb::query::MoveLabels;
         let (start, words) = self.tables.borrowed_moves(self.tx, id, plies)?;
+        self.replay_shared_words(id, start, words, state, c, reuse_material)
+    }
+    fn replay_shared_words(
+        &self,
+        id: GameId,
+        start: Start,
+        words: &[u8],
+        state: &mut chessdb_exec::query::ReplayState<'_>,
+        c: &impl QueryCancel,
+        reuse_material: bool,
+    ) -> Result<u64> {
+        use chessdb::query::MoveLabels;
         let board = start.board()?;
         let mut branches = SharedBranches::default();
         if state.needs_variations() {
@@ -4920,6 +5659,30 @@ impl Pinned<'_> {
             .map_err(io)?
             .map(|bytes| parse_receipt(bytes, self.sid, next).map(|(_, receipt)| receipt))
             .transpose()
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn research_hybrid_memberships(
+        &self,
+        target: &Start,
+        c: &Cancel,
+    ) -> Result<Option<Vec<GameId>>> {
+        research_hybrid::memberships(self, target, c)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn research_hybrid_hot_count(&self) -> Result<usize> {
+        research_hybrid::hot_count(self)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn verify_research_hybrid(&self, c: &Cancel) -> Result<usize> {
+        research_hybrid::verify(self, c)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn verify_research_summary(&self, c: &Cancel) -> Result<usize> {
+        research_summary::verify(self, c)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn verify_research_metadata(&self, c: &Cancel) -> Result<usize> {
+        research_metadata::verify(self, c)
     }
     pub fn verify(&self, c: &Cancel) -> Result<usize> {
         let (_, next, _, _) = self.tables.state(self.tx)?;
@@ -5466,6 +6229,12 @@ impl UnifiedLab {
         }
         let (coverage, summaries) = self.tables.coverage(&t)?;
         let mut opening = opening_cache::seal(self.tables, &t, sid)?;
+        #[cfg(feature = "research")]
+        let mut hybrid = research_hybrid::seal(self.tables, &t, sid)?;
+        #[cfg(feature = "research")]
+        let mut packed_metadata = research_metadata::seal(self.tables, &t, sid)?;
+        #[cfg(feature = "research")]
+        let mut compact_summary = research_summary::seal(self.tables, &t, sid)?;
         let mut native_domain = NativeDomain::get(self.tables, &t, sid)?;
         let mut rating_exception = false;
         let mut inserted = Vec::new();
@@ -5549,6 +6318,39 @@ impl UnifiedLab {
                     self.tables,
                     &mut t,
                     opening,
+                    old.as_ref(),
+                    new.as_ref(),
+                    cancel,
+                )?;
+            }
+            #[cfg(feature = "research")]
+            if let Some(hybrid) = &mut hybrid {
+                research_hybrid::update(
+                    self.tables,
+                    &mut t,
+                    hybrid,
+                    old.as_ref(),
+                    new.as_ref(),
+                    cancel,
+                )?;
+            }
+            #[cfg(feature = "research")]
+            if let Some(s) = &mut packed_metadata {
+                research_metadata::update(
+                    self.tables,
+                    &mut t,
+                    s,
+                    old.as_ref(),
+                    new.as_ref(),
+                    cancel,
+                )?;
+            }
+            #[cfg(feature = "research")]
+            if let Some(s) = &mut compact_summary {
+                research_summary::update(
+                    self.tables,
+                    &mut t,
+                    s,
                     old.as_ref(),
                     new.as_ref(),
                     cancel,
@@ -5735,6 +6537,20 @@ impl UnifiedLab {
             .write_state(&mut t, sid, next, digest, index_digest, extended)?;
         native_domain.put(self.tables, &mut t, sid)?;
         opening_cache::finish(self.tables, &mut t, opening, sid)?;
+        #[cfg(feature = "research")]
+        if let Some(mut hybrid) = hybrid {
+            research_hybrid::finish_updates(self.tables, &mut t, &mut hybrid, cancel)?;
+            research_hybrid::finish(self.tables, &mut t, hybrid, sid)?;
+        }
+        #[cfg(feature = "research")]
+        if let Some(s) = packed_metadata {
+            research_metadata::finish(self.tables, &mut t, s, sid)?;
+        }
+        #[cfg(feature = "research")]
+        if let Some(s) = compact_summary {
+            research_summary::finish(self.tables, &mut t, s, sid)?;
+        }
+
         if let Some((key, fingerprint)) = request {
             self.tables
                 .meta
@@ -5745,6 +6561,143 @@ impl UnifiedLab {
         t.commit().map_err(io)?;
         drop(ticket);
         Ok((sid, inserted, stats))
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn configure_research_hybrid(
+        &self,
+        expected: Snapshot,
+        starts: &[Start],
+        c: &Cancel,
+    ) -> Result<Snapshot> {
+        self.configure_research_hybrid_auto(expected, starts, 0, c)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn configure_research_hybrid_auto(
+        &self,
+        expected: Snapshot,
+        starts: &[Start],
+        auto_hot: usize,
+        c: &Cancel,
+    ) -> Result<Snapshot> {
+        self.configure_research_hybrid_layout(expected, starts, auto_hot, false, c)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn configure_research_hybrid_layout(
+        &self,
+        expected: Snapshot,
+        starts: &[Start],
+        auto_hot: usize,
+        routed: bool,
+        c: &Cancel,
+    ) -> Result<Snapshot> {
+        if self.read_only {
+            return Err(Error::ReadOnly);
+        }
+        c.check()?;
+        let _exclusive = self.gate.resize().map_err(admission)?;
+        let mut t = self.env.write_txn().map_err(io)?;
+        let (mut sid, next, digest, index_digest) = self.tables.state(&t)?;
+        if sid != expected {
+            return Err(Error::Conflict);
+        }
+        let native_domain = NativeDomain::get(self.tables, &t, sid)?;
+        sid.generation = sid
+            .generation
+            .checked_add(1)
+            .ok_or_else(|| bad("generation exhaustion"))?;
+        let packed = research_metadata::seal(self.tables, &t, expected)?;
+        let summary = research_summary::seal(self.tables, &t, expected)?;
+        research_hybrid::configure(self.tables, &mut t, sid, starts, auto_hot, routed, c)?;
+        if let Some(s) = summary {
+            research_summary::finish(self.tables, &mut t, s, sid)?;
+        }
+        if let Some(s) = packed {
+            research_metadata::finish(self.tables, &mut t, s, sid)?;
+        }
+
+        self.tables
+            .write_state(&mut t, sid, next, digest, index_digest, false)?;
+        native_domain.put(self.tables, &mut t, sid)?;
+        opening_cache::advance(self.tables, &mut t, expected, sid)?;
+        c.check()?;
+        t.commit().map_err(io)?;
+        Ok(sid)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn configure_research_metadata(
+        &self,
+        expected: Snapshot,
+        c: &Cancel,
+    ) -> Result<Snapshot> {
+        if self.read_only {
+            return Err(Error::ReadOnly);
+        }
+        c.check()?;
+        let _exclusive = self.gate.resize().map_err(admission)?;
+        let mut t = self.env.write_txn().map_err(io)?;
+        let (mut sid, next, digest, index_digest) = self.tables.state(&t)?;
+        if sid != expected {
+            return Err(Error::Conflict);
+        }
+        let native_domain = NativeDomain::get(self.tables, &t, sid)?;
+        let hybrid = research_hybrid::seal(self.tables, &t, sid)?;
+        sid.generation = sid
+            .generation
+            .checked_add(1)
+            .ok_or_else(|| bad("generation exhaustion"))?;
+        let summary = research_summary::seal(self.tables, &t, expected)?;
+        research_metadata::configure(self.tables, &mut t, sid, c)?;
+        if let Some(s) = summary {
+            research_summary::finish(self.tables, &mut t, s, sid)?;
+        }
+        if let Some(hybrid) = hybrid {
+            research_hybrid::finish(self.tables, &mut t, hybrid, sid)?;
+        }
+        self.tables
+            .write_state(&mut t, sid, next, digest, index_digest, false)?;
+        native_domain.put(self.tables, &mut t, sid)?;
+        opening_cache::advance(self.tables, &mut t, expected, sid)?;
+        c.check()?;
+        t.commit().map_err(io)?;
+        Ok(sid)
+    }
+    #[cfg(feature = "research")]
+    pub(crate) fn configure_research_summary(
+        &self,
+        expected: Snapshot,
+        c: &Cancel,
+    ) -> Result<Snapshot> {
+        if self.read_only {
+            return Err(Error::ReadOnly);
+        }
+        c.check()?;
+        let _exclusive = self.gate.resize().map_err(admission)?;
+        let mut t = self.env.write_txn().map_err(io)?;
+        let (mut sid, next, digest, index_digest) = self.tables.state(&t)?;
+        if sid != expected {
+            return Err(Error::Conflict);
+        }
+        let domain = NativeDomain::get(self.tables, &t, sid)?;
+        let hybrid = research_hybrid::seal(self.tables, &t, sid)?;
+        let metadata = research_metadata::seal(self.tables, &t, sid)?;
+        sid.generation = sid
+            .generation
+            .checked_add(1)
+            .ok_or_else(|| bad("generation exhaustion"))?;
+        research_summary::configure(self.tables, &mut t, sid, c)?;
+        if let Some(s) = hybrid {
+            research_hybrid::finish(self.tables, &mut t, s, sid)?;
+        }
+        if let Some(s) = metadata {
+            research_metadata::finish(self.tables, &mut t, s, sid)?;
+        }
+        self.tables
+            .write_state(&mut t, sid, next, digest, index_digest, false)?;
+        domain.put(self.tables, &mut t, sid)?;
+        opening_cache::advance(self.tables, &mut t, expected, sid)?;
+        c.check()?;
+        t.commit().map_err(io)?;
+        Ok(sid)
     }
     /// Atomically construct or remove selected accelerators. This operation
     /// can be large: run on a private maintenance generation with sufficient

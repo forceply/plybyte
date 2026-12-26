@@ -350,6 +350,24 @@ impl Pinned<'_> {
         request: &q::PageRequest,
         c: &impl QueryCancel,
     ) -> Result<Option<chessdb_exec::query::MeasuredPage>> {
+        self.try_native_query_page_mode(query, request, c, false)
+    }
+    #[cfg(feature = "research")]
+    pub(super) fn try_native_query_page_full_next(
+        &self,
+        query: &q::Query,
+        request: &q::PageRequest,
+        c: &Cancel,
+    ) -> Result<Option<chessdb_exec::query::MeasuredPage>> {
+        self.try_native_query_page_mode(query, request, c, true)
+    }
+    fn try_native_query_page_mode(
+        &self,
+        query: &q::Query,
+        request: &q::PageRequest,
+        c: &impl QueryCancel,
+        full_next: bool,
+    ) -> Result<Option<chessdb_exec::query::MeasuredPage>> {
         if query.sort() != q::Sort::Id || query.eligibility() != q::Eligibility::Games {
             return Ok(None);
         }
@@ -366,7 +384,8 @@ impl Pinned<'_> {
             q::Expr::Atom(q::RecordAtom::Exists(p))
                 if p.window.length() == 1
                     && standard
-                    && p.window.scope() == q::VariationScope::Mainline =>
+                    && (p.window.scope() == q::VariationScope::Mainline
+                        || full_next && self.coverage.exact_positions) =>
             {
                 match &p.expression {
                     q::Expr::Atom(q::BoardAtom::Exact(target)) => Some((target, p.window)),
@@ -560,7 +579,11 @@ impl Pinned<'_> {
                 table: self.tables.index,
                 tx: self.tx,
             };
-            if request.wants_total() && window.first() == 1 && window.last() == u16::MAX {
+            if request.wants_total()
+                && window.scope() == q::VariationScope::Mainline
+                && window.first() == 1
+                && window.last() == u16::MAX
+            {
                 total = mutable::shared_cached_mainline_count(&index, target, native)?;
             }
             // Indexed counts cover the whole selection; only the page suffix
@@ -577,11 +600,13 @@ impl Pinned<'_> {
                     |hits| {
                         c.check()?;
                         let yes = hits.iter().any(|h| {
-                            h.variation.is_empty() && {
-                                let label = 1 + h.ply.saturating_sub(1) / 2;
-                                (u32::from(window.first())..=u32::from(window.last()))
-                                    .contains(&label)
-                            }
+                            (window.scope() == q::VariationScope::AllVariations
+                                || h.variation.is_empty())
+                                && {
+                                    let label = 1 + h.ply.saturating_sub(1) / 2;
+                                    (u32::from(window.first())..=u32::from(window.last()))
+                                        .contains(&label)
+                                }
                         });
                         if yes {
                             n = n

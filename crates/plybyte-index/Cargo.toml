@@ -23,6 +23,9 @@ heed = { package = "plybyte-heed3", version = "=0.3.0", path = "../../vendor/hee
 
 sha2 = { version = "=0.10.9" }
 
+[features]
+research = []
+
 [dev-dependencies]
 sha2 = "=0.10.9"
 plybyte-conformance.workspace = true

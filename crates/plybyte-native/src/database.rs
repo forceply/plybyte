@@ -233,6 +233,59 @@ impl NativeDatabase {
     ) -> plybyte_core::Result<CommitReceipt> {
         self.inner.apply_idempotent(expected, key, mutations, c)
     }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn configure_research_hybrid(
+        &self,
+        expected: Snapshot,
+        starts: &[Start],
+        c: &Cancel,
+    ) -> plybyte_core::Result<Snapshot> {
+        self.inner.configure_research_hybrid(expected, starts, c)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn configure_research_hybrid_auto(
+        &self,
+        expected: Snapshot,
+        starts: &[Start],
+        auto_hot: usize,
+        c: &Cancel,
+    ) -> plybyte_core::Result<Snapshot> {
+        self.inner
+            .configure_research_hybrid_auto(expected, starts, auto_hot, c)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn configure_research_hybrid_layout(
+        &self,
+        expected: Snapshot,
+        starts: &[Start],
+        auto_hot: usize,
+        routed: bool,
+        c: &Cancel,
+    ) -> plybyte_core::Result<Snapshot> {
+        self.inner
+            .configure_research_hybrid_layout(expected, starts, auto_hot, routed, c)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn configure_research_summary(
+        &self,
+        expected: Snapshot,
+        c: &Cancel,
+    ) -> plybyte_core::Result<Snapshot> {
+        self.inner.configure_research_summary(expected, c)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn configure_research_metadata(
+        &self,
+        expected: Snapshot,
+        c: &Cancel,
+    ) -> plybyte_core::Result<Snapshot> {
+        self.inner.configure_research_metadata(expected, c)
+    }
     pub fn set_indexes(
         &self,
         expected: Snapshot,
@@ -668,6 +721,68 @@ impl ReadSnapshot<'_> {
         self.inner
             .shared_query_page_replay_control(query, request, self.cancel)
     }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn shared_query_page_ordered_screen(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb_exec::query::MeasuredPage> {
+        self.inner
+            .shared_query_page_ordered_screen(query, request, self.cancel)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn shared_query_page_full_next(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb_exec::query::MeasuredPage> {
+        self.inner
+            .shared_query_page_full_next(query, request, self.cancel)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn shared_query_page_compact_next(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb_exec::query::MeasuredPage> {
+        self.inner
+            .shared_query_page_compact_next(query, request, self.cancel)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn shared_query_page_hybrid_screen(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb_exec::query::MeasuredPage> {
+        self.inner
+            .shared_query_page_hybrid_screen(query, request, self.cancel)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn shared_query_page_adaptive_order(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb_exec::query::MeasuredPage> {
+        self.inner
+            .shared_query_page_adaptive_order(query, request, self.cancel)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn shared_opening_hybrid_screen(
+        &self,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        request: &chessdb::query::PageRequest,
+        output: chessdb_exec::query::ExplorerOutput,
+    ) -> plybyte_core::Result<(chessdb_exec::query::ExplorerPage, bool, u64)> {
+        self.inner
+            .shared_opening_hybrid_screen(query, target, request, self.cancel, output)
+    }
     /// Full exact first-mainline explorer statistics and a bounded stable
     /// ranked page over the same snapshot and metadata selection.
     pub fn shared_opening_page(
@@ -830,6 +945,27 @@ impl ReadSnapshot<'_> {
     ) -> plybyte_core::Result<Option<Vec<chessdb::query::Witness>>> {
         self.inner
             .shared_record_witnesses_replay_control(id, query, self.cancel)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn shared_record_witnesses_full_next(
+        &self,
+        id: GameId,
+        query: &chessdb::query::Query,
+    ) -> plybyte_core::Result<Option<Vec<chessdb::query::Witness>>> {
+        self.inner
+            .shared_record_witnesses_full_next(id, query, self.cancel)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn shared_visit_exact_witnesses_screen(
+        &self,
+        query: &chessdb::query::Query,
+        mode: u8,
+        visit: impl FnMut(GameId, &[chessdb::query::Witness]) -> plybyte_core::Result<()>,
+    ) -> plybyte_core::Result<bool> {
+        self.inner
+            .shared_visit_exact_witnesses_screen(query, mode, self.cancel, visit)
     }
     /// Visit borrowed logical annotation evidence in this snapshot.
     /// This visits the stored record independently of search eligibility.
@@ -1047,6 +1183,34 @@ impl ReadSnapshot<'_> {
             },
             d,
         ))
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn research_hybrid_memberships(
+        &self,
+        target: &Start,
+    ) -> plybyte_core::Result<Option<Vec<GameId>>> {
+        self.inner.research_hybrid_memberships(target, self.cancel)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn research_hybrid_hot_count(&self) -> plybyte_core::Result<usize> {
+        self.inner.research_hybrid_hot_count()
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn verify_research_hybrid(&self) -> plybyte_core::Result<usize> {
+        self.inner.verify_research_hybrid(self.cancel)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn verify_research_summary(&self) -> plybyte_core::Result<usize> {
+        self.inner.verify_research_summary(self.cancel)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn verify_research_metadata(&self) -> plybyte_core::Result<usize> {
+        self.inner.verify_research_metadata(self.cancel)
     }
     pub fn verify(&self) -> plybyte_core::Result<usize> {
         self.inner.verify(self.cancel)

@@ -29,4 +29,24 @@ chessdb-conformance = "=0.5.0"
 plybyte-conformance.workspace = true
 
 [features]
-research = []
+research = ["plybyte-index/research"]
+
+[[example]]
+name = "ordered_query_screen"
+required-features = ["research"]
+
+[[example]]
+name = "transactional_hybrid_screen"
+required-features = ["research"]
+
+[[example]]
+name = "hybrid_query_screen"
+required-features = ["research"]
+
+[[example]]
+name = "portfolio_footprint"
+required-features = ["research"]
+
+[[example]]
+name = "full_rich_screen"
+required-features = ["research"]
