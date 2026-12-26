@@ -5,11 +5,11 @@ edition = "2021"
 publish = false
 [workspace]
 [dependencies]
-chessdb = "0.5.0"
-gigachess = "0.6.0"
-cbvault = "0.7.0"
+chessdb = "=0.5.0"
+gigachess = "=0.6.0"
+cbvault = "=0.8.0"
 plybyte = { path = "../../crates/plybyte", features = ["native", "cbvault"] }
 [dev-dependencies]
-cbvault-chess = "0.7.0"
+cbvault-chess = "=0.8.0"
 # Test-only, unpublished fixture builder. It is not in the shipped workspace.
-cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "39bddee01a6045bf4784da4d42662327d44fe536" }
+cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "4ce003c9552bf7b2c2202b3b2674fc70a2e11d3d" }
