@@ -773,6 +773,50 @@ impl ReadSnapshot<'_> {
     }
     #[doc(hidden)]
     #[cfg(feature = "research")]
+    pub fn shared_query_page_hybrid_native_replay_screen(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+    ) -> plybyte_core::Result<chessdb_exec::query::MeasuredPage> {
+        self.inner
+            .shared_query_page_hybrid_native_replay_screen(query, request, self.cancel)
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn prepare_opening_hybrid_screen(
+        &self,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        limits: chessdb::read::OpeningPreparationLimits,
+    ) -> plybyte_core::Result<PreparedOpening> {
+        Ok(PreparedOpening(self.inner.shared_prepare_opening_mode(
+            query,
+            target,
+            limits,
+            self.cancel,
+            true,
+            false,
+        )?))
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn prepare_opening_hybrid_metadata_screen(
+        &self,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        limits: chessdb::read::OpeningPreparationLimits,
+    ) -> plybyte_core::Result<PreparedOpening> {
+        Ok(PreparedOpening(self.inner.shared_prepare_opening_mode(
+            query,
+            target,
+            limits,
+            self.cancel,
+            true,
+            true,
+        )?))
+    }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
     pub fn shared_opening_hybrid_screen(
         &self,
         query: &chessdb::query::Query,

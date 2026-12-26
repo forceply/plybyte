@@ -50,3 +50,7 @@ required-features = ["research"]
 [[example]]
 name = "full_rich_screen"
 required-features = ["research"]
+
+[[example]]
+name = "final_profile_matrix"
+required-features = ["research"]

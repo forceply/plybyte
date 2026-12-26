@@ -262,14 +262,16 @@ fn row_count(v: &[u8]) -> Result<usize> {
     }
     Ok(n)
 }
-fn decode_rows(v: &[u8]) -> Result<Vec<Row>> {
+fn walk_rows(v: &[u8], mut visit: impl FnMut(Row) -> Result<bool>) -> Result<bool> {
     let n = row_count(v)?;
     let mut at = 6;
     let mut last = 0u64;
-    let mut rows = Vec::new();
+    let mut seen = 0usize;
+    let mut max_ply = None;
+    let mut keep_going = true;
     while at < v.len() {
         let gap = read_var(v, &mut at)?;
-        if gap == 0 && !rows.is_empty() {
+        if gap == 0 && seen != 0 {
             return Err(bad("research first row order"));
         }
         last = last
@@ -289,14 +291,23 @@ fn decode_rows(v: &[u8]) -> Result<Vec<Row>> {
         } else {
             None
         };
-        rows.push((last as u16, (ply, next)));
+        seen += 1;
+        max_ply = Some(max_ply.map_or(ply, |old: u32| old.max(ply)));
+        if keep_going {
+            keep_going = visit((last as u16, (ply, next)))?;
+        }
     }
-    if rows.len() != n
-        || rows.iter().map(|r| r.1 .0).max()
-            != Some(u32::from_le_bytes(v[2..6].try_into().unwrap()))
-    {
+    if seen != n || max_ply != Some(u32::from_le_bytes(v[2..6].try_into().unwrap())) {
         return Err(bad("research first row count mismatch"));
     }
+    Ok(keep_going)
+}
+fn decode_rows(v: &[u8]) -> Result<Vec<Row>> {
+    let mut rows = Vec::new();
+    walk_rows(v, |row| {
+        rows.push(row);
+        Ok(true)
+    })?;
     Ok(rows)
 }
 fn mix(mut x: u64) -> u64 {
@@ -1026,11 +1037,11 @@ pub(super) fn visit_mainline_rows(
         c.check()?;
         let (rk, v) = row.map_err(io)?;
         let (_, group) = row_parts(rk)?;
-        for (lane, first) in decode_rows(v)? {
+        if !walk_rows(v, |(lane, first)| {
             c.check()?;
-            if !visit(GameId(group * ROW_GROUP + u64::from(lane)), first)? {
-                return Ok(true);
-            }
+            visit(GameId(group * ROW_GROUP + u64::from(lane)), first)
+        })? {
+            return Ok(true);
         }
     }
     Ok(true)

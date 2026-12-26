@@ -1,4 +1,5 @@
 //! Offline, immutable selected occurrence experiment. Not a supported native file.
+#![allow(dead_code)]
 use chessdb::query as q;
 use heed::{types::Bytes, CompactionOption, Database, Env, EnvFlags, EnvOpenOptions};
 use plybyte_core::{Cancel, Error, GameId, Hit, Result, Scope, Start};
@@ -16,8 +17,8 @@ use std::{
 pub type Key = [u8; 40];
 const SPAN: u64 = 128;
 const MAX_SELECTED: usize = 17;
-const MAX_BUFFER: usize = 256 * 1024 * 1024;
-const MAP_SIZE: usize = 8usize << 30;
+const MAX_BUFFER: usize = 512 * 1024 * 1024;
+const MAP_SIZE: usize = 16usize << 30;
 pub struct Dense {
     env: Env,
     table: Database<Bytes, Bytes>,
@@ -113,6 +114,82 @@ pub fn corpus_counts(src: &NativeDatabase, c: &Cancel) -> Result<CorpusCounts> {
         Ok(counts)
     })?;
     let total_hits = counts.values().copied().sum();
+    Ok(CorpusCounts {
+        counts,
+        total_hits,
+        scan_ns: t.elapsed().as_nanos() as u64,
+    })
+}
+/// Exact corpus position frequencies for all positions with occurrences >= 2
+/// using a 3-hash 2-bit Count-Min Sketch (96 MiB RAM) as a zero-false-negative
+/// pre-filter before pass-2 exact counting. Safe at 1M+ games.
+#[allow(dead_code)]
+pub fn corpus_counts_recurring_ge2(src: &NativeDatabase, c: &Cancel) -> Result<CorpusCounts> {
+    let t = Instant::now();
+    // 3 tables x 2^28 2-bit counters = 3 x 64 MiB = 192 MiB RAM.
+    const COUNTERS: usize = 1 << 28;
+    const MASK: usize = COUNTERS - 1;
+    const BYTES_PER_TABLE: usize = COUNTERS / 4;
+    let mut tables = vec![vec![0u8; BYTES_PER_TABLE]; 3];
+    let hashes = |k: &Key| -> [usize; 3] {
+        let a = u64::from_le_bytes(k[0..8].try_into().unwrap());
+        let b = u64::from_le_bytes(k[8..16].try_into().unwrap());
+        let d = u64::from_le_bytes(k[16..24].try_into().unwrap());
+        let e = u64::from_le_bytes(k[24..32].try_into().unwrap());
+        let h0 = a.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ b.rotate_left(29) ^ d;
+        let h1 = b.wrapping_mul(0xbf58_476d_1ce4_e5b9) ^ d.rotate_left(17) ^ e;
+        let h2 = d.wrapping_mul(0x94d0_49bb_1331_11eb) ^ e.rotate_left(41) ^ a;
+        [
+            (h0 as usize) & MASK,
+            (h1 as usize) & MASK,
+            (h2 as usize) & MASK,
+        ]
+    };
+    let get2 = |tbl: &[u8], idx: usize| -> u8 { (tbl[idx >> 2] >> ((idx & 3) * 2)) & 3 };
+    let inc2 = |tbl: &mut [u8], idx: usize| {
+        let shift = (idx & 3) * 2;
+        let cur = (tbl[idx >> 2] >> shift) & 3;
+        if cur < 3 {
+            tbl[idx >> 2] = (tbl[idx >> 2] & !(3 << shift)) | ((cur + 1) << shift);
+        }
+    };
+    let mut total_hits = 0u64;
+    src.read(c, |s| {
+        let count = s.count()?;
+        for raw in 1..=count {
+            c.check()?;
+            let g = s.game(GameId(raw))?;
+            Index::visit_game_positions(&g, Scope::AllVariations, c, |k, _| {
+                total_hits += 1;
+                let hs = hashes(&k);
+                for (tbl, idx) in tables.iter_mut().zip(hs) {
+                    inc2(tbl, idx);
+                }
+                Ok(())
+            })?;
+        }
+        Ok(())
+    })?;
+    let counts = src.read(c, |s| {
+        let count = s.count()?;
+        let mut counts = HashMap::<Key, u64>::new();
+        for raw in 1..=count {
+            c.check()?;
+            let g = s.game(GameId(raw))?;
+            Index::visit_game_positions(&g, Scope::AllVariations, c, |k, _| {
+                let hs = hashes(&k);
+                if get2(&tables[0], hs[0]) >= 2
+                    && get2(&tables[1], hs[1]) >= 2
+                    && get2(&tables[2], hs[2]) >= 2
+                {
+                    *counts.entry(k).or_insert(0) += 1;
+                }
+                Ok(())
+            })?;
+        }
+        counts.retain(|_, v| *v >= 2);
+        Ok(counts)
+    })?;
     Ok(CorpusCounts {
         counts,
         total_hits,

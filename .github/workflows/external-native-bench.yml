@@ -4,7 +4,7 @@ on:
     inputs:
       suite:
         type: choice
-        options: [synthetic, realistic, scid-retry, realistic-scid-retry, aix-ruru, realistic-aix-ruru, brett-full, realistic-brett-full, realistic-replay]
+        options: [synthetic, realistic, scid-retry, realistic-scid-retry, aix-ruru, realistic-aix-ruru, brett-full, realistic-brett-full, realistic-replay, final-profile-matrix, final-profile-matrix-1m]
         default: synthetic
         description: Select reproducible corpus suite
 permissions:
@@ -14,9 +14,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.suite == 'realistic-replay' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000}]' || (inputs.suite == 'brett-full' || inputs.suite == 'realistic-brett-full') && '[{"engine":"brett","games":25000},{"engine":"brett","games":100000}]' || inputs.suite == 'aix-ruru' && '[{"engine":"aix","games":25000},{"engine":"aix","games":100000},{"engine":"ruru","games":25000},{"engine":"ruru","games":100000}]' || inputs.suite == 'realistic-aix-ruru' && '[{"engine":"aix","games":25000},{"engine":"aix","games":100000},{"engine":"ruru","games":25000},{"engine":"ruru","games":100000}]' || inputs.suite == 'scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"brett","games":100000}]' || inputs.suite == 'realistic-scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000}]' || inputs.suite == 'realistic' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"aix","games":25000},{"engine":"ruru","games":25000}]' || '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"aix","games":100000},{"engine":"ruru","games":100000},{"engine":"brett","games":100000}]') }}
+        include: ${{ fromJSON(inputs.suite == 'final-profile-matrix' && '[{"engine":"matrix","games":25000},{"engine":"matrix","games":100000},{"engine":"matrix","games":1000000}]' || inputs.suite == 'final-profile-matrix-1m' && '[{"engine":"matrix","games":1000000}]' || inputs.suite == 'realistic-replay' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000}]' || (inputs.suite == 'brett-full' || inputs.suite == 'realistic-brett-full') && '[{"engine":"brett","games":25000},{"engine":"brett","games":100000}]' || inputs.suite == 'aix-ruru' && '[{"engine":"aix","games":25000},{"engine":"aix","games":100000},{"engine":"ruru","games":25000},{"engine":"ruru","games":100000}]' || inputs.suite == 'realistic-aix-ruru' && '[{"engine":"aix","games":25000},{"engine":"aix","games":100000},{"engine":"ruru","games":25000},{"engine":"ruru","games":100000}]' || inputs.suite == 'scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"brett","games":100000}]' || inputs.suite == 'realistic-scid-retry' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000}]' || inputs.suite == 'realistic' && '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"aix","games":25000},{"engine":"ruru","games":25000}]' || '[{"engine":"scid","games":25000},{"engine":"scid","games":100000},{"engine":"scid","games":1000000},{"engine":"aix","games":100000},{"engine":"ruru","games":100000},{"engine":"brett","games":100000}]') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 240
     env:
       CARGO_BUILD_JOBS: 2
       CARGO_INCREMENTAL: 0
@@ -30,7 +30,33 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Final profile-selection matrix (Compact / Adaptive V7 / Extended / Full control)
+        if: matrix.engine == 'matrix'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          { git rev-parse HEAD; rustc +1.97.1 -vV; uname -a; lscpu; free -m; df -h .; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          cp Cargo.lock evidence/Cargo.lock
+          tier=smoke
+          if [[ "$GAMES" == 100000 ]]; then tier=rich; fi
+          if [[ "$GAMES" == 1000000 ]]; then tier=standard; fi
+          python3 scripts/verify-corpus.py "$tier" "$RUNNER_TEMP/public-native"
+          cp "$RUNNER_TEMP/public-native/verified.json" evidence/source-members.json
+          stem=$(python3 -c 'import json,sys;print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["stem"])' "$tier")
+          cargo +1.97.1 test --locked -p plybyte-native --features research --lib research_ --target-dir "$RUNNER_TEMP/plybyte-build" 2>&1 | tee evidence/research-unit.log
+          cargo +1.97.1 build --release --locked -p plybyte-cli --target-dir "$RUNNER_TEMP/plybyte-build"
+          cargo +1.97.1 build --release --locked -p plybyte-native --features research --example final_profile_matrix --target-dir "$RUNNER_TEMP/plybyte-build"
+          cli="$RUNNER_TEMP/plybyte-build/release/plybyte"
+          exe="$RUNNER_TEMP/plybyte-build/release/examples/final_profile_matrix"
+          sha256sum "$cli" "$exe" > evidence/binary.sha256
+          "$cli" create "$RUNNER_TEMP/source.pb" compact > evidence/source-create.json
+          /usr/bin/time -v -o evidence/import.resources.txt "$cli" import "$RUNNER_TEMP/source.pb" "$RUNNER_TEMP/public-native/native/$stem.cbh" > evidence/source-import.json
+          /usr/bin/time -v -o evidence/matrix.resources.txt "$exe" "$RUNNER_TEMP/source.pb" "$RUNNER_TEMP/matrix-work" --blocks 30 > evidence/matrix.json 2> evidence/matrix.stderr
+          df -h . "$RUNNER_TEMP" > evidence/disk-after.txt
+          sha256sum evidence/matrix.json evidence/matrix.resources.txt evidence/source-import.json evidence/binary.sha256 > evidence/RESULTS-SHA256SUMS
       - name: Build current native comparator and common corpus
+        if: matrix.engine != 'matrix'
         shell: bash
         run: |
           set -euo pipefail
@@ -64,6 +90,7 @@ jobs:
           cargo +1.97.1 build --release --locked --manifest-path research/current-driver-bench/Cargo.toml --bin pgn_compare --target-dir "$RUNNER_TEMP/plybyte-build"
           sha256sum "$RUNNER_TEMP/plybyte-build/release/pgn_compare" > evidence/binary.sha256
       - name: PlyByte Compact and Reference
+        if: matrix.engine != 'matrix'
         shell: bash
         run: |
           set -euo pipefail
@@ -195,7 +222,7 @@ jobs:
           /usr/bin/time -v -o evidence/aix-import.resources.txt "$s/pgn-to-aix/target/release/pgn-to-aix" -i "$RUNNER_TEMP/corpus/common.pgn" -o "$RUNNER_TEMP/corpus/aix" --duckdb-memory-limit-gb 4
           /usr/bin/time -v -o evidence/aix-query.resources.txt "$s/pgn-to-aix/target/release/plybyte_external_bench" "$RUNNER_TEMP/corpus/aix.duckdb" "$RUNNER_TEMP/aixchess.duckdb_extension" > evidence/aix.result.json
       - name: Verify independent outputs and summarize raw timing
-        if: always()
+        if: always() && matrix.engine != 'matrix'
         shell: bash
         run: |
           du -ab "$RUNNER_TEMP/corpus" > evidence/physical-file-bytes.txt

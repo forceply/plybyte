@@ -2648,6 +2648,7 @@ impl Pinned<'_> {
             },
         )
     }
+    #[cfg(feature = "research")]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn fragment_visit_auto_until(
         &self,
@@ -3574,6 +3575,27 @@ impl Pinned<'_> {
             .0)
     }
     #[cfg(feature = "research")]
+    pub(crate) fn shared_query_page_hybrid_native_replay_screen(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+        c: &Cancel,
+    ) -> Result<chessdb_exec::query::MeasuredPage> {
+        Ok(self
+            .execute_query_page_access(
+                query,
+                request,
+                c,
+                QueryPageAccess {
+                    use_summary: true,
+                    optimize: true,
+                    hybrid: true,
+                    ..Default::default()
+                },
+            )?
+            .0)
+    }
+    #[cfg(feature = "research")]
     pub(crate) fn shared_query_page_adaptive_order(
         &self,
         query: &chessdb::query::Query,
@@ -4363,7 +4385,7 @@ impl Pinned<'_> {
             && research_metadata::safe_gate(self, query.expression())
             && research_hybrid::has_mainline_rows(self, target)?;
         #[cfg(not(feature = "research"))]
-        let first_rows = false;
+        let _first_rows = false;
         #[cfg(feature = "research")]
         if _hybrid
             && !first_rows
@@ -4634,6 +4656,20 @@ impl Pinned<'_> {
         limits: chessdb::read::OpeningPreparationLimits,
         c: &Cancel,
     ) -> Result<chessdb_exec::query::PreparedOpeningRows> {
+        self.shared_prepare_opening_mode(query, target, limits, c, false, false)
+    }
+
+    // Research-only opt-in; normal preparation and shipping behavior remain
+    // unchanged until the compact portfolio has passed independent review.
+    pub(crate) fn shared_prepare_opening_mode(
+        &self,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        limits: chessdb::read::OpeningPreparationLimits,
+        c: &Cancel,
+        _hybrid: bool,
+        _metadata_gate: bool,
+    ) -> Result<chessdb_exec::query::PreparedOpeningRows> {
         use chessdb::query as q;
         c.check()?;
         let snapshot = q::Snapshot {
@@ -4732,9 +4768,45 @@ impl Pinned<'_> {
             return Ok(builder.finish());
         }
 
+        #[cfg(feature = "research")]
+        let hot_rows = _hybrid
+            && !standard_root
+            && !self.coverage.exact_positions
+            && research_metadata::safe_gate(self, selection.expression())
+            && research_hybrid::has_mainline_rows(self, target)?;
+        #[cfg(feature = "research")]
+        if hot_rows
+            && selection.eligibility() == q::Eligibility::Games
+            && (domain.all_games() || !has_facts)
+            && matches!(selection.expression(), q::Expr::True)
+        {
+            research_hybrid::visit_mainline_rows(self, target, c, |id, (ply, next)| {
+                c.check()?;
+                builder
+                    .push(q::ExplorerRow { id, ply, next })
+                    .map_err(shared_query_error)?;
+                Ok(true)
+            })?;
+            c.check()?;
+            return Ok(builder.finish());
+        }
+
+        #[cfg(feature = "research")]
+        let mut metadata_gate = if _hybrid && _metadata_gate {
+            research_metadata::ExactTextGate::new(self, &selection)?
+        } else {
+            None
+        };
+
         let mut consume =
             |id: GameId, bytes: &[u8], posting: Option<(u32, Option<u16>)>| -> Result<()> {
                 c.check()?;
+                #[cfg(feature = "research")]
+                if let Some(gate) = &mut metadata_gate {
+                    if !gate.permits(self, id)? {
+                        return Ok(());
+                    }
+                }
                 let facts = if has_facts && !domain.all_games() {
                     self.tables.facts.get(self.tx, &key(id)).map_err(io)?
                 } else {
@@ -4810,6 +4882,38 @@ impl Pinned<'_> {
                 Ok(())
             };
 
+        #[cfg(feature = "research")]
+        if hot_rows {
+            research_hybrid::visit_mainline_rows(self, target, c, |id, posting| {
+                let bytes = self
+                    .tables
+                    .header
+                    .get(self.tx, &key(id))
+                    .map_err(io)?
+                    .ok_or_else(|| bad("research prepared row header missing"))?;
+                consume(id, bytes, Some(posting))?;
+                Ok(true)
+            })?;
+            c.check()?;
+            return Ok(builder.finish());
+        }
+        #[cfg(feature = "research")]
+        if _hybrid
+            && !standard_root
+            && !self.coverage.exact_positions
+            && research_metadata::safe_gate(self, selection.expression())
+            && research_hybrid::visit_ordered_cold_candidates(self, target, c, |id| {
+                let bytes = self
+                    .tables
+                    .header
+                    .get(self.tx, &key(id))
+                    .map_err(io)?
+                    .ok_or_else(|| bad("research prepared candidate header missing"))?;
+                consume(id, bytes, None)
+            })?
+        {
+            return Ok(builder.finish());
+        }
         let indexed = if choose_postings {
             mutable::visit_shared_mainline_first_allowed(
                 &index,
