@@ -505,8 +505,8 @@ fn change_lane(
     let count = old_count - usize::from(remove.is_some()) + usize::from(add.is_some());
     if count == 0 {
         if let (Some(v), Some(prior)) = (&old, remove) {
-            for p in 0..m {
-                if v.bit(p, rank) != prior[p] || !v.valid_padding(p) {
+            for (p, &expected) in prior[..m].iter().enumerate() {
+                if v.bit(p, rank) != expected || !v.valid_padding(p) {
                     return Err(bad("research cold prior signature"));
                 }
             }
@@ -553,8 +553,9 @@ fn change_lane(
                 dst[prefix] = (first & mask)
                     | ((first & !mask) << 1)
                     | ((add.unwrap()[p] as u8) << (rank % 8));
-                for j in prefix + 1..width {
-                    dst[j] = (src.get(j).copied().unwrap_or(0) << 1)
+                for (offset_j, slot) in dst[prefix + 1..width].iter_mut().enumerate() {
+                    let j = prefix + 1 + offset_j;
+                    *slot = (src.get(j).copied().unwrap_or(0) << 1)
                         | (src.get(j - 1).copied().unwrap_or(0) >> 7);
                 }
             } else if prefix < width {
@@ -1082,16 +1083,14 @@ pub(super) fn exact_mainline_page(
             let (_, group) = row_parts(rk)?;
             let count = row_count(v)?;
             let max_ply = u32::from_le_bytes(v[2..6].try_into().unwrap());
-            let covered = 1 + max_ply.saturating_sub(1) / 2 <= u32::from(search.window.last());
+            let covered = max_ply.saturating_sub(1) / 2 < u32::from(search.window.last());
             if request.wants_total() {
                 let matches = if covered {
                     count
                 } else {
                     decode_rows(v)?
                         .iter()
-                        .filter(|r| {
-                            1 + r.1 .0.saturating_sub(1) / 2 <= u32::from(search.window.last())
-                        })
+                        .filter(|r| r.1 .0.saturating_sub(1) / 2 < u32::from(search.window.last()))
                         .count()
                 };
                 n = n
@@ -1103,7 +1102,7 @@ pub(super) fn exact_mainline_page(
                 continue;
             }
             for (lane, (ply, _)) in decode_rows(v)? {
-                if 1 + ply.saturating_sub(1) / 2 > u32::from(search.window.last()) {
+                if ply.saturating_sub(1) / 2 >= u32::from(search.window.last()) {
                     continue;
                 }
                 let id = GameId(group * ROW_GROUP + u64::from(lane));

@@ -45,6 +45,18 @@ mod research_metadata;
 #[path = "research_summary.rs"]
 mod research_summary;
 use native_query::NativeDomain;
+#[derive(Clone, Copy, Default)]
+struct QueryPageAccess {
+    use_summary: bool,
+    optimize: bool,
+    ordered: bool,
+    hybrid: bool,
+    compact_next: bool,
+    #[cfg(feature = "research")]
+    full_gate: bool,
+    #[cfg(feature = "research")]
+    adaptive_order: bool,
+}
 fn projected_record_kind(bytes: &[u8]) -> Result<RecordKind> {
     use bincode::Options;
     if bytes.len() < 4 || bytes.len() > MAX_PAYLOAD {
@@ -3514,13 +3526,11 @@ impl Pinned<'_> {
             query,
             request,
             c,
-            use_summary,
-            optimize,
-            false,
-            false,
-            false,
-            false,
-            false,
+            QueryPageAccess {
+                use_summary,
+                optimize,
+                ..Default::default()
+            },
         )
     }
     #[cfg(feature = "research")]
@@ -3532,7 +3542,14 @@ impl Pinned<'_> {
     ) -> Result<chessdb_exec::query::MeasuredPage> {
         Ok(self
             .execute_query_page_access(
-                query, request, c, false, true, true, false, false, false, false,
+                query,
+                request,
+                c,
+                QueryPageAccess {
+                    optimize: true,
+                    ordered: true,
+                    ..Default::default()
+                },
             )?
             .0)
     }
@@ -3545,7 +3562,14 @@ impl Pinned<'_> {
     ) -> Result<chessdb_exec::query::MeasuredPage> {
         Ok(self
             .execute_query_page_access(
-                query, request, c, false, true, false, true, false, false, false,
+                query,
+                request,
+                c,
+                QueryPageAccess {
+                    optimize: true,
+                    hybrid: true,
+                    ..Default::default()
+                },
             )?
             .0)
     }
@@ -3558,7 +3582,15 @@ impl Pinned<'_> {
     ) -> Result<chessdb_exec::query::MeasuredPage> {
         Ok(self
             .execute_query_page_access(
-                query, request, c, false, true, false, true, false, false, true,
+                query,
+                request,
+                c,
+                QueryPageAccess {
+                    optimize: true,
+                    hybrid: true,
+                    adaptive_order: true,
+                    ..Default::default()
+                },
             )?
             .0)
     }
@@ -3577,7 +3609,15 @@ impl Pinned<'_> {
         }
         Ok(self
             .execute_query_page_access(
-                query, request, c, true, true, false, false, false, true, false,
+                query,
+                request,
+                c,
+                QueryPageAccess {
+                    use_summary: true,
+                    optimize: true,
+                    full_gate: true,
+                    ..Default::default()
+                },
             )?
             .0)
     }
@@ -3590,24 +3630,37 @@ impl Pinned<'_> {
     ) -> Result<chessdb_exec::query::MeasuredPage> {
         Ok(self
             .execute_query_page_access(
-                query, request, c, false, true, true, false, true, false, false,
+                query,
+                request,
+                c,
+                QueryPageAccess {
+                    optimize: true,
+                    ordered: true,
+                    compact_next: true,
+                    ..Default::default()
+                },
             )?
             .0)
     }
-    // Research comparison only. Normal entry points always pass false.
+    // Research comparison only. Normal entry points always use default flags.
     fn execute_query_page_access(
         &self,
         query: &chessdb::query::Query,
         request: &chessdb::query::PageRequest,
         c: &impl QueryCancel,
-        use_summary: bool,
-        optimize: bool,
-        ordered: bool,
-        _hybrid: bool,
-        compact_next: bool,
-        _full_gate: bool,
-        _adaptive_order: bool,
+        access: QueryPageAccess,
     ) -> Result<(chessdb_exec::query::MeasuredPage, AnnotationExecutionStats)> {
+        let QueryPageAccess {
+            use_summary,
+            optimize,
+            ordered,
+            hybrid: _hybrid,
+            compact_next,
+            #[cfg(feature = "research")]
+                full_gate: _full_gate,
+            #[cfg(feature = "research")]
+                adaptive_order: _adaptive_order,
+        } = access;
         use chessdb::query as q;
         c.check()?;
         if query.projection() != q::Projection::Ids {
