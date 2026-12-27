@@ -33,18 +33,108 @@ use std::{
 };
 #[path = "native_query.rs"]
 mod native_query;
+#[path = "occurrence_index.rs"]
+mod occurrence_index;
 #[path = "opening_cache.rs"]
 mod opening_cache;
-#[cfg(feature = "research")]
 #[path = "research_hybrid.rs"]
 mod research_hybrid;
-#[cfg(feature = "research")]
 #[path = "research_metadata.rs"]
 mod research_metadata;
-#[cfg(feature = "research")]
 #[path = "research_summary.rs"]
 mod research_summary;
 use native_query::NativeDomain;
+
+/// Internal namespace selector isolating production `pb-*` accelerators from
+/// feature-gated `research-*` qualification seals. Research seals are never
+/// admitted as production coverage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AccelLane {
+    Prod,
+    #[allow(dead_code)]
+    Research,
+}
+impl AccelLane {
+    pub(super) const fn hybrid_seal(self) -> &'static [u8] {
+        match self {
+            Self::Prod => b"pb-adaptive-v1-state",
+            Self::Research => b"research-hybrid-v7-state",
+        }
+    }
+    pub(super) const fn hybrid_cold(self) -> &'static [u8] {
+        match self {
+            Self::Prod => b"pb-adaptive-v1/c/",
+            Self::Research => b"research-hybrid-v7/c/",
+        }
+    }
+    pub(super) const fn hybrid_hot(self) -> &'static [u8] {
+        match self {
+            Self::Prod => b"pb-adaptive-v1/h/",
+            Self::Research => b"research-hybrid-v7/h/",
+        }
+    }
+    pub(super) const fn hybrid_rows(self) -> &'static [u8] {
+        match self {
+            Self::Prod => b"pb-adaptive-v1/r/",
+            Self::Research => b"research-hybrid-v7/r/",
+        }
+    }
+    pub(super) const fn route_prefix(self) -> &'static [u8] {
+        match self {
+            Self::Prod => b"pb-adaptive-v1/f/",
+            Self::Research => b"research-hybrid-v7/f/",
+        }
+    }
+    pub(super) const fn route_delta(self) -> &'static [u8] {
+        match self {
+            Self::Prod => b"pb-adaptive-v1/d/",
+            Self::Research => b"research-hybrid-v7/d/",
+        }
+    }
+    pub(super) const fn meta_seal(self) -> &'static [u8] {
+        match self {
+            Self::Prod => b"pb-meta-v1-state",
+            Self::Research => b"research-metadata-v1-state",
+        }
+    }
+    pub(super) const fn meta_prefix(self) -> &'static [u8] {
+        match self {
+            Self::Prod => b"pb-meta-v1/",
+            Self::Research => b"research-metadata-v1/",
+        }
+    }
+    pub(super) const fn summary_seal(self) -> &'static [u8] {
+        match self {
+            Self::Prod => b"pb-matbounds-v1-state",
+            Self::Research => b"research-summary-v1-state",
+        }
+    }
+    pub(super) const fn summary_prefix(self) -> &'static [u8] {
+        match self {
+            Self::Prod => b"pb-matbounds-v1/",
+            Self::Research => b"research-summary-v1/",
+        }
+    }
+}
+
+fn clear_meta_prefix(tables: Tables, t: &mut RwTxn, prefix: &[u8], c: &Cancel) -> Result<()> {
+    loop {
+        c.check()?;
+        let mut batch = Vec::with_capacity(512);
+        for row in tables.meta.prefix_iter(t, prefix).map_err(io)?.take(512) {
+            let (k, _) = row.map_err(io)?;
+            batch.push(k.to_vec());
+        }
+        if batch.is_empty() {
+            break;
+        }
+        for k in batch {
+            tables.meta.delete(t, &k).map_err(io)?;
+        }
+    }
+    Ok(())
+}
+
 #[derive(Clone, Copy, Default)]
 struct QueryPageAccess {
     use_summary: bool,
@@ -52,9 +142,9 @@ struct QueryPageAccess {
     ordered: bool,
     hybrid: bool,
     compact_next: bool,
+    lane: Option<AccelLane>,
     #[cfg(feature = "research")]
     full_gate: bool,
-    #[cfg(feature = "research")]
     adaptive_order: bool,
 }
 fn projected_record_kind(bytes: &[u8]) -> Result<RecordKind> {
@@ -327,7 +417,116 @@ pub(crate) fn create_native_file(path: &Path, map_bytes: usize) -> Result<()> {
 const LEGACY_SCHEMA: &[u8] = b"P0LAB05\x00checksum-off-4k-fp48-fragment1-compact1";
 const PREVIOUS_EXTENDED_SCHEMA: &[u8] = b"P0LAB07\x00checksum-off-4k-fp48-fragment1-compact1";
 const EXTENDED_SCHEMA: &[u8] = b"P0LAB08\x00checksum-off-4k-fp48-fragment1-compact1";
+const PORTFOLIO_SCHEMA: &[u8] = b"P0LAB09\x00checksum-off-4k-fp48-fragment1-compact1";
 const SCHEMA: &[u8] = b"P0LAB06\x00checksum-off-4k-fp48-fragment1-compact1";
+const PROFILE_DESCRIPTOR_KEY: &[u8] = b"pb-profile-v1";
+const PROFILE_DESCRIPTOR_VERSION: u8 = 1;
+
+/// Public native storage acceleration profile over the single authoritative
+/// `.pb` LMDB environment and logical record format.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum StorageProfile {
+    /// Minimal authoritative storage with exact native replay fallback and no
+    /// mandatory acceleration tables. Ideal for transfer, copying, archives
+    /// and bulk staging.
+    Compact,
+    /// Default profile: V7 routed cold-position fingerprints (conservative
+    /// candidates verified by exact replay), selected exact hot position rows,
+    /// packed canonical metadata postings and prepared opening acceleration.
+    #[default]
+    Adaptive,
+    /// Adaptive plus a transactionally maintained compact-span complete-occurrence
+    /// accelerator for recurring positions, with exact fallback for every
+    /// uncovered position.
+    ExtendedAdaptive,
+}
+
+/// Configuration for a native PlyByte storage profile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ProfileOptions {
+    pub profile: StorageProfile,
+    /// Optional compact all-branch material-bound summaries (32 B/record) for
+    /// selective material-predicate pruning. Off by default.
+    pub material_bounds: bool,
+}
+
+impl Default for ProfileOptions {
+    fn default() -> Self {
+        Self::ADAPTIVE
+    }
+}
+
+impl ProfileOptions {
+    pub const COMPACT: Self = Self {
+        profile: StorageProfile::Compact,
+        material_bounds: false,
+    };
+    pub const ADAPTIVE: Self = Self {
+        profile: StorageProfile::Adaptive,
+        material_bounds: false,
+    };
+    pub const EXTENDED_ADAPTIVE: Self = Self {
+        profile: StorageProfile::ExtendedAdaptive,
+        material_bounds: false,
+    };
+    pub const fn with_material_bounds(mut self, enabled: bool) -> Self {
+        self.material_bounds = enabled;
+        self
+    }
+}
+
+fn encode_profile_descriptor(options: ProfileOptions, generation: u64) -> [u8; 12] {
+    let code = match options.profile {
+        StorageProfile::Compact => 0u8,
+        StorageProfile::Adaptive => 1u8,
+        StorageProfile::ExtendedAdaptive => 2u8,
+    };
+    let flags = u8::from(options.material_bounds);
+    let mut out = [0u8; 12];
+    out[0] = PROFILE_DESCRIPTOR_VERSION;
+    out[1] = code;
+    out[2] = flags;
+    out[3] = 0;
+    out[4..12].copy_from_slice(&generation.to_le_bytes());
+    out
+}
+
+fn decode_profile_descriptor(bytes: &[u8]) -> Result<(ProfileOptions, u64)> {
+    if bytes.len() != 12 {
+        return Err(bad("storage profile descriptor shape"));
+    }
+    if bytes[0] != PROFILE_DESCRIPTOR_VERSION {
+        return Err(Error::Unsupported("storage profile descriptor version"));
+    }
+    let profile = match bytes[1] {
+        0 => StorageProfile::Compact,
+        1 => StorageProfile::Adaptive,
+        2 => StorageProfile::ExtendedAdaptive,
+        _ => return Err(Error::Unsupported("storage profile")),
+    };
+    if bytes[2] & !1 != 0 || bytes[3] != 0 {
+        return Err(Error::Unsupported("storage profile flags"));
+    }
+    let material_bounds = bytes[2] & 1 != 0;
+    let generation = u64::from_le_bytes(bytes[4..12].try_into().unwrap());
+    Ok((
+        ProfileOptions {
+            profile,
+            material_bounds,
+        },
+        generation,
+    ))
+}
+
+fn default_adaptive_seeds() -> Vec<Start> {
+    vec![
+        Start::Standard,
+        Start::Fen {
+            fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1".into(),
+            chess960: false,
+        },
+    ]
+}
 #[path = "compact_record.rs"]
 mod compact_record;
 /// Optional acceleration coverage. Exact postings and their associated
@@ -575,7 +774,8 @@ fn parse_meta(b: &[u8]) -> Result<(Snapshot, u64, [u8; 32], [u8; 32])> {
         || !(b.starts_with(SCHEMA)
             || b.starts_with(LEGACY_SCHEMA)
             || b.starts_with(EXTENDED_SCHEMA)
-            || b.starts_with(PREVIOUS_EXTENDED_SCHEMA))
+            || b.starts_with(PREVIOUS_EXTENDED_SCHEMA)
+            || b.starts_with(PORTFOLIO_SCHEMA))
     {
         return Err(bad("schema/integrity mode"));
     }
@@ -672,13 +872,33 @@ impl Tables {
             _ => Err(bad("uncertain text marker")),
         }
     }
+    fn portfolio_schema(self, t: &RoTxn) -> Result<bool> {
+        let state = self
+            .meta
+            .get(t, b"state")
+            .map_err(io)?
+            .ok_or_else(|| bad("missing state"))?;
+        Ok(state.starts_with(PORTFOLIO_SCHEMA))
+    }
     fn extended(self, t: &RoTxn) -> Result<bool> {
         let state = self
             .meta
             .get(t, b"state")
             .map_err(io)?
             .ok_or_else(|| bad("missing state"))?;
-        Ok(state.starts_with(EXTENDED_SCHEMA) || state.starts_with(PREVIOUS_EXTENDED_SCHEMA))
+        Ok(state.starts_with(PORTFOLIO_SCHEMA)
+            || state.starts_with(EXTENDED_SCHEMA)
+            || state.starts_with(PREVIOUS_EXTENDED_SCHEMA))
+    }
+    fn profile_descriptor(self, t: &RoTxn, sid: Snapshot) -> Result<Option<ProfileOptions>> {
+        let Some(raw) = self.meta.get(t, PROFILE_DESCRIPTOR_KEY).map_err(io)? else {
+            return Ok(None);
+        };
+        let (opts, generation) = decode_profile_descriptor(raw)?;
+        if generation != sid.generation {
+            return Ok(None);
+        }
+        Ok(Some(opts))
     }
     fn write_state(
         self,
@@ -689,8 +909,23 @@ impl Tables {
         index_digest: [u8; 32],
         extended: bool,
     ) -> Result<()> {
+        self.write_state_versioned(t, sid, next, digest, index_digest, extended, false)
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn write_state_versioned(
+        self,
+        t: &mut RwTxn,
+        sid: Snapshot,
+        next: u64,
+        digest: [u8; 32],
+        index_digest: [u8; 32],
+        extended: bool,
+        portfolio: bool,
+    ) -> Result<()> {
         let mut bytes = meta_bytes(sid, next, digest, index_digest);
-        if extended || self.extended(t)? {
+        if portfolio || self.portfolio_schema(t)? {
+            bytes[..PORTFOLIO_SCHEMA.len()].copy_from_slice(PORTFOLIO_SCHEMA);
+        } else if extended || self.extended(t)? {
             bytes[..EXTENDED_SCHEMA.len()].copy_from_slice(EXTENDED_SCHEMA);
         }
         self.meta.put(t, b"state", &bytes).map_err(io)
@@ -3314,7 +3549,9 @@ impl Pinned<'_> {
             .get(self.tx, b"state")
             .map_err(io)?
             .ok_or_else(|| bad("missing state"))?;
-        if state.starts_with(EXTENDED_SCHEMA) {
+        if state.starts_with(PORTFOLIO_SCHEMA) {
+            Ok(9)
+        } else if state.starts_with(EXTENDED_SCHEMA) {
             Ok(8)
         } else if state.starts_with(PREVIOUS_EXTENDED_SCHEMA) {
             Ok(7)
@@ -3328,6 +3565,18 @@ impl Pinned<'_> {
     }
     pub fn indexes(&self) -> IndexOptions {
         self.coverage
+    }
+    pub fn profile(&self) -> Result<ProfileOptions> {
+        Ok(self
+            .tables
+            .profile_descriptor(self.tx, self.sid)?
+            .unwrap_or(ProfileOptions::COMPACT))
+    }
+    pub fn extended_occurrence_positions(&self) -> Result<u64> {
+        occurrence_index::selected_count(self.tables, self.tx, self.sid)
+    }
+    pub fn extended_covers_position(&self, target: &chessdb::query::ExactPosition) -> Result<bool> {
+        occurrence_index::covers_key(self.tables, self.tx, self.sid, target)
     }
     pub fn opening_cache_count(&self) -> Result<usize> {
         opening_cache::count(self.tables, self.tx, self.sid)
@@ -3530,6 +3779,9 @@ impl Pinned<'_> {
             QueryPageAccess {
                 use_summary,
                 optimize,
+                hybrid: optimize,
+                lane: optimize.then_some(AccelLane::Prod),
+                adaptive_order: optimize,
                 ..Default::default()
             },
         )
@@ -3569,6 +3821,7 @@ impl Pinned<'_> {
                 QueryPageAccess {
                     optimize: true,
                     hybrid: true,
+                    lane: Some(AccelLane::Research),
                     ..Default::default()
                 },
             )?
@@ -3590,6 +3843,7 @@ impl Pinned<'_> {
                     use_summary: true,
                     optimize: true,
                     hybrid: true,
+                    lane: Some(AccelLane::Research),
                     ..Default::default()
                 },
             )?
@@ -3610,6 +3864,7 @@ impl Pinned<'_> {
                 QueryPageAccess {
                     optimize: true,
                     hybrid: true,
+                    lane: Some(AccelLane::Research),
                     adaptive_order: true,
                     ..Default::default()
                 },
@@ -3676,13 +3931,14 @@ impl Pinned<'_> {
             use_summary,
             optimize,
             ordered,
-            hybrid: _hybrid,
+            hybrid,
             compact_next,
+            lane,
             #[cfg(feature = "research")]
                 full_gate: _full_gate,
-            #[cfg(feature = "research")]
-                adaptive_order: _adaptive_order,
+            adaptive_order,
         } = access;
+        let active_lane = if hybrid { lane } else { None };
         use chessdb::query as q;
         c.check()?;
         if query.projection() != q::Projection::Ids {
@@ -3690,22 +3946,23 @@ impl Pinned<'_> {
                 "use shared record witnesses for evidence",
             ));
         }
-        if optimize && (use_summary || _hybrid) {
+        if optimize && (use_summary || hybrid) {
             if let Some(page) = self.try_native_query_page(query, request, c)? {
                 return Ok((page, Default::default()));
             }
         }
-        #[cfg(feature = "research")]
-        if _hybrid {
-            if let Some(page) = research_metadata::exact_page(self, query, request, c)? {
+        if active_lane == Some(AccelLane::Prod) {
+            if let Some(page) = occurrence_index::try_exact_page(self, query, request, c)? {
                 return Ok((page, Default::default()));
             }
-            if let Some(native) = c.native() {
-                if let Some(page) =
-                    research_hybrid::exact_mainline_page(self, query, request, native)?
-                {
-                    return Ok((page, Default::default()));
-                }
+        }
+        if let Some(lane) = active_lane {
+            if let Some(page) = research_metadata::exact_page(self, query, request, lane, c)? {
+                return Ok((page, Default::default()));
+            }
+            if let Some(page) = research_hybrid::exact_mainline_page(self, lane, query, request, c)?
+            {
+                return Ok((page, Default::default()));
             }
         }
         // A selected-field scan is eligible only when no supplemental
@@ -3790,17 +4047,21 @@ impl Pinned<'_> {
         } else {
             None
         };
-        #[cfg(feature = "research")]
-        let candidates = if _hybrid && research_metadata::safe_gate(self, query.expression()) {
-            let positions = research_hybrid::query_candidates(self, query, c, _adaptive_order)?;
-            let metadata = research_metadata::candidates(self, query, c)?;
-            match (positions, metadata) {
-                (Some(a), Some(b)) => Some(
-                    a.into_iter()
-                        .filter(|id| b.binary_search(id).is_ok())
-                        .collect(),
-                ),
-                (a, b) => a.or(b),
+        let candidates = if let Some(lane) = active_lane {
+            if research_metadata::safe_gate(self, query.expression()) {
+                let positions =
+                    research_hybrid::query_candidates(self, lane, query, c, adaptive_order)?;
+                let metadata = research_metadata::candidates(self, query, lane, c)?;
+                match (positions, metadata) {
+                    (Some(a), Some(b)) => Some(
+                        a.into_iter()
+                            .filter(|id| b.binary_search(id).is_ok())
+                            .collect(),
+                    ),
+                    (a, b) => a.or(b),
+                }
+            } else {
+                None
             }
         } else {
             None
@@ -3869,42 +4130,42 @@ impl Pinned<'_> {
         } else {
             candidates
         };
-        #[cfg(not(feature = "research"))]
-        let candidates: Option<Vec<GameId>> = None;
-        #[cfg(feature = "research")]
         let mut compact_cache = None;
-        #[cfg(feature = "research")]
-        let compact_prune = if _hybrid
-            && plan.has_material_bounds()
-            && research_summary::seal(self.tables, self.tx, self.sid)?.is_some()
-        {
-            if candidates.is_some() {
-                true
-            } else {
-                let mut n = 0;
-                let mut excluded = 0;
-                for row in self
-                    .tables
-                    .header
-                    .range(self.tx, &bounds)
-                    .map_err(io)?
-                    .take(64)
-                {
-                    c.check()?;
-                    let (k, _) = row.map_err(io)?;
-                    let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
-                    n += 1;
-                    excluded += usize::from(
-                        research_summary::exclusions(
-                            self.tables,
-                            self.tx,
-                            id,
-                            &mut compact_cache,
-                            &plan,
-                        )? != 0,
-                    );
+        let compact_prune = if let Some(lane) = active_lane {
+            if plan.has_material_bounds()
+                && research_summary::seal(self.tables, self.tx, self.sid, lane)?.is_some()
+            {
+                if candidates.is_some() {
+                    true
+                } else {
+                    let mut n = 0;
+                    let mut excluded = 0;
+                    for row in self
+                        .tables
+                        .header
+                        .range(self.tx, &bounds)
+                        .map_err(io)?
+                        .take(64)
+                    {
+                        c.check()?;
+                        let (k, _) = row.map_err(io)?;
+                        let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
+                        n += 1;
+                        excluded += usize::from(
+                            research_summary::exclusions(
+                                self.tables,
+                                self.tx,
+                                lane,
+                                id,
+                                &mut compact_cache,
+                                &plan,
+                            )? != 0,
+                        );
+                    }
+                    n < 64 || excluded >= 8
                 }
-                n < 64 || excluded >= 8
+            } else {
+                false
             }
         } else {
             false
@@ -3976,13 +4237,13 @@ impl Pinned<'_> {
                     } else {
                         0
                     };
-                    #[cfg(feature = "research")]
-                    let excluded = if compact_prune {
+                    let excluded = if let (true, Some(lane)) = (compact_prune, active_lane) {
                         diagnostics.summary_records += 1;
                         excluded
                             | research_summary::exclusions(
                                 self.tables,
                                 self.tx,
+                                lane,
                                 id,
                                 &mut compact_cache,
                                 &plan,
@@ -4375,40 +4636,46 @@ impl Pinned<'_> {
                 }
             }
         }
+        let open_lane = if _hybrid {
+            Some(AccelLane::Research)
+        } else if use_postings {
+            Some(AccelLane::Prod)
+        } else {
+            None
+        };
         // The explorer target is a necessary positive exact position for
         // every output mode. All-branch membership is a safe superset of
         // mainline occurrences, never a continuation or statistic.
-        #[cfg(feature = "research")]
-        let first_rows = _hybrid
-            && !standard_root
-            && !self.coverage.exact_positions
-            && research_metadata::safe_gate(self, query.expression())
-            && research_hybrid::has_mainline_rows(self, target)?;
-        #[cfg(not(feature = "research"))]
-        let _first_rows = false;
-        #[cfg(feature = "research")]
-        if _hybrid
-            && !first_rows
-            && !standard_root
-            && !self.coverage.exact_positions
-            && research_metadata::safe_gate(self, query.expression())
-        {
-            if let Some(ids) = research_hybrid::exact_candidates(self, target, c)? {
-                let ids: std::collections::BTreeSet<_> = ids.into_iter().collect();
-                allowed = Some(match allowed.take() {
-                    Some(old) => old.intersection(&ids).copied().collect(),
-                    None => ids,
-                });
+        let first_rows = if let Some(lane) = open_lane {
+            !standard_root
+                && !self.coverage.exact_positions
+                && research_metadata::safe_gate(self, query.expression())
+                && research_hybrid::has_mainline_rows(self, lane, target)?
+        } else {
+            false
+        };
+        if let Some(lane) = open_lane {
+            if !first_rows
+                && !standard_root
+                && !self.coverage.exact_positions
+                && research_metadata::safe_gate(self, query.expression())
+            {
+                if let Some(ids) = research_hybrid::exact_candidates(self, lane, target, c)? {
+                    let ids: std::collections::BTreeSet<_> = ids.into_iter().collect();
+                    allowed = Some(match allowed.take() {
+                        Some(old) => old.intersection(&ids).copied().collect(),
+                        None => ids,
+                    });
+                }
             }
-        }
-        #[cfg(feature = "research")]
-        if _hybrid && !self.coverage.metadata {
-            if let Some(ids) = research_metadata::candidates(self, query, c)? {
-                let ids: std::collections::BTreeSet<_> = ids.into_iter().collect();
-                allowed = Some(match allowed.take() {
-                    Some(old) => old.intersection(&ids).copied().collect(),
-                    None => ids,
-                });
+            if !self.coverage.metadata {
+                if let Some(ids) = research_metadata::candidates(self, query, lane, c)? {
+                    let ids: std::collections::BTreeSet<_> = ids.into_iter().collect();
+                    allowed = Some(match allowed.take() {
+                        Some(old) => old.intersection(&ids).copied().collect(),
+                        None => ids,
+                    });
+                }
             }
         }
         diag.candidate_ns = elapsed(candidate_clock);
@@ -4559,9 +4826,8 @@ impl Pinned<'_> {
                 )
             };
         let scan_clock = clock();
-        #[cfg(feature = "research")]
-        let hot_indexed = if first_rows {
-            research_hybrid::visit_mainline_rows(self, target, c, |id, posting| {
+        let hot_indexed = if let (true, Some(lane)) = (first_rows, open_lane) {
+            research_hybrid::visit_mainline_rows(self, lane, target, c, |id, posting| {
                 if allowed.as_ref().is_some_and(|ids| !ids.contains(&id))
                     || resume.as_ref().is_some_and(|r| key(id) <= *r)
                 {
@@ -4572,14 +4838,12 @@ impl Pinned<'_> {
                     .header
                     .get(self.tx, &key(id))
                     .map_err(io)?
-                    .ok_or_else(|| bad("research first row header missing"))?;
+                    .ok_or_else(|| bad("adaptive first row header missing"))?;
                 Ok(!consume(id, bytes, Some(posting))?)
             })?
         } else {
             false
         };
-        #[cfg(not(feature = "research"))]
-        let hot_indexed = false;
         let indexed = if hot_indexed {
             true
         } else if choose_postings {
@@ -4656,19 +4920,37 @@ impl Pinned<'_> {
         limits: chessdb::read::OpeningPreparationLimits,
         c: &Cancel,
     ) -> Result<chessdb_exec::query::PreparedOpeningRows> {
-        self.shared_prepare_opening_mode(query, target, limits, c, false, false)
+        self.shared_prepare_opening_lane(query, target, limits, c, Some(AccelLane::Prod), true)
     }
 
-    // Research-only opt-in; normal preparation and shipping behavior remain
-    // unchanged until the compact portfolio has passed independent review.
+    #[cfg(feature = "research")]
     pub(crate) fn shared_prepare_opening_mode(
         &self,
         query: &chessdb::query::Query,
         target: &chessdb::query::ExactPosition,
         limits: chessdb::read::OpeningPreparationLimits,
         c: &Cancel,
-        _hybrid: bool,
-        _metadata_gate: bool,
+        hybrid: bool,
+        metadata_gate: bool,
+    ) -> Result<chessdb_exec::query::PreparedOpeningRows> {
+        self.shared_prepare_opening_lane(
+            query,
+            target,
+            limits,
+            c,
+            hybrid.then_some(AccelLane::Research),
+            metadata_gate,
+        )
+    }
+
+    fn shared_prepare_opening_lane(
+        &self,
+        query: &chessdb::query::Query,
+        target: &chessdb::query::ExactPosition,
+        limits: chessdb::read::OpeningPreparationLimits,
+        c: &Cancel,
+        prep_lane: Option<AccelLane>,
+        use_metadata_gate: bool,
     ) -> Result<chessdb_exec::query::PreparedOpeningRows> {
         use chessdb::query as q;
         c.check()?;
@@ -4768,32 +5050,33 @@ impl Pinned<'_> {
             return Ok(builder.finish());
         }
 
-        #[cfg(feature = "research")]
-        let hot_rows = _hybrid
-            && !standard_root
-            && !self.coverage.exact_positions
-            && research_metadata::safe_gate(self, selection.expression())
-            && research_hybrid::has_mainline_rows(self, target)?;
-        #[cfg(feature = "research")]
-        if hot_rows
-            && selection.eligibility() == q::Eligibility::Games
-            && (domain.all_games() || !has_facts)
-            && matches!(selection.expression(), q::Expr::True)
-        {
-            research_hybrid::visit_mainline_rows(self, target, c, |id, (ply, next)| {
+        let hot_rows = if let Some(lane) = prep_lane {
+            !standard_root
+                && !self.coverage.exact_positions
+                && research_metadata::safe_gate(self, selection.expression())
+                && research_hybrid::has_mainline_rows(self, lane, target)?
+        } else {
+            false
+        };
+        if let (true, Some(lane)) = (hot_rows, prep_lane) {
+            if selection.eligibility() == q::Eligibility::Games
+                && (domain.all_games() || !has_facts)
+                && matches!(selection.expression(), q::Expr::True)
+            {
+                research_hybrid::visit_mainline_rows(self, lane, target, c, |id, (ply, next)| {
+                    c.check()?;
+                    builder
+                        .push(q::ExplorerRow { id, ply, next })
+                        .map_err(shared_query_error)?;
+                    Ok(true)
+                })?;
                 c.check()?;
-                builder
-                    .push(q::ExplorerRow { id, ply, next })
-                    .map_err(shared_query_error)?;
-                Ok(true)
-            })?;
-            c.check()?;
-            return Ok(builder.finish());
+                return Ok(builder.finish());
+            }
         }
 
-        #[cfg(feature = "research")]
-        let mut metadata_gate = if _hybrid && _metadata_gate {
-            research_metadata::ExactTextGate::new(self, &selection)?
+        let mut metadata_gate = if let (Some(lane), true) = (prep_lane, use_metadata_gate) {
+            research_metadata::ExactTextGate::new(self, &selection, lane)?
         } else {
             None
         };
@@ -4801,7 +5084,6 @@ impl Pinned<'_> {
         let mut consume =
             |id: GameId, bytes: &[u8], posting: Option<(u32, Option<u16>)>| -> Result<()> {
                 c.check()?;
-                #[cfg(feature = "research")]
                 if let Some(gate) = &mut metadata_gate {
                     if !gate.permits(self, id)? {
                         return Ok(());
@@ -4882,37 +5164,36 @@ impl Pinned<'_> {
                 Ok(())
             };
 
-        #[cfg(feature = "research")]
-        if hot_rows {
-            research_hybrid::visit_mainline_rows(self, target, c, |id, posting| {
+        if let (true, Some(lane)) = (hot_rows, prep_lane) {
+            research_hybrid::visit_mainline_rows(self, lane, target, c, |id, posting| {
                 let bytes = self
                     .tables
                     .header
                     .get(self.tx, &key(id))
                     .map_err(io)?
-                    .ok_or_else(|| bad("research prepared row header missing"))?;
+                    .ok_or_else(|| bad("adaptive prepared row header missing"))?;
                 consume(id, bytes, Some(posting))?;
                 Ok(true)
             })?;
             c.check()?;
             return Ok(builder.finish());
         }
-        #[cfg(feature = "research")]
-        if _hybrid
-            && !standard_root
-            && !self.coverage.exact_positions
-            && research_metadata::safe_gate(self, selection.expression())
-            && research_hybrid::visit_ordered_cold_candidates(self, target, c, |id| {
-                let bytes = self
-                    .tables
-                    .header
-                    .get(self.tx, &key(id))
-                    .map_err(io)?
-                    .ok_or_else(|| bad("research prepared candidate header missing"))?;
-                consume(id, bytes, None)
-            })?
-        {
-            return Ok(builder.finish());
+        if let Some(lane) = prep_lane {
+            if !standard_root
+                && !self.coverage.exact_positions
+                && research_metadata::safe_gate(self, selection.expression())
+                && research_hybrid::visit_ordered_cold_candidates(self, lane, target, c, |id| {
+                    let bytes = self
+                        .tables
+                        .header
+                        .get(self.tx, &key(id))
+                        .map_err(io)?
+                        .ok_or_else(|| bad("adaptive prepared candidate header missing"))?;
+                    consume(id, bytes, None)
+                })?
+            {
+                return Ok(builder.finish());
+            }
         }
         let indexed = if choose_postings {
             mutable::visit_shared_mainline_first_allowed(
@@ -5227,7 +5508,83 @@ impl Pinned<'_> {
         query: &chessdb::query::Query,
         c: &Cancel,
     ) -> Result<Option<Vec<chessdb::query::Witness>>> {
+        if let Some(res) = occurrence_index::try_record_witnesses(self, id, query, c)? {
+            return Ok(res);
+        }
         self.shared_record_witnesses_mode(id, query, c, true)
+    }
+    /// Stream exact ordered occurrence witnesses across the snapshot using
+    /// Extended Adaptive complete-occurrence coverage when available, Adaptive
+    /// prepared candidate replay otherwise, and exact canonical replay fallback
+    /// for all other queries.
+    pub fn shared_visit_exact_witnesses(
+        &self,
+        query: &chessdb::query::Query,
+        c: &Cancel,
+        mut visit: impl FnMut(GameId, &[chessdb::query::Witness]) -> Result<()>,
+    ) -> Result<()> {
+        use chessdb::query as q;
+        c.check()?;
+        let plan =
+            chessdb_exec::query::ReplayPlan::new(query, &NativeQueryCapabilities::witnesses())
+                .map_err(shared_query_error)?;
+        if occurrence_index::try_visit_exact_witnesses(self, query, c, &mut visit)? {
+            return Ok(());
+        }
+        let mut state = plan.state();
+        let mut scratch = String::new();
+        let numeric = shared_numeric_header(query);
+        let attributes = shared_needs_attributes(query, self.uncertain_text);
+        let full_attributes = shared_needs_full_attributes(query);
+        let mut eval_id = |id: GameId| -> Result<()> {
+            c.check()?;
+            let bytes = self
+                .tables
+                .header
+                .get(self.tx, &key(id))
+                .map_err(io)?
+                .ok_or(Error::NotFound)?;
+            let view = self.shared_header(id, bytes, numeric, attributes, full_attributes)?;
+            if !query
+                .eligibility()
+                .accepts(self.tables.record_kind(self.tx, id)?)
+            {
+                return Ok(());
+            }
+            state.reset();
+            if plan.needs_replay() {
+                self.replay_shared_record(id, view.id_and_plies().1, &mut state, c, true)?;
+            }
+            let (truth, ws) = state
+                .finish(&view, &mut scratch)
+                .map_err(shared_query_error)?;
+            c.check()?;
+            if truth == q::Truth::Yes {
+                visit(id, ws)?;
+            }
+            Ok(())
+        };
+        if let q::Expr::Atom(q::RecordAtom::Exists(search)) = query.expression() {
+            if let q::Expr::Atom(q::BoardAtom::Exact(target)) = &search.expression {
+                if search.window.length() == 1
+                    && query.sort() == q::Sort::Id
+                    && research_hybrid::visit_ordered_evidence_candidates(
+                        self,
+                        AccelLane::Prod,
+                        target,
+                        c,
+                        &mut eval_id,
+                    )?
+                {
+                    return Ok(());
+                }
+            }
+        }
+        for row in self.tables.header.iter(self.tx).map_err(io)? {
+            let (k, _) = row.map_err(io)?;
+            eval_id(GameId(u64::from_be_bytes(k.try_into().map_err(bad)?)))?;
+        }
+        Ok(())
     }
     pub fn shared_record_witnesses_replay_control(
         &self,
@@ -5452,34 +5809,41 @@ impl Pinned<'_> {
             let numeric = shared_numeric_header(query);
             let attributes = shared_needs_attributes(query, self.uncertain_text);
             let full_attributes = shared_needs_full_attributes(query);
-            return research_hybrid::visit_ordered_evidence_candidates(self, target, c, |id| {
-                c.check()?;
-                let bytes = self
-                    .tables
-                    .header
-                    .get(self.tx, &key(id))
-                    .map_err(io)?
-                    .ok_or(Error::NotFound)?;
-                let view = self.shared_header(id, bytes, numeric, attributes, full_attributes)?;
-                if !query
-                    .eligibility()
-                    .accepts(self.tables.record_kind(self.tx, id)?)
-                {
-                    return Ok(());
-                }
-                state.reset();
-                if plan.needs_replay() {
-                    self.replay_shared_record(id, view.id_and_plies().1, &mut state, c, true)?;
-                }
-                let (truth, ws) = state
-                    .finish(&view, &mut scratch)
-                    .map_err(shared_query_error)?;
-                c.check()?;
-                if truth == q::Truth::Yes {
-                    visit(id, ws)?;
-                }
-                Ok(())
-            });
+            return research_hybrid::visit_ordered_evidence_candidates(
+                self,
+                AccelLane::Research,
+                target,
+                c,
+                |id| {
+                    c.check()?;
+                    let bytes = self
+                        .tables
+                        .header
+                        .get(self.tx, &key(id))
+                        .map_err(io)?
+                        .ok_or(Error::NotFound)?;
+                    let view =
+                        self.shared_header(id, bytes, numeric, attributes, full_attributes)?;
+                    if !query
+                        .eligibility()
+                        .accepts(self.tables.record_kind(self.tx, id)?)
+                    {
+                        return Ok(());
+                    }
+                    state.reset();
+                    if plan.needs_replay() {
+                        self.replay_shared_record(id, view.id_and_plies().1, &mut state, c, true)?;
+                    }
+                    let (truth, ws) = state
+                        .finish(&view, &mut scratch)
+                        .map_err(shared_query_error)?;
+                    c.check()?;
+                    if truth == q::Truth::Yes {
+                        visit(id, ws)?;
+                    }
+                    Ok(())
+                },
+            );
         }
         let mut evaluate = |id| {
             c.check()?;
@@ -5489,7 +5853,13 @@ impl Pinned<'_> {
             Ok(())
         };
         if mode == 1 {
-            return research_hybrid::visit_ordered_evidence_candidates(self, target, c, evaluate);
+            return research_hybrid::visit_ordered_evidence_candidates(
+                self,
+                AccelLane::Research,
+                target,
+                c,
+                evaluate,
+            );
         }
         if mode != 0 {
             return Err(Error::Invalid("evidence screen mode".into()));
@@ -5823,23 +6193,23 @@ impl Pinned<'_> {
         target: &Start,
         c: &Cancel,
     ) -> Result<Option<Vec<GameId>>> {
-        research_hybrid::memberships(self, target, c)
+        research_hybrid::memberships(self, AccelLane::Research, target, c)
     }
     #[cfg(feature = "research")]
     pub(crate) fn research_hybrid_hot_count(&self) -> Result<usize> {
-        research_hybrid::hot_count(self)
+        research_hybrid::hot_count(self, AccelLane::Research)
     }
     #[cfg(feature = "research")]
     pub(crate) fn verify_research_hybrid(&self, c: &Cancel) -> Result<usize> {
-        research_hybrid::verify(self, c)
+        research_hybrid::verify(self, AccelLane::Research, c)
     }
     #[cfg(feature = "research")]
     pub(crate) fn verify_research_summary(&self, c: &Cancel) -> Result<usize> {
-        research_summary::verify(self, c)
+        research_summary::verify(self, AccelLane::Research, c)
     }
     #[cfg(feature = "research")]
     pub(crate) fn verify_research_metadata(&self, c: &Cancel) -> Result<usize> {
-        research_metadata::verify(self, c)
+        research_metadata::verify(self, AccelLane::Research, c)
     }
     pub fn verify(&self, c: &Cancel) -> Result<usize> {
         let (_, next, _, _) = self.tables.state(self.tx)?;
@@ -5972,6 +6342,43 @@ impl Pinned<'_> {
             return Err(bad("fragment summary count"));
         }
         opening_cache::verify(self.tables, self.tx, self.sid, c)?;
+        if let Some(raw) = self
+            .tables
+            .meta
+            .get(self.tx, PROFILE_DESCRIPTOR_KEY)
+            .map_err(io)?
+        {
+            let (profile, generation) = decode_profile_descriptor(raw)?;
+            if generation == self.sid.generation {
+                match profile.profile {
+                    StorageProfile::Compact => {}
+                    StorageProfile::Adaptive => {
+                        if research_hybrid::verify(self, AccelLane::Prod, c)? != n {
+                            return Err(bad("adaptive hybrid count mismatch"));
+                        }
+                        if research_metadata::verify(self, AccelLane::Prod, c)? != n {
+                            return Err(bad("adaptive metadata count mismatch"));
+                        }
+                    }
+                    StorageProfile::ExtendedAdaptive => {
+                        if research_hybrid::verify(self, AccelLane::Prod, c)? != n {
+                            return Err(bad("extended adaptive hybrid count mismatch"));
+                        }
+                        if research_metadata::verify(self, AccelLane::Prod, c)? != n {
+                            return Err(bad("extended adaptive metadata count mismatch"));
+                        }
+                        if occurrence_index::verify(self, c)? != n {
+                            return Err(bad("extended occurrence count mismatch"));
+                        }
+                    }
+                }
+                if profile.material_bounds
+                    && research_summary::verify(self, AccelLane::Prod, c)? != n
+                {
+                    return Err(bad("material bounds count mismatch"));
+                }
+            }
+        }
         Ok(n)
     }
 }
@@ -6199,6 +6606,10 @@ impl UnifiedLab {
             )?;
             let tables = Tables::open(&env, &t)?;
             tables.coverage(&t)?;
+            if let Some(raw) = tables.meta.get(&t, PROFILE_DESCRIPTOR_KEY).map_err(io)? {
+                decode_profile_descriptor(raw)?;
+            }
+            occurrence_index::validate_on_open(tables, &t)?;
             t.commit().map_err(io)?;
             tables
         };
@@ -6386,12 +6797,19 @@ impl UnifiedLab {
         }
         let (coverage, summaries) = self.tables.coverage(&t)?;
         let mut opening = opening_cache::seal(self.tables, &t, sid)?;
+        let prod_profile = self.tables.profile_descriptor(&t, sid)?;
+        let mut prod_hybrid = research_hybrid::seal(self.tables, &t, sid, AccelLane::Prod)?;
+        let mut prod_metadata = research_metadata::seal(self.tables, &t, sid, AccelLane::Prod)?;
+        let mut prod_summary = research_summary::seal(self.tables, &t, sid, AccelLane::Prod)?;
+        let mut prod_occ = occurrence_index::seal(self.tables, &t, sid)?;
         #[cfg(feature = "research")]
-        let mut hybrid = research_hybrid::seal(self.tables, &t, sid)?;
+        let mut hybrid = research_hybrid::seal(self.tables, &t, sid, AccelLane::Research)?;
         #[cfg(feature = "research")]
-        let mut packed_metadata = research_metadata::seal(self.tables, &t, sid)?;
+        let mut packed_metadata =
+            research_metadata::seal(self.tables, &t, sid, AccelLane::Research)?;
         #[cfg(feature = "research")]
-        let mut compact_summary = research_summary::seal(self.tables, &t, sid)?;
+        let mut compact_summary =
+            research_summary::seal(self.tables, &t, sid, AccelLane::Research)?;
         let mut native_domain = NativeDomain::get(self.tables, &t, sid)?;
         let mut rating_exception = false;
         let mut inserted = Vec::new();
@@ -6475,6 +6893,46 @@ impl UnifiedLab {
                     self.tables,
                     &mut t,
                     opening,
+                    old.as_ref(),
+                    new.as_ref(),
+                    cancel,
+                )?;
+            }
+            if let Some(h) = &mut prod_hybrid {
+                research_hybrid::update(
+                    self.tables,
+                    &mut t,
+                    h,
+                    old.as_ref(),
+                    new.as_ref(),
+                    cancel,
+                )?;
+            }
+            if let Some(m) = &mut prod_metadata {
+                research_metadata::update(
+                    self.tables,
+                    &mut t,
+                    m,
+                    old.as_ref(),
+                    new.as_ref(),
+                    cancel,
+                )?;
+            }
+            if let Some(s) = &mut prod_summary {
+                research_summary::update(
+                    self.tables,
+                    &mut t,
+                    s,
+                    old.as_ref(),
+                    new.as_ref(),
+                    cancel,
+                )?;
+            }
+            if let Some(o) = &mut prod_occ {
+                occurrence_index::update(
+                    self.tables,
+                    &mut t,
+                    o,
                     old.as_ref(),
                     new.as_ref(),
                     cancel,
@@ -6694,6 +7152,29 @@ impl UnifiedLab {
             .write_state(&mut t, sid, next, digest, index_digest, extended)?;
         native_domain.put(self.tables, &mut t, sid)?;
         opening_cache::finish(self.tables, &mut t, opening, sid)?;
+        if let Some(mut h) = prod_hybrid {
+            research_hybrid::finish_updates(self.tables, &mut t, &mut h, cancel)?;
+            research_hybrid::finish(self.tables, &mut t, h, sid)?;
+        }
+        if let Some(m) = prod_metadata {
+            research_metadata::finish(self.tables, &mut t, m, sid)?;
+        }
+        if let Some(s) = prod_summary {
+            research_summary::finish(self.tables, &mut t, s, sid)?;
+        }
+        if let Some(o) = prod_occ {
+            occurrence_index::finish(self.tables, &mut t, o, sid)?;
+        }
+        if let Some(profile) = prod_profile {
+            self.tables
+                .meta
+                .put(
+                    &mut t,
+                    PROFILE_DESCRIPTOR_KEY,
+                    &encode_profile_descriptor(profile, sid.generation),
+                )
+                .map_err(io)?;
+        }
         #[cfg(feature = "research")]
         if let Some(mut hybrid) = hybrid {
             research_hybrid::finish_updates(self.tables, &mut t, &mut hybrid, cancel)?;
@@ -6762,9 +7243,20 @@ impl UnifiedLab {
             .generation
             .checked_add(1)
             .ok_or_else(|| bad("generation exhaustion"))?;
-        let packed = research_metadata::seal(self.tables, &t, expected)?;
-        let summary = research_summary::seal(self.tables, &t, expected)?;
-        research_hybrid::configure(self.tables, &mut t, sid, starts, auto_hot, routed, c)?;
+        let packed = research_metadata::seal(self.tables, &t, expected, AccelLane::Research)?;
+        let summary = research_summary::seal(self.tables, &t, expected, AccelLane::Research)?;
+        research_hybrid::configure(
+            self.tables,
+            &mut t,
+            sid,
+            research_hybrid::HybridConfig {
+                lane: AccelLane::Research,
+                starts,
+                auto_hot,
+                routed,
+            },
+            c,
+        )?;
         if let Some(s) = summary {
             research_summary::finish(self.tables, &mut t, s, sid)?;
         }
@@ -6797,13 +7289,13 @@ impl UnifiedLab {
             return Err(Error::Conflict);
         }
         let native_domain = NativeDomain::get(self.tables, &t, sid)?;
-        let hybrid = research_hybrid::seal(self.tables, &t, sid)?;
+        let hybrid = research_hybrid::seal(self.tables, &t, sid, AccelLane::Research)?;
         sid.generation = sid
             .generation
             .checked_add(1)
             .ok_or_else(|| bad("generation exhaustion"))?;
-        let summary = research_summary::seal(self.tables, &t, expected)?;
-        research_metadata::configure(self.tables, &mut t, sid, c)?;
+        let summary = research_summary::seal(self.tables, &t, expected, AccelLane::Research)?;
+        research_metadata::configure(self.tables, &mut t, sid, AccelLane::Research, c)?;
         if let Some(s) = summary {
             research_summary::finish(self.tables, &mut t, s, sid)?;
         }
@@ -6835,13 +7327,13 @@ impl UnifiedLab {
             return Err(Error::Conflict);
         }
         let domain = NativeDomain::get(self.tables, &t, sid)?;
-        let hybrid = research_hybrid::seal(self.tables, &t, sid)?;
-        let metadata = research_metadata::seal(self.tables, &t, sid)?;
+        let hybrid = research_hybrid::seal(self.tables, &t, sid, AccelLane::Research)?;
+        let metadata = research_metadata::seal(self.tables, &t, sid, AccelLane::Research)?;
         sid.generation = sid
             .generation
             .checked_add(1)
             .ok_or_else(|| bad("generation exhaustion"))?;
-        research_summary::configure(self.tables, &mut t, sid, c)?;
+        research_summary::configure(self.tables, &mut t, sid, AccelLane::Research, c)?;
         if let Some(s) = hybrid {
             research_hybrid::finish(self.tables, &mut t, s, sid)?;
         }
@@ -6859,6 +7351,272 @@ impl UnifiedLab {
     /// Atomically construct or remove selected accelerators. This operation
     /// can be large: run on a private maintenance generation with sufficient
     /// map space. Cancellation/MapFull aborts the entire transaction.
+    fn advance_prod_accelerators(
+        &self,
+        t: &mut RwTxn,
+        expected: Snapshot,
+        sid: Snapshot,
+    ) -> Result<()> {
+        if let Some(h) = research_hybrid::seal(self.tables, t, expected, AccelLane::Prod)? {
+            research_hybrid::finish(self.tables, t, h, sid)?;
+        }
+        if let Some(m) = research_metadata::seal(self.tables, t, expected, AccelLane::Prod)? {
+            research_metadata::finish(self.tables, t, m, sid)?;
+        }
+        if let Some(s) = research_summary::seal(self.tables, t, expected, AccelLane::Prod)? {
+            research_summary::finish(self.tables, t, s, sid)?;
+        }
+        occurrence_index::advance(self.tables, t, expected, sid)?;
+        if let Some(profile) = self.tables.profile_descriptor(t, expected)? {
+            self.tables
+                .meta
+                .put(
+                    t,
+                    PROFILE_DESCRIPTOR_KEY,
+                    &encode_profile_descriptor(profile, sid.generation),
+                )
+                .map_err(io)?;
+        }
+        Ok(())
+    }
+
+    pub fn initialize_profile(
+        path: &Path,
+        source: [u8; 16],
+        profile: ProfileOptions,
+        map_bytes: usize,
+        max_read_age: Duration,
+    ) -> Result<Self> {
+        let lab = Self::initialize_configured(
+            path,
+            source,
+            IndexOptions::COMPACT,
+            map_bytes,
+            max_read_age,
+        )?;
+        let c = Cancel::default();
+        let mut t = lab.env.write_txn().map_err(io)?;
+        let (sid, next, digest, index_digest) = lab.tables.state(&t)?;
+        let domain = NativeDomain::get(lab.tables, &t, sid)?;
+        match profile.profile {
+            StorageProfile::Compact => {}
+            StorageProfile::Adaptive => {
+                let seeds = default_adaptive_seeds();
+                research_hybrid::configure(
+                    lab.tables,
+                    &mut t,
+                    sid,
+                    research_hybrid::HybridConfig {
+                        lane: AccelLane::Prod,
+                        starts: &seeds,
+                        auto_hot: 512,
+                        routed: true,
+                    },
+                    &c,
+                )?;
+                research_metadata::configure(lab.tables, &mut t, sid, AccelLane::Prod, &c)?;
+            }
+            StorageProfile::ExtendedAdaptive => {
+                let seeds = default_adaptive_seeds();
+                research_hybrid::configure(
+                    lab.tables,
+                    &mut t,
+                    sid,
+                    research_hybrid::HybridConfig {
+                        lane: AccelLane::Prod,
+                        starts: &seeds,
+                        auto_hot: 512,
+                        routed: true,
+                    },
+                    &c,
+                )?;
+                research_metadata::configure(lab.tables, &mut t, sid, AccelLane::Prod, &c)?;
+                occurrence_index::configure(
+                    lab.tables,
+                    &mut t,
+                    sid,
+                    occurrence_index::Policy::default(),
+                    &c,
+                )?;
+            }
+        }
+        if profile.material_bounds {
+            research_summary::configure(lab.tables, &mut t, sid, AccelLane::Prod, &c)?;
+        }
+        lab.tables
+            .meta
+            .put(
+                &mut t,
+                PROFILE_DESCRIPTOR_KEY,
+                &encode_profile_descriptor(profile, sid.generation),
+            )
+            .map_err(io)?;
+        lab.tables
+            .write_state_versioned(&mut t, sid, next, digest, index_digest, true, true)?;
+        domain.put(lab.tables, &mut t, sid)?;
+        t.commit().map_err(io)?;
+        Ok(lab)
+    }
+
+    /// Atomically transition to a qualified production storage profile
+    /// (`Compact`, `Adaptive`, or `ExtendedAdaptive`) inside one LMDB write
+    /// transaction. Cancellation, conflict, or MapFull commits nothing.
+    pub fn set_profile(
+        &self,
+        expected: Snapshot,
+        target: ProfileOptions,
+        c: &Cancel,
+    ) -> Result<Snapshot> {
+        self.change_profile(expected, target, false, c)
+    }
+
+    /// Atomically rebuild the current production profile's accelerators from
+    /// authoritative logical records (re-learning hot positions and Extended
+    /// Adaptive occurrence coverage).
+    pub fn rebuild_profile(&self, expected: Snapshot, c: &Cancel) -> Result<Snapshot> {
+        let current = self.read(|p, _| p.profile())?;
+        self.change_profile(expected, current, true, c)
+    }
+
+    fn change_profile(
+        &self,
+        expected: Snapshot,
+        target: ProfileOptions,
+        rebuild: bool,
+        c: &Cancel,
+    ) -> Result<Snapshot> {
+        if self.read_only {
+            return Err(Error::ReadOnly);
+        }
+        c.check()?;
+        let _exclusive = self.gate.resize().map_err(admission)?;
+        let mut t = self.env.write_txn().map_err(io)?;
+        let (mut sid, next, digest, mut index_digest) = self.tables.state(&t)?;
+        if sid != expected {
+            return Err(Error::Conflict);
+        }
+        let current_profile = self.tables.profile_descriptor(&t, sid)?;
+        let (old_cov, old_sum) = self.tables.coverage(&t)?;
+        let has_legacy = old_cov.metadata || old_cov.exact_positions || old_sum.enabled();
+        if !rebuild && !has_legacy && current_profile == Some(target) {
+            return Ok(sid);
+        }
+
+        // Clear any legacy index tables so a single authoritative acceleration
+        // set exists without duplicate space consumption.
+        for (domain, table) in [
+            (1u8, self.tables.index),
+            (2u8, self.tables.secondary),
+            (3u8, self.tables.summary),
+        ] {
+            if table.stat(&t).map_err(io)?.entries == 0 {
+                continue;
+            }
+            for row in table.iter(&t).map_err(io)? {
+                c.check()?;
+                let (k, v) = row.map_err(io)?;
+                xor_record(&mut index_digest, domain, k, v);
+            }
+            table.clear(&mut t).map_err(io)?;
+        }
+
+        // Clear existing production accelerators before rebuilding.
+        research_hybrid::clear(self.tables, &mut t, AccelLane::Prod, c)?;
+        research_metadata::clear(self.tables, &mut t, AccelLane::Prod, c)?;
+        research_summary::clear(self.tables, &mut t, AccelLane::Prod, c)?;
+        occurrence_index::clear(self.tables, &mut t, c)?;
+
+        // Certify native domain and narrow-rating-domain from authoritative records.
+        let mut native_domain = NativeDomain::get(self.tables, &t, sid)?;
+        native_domain.begin_rescan();
+        let mut narrow = true;
+        for id in self.tables.ids(&t)? {
+            c.check()?;
+            let g = self.tables.game(&t, id)?;
+            native_domain.observe(&g, self.tables.record_kind(&t, id)?);
+            narrow &= narrow_ratings(&g.header);
+        }
+        self.tables
+            .meta
+            .put(&mut t, b"narrow-rating-domain", &[u8::from(narrow)])
+            .map_err(io)?;
+
+        sid.generation = sid
+            .generation
+            .checked_add(1)
+            .ok_or_else(|| bad("generation exhaustion"))?;
+
+        match target.profile {
+            StorageProfile::Compact => {}
+            StorageProfile::Adaptive => {
+                let seeds = default_adaptive_seeds();
+                research_hybrid::configure(
+                    self.tables,
+                    &mut t,
+                    sid,
+                    research_hybrid::HybridConfig {
+                        lane: AccelLane::Prod,
+                        starts: &seeds,
+                        auto_hot: 512,
+                        routed: true,
+                    },
+                    c,
+                )?;
+                research_metadata::configure(self.tables, &mut t, sid, AccelLane::Prod, c)?;
+            }
+            StorageProfile::ExtendedAdaptive => {
+                let seeds = default_adaptive_seeds();
+                research_hybrid::configure(
+                    self.tables,
+                    &mut t,
+                    sid,
+                    research_hybrid::HybridConfig {
+                        lane: AccelLane::Prod,
+                        starts: &seeds,
+                        auto_hot: 512,
+                        routed: true,
+                    },
+                    c,
+                )?;
+                research_metadata::configure(self.tables, &mut t, sid, AccelLane::Prod, c)?;
+                occurrence_index::configure(
+                    self.tables,
+                    &mut t,
+                    sid,
+                    occurrence_index::Policy::default(),
+                    c,
+                )?;
+            }
+        }
+        if target.material_bounds {
+            research_summary::configure(self.tables, &mut t, sid, AccelLane::Prod, c)?;
+        }
+
+        self.tables
+            .meta
+            .put(&mut t, b"index-coverage", &[IndexOptions::COMPACT.flags()])
+            .map_err(io)?;
+        self.tables
+            .meta
+            .put(&mut t, b"summary-mode", &[SummaryMode::Off as u8])
+            .map_err(io)?;
+        self.tables
+            .meta
+            .put(
+                &mut t,
+                PROFILE_DESCRIPTOR_KEY,
+                &encode_profile_descriptor(target, sid.generation),
+            )
+            .map_err(io)?;
+        self.tables
+            .write_state_versioned(&mut t, sid, next, digest, index_digest, true, true)?;
+        native_domain.put(self.tables, &mut t, sid)?;
+        opening_cache::advance(self.tables, &mut t, expected, sid)?;
+        c.check()?;
+        t.commit().map_err(io)?;
+        Ok(sid)
+    }
+
     pub fn set_indexes(
         &self,
         expected: Snapshot,
@@ -6868,6 +7626,11 @@ impl UnifiedLab {
         self.change_indexes(expected, target, false, c)
     }
     pub fn rebuild_indexes(&self, expected: Snapshot, c: &Cancel) -> Result<Snapshot> {
+        let has_profile =
+            self.read(|p, _| Ok(p.tables.profile_descriptor(p.tx, p.sid)?.is_some()))?;
+        if has_profile {
+            return self.rebuild_profile(expected, c);
+        }
         let current = self.read(|p, _| Ok(p.indexes()))?;
         self.change_indexes(expected, current, true, c)
     }
@@ -7011,6 +7774,22 @@ impl UnifiedLab {
             .meta
             .put(&mut t, b"summary-mode", &[summary as u8])
             .map_err(io)?;
+        if self
+            .tables
+            .meta
+            .get(&t, PROFILE_DESCRIPTOR_KEY)
+            .map_err(io)?
+            .is_some()
+        {
+            research_hybrid::clear(self.tables, &mut t, AccelLane::Prod, c)?;
+            research_metadata::clear(self.tables, &mut t, AccelLane::Prod, c)?;
+            research_summary::clear(self.tables, &mut t, AccelLane::Prod, c)?;
+            occurrence_index::clear(self.tables, &mut t, c)?;
+            self.tables
+                .meta
+                .delete(&mut t, PROFILE_DESCRIPTOR_KEY)
+                .map_err(io)?;
+        }
         self.tables
             .write_state(&mut t, sid, next, digest, index_digest, false)?;
         native_domain.put(self.tables, &mut t, sid)?;
@@ -7075,6 +7854,7 @@ impl UnifiedLab {
         self.tables
             .write_state(&mut t, sid, next, digest, index_digest, false)?;
         native_domain.put(self.tables, &mut t, sid)?;
+        self.advance_prod_accelerators(&mut t, expected, sid)?;
         c.check()?;
         t.commit().map_err(io)?;
         Ok(sid)
@@ -7227,6 +8007,7 @@ impl UnifiedLab {
             .write_state(&mut t, sid, next, digest, index_digest, false)?;
         native_domain.put(self.tables, &mut t, sid)?;
         opening_cache::advance(self.tables, &mut t, expected, sid)?;
+        self.advance_prod_accelerators(&mut t, expected, sid)?;
         c.check()?;
         t.commit().map_err(io)?;
         Ok((sid, report))
@@ -9046,5 +9827,217 @@ mod tests {
             }
         }
         db.close();
+    }
+
+    #[test]
+    fn stale_production_seals_fall_back_safely_and_future_versions_fail_closed() {
+        use chessdb::{query as q, MoveNumbering};
+        let root =
+            plybyte_index::create_scratch_dir(&std::env::temp_dir(), "stale-prod-seal").unwrap();
+        struct Cleanup(PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(root.clone());
+        let db_path = root.join("db.pb");
+        create_native_file(&db_path, 64 * 1024 * 1024).unwrap();
+        let db = UnifiedLab::initialize_profile(
+            &db_path,
+            [91; 16],
+            ProfileOptions::EXTENDED_ADAPTIVE.with_material_bounds(true),
+            64 * 1024 * 1024,
+            Duration::from_secs(60),
+        )
+        .unwrap();
+        let c = Cancel::default();
+        let mut sid = db.read(|p, _| Ok(p.id())).unwrap();
+        let sample = plybyte_conformance::sample_game();
+        let batch = vec![Mutation::Insert(sample.clone()); 40];
+        sid = db.apply(sid, batch, &c).unwrap().0;
+        sid = db.rebuild_profile(sid, &c).unwrap();
+
+        let e4_board = Start::Fen {
+            fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1".into(),
+            chess960: false,
+        }
+        .board()
+        .unwrap();
+        let e4_target = q::ExactPosition::from_board(&e4_board);
+        let q_exact = q::Query::new(q::Expr::atom(q::RecordAtom::Exists(
+            q::PositionSearch::new(
+                q::Expr::atom(q::BoardAtom::Exact(e4_target.clone())),
+                q::Window::new(
+                    1,
+                    u16::MAX,
+                    1,
+                    MoveNumbering::Relative,
+                    q::VariationScope::AllVariations,
+                )
+                .unwrap(),
+            )
+            .unwrap(),
+        )));
+        let q_wit = q_exact.clone().with_projection(q::Projection::AllWitnesses);
+        let req = q::PageRequest::new(10).unwrap().with_total();
+
+        let (expected_page, expected_wit_count) = db
+            .read(|p, c| {
+                assert_eq!(
+                    p.profile()?,
+                    ProfileOptions::EXTENDED_ADAPTIVE.with_material_bounds(true)
+                );
+                assert_eq!(p.verify(c)?, 40);
+                let page = p.shared_query_page(&q_exact, &req, c)?;
+                let mut count = 0usize;
+                p.shared_visit_exact_witnesses(&q_wit, c, |_, ws| {
+                    count += ws.len();
+                    Ok(())
+                })?;
+                Ok((page, count))
+            })
+            .unwrap();
+        assert_eq!(expected_page.exact_total, Some(40));
+        assert!(expected_wit_count >= 40);
+
+        // Stale every production seal generation by writing generation 0 into each seal.
+        // Queries must fall back to exact replay without empty results or false exclusions.
+        {
+            let mut w = db.env.write_txn().unwrap();
+            for key_bytes in [
+                AccelLane::Prod.hybrid_seal(),
+                AccelLane::Prod.meta_seal(),
+                AccelLane::Prod.summary_seal(),
+            ] {
+                let mut raw = db.tables.meta.get(&w, key_bytes).unwrap().unwrap().to_vec();
+                raw[..8].copy_from_slice(&0u64.to_le_bytes());
+                db.tables.meta.put(&mut w, key_bytes, &raw).unwrap();
+            }
+            // Stale occurrence seal (generation at bytes 1..9)
+            let mut occ_raw = db
+                .tables
+                .meta
+                .get(&w, b"pb-occ-v1-state")
+                .unwrap()
+                .unwrap()
+                .to_vec();
+            occ_raw[1..9].copy_from_slice(&0u64.to_le_bytes());
+            db.tables
+                .meta
+                .put(&mut w, b"pb-occ-v1-state", &occ_raw)
+                .unwrap();
+            // Stale profile descriptor (generation at bytes 4..12)
+            let mut prof_raw = db
+                .tables
+                .meta
+                .get(&w, PROFILE_DESCRIPTOR_KEY)
+                .unwrap()
+                .unwrap()
+                .to_vec();
+            prof_raw[4..12].copy_from_slice(&0u64.to_le_bytes());
+            db.tables
+                .meta
+                .put(&mut w, PROFILE_DESCRIPTOR_KEY, &prof_raw)
+                .unwrap();
+            w.commit().unwrap();
+        }
+
+        db.read(|p, c| {
+            // Stale profile falls back cleanly to Compact reporting and exact replay.
+            assert_eq!(p.profile()?, ProfileOptions::COMPACT);
+            assert_eq!(p.extended_occurrence_positions()?, 0);
+            assert!(!p.extended_covers_position(&e4_target)?);
+            let page = p.shared_query_page(&q_exact, &req, c)?;
+            assert_eq!(page.exact_total, expected_page.exact_total);
+            assert_eq!(page.ids, expected_page.ids);
+            let mut count = 0usize;
+            p.shared_visit_exact_witnesses(&q_wit, c, |_, ws| {
+                count += ws.len();
+                Ok(())
+            })?;
+            assert_eq!(count, expected_wit_count);
+            Ok(())
+        })
+        .unwrap();
+
+        // Explicit set_profile restores full ExtendedAdaptive coverage & verification.
+        let sid = db
+            .set_profile(
+                sid,
+                ProfileOptions::EXTENDED_ADAPTIVE.with_material_bounds(true),
+                &c,
+            )
+            .unwrap();
+        db.read(|p, c| {
+            assert_eq!(p.id(), sid);
+            assert_eq!(p.verify(c)?, 40);
+            Ok(())
+        })
+        .unwrap();
+
+        // Future unsupported profile descriptor version fails closed on open.
+        let saved_prof = {
+            let mut w = db.env.write_txn().unwrap();
+            let orig = db
+                .tables
+                .meta
+                .get(&w, PROFILE_DESCRIPTOR_KEY)
+                .unwrap()
+                .unwrap()
+                .to_vec();
+            let mut future = orig.clone();
+            future[0] = 99;
+            db.tables
+                .meta
+                .put(&mut w, PROFILE_DESCRIPTOR_KEY, &future)
+                .unwrap();
+            w.commit().unwrap();
+            orig
+        };
+        db.close();
+        assert!(matches!(
+            UnifiedLab::open_configured(
+                &db_path,
+                None,
+                true,
+                64 * 1024 * 1024,
+                Duration::from_secs(60)
+            ),
+            Err(Error::Unsupported(_))
+        ));
+
+        // Restore profile descriptor and corrupt occurrence seal version -> also fails closed.
+        {
+            let env = unsafe {
+                EnvOpenOptions::new()
+                    .map_size(64 * 1024 * 1024)
+                    .max_dbs(10)
+                    .flags(EnvFlags::NO_SUB_DIR)
+                    .open(&db_path)
+            }
+            .unwrap();
+            let mut w = env.write_txn().unwrap();
+            let meta = env
+                .open_database::<Bytes, Bytes>(&w, Some("meta"))
+                .unwrap()
+                .unwrap();
+            meta.put(&mut w, PROFILE_DESCRIPTOR_KEY, &saved_prof)
+                .unwrap();
+            let mut occ = meta.get(&w, b"pb-occ-v1-state").unwrap().unwrap().to_vec();
+            occ[0] = 99;
+            meta.put(&mut w, b"pb-occ-v1-state", &occ).unwrap();
+            w.commit().unwrap();
+        }
+        assert!(matches!(
+            UnifiedLab::open_configured(
+                &db_path,
+                None,
+                true,
+                64 * 1024 * 1024,
+                Duration::from_secs(60)
+            ),
+            Err(Error::Unsupported(_))
+        ));
     }
 }

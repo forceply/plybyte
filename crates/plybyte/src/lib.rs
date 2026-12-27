@@ -24,7 +24,7 @@ pub mod cbvault_bridge;
 pub use plybyte_native::{
     CommitReceipt, DatabaseFactory, DictionaryMaintenance, ImportFailure, ImportReport,
     IndexOptions, MainlineView, Mutation, MutationKey, NativeCapabilities, NativeDatabase,
-    NativeOptions, OpenOptions, ReadSnapshot, VariationView,
+    NativeOptions, OpenOptions, ProfileOptions, ReadSnapshot, StorageProfile, VariationView,
 };
 #[cfg(all(feature = "native", feature = "cbvault"))]
 pub mod native_import;

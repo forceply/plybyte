@@ -3,27 +3,32 @@
 use super::*;
 use chessdb::query as q;
 use std::collections::BTreeSet;
-const STATE: &[u8] = b"research-metadata-v1-state";
-const PREFIX: &[u8] = b"research-metadata-v1/";
 const GROUP: u64 = 65536;
 const TEXT_LIMIT: usize = 128;
 const MAX_CANDIDATES: usize = 65536;
 pub(super) struct Seal {
+    lane: AccelLane,
     generation: u64,
     digest: [u8; 32],
 }
-pub(super) fn seal(tables: Tables, t: &RoTxn, sid: Snapshot) -> Result<Option<Seal>> {
-    let Some(v) = tables.meta.get(t, STATE).map_err(io)? else {
+pub(super) fn seal(
+    tables: Tables,
+    t: &RoTxn,
+    sid: Snapshot,
+    lane: AccelLane,
+) -> Result<Option<Seal>> {
+    let Some(v) = tables.meta.get(t, lane.meta_seal()).map_err(io)? else {
         return Ok(None);
     };
     if v.len() != 40 {
-        return Err(bad("research metadata seal"));
+        return Err(bad("packed metadata seal"));
     }
     let generation = u64::from_le_bytes(v[..8].try_into().unwrap());
     if generation != sid.generation {
         return Ok(None);
     }
     Ok(Some(Seal {
+        lane,
         generation,
         digest: v[8..].try_into().unwrap(),
     }))
@@ -32,10 +37,14 @@ pub(super) fn finish(tables: Tables, t: &mut RwTxn, mut s: Seal, sid: Snapshot) 
     s.generation = sid.generation;
     let mut v = s.generation.to_le_bytes().to_vec();
     v.extend(s.digest);
-    tables.meta.put(t, STATE, &v).map_err(io)
+    tables.meta.put(t, s.lane.meta_seal(), &v).map_err(io)
 }
-fn text_prefix(tag: u8, folded: &str, exact: bool) -> Vec<u8> {
-    let mut k = PREFIX.to_vec();
+pub(super) fn clear(tables: Tables, t: &mut RwTxn, lane: AccelLane, c: &Cancel) -> Result<()> {
+    tables.meta.delete(t, lane.meta_seal()).map_err(io)?;
+    clear_meta_prefix(tables, t, lane.meta_prefix(), c)
+}
+fn text_prefix(lane: AccelLane, tag: u8, folded: &str, exact: bool) -> Vec<u8> {
+    let mut k = lane.meta_prefix().to_vec();
     k.push(tag);
     for &b in folded.as_bytes().iter().take(TEXT_LIMIT) {
         if b == 0 {
@@ -49,8 +58,8 @@ fn text_prefix(tag: u8, folded: &str, exact: bool) -> Vec<u8> {
     }
     k
 }
-fn number(tag: u8, n: u32) -> Vec<u8> {
-    let mut k = PREFIX.to_vec();
+fn number(lane: AccelLane, tag: u8, n: u32) -> Vec<u8> {
+    let mut k = lane.meta_prefix().to_vec();
     k.push(tag);
     k.extend(n.to_be_bytes());
     k
@@ -59,11 +68,11 @@ fn shard(mut k: Vec<u8>, id: GameId) -> Vec<u8> {
     k.extend((id.0 / GROUP).to_be_bytes());
     k
 }
-fn postings(g: Option<&Game>) -> BTreeSet<Vec<u8>> {
+fn postings(lane: AccelLane, g: Option<&Game>) -> BTreeSet<Vec<u8>> {
     let Some(g) = g else { return BTreeSet::new() };
-    header_postings(&g.header)
+    header_postings(lane, &g.header)
 }
-fn header_postings(h: &Header) -> BTreeSet<Vec<u8>> {
+fn header_postings(lane: AccelLane, h: &Header) -> BTreeSet<Vec<u8>> {
     let mut out = BTreeSet::new();
     for (tag, name) in [
         (1, h.white.name.as_deref()),
@@ -76,7 +85,7 @@ fn header_postings(h: &Header) -> BTreeSet<Vec<u8>> {
             let mut folded = String::new();
             chessdb::text::fold_into(name, &mut folded);
             if !folded.is_empty() {
-                out.insert(shard(text_prefix(tag, &folded, true), h.id));
+                out.insert(shard(text_prefix(lane, tag, &folded, true), h.id));
             }
         }
     }
@@ -99,7 +108,7 @@ fn header_postings(h: &Header) -> BTreeSet<Vec<u8>> {
         (9, Some(h.mainline_plies)),
     ] {
         if let Some(n) = value {
-            out.insert(shard(number(tag, n), h.id));
+            out.insert(shard(number(lane, tag, n), h.id));
         }
     }
     out
@@ -226,8 +235,8 @@ pub(super) fn update(
     new: Option<&Game>,
     c: &Cancel,
 ) -> Result<()> {
-    let a = postings(old);
-    let b = postings(new);
+    let a = postings(s.lane, old);
+    let b = postings(s.lane, new);
     let id = old.or(new).unwrap().header.id;
     let lane = (id.0 % GROUP) as u16;
     for (k, add) in a
@@ -250,13 +259,18 @@ pub(super) fn update(
     }
     Ok(())
 }
-pub(super) fn configure(tables: Tables, t: &mut RwTxn, sid: Snapshot, c: &Cancel) -> Result<()> {
-    if tables.meta.get(t, STATE).map_err(io)?.is_some() {
-        return Err(Error::Invalid(
-            "research metadata already configured".into(),
-        ));
+pub(super) fn configure(
+    tables: Tables,
+    t: &mut RwTxn,
+    sid: Snapshot,
+    lane: AccelLane,
+    c: &Cancel,
+) -> Result<()> {
+    if tables.meta.get(t, lane.meta_seal()).map_err(io)?.is_some() {
+        return Err(Error::Invalid("packed metadata already configured".into()));
     }
     let mut s = Seal {
+        lane,
         generation: sid.generation,
         digest: [0; 32],
     };
@@ -279,7 +293,7 @@ pub(super) fn configure(tables: Tables, t: &mut RwTxn, sid: Snapshot, c: &Cancel
         group = Some(g);
         // Only the authoritative header is required, never the move body.
         let h = tables.header(t, id)?;
-        for k in header_postings(&h) {
+        for k in header_postings(lane, &h) {
             rows.entry(k).or_default().push((id.0 % GROUP) as u16);
         }
     }
@@ -295,7 +309,7 @@ fn successor(mut k: Vec<u8>) -> Vec<u8> {
     }
     unreachable!()
 }
-fn required(e: &q::Expr<q::RecordAtom>, out: &mut Vec<(Vec<u8>, Vec<u8>)>) {
+fn required(lane: AccelLane, e: &q::Expr<q::RecordAtom>, out: &mut Vec<(Vec<u8>, Vec<u8>)>) {
     use q::{Expr, MetadataAtom as M, NumberField as N, RecordAtom, TextField as F};
     if out.len() >= 4 {
         return;
@@ -303,7 +317,7 @@ fn required(e: &q::Expr<q::RecordAtom>, out: &mut Vec<(Vec<u8>, Vec<u8>)>) {
     match e {
         Expr::All(xs) => {
             for x in xs {
-                required(x, out);
+                required(lane, x, out);
             }
         }
         Expr::Atom(RecordAtom::Metadata(m)) => {
@@ -327,7 +341,7 @@ fn required(e: &q::Expr<q::RecordAtom>, out: &mut Vec<(Vec<u8>, Vec<u8>)>) {
                         chessdb::text::TextMatch::Prefix => false,
                         _ => return,
                     };
-                    let lo = text_prefix(tag, &folded, exact);
+                    let lo = text_prefix(lane, tag, &folded, exact);
                     let hi = successor(lo.clone());
                     (lo, hi)
                 }
@@ -338,8 +352,8 @@ fn required(e: &q::Expr<q::RecordAtom>, out: &mut Vec<(Vec<u8>, Vec<u8>)>) {
                         _ => return,
                     };
                     (
-                        number(tag, min.unwrap_or(0)),
-                        successor(number(tag, max.unwrap_or(u32::MAX))),
+                        number(lane, tag, min.unwrap_or(0)),
+                        successor(number(lane, tag, max.unwrap_or(u32::MAX))),
                     )
                 }
                 M::Rating {
@@ -353,8 +367,8 @@ fn required(e: &q::Expr<q::RecordAtom>, out: &mut Vec<(Vec<u8>, Vec<u8>)>) {
                         chessdb::metadata::PlayerSide::Black => 8,
                     };
                     (
-                        number(tag, min.unwrap_or(0)),
-                        successor(number(tag, max.unwrap_or(u32::MAX))),
+                        number(lane, tag, min.unwrap_or(0)),
+                        successor(number(lane, tag, max.unwrap_or(u32::MAX))),
                     )
                 }
                 _ => return,
@@ -401,7 +415,7 @@ pub(super) struct ExactTextGate<'a> {
     value: Option<&'a [u8]>,
 }
 impl<'a> ExactTextGate<'a> {
-    pub(super) fn new(p: &Pinned<'a>, query: &q::Query) -> Result<Option<Self>> {
+    pub(super) fn new(p: &Pinned<'a>, query: &q::Query, lane: AccelLane) -> Result<Option<Self>> {
         use q::{Expr, MetadataAtom, RecordAtom, TextField};
         let Expr::Atom(RecordAtom::Metadata(MetadataAtom::Text { field, mode, value })) =
             query.expression()
@@ -410,7 +424,7 @@ impl<'a> ExactTextGate<'a> {
         };
         if *mode != chessdb::text::TextMatch::Exact
             || !safe_gate(p, query.expression())
-            || seal(p.tables, p.tx, p.sid)?.is_none()
+            || seal(p.tables, p.tx, p.sid, lane)?.is_none()
         {
             return Ok(None);
         }
@@ -428,7 +442,7 @@ impl<'a> ExactTextGate<'a> {
             return Ok(None);
         }
         Ok(Some(Self {
-            prefix: text_prefix(tag, &folded, true),
+            prefix: text_prefix(lane, tag, &folded, true),
             group: None,
             value: None,
         }))
@@ -489,6 +503,7 @@ pub(super) fn exact_page(
     p: &Pinned<'_>,
     query: &q::Query,
     request: &q::PageRequest,
+    lane: AccelLane,
     c: &impl QueryCancel,
 ) -> Result<Option<chessdb_exec::query::MeasuredPage>> {
     if query.sort() != q::Sort::Id
@@ -498,7 +513,7 @@ pub(super) fn exact_page(
             q::Expr::Atom(q::RecordAtom::Metadata(_))
         )
         || !safe_gate(p, query.expression())
-        || seal(p.tables, p.tx, p.sid)?.is_none()
+        || seal(p.tables, p.tx, p.sid, lane)?.is_none()
     {
         return Ok(None);
     }
@@ -507,7 +522,7 @@ pub(super) fn exact_page(
         return Ok(None);
     }
     let mut ranges = Vec::new();
-    required(query.expression(), &mut ranges);
+    required(lane, query.expression(), &mut ranges);
     if ranges.len() != 1 {
         return Ok(None);
     }
@@ -536,7 +551,7 @@ pub(super) fn exact_page(
     {
         c.check()?;
         let (k, v) = row.map_err(io)?;
-        if k.len() < PREFIX.len() + 9 {
+        if k.len() < lane.meta_prefix().len() + 9 {
             return Err(bad("research metadata exact key"));
         }
         let group = u64::from_be_bytes(k[k.len() - 8..].try_into().unwrap());
@@ -600,9 +615,10 @@ pub(super) fn exact_page(
 pub(super) fn candidates(
     p: &Pinned<'_>,
     query: &q::Query,
+    lane: AccelLane,
     c: &impl QueryCancel,
 ) -> Result<Option<Vec<GameId>>> {
-    if !safe_gate(p, query.expression()) || seal(p.tables, p.tx, p.sid)?.is_none() {
+    if !safe_gate(p, query.expression()) || seal(p.tables, p.tx, p.sid, lane)?.is_none() {
         return Ok(None);
     }
     // Header postings may include uncertain text, which is harmless as a
@@ -612,7 +628,7 @@ pub(super) fn candidates(
         return Ok(None);
     }
     let mut ranges = Vec::new();
-    required(query.expression(), &mut ranges);
+    required(lane, query.expression(), &mut ranges);
     let mut best: Option<Vec<GameId>> = None;
     use std::ops::Bound;
     for (lo, hi) in ranges {
@@ -638,7 +654,7 @@ pub(super) fn candidates(
         {
             c.check()?;
             let (k, v) = row.map_err(io)?;
-            if k.len() < PREFIX.len() + 9 {
+            if k.len() < lane.meta_prefix().len() + 9 {
                 return Err(bad("research metadata key"));
             }
             let group = u64::from_be_bytes(k[k.len() - 8..].try_into().unwrap());
@@ -664,20 +680,25 @@ pub(super) fn candidates(
     }
     Ok(best)
 }
-pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
-    let s = seal(p.tables, p.tx, p.sid)?.ok_or_else(|| bad("research metadata not current"))?;
+pub(super) fn verify(p: &Pinned<'_>, lane: AccelLane, c: &Cancel) -> Result<usize> {
+    let s = seal(p.tables, p.tx, p.sid, lane)?.ok_or_else(|| bad("packed metadata not current"))?;
     let mut expected: BTreeMap<Vec<u8>, Vec<u16>> = BTreeMap::new();
     let mut count = 0;
     for id in p.tables.ids(p.tx)? {
         c.check()?;
         let h = p.tables.header(p.tx, id)?;
-        for k in header_postings(&h) {
+        for k in header_postings(lane, &h) {
             expected.entry(k).or_default().push((id.0 % GROUP) as u16);
         }
         count += 1;
     }
     let mut digest = [0; 32];
-    for row in p.tables.meta.prefix_iter(p.tx, PREFIX).map_err(io)? {
+    for row in p
+        .tables
+        .meta
+        .prefix_iter(p.tx, lane.meta_prefix())
+        .map_err(io)?
+    {
         c.check()?;
         let (k, v) = row.map_err(io)?;
         if expected.remove(k) != Some(decode(v)?) {
@@ -715,8 +736,8 @@ mod tests {
             let ids: Vec<_> = (0..n).map(|i| i as u16).collect();
             assert_eq!(decode(&encode(&ids)).unwrap(), ids);
         }
-        let p = text_prefix(1, "a\0b", false);
-        let k = shard(text_prefix(1, "a\0bc", true), GameId(1));
+        let p = text_prefix(AccelLane::Prod, 1, "a\0b", false);
+        let k = shard(text_prefix(AccelLane::Prod, 1, "a\0bc", true), GameId(1));
         assert!(k.starts_with(&p));
     }
 }

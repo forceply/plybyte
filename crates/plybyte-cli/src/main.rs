@@ -7,8 +7,8 @@ use std::{
 
 fn help() {
     println!(
-        "PlyByte {} native developer preview (experimental format)\n\
-    create DB [compact|personal|reference]\n\
+        "PlyByte {} native chess database CLI (pre-1.0 format)\n\
+    create DB [adaptive|compact|extended] [--material-bounds]\n\
     import DB INPUT.pgn|INPUT.jsonl|INPUT.cbh|INPUT.2cbh\n\
     get DB ID                  complete annotated record (JSON)\n\
     search DB [--player NAME] [--event NAME] [--date RANGE] [--elo RANGE] [--eco RANGE]\n\
@@ -17,10 +17,10 @@ fn help() {
     opening DB [FEN]            exact first-mainline statistics\n\
     replace DB RECORD.json      complete typed record\n\
     delete DB ID\n\
-    indexes DB [compact|personal|reference|metadata,exact,advanced|none]\n\
+    profile DB [adaptive|compact|extended] [--material-bounds]\n\
     opening-cache DB [STARTS.json|clear]\n\
     rebuild-indexes DB\n\
-    prepare-indexed-copy DB DESTINATION PRESET\n\
+    prepare-profile-copy DB DESTINATION [adaptive|compact|extended] [--material-bounds]\n\
     reclaim-names DB\n\
     verify DB\n\
     compact DB DESTINATION\n\
@@ -31,23 +31,29 @@ fn help() {
     );
 }
 type R<T> = std::result::Result<T, Box<dyn std::error::Error>>;
-fn indexes(s: &str) -> R<IndexOptions> {
-    Ok(match s {
-        "compact" | "none" => IndexOptions::COMPACT,
-        "personal" => IndexOptions::PERSONAL,
-        "reference" => IndexOptions::REFERENCE,
+fn parse_profile(name: &str, material_bounds: bool) -> R<ProfileOptions> {
+    let base = match name {
+        "compact" | "none" => ProfileOptions::COMPACT,
+        "adaptive" => ProfileOptions::ADAPTIVE,
+        "extended" | "extended-adaptive" => ProfileOptions::EXTENDED_ADAPTIVE,
         _ => {
-            let mut p = IndexOptions::COMPACT;
-            for field in s.split(',') {
-                match field {
-                    "metadata" => p.metadata = true,
-                    "exact" => p.exact_positions = true,
-                    "advanced" => p.advanced_search = true,
-                    _ => return Err("unknown index name".into()),
-                }
-            }
-            p
+            return Err("unknown storage profile (expected compact, adaptive, or extended)".into())
         }
+    };
+    Ok(base.with_material_bounds(material_bounds))
+}
+fn profile_name(p: StorageProfile) -> &'static str {
+    match p {
+        StorageProfile::Compact => "compact",
+        StorageProfile::Adaptive => "adaptive",
+        StorageProfile::ExtendedAdaptive => "extended",
+    }
+}
+fn profile_json(p: ProfileOptions, occ: u64) -> serde_json::Value {
+    serde_json::json!({
+        "profile": profile_name(p.profile),
+        "material_bounds": p.material_bounds,
+        "extended_occurrence_positions": occ
     })
 }
 fn index_json(p: IndexOptions) -> serde_json::Value {
@@ -200,7 +206,13 @@ fn run() -> R<()> {
             return Ok(());
         }
         "create" => {
-            let db = NativeDatabase::create(&path(1)?, indexes(&opt(2, "personal")?)?, options)?;
+            let mat = a.iter().skip(2).any(|x| x == "--material-bounds");
+            let name = a
+                .get(2)
+                .and_then(|x| x.to_str())
+                .filter(|x| !x.starts_with("--"))
+                .unwrap_or("adaptive");
+            let db = NativeDatabase::create_profile(&path(1)?, parse_profile(name, mat)?, options)?;
             print(&db.snapshot_id()?)?;
             db.close();
             return Ok(());
@@ -218,8 +230,8 @@ fn run() -> R<()> {
             | "verify"
             | "export"
             | "compact"
-            | "prepare-indexed-copy"
-    ) || cmd == "indexes" && a.len() == 2
+            | "prepare-profile-copy"
+    ) || (cmd == "profile" || cmd == "indexes") && a.len() == 2
     {
         NativeDatabase::open_read_only(&p, options)?
     } else {
@@ -336,19 +348,38 @@ fn run() -> R<()> {
             )?;
             print(&sid)?;
         }
-        "indexes" => {
+        "profile" | "indexes" => {
             if a.len() > 2 {
-                db.set_indexes(db.snapshot_id()?, indexes(arg(2)?)?, &c)?;
+                let mat = a.iter().skip(2).any(|x| x == "--material-bounds");
+                let name = a
+                    .get(2)
+                    .and_then(|x| x.to_str())
+                    .filter(|x| !x.starts_with("--"))
+                    .ok_or("missing profile name")?;
+                db.set_profile(db.snapshot_id()?, parse_profile(name, mat)?, &c)?;
             }
-            print(&db.read(&c, |s| Ok(index_json(s.indexes())))?)?;
+            print(&db.read(&c, |s| {
+                Ok(profile_json(
+                    s.profile()?,
+                    s.extended_occurrence_positions()?,
+                ))
+            })?)?;
         }
-        "prepare-indexed-copy" => print(&db.prepare_indexed_copy(
-            db.snapshot_id()?,
-            &path(2)?,
-            indexes(arg(3)?)?,
-            options,
-            &c,
-        )?)?,
+        "prepare-profile-copy" => {
+            let mat = a.iter().skip(3).any(|x| x == "--material-bounds");
+            let name = a
+                .get(3)
+                .and_then(|x| x.to_str())
+                .filter(|x| !x.starts_with("--"))
+                .unwrap_or("adaptive");
+            print(&db.prepare_profile_copy(
+                db.snapshot_id()?,
+                &path(2)?,
+                parse_profile(name, mat)?,
+                options,
+                &c,
+            )?)?;
+        }
         "opening-cache" => {
             if a.len() > 2 {
                 let starts: Vec<Start> = if arg(2)? == "clear" {
@@ -368,7 +399,17 @@ fn run() -> R<()> {
         "verify" => print(&serde_json::json!({"verified":db.read(&c,|s|s.verify())?}))?,
         "compact" => print(&serde_json::json!({"bytes":db.compact_copy(&path(2)?)?}))?,
         "stats" => {
-            let result=db.read(&c,|s|Ok(serde_json::json!({"snapshot":s.id(),"records":s.count()?,"indexes":index_json(s.indexes()),"tables":s.table_bytes()?,"opening_cache_positions":s.opening_cache_count()?,"allocated_bytes":db.allocated_bytes()})))?;
+            let result = db.read(&c, |s| {
+                Ok(serde_json::json!({
+                    "snapshot": s.id(),
+                    "records": s.count()?,
+                    "profile": profile_json(s.profile()?, s.extended_occurrence_positions()?),
+                    "indexes": index_json(s.indexes()),
+                    "tables": s.table_bytes()?,
+                    "opening_cache_positions": s.opening_cache_count()?,
+                    "allocated_bytes": db.allocated_bytes()
+                }))
+            })?;
             print(&result)?;
         }
         "export" => {

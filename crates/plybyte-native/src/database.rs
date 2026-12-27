@@ -2,7 +2,8 @@
 #[cfg(feature = "research")]
 use crate::unified_api::FragmentDiagnostics;
 use crate::unified_api::{
-    CommitReceipt, DictionaryMaintenance, IndexOptions, Mutation, MutationKey, Pinned, UnifiedLab,
+    CommitReceipt, DictionaryMaintenance, IndexOptions, Mutation, MutationKey, Pinned,
+    ProfileOptions, UnifiedLab,
 };
 use plybyte_core::{records::PlayableRecord, *};
 use plybyte_index::Source;
@@ -44,6 +45,8 @@ pub struct NativeCapabilities {
     pub format_revision: u32,
     pub runtime: (i32, i32, i32),
     pub writable: bool,
+    pub profile: ProfileOptions,
+    pub extended_occurrence_positions: u64,
     pub indexes: IndexOptions,
     pub opening_cache_positions: usize,
     pub map_bytes: usize,
@@ -111,6 +114,30 @@ fn acquire_windows_owner(path: &Path) -> plybyte_core::Result<std::fs::File> {
         })
 }
 impl NativeDatabase {
+    /// Create a new native `.pb` database using a qualified production storage
+    /// profile (`StorageProfile::Compact`, `Adaptive` default, or `ExtendedAdaptive`).
+    pub fn create_profile(
+        path: &Path,
+        profile: ProfileOptions,
+        options: NativeOptions,
+    ) -> plybyte_core::Result<Self> {
+        #[cfg(windows)]
+        let owner = acquire_windows_owner(path)?;
+        let mut source = [0; 16];
+        getrandom::fill(&mut source).map_err(io)?;
+        crate::unified_api::create_native_file(path, options.map_bytes)?;
+        Ok(Self {
+            inner: UnifiedLab::initialize_profile(
+                path,
+                source,
+                profile,
+                options.map_bytes,
+                options.max_read_age,
+            )?,
+            #[cfg(windows)]
+            _owner: owner,
+        })
+    }
     pub fn create(
         path: &Path,
         indexes: IndexOptions,
@@ -192,6 +219,8 @@ impl NativeDatabase {
                 format_revision: s.inner.format_revision()?,
                 runtime: Self::runtime_version(),
                 writable: !read_only,
+                profile: s.profile()?,
+                extended_occurrence_positions: s.extended_occurrence_positions()?,
                 indexes: s.indexes(),
                 opening_cache_positions: s.opening_cache_count()?,
                 map_bytes,
@@ -285,6 +314,62 @@ impl NativeDatabase {
         c: &Cancel,
     ) -> plybyte_core::Result<Snapshot> {
         self.inner.configure_research_metadata(expected, c)
+    }
+    /// Atomically transition this database to a qualified production profile
+    /// (`Compact`, `Adaptive`, or `ExtendedAdaptive`) in one durable transaction.
+    pub fn set_profile(
+        &self,
+        expected: Snapshot,
+        profile: ProfileOptions,
+        c: &Cancel,
+    ) -> plybyte_core::Result<Snapshot> {
+        self.inner.set_profile(expected, profile, c)
+    }
+    /// Atomically rebuild all accelerators for the active production profile
+    /// from authoritative logical records.
+    pub fn rebuild_profile(
+        &self,
+        expected: Snapshot,
+        c: &Cancel,
+    ) -> plybyte_core::Result<Snapshot> {
+        self.inner.rebuild_profile(expected, c)
+    }
+    /// Prepare and independently verify a compacted copy converted to `profile`
+    /// without mutating the live source database.
+    pub fn prepare_profile_copy(
+        &self,
+        expected: Snapshot,
+        destination: &Path,
+        profile: ProfileOptions,
+        options: NativeOptions,
+        c: &Cancel,
+    ) -> plybyte_core::Result<Snapshot> {
+        c.check()?;
+        if self.snapshot_id()? != expected {
+            return Err(Error::Conflict);
+        }
+        self.compact_copy(destination)?;
+        c.check()?;
+        let candidate = Self::open(destination, options)?;
+        let result = (|| {
+            if candidate.snapshot_id()? != expected {
+                return Err(Error::Conflict);
+            }
+            let sid = candidate.set_profile(expected, profile, c)?;
+            candidate.read(c, |s| {
+                if s.id() != sid || s.profile()? != profile {
+                    return Err(Error::Corrupt("candidate profile".into()));
+                }
+                s.verify()?;
+                Ok(())
+            })?;
+            if self.snapshot_id()? != expected {
+                return Err(Error::Conflict);
+            }
+            Ok(sid)
+        })();
+        candidate.close();
+        result
     }
     pub fn set_indexes(
         &self,
@@ -602,6 +687,21 @@ impl ReadSnapshot<'_> {
     }
     pub fn opening_cache_count(&self) -> plybyte_core::Result<usize> {
         self.inner.opening_cache_count()
+    }
+    pub fn profile(&self) -> plybyte_core::Result<ProfileOptions> {
+        self.inner.profile()
+    }
+    pub fn extended_occurrence_positions(&self) -> plybyte_core::Result<u64> {
+        self.inner.extended_occurrence_positions()
+    }
+    /// Return whether `target` is covered by the Extended Adaptive complete-occurrence
+    /// accelerator in this snapshot. Uncovered positions use exact fallback.
+    pub fn extended_covers_position(
+        &self,
+        target: &chessdb::query::ExactPosition,
+    ) -> plybyte_core::Result<bool> {
+        self.cancel.check()?;
+        self.inner.extended_covers_position(target)
     }
     pub fn indexes(&self) -> IndexOptions {
         self.inner.indexes()
@@ -979,6 +1079,17 @@ impl ReadSnapshot<'_> {
         query: &chessdb::query::Query,
     ) -> plybyte_core::Result<Option<Vec<chessdb::query::Witness>>> {
         self.inner.shared_record_witnesses(id, query, self.cancel)
+    }
+    /// Stream exact ordered occurrence witnesses across the snapshot using
+    /// Extended Adaptive complete-occurrence coverage when available and
+    /// exact fallback for every uncovered position.
+    pub fn visit_exact_witnesses(
+        &self,
+        query: &chessdb::query::Query,
+        visit: impl FnMut(GameId, &[chessdb::query::Witness]) -> plybyte_core::Result<()>,
+    ) -> plybyte_core::Result<()> {
+        self.inner
+            .shared_visit_exact_witnesses(query, self.cancel, visit)
     }
     #[doc(hidden)]
     #[cfg(feature = "research")]

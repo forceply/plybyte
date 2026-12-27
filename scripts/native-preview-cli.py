@@ -21,8 +21,8 @@ with tempfile.TemporaryDirectory(prefix="plybyte-preview-") as d:
         result=js("opening",db); result.pop("snapshot"); return result
     opening=opening_stats(); record=js("get",db,1)
     assert "variation comment" in json.dumps(record)
-    for profile in ("personal","reference","compact","metadata","exact","advanced"):
-        js("indexes",db,profile)
+    for profile in ("adaptive","extended","compact"):
+        js("profile",db,profile)
         assert js("search",db,"--limit",10)["ids"]==baseline["ids"]
         assert js("fragment",db,"Pd4",1,40,10)["ids"]==fragment["ids"]
         assert opening_stats()==opening
@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix="plybyte-preview-") as d:
     starts=root/"starts.json"; starts.write_text('["Standard"]')
     assert js("opening-cache",db,starts)["positions"]==1
     assert opening_stats()==opening
-    js("indexes",db,"reference"); js("rebuild-indexes",db)
+    js("profile",db,"extended","--material-bounds"); js("rebuild-indexes",db)
     record["game"]["header"]["white"]["name"]="Edited"
     edit=root/"edit.json"; edit.write_text(json.dumps(record),encoding="utf-8")
     js("replace",db,edit); assert js("get",db,1)["game"]["header"]["white"]["name"]=="Edited"
@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory(prefix="plybyte-preview-") as d:
     assert opening_stats()==cached
     run("export",db,exported); js("compact",db,copy)
     assert js("get",copy,1)==js("get",db,1)
-    js("create",restored,"personal"); js("import",restored,exported)
+    js("create",restored,"adaptive"); js("import",restored,exported)
     assert js("get",restored,1)==js("get",db,1)
     assert js("stats",restored)["records"]==1
-    print(json.dumps({"runtime":run("contract").strip(),"profiles":6,"reopen":True,"edit_delete":True,"canonical_roundtrip":True,"compaction":True,"verification":True}))
+    print(json.dumps({"runtime":run("contract").strip(),"profiles":3,"reopen":True,"edit_delete":True,"canonical_roundtrip":True,"compaction":True,"verification":True}))

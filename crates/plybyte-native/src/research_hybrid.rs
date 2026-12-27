@@ -7,10 +7,6 @@ mod routing;
 use plybyte_index::Index;
 use std::collections::BTreeSet;
 type Key = [u8; 40];
-const SEAL: &[u8] = b"research-hybrid-v7-state";
-const COLD: &[u8] = b"research-hybrid-v7/c/";
-const HOT: &[u8] = b"research-hybrid-v7/h/";
-const ROWS: &[u8] = b"research-hybrid-v7/r/";
 const ROW_GROUP: u64 = 4096;
 const MAX_ROW_KEYS: usize = 16;
 type First = (u32, Option<u16>);
@@ -24,6 +20,7 @@ const HOT_GROUP: u64 = 65536;
 const MAX_GROUP_BUILD_BYTES: usize = 64 * 1024 * 1024;
 #[derive(Clone)]
 pub(super) struct Seal {
+    lane: AccelLane,
     generation: u64,
     keys: BTreeSet<Key>,
     row_keys: BTreeSet<Key>,
@@ -33,6 +30,7 @@ pub(super) struct Seal {
 }
 #[derive(Clone, Copy)]
 struct SealView<'a> {
+    lane: AccelLane,
     keys: &'a [u8],
     row_keys: &'a [u8],
     routed: bool,
@@ -57,12 +55,17 @@ impl SealView<'_> {
         Self::contains(self.row_keys, k)
     }
 }
-fn view<'a>(tables: Tables, t: &'a RoTxn, sid: Snapshot) -> Result<Option<SealView<'a>>> {
-    let Some(v) = tables.meta.get(t, SEAL).map_err(io)? else {
+fn view<'a>(
+    tables: Tables,
+    t: &'a RoTxn,
+    sid: Snapshot,
+    lane: AccelLane,
+) -> Result<Option<SealView<'a>>> {
+    let Some(v) = tables.meta.get(t, lane.hybrid_seal()).map_err(io)? else {
         return Ok(None);
     };
     if v.len() < 45 {
-        return Err(bad("research hybrid seal shape"));
+        return Err(bad("adaptive hybrid seal shape"));
     }
     if u64::from_le_bytes(v[..8].try_into().unwrap()) != sid.generation {
         return Ok(None);
@@ -70,20 +73,26 @@ fn view<'a>(tables: Tables, t: &'a RoTxn, sid: Snapshot) -> Result<Option<SealVi
     let n = u16::from_le_bytes(v[40..42].try_into().unwrap()) as usize;
     let r = u16::from_le_bytes(v[42..44].try_into().unwrap()) as usize;
     if n > MAX_HOT || r > MAX_ROW_KEYS || v[44] > 1 || v.len() != 45 + 40 * (n + r) {
-        return Err(bad("research hybrid seal shape"));
+        return Err(bad("adaptive hybrid seal shape"));
     }
     Ok(Some(SealView {
+        lane,
         keys: &v[45..45 + 40 * n],
         row_keys: &v[45 + 40 * n..],
         routed: v[44] != 0,
     }))
 }
-pub(super) fn seal(tables: Tables, t: &RoTxn, sid: Snapshot) -> Result<Option<Seal>> {
-    let Some(v) = tables.meta.get(t, SEAL).map_err(io)? else {
+pub(super) fn seal(
+    tables: Tables,
+    t: &RoTxn,
+    sid: Snapshot,
+    lane: AccelLane,
+) -> Result<Option<Seal>> {
+    let Some(v) = tables.meta.get(t, lane.hybrid_seal()).map_err(io)? else {
         return Ok(None);
     };
     if v.len() < 45 {
-        return Err(bad("research hybrid seal shape"));
+        return Err(bad("adaptive hybrid seal shape"));
     }
     let generation = u64::from_le_bytes(v[..8].try_into().unwrap());
     if generation != sid.generation {
@@ -92,7 +101,7 @@ pub(super) fn seal(tables: Tables, t: &RoTxn, sid: Snapshot) -> Result<Option<Se
     let n = u16::from_le_bytes(v[40..42].try_into().unwrap()) as usize;
     let r = u16::from_le_bytes(v[42..44].try_into().unwrap()) as usize;
     if n > MAX_HOT || r > MAX_ROW_KEYS || v[44] > 1 || v.len() != 45 + 40 * (n + r) {
-        return Err(bad("research hybrid seal shape"));
+        return Err(bad("adaptive hybrid seal shape"));
     }
     let keys: BTreeSet<Key> = v[45..45 + 40 * n]
         .chunks_exact(40)
@@ -113,9 +122,10 @@ pub(super) fn seal(tables: Tables, t: &RoTxn, sid: Snapshot) -> Result<Option<Se
         || row_keys.len() != r
         || !row_keys.is_subset(&keys)
     {
-        return Err(bad("research hybrid selection"));
+        return Err(bad("adaptive hybrid selection"));
     }
     Ok(Some(Seal {
+        lane,
         generation,
         keys,
         row_keys,
@@ -123,6 +133,19 @@ pub(super) fn seal(tables: Tables, t: &RoTxn, sid: Snapshot) -> Result<Option<Se
         pending: BTreeMap::new(),
         digest: v[8..40].try_into().unwrap(),
     }))
+}
+pub(super) fn clear(tables: Tables, t: &mut RwTxn, lane: AccelLane, c: &Cancel) -> Result<()> {
+    tables.meta.delete(t, lane.hybrid_seal()).map_err(io)?;
+    for prefix in [
+        lane.hybrid_cold(),
+        lane.hybrid_hot(),
+        lane.hybrid_rows(),
+        lane.route_prefix(),
+        lane.route_delta(),
+    ] {
+        clear_meta_prefix(tables, t, prefix, c)?;
+    }
+    Ok(())
 }
 fn write_seal(tables: Tables, t: &mut RwTxn, s: &Seal) -> Result<()> {
     if !s.pending.is_empty() {
@@ -136,7 +159,7 @@ fn write_seal(tables: Tables, t: &mut RwTxn, s: &Seal) -> Result<()> {
     for k in s.keys.iter().chain(s.row_keys.iter()) {
         v.extend(k);
     }
-    tables.meta.put(t, SEAL, &v).map_err(io)
+    tables.meta.put(t, s.lane.hybrid_seal(), &v).map_err(io)
 }
 
 pub(super) fn finish_updates(
@@ -151,6 +174,7 @@ pub(super) fn finish(tables: Tables, t: &mut RwTxn, mut s: Seal, sid: Snapshot) 
     s.generation = sid.generation;
     write_seal(tables, t, &s)
 }
+#[cfg(feature = "research")]
 fn keys(g: &Game, c: &Cancel) -> Result<BTreeSet<Key>> {
     let mut out = BTreeSet::new();
     Index::visit_game_positions(g, Scope::AllVariations, c, |k, _| {
@@ -184,25 +208,26 @@ fn observations(
     })?;
     Ok((all, first))
 }
-fn row_prefix(k: &Key) -> Vec<u8> {
-    let mut out = ROWS.to_vec();
+fn row_prefix(lane: AccelLane, k: &Key) -> Vec<u8> {
+    let mut out = lane.hybrid_rows().to_vec();
     out.extend(k);
     out
 }
-fn row_key(k: &Key, id: GameId) -> Vec<u8> {
-    let mut out = row_prefix(k);
+fn row_key(lane: AccelLane, k: &Key, id: GameId) -> Vec<u8> {
+    let mut out = row_prefix(lane, k);
     out.extend((id.0 / ROW_GROUP).to_be_bytes());
     out
 }
-fn row_parts(k: &[u8]) -> Result<(Key, u64)> {
-    if !k.starts_with(ROWS) || k.len() != ROWS.len() + 48 {
-        return Err(bad("research first row key"));
+fn row_parts(lane: AccelLane, k: &[u8]) -> Result<(Key, u64)> {
+    let rows = lane.hybrid_rows();
+    if !k.starts_with(rows) || k.len() != rows.len() + 48 {
+        return Err(bad("adaptive first row key"));
     }
-    let group = u64::from_be_bytes(k[ROWS.len() + 40..].try_into().unwrap());
+    let group = u64::from_be_bytes(k[rows.len() + 40..].try_into().unwrap());
     if group > u64::MAX / ROW_GROUP {
-        return Err(bad("research first row group"));
+        return Err(bad("adaptive first row group"));
     }
-    Ok((k[ROWS.len()..ROWS.len() + 40].try_into().unwrap(), group))
+    Ok((k[rows.len()..rows.len() + 40].try_into().unwrap(), group))
 }
 // Small varints bound both payload and decode time. The first lane is
 // absolute, later lanes are positive deltas. Ply/presence use a u64.
@@ -342,43 +367,45 @@ fn signature(keys: &BTreeSet<Key>) -> Vec<bool> {
     }
     bits
 }
-fn cold_key(id: GameId, m: usize) -> Vec<u8> {
-    let mut k = COLD.to_vec();
+fn cold_key(lane: AccelLane, id: GameId, m: usize) -> Vec<u8> {
+    let mut k = lane.hybrid_cold().to_vec();
     k.extend((id.0 / GROUP).to_be_bytes());
     k.extend((m as u32).to_be_bytes());
     k
 }
-fn cold_parts(k: &[u8]) -> Result<(u64, usize)> {
-    if k.len() != COLD.len() + 12 || !k.starts_with(COLD) {
-        return Err(bad("research cold key"));
+fn cold_parts(lane: AccelLane, k: &[u8]) -> Result<(u64, usize)> {
+    let cold = lane.hybrid_cold();
+    if k.len() != cold.len() + 12 || !k.starts_with(cold) {
+        return Err(bad("adaptive cold key"));
     }
-    let group = u64::from_be_bytes(k[COLD.len()..COLD.len() + 8].try_into().unwrap());
-    let m = u32::from_be_bytes(k[COLD.len() + 8..].try_into().unwrap()) as usize;
+    let group = u64::from_be_bytes(k[cold.len()..cold.len() + 8].try_into().unwrap());
+    let m = u32::from_be_bytes(k[cold.len() + 8..].try_into().unwrap()) as usize;
     if group > u64::MAX / GROUP || m == 0 || m > class(MAX_POS) * BITS || m % (16 * BITS) != 0 {
-        return Err(bad("research cold key bounds"));
+        return Err(bad("adaptive cold key bounds"));
     }
     Ok((group, m))
 }
-fn hot_key(k: &Key, id: GameId) -> Vec<u8> {
-    let mut out = HOT.to_vec();
+fn hot_key(lane: AccelLane, k: &Key, id: GameId) -> Vec<u8> {
+    let mut out = lane.hybrid_hot().to_vec();
     out.extend(k);
     out.extend((id.0 / HOT_GROUP).to_be_bytes());
     out
 }
-fn hot_prefix(k: &Key) -> Vec<u8> {
-    let mut out = HOT.to_vec();
+fn hot_prefix(lane: AccelLane, k: &Key) -> Vec<u8> {
+    let mut out = lane.hybrid_hot().to_vec();
     out.extend(k);
     out
 }
-fn hot_parts(k: &[u8]) -> Result<(Key, u64)> {
-    if k.len() != HOT.len() + 48 || !k.starts_with(HOT) {
-        return Err(bad("research hot key"));
+fn hot_parts(lane: AccelLane, k: &[u8]) -> Result<(Key, u64)> {
+    let hot = lane.hybrid_hot();
+    if k.len() != hot.len() + 48 || !k.starts_with(hot) {
+        return Err(bad("adaptive hot key"));
     }
-    let group = u64::from_be_bytes(k[HOT.len() + 40..].try_into().unwrap());
+    let group = u64::from_be_bytes(k[hot.len() + 40..].try_into().unwrap());
     if group > u64::MAX / HOT_GROUP {
-        return Err(bad("research hot group"));
+        return Err(bad("adaptive hot group"));
     }
-    Ok((k[HOT.len()..HOT.len() + 40].try_into().unwrap(), group))
+    Ok((k[hot.len()..hot.len() + 40].try_into().unwrap(), group))
 }
 // Stable 512-ID shard, sorted u16 lane offsets, bit-packed dense slices.
 // A sparse class pays only two bytes per active lane, not a full shard bitmap.
@@ -611,7 +638,7 @@ fn edit_lane(
     remove: Option<&[bool]>,
     add: Option<&[bool]>,
 ) -> Result<()> {
-    let k = cold_key(id, m);
+    let k = cold_key(s.lane, id, m);
     let next = change_lane(
         tables.meta.get(t, &k).map_err(io)?,
         m,
@@ -647,7 +674,7 @@ pub(super) fn update(
         if before == after {
             continue;
         }
-        let dk = row_key(&k, id);
+        let dk = row_key(s.lane, &k, id);
         let mut rows = tables
             .meta
             .get(t, &dk)
@@ -708,28 +735,43 @@ pub(super) fn update(
         .collect();
     for (k, new) in changes {
         c.check()?;
-        let dk = hot_key(&k, id);
+        let dk = hot_key(s.lane, &k, id);
         let prior = tables.meta.get(t, &dk).map_err(io)?;
         let next = research_metadata::edit(prior, (id.0 % HOT_GROUP) as u16, new)?;
         write_row(tables, t, s, &dk, next.as_deref())?;
     }
     Ok(())
 }
+pub(super) struct HybridConfig<'a> {
+    pub(super) lane: AccelLane,
+    pub(super) starts: &'a [Start],
+    pub(super) auto_hot: usize,
+    pub(super) routed: bool,
+}
 pub(super) fn configure(
     tables: Tables,
     t: &mut RwTxn,
     sid: Snapshot,
-    starts: &[Start],
-    auto_hot: usize,
-    routed: bool,
+    cfg: HybridConfig<'_>,
     c: &Cancel,
 ) -> Result<()> {
+    let HybridConfig {
+        lane,
+        starts,
+        auto_hot,
+        routed,
+    } = cfg;
     if starts.len() > MAX_HOT || auto_hot > MAX_HOT {
-        return Err(Error::Invalid("research hot limit".into()));
+        return Err(Error::Invalid("adaptive hot limit".into()));
     }
-    if tables.meta.get(t, SEAL).map_err(io)?.is_some() {
+    if tables
+        .meta
+        .get(t, lane.hybrid_seal())
+        .map_err(io)?
+        .is_some()
+    {
         return Err(Error::Invalid(
-            "research hybrid already configured; use fresh copy".into(),
+            "adaptive hybrid already configured; use fresh copy".into(),
         ));
     }
     let mut selected = starts
@@ -778,6 +820,7 @@ pub(super) fn configure(
         }
     }
     let mut s = Seal {
+        lane,
         generation: sid.generation,
         keys: selected,
         row_keys,
@@ -816,7 +859,7 @@ pub(super) fn configure(
      -> Result<()> {
         for (m, lanes) in std::mem::take(cold) {
             c.check()?;
-            let k = cold_key(GameId(group * GROUP), m);
+            let k = cold_key(s.lane, GameId(group * GROUP), m);
             let v = encode_block(m, &lanes);
             write_row(tables, t, s, &k, Some(&v))?;
         }
@@ -856,7 +899,7 @@ pub(super) fn configure(
         let (positions, rows) = observations(&tables.game(t, id)?, &s.row_keys, c)?;
         for (k, first) in rows {
             first_rows
-                .entry(row_key(&k, id))
+                .entry(row_key(lane, &k, id))
                 .or_default()
                 .push(((id.0 % ROW_GROUP) as u16, first));
         }
@@ -876,7 +919,7 @@ pub(super) fn configure(
                 .push(((id.0 % GROUP) as u32, sig));
         }
         for k in s.keys.intersection(&positions) {
-            hot.entry(hot_key(k, id))
+            hot.entry(hot_key(lane, k, id))
                 .or_default()
                 .push((id.0 % HOT_GROUP) as u16);
         }
@@ -893,50 +936,49 @@ pub(super) fn configure(
 }
 pub(super) fn has_mainline_rows(
     p: &Pinned<'_>,
+    lane: AccelLane,
     target: &chessdb::query::ExactPosition,
 ) -> Result<bool> {
     let Some(k) = shared_key(target) else {
         return Ok(false);
     };
-    Ok(view(p.tables, p.tx, p.sid)?.is_some_and(|s| s.first(&k)))
+    Ok(view(p.tables, p.tx, p.sid, lane)?.is_some_and(|s| s.first(&k)))
 }
-#[allow(dead_code)]
 /// Stream conservative candidates in strictly ascending ID order.
 /// Capacity classes interleave IDs within a group, so merge using one
 /// fixed-size lane mask, not an unbounded candidate vector. Caller must
 /// verify exact mainline membership and canonical eligibility.
-// Research evidence streaming: use exact hot membership or the
-// collision-tolerant cold route; the caller still evaluates each game.
 pub(super) fn visit_ordered_evidence_candidates(
     p: &Pinned<'_>,
+    lane: AccelLane,
     target: &chessdb::query::ExactPosition,
-    c: &Cancel,
+    c: &impl QueryCancel,
     mut visit: impl FnMut(GameId) -> Result<()>,
 ) -> Result<bool> {
     let Some(k) = shared_key(target) else {
         return Ok(false);
     };
-    let Some(s) = view(p.tables, p.tx, p.sid)? else {
+    let Some(s) = view(p.tables, p.tx, p.sid, lane)? else {
         return Ok(false);
     };
     if !s.hot(&k) {
-        return visit_ordered_cold_candidates(p, target, c, visit);
+        return visit_ordered_cold_candidates(p, lane, target, c, visit);
     }
     let mut last = None;
     for row in p
         .tables
         .meta
-        .prefix_iter(p.tx, &hot_prefix(&k))
+        .prefix_iter(p.tx, &hot_prefix(lane, &k))
         .map_err(io)?
     {
         c.check()?;
         let (rk, v) = row.map_err(io)?;
-        let (_, group) = hot_parts(rk)?;
-        for lane in research_metadata::decode(v)? {
+        let (_, group) = hot_parts(lane, rk)?;
+        for bit_lane in research_metadata::decode(v)? {
             c.check()?;
-            let id = GameId(group * HOT_GROUP + u64::from(lane));
+            let id = GameId(group * HOT_GROUP + u64::from(bit_lane));
             if last.is_some_and(|old| old >= id) {
-                return Err(bad("research evidence candidate order"));
+                return Err(bad("adaptive evidence candidate order"));
             }
             last = Some(id);
             visit(id)?;
@@ -946,14 +988,15 @@ pub(super) fn visit_ordered_evidence_candidates(
 }
 pub(super) fn visit_ordered_cold_candidates(
     p: &Pinned<'_>,
+    lane: AccelLane,
     target: &chessdb::query::ExactPosition,
-    c: &Cancel,
+    c: &impl QueryCancel,
     mut visit: impl FnMut(GameId) -> Result<()>,
 ) -> Result<bool> {
     let Some(k) = shared_key(target) else {
         return Ok(false);
     };
-    let Some(s) = view(p.tables, p.tx, p.sid)? else {
+    let Some(s) = view(p.tables, p.tx, p.sid, lane)? else {
         return Ok(false);
     };
     if s.routed {
@@ -963,7 +1006,7 @@ pub(super) fn visit_ordered_cold_candidates(
         if s.hot(&k) {
             return Ok(false);
         }
-        routing::visit_candidates(p, &k, c, |id| {
+        routing::visit_candidates(p, lane, &k, c, |id| {
             visit(id)?;
             Ok(true)
         })?;
@@ -978,17 +1021,22 @@ pub(super) fn visit_ordered_cold_candidates(
             *bits = 0;
             while bits_left != 0 {
                 c.check()?;
-                let lane = bits_left.trailing_zeros() as u64;
+                let bit_lane = bits_left.trailing_zeros() as u64;
                 bits_left &= bits_left - 1;
-                visit(GameId(group * GROUP + i as u64 * 64 + lane))?;
+                visit(GameId(group * GROUP + i as u64 * 64 + bit_lane))?;
             }
         }
         Ok(())
     };
-    for row in p.tables.meta.prefix_iter(p.tx, COLD).map_err(io)? {
+    for row in p
+        .tables
+        .meta
+        .prefix_iter(p.tx, lane.hybrid_cold())
+        .map_err(io)?
+    {
         c.check()?;
         let (rk, v) = row.map_err(io)?;
-        let (group, m) = cold_parts(rk)?;
+        let (group, m) = cold_parts(lane, rk)?;
         if active != Some(group) {
             if let Some(prev) = active {
                 if group <= prev {
@@ -1018,28 +1066,29 @@ pub(super) fn visit_ordered_cold_candidates(
 
 pub(super) fn visit_mainline_rows(
     p: &Pinned<'_>,
+    lane: AccelLane,
     target: &chessdb::query::ExactPosition,
-    c: &Cancel,
+    c: &impl QueryCancel,
     mut visit: impl FnMut(GameId, First) -> Result<bool>,
 ) -> Result<bool> {
     let Some(k) = shared_key(target) else {
         return Ok(false);
     };
-    if !view(p.tables, p.tx, p.sid)?.is_some_and(|s| s.first(&k)) {
+    if !view(p.tables, p.tx, p.sid, lane)?.is_some_and(|s| s.first(&k)) {
         return Ok(false);
     }
     for row in p
         .tables
         .meta
-        .prefix_iter(p.tx, &row_prefix(&k))
+        .prefix_iter(p.tx, &row_prefix(lane, &k))
         .map_err(io)?
     {
         c.check()?;
         let (rk, v) = row.map_err(io)?;
-        let (_, group) = row_parts(rk)?;
-        if !walk_rows(v, |(lane, first)| {
+        let (_, group) = row_parts(lane, rk)?;
+        if !walk_rows(v, |(bit_lane, first)| {
             c.check()?;
-            visit(GameId(group * ROW_GROUP + u64::from(lane)), first)
+            visit(GameId(group * ROW_GROUP + u64::from(bit_lane)), first)
         })? {
             return Ok(true);
         }
@@ -1048,9 +1097,10 @@ pub(super) fn visit_mainline_rows(
 }
 pub(super) fn exact_mainline_page(
     p: &Pinned<'_>,
+    lane: AccelLane,
     query: &chessdb::query::Query,
     request: &chessdb::query::PageRequest,
-    c: &Cancel,
+    c: &impl QueryCancel,
 ) -> Result<Option<chessdb_exec::query::MeasuredPage>> {
     use chessdb::query as q;
     if query.sort() != q::Sort::Id || query.eligibility() != q::Eligibility::Games {
@@ -1069,7 +1119,7 @@ pub(super) fn exact_mainline_page(
         return Ok(None);
     };
     let domain = NativeDomain::get(p.tables, p.tx, p.sid)?;
-    if !domain.standard() || !domain.all_games() || !has_mainline_rows(p, target)? {
+    if !domain.standard() || !domain.all_games() || !has_mainline_rows(p, lane, target)? {
         return Ok(None);
     }
     q::validate_capabilities(query, &NativeQueryCapabilities::page())
@@ -1082,16 +1132,16 @@ pub(super) fn exact_mainline_page(
     let mut keys = Vec::new();
     let mut n = 0u64;
     if search.window.last() == u16::MAX {
-        let k = shared_key(target).ok_or_else(|| bad("research exact row key"))?;
+        let k = shared_key(target).ok_or_else(|| bad("adaptive exact row key"))?;
         for row in p
             .tables
             .meta
-            .prefix_iter(p.tx, &row_prefix(&k))
+            .prefix_iter(p.tx, &row_prefix(lane, &k))
             .map_err(io)?
         {
             c.check()?;
             let (rk, v) = row.map_err(io)?;
-            let (_, group) = row_parts(rk)?;
+            let (_, group) = row_parts(lane, rk)?;
             let count = row_count(v)?;
             let max_ply = u32::from_le_bytes(v[2..6].try_into().unwrap());
             let covered = max_ply.saturating_sub(1) / 2 < u32::from(search.window.last());
@@ -1129,7 +1179,7 @@ pub(super) fn exact_mainline_page(
             }
         }
     } else {
-        visit_mainline_rows(p, target, c, |id, (ply, _)| {
+        visit_mainline_rows(p, lane, target, c, |id, (ply, _)| {
             let label = 1 + ply.saturating_sub(1) / 2;
             if label > u32::from(search.window.last()) {
                 return Ok(true);
@@ -1157,15 +1207,18 @@ pub(super) fn exact_mainline_page(
         diagnostics,
     }))
 }
-pub(super) fn hot_count(p: &Pinned<'_>) -> Result<usize> {
-    Ok(view(p.tables, p.tx, p.sid)?.map_or(0, |s| s.keys.len() / 40))
+#[cfg(feature = "research")]
+pub(super) fn hot_count(p: &Pinned<'_>, lane: AccelLane) -> Result<usize> {
+    Ok(view(p.tables, p.tx, p.sid, lane)?.map_or(0, |s| s.keys.len() / 40))
 }
+#[cfg(feature = "research")]
 pub(super) fn memberships(
     p: &Pinned<'_>,
+    lane: AccelLane,
     target: &Start,
     c: &Cancel,
 ) -> Result<Option<Vec<GameId>>> {
-    let Some(s) = view(p.tables, p.tx, p.sid)? else {
+    let Some(s) = view(p.tables, p.tx, p.sid, lane)? else {
         return Ok(None);
     };
     let k = Index::compact_key(target)?;
@@ -1174,12 +1227,12 @@ pub(super) fn memberships(
         for row in p
             .tables
             .meta
-            .prefix_iter(p.tx, &hot_prefix(&k))
+            .prefix_iter(p.tx, &hot_prefix(lane, &k))
             .map_err(io)?
         {
             c.check()?;
             let (rk, v) = row.map_err(io)?;
-            let (_, group) = hot_parts(rk)?;
+            let (_, group) = hot_parts(lane, rk)?;
             let members = research_metadata::decode(v)?;
             ids.extend(
                 members
@@ -1188,7 +1241,8 @@ pub(super) fn memberships(
             );
         }
     } else if s.routed {
-        for id in routing::candidates(p, &k, usize::MAX, c)?.expect("unbounded routing candidates")
+        for id in
+            routing::candidates(p, lane, &k, usize::MAX, c)?.expect("unbounded routing candidates")
         {
             if keys(&p.tables.game(p.tx, id)?, c)?.contains(&k) {
                 ids.push(id);
@@ -1196,10 +1250,15 @@ pub(super) fn memberships(
         }
     } else {
         let h = hash(&k);
-        for row in p.tables.meta.prefix_iter(p.tx, COLD).map_err(io)? {
+        for row in p
+            .tables
+            .meta
+            .prefix_iter(p.tx, lane.hybrid_cold())
+            .map_err(io)?
+        {
             c.check()?;
             let (rk, v) = row.map_err(io)?;
-            let (group, m) = cold_parts(rk)?;
+            let (group, m) = cold_parts(lane, rk)?;
             let view = View::decode(v, m)?;
             view.visit_matches(h, m, |lane| {
                 let id = GameId(group * GROUP + u64::from(lane));
@@ -1278,6 +1337,7 @@ fn shared_key(target: &chessdb::query::ExactPosition) -> Option<Key> {
 /// Stop a speculative scan as soon as its bounded candidate budget is full.
 pub(super) fn query_candidates(
     p: &Pinned<'_>,
+    lane: AccelLane,
     query: &chessdb::query::Query,
     c: &impl QueryCancel,
     frequency_order: bool,
@@ -1287,7 +1347,7 @@ pub(super) fn query_candidates(
     if targets.is_empty() {
         return Ok(None);
     }
-    let Some(s) = view(p.tables, p.tx, p.sid)? else {
+    let Some(s) = view(p.tables, p.tx, p.sid, lane)? else {
         return Ok(None);
     };
     let records = p.count()?;
@@ -1309,17 +1369,17 @@ pub(super) fn query_candidates(
                 for row in p
                     .tables
                     .meta
-                    .prefix_iter(p.tx, &hot_prefix(&k))
+                    .prefix_iter(p.tx, &hot_prefix(lane, &k))
                     .map_err(io)?
                 {
                     c.check()?;
                     let (rk, v) = row.map_err(io)?;
-                    hot_parts(rk)?;
+                    hot_parts(lane, rk)?;
                     count = count.saturating_add(research_metadata::cardinality(v)?);
                 }
                 count
             } else {
-                routing::candidate_hint(p, &k, c)?
+                routing::candidate_hint(p, lane, &k, c)?
             };
             ranked.push((hint, k));
         }
@@ -1355,13 +1415,14 @@ pub(super) fn query_candidates(
 }
 pub(super) fn exact_candidates(
     p: &Pinned<'_>,
+    lane: AccelLane,
     target: &chessdb::query::ExactPosition,
     c: &impl QueryCancel,
 ) -> Result<Option<Vec<GameId>>> {
     let Some(k) = shared_key(target) else {
         return Ok(None);
     };
-    let Some(s) = view(p.tables, p.tx, p.sid)? else {
+    let Some(s) = view(p.tables, p.tx, p.sid, lane)? else {
         return Ok(None);
     };
     let records = p.count()?;
@@ -1382,12 +1443,12 @@ fn collect_candidates(
         for row in p
             .tables
             .meta
-            .prefix_iter(p.tx, &hot_prefix(k))
+            .prefix_iter(p.tx, &hot_prefix(s.lane, k))
             .map_err(io)?
         {
             c.check()?;
             let (rk, v) = row.map_err(io)?;
-            let (_, group) = hot_parts(rk)?;
+            let (_, group) = hot_parts(s.lane, rk)?;
             let members = research_metadata::decode(v)?;
             if ids.len() + members.len() > limit {
                 return Ok(None);
@@ -1399,13 +1460,18 @@ fn collect_candidates(
             );
         }
     } else if s.routed {
-        return routing::candidates(p, k, limit, c);
+        return routing::candidates(p, s.lane, k, limit, c);
     } else {
         let h = hash(k);
-        for row in p.tables.meta.prefix_iter(p.tx, COLD).map_err(io)? {
+        for row in p
+            .tables
+            .meta
+            .prefix_iter(p.tx, s.lane.hybrid_cold())
+            .map_err(io)?
+        {
             c.check()?;
             let (rk, v) = row.map_err(io)?;
-            let (group, m) = cold_parts(rk)?;
+            let (group, m) = cold_parts(s.lane, rk)?;
             let view = View::decode(v, m)?;
             if !view.visit_matches(h, m, |lane| {
                 if ids.len() >= limit {
@@ -1424,8 +1490,8 @@ fn collect_candidates(
     }
     Ok(Some(ids))
 }
-pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
-    let s = seal(p.tables, p.tx, p.sid)?.ok_or_else(|| bad("research hybrid not current"))?;
+pub(super) fn verify(p: &Pinned<'_>, lane: AccelLane, c: &Cancel) -> Result<usize> {
+    let s = seal(p.tables, p.tx, p.sid, lane)?.ok_or_else(|| bad("adaptive hybrid not current"))?;
     let mut expected_hot: BTreeMap<Vec<u8>, Vec<u16>> = BTreeMap::new();
     let mut expected_rows: BTreeMap<Vec<u8>, Vec<Row>> = BTreeMap::new();
     let mut expected_cold: BTreeSet<(Vec<u8>, u32)> = BTreeSet::new();
@@ -1441,7 +1507,7 @@ pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
         let (keys, rows) = observations(&g, &s.row_keys, c)?;
         for (k, first) in rows {
             expected_rows
-                .entry(row_key(&k, id))
+                .entry(row_key(lane, &k, id))
                 .or_default()
                 .push(((id.0 % ROW_GROUP) as u16, first));
         }
@@ -1450,73 +1516,88 @@ pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
             routing::append(expected_route.as_mut().unwrap(), id, &keys, &s.keys)?;
         } else {
             let sig = signature(&keys);
-            let k = cold_key(id, sig.len());
-            let lane = (id.0 % GROUP) as u32;
+            let k = cold_key(lane, id, sig.len());
+            let bit_lane = (id.0 % GROUP) as u32;
             let v = p
                 .tables
                 .meta
                 .get(p.tx, &k)
                 .map_err(io)?
-                .ok_or_else(|| bad("research missing cold block"))?;
+                .ok_or_else(|| bad("adaptive missing cold block"))?;
             let view = View::decode(v, sig.len())?;
             let rank = view
-                .rank(lane)
-                .map_err(|_| bad("research missing cold lane"))?;
+                .rank(bit_lane)
+                .map_err(|_| bad("adaptive missing cold lane"))?;
             for (i, &bit) in sig.iter().enumerate() {
                 if view.bit(i, rank) != bit {
-                    return Err(bad("research cold signature mismatch"));
+                    return Err(bad("adaptive cold signature mismatch"));
                 }
             }
-            expected_cold.insert((k, lane));
+            expected_cold.insert((k, bit_lane));
         }
         for k in s.keys.intersection(&keys) {
             expected_hot
-                .entry(hot_key(k, id))
+                .entry(hot_key(lane, k, id))
                 .or_default()
                 .push((id.0 % HOT_GROUP) as u16);
         }
         count += 1;
     }
     let mut digest = [0; 32];
-    for row in p.tables.meta.prefix_iter(p.tx, COLD).map_err(io)? {
+    for row in p
+        .tables
+        .meta
+        .prefix_iter(p.tx, lane.hybrid_cold())
+        .map_err(io)?
+    {
         c.check()?;
         let (k, v) = row.map_err(io)?;
-        let (_, m) = cold_parts(k)?;
+        let (_, m) = cold_parts(lane, k)?;
         let view = View::decode(v, m)?;
         for rank in 0..view.count {
             if !expected_cold.remove(&(k.to_vec(), view.lane(rank))) {
-                return Err(bad("research orphan cold lane"));
+                return Err(bad("adaptive orphan cold lane"));
             }
         }
         for i in 0..m {
             if !view.valid_padding(i) {
-                return Err(bad("research cold padding"));
+                return Err(bad("adaptive cold padding"));
             }
         }
         xor_record(&mut digest, 66, k, v);
     }
-    for row in p.tables.meta.prefix_iter(p.tx, HOT).map_err(io)? {
+    for row in p
+        .tables
+        .meta
+        .prefix_iter(p.tx, lane.hybrid_hot())
+        .map_err(io)?
+    {
         c.check()?;
         let (k, v) = row.map_err(io)?;
-        let _ = hot_parts(k)?;
+        let _ = hot_parts(lane, k)?;
         if expected_hot.remove(k) != Some(research_metadata::decode(v)?) {
-            return Err(bad("research hot mismatch"));
+            return Err(bad("adaptive hot mismatch"));
         }
         xor_record(&mut digest, 66, k, v);
     }
-    for row in p.tables.meta.prefix_iter(p.tx, ROWS).map_err(io)? {
+    for row in p
+        .tables
+        .meta
+        .prefix_iter(p.tx, lane.hybrid_rows())
+        .map_err(io)?
+    {
         c.check()?;
         let (k, v) = row.map_err(io)?;
-        let _ = row_parts(k)?;
+        let _ = row_parts(lane, k)?;
         if expected_rows.remove(k) != Some(decode_rows(v)?) {
-            return Err(bad("research first mainline row mismatch"));
+            return Err(bad("adaptive first mainline row mismatch"));
         }
         xor_record(&mut digest, 66, k, v);
     }
     if let Some(spool) = expected_route {
-        routing::verify(p, spool, &mut digest, c)?;
+        routing::verify(p, lane, spool, &mut digest, c)?;
     } else {
-        routing::verify_empty(p)?;
+        routing::verify_empty(p, lane)?;
     }
     if !expected_cold.is_empty()
         || !expected_hot.is_empty()

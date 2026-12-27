@@ -1,19 +1,18 @@
 //! Research cold routing: exact hashed membership, conservative chess candidates.
 use super::*;
-const PREFIX: &[u8] = b"research-hybrid-v7/f/";
-const DELTA: &[u8] = b"research-hybrid-v7/d/";
 const MAX_DELTA: usize = 64;
 type Edit = (u32, u64, bool);
-fn delta_key(p: u32) -> Vec<u8> {
-    let mut k = DELTA.to_vec();
+fn delta_key(lane: AccelLane, p: u32) -> Vec<u8> {
+    let mut k = lane.route_delta().to_vec();
     k.extend(p.to_be_bytes());
     k
 }
-fn delta_bucket(k: &[u8]) -> Result<u32> {
-    if !k.starts_with(DELTA) || k.len() != DELTA.len() + 4 {
+fn delta_bucket(lane: AccelLane, k: &[u8]) -> Result<u32> {
+    let delta = lane.route_delta();
+    if !k.starts_with(delta) || k.len() != delta.len() + 4 {
         return Err(bad("routing delta key"));
     }
-    let p = u32::from_be_bytes(k[DELTA.len()..].try_into().unwrap());
+    let p = u32::from_be_bytes(k[delta.len()..].try_into().unwrap());
     if p >= 1 << (FP_BITS - SUFFIX) {
         return Err(bad("routing delta prefix"));
     }
@@ -195,8 +194,10 @@ impl Spool {
         }
         Ok(rows)
     }
-    fn report(&self, phase: &str) {
-        eprintln!("routing-spool phase={phase} partitions={} peak_scratch_bytes={} peak_sort_records={} buffer_budget_bytes={} peak_sort_payload_bytes={}",self.counts.iter().filter(|&&n|n!=0).count(),self.bytes,self.peak_records,BUCKETS*BUFFER_BYTES,self.peak_records*std::mem::size_of::<Pair>());
+    fn report(&self, lane: AccelLane, phase: &str) {
+        if lane == AccelLane::Research {
+            eprintln!("routing-spool phase={phase} partitions={} peak_scratch_bytes={} peak_sort_records={} buffer_budget_bytes={} peak_sort_payload_bytes={}",self.counts.iter().filter(|&&n|n!=0).count(),self.bytes,self.peak_records,BUCKETS*BUFFER_BYTES,self.peak_records*std::mem::size_of::<Pair>());
+        }
     }
 }
 const MAX_BUCKET: usize = 1_048_576;
@@ -216,16 +217,17 @@ fn bucket(f: u32) -> u32 {
 fn suffix(f: u32) -> u32 {
     f & ((1 << SUFFIX) - 1)
 }
-fn row_key(p: u32) -> Vec<u8> {
-    let mut k = PREFIX.to_vec();
+fn row_key(lane: AccelLane, p: u32) -> Vec<u8> {
+    let mut k = lane.route_prefix().to_vec();
     k.extend(p.to_be_bytes());
     k
 }
-fn row_bucket(k: &[u8]) -> Result<u32> {
-    if !k.starts_with(PREFIX) || k.len() != PREFIX.len() + 4 {
+fn row_bucket(lane: AccelLane, k: &[u8]) -> Result<u32> {
+    let prefix = lane.route_prefix();
+    if !k.starts_with(prefix) || k.len() != prefix.len() + 4 {
         return Err(bad("routing key"));
     }
-    let p = u32::from_be_bytes(k[PREFIX.len()..].try_into().unwrap());
+    let p = u32::from_be_bytes(k[prefix.len()..].try_into().unwrap());
     if p >= 1 << (FP_BITS - SUFFIX) {
         return Err(bad("routing prefix"));
     }
@@ -388,12 +390,12 @@ pub(super) fn build(
     c: &Cancel,
 ) -> Result<()> {
     spool.finish(c)?;
-    spool.report("build");
+    spool.report(s.lane, "build");
     for p in 0..BUCKETS {
         let rows = spool.take(p, c)?;
         if !rows.is_empty() {
             let v = encode(&rows)?;
-            write_row(tables, t, s, &row_key(p as u32), Some(&v))?;
+            write_row(tables, t, s, &row_key(s.lane, p as u32), Some(&v))?;
         }
     }
     Ok(())
@@ -468,8 +470,8 @@ fn update(
     flush(tables, t, s, c)
 }
 fn apply_bucket(tables: Tables, t: &mut RwTxn, s: &mut Seal, p: u32, edits: &[Edit]) -> Result<()> {
-    let k = row_key(p);
-    let dk = delta_key(p);
+    let k = row_key(s.lane, p);
+    let dk = delta_key(s.lane, p);
     let prior = tables
         .meta
         .get(t, &k)
@@ -587,7 +589,12 @@ fn visit_merged(
     Ok(true)
 }
 // Scheduling estimate only: the merged visitor remains the membership authority.
-pub(super) fn candidate_hint(p: &Pinned<'_>, k: &Key, c: &impl QueryCancel) -> Result<usize> {
+pub(super) fn candidate_hint(
+    p: &Pinned<'_>,
+    lane: AccelLane,
+    k: &Key,
+    c: &impl QueryCancel,
+) -> Result<usize> {
     c.check()?;
     let f = fp(k);
     let prefix = bucket(f);
@@ -595,7 +602,7 @@ pub(super) fn candidate_hint(p: &Pinned<'_>, k: &Key, c: &impl QueryCancel) -> R
     let base = p
         .tables
         .meta
-        .get(p.tx, &row_key(prefix))
+        .get(p.tx, &row_key(lane, prefix))
         .map_err(io)?
         .map(Route::new)
         .transpose()?;
@@ -604,7 +611,12 @@ pub(super) fn candidate_hint(p: &Pinned<'_>, k: &Key, c: &impl QueryCancel) -> R
         .map(|r| r.range(suf as usize))
         .transpose()?
         .map_or(0, |r| r.len());
-    if let Some(v) = p.tables.meta.get(p.tx, &delta_key(prefix)).map_err(io)? {
+    if let Some(v) = p
+        .tables
+        .meta
+        .get(p.tx, &delta_key(lane, prefix))
+        .map_err(io)?
+    {
         for (s, _, add) in decode_delta(v)? {
             if s == suf {
                 n = if add {
@@ -619,6 +631,7 @@ pub(super) fn candidate_hint(p: &Pinned<'_>, k: &Key, c: &impl QueryCancel) -> R
 }
 pub(super) fn visit_candidates(
     p: &Pinned<'_>,
+    lane: AccelLane,
     k: &Key,
     c: &impl QueryCancel,
     mut visit: impl FnMut(GameId) -> Result<bool>,
@@ -630,14 +643,14 @@ pub(super) fn visit_candidates(
     let base = p
         .tables
         .meta
-        .get(p.tx, &row_key(prefix))
+        .get(p.tx, &row_key(lane, prefix))
         .map_err(io)?
         .map(Route::new)
         .transpose()?;
     let delta = p
         .tables
         .meta
-        .get(p.tx, &delta_key(prefix))
+        .get(p.tx, &delta_key(lane, prefix))
         .map_err(io)?
         .map(decode_delta)
         .transpose()?
@@ -654,12 +667,13 @@ pub(super) fn visit_candidates(
 }
 pub(super) fn candidates(
     p: &Pinned<'_>,
+    lane: AccelLane,
     k: &Key,
     limit: usize,
     c: &impl QueryCancel,
 ) -> Result<Option<Vec<GameId>>> {
     let mut ids = Vec::new();
-    if !visit_candidates(p, k, c, |id| {
+    if !visit_candidates(p, lane, k, c, |id| {
         if ids.len() >= limit {
             return Ok(false);
         }
@@ -672,24 +686,35 @@ pub(super) fn candidates(
 }
 pub(super) fn verify(
     p: &Pinned<'_>,
+    lane: AccelLane,
     mut expected: Spool,
     digest: &mut [u8; 32],
     c: &Cancel,
 ) -> Result<()> {
     expected.finish(c)?;
-    expected.report("verify");
+    expected.report(lane, "verify");
     // Check keys as well as all merged per-bucket memberships. No orphan row
     // can hide outside the fixed directory. Digest covers both namespaces.
-    for row in p.tables.meta.prefix_iter(p.tx, PREFIX).map_err(io)? {
+    for row in p
+        .tables
+        .meta
+        .prefix_iter(p.tx, lane.route_prefix())
+        .map_err(io)?
+    {
         c.check()?;
         let (k, v) = row.map_err(io)?;
-        row_bucket(k)?;
+        row_bucket(lane, k)?;
         xor_record(digest, 66, k, v);
     }
-    for row in p.tables.meta.prefix_iter(p.tx, DELTA).map_err(io)? {
+    for row in p
+        .tables
+        .meta
+        .prefix_iter(p.tx, lane.route_delta())
+        .map_err(io)?
+    {
         c.check()?;
         let (k, v) = row.map_err(io)?;
-        delta_bucket(k)?;
+        delta_bucket(lane, k)?;
         xor_record(digest, 66, k, v);
     }
     for prefix in 0..BUCKETS {
@@ -697,7 +722,7 @@ pub(super) fn verify(
         let mut rows = p
             .tables
             .meta
-            .get(p.tx, &row_key(prefix as u32))
+            .get(p.tx, &row_key(lane, prefix as u32))
             .map_err(io)?
             .map(|v| Route::new(v)?.decode())
             .transpose()?
@@ -705,7 +730,7 @@ pub(super) fn verify(
         if let Some(v) = p
             .tables
             .meta
-            .get(p.tx, &delta_key(prefix as u32))
+            .get(p.tx, &delta_key(lane, prefix as u32))
             .map_err(io)?
         {
             merge(&mut rows, &decode_delta(v)?)?;
@@ -716,8 +741,8 @@ pub(super) fn verify(
     }
     Ok(())
 }
-pub(super) fn verify_empty(p: &Pinned<'_>) -> Result<()> {
-    for prefix in [PREFIX, DELTA] {
+pub(super) fn verify_empty(p: &Pinned<'_>, lane: AccelLane) -> Result<()> {
+    for prefix in [lane.route_prefix(), lane.route_delta()] {
         if p.tables
             .meta
             .prefix_iter(p.tx, prefix)
@@ -804,6 +829,7 @@ mod tests {
         let mut tx = env.write_txn().unwrap();
         let tables = Tables::create(&env, &mut tx).unwrap();
         let mut s = Seal {
+            lane: AccelLane::Research,
             generation: 0,
             keys: BTreeSet::new(),
             row_keys: BTreeSet::new(),
@@ -832,16 +858,28 @@ mod tests {
             .unwrap();
         }
         assert_eq!(
-            decode_delta(tables.meta.get(&tx, &delta_key(p)).unwrap().unwrap())
-                .unwrap()
-                .len(),
+            decode_delta(
+                tables
+                    .meta
+                    .get(&tx, &delta_key(AccelLane::Research, p))
+                    .unwrap()
+                    .unwrap()
+            )
+            .unwrap()
+            .len(),
             64
         );
         assert_eq!(
-            Route::new(tables.meta.get(&tx, &row_key(p)).unwrap().unwrap())
-                .unwrap()
-                .decode()
-                .unwrap(),
+            Route::new(
+                tables
+                    .meta
+                    .get(&tx, &row_key(AccelLane::Research, p))
+                    .unwrap()
+                    .unwrap()
+            )
+            .unwrap()
+            .decode()
+            .unwrap(),
             vec![(f, 1)]
         );
         update(
@@ -854,12 +892,22 @@ mod tests {
             &c,
         )
         .unwrap();
-        assert!(tables.meta.get(&tx, &delta_key(p)).unwrap().is_none());
+        assert!(tables
+            .meta
+            .get(&tx, &delta_key(AccelLane::Research, p))
+            .unwrap()
+            .is_none());
         assert_eq!(
-            Route::new(tables.meta.get(&tx, &row_key(p)).unwrap().unwrap())
-                .unwrap()
-                .decode()
-                .unwrap(),
+            Route::new(
+                tables
+                    .meta
+                    .get(&tx, &row_key(AccelLane::Research, p))
+                    .unwrap()
+                    .unwrap()
+            )
+            .unwrap()
+            .decode()
+            .unwrap(),
             (1..=66).map(|id| (f, id)).collect::<Vec<_>>()
         );
         update(
@@ -873,7 +921,14 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            decode_delta(tables.meta.get(&tx, &delta_key(p)).unwrap().unwrap()).unwrap(),
+            decode_delta(
+                tables
+                    .meta
+                    .get(&tx, &delta_key(AccelLane::Research, p))
+                    .unwrap()
+                    .unwrap()
+            )
+            .unwrap(),
             vec![(f, 1, false)]
         );
         update(
@@ -886,7 +941,11 @@ mod tests {
             &c,
         )
         .unwrap();
-        assert!(tables.meta.get(&tx, &delta_key(p)).unwrap().is_none());
+        assert!(tables
+            .meta
+            .get(&tx, &delta_key(AccelLane::Research, p))
+            .unwrap()
+            .is_none());
         for id in 100..356 {
             queue(
                 tables,
@@ -911,10 +970,16 @@ mod tests {
         .unwrap();
         assert_eq!(s.pending.len(), 255);
         flush(tables, &mut tx, &mut s, &c).unwrap();
-        let base = Route::new(tables.meta.get(&tx, &row_key(p)).unwrap().unwrap())
-            .unwrap()
-            .decode()
-            .unwrap();
+        let base = Route::new(
+            tables
+                .meta
+                .get(&tx, &row_key(AccelLane::Research, p))
+                .unwrap()
+                .unwrap(),
+        )
+        .unwrap()
+        .decode()
+        .unwrap();
         assert_eq!(
             base,
             (1..=66)
@@ -922,7 +987,11 @@ mod tests {
                 .map(|id| (f, id))
                 .collect::<Vec<_>>()
         );
-        assert!(tables.meta.get(&tx, &delta_key(p)).unwrap().is_none());
+        assert!(tables
+            .meta
+            .get(&tx, &delta_key(AccelLane::Research, p))
+            .unwrap()
+            .is_none());
         tx.commit().unwrap();
         let mut tx = env.write_txn().unwrap();
         update(
@@ -937,13 +1006,21 @@ mod tests {
         .unwrap();
         drop(tx);
         let tx = env.read_txn().unwrap();
-        assert!(tables.meta.get(&tx, &delta_key(p)).unwrap().is_none());
-        assert!(
-            Route::new(tables.meta.get(&tx, &row_key(p)).unwrap().unwrap())
+        assert!(tables
+            .meta
+            .get(&tx, &delta_key(AccelLane::Research, p))
+            .unwrap()
+            .is_none());
+        assert!(Route::new(
+            tables
+                .meta
+                .get(&tx, &row_key(AccelLane::Research, p))
                 .unwrap()
-                .contains(f, 1)
                 .unwrap()
-        );
+        )
+        .unwrap()
+        .contains(f, 1)
+        .unwrap());
         drop(tx);
         drop(env);
         std::fs::remove_dir_all(dir).unwrap();

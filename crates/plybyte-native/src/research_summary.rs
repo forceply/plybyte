@@ -3,29 +3,34 @@
 use super::*;
 use chessdb_exec::material::MaterialBounds;
 use plybyte_index::Index;
-const SEAL: &[u8] = b"research-summary-v1-state";
-const PREFIX: &[u8] = b"research-summary-v1/";
 const GROUP: u64 = 120;
 const MASK: usize = 15;
 const SIZE: usize = 32;
 type Summary = [u8; SIZE];
 const DARK: u64 = 0xaa55aa55aa55aa55;
 pub(super) struct Seal {
+    lane: AccelLane,
     generation: u64,
     digest: [u8; 32],
 }
-pub(super) fn seal(tables: Tables, t: &RoTxn, sid: Snapshot) -> Result<Option<Seal>> {
-    let Some(v) = tables.meta.get(t, SEAL).map_err(io)? else {
+pub(super) fn seal(
+    tables: Tables,
+    t: &RoTxn,
+    sid: Snapshot,
+    lane: AccelLane,
+) -> Result<Option<Seal>> {
+    let Some(v) = tables.meta.get(t, lane.summary_seal()).map_err(io)? else {
         return Ok(None);
     };
     if v.len() != 40 {
-        return Err(bad("research summary seal"));
+        return Err(bad("material bounds seal"));
     }
     let generation = u64::from_le_bytes(v[..8].try_into().unwrap());
     if generation != sid.generation {
         return Ok(None);
     }
     Ok(Some(Seal {
+        lane,
         generation,
         digest: v[8..].try_into().unwrap(),
     }))
@@ -34,7 +39,11 @@ pub(super) fn finish(tables: Tables, t: &mut RwTxn, mut s: Seal, sid: Snapshot) 
     s.generation = sid.generation;
     let mut v = s.generation.to_le_bytes().to_vec();
     v.extend(s.digest);
-    tables.meta.put(t, SEAL, &v).map_err(io)
+    tables.meta.put(t, s.lane.summary_seal(), &v).map_err(io)
+}
+pub(super) fn clear(tables: Tables, t: &mut RwTxn, lane: AccelLane, c: &Cancel) -> Result<()> {
+    tables.meta.delete(t, lane.summary_seal()).map_err(io)?;
+    clear_meta_prefix(tables, t, lane.summary_prefix(), c)
 }
 fn summary(g: &Game, c: &Cancel) -> Result<Summary> {
     let mut min = [64u8; 12];
@@ -114,8 +123,8 @@ fn bounds(s: &[u8]) -> Result<MaterialBounds> {
         always,
     })
 }
-fn key_for(group: u64) -> Vec<u8> {
-    let mut k = PREFIX.to_vec();
+fn key_for(lane: AccelLane, group: u64) -> Vec<u8> {
+    let mut k = lane.summary_prefix().to_vec();
     k.extend(group.to_be_bytes());
     k
 }
@@ -182,11 +191,23 @@ fn put(tables: Tables, t: &mut RwTxn, s: &mut Seal, k: &[u8], v: Option<&[u8]>) 
     }
     Ok(())
 }
-pub(super) fn configure(tables: Tables, t: &mut RwTxn, sid: Snapshot, c: &Cancel) -> Result<()> {
-    if tables.meta.get(t, SEAL).map_err(io)?.is_some() {
-        return Err(Error::Invalid("research summary already configured".into()));
+pub(super) fn configure(
+    tables: Tables,
+    t: &mut RwTxn,
+    sid: Snapshot,
+    lane: AccelLane,
+    c: &Cancel,
+) -> Result<()> {
+    if tables
+        .meta
+        .get(t, lane.summary_seal())
+        .map_err(io)?
+        .is_some()
+    {
+        return Err(Error::Invalid("material bounds already configured".into()));
     }
     let mut s = Seal {
+        lane,
         generation: sid.generation,
         digest: [0; 32],
     };
@@ -197,7 +218,7 @@ pub(super) fn configure(tables: Tables, t: &mut RwTxn, sid: Snapshot, c: &Cancel
         let g = id.0 / GROUP;
         if let Some(prev) = group {
             if prev != g {
-                put(tables, t, &mut s, &key_for(prev), Some(&block))?;
+                put(tables, t, &mut s, &key_for(lane, prev), Some(&block))?;
                 block = vec![0; MASK];
             }
         }
@@ -208,7 +229,7 @@ pub(super) fn configure(tables: Tables, t: &mut RwTxn, sid: Snapshot, c: &Cancel
         block.extend(v);
     }
     if let Some(g) = group {
-        put(tables, t, &mut s, &key_for(g), Some(&block))?;
+        put(tables, t, &mut s, &key_for(lane, g), Some(&block))?;
     }
     finish(tables, t, s, sid)
 }
@@ -232,7 +253,7 @@ pub(super) fn update(
     if a == b {
         return Ok(());
     }
-    let k = key_for(id.0 / GROUP);
+    let k = key_for(s.lane, id.0 / GROUP);
     let v = edit(
         tables.meta.get(t, &k).map_err(io)?,
         (id.0 % GROUP) as usize,
@@ -244,6 +265,7 @@ pub(super) fn update(
 fn read<'a>(
     tables: Tables,
     t: &'a RoTxn,
+    lane: AccelLane,
     id: GameId,
     cache: &mut Option<(u64, &'a [u8])>,
 ) -> Result<&'a [u8]> {
@@ -251,47 +273,49 @@ fn read<'a>(
     if cache.as_ref().is_none_or(|(g, _)| *g != group) {
         let v = tables
             .meta
-            .get(t, &key_for(group))
+            .get(t, &key_for(lane, group))
             .map_err(io)?
-            .ok_or_else(|| bad("research summary block missing"))?;
+            .ok_or_else(|| bad("material bounds block missing"))?;
         shape(v)?;
         *cache = Some((group, v));
     }
     let v = cache.as_ref().unwrap().1;
     let (present, at) = slot(v, (id.0 % GROUP) as usize);
     if !present {
-        return Err(bad("research summary lane missing"));
+        return Err(bad("material bounds lane missing"));
     }
     Ok(&v[at..at + SIZE])
 }
 pub(super) fn exclusions<'a>(
     tables: Tables,
     t: &'a RoTxn,
+    lane: AccelLane,
     id: GameId,
     cache: &mut Option<(u64, &'a [u8])>,
     plan: &chessdb_exec::query::ReplayPlan,
 ) -> Result<u64> {
-    Ok(plan.material_exclusions(&bounds(read(tables, t, id, cache)?)?, None))
+    Ok(plan.material_exclusions(&bounds(read(tables, t, lane, id, cache)?)?, None))
 }
-pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
-    let s = seal(p.tables, p.tx, p.sid)?.ok_or_else(|| bad("research summary not current"))?;
+pub(super) fn verify(p: &Pinned<'_>, lane: AccelLane, c: &Cancel) -> Result<usize> {
+    let s = seal(p.tables, p.tx, p.sid, lane)?.ok_or_else(|| bad("material bounds not current"))?;
     let mut cache = None;
     let mut count = 0;
     for id in p.tables.ids(p.tx)? {
         c.check()?;
         let expected = summary(&p.tables.game(p.tx, id)?, c)?;
-        if read(p.tables, p.tx, id, &mut cache)? != expected {
-            return Err(bad("research summary mismatch"));
+        if read(p.tables, p.tx, lane, id, &mut cache)? != expected {
+            return Err(bad("material bounds mismatch"));
         }
         count += 1;
     }
     let mut digest = [0; 32];
     let mut actual = 0;
-    for row in p.tables.meta.prefix_iter(p.tx, PREFIX).map_err(io)? {
+    let prefix = lane.summary_prefix();
+    for row in p.tables.meta.prefix_iter(p.tx, prefix).map_err(io)? {
         c.check()?;
         let (k, v) = row.map_err(io)?;
-        if k.len() != PREFIX.len() + 8 {
-            return Err(bad("research summary block key"));
+        if k.len() != prefix.len() + 8 {
+            return Err(bad("material bounds block key"));
         }
         actual += shape(v)?;
         xor_record(&mut digest, 68, k, v);

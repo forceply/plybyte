@@ -130,31 +130,41 @@ fn block(hits: &[Hit]) -> Result<Vec<u8>> {
     }
     Ok(b)
 }
-/// Research-only bounded occurrence payload codec, shared with native postings.
+/// Bounded occurrence payload codec, shared with native exact and extended occurrence postings.
+pub fn encode_occurrences(hits: &[Hit]) -> Result<Vec<u8>> {
+    if hits.is_empty() || !hits.windows(2).all(|w| w[0] <= w[1]) {
+        return Err(err("occurrence order"));
+    }
+    block(hits)
+}
+pub fn decode_occurrences(bytes: &[u8], c: &Cancel) -> Result<Vec<Hit>> {
+    if bytes.is_empty() || bytes.len() > MAX_BLOCK {
+        return Err(err("occurrence block"));
+    }
+    let hits = unpack(bytes, c)?;
+    if !hits.windows(2).all(|w| w[0] <= w[1]) {
+        return Err(err("occurrence order"));
+    }
+    Ok(hits)
+}
+pub fn exact_position_key(p: &chessdb::query::ExactPosition) -> [u8; 40] {
+    Key::from_shared_position(p).0
+}
+/// Research-only aliases retained for historical reproducers.
 #[cfg(feature = "research")]
 #[doc(hidden)]
 pub fn research_encode_occurrences(hits: &[Hit]) -> Result<Vec<u8>> {
-    if hits.is_empty() || !hits.windows(2).all(|w| w[0] <= w[1]) {
-        return Err(err("research occurrence order"));
-    }
-    block(hits)
+    encode_occurrences(hits)
 }
 #[cfg(feature = "research")]
 #[doc(hidden)]
 pub fn research_decode_occurrences(bytes: &[u8], c: &Cancel) -> Result<Vec<Hit>> {
-    if bytes.is_empty() || bytes.len() > MAX_BLOCK {
-        return Err(err("research occurrence block"));
-    }
-    let hits = unpack(bytes, c)?;
-    if !hits.windows(2).all(|w| w[0] <= w[1]) {
-        return Err(err("research occurrence order"));
-    }
-    Ok(hits)
+    decode_occurrences(bytes, c)
 }
 #[cfg(feature = "research")]
 #[doc(hidden)]
 pub fn research_exact_key(p: &chessdb::query::ExactPosition) -> [u8; 40] {
-    Key::from_shared_position(p).0
+    exact_position_key(p)
 }
 /// Experimental construction configuration. Fingerprints route candidates only;
 /// all singleton matches still require full board verification.
