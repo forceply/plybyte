@@ -64,7 +64,7 @@ impl<'e, T> RoTxn<'e, T> {
         let mut txn: *mut ffi::MDB_txn = ptr::null_mut();
 
         unsafe {
-            mdb_result(ffi::mdb_txn_begin(
+            mdb_result(ffi::pg_mdb_txn_begin(
                 env.env_mut_ptr().as_mut(),
                 ptr::null_mut(),
                 ffi::MDB_RDONLY,
@@ -85,7 +85,7 @@ impl<'e, T> RoTxn<'e, T> {
         let mut txn: *mut ffi::MDB_txn = ptr::null_mut();
 
         unsafe {
-            mdb_result(ffi::mdb_txn_begin(
+            mdb_result(ffi::pg_mdb_txn_begin(
                 env.env_mut_ptr().as_mut(),
                 ptr::null_mut(),
                 ffi::MDB_RDONLY,
@@ -116,7 +116,7 @@ impl<'e, T> RoTxn<'e, T> {
     /// [`RoTxn`], this corresponds to the snapshot being read;
     /// concurrent readers will frequently have the same transaction ID.
     pub fn id(&self) -> usize {
-        unsafe { ffi::mdb_txn_id(self.inner.txn.unwrap().as_ptr()) }
+        unsafe { ffi::pg_mdb_txn_id(self.inner.txn.unwrap().as_ptr()) }
     }
 
     /// Commit a read transaction.
@@ -132,7 +132,7 @@ impl<'e, T> RoTxn<'e, T> {
         // Asserts that the transaction hasn't been already
         // committed/aborter and ensure we cannot use it twice.
         let mut txn = self.inner.txn.take().unwrap();
-        let result = unsafe { mdb_result(ffi::mdb_txn_commit(txn.as_mut())) };
+        let result = unsafe { mdb_result(ffi::pg_mdb_txn_commit(txn.as_mut())) };
         result.map_err(Into::into)
     }
 }
@@ -180,7 +180,7 @@ impl<T> Drop for RoTxn<'_, T> {
         if let Some(mut txn) = self.inner.txn.take() {
             // Asserts that the transaction hasn't been already
             // committed/aborter and ensure we cannot use it twice.
-            unsafe { ffi::mdb_txn_abort(txn.as_mut()) }
+            unsafe { ffi::pg_mdb_txn_abort(txn.as_mut()) }
         }
     }
 }
@@ -288,7 +288,7 @@ impl<'p> RwTxn<'p> {
         let mut txn: *mut ffi::MDB_txn = ptr::null_mut();
 
         unsafe {
-            mdb_result(ffi::mdb_txn_begin(
+            mdb_result(ffi::pg_mdb_txn_begin(
                 env.env_mut_ptr().as_mut(),
                 ptr::null_mut(),
                 0,
@@ -312,7 +312,7 @@ impl<'p> RwTxn<'p> {
         let parent_ptr: *mut ffi::MDB_txn = unsafe { parent.txn.inner.txn.unwrap().as_mut() };
 
         unsafe {
-            mdb_result(ffi::mdb_txn_begin(
+            mdb_result(ffi::pg_mdb_txn_begin(
                 env.env_mut_ptr().as_mut(),
                 parent_ptr,
                 0,
@@ -388,7 +388,7 @@ impl<'p> RwTxn<'p> {
         let parent_ptr: *mut ffi::MDB_txn = unsafe { self.inner.txn.unwrap().as_mut() };
 
         unsafe {
-            mdb_result(ffi::mdb_txn_begin(
+            mdb_result(ffi::pg_mdb_txn_begin(
                 self.inner.env.env_mut_ptr().as_mut(),
                 parent_ptr,
                 ffi::MDB_RDONLY,
@@ -411,7 +411,7 @@ impl<'p> RwTxn<'p> {
         // Asserts that the transaction hasn't been already
         // committed/aborter and ensure we cannot use it two times.
         let mut txn = self.txn.inner.txn.take().unwrap();
-        let result = unsafe { mdb_result(ffi::mdb_txn_commit(txn.as_mut())) };
+        let result = unsafe { mdb_result(ffi::pg_mdb_txn_commit(txn.as_mut())) };
         result.map_err(Into::into)
     }
 
@@ -421,7 +421,7 @@ impl<'p> RwTxn<'p> {
         // Asserts that the transaction hasn't been already
         // committed/aborter and ensure we cannot use it twice.
         let mut txn = self.txn.inner.txn.take().unwrap();
-        unsafe { ffi::mdb_txn_abort(txn.as_mut()) }
+        unsafe { ffi::pg_mdb_txn_abort(txn.as_mut()) }
     }
 }
 

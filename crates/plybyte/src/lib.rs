@@ -13,7 +13,8 @@ pub mod research {
         Cursor, Field, Filter, Hit, Occurrences, OpeningStats, Page, PageRequest, PieceMask,
         Position, PositionQuery, Query, Row, Scope, Sort, TextMatch,
     };
-    pub use plybyte_native::{advanced, FragmentDiagnostics, IndexOptions};
+    pub use plybyte_native::advanced;
+    pub use plybyte_native::research::{FragmentDiagnostics, IndexOptions};
 }
 
 #[cfg(feature = "cbvault")]

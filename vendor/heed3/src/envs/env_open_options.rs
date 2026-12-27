@@ -451,11 +451,11 @@ impl<T: TlsUsage> EnvOpenOptions<T> {
 
             unsafe {
                 let mut env: *mut ffi::MDB_env = ptr::null_mut();
-                mdb_result(ffi::mdb_env_create(&mut env))?;
+                mdb_result(ffi::pg_mdb_env_create(&mut env))?;
 
                 #[cfg(master3)]
                 if let Some((encrypt_func, key, tag_size)) = enc {
-                    mdb_result(ffi::mdb_env_set_encrypt(
+                    mdb_result(ffi::pg_mdb_env_set_encrypt(
                         env,
                         encrypt_func,
                         &crate::into_val(key),
@@ -472,15 +472,15 @@ impl<T: TlsUsage> EnvOpenOptions<T> {
                         );
                         return Err(Error::Io(io::Error::new(io::ErrorKind::InvalidInput, msg)));
                     }
-                    mdb_result(ffi::mdb_env_set_mapsize(env, size))?;
+                    mdb_result(ffi::pg_mdb_env_set_mapsize(env, size))?;
                 }
 
                 if let Some(readers) = self.max_readers {
-                    mdb_result(ffi::mdb_env_set_maxreaders(env, readers))?;
+                    mdb_result(ffi::pg_mdb_env_set_maxreaders(env, readers))?;
                 }
 
                 if let Some(dbs) = self.max_dbs {
-                    mdb_result(ffi::mdb_env_set_maxdbs(env, dbs))?;
+                    mdb_result(ffi::pg_mdb_env_set_maxdbs(env, dbs))?;
                 }
 
                 // When the `<T as TlsUsage>::ENABLED` is true, we must tell
@@ -493,7 +493,7 @@ impl<T: TlsUsage> EnvOpenOptions<T> {
                     self.flags | EnvFlags::NO_TLS
                 };
 
-                let result = ffi::mdb_env_open(env, path_str.as_ptr(), flags.bits(), 0o600);
+                let result = ffi::pg_mdb_env_open(env, path_str.as_ptr(), flags.bits(), 0o600);
                 match mdb_result(result) {
                     Ok(()) => {
                         let env_ptr = NonNull::new(env).unwrap();
@@ -503,7 +503,7 @@ impl<T: TlsUsage> EnvOpenOptions<T> {
                         Ok(Env::new(env_ptr, path, signal_event))
                     }
                     Err(e) => {
-                        ffi::mdb_env_close(env);
+                        ffi::pg_mdb_env_close(env);
                         Err(e.into())
                     }
                 }

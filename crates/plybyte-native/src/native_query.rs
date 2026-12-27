@@ -56,6 +56,7 @@ impl NativeDomain {
     pub(super) fn standard(self) -> bool {
         self.0 & STANDARD != 0
     }
+    #[cfg(any(test, feature = "research"))]
     pub(super) fn certify_folded(&mut self) {
         self.0 |= FOLDED;
     }

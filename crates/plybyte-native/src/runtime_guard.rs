@@ -150,6 +150,7 @@ impl Gate {
     }
     /// Poll while serving queries and before every write batch. Cancellation is
     /// cooperative; a native read transaction must actually be released.
+    #[cfg(test)]
     pub fn pressure(&self, allocated: u64, now: Instant) -> Pressure {
         self.pressure_locked(&self.0.state.lock().unwrap(), allocated, now)
     }

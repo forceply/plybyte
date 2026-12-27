@@ -449,7 +449,7 @@
 //! LMDB keys are sorted in lexicographic order by default. To change this behavior
 //! you can implement a custom [`Comparator`] and provide it when creating the database.
 //!
-//! Under the hood this translates into a [`mdb_set_compare`] call.
+//! Under the hood this translates into a [`pg_mdb_set_compare`] call.
 //!
 //! ```
 //! use std::cmp::Ordering;
@@ -519,7 +519,7 @@
 //! To change this behavior you can implement a custom [`Comparator`] and provide it when
 //! creating the database.
 //!
-//! Under the hood this translates into a [`mdb_set_dupsort`] call.
+//! Under the hood this translates into a [`pg_mdb_set_dupsort`] call.
 //!
 //! ```
 //! use std::cmp::Ordering;
@@ -645,5 +645,5 @@
 // To let cargo generate doc links
 #![allow(unused_imports)]
 
-use crate::mdb::ffi::{mdb_set_compare, mdb_set_dupsort};
+use crate::mdb::ffi::{pg_mdb_set_compare, pg_mdb_set_dupsort};
 use crate::{BytesDecode, BytesEncode, Comparator, Database, EnvOpenOptions};

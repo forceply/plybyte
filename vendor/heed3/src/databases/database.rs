@@ -380,7 +380,7 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
         let mut data_val = mem::MaybeUninit::uninit();
 
         let result = unsafe {
-            mdb_result(ffi::mdb_get(
+            mdb_result(ffi::pg_mdb_get(
                 txn.txn_ptr().as_mut(),
                 self.dbi,
                 &mut key_val,
@@ -989,7 +989,7 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
 
         let mut db_stat = mem::MaybeUninit::uninit();
         let result = unsafe {
-            mdb_result(ffi::mdb_stat(
+            mdb_result(ffi::pg_mdb_stat(
                 txn.txn_ptr().as_mut(),
                 self.dbi,
                 db_stat.as_mut_ptr(),
@@ -1919,7 +1919,7 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
         let flags = 0;
 
         unsafe {
-            mdb_result(ffi::mdb_put(
+            mdb_result(ffi::pg_mdb_put(
                 txn.txn_ptr().as_mut(),
                 self.dbi,
                 &mut key_val,
@@ -1986,7 +1986,7 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
         let flags = ffi::MDB_RESERVE;
 
         unsafe {
-            mdb_result(ffi::mdb_put(
+            mdb_result(ffi::pg_mdb_put(
                 txn.txn_ptr().as_mut(),
                 self.dbi,
                 &mut key_val,
@@ -2084,7 +2084,7 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
         let flags = flags.bits();
 
         unsafe {
-            mdb_result(ffi::mdb_put(
+            mdb_result(ffi::pg_mdb_put(
                 txn.txn_ptr().as_mut(),
                 self.dbi,
                 &mut key_val,
@@ -2197,7 +2197,7 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
         let flags = (flags | PutFlags::NO_OVERWRITE).bits();
 
         let result = unsafe {
-            mdb_result(ffi::mdb_put(
+            mdb_result(ffi::pg_mdb_put(
                 txn.txn_ptr().as_mut(),
                 self.dbi,
                 &mut key_val,
@@ -2353,7 +2353,7 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
         let flags = (flags | PutFlags::NO_OVERWRITE).bits() | ffi::MDB_RESERVE;
 
         let result = unsafe {
-            mdb_result(ffi::mdb_put(
+            mdb_result(ffi::pg_mdb_put(
                 txn.txn.txn_ptr().as_mut(),
                 self.dbi,
                 &mut key_val,
@@ -2436,7 +2436,7 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
         let mut key_val = unsafe { crate::into_val(&key_bytes) };
 
         let result = unsafe {
-            mdb_result(ffi::mdb_del(
+            mdb_result(ffi::pg_mdb_del(
                 txn.txn.txn_ptr().as_mut(),
                 self.dbi,
                 &mut key_val,
@@ -2528,7 +2528,7 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
         let mut data_val = unsafe { crate::into_val(&data_bytes) };
 
         let result = unsafe {
-            mdb_result(ffi::mdb_del(
+            mdb_result(ffi::pg_mdb_del(
                 txn.txn.txn_ptr().as_mut(),
                 self.dbi,
                 &mut key_val,
@@ -2661,7 +2661,8 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
         assert_eq_env_db_txn!(self, txn);
 
         unsafe {
-            mdb_result(ffi::mdb_drop(txn.txn.txn_ptr().as_mut(), self.dbi, 0)).map_err(Into::into)
+            mdb_result(ffi::pg_mdb_drop(txn.txn.txn_ptr().as_mut(), self.dbi, 0))
+                .map_err(Into::into)
         }
     }
 
@@ -2737,7 +2738,8 @@ impl<KC, DC, C, CDUP> Database<KC, DC, C, CDUP> {
         assert_eq_env_db_txn!(self, rwtxn);
 
         unsafe {
-            mdb_result(ffi::mdb_drop(rwtxn.txn.txn_ptr().as_mut(), self.dbi, 1)).map_err(Into::into)
+            mdb_result(ffi::pg_mdb_drop(rwtxn.txn.txn_ptr().as_mut(), self.dbi, 1))
+                .map_err(Into::into)
         }
     }
 

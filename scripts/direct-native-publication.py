@@ -252,8 +252,8 @@ def main():
         reports.append(report)
     sys=paths["plybyte-lmdb-sys"]
     sysm=tomllib.loads((sys/"Cargo.toml").read_text())
-    assert sysm["package"]["links"]=="lmdb" and "bindgen" not in sysm.get("build-dependencies",{})
-    assert (sys/"src/bindings.rs").is_file()
+    assert sysm["package"]["links"]=="pg_mdb" and "bindgen" not in sysm.get("build-dependencies",{})
+    assert (sys/"src/bindings.rs").is_file() and (sys/"pg_mdb_namespace.h").is_file()
     for f in ("mdb.c","midl.c","module.c","lmdb.h","midl.h","LICENSE"):
         assert (sys/"lmdb/libraries/liblmdb"/f).read_bytes()==(ROOT/"benchmarks/lmdb-qualification/upstream/1.0.3"/f).read_bytes(),f
     report={"mode":a.mode,"source_revision":run(["git","rev-parse","HEAD"],capture=True).strip(),
@@ -344,31 +344,45 @@ cc="1"
     exe=out/"installed/bin/plybyte"
     if not exe.exists():exe=exe.with_suffix(".exe")
     run([python_runtime.executable,ROOT/"scripts/native-preview-cli.py",exe])
+    # Audit compiled libpg_mdb.a/pg_mdb.lib and installed plybyte-cli binary for zero unprefixed LMDB symbols.
+    sym_lib=run([python_runtime.executable,ROOT/"scripts/check-lmdb-symbols.py","--target-dir",out/"consumer-target"],capture=True)
+    sym_cli=run([python_runtime.executable,ROOT/"scripts/check-lmdb-symbols.py","--artifact",exe,"--no-require-all"],capture=True)
+    (out/"symbol-audit.txt").write_text(sym_lib+"\n"+sym_cli,encoding="utf-8")
+    report["symbol_audit_verified"]=True
+    # Clean-slate default-feature external consumer + compile-fail checks against unpacked archives.
+    clean_api=run([python_runtime.executable,ROOT/"scripts/check-clean-api.py","--config",cfg,"--version",VERSION,"--msrv",a.msrv],capture=True)
+    (out/"clean-api-audit.txt").write_text(clean_api,encoding="utf-8")
+    report["clean_api_verified"]=True
     report["archive_builds"]=True
     report["msrv"]=a.msrv
     report["external_archive_install_verified"]=True
-    # A second native package with the same honest links identity must be rejected.
+    # A second native package with the same links="pg_mdb" identity must be rejected.
     conflict=out/"conflict";(conflict/"src").mkdir(parents=True);(conflict/"other/src").mkdir(parents=True)
     (conflict/"src/main.rs").write_text("fn main(){}\n")
     (conflict/"other/src/lib.rs").write_text("")
     (conflict/"other/build.rs").write_text("fn main(){}\n")
-    (conflict/"other/Cargo.toml").write_text('[package]\nname="another-lmdb"\nversion="0.0.0"\nedition="2021"\nlinks="lmdb"\n')
-    (conflict/"Cargo.toml").write_text(f'[package]\nname="conflict"\nversion="0.0.0"\nedition="2021"\n[workspace]\n[dependencies]\nplybyte-lmdb-sys="={VERSION}"\nanother-lmdb={{path="other"}}\n')
+    (conflict/"other/Cargo.toml").write_text('[package]\nname="another-pg-mdb"\nversion="0.0.0"\nedition="2021"\nlinks="pg_mdb"\n')
+    (conflict/"Cargo.toml").write_text(f'[package]\nname="conflict"\nversion="0.0.0"\nedition="2021"\n[workspace]\n[dependencies]\nplybyte-lmdb-sys="={VERSION}"\nanother-pg-mdb={{path="other"}}\n')
     p=subprocess.run(["cargo","--config",str(cfg),"metadata","--format-version","1"],cwd=conflict,env=env,text=True,capture_output=True)
     (out/"link-conflict.txt").write_text(p.stderr)
-    assert p.returncode and "links" in p.stderr and "lmdb" in p.stderr,p.stderr
+    assert p.returncode and "links" in p.stderr and "pg_mdb" in p.stderr,p.stderr
     report["cargo_link_conflict_verified"]=True
-    # A real no-links competitor can pass Cargo resolution but interpose C symbols.
-    probe=ROOT/"tools/native-link-probe"
-    r=subprocess.run(["cargo","run","--locked","--manifest-path",str(probe/"Cargo.toml")],
-                     cwd=ROOT,env=env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
-    (out/"real-link-collision.txt").write_text(r.stdout,encoding="utf-8")
-    if r.returncode:
-        assert any(x in r.stdout.lower() for x in ("multiple definition","duplicate symbol","lnk2005","already defined")),r.stdout
-        report["real_link_probe"]="linker rejected duplicate symbols"
-    else:
-        assert "PlyByte expected 1.0.3 actual" in r.stdout and "Other expected 0.9.70 actual" in r.stdout,r.stdout
-        report["real_link_probe"]=next(x for x in r.stdout.splitlines() if x.startswith("PlyByte expected"))+"; "+next(x for x in r.stdout.splitlines() if x.startswith("Other expected"))
+    # A crate declaring links="lmdb" must coexist cleanly with links="pg_mdb".
+    coex=out/"coex-lmdb";(coex/"src").mkdir(parents=True);(coex/"other/src").mkdir(parents=True)
+    (coex/"src/main.rs").write_text("fn main(){}\n")
+    (coex/"other/src/lib.rs").write_text("")
+    (coex/"other/build.rs").write_text("fn main(){}\n")
+    (coex/"other/Cargo.toml").write_text('[package]\nname="other-lmdb"\nversion="0.0.0"\nedition="2021"\nlinks="lmdb"\n')
+    (coex/"Cargo.toml").write_text(f'[package]\nname="coex"\nversion="0.0.0"\nedition="2021"\n[workspace]\n[dependencies]\nplybyte-lmdb-sys="={VERSION}"\nother-lmdb={{path="other"}}\n')
+    p2=subprocess.run(["cargo","--config",str(cfg),"metadata","--format-version","1"],cwd=coex,env=env,text=True,capture_output=True)
+    assert p2.returncode==0,p2.stderr
+    report["cargo_lmdb_coexistence_verified"]=True
+    # Genuine dual-LMDB coexistence against unpacked .crate archives in BOTH link orders.
+    dual=run([python_runtime.executable,ROOT/"scripts/check-dual-lmdb.py","--unpacked",unpack,"--version",VERSION,"--msrv",a.msrv],capture=True)
+    (out/"real-link-collision.txt").write_text(dual,encoding="utf-8")
+    assert "DUAL_LMDB_COEXISTENCE_OK order=plybyte-first" in dual and "DUAL_LMDB_COEXISTENCE_OK order=other-first" in dual,dual
+    report["dual_lmdb_orders_verified"]=True
+    report["real_link_probe"]="isolated pg_mdb (1.0.3) + lmdb-master-sys (0.9.70) coexisted cleanly in both link orders"
     receipt.write_text(json.dumps(report,indent=2)+"\n")
     # CLI distribution contains all explicit notices and a dependency inventory.
     cli=out/"cli";(cli/"bin").mkdir(parents=True)

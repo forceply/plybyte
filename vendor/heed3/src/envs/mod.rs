@@ -177,7 +177,7 @@ unsafe extern "C" fn custom_key_cmp_wrapper<C: Comparator>(
 /// This enum is used to indicate the absence of a custom comparator for an LMDB
 /// database instance. When a [`Database`] is created or opened with
 /// [`DefaultComparator`], it signifies that the comparator should not be explicitly
-/// set via [`ffi::mdb_set_compare`]. Consequently, the database
+/// set via [`ffi::pg_mdb_set_compare`]. Consequently, the database
 /// instance utilizes LMDB's built-in default comparator, which inherently performs
 /// lexicographic comparison of keys.
 ///
@@ -187,7 +187,7 @@ unsafe extern "C" fn custom_key_cmp_wrapper<C: Comparator>(
 /// is essential for these iterators' operation.
 ///
 /// When a custom comparator is provided, the wrapper is responsible for setting
-/// it with the [`ffi::mdb_set_compare`] function, which overrides the default comparison
+/// it with the [`ffi::pg_mdb_set_compare`] function, which overrides the default comparison
 /// behavior of LMDB with the user-defined logic.
 #[derive(Debug)]
 pub enum DefaultComparator {}
@@ -230,7 +230,7 @@ impl LexicographicComparator for DefaultComparator {
 /// This enum is used to indicate a table should be sorted by the keys numeric
 /// value in native byte order. When a [`Database`] is created or opened with
 /// [`IntegerComparator`], it signifies that the comparator should not be explicitly
-/// set via [`ffi::mdb_set_compare`], instead the flag [`DatabaseFlags::INTEGER_KEY`]
+/// set via [`ffi::pg_mdb_set_compare`], instead the flag [`DatabaseFlags::INTEGER_KEY`]
 /// or [`DatabaseFlags::INTEGER_DUP`] is set on the table.
 ///
 /// This can only be used on certain types: either `u32` or `usize`.

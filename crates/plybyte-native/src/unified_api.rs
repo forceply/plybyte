@@ -1,5 +1,5 @@
 //! Single-native-environment qualification API, using incremental P3 posting deltas.
-//! Experimental exact-key adaptive layout; no stable physical format.
+//! Internal native `.pbyte` storage engine implementation (`PBYTE030`, LMDB 1.0.3).
 //! No mapped bytes, cursor or transaction can leave the scoped reader.
 #[cfg(test)]
 use crate::stored_metadata::LegacyAttributes;
@@ -161,6 +161,7 @@ fn projected_record_kind(bytes: &[u8]) -> Result<RecordKind> {
 }
 /// Compile text needles once, preserving the canonical Unicode lowercase
 /// and boolean semantics. Only referenced dictionary fields are fetched.
+#[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
 enum OpeningFilter {
     All,
     Text(Field, TextMatch, String),
@@ -171,6 +172,7 @@ enum OpeningFilter {
     Or(Vec<Self>),
     Not(Box<Self>),
 }
+#[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
 impl OpeningFilter {
     fn compile(f: &Filter) -> Self {
         match f {
@@ -351,20 +353,28 @@ fn parse_receipt(bytes: &[u8], current: Snapshot, next: u64) -> Result<([u8; 32]
     ))
 }
 const MAX_PAYLOAD: usize = 16 * 1024 * 1024;
-fn require_official_runtime() -> Result<()> {
-    if {
-        let v = heed::lmdb_version();
-        (v.major, v.minor, v.patch)
-    } != (1, 0, 3)
-    {
+fn check_official_runtime(version: (i32, i32, i32)) -> Result<()> {
+    if version != (1, 0, 3) {
         return Err(Error::Unsupported("official LMDB 1.0.3 required"));
     }
     Ok(())
 }
+fn require_official_runtime() -> Result<()> {
+    let v = heed::lmdb_version();
+    check_official_runtime((v.major, v.minor, v.patch))
+}
 pub(crate) fn create_native_file(path: &Path, map_bytes: usize) -> Result<()> {
+    let v = heed::lmdb_version();
+    create_native_file_checked(path, map_bytes, (v.major, v.minor, v.patch))
+}
+fn create_native_file_checked(
+    path: &Path,
+    map_bytes: usize,
+    runtime: (i32, i32, i32),
+) -> Result<()> {
     // The native C page-size API is necessary on hosts with 16 KiB OS
     // pages. Never let a host default produce an incompatible database.
-    require_official_runtime()?;
+    check_official_runtime(runtime)?;
     let p = std::ffi::CString::new(
         path.to_str()
             .ok_or_else(|| Error::Invalid("UTF-8 database path required".into()))?,
@@ -395,21 +405,21 @@ pub(crate) fn create_native_file(path: &Path, map_bytes: usize) -> Result<()> {
     // opens the path. All raw argument types come from the pinned header.
     unsafe {
         let mut env = std::ptr::null_mut();
-        status(raw::mdb_env_create(&mut env))?;
+        status(raw::pg_mdb_env_create(&mut env))?;
         let result = (|| {
-            status(raw::mdb_env_set_pagesize(env, 4096))?;
-            status(raw::mdb_env_set_mapsize(env, map_bytes))?;
-            status(raw::mdb_env_set_maxdbs(env, 10))?;
-            status(raw::mdb_env_set_maxreaders(env, 32))?;
-            status(raw::mdb_env_open(
+            status(raw::pg_mdb_env_set_pagesize(env, 4096))?;
+            status(raw::pg_mdb_env_set_mapsize(env, map_bytes))?;
+            status(raw::pg_mdb_env_set_maxdbs(env, 10))?;
+            status(raw::pg_mdb_env_set_maxreaders(env, 32))?;
+            status(raw::pg_mdb_env_open(
                 env,
                 p.as_ptr(),
                 raw::MDB_NOSUBDIR,
                 0o600 as raw::mdb_mode_t,
             ))?;
-            status(raw::mdb_env_sync(env, 1))
+            status(raw::pg_mdb_env_sync(env, 1))
         })();
-        raw::mdb_env_close(env);
+        raw::pg_mdb_env_close(env);
         result?;
     }
     Ok(())
@@ -568,11 +578,13 @@ impl IndexOptions {
         exact_positions: false,
         advanced_search: false,
     };
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     pub const PERSONAL: Self = Self {
         metadata: true,
         exact_positions: false,
         advanced_search: true,
     };
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     pub const REFERENCE: Self = Self {
         metadata: true,
         exact_positions: true,
@@ -585,7 +597,7 @@ impl IndexOptions {
 /// Explicit experimental summary codecs in one authoritative database.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
-pub enum SummaryMode {
+enum SummaryMode {
     Off = 0,
     Full = 1,
     Compact = 2,
@@ -599,7 +611,8 @@ pub enum SummaryMode {
     SparseEarlyTerminal = 10,
 }
 impl SummaryMode {
-    pub fn profile(s: &str) -> Result<Self> {
+    #[allow(dead_code)]
+    fn profile(s: &str) -> Result<Self> {
         match s {
             "direct" => Ok(Self::Off),
             "summary" => Ok(Self::Full),
@@ -637,6 +650,7 @@ impl SummaryMode {
             Ok(b)
         }
     }
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     fn terminal(self, b: &[u8]) -> Result<Option<plybyte_index::advanced::records::Ending>> {
         use plybyte_index::advanced::records::Ending;
         if self != Self::SparseEarlyTerminal {
@@ -723,6 +737,7 @@ impl SummaryMode {
         };
         Ok(plan.material_exclusions(&bounds, None))
     }
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     fn may_match_pattern(self, b: &[u8], q: &Pattern) -> Result<bool> {
         let b = self.payload(b)?;
         if let Some(cap) = self.early_cap() {
@@ -743,6 +758,7 @@ impl SummaryMode {
             _ => Err(bad("pattern summary mode")),
         }
     }
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     fn may_match(self, b: &[u8], q: &CompiledFragment) -> Result<bool> {
         let b = self.payload(b)?;
         if let Some(cap) = self.early_cap() {
@@ -816,7 +832,8 @@ fn parse_meta(b: &[u8]) -> Result<(Snapshot, u64, [u8; 32], [u8; 32])> {
     ))
 }
 /// The same split PBX2 record codec used by the physical layout qualification.
-pub fn split_game(g: &Game) -> Result<[Vec<u8>; 3]> {
+#[cfg(test)]
+pub(crate) fn split_game(g: &Game) -> Result<[Vec<u8>; 3]> {
     let full = crate::encode_storage(g).map_err(io)?;
     let hlen = u32::from_le_bytes(full[4..8].try_into().unwrap()) as usize;
     let h = full[..8 + hlen].to_vec();
@@ -1071,6 +1088,7 @@ impl Tables {
             .ok_or_else(|| bad("missing moves"))?;
         compact_record::borrowed(b, plies)
     }
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     fn fragment_prefix(self, t: &RoTxn, h: &Header, plies: usize) -> Result<MainlinePrefix> {
         if plies > plybyte_index::advanced::MAX_PREFIX_PLIES {
             return Err(Error::Invalid("prefix depth".into()));
@@ -1196,7 +1214,7 @@ pub struct DictionaryMaintenance {
     pub headers_rewritten: u64,
 }
 #[derive(Default, Debug, Clone, Copy)]
-pub struct MutationStats {
+pub(crate) struct MutationStats {
     pub changed_games: u64,
     pub header_writes: u64,
     pub move_writes: u64,
@@ -1218,6 +1236,7 @@ impl MutationStats {
     }
 }
 #[derive(Debug, Default, Clone, Copy)]
+#[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
 pub struct FragmentDiagnostics {
     pub candidates: u64,
     pub headers: u64,
@@ -1247,6 +1266,7 @@ pub struct FragmentDiagnostics {
     pub planner_possible: u64,
     pub work: Work,
 }
+#[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
 impl FragmentDiagnostics {
     pub fn merge(&mut self, x: Self) {
         self.candidates += x.candidates;
@@ -1282,7 +1302,7 @@ impl FragmentDiagnostics {
         self.work.touch_words_examined += x.work.touch_words_examined;
     }
 }
-pub struct Pinned<'a> {
+pub(crate) struct Pinned<'a> {
     tables: Tables,
     tx: &'a RoTxn<'a>,
     sid: Snapshot,
@@ -1485,7 +1505,7 @@ impl plybyte_index::advanced::records::RecordSource for Pinned<'_> {
 pub(crate) fn shared_query_error(error: chessdb::query::QueryError) -> Error {
     error.into()
 }
-pub struct NativeQueryCapabilities {
+pub(crate) struct NativeQueryCapabilities {
     witnesses: bool,
 }
 impl NativeQueryCapabilities {
@@ -2029,7 +2049,7 @@ fn required_annotation_gate(e: &chessdb::query::Expr<chessdb::query::RecordAtom>
     }
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct ExplorerExecutionStats {
+pub(crate) struct ExplorerExecutionStats {
     pub candidate_rows: u64,
     pub candidate_count: Option<u64>,
     pub examined: u64,
@@ -2049,7 +2069,7 @@ pub struct ExplorerExecutionStats {
 /// The annotation source is attached only to complete annotation-query
 /// evaluation. Ordinary metadata and material queries keep their view.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct AnnotationExecutionStats {
+pub(crate) struct AnnotationExecutionStats {
     pub column_lookups: u64,
     pub payload_bytes: u64,
     pub items: u64,
@@ -2460,6 +2480,7 @@ impl Pinned<'_> {
         }
         Ok(())
     }
+    #[cfg(test)]
     pub fn games(&self, c: &Cancel) -> Result<Vec<Game>> {
         self.tables
             .ids(self.tx)?
@@ -2467,6 +2488,7 @@ impl Pinned<'_> {
             .map(|id| self.game(id, c))
             .collect()
     }
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     fn candidates(
         &self,
         q: &Query,
@@ -2494,6 +2516,7 @@ impl Pinned<'_> {
         )
         .map_err(io)
     }
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     fn scan_ids(
         &self,
         q: &Query,
@@ -2514,6 +2537,7 @@ impl Pinned<'_> {
     }
     // Exact postings retain priority for broad reference queries; small
     // metadata intersections can avoid decoding an enormous posting list.
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     fn use_borrowed_opening(
         &self,
         q: &Query,
@@ -2563,6 +2587,7 @@ impl Pinned<'_> {
         )?;
         Ok(count.is_some_and(|n| (ids.len() as u64).saturating_mul(64) <= n))
     }
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     fn borrowed_opening(
         &self,
         q: &Query,
@@ -2623,6 +2648,7 @@ impl Pinned<'_> {
         Ok(stats)
     }
     /// Explain the existing exact path without changing its execution.
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     pub fn explain_query(&self, q: &Query, c: &Cancel) -> Result<serde_json::Value> {
         c.check()?;
         let timer = Instant::now();
@@ -2652,6 +2678,7 @@ impl Pinned<'_> {
             "planning_ns":timer.elapsed().as_nanos() as u64
         }))
     }
+    #[cfg(test)]
     pub fn query(&self, q: &Query, c: &Cancel) -> Result<Vec<Row>> {
         let allowed = self.candidates(q, c)?;
         let ids = self.scan_ids(q, allowed.as_ref())?;
@@ -2670,6 +2697,7 @@ impl Pinned<'_> {
             c,
         )
     }
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     fn use_ordered_scan_page(&self, q: &Query) -> bool {
         !self.coverage.exact_positions
             || (q.sort == Sort::Id
@@ -2678,6 +2706,7 @@ impl Pinned<'_> {
                     Some(Position::Exact(_))
                 ))
     }
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     pub fn page(&self, q: &Query, p: &PageRequest, c: &Cancel) -> Result<Page> {
         let allowed = self.candidates(q, c)?;
         // Exact postings are useful only for an exact-position predicate.
@@ -2715,6 +2744,7 @@ impl Pinned<'_> {
             c,
         )
     }
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     pub fn aggregate(
         &self,
         q: &Query,
@@ -2748,6 +2778,7 @@ impl Pinned<'_> {
     /// kinds and native-only metadata require the typed record-aware importer.
     /// Convenience route for ordinary game records, same matcher and native snapshot.
     #[allow(clippy::too_many_arguments)]
+    #[cfg(test)]
     pub fn fragment_visit(
         &self,
         fragment: &CompiledFragment,
@@ -2773,6 +2804,7 @@ impl Pinned<'_> {
         Ok(PlayableRecord { game, attributes })
     }
     #[allow(clippy::too_many_arguments)]
+    #[cfg(test)]
     pub fn fragment_visit_scoped(
         &self,
         fragment: &CompiledFragment,
@@ -2796,6 +2828,7 @@ impl Pinned<'_> {
     }
     /// ID range is inclusive; used to partition one sealed generation.
     #[allow(clippy::too_many_arguments)]
+    #[cfg(test)]
     pub fn fragment_visit_range(
         &self,
         fragment: &CompiledFragment,
@@ -2823,6 +2856,7 @@ impl Pinned<'_> {
     /// Diagnostic stage timers deliberately opt-in; do not compare profiled
     /// wall time to uninstrumented production latency.
     #[allow(clippy::too_many_arguments)]
+    #[cfg(test)]
     pub fn fragment_visit_range_profiled(
         &self,
         fragment: &CompiledFragment,
@@ -2854,6 +2888,7 @@ impl Pinned<'_> {
         )
     }
     #[allow(clippy::too_many_arguments)]
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     pub fn fragment_visit_auto(
         &self,
         fragment: &CompiledFragment,
@@ -2913,6 +2948,7 @@ impl Pinned<'_> {
     /// Exact negative eligibility proof for a sealed game-only database.
     /// Parallel clients may avoid starting workers when no record can
     /// satisfy the requested scope. Other scopes always use normal search.
+    #[cfg(test)]
     pub fn fragment_scope_empty(&self, metadata: &CompiledMetadata, c: &Cancel) -> Result<bool> {
         use plybyte_index::advanced::records::RecordSource;
         c.check()?;
@@ -2921,6 +2957,7 @@ impl Pinned<'_> {
             && self.tables.facts.stat(self.tx).map_err(io)?.entries == 0)
     }
     #[allow(clippy::too_many_arguments)]
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     fn fragment_execute(
         &self,
         fragment: &CompiledFragment,
@@ -3389,6 +3426,7 @@ impl Pinned<'_> {
         Ok(d)
     }
     #[allow(clippy::too_many_arguments)]
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     pub fn pattern_visit_auto(
         &self,
         q: &Pattern,
@@ -3409,6 +3447,7 @@ impl Pinned<'_> {
     /// Native material/pawn extension benchmark. Uses the same authoritative
     /// tables and shared exact Pattern matcher; no alternate game store.
     #[allow(clippy::too_many_arguments)]
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     pub fn pattern_visit_range(
         &self,
         q: &Pattern,
@@ -3568,6 +3607,7 @@ impl Pinned<'_> {
         decode_profile_descriptor(raw)?;
         Ok(INDEX_VERSION)
     }
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     pub fn indexes(&self) -> IndexOptions {
         self.coverage
     }
@@ -3618,6 +3658,7 @@ impl Pinned<'_> {
         self.shared_query_page_mode(query, request, c, true)
     }
     /// Experimental exact same-snapshot control for planner qualification.
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     pub fn shared_query_page_replay_control(
         &self,
         query: &chessdb::query::Query,
@@ -3640,6 +3681,7 @@ impl Pinned<'_> {
     /// Paired same-snapshot native annotation execution control. No format
     /// change; false retains the original per-leaf decode/replay order.
     #[doc(hidden)]
+    #[cfg(test)]
     pub fn shared_query_page_annotation_profile(
         &self,
         query: &chessdb::query::Query,
@@ -5397,6 +5439,7 @@ impl Pinned<'_> {
     }
     /// Diagnostic unoptimized root scan. Measures stage wall time with
     /// per-record clock overhead, preserving the combined result exactly.
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     pub fn shared_opening_root_profile(
         &self,
         query: &chessdb::query::Query,
@@ -5591,6 +5634,7 @@ impl Pinned<'_> {
         }
         Ok(())
     }
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     pub fn shared_record_witnesses_replay_control(
         &self,
         id: GameId,
@@ -6066,6 +6110,7 @@ impl Pinned<'_> {
         c.check().map_err(VisitError::Driver)?;
         Ok(catalogue)
     }
+    #[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
     pub fn high_water(&self) -> Result<u64> {
         Ok(self.tables.state(self.tx)?.1.saturating_sub(1))
     }
@@ -6093,38 +6138,7 @@ impl Pinned<'_> {
         }
         Ok(result)
     }
-    pub fn summary_physical_bytes(&self) -> Result<u64> {
-        let st = self.tables.summary.stat(self.tx).map_err(io)?;
-        Ok((st.branch_pages + st.leaf_pages + st.overflow_pages) as u64 * u64::from(st.page_size))
-    }
-    pub fn early_extension_stats(&self) -> Result<(u64, u64)> {
-        let Some(cap) = self.summaries.early_cap() else {
-            return Ok((0, 0));
-        };
-        let mut count = 0;
-        let mut bytes = 0;
-        for row in self.tables.summary.iter(self.tx).map_err(io)? {
-            let (_, v) = row.map_err(io)?;
-            let v = self.summaries.payload(v)?;
-            if v.len() < 123 {
-                return Err(bad("sparse early size"));
-            }
-            let flags = u16::from_le_bytes(v[96..98].try_into().unwrap());
-            let base = 123 + 8 * flags.count_ones() as usize;
-            let ext = v
-                .len()
-                .checked_sub(base)
-                .ok_or_else(|| bad("sparse early size"))?;
-            if flags >> 12 != 0 || ext > cap || cap == 98 && ext != 98 {
-                return Err(bad("early extension shape"));
-            }
-            if ext != 0 {
-                count += 1;
-            }
-            bytes += ext as u64;
-        }
-        Ok((count, bytes))
-    }
+    #[cfg(test)]
     pub fn summary_bytes(&self) -> Result<u64> {
         let mut n = 0u64;
         for row in self.tables.summary.iter(self.tx).map_err(io)? {
@@ -6133,6 +6147,7 @@ impl Pinned<'_> {
         }
         Ok(n)
     }
+    #[cfg(test)]
     pub fn duplicates(&self, g: &Game, c: &Cancel) -> Result<Vec<GameId>> {
         use std::ops::Bound;
         let mut normalized = g.clone();
@@ -6387,7 +6402,7 @@ impl Pinned<'_> {
         Ok(n)
     }
 }
-pub struct UnifiedLab {
+pub(crate) struct UnifiedLab {
     env: Env,
     tables: Tables,
     gate: Gate,
@@ -6397,7 +6412,8 @@ pub struct UnifiedLab {
 impl UnifiedLab {
     /// Trusted lab fixtures only. Checksummed files are explicitly rejected
     /// before native open. No arbitrary/untrusted database file parsing claim.
-    pub fn open(path: &Path, scratch: &Path, create: Option<[u8; 16]>) -> Result<Self> {
+    #[cfg(test)]
+    pub(crate) fn open(path: &Path, scratch: &Path, create: Option<[u8; 16]>) -> Result<Self> {
         Self::open_inner(
             path,
             scratch,
@@ -6410,7 +6426,8 @@ impl UnifiedLab {
     }
     /// The caller exclusively created an empty, correctly configured native
     /// environment, e.g. using official mdb_env_set_pagesize before open.
-    pub fn initialize_precreated_empty(
+    #[allow(dead_code)]
+    pub(crate) fn initialize_precreated_empty(
         path: &Path,
         scratch: &Path,
         source: [u8; 16],
@@ -6425,7 +6442,8 @@ impl UnifiedLab {
             SummaryMode::SparseEarlyTerminal,
         )
     }
-    pub fn open_with_map(
+    #[allow(dead_code)]
+    pub(crate) fn open_with_map(
         path: &Path,
         scratch: &Path,
         create: Option<[u8; 16]>,
@@ -6443,7 +6461,8 @@ impl UnifiedLab {
     }
     /// Native read-only access to an existing, trusted qualification image.
     /// A writable lock-file directory is still required.
-    pub fn open_readonly(path: &Path, scratch: &Path, map_bytes: usize) -> Result<Self> {
+    #[cfg(test)]
+    pub(crate) fn open_readonly(path: &Path, scratch: &Path, map_bytes: usize) -> Result<Self> {
         Self::open_inner(
             path,
             scratch,
@@ -6455,7 +6474,9 @@ impl UnifiedLab {
         )
     }
     /// Explicit A/B physical baseline: create with or without summary records.
-    pub fn create_profile(
+    #[cfg(test)]
+    #[allow(dead_code)]
+    pub(crate) fn create_profile(
         path: &Path,
         scratch: &Path,
         source: [u8; 16],
@@ -6474,7 +6495,8 @@ impl UnifiedLab {
             },
         )
     }
-    pub fn create_summary_profile(
+    #[cfg(test)]
+    fn create_summary_profile(
         path: &Path,
         scratch: &Path,
         source: [u8; 16],
@@ -6639,7 +6661,7 @@ impl UnifiedLab {
             read_only,
         })
     }
-    pub fn open_configured(
+    pub(crate) fn open_configured(
         path: &Path,
         create: Option<([u8; 16], IndexOptions)>,
         read_only: bool,
@@ -6668,7 +6690,7 @@ impl UnifiedLab {
     }
     /// Initialize a file exclusively created with the official native 4 KiB
     /// page-size API. Only the public native bootstrap calls this entry.
-    pub fn initialize_configured(
+    pub(crate) fn initialize_configured(
         path: &Path,
         source: [u8; 16],
         coverage: IndexOptions,
@@ -7398,7 +7420,7 @@ impl UnifiedLab {
         Ok(())
     }
 
-    pub fn initialize_profile(
+    pub(crate) fn initialize_profile(
         path: &Path,
         source: [u8; 16],
         profile: ProfileOptions,
@@ -7635,7 +7657,8 @@ impl UnifiedLab {
         Ok(sid)
     }
 
-    pub fn set_indexes(
+    #[cfg(any(test, feature = "research"))]
+    pub(crate) fn set_indexes(
         &self,
         expected: Snapshot,
         target: IndexOptions,
@@ -7643,7 +7666,8 @@ impl UnifiedLab {
     ) -> Result<Snapshot> {
         self.change_indexes(expected, target, false, c)
     }
-    pub fn rebuild_indexes(&self, expected: Snapshot, c: &Cancel) -> Result<Snapshot> {
+    #[cfg(any(test, feature = "research"))]
+    pub(crate) fn rebuild_indexes(&self, expected: Snapshot, c: &Cancel) -> Result<Snapshot> {
         let has_profile =
             self.read(|p, _| Ok(p.tables.profile_descriptor(p.tx, p.sid)?.is_some()))?;
         if has_profile {
@@ -7652,6 +7676,7 @@ impl UnifiedLab {
         let current = self.read(|p, _| Ok(p.indexes()))?;
         self.change_indexes(expected, current, true, c)
     }
+    #[cfg(any(test, feature = "research"))]
     fn change_indexes(
         &self,
         expected: Snapshot,
@@ -10159,5 +10184,54 @@ mod tests {
                 Err(Error::Unsupported(_))
             ));
         }
+    }
+
+    #[test]
+    fn unexpected_runtime_version_fails_before_file_creation_or_mutation() {
+        let dir = std::env::temp_dir().join(format!(
+            "plybyte-bad-runtime-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let missing = dir.join("must-not-exist.pbyte");
+        for bad_ver in [(0, 9, 70), (1, 0, 2), (1, 0, 4), (2, 0, 0)] {
+            assert!(matches!(
+                create_native_file_checked(&missing, 64 * 1024 * 1024, bad_ver),
+                Err(Error::Unsupported(_))
+            ));
+            assert!(
+                !missing.exists(),
+                "file created for bad runtime {bad_ver:?}"
+            );
+        }
+        // Existing valid database file must remain byte-unchanged when rejected.
+        let existing = dir.join("existing.pbyte");
+        create_native_file(&existing, 64 * 1024 * 1024).unwrap();
+        let db = UnifiedLab::initialize_profile(
+            &existing,
+            [0x33; 16],
+            ProfileOptions::BALANCED,
+            64 * 1024 * 1024,
+            Duration::from_secs(60),
+        )
+        .unwrap();
+        db.close();
+        let before = std::fs::read(&existing).unwrap();
+        for bad_ver in [(0, 9, 70), (1, 0, 2)] {
+            assert!(matches!(
+                create_native_file_checked(&existing, 64 * 1024 * 1024, bad_ver),
+                Err(Error::Unsupported(_))
+            ));
+            assert!(matches!(
+                check_official_runtime(bad_ver),
+                Err(Error::Unsupported(_))
+            ));
+            assert_eq!(std::fs::read(&existing).unwrap(), before);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

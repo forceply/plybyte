@@ -1,4 +1,4 @@
-//! Native LMDB implementation, provisional developer-preview storage format.
+//! Native transactional `.pbyte` storage and search implementation (LMDB 1.0.3, `pg_`-isolated).
 /// Internal static-dispatch polling contract: native resource leases and
 /// borrowed common-query cancellation are observed by the same replay.
 pub(crate) trait QueryCancel: Sync {
@@ -26,23 +26,25 @@ impl QueryCancel for chessdb::query::Cancellation<'_> {
 mod codec_guard;
 mod legacy_header;
 mod metadata_index;
-pub mod runtime_guard;
-#[doc(hidden)]
-pub mod sequence_support;
+mod runtime_guard;
+#[allow(dead_code)]
+mod sequence_support;
 mod stored_metadata;
 mod supplement_wire;
-pub mod unified_api;
+mod unified_api;
 use bincode::Options;
 use plybyte_core::{Annotation, Game, GameId, Header, Line, Node, Start};
 use std::error::Error;
-pub type Result<T> = std::result::Result<T, Box<dyn Error>>;
-pub type Bytes = Vec<u8>;
+pub(crate) type Result<T> = std::result::Result<T, Box<dyn Error>>;
+#[allow(dead_code)]
+pub(crate) type Bytes = Vec<u8>;
 // Provisional compact record v2: header is independently decodable;
 // the mainline is contiguous little-endian u16, with sparse annotations.
 type Sparse = (u32, Annotation, Vec<Line>);
 type Body = (Start, Vec<u16>, Vec<String>, Vec<Sparse>);
 const MAGIC: &[u8; 4] = b"PBX2";
-pub fn encode(game: &Game) -> Result<Bytes> {
+#[allow(dead_code)]
+pub(crate) fn encode(game: &Game) -> Result<Bytes> {
     if legacy_header::LegacyResult::of(game.header.result).fact() != game.header.result {
         return Err("score requires native record facts".into());
     }
@@ -111,7 +113,8 @@ pub(crate) fn header_identity(bytes: &[u8]) -> Result<(GameId, u32)> {
         u32::from_le_bytes(h[h.len() - 4..].try_into()?),
     ))
 }
-pub fn decode_header(bytes: &[u8]) -> Result<Header> {
+#[allow(dead_code)]
+pub(crate) fn decode_header(bytes: &[u8]) -> Result<Header> {
     let (h, _) = split(bytes)?;
     codec_guard::header(h)?;
     Ok(bincode::DefaultOptions::new()
@@ -120,7 +123,8 @@ pub fn decode_header(bytes: &[u8]) -> Result<Header> {
         .deserialize::<legacy_header::OwnedHeader>(h)?
         .logical())
 }
-pub fn decode(bytes: &[u8]) -> Result<Game> {
+#[allow(dead_code)]
+pub(crate) fn decode(bytes: &[u8]) -> Result<Game> {
     let (h, b) = split(bytes)?;
     codec_guard::header(h)?;
     codec_guard::body(b)?;
@@ -166,6 +170,7 @@ pub fn decode(bytes: &[u8]) -> Result<Game> {
     })
 }
 
+#[allow(dead_code)]
 fn id(bytes: &[u8]) -> Result<GameId> {
     Ok(GameId(u64::from_be_bytes(bytes.try_into()?)))
 }
@@ -183,11 +188,14 @@ pub mod advanced {
     };
     pub use plybyte_index::{MaterialRange, Pattern};
 }
-pub mod database;
+mod database;
 pub use database::*;
 pub use unified_api::{
     CommitReceipt, DictionaryMaintenance, Mutation, MutationKey, ProfileOptions, StorageProfile,
     DATABASE_EXTENSION, FORMAT_REVISION, INDEX_VERSION,
 };
 #[cfg(feature = "research")]
-pub use unified_api::{FragmentDiagnostics, IndexOptions};
+#[doc(hidden)]
+pub mod research {
+    pub use crate::unified_api::{FragmentDiagnostics, IndexOptions};
+}

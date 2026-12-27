@@ -77,7 +77,7 @@ Measured on `ubuntu-24.04` over the verified public CC0 1,000,000-game standard 
 | `gigachess` | Sole chess rules implementation, `Board96`, and `moves2` (`0.6.0`) |
 | `plybyte-core` | Storage-independent logical records, strict PGN, and canonical JSONL interchange |
 | `plybyte-native` / `plybyte-index` | Binary split `.pbyte` storage, V7 routed/hot/metadata/occurrence acceleration, exact validation |
-| `plybyte-heed3` / `plybyte-lmdb-sys` | Single authoritative LMDB 1.0.3 storage engine and atomic transactions |
+| `plybyte-heed3` / `plybyte-lmdb-sys` | Single authoritative LMDB 1.0.3 storage engine (`pg_`-isolated, `links = "pg_mdb"`) and atomic transactions |
 
 ## Getting started
 
@@ -122,7 +122,7 @@ See [crates/plybyte/README.md](crates/plybyte/README.md), [crates/plybyte/tests/
 | `plybyte-native` | LMDB-backed `.pbyte` transactional storage, profiles, and query execution |
 | `plybyte-index` | Native position/occurrence codecs and search primitives |
 | `plybyte-heed3` | Native LMDB wrapper integration |
-| `plybyte-lmdb-sys` | Qualified native LMDB 1.0.3 bindings (pre-generated; no default `libclang`) |
+| `plybyte-lmdb-sys` | Qualified native LMDB 1.0.3 bindings with `pg_` symbol isolation (`links = "pg_mdb"`, pre-generated; no default `libclang`) |
 
 The CLI (`plybyte-cli`) is distributed separately as six native executables (Linux, macOS, Windows on x64 and ARM64), not a seventh crates.io package. Python and npm bindings are deferred and outside 0.3.0 scope.
 

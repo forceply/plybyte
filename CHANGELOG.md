@@ -17,6 +17,12 @@
 - **Published ForcePly ecosystem alignment:**
   - `gigachess = 0.6.0`, `chessdb = 0.5.0`, `chessdb-exec = 0.5.0`, `chessdb-conformance = 0.5.0`, and optional direct ChessBase (`CBH`/`2CBH`) import via `cbvault = 0.9.1`.
   - Shared `pgnvault-core = 0.2.0` evaluated and explicitly deferred pending `u16` NAG, null-move (`--`) read, and streaming move-indicator primitives; `plybyte-core::pgn` retains strict contract parity.
+- **Native LMDB symbol isolation (`pg_`):**
+  - Deterministically namespaced all 93 audited non-static LMDB 1.0.3 symbols to `pg_mdb_*` (`links = "pg_mdb"`, `#[link_name = "pg_mdb_*"]`) with byte-unchanged upstream C sources, enabling safe coexistence with independent LMDB `0.9.70` / `links = "lmdb"` implementations in one binary.
+  - Verified zero unprefixed LMDB exports and dual-LMDB coexistence in both dependency orders across Linux, macOS, and Windows (x64 & ARM64).
+- **Clean default public API surface:**
+  - Privatized internal modules (`unified_api`, `runtime_guard`, `sequence_support`, `database`), `UnifiedLab`, `SummaryMode`, and PBX2 helpers; isolated `FragmentDiagnostics`/`IndexOptions`/`advanced` strictly behind `#[cfg(feature = "research")] #[doc(hidden)]`.
+  - Enforced by an external default-feature consumer test, 27 compile-fail checks, and rustdoc leak auditing.
 - **Distribution:**
   - Six Rust registry crates (`plybyte-core`, `plybyte-lmdb-sys`, `plybyte-heed3`, `plybyte-index`, `plybyte-native`, `plybyte`) plus six separately distributed native CLI binaries (Linux/macOS/Windows x64 & ARM64). Python and npm bindings are deferred.
 

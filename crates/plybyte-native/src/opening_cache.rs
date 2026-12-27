@@ -103,6 +103,7 @@ pub(super) fn advance(tables: Tables, t: &mut RwTxn, old: Snapshot, new: Snapsho
 pub(super) fn count(tables: Tables, t: &RoTxn, sid: Snapshot) -> Result<usize> {
     Ok(seal(tables, t, sid)?.map_or(0, |s| s.count))
 }
+#[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
 pub(super) fn cached(
     tables: Tables,
     t: &RoTxn,

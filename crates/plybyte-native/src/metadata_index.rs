@@ -126,6 +126,7 @@ pub(crate) fn metadata_keys(id: GameId, bytes: Option<&[u8]>) -> Result<BTreeSet
     k.insert(with_id(duplicate_prefix(b)?, h.id));
     Ok(k)
 }
+#[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
 fn range(
     scan: &mut impl FnMut(&[u8], &[u8]) -> Result<Vec<GameId>>,
     low: Vec<u8>,
@@ -133,6 +134,7 @@ fn range(
 ) -> Result<BTreeSet<GameId>> {
     Ok(scan(&low, &high)?.into_iter().collect())
 }
+#[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
 fn prefix(
     scan: &mut impl FnMut(&[u8], &[u8]) -> Result<Vec<GameId>>,
     k: Vec<u8>,
@@ -140,6 +142,7 @@ fn prefix(
     let high = successor(k.clone());
     range(scan, k, high)
 }
+#[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
 fn numbers(
     scan: &mut impl FnMut(&[u8], &[u8]) -> Result<Vec<GameId>>,
     field: u8,
@@ -152,6 +155,7 @@ fn numbers(
     range(scan, number(field, min), successor(number(field, max)))
 }
 /// None means no safe narrowing; an exact predicate must still be evaluated.
+#[cfg_attr(not(any(test, feature = "research")), allow(dead_code))]
 pub(crate) fn candidates_from(
     scan: &mut impl FnMut(&[u8], &[u8]) -> Result<Vec<GameId>>,
     f: &Filter,

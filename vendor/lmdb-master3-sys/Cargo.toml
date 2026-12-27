@@ -3,8 +3,8 @@ edition = "2021"
 name = "plybyte-lmdb-sys"
 version.workspace = true
 rust-version.workspace = true
-links = "lmdb"
-include = ["src/**", "build.rs", "README.md", "LICENSE-APACHE", "LICENSE-LMDB", "NATIVE-PROVENANCE.md", "lmdb/libraries/liblmdb/**"]
+links = "pg_mdb"
+include = ["src/**", "build.rs", "pg_mdb_namespace.h", "README.md", "LICENSE-APACHE", "LICENSE-LMDB", "NATIVE-PROVENANCE.md", "lmdb/libraries/liblmdb/**"]
 authors = [
     "Kerollmops <clement@meilisearch.com>",
     "Dan Burkert <dan@danburkert.com>",

@@ -4,18 +4,20 @@
 - [x] Remove backward compatibility with unpublished experimental schemas (`P0LAB05`–`P0LAB09`), obsolete public aliases (`Adaptive`/`ExtendedAdaptive`/`Personal`/`Reference`), legacy CLI synonyms (`indexes`/`rebuild-indexes`/`none`), obsolete Cargo feature aliases (`transactional`/`immutable`/`indexes`), and compatibility-only tests; enforce `.pbyte` extension and fail-closed format/version validation.
 - [x] Qualify `Balanced` V7 acceleration and `Extended` transactional compact-span occurrence acceleration with exact fallback on uncovered positions and lock-free compacted `.pbyte` distribution.
 
-## 2. Current ecosystem and native interchange
+## 2. Native LMDB symbol isolation and clean public API remediation
+- [x] Namespace all 93 audited non-static LMDB 1.0.3 symbols with `pg_` via `vendor/lmdb-master3-sys/pg_mdb_namespace.h` and `OUT_DIR` build-time wrappers (`links = "pg_mdb"`, `symbol_prefix = "pg_"`), keeping upstream C sources byte-identical and preserving the `(1, 0, 3)` runtime version guard with a negative unit test.
+- [x] Update all 69 checked-in Rust FFI declarations (`#[link_name = "pg_mdb_*"]`) and all `plybyte-heed3` / `plybyte-native` callers.
+- [x] Privatize `unified_api`, `runtime_guard`, `sequence_support`, `database`, `UnifiedLab`, `SummaryMode`, `IndexOptions`, and internal PBX2 helpers; move `research` items behind `#[cfg(feature = "research")] #[doc(hidden)] pub mod research`; remove dead methods and 4 obsolete non-manifest examples.
+- [x] Add `scripts/check-lmdb-symbols.py`, `scripts/check-dual-lmdb.py` (both link orders + `links = "lmdb"` coexistence), and `scripts/check-clean-api.py` (1 positive + 27 compile-fail checks) and wire them into `ci.yml` and `release-prepare.yml`.
+
+## 3. Current ecosystem and native interchange
 - [x] Pin exact published registry `gigachess = 0.6.0`, `chessdb` / `chessdb-exec` / `chessdb-conformance = 0.5.0`, optional `cbvault = 0.9.1`, and `scidvault = 0.3.0` (comparators); verify nominal identities/checksums and zero Git dependencies in root `Cargo.lock`.
-- [x] Evaluate `pgnvault-core = 0.2.0` and record explicit bounded deferral (`u16` NAG, null-move read, streaming move indicators) in `docs/adr-007-final-native-profiles.md`.
+- [x] Keep `plybyte-core::pgn` untouched; defer shared PgnVault integration pending the qualified PgnVault 0.3.0 registry release closing the four documented contract gaps.
 - [x] Verify direct CBH/2CBH/PGN/JSONL import and export with exact coverage/loss receipts.
 
-## 3. Final engineering qualification (exact clean-slate candidate)
-- [x] Verify `fmt`, strict `clippy`, strict `rustdoc`, MSRV `1.88.0`, strict OpenSpec, workspace tests, CLI checks, and explicit rejection of non-`.pbyte` paths, invalid files, and obsolete/future schemas.
-- [ ] Run six-platform Correctness (`ci.yml`) on the exact clean-slate candidate SHA and confirm all 13/13 jobs green.
-- [ ] Run 100K/1M production durability (`prod-durability-scale`), targeted paired 100K/1M profile matrix (`prod-targeted-matrix`), unified driver comparison (`current-driver-bench.yml`), and official SCID comparison (`realistic-scid-retry`) on the exact clean-slate candidate SHA.
-
-## 4. Distribution and acceptance
-- [x] Prepare clean-slate README, crate READMEs, CHANGELOG, ADR-007, and truthful performance report (`docs/performance-0.3.md`); verify crates.io namespace availability (6/6 available) and dependency order.
-- [ ] Run six-platform registry-only release rehearsal (`release-prepare.yml`) on the exact clean-slate candidate SHA and verify all 6 platforms + `release-bundle` archive SHA-256 digests.
-- [ ] Deliver final independent GO/HOLD handoff with exact candidate SHA, green run IDs, archive hashes, performance tables, and explicit deferrals.
-- [ ] After separate owner approval only: merge/tag/publish in dependency order, verify registry archive hashes and CLI assets, update ForcePly site and ecosystem links.
+## 4. Final engineering qualification and distribution
+- [x] Baseline `1e89c178f63e205d043b3bcb08aad553f909118b` passed 30/30 hosted jobs across 6 workflows (`52111179472`, `52111178877`, `52111181824`, `52111184839`, `52111187738`, `52111190657`) and 18/18 release-bundle digests.
+- [ ] Pass exact-candidate six-platform Correctness (`ci.yml`), dual-LMDB coexistence, symbol audits, clean-API compile-fail checks, and rustdoc leak audit on the remediated candidate SHA.
+- [ ] Pass exact-candidate 100K rich / 1M standard durability (`prod-durability-scale`), targeted paired profile matrix (`prod-targeted-matrix`), current-driver (`current-driver-bench.yml`), and official SCID (`realistic-scid-retry`) comparisons with exact digest parity vs `1e89c178`.
+- [ ] Pass exact-candidate six-platform registry-only release rehearsal (`release-prepare.yml`) and verify all 18 `release-bundle` manifest hashes against the exact immutable candidate SHA.
+- [ ] Deliver final handoff without merging, tagging, publishing, or enabling the publication gate (pending PgnVault 0.3.0 integration and separate owner authorization).

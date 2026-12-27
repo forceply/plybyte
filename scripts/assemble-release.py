@@ -12,7 +12,7 @@ for platform in platforms:
     p=inputs/f"direct-{platform}"
     r=json.loads((p/"report.json").read_text())
     assert r["source_revision"]==sha and r["version"]==version and r["mode"]=="registry"
-    assert r["archive_builds"] and r["external_archive_install_verified"] and r["cargo_link_conflict_verified"]
+    assert r["archive_builds"] and r["external_archive_install_verified"] and r["cargo_link_conflict_verified"] and r["symbol_audit_verified"] and r["clean_api_verified"] and r["cargo_lmdb_coexistence_verified"] and r["dual_lmdb_orders_verified"]
     assert {a["name"] for a in r["packages"]}=={"plybyte-core","plybyte-lmdb-sys","plybyte-heed3","plybyte-index","plybyte-native","plybyte"} and len(r["packages"])==6
     package_hashes={a["name"]:a["sha256"] for a in r["packages"]}
     if canonical_hashes is None:canonical_hashes=package_hashes

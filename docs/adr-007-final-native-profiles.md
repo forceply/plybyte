@@ -67,3 +67,11 @@ Paired evaluation of `pgnvault-core = 0.2.0` vs `plybyte-core::pgn` over 5,000 a
 4. `pgnvault-core::stream_visit::visit_pgn_reader` omits move-number callbacks needed for streaming `BufRead` parity.
 
 Therefore, `plybyte-core::pgn` is retained unchanged for 0.3.0, and shared `pgnvault-core` integration is explicitly deferred pending those upstream primitives.
+
+## 3. Native LMDB Symbol Isolation (`pg_`) and Clean Public API Boundary
+
+- **Deterministic build-time namespacing:** `vendor/lmdb-master3-sys/pg_mdb_namespace.h` maps all 93 audited non-static LMDB 1.0.3 symbols (public API, `midl`, `module`, `MDB_DEBUG`, and Windows `mdb_tls_cbp`) to `pg_mdb_*`, while upstream files under `lmdb/libraries/liblmdb/` remain byte-unchanged. `build.rs` writes `OUT_DIR/pg_mdb.c` (rewriting both MSVC `/INCLUDE:` TLS pragmas with exact assertions), `OUT_DIR/pg_midl.c`, and `OUT_DIR/pg_module.c`, compiling archive `pg_mdb` with Cargo `links = "pg_mdb"` and `symbol_prefix = "pg_"`.
+- **Rust FFI & callers:** All 69 checked-in declarations in `src/bindings.rs` carry `#[link_name = "pg_mdb_*"]`; `plybyte-heed3` and `plybyte-native` invoke `pg_mdb_*`. The runtime version guard verifying `(1, 0, 3)` before file creation or mutation remains enforced as defense-in-depth.
+- **Coexistence guarantee:** PlyByte coexists cleanly in one process with independent LMDB implementations—both those declaring `links = "lmdb"` and unprefixed crates omitting `links` (tested in both link orders against `lmdb-master-sys 0.2.6` / LMDB `0.9.70` across all 6 platforms).
+- **Clean default public API:** `plybyte-native` exposes only the canonical `.pbyte` `Compact`/`Balanced`/`Extended` API (plus `NativeHeaderRef` as required by `MetadataView`); `unified_api`, `runtime_guard`, `sequence_support`, `database`, `UnifiedLab`, `SummaryMode`, `IndexOptions`, and internal PBX2 helpers are private/`pub(crate)` or isolated behind `#[cfg(feature = "research")] #[doc(hidden)] pub mod research`. Enforced by `scripts/check-clean-api.py` (27 compile-fail checks) and default-feature rustdoc checks.
+- **Unchanged PGN scope:** `pgnvault-core 0.2.0` and `plybyte-core::pgn` remain untouched pending the qualified PgnVault 0.3.0 registry release.

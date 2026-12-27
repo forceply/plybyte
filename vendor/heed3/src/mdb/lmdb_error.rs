@@ -162,7 +162,7 @@ impl fmt::Display for Error {
     fn fmt(&self, fmt: &mut fmt::Formatter) -> fmt::Result {
         let description = unsafe {
             // This is safe since the error messages returned from mdb_strerror are static.
-            let err: *const c_char = ffi::mdb_strerror(self.to_err_code()) as *const c_char;
+            let err: *const c_char = ffi::pg_mdb_strerror(self.to_err_code()) as *const c_char;
             str::from_utf8_unchecked(CStr::from_ptr(err).to_bytes())
         };
 

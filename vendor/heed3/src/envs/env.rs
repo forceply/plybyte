@@ -85,7 +85,7 @@ impl<T> Env<T> {
     pub fn try_clone_inner_file(&self) -> Result<File> {
         let mut fd = mem::MaybeUninit::uninit();
         unsafe {
-            mdb_result(ffi::mdb_env_get_fd(
+            mdb_result(ffi::pg_mdb_env_get_fd(
                 self.env_mut_ptr().as_mut(),
                 fd.as_mut_ptr(),
             ))?
@@ -142,7 +142,7 @@ impl<T> Env<T> {
         // safety: caller must ensure no other thread is calling this function.
         // <http://www.lmdb.tech/doc/group__mdb.html#ga83f66cf02bfd42119451e9468dc58445>
         mdb_result(unsafe {
-            ffi::mdb_env_set_flags(
+            ffi::pg_mdb_env_set_flags(
                 self.env_mut_ptr().as_mut(),
                 flags.bits(),
                 mode.as_mdb_env_set_flags_input(),
@@ -155,7 +155,7 @@ impl<T> Env<T> {
     pub fn get_flags(&self) -> Result<u32> {
         let mut flags = mem::MaybeUninit::uninit();
         unsafe {
-            mdb_result(ffi::mdb_env_get_flags(
+            mdb_result(ffi::pg_mdb_env_get_flags(
                 self.env_mut_ptr().as_mut(),
                 flags.as_mut_ptr(),
             ))?
@@ -167,7 +167,7 @@ impl<T> Env<T> {
     /// Returns some basic informations about this environment.
     pub fn info(&self) -> EnvInfo {
         let mut raw_info = mem::MaybeUninit::uninit();
-        unsafe { ffi::mdb_env_info(self.inner.env_ptr.as_ptr(), raw_info.as_mut_ptr()) };
+        unsafe { ffi::pg_mdb_env_info(self.inner.env_ptr.as_ptr(), raw_info.as_mut_ptr()) };
         let ffi::MDB_envinfo {
             me_mapaddr,
             me_mapsize,
@@ -190,7 +190,7 @@ impl<T> Env<T> {
     /// Returns some statistics about this environment.
     pub fn stat(&self) -> EnvStat {
         let mut raw_stat = mem::MaybeUninit::uninit();
-        unsafe { ffi::mdb_env_stat(self.inner.env_ptr.as_ptr(), raw_stat.as_mut_ptr()) };
+        unsafe { ffi::pg_mdb_env_stat(self.inner.env_ptr.as_ptr(), raw_stat.as_mut_ptr()) };
         // SAFETY: `mdb_env_stat` can only ever return EINVAL, and only if `env` or `stat` are null,
         // which cannot be the case here as `raw_stat` is on the stack, and `env` is a `NonNull`.
         let ffi::MDB_stat {
@@ -227,7 +227,7 @@ impl<T> Env<T> {
 
         let mut stat = mem::MaybeUninit::uninit();
         unsafe {
-            mdb_result(ffi::mdb_env_stat(
+            mdb_result(ffi::pg_mdb_env_stat(
                 self.env_mut_ptr().as_mut(),
                 stat.as_mut_ptr(),
             ))?
@@ -253,7 +253,7 @@ impl<T> Env<T> {
             if let Ok(dbi) = self.raw_open_dbi(rtxn.txn_ptr(), Some(&key), 0) {
                 let mut stat = mem::MaybeUninit::uninit();
                 unsafe {
-                    mdb_result(ffi::mdb_stat(
+                    mdb_result(ffi::pg_mdb_stat(
                         rtxn.txn_ptr().as_mut(),
                         dbi,
                         stat.as_mut_ptr(),
@@ -352,7 +352,7 @@ impl<T> Env<T> {
             && cmp_type_id != TypeId::of::<IntegerComparator>()
         {
             unsafe {
-                mdb_result(ffi::mdb_set_compare(
+                mdb_result(ffi::pg_mdb_set_compare(
                     raw_txn.as_mut(),
                     dbi,
                     Some(custom_key_cmp_wrapper::<C>),
@@ -365,7 +365,7 @@ impl<T> Env<T> {
             && cmp_dup_type_id != TypeId::of::<IntegerComparator>()
         {
             unsafe {
-                mdb_result(ffi::mdb_set_dupsort(
+                mdb_result(ffi::pg_mdb_set_dupsort(
                     raw_txn.as_mut(),
                     dbi,
                     Some(custom_key_cmp_wrapper::<CDUP>),
@@ -392,7 +392,7 @@ impl<T> Env<T> {
         // safety: The name cstring is cloned by LMDB, we can drop it after.
         //         If a read-only is used with the MDB_CREATE flag, LMDB will throw an error.
         unsafe {
-            mdb_result(ffi::mdb_dbi_open(
+            mdb_result(ffi::pg_mdb_dbi_open(
                 raw_txn.as_mut(),
                 name_ptr,
                 flags,
@@ -624,13 +624,17 @@ impl<T> Env<T> {
         } else {
             0
         };
-        mdb_result(ffi::mdb_env_copyfd2(self.inner.env_ptr.as_ptr(), fd, flags))?;
+        mdb_result(ffi::pg_mdb_env_copyfd2(
+            self.inner.env_ptr.as_ptr(),
+            fd,
+            flags,
+        ))?;
         Ok(())
     }
 
     /// Flush the data buffers to disk.
     pub fn force_sync(&self) -> Result<()> {
-        unsafe { mdb_result(ffi::mdb_env_sync(self.inner.env_ptr.as_ptr(), 1))? }
+        unsafe { mdb_result(ffi::pg_mdb_env_sync(self.inner.env_ptr.as_ptr(), 1))? }
         Ok(())
     }
 
@@ -644,7 +648,7 @@ impl<T> Env<T> {
         let env_ptr = self.inner.env_ptr.as_ptr();
         let mut max_readers = 0;
         // safety: The env and the max_readers pointer are valid
-        unsafe { mdb_result(ffi::mdb_env_get_maxreaders(env_ptr, &mut max_readers)).unwrap() };
+        unsafe { mdb_result(ffi::pg_mdb_env_get_maxreaders(env_ptr, &mut max_readers)).unwrap() };
         max_readers
     }
 
@@ -652,7 +656,7 @@ impl<T> Env<T> {
     ///
     /// Depends on the compile-time constant MDB_MAXKEYSIZE. Default 511
     pub fn max_key_size(&self) -> usize {
-        let maxsize: i32 = unsafe { ffi::mdb_env_get_maxkeysize(self.env_mut_ptr().as_mut()) };
+        let maxsize: i32 = unsafe { ffi::pg_mdb_env_get_maxkeysize(self.env_mut_ptr().as_mut()) };
         maxsize as usize
     }
 
@@ -671,7 +675,7 @@ impl<T> Env<T> {
     pub fn clear_stale_readers(&self) -> Result<usize> {
         let mut dead: i32 = 0;
         unsafe {
-            mdb_result(ffi::mdb_reader_check(
+            mdb_result(ffi::pg_mdb_reader_check(
                 self.inner.env_ptr.as_ptr(),
                 &mut dead,
             ))?
@@ -697,7 +701,7 @@ impl<T> Env<T> {
             );
             return Err(Error::Io(io::Error::new(io::ErrorKind::InvalidInput, msg)));
         }
-        mdb_result(unsafe { ffi::mdb_env_set_mapsize(self.env_mut_ptr().as_mut(), new_size) })
+        mdb_result(unsafe { ffi::pg_mdb_env_set_mapsize(self.env_mut_ptr().as_mut(), new_size) })
             .map_err(Into::into)
     }
 }
@@ -796,7 +800,7 @@ impl Drop for EnvInner {
         let mut lock = OPENED_ENV.write().unwrap();
         let removed = lock.remove(&self.path);
         debug_assert!(removed.is_some());
-        unsafe { ffi::mdb_env_close(self.env_ptr.as_mut()) };
+        unsafe { ffi::pg_mdb_env_close(self.env_ptr.as_mut()) };
         self.signal_event.signal();
     }
 }

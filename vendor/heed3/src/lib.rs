@@ -149,7 +149,7 @@ pub fn lmdb_version() -> LmdbVersion {
 
     unsafe {
         let string_ptr =
-            mdb::ffi::mdb_version(major.as_mut_ptr(), minor.as_mut_ptr(), patch.as_mut_ptr());
+            mdb::ffi::pg_mdb_version(major.as_mut_ptr(), minor.as_mut_ptr(), patch.as_mut_ptr());
         LmdbVersion {
             string: CStr::from_ptr(string_ptr).to_str().unwrap(),
             major: major.assume_init(),

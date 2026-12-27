@@ -14,7 +14,7 @@ use chessdb::{
 use chessdb_exec::query::ExplorerOutput;
 use gigachess::{Board, Move};
 use plybyte_core::{Cancel, GameId, Start};
-use plybyte_native::{unified_api::IndexOptions, NativeDatabase, NativeOptions};
+use plybyte_native::{research::IndexOptions, NativeDatabase, NativeOptions};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{

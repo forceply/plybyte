@@ -1,17 +1,19 @@
 use std::ptr;
 
 pub use ffi::{
-    mdb_cursor_close, mdb_cursor_del, mdb_cursor_get, mdb_cursor_open, mdb_cursor_put,
-    mdb_dbi_open, mdb_del, mdb_drop, mdb_env_close, mdb_env_copyfd2, mdb_env_create,
-    mdb_env_get_fd, mdb_env_get_flags, mdb_env_get_maxkeysize, mdb_env_get_maxreaders,
-    mdb_env_info, mdb_env_open, mdb_env_set_flags, mdb_env_set_mapsize, mdb_env_set_maxdbs,
-    mdb_env_set_maxreaders, mdb_env_stat, mdb_env_sync, mdb_filehandle_t, mdb_get, mdb_put,
-    mdb_reader_check, mdb_set_compare, mdb_set_dupsort, mdb_stat, mdb_txn_abort, mdb_txn_begin,
-    mdb_txn_commit, mdb_txn_id, mdb_version, MDB_cursor, MDB_dbi, MDB_env, MDB_envinfo, MDB_stat,
-    MDB_txn, MDB_val, MDB_CP_COMPACT, MDB_CURRENT, MDB_RDONLY, MDB_RESERVE,
+    mdb_filehandle_t, pg_mdb_cursor_close, pg_mdb_cursor_del, pg_mdb_cursor_get,
+    pg_mdb_cursor_open, pg_mdb_cursor_put, pg_mdb_dbi_open, pg_mdb_del, pg_mdb_drop,
+    pg_mdb_env_close, pg_mdb_env_copyfd2, pg_mdb_env_create, pg_mdb_env_get_fd,
+    pg_mdb_env_get_flags, pg_mdb_env_get_maxkeysize, pg_mdb_env_get_maxreaders, pg_mdb_env_info,
+    pg_mdb_env_open, pg_mdb_env_set_flags, pg_mdb_env_set_mapsize, pg_mdb_env_set_maxdbs,
+    pg_mdb_env_set_maxreaders, pg_mdb_env_stat, pg_mdb_env_sync, pg_mdb_get, pg_mdb_put,
+    pg_mdb_reader_check, pg_mdb_set_compare, pg_mdb_set_dupsort, pg_mdb_stat, pg_mdb_txn_abort,
+    pg_mdb_txn_begin, pg_mdb_txn_commit, pg_mdb_txn_id, pg_mdb_version, MDB_cursor, MDB_dbi,
+    MDB_env, MDB_envinfo, MDB_stat, MDB_txn, MDB_val, MDB_CP_COMPACT, MDB_CURRENT, MDB_RDONLY,
+    MDB_RESERVE,
 };
 #[cfg(master3)]
-pub use ffi::{mdb_env_set_encrypt, MDB_enc_func};
+pub use ffi::{pg_mdb_env_set_encrypt, MDB_enc_func};
 #[cfg(not(master3))]
 use lmdb_master_sys as ffi;
 #[cfg(master3)]
