@@ -194,14 +194,22 @@ fn stream_witness_digest(
             }
             Ok(())
         };
+        let try_screen =
+            |m: u8, cb: &mut dyn FnMut(GameId, &[q::Witness]) -> plybyte_core::Result<()>| match s
+                .shared_visit_exact_witnesses_screen(query, m, cb)
+            {
+                Ok(v) => Ok(v),
+                Err(plybyte_core::Error::Unsupported(_)) => Ok(false),
+                Err(e) => Err(e),
+            };
         let admitted = if mode == 3 {
             if dense.expect("dense arm").visit(query, c, &mut consume)? {
                 true
             } else {
-                s.shared_visit_exact_witnesses_screen(query, 4, &mut consume)?
+                try_screen(4, &mut consume)?
             }
         } else {
-            s.shared_visit_exact_witnesses_screen(query, mode, &mut consume)?
+            try_screen(mode, &mut consume)?
         };
         if !admitted {
             // Exact canonical fallback for non-length-1 (e.g. persistence) witness queries.
@@ -1052,6 +1060,7 @@ fn main() {
     }
 
     let mut witness_arms: Vec<(&str, &NativeDatabase, u8, Option<&dense_evidence::Dense>)> = vec![
+        ("compact", &compact, 0, None),
         ("adaptive_v7_prepared", &adaptive, 4, None),
         ("adaptive_v7_prepared_a2", &adaptive, 4, None),
     ];
