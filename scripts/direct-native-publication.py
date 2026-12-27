@@ -286,6 +286,8 @@ def main():
     (consumer/"tests/native.rs").write_text(test)
     canonical=(ROOT/"crates/plybyte/tests/canonical_native.rs").read_text().replace('#![cfg(feature = "native")]\n','')
     (consumer/"tests/canonical.rs").write_text(canonical)
+    portfolio=(ROOT/"crates/plybyte/tests/portfolio_profiles.rs").read_text().replace('#![cfg(feature = "native")]\n','')
+    (consumer/"tests/portfolio.rs").write_text(portfolio)
     cbver=next(p["version"] for p in meta["packages"] if p["name"]=="cbvault")
     cdver=next(p["version"] for p in meta["packages"] if p["name"]=="chessdb")
     gcver=next(p["version"] for p in meta["packages"] if p["name"]=="gigachess")
@@ -328,6 +330,7 @@ cc="1"
     report["abi_verified"]=True
     receipt.write_text(json.dumps(report,indent=2)+"\n")
     cr("test","--locked","--test","canonical","--","--nocapture")
+    cr("test","--locked","--test","portfolio","--","--nocapture")
     cr("test","--locked","--features","research","--test","native","--","--nocapture")
     shutil.copyfile(consumer/"Cargo.lock",out/"consumer-Cargo.lock")
     if staged_upstream is not None:

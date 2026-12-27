@@ -4,26 +4,16 @@ The initial 0.3.0 distribution is six Rust crates and six native CLI builds only
 
 ## Rehearsal
 
-The development workspace is the release source. Run the Strict staged upstream archive qualification workflow only when upstream dependencies are unpublished. All current dependencies are published: GigaChess 0.6.0, ChessDB 0.5.0 and CBVault 0.8.0. With the exact lock committed and no source overrides, run the manual Registry-only native release preparation workflow on the intended release revision. It packages directly, installs archive consumers, checks native ABI, tests transactional recovery and prepares native CLI ZIPs on all six platforms. No publication occurs during rehearsal. The CLI archive is staged privately solely for binary distribution qualification; it is not a seventh registry publication target.
+The development workspace is the release source. All runtime dependencies are published on crates.io: `gigachess = 0.6.0`, `chessdb = 0.5.0`, `chessdb-exec = 0.5.0`, `chessdb-conformance = 0.5.0`, and optional `cbvault = 0.9.1`. With the exact `Cargo.lock` committed and zero Git or patch overrides, run the manual **Registry-only native release preparation** workflow (`release-prepare.yml`) on the intended release revision. It packages all six crates directly, builds and tests unpacked archive consumers (including ABI, canonical native, portfolio profile, and research compatibility tests) against Rust 1.88.0, tests the installed native CLI across `compact`, `adaptive`, and `extended`, verifies link-conflict guards, and prepares native CLI ZIPs with full license notices on all six platforms. No publication occurs during rehearsal. The CLI archive is staged privately solely for binary distribution qualification; it is not a seventh registry publication target.
 
-Historical `release/Cargo.lock`, `release/coordinated-*`, plan and receipt files record earlier unpublished rehearsals only. Do not reuse them as publication inputs; registry-only preparation generates fresh staging artifacts from the intended release revision.
+Historical `release/Cargo.lock`, `release/coordinated-*`, plan, and receipt files record earlier unpublished rehearsals only. Do not reuse them as publication inputs; registry-only preparation generates fresh staging artifacts from the intended release revision.
 
 ## Approval
 
-Only the manual Explicitly approved publication workflow can publish. Set PLYBYTE_PUBLICATION_ENABLED=true only after owner acceptance; protect the crates-io and github-release environments with owner approval. Configure crates.io Trusted Publishing for each crate against this repository, workflow release-publish.yml and crates-io environment; for initial namespace bootstrap only, use the temporary environment secret CARGO_REGISTRY_TOKEN. Supply the successful registry-only preparation run ID, exact tag and confirmation. Rust crates are published in dependency order; the separate GitHub target prepares a draft prerelease. No PyPI/npm environments or credentials are required.
+Only the manual **Explicitly approved publication** workflow (`release-publish.yml`) can publish. Set `PLYBYTE_PUBLICATION_ENABLED=true` only after owner acceptance; protect the `crates-io` and `github-release` environments with owner approval. Supply the successful registry-only preparation run ID, exact tag, and confirmation. Rust crates are published in dependency order (`plybyte-core`, `plybyte-lmdb-sys`, `plybyte-heed3`, `plybyte-index`, `plybyte-native`, `plybyte`); the separate GitHub target prepares a draft prerelease. No PyPI/npm environments or credentials are required.
 
-All API and storage contracts remain experimental before 1.0. Preserve canonical JSONL backups.
+All API and storage contracts remain pre-1.0 without a physical-format stability promise. Preserve canonical JSONL backups.
 
 ## First-publication authentication
 
-The initial six-crate Rust family (plybyte-lmdb-sys, plybyte-heed3,
-plybyte-core, plybyte-index, plybyte-native and plybyte)
-uses the existing Cargo registry credential in the bootstrap mode.
-Trusted Publishing is only appropriate after the individual registry
-packages have been registered and their publisher configured. No
-additional manual environment approval is expected under the owner's
-publication policy. Retain the exact tag, qualified bundle, package
-identity, dependency order, registry download and consumer checks.
-The release enablement gate stays closed until native and registry
-qualification is complete. Historical release instructions referring
-to OIDC as the default are superseded by this section.
+The initial six-crate Rust family (`plybyte-core`, `plybyte-lmdb-sys`, `plybyte-heed3`, `plybyte-index`, `plybyte-native`, and `plybyte`) uses the existing Cargo registry credential (`CARGO_REGISTRY_TOKEN`) in bootstrap mode. Trusted Publishing (OIDC) is configured only after the individual registry packages have been registered on crates.io. Retain the exact tag, qualified bundle, package identity, dependency order, registry download, and consumer checks. The release enablement gate stays closed until native and registry qualification is complete and separate owner approval is granted.

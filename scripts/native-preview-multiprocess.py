@@ -12,7 +12,7 @@ def percentile(xs,p):
     xs=sorted(xs);return xs[min(len(xs)-1,int(p*len(xs)))]
 with tempfile.TemporaryDirectory(prefix="plybyte-mp-") as d:
     root=pathlib.Path(d);db=root/"test.pb"
-    run(cli,"create",db,"personal");run(cli,"import",db,source)
+    run(cli,"create",db,"adaptive");run(cli,"import",db,source)
     starts=root/"starts.json";starts.write_text('["Standard"]')
     run(cli,"opening-cache",db,starts)
     before=run(cli,"stats",db)

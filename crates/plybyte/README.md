@@ -4,17 +4,12 @@
 
 # plybyte
 
-Public native chess database facade for transactional editing, immutable reference use and exact/advanced search. Optional cbvault feature enables ChessBase import. Use the native CLI for data-management tasks. Keep canonical JSONL backups.
+Public native chess database facade for transactional editing, configurable storage profiles (`Compact`, `Adaptive` default, `ExtendedAdaptive`), and exact chess-aware search over a single `.pb` LMDB 1.0.3 file. Optional `cbvault` feature enables direct ChessBase (`CBH`/`2CBH`) import via `cbvault 0.9.1`. Use the native CLI for data-management tasks and keep canonical JSONL backups.
 
-Experimental 0.3 API and physical database format: no pre-1.0 compatibility promise. See the [repository](https://github.com/forceply/plybyte) for usage and qualification evidence.
+Pre-1.0 0.3.0 API and physical database format: no physical-format stability promise before 1.0. See the repository (`docs/adr-007-final-native-profiles.md`) for profile ADRs, usage, and qualification evidence.
 
-## Native typed queries
+## Storage profiles and typed queries
 
-Use `plybyte::query` (the canonical ChessDB types) and
-`query::QuerySession` on a scoped `ReadSnapshot`. Construct `Query` and
-`PageRequest`, request exact counts only when needed, and collect attributed
-record witnesses separately. The default facade has no former Filter,
-PositionQuery, advanced dialog vocabulary, or replay-control methods.
-The explicit non-default research feature enables the historical oracle
-and benchmark interfaces only for qualification; they are not consumer
-APIs or a backward-compatibility promise.
+Create databases with `NativeDatabase::create_profile(path, ProfileOptions::ADAPTIVE, NativeOptions::default())` (or `ProfileOptions::COMPACT` / `ProfileOptions::EXTENDED_ADAPTIVE`, with optional `.with_material_bounds(true)`). Use `plybyte::query` (the canonical ChessDB 0.5.0 types), `QueryPages`, `OpeningExplorer`, `PreparedOpeningExplorer`, and `ReadSnapshot::visit_exact_witnesses` on a scoped `ReadSnapshot`. All profiles share identical query and witness semantics, with automatic exact fallback on every uncovered position.
+
+The explicit non-default `research` feature enables historical oracle and benchmark controls only for qualification; they are not consumer APIs or a backward-compatibility promise.

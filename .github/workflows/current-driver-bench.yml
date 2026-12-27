@@ -1,6 +1,6 @@
 name: Current published native driver comparison
-# Current stack (ChessDB 0.5/GigaChess 0.6/CBVault 0.8) plus an isolated
-# ScidVault 0.2.0 comparator pinned to its published ChessDB 0.4 foundation.
+# Unified published ForcePly stack: ChessDB 0.5.0 / GigaChess 0.6.0 /
+# CBVault 0.9.1 / ScidVault 0.3.0 / PlyByte 0.3.0 (Compact, Adaptive, ExtendedAdaptive).
 on:
   workflow_dispatch:
 permissions:
@@ -13,7 +13,7 @@ jobs:
         games: [25000, 100000]
         family: [classic, native]
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       CARGO_BUILD_JOBS: 2
       CARGO_INCREMENTAL: 0
@@ -28,27 +28,25 @@ jobs:
         run: |
           set -euo pipefail
           mkdir evidence
-          { git rev-parse HEAD; uname -a; lscpu; free -m; } > evidence/environment.txt
+          { git rev-parse HEAD; rustc +1.97.1 -vV; uname -a; lscpu; free -m; } > evidence/environment.txt
           cp research/current-driver-bench/Cargo.lock evidence/Cargo.lock
-          cp research/scidvault-legacy-bench/Cargo.lock evidence/scidvault-Cargo.lock
           python3 - <<'PY'
           import tomllib
           lock=tomllib.load(open("evidence/Cargo.lock","rb"))["package"]
-          expected={"cbvault":("0.8.0","1969db92d0cb0093e60e8e5a49c6f3f57f91f3a85347c903d113b1accb2cdd4e"),"chessdb":("0.5.0","24e2f57de6b29ffaa7cb43b5bca9afb8718a28c8cc5dbad07f354d1e3bb84682"),"gigachess":("0.6.0","3b09ff077ebd66cddb3a28e73fc522fce514b41f7322c371d50dd74d60deca77")}
+          expected={
+            "cbvault":("0.9.1","eeb1775bcda476d61b20f8e2b016bed8feb896fd2f700705c0c6dc567e1272d7"),
+            "scidvault":("0.3.0","8aac1e7295cb14af2f3a6c5c3fe6d93bc4e931249f26279a71442a0c4608dfb1"),
+            "chessdb":("0.5.0","24e2f57de6b29ffaa7cb43b5bca9afb8718a28c8cc5dbad07f354d1e3bb84682"),
+            "gigachess":("0.6.0","3b09ff077ebd66cddb3a28e73fc522fce514b41f7322c371d50dd74d60deca77"),
+          }
           for n,(v,h) in expected.items():
               p=[r for r in lock if r["name"]==n]
               assert len(p)==1 and p[0]["version"]==v and p[0]["checksum"]==h and p[0]["source"].startswith("registry+"),(n,p)
           fixtures=[r for r in lock if r["name"]=="cbvault-fixtures"]
-          assert len(fixtures)==1 and fixtures[0]["version"]=="0.8.0" and "4ce003c9552bf7b2c2202b3b2674fc70a2e11d3d" in fixtures[0]["source"],fixtures
-          legacy=tomllib.load(open("evidence/scidvault-Cargo.lock","rb"))["package"]
-          expected_legacy={"scidvault":("0.2.0","be894e383d541cd87c919df65ccaeeff4857ef8318941f9fee1d5807d0e5554c"),"chessdb":("0.4.0","414dad2a1bce899dd3c95665aa1a43255601736b22d05b665ea32795d511f119"),"gigachess":("0.5.1","22c969da2e614fc4d78290ac210ccd406aa9c7d739896bdca9e9d16819118c5c")}
-          for n,(v,h) in expected_legacy.items():
-              p=[r for r in legacy if r["name"]==n]
-              assert len(p)==1 and p[0]["version"]==v and p[0]["checksum"]==h and p[0]["source"].startswith("registry+"),(n,p)
+          assert len(fixtures)==1 and fixtures[0]["version"]=="0.9.1" and "08fa0cf8f1d7eaada9ae72ccc33d017c790daeac" in fixtures[0]["source"],fixtures
           PY
           cargo +1.97.1 build --release --locked --manifest-path research/current-driver-bench/Cargo.toml --bins --target-dir "$RUNNER_TEMP/build"
-          cargo +1.97.1 build --release --locked --manifest-path research/scidvault-legacy-bench/Cargo.toml --bin scidvault_compare --target-dir "$RUNNER_TEMP/scidvault-build"
-          sha256sum "$RUNNER_TEMP/build/release/fixture" "$RUNNER_TEMP/build/release/compare" "$RUNNER_TEMP/scidvault-build/release/scidvault_compare" > evidence/binaries.sha256
+          sha256sum "$RUNNER_TEMP/build/release/fixture" "$RUNNER_TEMP/build/release/compare" > evidence/binaries.sha256
       - name: Common synthetic corpus and parity-gated timings
         run: |
           set -euo pipefail
@@ -56,8 +54,8 @@ jobs:
           source=$(cat evidence/source-path.txt)
           find "$(dirname "$source")" -type f -print0 | sort -z | xargs -0 sha256sum > evidence/corpus.sha256
           /usr/bin/time -v -o evidence/combined-process-resources.txt "$RUNNER_TEMP/build/release/compare" "${{ matrix.games }}" "$source" "$RUNNER_TEMP/dbs" > evidence/report.json
-          /usr/bin/time -v -o evidence/scidvault-resources.txt "$RUNNER_TEMP/scidvault-build/release/scidvault_compare" synthetic "${{ matrix.games }}" "$RUNNER_TEMP/scid-dbs" > evidence/scidvault-report.json
-          du -ab "$RUNNER_TEMP/dbs" "$RUNNER_TEMP/scid-dbs" "$(dirname "$source")" > evidence/physical-file-bytes.txt
+          du -ab "$RUNNER_TEMP/dbs" "$(dirname "$source")" > evidence/physical-file-bytes.txt
+          sha256sum evidence/report.json evidence/physical-file-bytes.txt evidence/binaries.sha256 > evidence/RESULTS-SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
