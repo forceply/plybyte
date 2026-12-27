@@ -195,14 +195,19 @@ fn main() {
     let extended =
         plybyte::NativeDatabase::open_read_only(&extended_path, Default::default()).unwrap();
 
-    // Export identical canonical records from PlyByte Compact into ScidVault 0.3.0 SI4
+    // Export identical canonical games from PlyByte Compact into ScidVault 0.3.0 SI4
+    // (SI4 represents plain game records without ChessBase supplemental attributes).
     let scid_dir = root.join("scidvault-030");
     let t = Instant::now();
     let mut records_buf = Vec::with_capacity(n as usize);
     compact
         .read(&c, |s| {
             s.visit(|r| {
-                records_buf.push(r);
+                let attributes = plybyte::records::RecordAttributes::authored(&r.game)?;
+                records_buf.push(plybyte::records::PlayableRecord {
+                    game: r.game,
+                    attributes,
+                });
                 Ok(())
             })
         })

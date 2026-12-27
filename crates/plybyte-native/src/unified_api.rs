@@ -3951,17 +3951,17 @@ impl Pinned<'_> {
                 return Ok((page, Default::default()));
             }
         }
-        if active_lane == Some(AccelLane::Prod) {
-            if let Some(page) = occurrence_index::try_exact_page(self, query, request, c)? {
-                return Ok((page, Default::default()));
-            }
-        }
         if let Some(lane) = active_lane {
             if let Some(page) = research_metadata::exact_page(self, query, request, lane, c)? {
                 return Ok((page, Default::default()));
             }
             if let Some(page) = research_hybrid::exact_mainline_page(self, lane, query, request, c)?
             {
+                return Ok((page, Default::default()));
+            }
+        }
+        if active_lane == Some(AccelLane::Prod) {
+            if let Some(page) = occurrence_index::try_exact_page(self, query, request, c)? {
                 return Ok((page, Default::default()));
             }
         }

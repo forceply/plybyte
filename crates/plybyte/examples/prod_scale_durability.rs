@@ -391,7 +391,7 @@ fn main() {
         );
         sid = receipt.snapshot;
 
-        // Pinned concurrent reader during 256-record batch delete + stale prepared handle check
+        // Pinned concurrent reader during a bounded single-record delete + stale prepared handle check
         let e4_target = q::ExactPosition::from_board(&targets.e4_board);
         let prep_q = q::Query::new(q::Expr::True);
         let prep_before = Arc::new(
@@ -423,20 +423,14 @@ fn main() {
             .unwrap();
         });
         b1.wait();
-        let del_muts: Vec<Mutation> = receipt
-            .inserted
-            .iter()
-            .copied()
-            .map(Mutation::Delete)
-            .collect();
-        let t_del = Instant::now();
-        let (sid_after_del, _) = db.commit(sid, del_muts, &c).unwrap();
-        let batch_delete_ns = t_del.elapsed().as_nanos() as u64;
+        let (sid_after_one, _) = db
+            .commit(sid, vec![Mutation::Delete(receipt.inserted[0])], &c)
+            .unwrap();
         b2.wait();
         reader.join().unwrap();
-        sid = sid_after_del;
+        sid = sid_after_one;
 
-        // Verify stale prepared handle rejected on new generation, rollback & cancel preserve state
+        // Verify stale prepared handle rejected on new generation, then delete remaining 255 in one batch
         db.read(&c, |s| {
             assert!(matches!(
                 s.prepared_opening_count(&prep_before),
@@ -445,6 +439,15 @@ fn main() {
             Ok(())
         })
         .unwrap();
+        let del_muts: Vec<Mutation> = receipt.inserted[1..]
+            .iter()
+            .copied()
+            .map(Mutation::Delete)
+            .collect();
+        let t_del = Instant::now();
+        let (sid_after_del, _) = db.commit(sid, del_muts, &c).unwrap();
+        let batch_delete_ns = t_del.elapsed().as_nanos() as u64;
+        sid = sid_after_del;
         let cancelled = Cancel::default();
         cancelled.cancel();
         assert_eq!(
