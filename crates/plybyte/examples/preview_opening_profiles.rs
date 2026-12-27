@@ -225,7 +225,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let c = Cancel::default();
     let t = Instant::now();
     let db = if a[4] == "fresh" {
-        let db = NativeDatabase::create(path, indexes, opts)?;
+        let db = NativeDatabase::create_research_indexed(path, indexes, opts)?;
         let r = plybyte::native_import::import_chessbase(
             &db,
             source,

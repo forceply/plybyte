@@ -29,9 +29,6 @@ sha2 = "=0.10.9"
 default = ["native"]
 native = ["dep:plybyte-native"]
 research = ["native", "plybyte-native/research"]
-transactional = ["native"]
-immutable = ["native"]
-indexes = ["native"]
 cbvault = ["dep:serde", "dep:cbvault", "dep:cbvault-format", "dep:gigachess"]
 
 [[example]]
@@ -88,4 +85,8 @@ required-features = ["native", "research"]
 
 [[example]]
 name = "prod_scale_durability"
+required-features = ["native"]
+
+[[example]]
+name = "prod_profile_matrix"
 required-features = ["native"]

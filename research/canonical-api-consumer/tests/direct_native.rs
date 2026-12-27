@@ -5,7 +5,7 @@ use gigachess::{Board, Move};
 use plybyte::{
     cbvault_bridge::{stream_playable_records, NativeRecordReader},
     records::Eligibility,
-    Cancel, Error, IndexOptions, Line, NativeDatabase, NativeOptions,
+    Cancel, Error, Line, NativeDatabase, NativeOptions, ProfileOptions,
 };
 use std::{collections::BTreeMap, fs, path::Path};
 
@@ -213,8 +213,8 @@ fn direct_nested_tree_coverage_and_committed_prefix() {
         assert_eq!(count, 2);
         let out = TempDb::create("direct-native-output");
         let db = NativeDatabase::create(
-            &out.path(".plybyte"),
-            IndexOptions::PERSONAL,
+            &out.path(".pbyte"),
+            ProfileOptions::BALANCED,
             NativeOptions::default(),
         )
         .unwrap();
@@ -340,9 +340,9 @@ fn custom_board96_and_null_moves_are_not_text_roundtripped() {
 fn typed_plybyte_factory_reopens_existing_database() {
     use chessdb::read::DatabaseDriver;
     let tmp = TempDb::create("typed-plybyte-factory");
-    let path = tmp.dir().join("typed.plybyte");
+    let path = tmp.dir().join("typed.pbyte");
     let options = NativeOptions::default();
-    let db = NativeDatabase::create(&path, IndexOptions::COMPACT, options).unwrap();
+    let db = NativeDatabase::create(&path, ProfileOptions::COMPACT, options).unwrap();
     let snapshot = db.snapshot_id().unwrap();
     drop(db);
     let reopened = plybyte::DatabaseFactory

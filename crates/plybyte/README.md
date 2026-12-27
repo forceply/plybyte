@@ -4,12 +4,12 @@
 
 # plybyte
 
-Public native chess database facade for transactional editing, configurable storage profiles (`Compact`, `Adaptive` default, `ExtendedAdaptive`), and exact chess-aware search over a single `.pb` LMDB 1.0.3 file. Optional `cbvault` feature enables direct ChessBase (`CBH`/`2CBH`) import via `cbvault 0.9.1`. Use the native CLI for data-management tasks and keep canonical JSONL backups.
+Public native chess database facade for transactional editing, configurable storage profiles (`Compact`, `Balanced` default, `Extended`), and exact chess-aware search over a single `.pbyte` LMDB 1.0.3 file. Optional `cbvault` feature enables direct ChessBase (`CBH`/`2CBH`) import via `cbvault 0.9.1`. Use the native CLI for data-management tasks and keep canonical JSONL backups.
 
-Pre-1.0 0.3.0 API and physical database format: no physical-format stability promise before 1.0. See the repository (`docs/adr-007-final-native-profiles.md`) for profile ADRs, usage, and qualification evidence.
+Pre-1.0 0.3.0 API and `.pbyte` format (`PBYTE030`, format revision `1`, index version `1`): no physical-format stability promise before 1.0 and no backward compatibility with unpublished experimental formats.
 
 ## Storage profiles and typed queries
 
-Create databases with `NativeDatabase::create_profile(path, ProfileOptions::ADAPTIVE, NativeOptions::default())` (or `ProfileOptions::COMPACT` / `ProfileOptions::EXTENDED_ADAPTIVE`, with optional `.with_material_bounds(true)`). Use `plybyte::query` (the canonical ChessDB 0.5.0 types), `QueryPages`, `OpeningExplorer`, `PreparedOpeningExplorer`, and `ReadSnapshot::visit_exact_witnesses` on a scoped `ReadSnapshot`. All profiles share identical query and witness semantics, with automatic exact fallback on every uncovered position.
+Create databases with `NativeDatabase::create(path, ProfileOptions::BALANCED, NativeOptions::default())` (or `ProfileOptions::COMPACT` / `ProfileOptions::EXTENDED`, with optional `.with_material_bounds(true)`). Manage profiles with `profile()`, `set_profile()`, `rebuild_profile()`, and `prepare_profile_copy()`. Use `plybyte::query` (`ChessDB 0.5.0`), `QueryPages`, `OpeningExplorer`, `PreparedOpeningExplorer`, and `ReadSnapshot::visit_exact_witnesses` on a scoped `ReadSnapshot`. All profiles share identical query and witness semantics, with automatic exact fallback on every uncovered position.
 
 The explicit non-default `research` feature enables historical oracle and benchmark controls only for qualification; they are not consumer APIs or a backward-compatibility promise.

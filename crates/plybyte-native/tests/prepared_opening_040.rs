@@ -14,7 +14,7 @@ use chessdb::{
 use chessdb_conformance::{check_prepared_opening, GoldenOpening, GoldenPreparedOpening};
 use gigachess::{Board, Move, Square};
 use plybyte_core::GameId;
-use plybyte_native::{IndexOptions, Mutation, NativeDatabase, NativeOptions};
+use plybyte_native::{Mutation, NativeDatabase, NativeOptions, ProfileOptions};
 use std::path::PathBuf;
 
 fn temp_dir(label: &str) -> PathBuf {
@@ -90,13 +90,8 @@ fn make_record(id: u64, score: Score, w_elo: u32, b_elo: u32, moves: &[Move]) ->
 fn plybyte_prepared_opening_conformance_and_generation_invalidation() {
     let dir = temp_dir("conformance");
     let cancel = Cancel::default();
-    let db_path = dir.join("test.plybyte");
-    let indexes = IndexOptions {
-        metadata: true,
-        exact_positions: true,
-        advanced_search: true,
-    };
-    let db = NativeDatabase::create(&db_path, indexes, NativeOptions::default())
+    let db_path = dir.join("test.pbyte");
+    let db = NativeDatabase::create(&db_path, ProfileOptions::BALANCED, NativeOptions::default())
         .expect("create plybyte");
 
     let e4 = Move::quiet(Square::from_coords(4, 1), Square::from_coords(4, 3));

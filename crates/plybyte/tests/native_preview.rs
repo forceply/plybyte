@@ -120,9 +120,9 @@ fn observations(
 fn preview_workflow_all_index_combinations() {
     assert_eq!(NativeDatabase::runtime_version(), (1, 0, 3));
     let root = scratch();
-    let path = root.0.join("db");
+    let path = root.0.join("db.pbyte");
     let c = Cancel::default();
-    let db = NativeDatabase::create(&path, IndexOptions::COMPACT, opts()).unwrap();
+    let db = NativeDatabase::create_research_indexed(&path, IndexOptions::COMPACT, opts()).unwrap();
     let report = db.import_pgn(Input::new(PGN), 1, &c).unwrap();
     assert_eq!(report.committed, 2);
     let baseline = observations(&db);
@@ -205,7 +205,7 @@ fn preview_workflow_all_index_combinations() {
         .unwrap();
     let mut exported = vec![];
     db.read(&c, |s| s.export_records(&mut exported)).unwrap();
-    let compact = root.0.join("compact");
+    let compact = root.0.join("compact.pbyte");
     db.compact_copy(&compact).unwrap();
     db.close();
     let ro = NativeDatabase::open_read_only(&compact, opts()).unwrap();
@@ -221,8 +221,12 @@ fn preview_workflow_all_index_combinations() {
     ro.read(&c, |s| s.export_records(&mut copied)).unwrap();
     assert_eq!(copied, exported);
     ro.close();
-    let dest =
-        NativeDatabase::create(&root.0.join("imported"), IndexOptions::PERSONAL, opts()).unwrap();
+    let dest = NativeDatabase::create_research_indexed(
+        &root.0.join("imported.pbyte"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
     assert_eq!(
         dest.import_records(Input::new(&exported), 2, &c)
             .unwrap()
@@ -252,7 +256,12 @@ fn preview_workflow_all_index_combinations() {
 #[test]
 fn partial_import_reports_durable_prefix() {
     let root = scratch();
-    let db = NativeDatabase::create(&root.0.join("db"), IndexOptions::COMPACT, opts()).unwrap();
+    let db = NativeDatabase::create_research_indexed(
+        &root.0.join("db.pbyte"),
+        IndexOptions::COMPACT,
+        opts(),
+    )
+    .unwrap();
     let c = Cancel::default();
     let report = db
         .import_pgn(
@@ -269,13 +278,17 @@ fn partial_import_reports_durable_prefix() {
 #[test]
 fn staged_index_generation_preserves_source_and_rejects_staleness() {
     let root = scratch();
-    let source =
-        NativeDatabase::create(&root.0.join("source"), IndexOptions::COMPACT, opts()).unwrap();
+    let source = NativeDatabase::create_research_indexed(
+        &root.0.join("source.pbyte"),
+        IndexOptions::COMPACT,
+        opts(),
+    )
+    .unwrap();
     let c = Cancel::default();
     source.import_pgn(Input::new(PGN), 1, &c).unwrap();
     let old = source.snapshot_id().unwrap();
     let baseline = observations(&source);
-    let candidate = root.0.join("candidate");
+    let candidate = root.0.join("candidate.pbyte");
     let next = source
         .prepare_indexed_copy(old, &candidate, IndexOptions::REFERENCE, opts(), &c)
         .unwrap();
@@ -293,7 +306,7 @@ fn staged_index_generation_preserves_source_and_rejects_staleness() {
     assert_eq!(observations(&copy), baseline);
     copy.close();
     source.set_indexes(old, IndexOptions::PERSONAL, &c).unwrap();
-    let rejected = root.0.join("stale");
+    let rejected = root.0.join("stale.pbyte");
     assert_eq!(
         source.prepare_indexed_copy(old, &rejected, IndexOptions::REFERENCE, opts(), &c),
         Err(Error::Conflict)
@@ -312,7 +325,12 @@ fn mixed_reads_imports_edits_and_cancellation() {
         time::{Duration, Instant},
     };
     let root = scratch();
-    let db = NativeDatabase::create(&root.0.join("mixed"), IndexOptions::PERSONAL, opts()).unwrap();
+    let db = NativeDatabase::create_research_indexed(
+        &root.0.join("mixed.pbyte"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
     let c = Cancel::default();
     db.import_pgn(Input::new(PGN), 1, &c).unwrap();
     let template = db.read(&c, |s| s.record(GameId(1))).unwrap();
@@ -414,8 +432,12 @@ fn mixed_reads_imports_edits_and_cancellation() {
 #[test]
 fn independent_opening_cache_is_transactional_and_optional() {
     let root = scratch();
-    let db =
-        NativeDatabase::create(&root.0.join("openings"), IndexOptions::COMPACT, opts()).unwrap();
+    let db = NativeDatabase::create_research_indexed(
+        &root.0.join("openings.pbyte"),
+        IndexOptions::COMPACT,
+        opts(),
+    )
+    .unwrap();
     let c = Cancel::default();
     db.import_pgn(Input::new(PGN), 1, &c).unwrap();
     let mut queries = vec![];
@@ -502,7 +524,7 @@ fn independent_opening_cache_is_transactional_and_optional() {
     let next = db.set_indexes(next, IndexOptions::PERSONAL, &c).unwrap();
     assert_eq!(db.read(&c, |s| s.opening_cache_count()).unwrap(), 1);
     assert_eq!(results(&db), cached);
-    let compact = root.0.join("copy");
+    let compact = root.0.join("copy.pbyte");
     db.compact_copy(&compact).unwrap();
     let copy = NativeDatabase::open_read_only(&compact, opts()).unwrap();
     assert_eq!(results(&copy), cached);
@@ -521,8 +543,12 @@ fn independent_opening_cache_is_transactional_and_optional() {
 #[test]
 fn practical_progress_batch_and_borrowed_mainline() {
     let root = scratch();
-    let db =
-        NativeDatabase::create(&root.0.join("practical"), IndexOptions::PERSONAL, opts()).unwrap();
+    let db = NativeDatabase::create_research_indexed(
+        &root.0.join("practical.pbyte"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
     let c = Cancel::default();
     let mut events = Vec::new();
     let report = db
@@ -605,8 +631,12 @@ fn practical_progress_batch_and_borrowed_mainline() {
 #[test]
 fn borrowed_variations_match_owned_tree_and_stop_on_cancel() {
     let root = scratch();
-    let db =
-        NativeDatabase::create(&root.0.join("variations"), IndexOptions::COMPACT, opts()).unwrap();
+    let db = NativeDatabase::create_research_indexed(
+        &root.0.join("variations.pbyte"),
+        IndexOptions::COMPACT,
+        opts(),
+    )
+    .unwrap();
     let c = Cancel::default();
     let pgn = "[Result \"*\"]\n\n1. e4 (1. d4 d5 (1... Nf6) 2. c4) (1. Nf3 d5) e5 2. Nf3 *\n";
     db.import_pgn(Input::new(pgn), 1, &c).unwrap();
@@ -656,15 +686,15 @@ fn borrowed_variations_match_owned_tree_and_stop_on_cancel() {
 #[test]
 fn native_capabilities_distinguish_mode_and_coverage() {
     let root = scratch();
-    let path = root.0.join("capabilities");
+    let path = root.0.join("capabilities.pbyte");
     let c = Cancel::default();
-    let db = NativeDatabase::create(&path, IndexOptions::COMPACT, opts()).unwrap();
+    let db = NativeDatabase::create_research_indexed(&path, IndexOptions::COMPACT, opts()).unwrap();
     let a = db.capabilities(&c).unwrap();
     assert!(a.writable && a.advanced_search && a.borrowed_mainline && a.borrowed_variations);
     assert!(a.borrowed_annotations && !a.online_map_resize);
     assert_eq!(a.independent_process_sharing, !cfg!(windows));
     assert!(a.durable_import_progress);
-    assert_eq!(a.format_revision, 6);
+    assert_eq!(a.format_revision, FORMAT_REVISION);
     assert_eq!(a.map_bytes, opts().map_bytes);
     assert_eq!(a.indexes, IndexOptions::COMPACT);
     assert_eq!(a.opening_cache_positions, 0);
@@ -687,9 +717,10 @@ fn native_capabilities_distinguish_mode_and_coverage() {
 #[test]
 fn durable_mutation_receipts_recover_original_outcome() {
     let root = scratch();
-    let path = root.0.join("receipts");
+    let path = root.0.join("receipts.pbyte");
     let c = Cancel::default();
-    let db = NativeDatabase::create(&path, IndexOptions::PERSONAL, opts()).unwrap();
+    let db =
+        NativeDatabase::create_research_indexed(&path, IndexOptions::PERSONAL, opts()).unwrap();
     db.import_pgn(Input::new(PGN), 2, &c).unwrap();
     let initial = db.snapshot_id().unwrap();
     let record = db.read(&c, |s| s.record(GameId(1))).unwrap();
@@ -766,7 +797,7 @@ fn durable_mutation_receipts_recover_original_outcome() {
         receipt
     );
     assert_eq!(db.snapshot_id().unwrap(), final_snapshot);
-    let compact = root.0.join("compact-receipts");
+    let compact = root.0.join("compact-receipts.pbyte");
     db.compact_copy(&compact).unwrap();
     db.close();
     let ro = NativeDatabase::open_read_only(&compact, opts()).unwrap();
@@ -786,7 +817,7 @@ fn receipt_crash_worker() {
         return;
     };
     let root = PathBuf::from(root);
-    let db = NativeDatabase::open(&root.join("db"), opts()).unwrap();
+    let db = NativeDatabase::open(&root.join("db.pbyte"), opts()).unwrap();
     let c = Cancel::default();
     let expected = db.snapshot_id().unwrap();
     let template = db.read(&c, |s| s.record(GameId(1))).unwrap();
@@ -818,9 +849,10 @@ fn durable_receipt_survives_process_death_before_acknowledgment() {
     }
 
     let root = scratch();
-    let path = root.0.join("db");
+    let path = root.0.join("db.pbyte");
     let c = Cancel::default();
-    let db = NativeDatabase::create(&path, IndexOptions::REFERENCE, opts()).unwrap();
+    let db =
+        NativeDatabase::create_research_indexed(&path, IndexOptions::REFERENCE, opts()).unwrap();
     db.import_pgn(Input::new(PGN), 2, &c).unwrap();
     let expected = db.snapshot_id().unwrap();
     let template = db.read(&c, |s| s.record(GameId(1))).unwrap();
@@ -891,13 +923,14 @@ fn durable_receipt_survives_process_death_before_acknowledgment() {
 #[test]
 fn durable_map_full_rolls_back_mutations_and_receipt() {
     let root = scratch();
-    let path = root.0.join("map-full");
+    let path = root.0.join("map-full.pbyte");
     let c = Cancel::default();
     let options = NativeOptions {
         map_bytes: 2 * 1024 * 1024,
         ..opts()
     };
-    let db = NativeDatabase::create(&path, IndexOptions::COMPACT, options).unwrap();
+    let db =
+        NativeDatabase::create_research_indexed(&path, IndexOptions::COMPACT, options).unwrap();
     db.import_pgn(Input::new(PGN), 2, &c).unwrap();
     let before = db.snapshot_id().unwrap();
     let template = db.read(&c, |s| s.record(GameId(1))).unwrap();
@@ -941,8 +974,8 @@ fn durable_map_full_rolls_back_mutations_and_receipt() {
 #[test]
 fn durable_receipt_visibility_follows_pinned_snapshot() {
     let root = scratch();
-    let db = NativeDatabase::create(
-        &root.0.join("pinned-receipt"),
+    let db = NativeDatabase::create_research_indexed(
+        &root.0.join("pinned-receipt.pbyte"),
         IndexOptions::PERSONAL,
         opts(),
     )
@@ -990,7 +1023,12 @@ fn durable_receipt_visibility_follows_pinned_snapshot() {
 fn advanced_count_free_pages_seek_and_preserve_counted_results() {
     let root = scratch();
     let c = Cancel::default();
-    let db = NativeDatabase::create(&root.0.join("seek"), IndexOptions::PERSONAL, opts()).unwrap();
+    let db = NativeDatabase::create_research_indexed(
+        &root.0.join("seek.pbyte"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
     db.import_pgn(Input::new(PGN.repeat(40)), 16, &c).unwrap();
     let sid = db.snapshot_id().unwrap();
     db.commit(
@@ -1135,8 +1173,8 @@ fn advanced_count_free_pages_seek_and_preserve_counted_results() {
 fn borrowed_opening_aggregation_matches_complete_occurrences() {
     let root = scratch();
     let c = Cancel::default();
-    let db = NativeDatabase::create(
-        &root.0.join("opening-borrow"),
+    let db = NativeDatabase::create_research_indexed(
+        &root.0.join("opening-borrow.pbyte"),
         IndexOptions::COMPACT,
         opts(),
     )
@@ -1229,8 +1267,8 @@ fn borrowed_opening_aggregation_matches_complete_occurrences() {
 fn reference_opening_planner_preserves_rare_postings_and_common_root_replay() {
     let root = scratch();
     let c = Cancel::default();
-    let db = NativeDatabase::create(
-        &root.0.join("opening-cost"),
+    let db = NativeDatabase::create_research_indexed(
+        &root.0.join("opening-cost.pbyte"),
         IndexOptions::REFERENCE,
         opts(),
     )
@@ -1285,8 +1323,8 @@ fn scope_only_projection_keeps_imported_and_authored_record_eligibility() {
     use plybyte::records::{Eligibility, RecordKind};
     let root = scratch();
     let c = Cancel::default();
-    let db = NativeDatabase::create(
-        &root.0.join("scope-projection"),
+    let db = NativeDatabase::create_research_indexed(
+        &root.0.join("scope-projection.pbyte"),
         IndexOptions::PERSONAL,
         opts(),
     )
@@ -1347,8 +1385,12 @@ fn scope_only_projection_keeps_imported_and_authored_record_eligibility() {
 fn projected_variation_search_keeps_branch_identity_and_scope() {
     let root = scratch();
     let c = Cancel::default();
-    let db =
-        NativeDatabase::create(&root.0.join("variations"), IndexOptions::PERSONAL, opts()).unwrap();
+    let db = NativeDatabase::create_research_indexed(
+        &root.0.join("variations.pbyte"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
     db.import_pgn(Input::new(PGN), 2, &c).unwrap();
     let q = advanced::FragmentQuery {
         look_for: advanced::parse_fragment("Pe2").unwrap(),
@@ -1385,8 +1427,8 @@ fn projected_variation_search_keeps_branch_identity_and_scope() {
 #[test]
 fn windows_public_handle_refuses_second_owner_and_releases_on_drop() {
     let root = scratch();
-    let path = root.0.join("exclusive");
-    let db = NativeDatabase::create(&path, IndexOptions::COMPACT, opts()).unwrap();
+    let path = root.0.join("exclusive.pbyte");
+    let db = NativeDatabase::create_research_indexed(&path, IndexOptions::COMPACT, opts()).unwrap();
     assert!(matches!(
         NativeDatabase::open(&path, opts()),
         Err(Error::Busy)
@@ -1395,7 +1437,7 @@ fn windows_public_handle_refuses_second_owner_and_releases_on_drop() {
         NativeDatabase::open_read_only(&path, opts()),
         Err(Error::Busy)
     ));
-    let alias = root.0.join(".").join("exclusive");
+    let alias = root.0.join(".").join("exclusive.pbyte");
     assert!(matches!(
         NativeDatabase::open(&alias, opts()),
         Err(Error::Busy)
@@ -1413,8 +1455,12 @@ fn windows_public_handle_refuses_second_owner_and_releases_on_drop() {
 #[test]
 fn adaptive_opening_selection_preserves_exact_fallback_and_mutations() {
     let root = scratch();
-    let db =
-        NativeDatabase::create(&root.0.join("adaptive"), IndexOptions::COMPACT, opts()).unwrap();
+    let db = NativeDatabase::create_research_indexed(
+        &root.0.join("adaptive.pbyte"),
+        IndexOptions::COMPACT,
+        opts(),
+    )
+    .unwrap();
     let c = Cancel::default();
     db.import_pgn(Input::new(PGN), 2, &c).unwrap();
     let e4 = Start::Fen {
@@ -1497,83 +1543,6 @@ fn adaptive_opening_selection_preserves_exact_fallback_and_mutations() {
     db.close();
 }
 
-/// Explicit CI qualification against the frozen developer-preview CLI.
-/// The old process must finish before opening a new native handle.
-#[test]
-fn qualify_old_writer_preserves_native_receipts() {
-    let Some(old) = std::env::var_os("PLYBYTE_OLD_PREVIEW_CLI") else {
-        eprintln!("old CLI qualification requires PLYBYTE_OLD_PREVIEW_CLI");
-        return;
-    };
-    let old = PathBuf::from(old);
-    let root = scratch();
-    let path = root.0.join("old-writer.pb");
-    let c = Cancel::default();
-    let db = NativeDatabase::create(&path, IndexOptions::PERSONAL, opts()).unwrap();
-    db.import_pgn(Input::new(PGN), 2, &c).unwrap();
-    let expected = db.snapshot_id().unwrap();
-    let record = db.read(&c, |s| s.record(GameId(1))).unwrap();
-    let key = MutationKey([79; 16]);
-    let receipt = db
-        .commit_idempotent(
-            expected,
-            key,
-            vec![Mutation::InsertRecord(record.clone())],
-            &c,
-        )
-        .unwrap();
-    let cached = db
-        .configure_opening_cache(receipt.snapshot, &[Start::Standard], &c)
-        .unwrap();
-    db.close();
-
-    let command = |args: &[&std::ffi::OsStr]| {
-        let output = std::process::Command::new(&old)
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "legacy command failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        output.stdout
-    };
-    fn os(s: &str) -> &std::ffi::OsStr {
-        std::ffi::OsStr::new(s)
-    }
-    // Use only supported old public operations. The old writer has no
-    // knowledge of receipt keys and must leave them untouched.
-    let _ = command(&[os("delete"), path.as_os_str(), os("2")]);
-    let _ = command(&[os("verify"), path.as_os_str()]);
-    let copy = root.0.join("old-compact.pb");
-    let _ = command(&[os("compact"), path.as_os_str(), copy.as_os_str()]);
-    for path in [&path, &copy] {
-        let db = NativeDatabase::open(path, opts()).unwrap();
-        let sid = db.snapshot_id().unwrap();
-        assert_eq!(sid.source, cached.source);
-        assert_eq!(sid.generation, cached.generation + 1);
-        assert_eq!(
-            db.read(&c, |s| s.mutation_receipt(key)).unwrap(),
-            Some(receipt.clone())
-        );
-        assert_eq!(db.read(&c, |s| s.verify()).unwrap(), 2);
-        assert_eq!(db.read(&c, |s| s.opening_cache_count()).unwrap(), 1);
-        assert_eq!(
-            db.commit_idempotent(
-                expected,
-                key,
-                vec![Mutation::InsertRecord(record.clone())],
-                &c
-            )
-            .unwrap(),
-            receipt
-        );
-        assert_eq!(db.snapshot_id().unwrap(), sid);
-        db.close();
-    }
-}
-
 /// Isolated hosted Linux volume, never the server root filesystem.
 /// The configured map is larger than the entire temporary filesystem.
 #[cfg(target_os = "linux")]
@@ -1584,10 +1553,10 @@ fn qualify_filesystem_exhaustion_preserves_durable_prefix() {
         return;
     };
     let volume = PathBuf::from(volume);
-    let path = volume.join("filesystem-full.pb");
+    let path = volume.join("filesystem-full.pbyte");
     assert!(!path.exists());
     let c = Cancel::default();
-    let db = NativeDatabase::create(&path, IndexOptions::COMPACT, opts()).unwrap();
+    let db = NativeDatabase::create_research_indexed(&path, IndexOptions::COMPACT, opts()).unwrap();
     db.import_pgn(Input::new(PGN), 2, &c).unwrap();
     let expected = db.snapshot_id().unwrap();
     let template = db.read(&c, |s| s.record(GameId(1))).unwrap();
@@ -1647,8 +1616,12 @@ fn canonical_query_uses_public_pinned_reader() {
     use plybyte::query as q;
     let root = scratch();
     let c = Cancel::default();
-    let db =
-        NativeDatabase::create(&root.0.join("shared"), IndexOptions::PERSONAL, opts()).unwrap();
+    let db = NativeDatabase::create_research_indexed(
+        &root.0.join("shared.pbyte"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
     db.import_pgn(Input::new(PGN), 2, &c).unwrap();
     let window = q::Window::new(
         1,
@@ -1704,8 +1677,12 @@ fn reference_id_pages_match_unindexed_rows_and_preserve_old_offset_cursors() {
     use sha2::{Digest, Sha256};
     let root = scratch();
     let c = Cancel::default();
-    let db =
-        NativeDatabase::create(&root.0.join("page.db"), IndexOptions::COMPACT, opts()).unwrap();
+    let db = NativeDatabase::create_research_indexed(
+        &root.0.join("page.pbyte"),
+        IndexOptions::COMPACT,
+        opts(),
+    )
+    .unwrap();
     db.import_pgn(Input::new(PGN), 2, &c).unwrap();
     let metadata = Query {
         filter: Filter::All,
@@ -1799,8 +1776,8 @@ fn reference_id_pages_match_unindexed_rows_and_preserve_old_offset_cursors() {
 fn shared_explorer_selective_postings_equal_native_replay() {
     use plybyte::query as q;
     let root = scratch();
-    let db = NativeDatabase::create(
-        &root.0.join("shared-explorer-posting"),
+    let db = NativeDatabase::create_research_indexed(
+        &root.0.join("shared-explorer-posting.pbyte"),
         IndexOptions::REFERENCE,
         opts(),
     )
@@ -1882,8 +1859,8 @@ fn shared_explorer_selective_postings_equal_native_replay() {
 fn shared_explorer_adaptive_metadata_first_preserves_exact_results() {
     use plybyte::query as q;
     let root = scratch();
-    let db = NativeDatabase::create(
-        &root.0.join("adaptive-explorer"),
+    let db = NativeDatabase::create_research_indexed(
+        &root.0.join("adaptive-explorer.pbyte"),
         IndexOptions::REFERENCE,
         opts(),
     )
@@ -1941,8 +1918,12 @@ fn shared_explorer_adaptive_metadata_first_preserves_exact_results() {
 fn shared_root_fast_path_respects_custom_starts_and_wire_cursor() {
     use plybyte::query as q;
     let root = scratch();
-    let db = NativeDatabase::create(&root.0.join("custom-root"), IndexOptions::PERSONAL, opts())
-        .unwrap();
+    let db = NativeDatabase::create_research_indexed(
+        &root.0.join("custom-root.pbyte"),
+        IndexOptions::PERSONAL,
+        opts(),
+    )
+    .unwrap();
     let c = Cancel::default();
     let pgn = r#"[Event "Standard"]
 [Result "*"]

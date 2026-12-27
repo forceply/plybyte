@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Native, transactional chess database engine for Rust.</strong><br />
-  Compact binary storage · durable edits · configurable indexes · chess-aware search. Experimental; not yet published.
+  Compact binary storage · durable edits · Compact, Balanced, and Extended profiles · chess-aware search.
 </p>
 
 <p align="center">
@@ -23,33 +23,33 @@
 
 ## Pre-1.0 0.3.0 release candidate
 
-PlyByte 0.3.0 is a pre-1.0 native Rust library and CLI release candidate (not yet published to crates.io until separate owner authorization). Pre-1.0 APIs and on-disk `.pb` layouts carry no physical-format freeze promise; keep canonical JSONL backups (`plybyte export db.pb backup.jsonl`).
+PlyByte 0.3.0 is a pre-1.0 native Rust library and CLI release candidate (not yet published to crates.io until separate owner authorization). All databases use a single `.pbyte` LMDB 1.0.3 format (`PBYTE030`, format revision `1`, index version `1`) with no backward compatibility to unpublished experimental schemas. Pre-1.0 APIs and on-disk `.pbyte` layouts carry no physical-format freeze promise; keep canonical JSONL backups (`plybyte export masters.pbyte backup.jsonl`).
 
-### Storage profiles (one `.pb` format, identical semantics)
+### Storage profiles (one `.pbyte` format, identical semantics)
 
-All three public profiles share a single authoritative `.pb` LMDB 1.0.3 environment, identical logical records, and exact query/witness semantics (see [ADR-007](docs/adr-007-final-native-profiles.md)):
+All three public profiles share one authoritative `.pbyte` file format, identical logical records, and exact query, opening, and witness semantics (see [ADR-007](docs/adr-007-final-native-profiles.md)):
 
 | Profile | Role | Standard 1M size | Rich 100K size | Notes |
 |---|---|---:|---:|---|
-| **`Compact`** | Minimum footprint, transfer, archives, bulk staging | `407.19 MB` (`1.00×`) | `147.54 MB` (`1.00×`) | Exact native replay fallback; no mandatory index tables |
-| **`Adaptive`** *(default)* | Balanced everyday search & opening exploration | `672.20 MB` (`1.65×`) | `203.88 MB` (`1.38×`) | V7 routed cold fingerprints (conservative candidates verified by exact replay), learned hot rows, packed metadata shards; optional `--material-bounds` (`+34.68 MB` at 1M) |
-| **`ExtendedAdaptive`** | Fast dense occurrence & witness streaming | `859.59 MB` (`2.11×`) | `215.46 MB` (`1.46×`) | Adaptive + transactional compact-span occurrence layer (`density32`, `span 16,384`); exact fallback on every uncovered position |
+| **`Compact`** | Minimum footprint, transfer, archives, bulk staging | `407.19 MB` (`1.00×`) | `147.54 MB` (`1.00×`) | Exact native replay fallback; no mandatory acceleration tables |
+| **`Balanced`** *(default)* | Everyday search and opening exploration | `664.60 MB` (`1.63×`) | `203.71 MB` (`1.38×`) | V7 routed cold fingerprints (conservative candidates verified by exact replay), learned exact hot rows, packed metadata indexes, prepared opening acceleration; optional `--material-bounds` |
+| **`Extended`** | Fast dense occurrence and witness streaming | `879.62 MB` (`2.16×`) | `216.31 MB` (`1.47×`) | `Balanced` plus transactionally maintained compact-span complete-occurrence acceleration (`density32`, `span 16,384`); exact fallback on every uncovered position |
 
-Legacy `Full` / `Reference` (`4.90 GB` / `22.7 min` build at 1M) is retained strictly as a benchmark control under the non-default `research` feature, not a public profile.
+Legacy `Full` / `Reference` (`4.90 GB` / `22.7 min` build at 1M) is retained strictly as a non-default `research` comparison control, not a supported public profile.
 
 ### What PlyByte offers
 
-- **Transactional editing:** official LMDB 1.0.3 (`4 KiB` portable pages), snapshot-scoped MVCC reads, durable insert/replace/delete, idempotent commit receipts, explicit conflict handling, and verified compacted copies.
+- **Transactional editing:** official LMDB 1.0.3 (`4 KiB` portable pages), snapshot-scoped MVCC reads, durable insert/replace/delete, idempotent commit receipts, explicit conflict handling, and lock-free distributable compacted `.pbyte` copies.
 - **Chess-aware search:** typed metadata, exact positions, fragments, material and pawn conditions, annotation membership, variations, move windows, persistence, exact counts, bounded cursor pagination, and streamed clause-attributed witnesses.
 - **Native opening exploration:** continuation statistics, ranked game pages, and snapshot-bound reusable preparation (`PreparedOpeningExplorer`).
 - **Direct interchange:** strict annotated PGN, canonical logical JSONL, and optional direct ChessBase (`CBH`/`2CBH`) import via published `cbvault 0.9.1` without intermediate PGN.
 - **Shared ForcePly foundation:** `chessdb 0.5.0`, `chessdb-exec 0.5.0`, `gigachess 0.6.0`, `Board96` positions, and compact 16-bit `moves2`.
 
-## Measured profile performance and trade-offs
+## Measured profile performance and honest trade-offs
 
-Measured on the same `ubuntu-24.04` runner over the verified public CC0 1,000,000-game standard corpus (`70,687,702` position occurrences) and 100,000-game richly annotated corpus (`18,874,280` occurrences), with 100% canonical SHA-256 identity parity across all profiles (CI run `52029302884`, artifacts `17944183146` and `17947083943`):
+Measured on `ubuntu-24.04` over the verified public CC0 1,000,000-game standard corpus (`70,687,702` position occurrences) and 100,000-game richly annotated corpus (`18,874,280` occurrences), with 100% canonical SHA-256 parity across all profiles (see [docs/performance-0.3.md](docs/performance-0.3.md) and [ADR-007](docs/adr-007-final-native-profiles.md) for raw run IDs, artifact hashes, and workload bounds):
 
-| Standard 1M workload (median ms) | `Compact` | `Adaptive` | `ExtendedAdaptive` | `Legacy Full` *(control)* |
+| Standard 1M workload (warm median ms) | `Compact` | `Balanced` *(default)* | `Extended` | `Legacy Full` *(control)* |
 |---|---:|---:|---:|---:|
 | Exact dense `1.e4` page (`559,527` hits) | `999.75` | `0.07–0.16` | `0.07–0.16` | `0.034` |
 | Exact sparse recurring page (`2` hits) | `8,632.60` | `0.28–0.38` | `0.28–0.38` | `8,637.41` |
@@ -59,13 +59,14 @@ Measured on the same `ubuntu-24.04` runner over the verified public CC0 1,000,00
 | Opening `1.e4` filtered event (prepared) | `2,411.94` | `764.70` | `764.70` | `1,247.06` |
 | Full witnesses `1.e4` (`563,400` wits) | `9,338.84` | `5,084.18` | **`49.80`** | `109.88` |
 | 32-position game sweep (`540,840` wits) | `294,612.16` | `5,124.60` | **`54.27`** | `110.64` |
-| 16 rare-recurring witnesses (`2–3` hits) | `148,727.11` | `5.24–5.84` | **`4.21`** | `0.084` |
 | 16 deep-singleton witnesses (`1` hit) | `148,714.67` | `7.31–7.92` | **`6.82`** | `0.278` |
+| 1M durable single-record edit (median / p95) | `0.53 / 1.19` | `1.53 / 2.04` | `2.17 / 3.58` | — |
 
-**Honest limitations:**
-- `ExtendedAdaptive` covers positions occurring >= 32 times (`30/72` held-out depth probes at 1M, `100%` at plies 2 and 4). Uncovered deep singletons fall back to Adaptive routed candidates + exact replay (`~0.43 ms/query` vs `~0.017 ms/query` on `Legacy Full`), trading that margin to save `~4.04 GB` of storage and `~22 minutes` of build time at 1M.
-- Fragment and multi-ply persistence queries without selective metadata/exact filters still scan and replay records (`fragment_pawn_center` ~`3.85 s` at 1M).
-- Official SCID C++ remains faster on dedicated read-only mainline opening/count fast paths; see [ADR-007](docs/adr-007-final-native-profiles.md) and [performance evidence](docs/performance-0.3.md) for cross-driver comparisons and comparability caveats.
+**Scope & honest limitations:**
+- Warm indexed timings exclude import and initial profile construction (`1M`: `Compact` `12.9 s`, `Balanced` `145.5 s`, `Extended` `304.1 s` ready+verified) and are not universal speed claims across every workload.
+- `Extended` accelerates positions occurring `>= 32` times (`30,750` positions at 1M, `100%` of held-out plies 2 and 4). Uncovered deep singletons fall back cleanly to `Balanced` routed candidates + exact replay (`~0.43 ms/query` vs `~0.017 ms/query` on `Legacy Full`), deliberately saving `~4.0 GB` and `~18–22 min` of build cost at 1M.
+- Unindexed fragment and multi-ply persistence scans still replay records (`fragment_pawn_center` `~3.85 s` at 1M).
+- On unfiltered `all` counted pages, official SCID C++ (`0.00013 ms` at 100K) remains faster than PlyByte (`0.0011–0.0016 ms`), while `Balanced`/`Extended` are substantially faster on indexed event, root, and `1.e4` pages (`0.0035 / 0.0013 / 0.016 ms` vs SCID `1.089 / 0.188 / 1.866 ms`).
 
 ## Architecture
 
@@ -75,24 +76,20 @@ Measured on the same `ubuntu-24.04` runner over the verified public CC0 1,000,00
 | `chessdb` / `chessdb-exec` | Shared typed record, capability, query, witness, cancellation, and explorer contracts (`0.5.0`) |
 | `gigachess` | Sole chess rules implementation, `Board96`, and `moves2` (`0.6.0`) |
 | `plybyte-core` | Storage-independent logical records, strict PGN, and canonical JSONL interchange |
-| `plybyte-native` / `plybyte-index` | Binary split storage, V7 routed/hot/metadata/occurrence acceleration, exact validation |
+| `plybyte-native` / `plybyte-index` | Binary split `.pbyte` storage, V7 routed/hot/metadata/occurrence acceleration, exact validation |
 | `plybyte-heed3` / `plybyte-lmdb-sys` | Single authoritative LMDB 1.0.3 storage engine and atomic transactions |
-
-No separate SQL storage or mandatory second database engine. Persistent acceleration and preparation are choices, not prerequisites for opening a compact database. Source-local identity, read snapshots and transaction generations are explicit.
 
 ## Getting started
 
-Once 0.3.0 is published, download the verified native CLI ZIP for your platform from GitHub Releases, or build from source with `cargo build --locked --release -p plybyte-cli`:
+Build from source with `cargo build --locked --release -p plybyte-cli` (or download the verified platform CLI archive once 0.3.0 is published):
 
 ```sh
-plybyte --help
-plybyte create games.pb adaptive
-plybyte import games.pb games.pgn
-plybyte search games.pb --player Alpha --limit 25 --count
-plybyte fragment games.pb Pe4 1 40 25
-plybyte opening games.pb
-plybyte profile games.pb extended
-plybyte export games.pb backup.jsonl
+plybyte create masters.pbyte
+plybyte import masters.pbyte masters.pgn
+plybyte profile masters.pbyte
+plybyte profile masters.pbyte extended
+plybyte prepare-profile-copy masters.pbyte archive.pbyte compact
+plybyte export masters.pbyte backup.jsonl
 ```
 
 For Rust applications:
@@ -107,14 +104,14 @@ plybyte = "0.3.0"
 ```rust,ignore
 use plybyte::{NativeDatabase, NativeOptions, ProfileOptions};
 
-let db = NativeDatabase::create_profile(
-    std::path::Path::new("games.pb"),
-    ProfileOptions::ADAPTIVE,
+let db = NativeDatabase::create(
+    std::path::Path::new("masters.pbyte"),
+    ProfileOptions::BALANCED,
     NativeOptions::default(),
 )?;
 ```
 
-See [crates/plybyte/README.md](crates/plybyte/README.md), [crates/plybyte/tests/portfolio_profiles.rs](crates/plybyte/tests/portfolio_profiles.rs), and [crates/plybyte/tests/canonical_native.rs](crates/plybyte/tests/canonical_native.rs) for complete examples.
+See [crates/plybyte/README.md](crates/plybyte/README.md), [crates/plybyte/tests/portfolio_profiles.rs](crates/plybyte/tests/portfolio_profiles.rs), and [crates/plybyte/tests/canonical_native.rs](crates/plybyte/tests/canonical_native.rs).
 
 ## Packages
 
@@ -122,24 +119,22 @@ See [crates/plybyte/README.md](crates/plybyte/README.md), [crates/plybyte/tests/
 | --- | --- |
 | `plybyte` | Public Rust facade |
 | `plybyte-core` | Logical records, strict PGN, and canonical JSONL interchange |
-| `plybyte-native` | LMDB-backed transactional storage, profiles, and query execution |
+| `plybyte-native` | LMDB-backed `.pbyte` transactional storage, profiles, and query execution |
 | `plybyte-index` | Native position/occurrence codecs and search primitives |
 | `plybyte-heed3` | Native LMDB wrapper integration |
 | `plybyte-lmdb-sys` | Qualified native LMDB 1.0.3 bindings (pre-generated; no default `libclang`) |
 
-The CLI (`plybyte-cli`) is distributed separately as six native executables (Linux, macOS, Windows on x64 and ARM64), not a seventh registry crate. The last five crates are implementation components; ordinary applications should depend on the public facade. The non-default `research` feature exposes qualification controls, not a supported consumer query API. Python and npm bindings are not part of 0.3.0.
+The CLI (`plybyte-cli`) is distributed separately as six native executables (Linux, macOS, Windows on x64 and ARM64), not a seventh crates.io package. Python and npm bindings are deferred and outside 0.3.0 scope.
 
 ## ForcePly ecosystem
-
-PlyByte 0.3.0 is a pre-1.0 native release candidate (not yet published to crates.io).
 
 - **ChessDB** (`0.5.0`) — Shared typed query, record, and capability contracts (`forceply/chessdb`).
 - **GigaChess Rust** (`0.6.0`) — Native chess rules, `Board96`, and `moves2` (`forceply/gigachess-rs`).
 - **CBVault** (`0.9.1`) — Read ChessBase databases, opening books, and archives directly (`itshak/cbvault`).
 - **ScidVault** (`0.3.0`) — Read SCID v3/v4/v5 and export fresh SI4 databases (`forceply/scidvault`).
-- **PgnVault** (`0.2.0`) — Parse, validate, stream, and edit PGN (`forceply/pgnvault`).
+- **PgnVault** (`0.2.0`) — Parse, validate, stream, and edit PGN (`forceply/pgnvault`; shared integration deferred pending strict PGN contract parity).
 
-Choose only the libraries you need. Each is independently distributed; check the ForcePly compatibility matrix before combining published Rust versions. See [ADR-007 Final Profiles](docs/adr-007-final-native-profiles.md) and [release/README.md](release/README.md).
+See [ADR-007](docs/adr-007-final-native-profiles.md), [performance evidence](docs/performance-0.3.md), [CHANGELOG.md](CHANGELOG.md), and [release/README.md](release/README.md).
 
 ## License
 

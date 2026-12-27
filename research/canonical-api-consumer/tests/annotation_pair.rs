@@ -5,7 +5,7 @@ use cbvault::bridge::Database;
 use cbvault::query::{contracts as cq, NativeQuerySession};
 use cbvault_fixtures::{twocbh, TempDb};
 use gigachess::Board;
-use plybyte::{query as q, Cancel, IndexOptions, NativeDatabase, NativeOptions};
+use plybyte::{query as q, Cancel, NativeDatabase, NativeOptions, ProfileOptions};
 use q::annotation::{Attachment, Criterion, Demand, Inventory, Kind, Predicate, Scope, Value};
 use q::Capabilities;
 use std::time::Duration;
@@ -53,8 +53,8 @@ fn coordinated_plain_annotations_and_explicit_inventory() {
     );
     let c = Cancel::default();
     let db = NativeDatabase::create(
-        &temp.path(".pb"),
-        IndexOptions::PERSONAL,
+        &temp.path(".pbyte"),
+        ProfileOptions::BALANCED,
         NativeOptions {
             map_bytes: 128 * 1024 * 1024,
             max_read_age: Duration::from_secs(30),

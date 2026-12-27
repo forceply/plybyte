@@ -11,8 +11,8 @@ def run(*args):
 def percentile(xs,p):
     xs=sorted(xs);return xs[min(len(xs)-1,int(p*len(xs)))]
 with tempfile.TemporaryDirectory(prefix="plybyte-mp-") as d:
-    root=pathlib.Path(d);db=root/"test.pb"
-    run(cli,"create",db,"adaptive");run(cli,"import",db,source)
+    root=pathlib.Path(d);db=root/"test.pbyte"
+    run(cli,"create",db,"balanced");run(cli,"import",db,source)
     starts=root/"starts.json";starts.write_text('["Standard"]')
     run(cli,"opening-cache",db,starts)
     before=run(cli,"stats",db)
@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory(prefix="plybyte-mp-") as d:
         # Compare cached results after the whole trace to a forced fallback.
         opening=run(cli,"opening",db);run(cli,"opening-cache",db,"clear")
         assert run(cli,"opening",db)==opening
-        compact=root/"compact.pb";run(cli,"compact",db,compact)
+        compact=root/"compact.pbyte";run(cli,"compact",db,compact)
         assert run(cli,"verify",compact)["verified"]==after["records"]
         rr=[n for r in reads for n in r["read_us"]]
         report={"complete":True,"before":before,"after":after,"held":old,"writer":w,"readers":reads,"stale":stale,"cancel":cancelled,"read_median_us":statistics.median(rr),"read_p95_us":percentile(rr,.95),"write_median_us":statistics.median(w["write_us"]),"write_p95_us":percentile(w["write_us"],.95),"compacted_bytes":compact.stat().st_size}

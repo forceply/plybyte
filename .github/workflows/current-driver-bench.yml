@@ -1,6 +1,6 @@
 name: Current published native driver comparison
 # Unified published ForcePly stack: ChessDB 0.5.0 / GigaChess 0.6.0 /
-# CBVault 0.9.1 / ScidVault 0.3.0 / PlyByte 0.3.0 (Compact, Adaptive, ExtendedAdaptive).
+# CBVault 0.9.1 / ScidVault 0.3.0 / PlyByte 0.3.0 (Compact, Balanced, Extended).
 on:
   workflow_dispatch:
 permissions:

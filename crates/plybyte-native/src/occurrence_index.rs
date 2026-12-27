@@ -1,13 +1,13 @@
-//! Production Extended Adaptive compact-span complete-occurrence accelerator.
+//! Production Extended compact-span complete-occurrence accelerator.
 //!
 //! Stored inside the same authoritative LMDB environment (`meta` table under
-//! `pb-occ-v1-*` keys) and maintained atomically in the same write transaction
+//! `pbyte-occ-v1-*` keys) and maintained atomically in the same write transaction
 //! as logical records and `Snapshot::generation`.
 //!
-//! Coverage is explicit and exact: every position key present in `pb-occ-v1/k/`
+//! Coverage is explicit and exact: every position key present in `pbyte-occ-v1/k/`
 //! has complete, sorted, verified `Hit` rows across all games and all variations
-//! in `pb-occ-v1/o/<40B key><8B group_be>`. Any position not present in
-//! `pb-occ-v1/k/` (or any seal whose generation does not match `sid.generation`)
+//! in `pbyte-occ-v1/o/<40B key><8B group_be>`. Any position not present in
+//! `pbyte-occ-v1/k/` (or any seal whose generation does not match `sid.generation`)
 //! returns `Ok(false)` / `Ok(None)` so callers automatically use exact fallback.
 
 use super::*;
@@ -20,16 +20,16 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 type Key = [u8; 40];
 
-const SEAL_KEY: &[u8] = b"pb-occ-v1-state";
-const DIR_PREFIX: &[u8] = b"pb-occ-v1/k/";
-const OCC_PREFIX: &[u8] = b"pb-occ-v1/o/";
+const SEAL_KEY: &[u8] = b"pbyte-occ-v1-state";
+const DIR_PREFIX: &[u8] = b"pbyte-occ-v1/k/";
+const OCC_PREFIX: &[u8] = b"pbyte-occ-v1/o/";
 const VERSION: u8 = 1;
 const SEAL_BYTES: usize = 65;
 
 const DOMAIN_DIR: u8 = 71;
 const DOMAIN_OCC: u8 = 72;
 
-/// Default Extended Adaptive occurrence policy constants.
+/// Default Extended occurrence policy constants.
 /// Updated strictly from measured 100K/1M matrix evidence.
 pub(crate) const DEFAULT_THRESHOLD: u32 = 32;
 pub(crate) const DEFAULT_SPAN: u64 = 16_384;
@@ -73,42 +73,46 @@ pub(super) struct Seal {
     pub(super) selected_count: u64,
 }
 
-fn dir_key(k: &Key) -> [u8; 52] {
-    let mut out = [0u8; 52];
-    out[..12].copy_from_slice(DIR_PREFIX);
-    out[12..].copy_from_slice(k);
+const DIR_KEY_LEN: usize = DIR_PREFIX.len() + 40;
+const OCC_PREFIX_LEN: usize = OCC_PREFIX.len() + 40;
+const OCC_KEY_LEN: usize = OCC_PREFIX_LEN + 8;
+
+fn dir_key(k: &Key) -> [u8; DIR_KEY_LEN] {
+    let mut out = [0u8; DIR_KEY_LEN];
+    out[..DIR_PREFIX.len()].copy_from_slice(DIR_PREFIX);
+    out[DIR_PREFIX.len()..].copy_from_slice(k);
     out
 }
 
-fn occ_prefix(k: &Key) -> [u8; 52] {
-    let mut out = [0u8; 52];
-    out[..12].copy_from_slice(OCC_PREFIX);
-    out[12..].copy_from_slice(k);
+fn occ_prefix(k: &Key) -> [u8; OCC_PREFIX_LEN] {
+    let mut out = [0u8; OCC_PREFIX_LEN];
+    out[..OCC_PREFIX.len()].copy_from_slice(OCC_PREFIX);
+    out[OCC_PREFIX.len()..].copy_from_slice(k);
     out
 }
 
-fn occ_key(k: &Key, group: u64) -> [u8; 60] {
-    let mut out = [0u8; 60];
-    out[..12].copy_from_slice(OCC_PREFIX);
-    out[12..52].copy_from_slice(k);
-    out[52..].copy_from_slice(&group.to_be_bytes());
+fn occ_key(k: &Key, group: u64) -> [u8; OCC_KEY_LEN] {
+    let mut out = [0u8; OCC_KEY_LEN];
+    out[..OCC_PREFIX.len()].copy_from_slice(OCC_PREFIX);
+    out[OCC_PREFIX.len()..OCC_PREFIX_LEN].copy_from_slice(k);
+    out[OCC_PREFIX_LEN..].copy_from_slice(&group.to_be_bytes());
     out
 }
 
 fn parse_occ_key(raw: &[u8]) -> Result<(Key, u64)> {
-    if raw.len() != 60 || !raw.starts_with(OCC_PREFIX) {
+    if raw.len() != OCC_KEY_LEN || !raw.starts_with(OCC_PREFIX) {
         return Err(bad("extended occurrence row key"));
     }
-    let key: Key = raw[12..52].try_into().unwrap();
-    let group = u64::from_be_bytes(raw[52..60].try_into().unwrap());
+    let key: Key = raw[OCC_PREFIX.len()..OCC_PREFIX_LEN].try_into().unwrap();
+    let group = u64::from_be_bytes(raw[OCC_PREFIX_LEN..OCC_KEY_LEN].try_into().unwrap());
     Ok((key, group))
 }
 
 fn parse_dir_key(raw: &[u8]) -> Result<Key> {
-    if raw.len() != 52 || !raw.starts_with(DIR_PREFIX) {
+    if raw.len() != DIR_KEY_LEN || !raw.starts_with(DIR_PREFIX) {
         return Err(bad("extended occurrence directory key"));
     }
-    Ok(raw[12..52].try_into().unwrap())
+    Ok(raw[DIR_PREFIX.len()..DIR_KEY_LEN].try_into().unwrap())
 }
 
 fn decode_seal(v: &[u8]) -> Result<Seal> {
@@ -194,7 +198,7 @@ pub(super) fn advance(
     Ok(())
 }
 
-/// Atomically remove all `pb-occ-v1-*` keys inside the current write transaction.
+/// Atomically remove all `pbyte-occ-v1-*` keys inside the current write transaction.
 pub(super) fn clear(tables: Tables, t: &mut RwTxn, c: &Cancel) -> Result<()> {
     tables.meta.delete(t, SEAL_KEY).map_err(io)?;
     for prefix in [DIR_PREFIX, OCC_PREFIX] {
@@ -379,14 +383,14 @@ fn select_positions(
         .map(|(k, _)| k)
         .collect();
     // Always seed standard opening anchors when the corpus is below threshold
-    // so small ExtendedAdaptive databases still demonstrate and exercise live coverage.
+    // so small Extended databases still demonstrate and exercise live coverage.
     if selected.is_empty() {
         selected = anchor_seed_keys()?;
     }
     Ok(selected)
 }
 
-/// Build or rebuild the production Extended Adaptive occurrence layer atomically
+/// Build or rebuild the production Extended occurrence layer atomically
 /// inside the caller's write transaction.
 pub(super) fn configure(
     tables: Tables,
@@ -633,7 +637,7 @@ fn build_witnesses_for_game(
 }
 
 /// Accelerated per-record witness lookup when the target position is covered by
-/// an active, generation-matched `pb-occ-v1` seal. Returns `Ok(None)` when the
+/// an active, generation-matched `pbyte-occ-v1` seal. Returns `Ok(None)` when the
 /// query is not covered (caller falls back to exact canonical replay).
 pub(super) fn try_record_witnesses(
     p: &Pinned<'_>,
@@ -784,7 +788,7 @@ pub(super) fn try_visit_exact_witnesses(
     Ok(true)
 }
 
-/// Accelerated exact-position ID page using covered `pb-occ-v1` occurrence rows
+/// Accelerated exact-position ID page using covered `pbyte-occ-v1` occurrence rows
 /// (handles both `Mainline` and `AllVariations`, finite windows, and `Sort::Id`).
 pub(super) fn try_exact_page(
     p: &Pinned<'_>,
@@ -905,8 +909,8 @@ pub(super) fn try_exact_page(
     }))
 }
 
-/// Independently reconstruct and verify every `pb-occ-v1/k/*` directory entry,
-/// every `pb-occ-v1/o/*` span row, and the sealed XOR-SHA256 digest.
+/// Independently reconstruct and verify every `pbyte-occ-v1/k/*` directory entry,
+/// every `pbyte-occ-v1/o/*` span row, and the sealed XOR-SHA256 digest.
 pub(super) fn verify(p: &Pinned<'_>, c: &Cancel) -> Result<usize> {
     let s = seal(p.tables, p.tx, p.sid)?
         .ok_or_else(|| bad("extended occurrence seal missing or stale"))?;

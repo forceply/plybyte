@@ -7,25 +7,25 @@ use std::{
 
 fn help() {
     println!(
-        "PlyByte {} native chess database CLI (pre-1.0 format)\n\
-    create DB [adaptive|compact|extended] [--material-bounds]\n\
-    import DB INPUT.pgn|INPUT.jsonl|INPUT.cbh|INPUT.2cbh\n\
-    get DB ID                  complete annotated record (JSON)\n\
-    search DB [--player NAME] [--event NAME] [--date RANGE] [--elo RANGE] [--eco RANGE]\n\
+        "PlyByte {} native chess database CLI (pre-1.0 .pbyte format)\n\
+    create DB.pbyte [compact|balanced|extended] [--material-bounds]\n\
+    import DB.pbyte INPUT.pgn|INPUT.jsonl|INPUT.cbh|INPUT.2cbh\n\
+    get DB.pbyte ID             complete annotated record (JSON)\n\
+    search DB.pbyte [--player NAME] [--event NAME] [--date RANGE] [--elo RANGE] [--eco RANGE]\n\
     [--sort id|year|strongest] [--limit N] [--cursor FILE] [--count]\n\
-    fragment DB PATTERN [FIRST] [LAST] [LIMIT]\n\
-    opening DB [FEN]            exact first-mainline statistics\n\
-    replace DB RECORD.json      complete typed record\n\
-    delete DB ID\n\
-    profile DB [adaptive|compact|extended] [--material-bounds]\n\
-    opening-cache DB [STARTS.json|clear]\n\
-    rebuild-indexes DB\n\
-    prepare-profile-copy DB DESTINATION [adaptive|compact|extended] [--material-bounds]\n\
-    reclaim-names DB\n\
-    verify DB\n\
-    compact DB DESTINATION\n\
-    export DB DESTINATION.pgn|DESTINATION.jsonl\n\
-    stats DB\n\
+    fragment DB.pbyte PATTERN [FIRST] [LAST] [LIMIT]\n\
+    opening DB.pbyte [FEN]      exact first-mainline statistics\n\
+    replace DB.pbyte RECORD.json  complete typed record\n\
+    delete DB.pbyte ID\n\
+    profile DB.pbyte [compact|balanced|extended] [--material-bounds]\n\
+    opening-cache DB.pbyte [STARTS.json|clear]\n\
+    rebuild-profile DB.pbyte\n\
+    prepare-profile-copy DB.pbyte DESTINATION.pbyte [compact|balanced|extended] [--material-bounds]\n\
+    reclaim-names DB.pbyte\n\
+    verify DB.pbyte\n\
+    compact DB.pbyte DESTINATION.pbyte\n\
+    export DB.pbyte DESTINATION.pgn|DESTINATION.jsonl\n\
+    stats DB.pbyte\n\
     contract | --version | native-summary PATH",
         env!("CARGO_PKG_VERSION")
     );
@@ -33,11 +33,11 @@ fn help() {
 type R<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 fn parse_profile(name: &str, material_bounds: bool) -> R<ProfileOptions> {
     let base = match name {
-        "compact" | "none" => ProfileOptions::COMPACT,
-        "adaptive" => ProfileOptions::ADAPTIVE,
-        "extended" | "extended-adaptive" => ProfileOptions::EXTENDED_ADAPTIVE,
+        "compact" => ProfileOptions::COMPACT,
+        "balanced" => ProfileOptions::BALANCED,
+        "extended" => ProfileOptions::EXTENDED,
         _ => {
-            return Err("unknown storage profile (expected compact, adaptive, or extended)".into())
+            return Err("unknown storage profile (expected compact, balanced, or extended)".into())
         }
     };
     Ok(base.with_material_bounds(material_bounds))
@@ -45,8 +45,8 @@ fn parse_profile(name: &str, material_bounds: bool) -> R<ProfileOptions> {
 fn profile_name(p: StorageProfile) -> &'static str {
     match p {
         StorageProfile::Compact => "compact",
-        StorageProfile::Adaptive => "adaptive",
-        StorageProfile::ExtendedAdaptive => "extended",
+        StorageProfile::Balanced => "balanced",
+        StorageProfile::Extended => "extended",
     }
 }
 fn profile_json(p: ProfileOptions, occ: u64) -> serde_json::Value {
@@ -55,9 +55,6 @@ fn profile_json(p: ProfileOptions, occ: u64) -> serde_json::Value {
         "material_bounds": p.material_bounds,
         "extended_occurrence_positions": occ
     })
-}
-fn index_json(p: IndexOptions) -> serde_json::Value {
-    serde_json::json!({"metadata":p.metadata,"exact_positions":p.exact_positions,"advanced_search":p.advanced_search})
 }
 fn print(v: &impl serde::Serialize) -> R<()> {
     println!("{}", serde_json::to_string(v)?);
@@ -197,7 +194,8 @@ fn run() -> R<()> {
         "contract" => {
             let (a, b, c) = NativeDatabase::runtime_version();
             println!(
-                "Semantic contract v{CONTRACT_VERSION}; native LMDB {a}.{b}.{c}; experimental format"
+                "PlyByte {}; semantic contract v{CONTRACT_VERSION}; format revision {FORMAT_REVISION}; index version {INDEX_VERSION}; native LMDB {a}.{b}.{c}",
+                env!("CARGO_PKG_VERSION")
             );
             return Ok(());
         }
@@ -211,8 +209,8 @@ fn run() -> R<()> {
                 .get(2)
                 .and_then(|x| x.to_str())
                 .filter(|x| !x.starts_with("--"))
-                .unwrap_or("adaptive");
-            let db = NativeDatabase::create_profile(&path(1)?, parse_profile(name, mat)?, options)?;
+                .unwrap_or("balanced");
+            let db = NativeDatabase::create(&path(1)?, parse_profile(name, mat)?, options)?;
             print(&db.snapshot_id()?)?;
             db.close();
             return Ok(());
@@ -231,7 +229,7 @@ fn run() -> R<()> {
             | "export"
             | "compact"
             | "prepare-profile-copy"
-    ) || (cmd == "profile" || cmd == "indexes") && a.len() == 2
+    ) || cmd == "profile" && a.len() == 2
     {
         NativeDatabase::open_read_only(&p, options)?
     } else {
@@ -348,7 +346,7 @@ fn run() -> R<()> {
             )?;
             print(&sid)?;
         }
-        "profile" | "indexes" => {
+        "profile" => {
             if a.len() > 2 {
                 let mat = a.iter().skip(2).any(|x| x == "--material-bounds");
                 let name = a
@@ -371,7 +369,7 @@ fn run() -> R<()> {
                 .get(3)
                 .and_then(|x| x.to_str())
                 .filter(|x| !x.starts_with("--"))
-                .unwrap_or("adaptive");
+                .unwrap_or("balanced");
             print(&db.prepare_profile_copy(
                 db.snapshot_id()?,
                 &path(2)?,
@@ -391,7 +389,7 @@ fn run() -> R<()> {
             }
             print(&serde_json::json!({"positions":db.read(&c,|s|s.opening_cache_count())?}))?;
         }
-        "rebuild-indexes" => print(&db.rebuild_indexes(db.snapshot_id()?, &c)?)?,
+        "rebuild-profile" => print(&db.rebuild_profile(db.snapshot_id()?, &c)?)?,
         "reclaim-names" => {
             let (sid, r) = db.reclaim_dictionary(db.snapshot_id()?, &c)?;
             println!("{sid:?} {r:?}");
@@ -399,12 +397,14 @@ fn run() -> R<()> {
         "verify" => print(&serde_json::json!({"verified":db.read(&c,|s|s.verify())?}))?,
         "compact" => print(&serde_json::json!({"bytes":db.compact_copy(&path(2)?)?}))?,
         "stats" => {
+            let caps = db.capabilities(&c)?;
             let result = db.read(&c, |s| {
                 Ok(serde_json::json!({
                     "snapshot": s.id(),
                     "records": s.count()?,
+                    "format_revision": caps.format_revision,
+                    "index_version": caps.index_version,
                     "profile": profile_json(s.profile()?, s.extended_occurrence_positions()?),
-                    "indexes": index_json(s.indexes()),
                     "tables": s.table_bytes()?,
                     "opening_cache_positions": s.opening_cache_count()?,
                     "allocated_bytes": db.allocated_bytes()

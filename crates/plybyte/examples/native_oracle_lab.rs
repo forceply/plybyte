@@ -62,7 +62,7 @@ fn main() -> AnyResult<()> {
     if path.exists() {
         return Err("native database must be fresh".into());
     }
-    let db = NativeDatabase::create(path, IndexOptions::COMPACT, options)?;
+    let db = NativeDatabase::create_research_indexed(path, IndexOptions::COMPACT, options)?;
     let t = Instant::now();
     let input = BufReader::new(File::open(&args[0])?);
     let mut seen = 0u64;

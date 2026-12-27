@@ -1,5 +1,5 @@
 //! Integrated production-API 100K/1M durability, profile conversion, and canonical
-//! parity qualification for Compact, Adaptive (V7 default), and ExtendedAdaptive.
+//! parity qualification for Compact, Balanced (V7 default), and Extended.
 //! Uses ONLY public consumer APIs (no `research` feature required).
 
 use chessdb::{
@@ -195,7 +195,7 @@ fn main() {
     assert_eq!(
         args.len(),
         3,
-        "usage: prod_scale_durability <source.pb> <workdir>"
+        "usage: prod_scale_durability <source.pbyte> <workdir>"
     );
     let src_path = Path::new(&args[1]);
     let dir = Path::new(&args[2]);
@@ -287,8 +287,8 @@ fn main() {
 
     let profiles = [
         ("compact", ProfileOptions::COMPACT),
-        ("adaptive", ProfileOptions::ADAPTIVE),
-        ("extended_adaptive", ProfileOptions::EXTENDED_ADAPTIVE),
+        ("balanced", ProfileOptions::BALANCED),
+        ("extended", ProfileOptions::EXTENDED),
     ];
 
     let mut baseline_logical: Option<String> = None;
@@ -299,7 +299,7 @@ fn main() {
     for (name, profile) in profiles {
         let pdir = dir.join(name);
         std::fs::create_dir_all(&pdir).unwrap();
-        let db_path = pdir.join(format!("{name}.pb"));
+        let db_path = pdir.join(format!("{name}.pbyte"));
 
         // 1. Build via public prepare_profile_copy (source preserved)
         let t_build = Instant::now();
@@ -309,17 +309,18 @@ fn main() {
         let ready_verified_ns = t_build.elapsed().as_nanos() as u64;
         assert_eq!(src.snapshot_id().unwrap(), src_sid);
 
-        let compacted_before_path = pdir.join(format!("{name}-compact-before.pb"));
+        let compacted_before_path = pdir.join(format!("{name}-compact-before.pbyte"));
         let db = Arc::new(NativeDatabase::open(&db_path, opts).unwrap());
         let compacted_before_bytes = db.compact_copy(&compacted_before_path).unwrap();
         scratch_peak = scratch_peak.max(dir_bytes(dir));
         let _ = std::fs::remove_file(&compacted_before_path);
 
         let caps = db.capabilities(&c).unwrap();
-        assert_eq!(caps.format_revision, 9);
+        assert_eq!(caps.format_revision, FORMAT_REVISION);
+        assert_eq!(caps.index_version, INDEX_VERSION);
         assert_eq!(caps.profile, profile);
         let occ_positions = caps.extended_occurrence_positions;
-        if profile.profile == StorageProfile::ExtendedAdaptive {
+        if profile.profile == StorageProfile::Extended {
             assert!(occ_positions > 0, "expected extended occurrence coverage");
         } else {
             assert_eq!(occ_positions, 0);
@@ -477,7 +478,7 @@ fn main() {
         .unwrap();
         let verify_after_ns = t_ver.elapsed().as_nanos() as u64;
 
-        let compacted_after_path = pdir.join(format!("{name}-compact-after.pb"));
+        let compacted_after_path = pdir.join(format!("{name}-compact-after.pbyte"));
         let compacted_after_bytes = db.compact_copy(&compacted_after_path).unwrap();
         scratch_peak = scratch_peak.max(dir_bytes(dir));
         let db = Arc::try_unwrap(db).ok().expect("single owner");
@@ -509,7 +510,8 @@ fn main() {
 
         reports.push(json!({
             "profile": name,
-            "format_revision": 9,
+            "format_revision": FORMAT_REVISION,
+            "index_version": INDEX_VERSION,
             "extended_occurrence_positions": occ_positions,
             "compacted_before_bytes": compacted_before_bytes,
             "compacted_after_bytes": compacted_after_bytes,
@@ -536,7 +538,7 @@ fn main() {
             "canonical_logical_sha256": baseline_logical,
             "canonical_query_witness_sha256": baseline_query,
             "profiles": reports,
-            "scope": "Integrated production-API transactional durability, pinned-reader/stale-handle/rollback/cancel/receipt, compaction, reopen, and complete pre/post-restored logical + witness SHA-256 parity across Compact, Adaptive, and ExtendedAdaptive."
+            "scope": "Integrated production-API transactional durability, pinned-reader/stale-handle/rollback/cancel/receipt, compaction, reopen, and complete pre/post-restored logical + witness SHA-256 parity across Compact, Balanced, and Extended."
         })
     );
 }

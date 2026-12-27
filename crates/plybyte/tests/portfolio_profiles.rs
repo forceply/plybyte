@@ -1,7 +1,7 @@
 #![cfg(feature = "native")]
 //! Production qualification tests for the PlyByte 0.3.0 storage profile portfolio:
-//! `StorageProfile::Compact`, `StorageProfile::Adaptive` (default), and
-//! `StorageProfile::ExtendedAdaptive` (with optional `material_bounds`).
+//! `StorageProfile::Compact`, `StorageProfile::Balanced` (default), and
+//! `StorageProfile::Extended` (with optional `material_bounds`).
 //!
 //! Uses only public consumer APIs (no `research` feature required) to prove
 //! automatic acceleration admission, exact fallback, transactional durability,
@@ -54,7 +54,7 @@ fn opts() -> NativeOptions {
 }
 
 /// Build a deterministic multi-game PGN corpus containing:
-/// - 40 recurring standard-start games (> default ExtendedAdaptive threshold 32 on e4/e5)
+/// - 40 recurring standard-start games (> default Extended threshold 32 on e4/e5)
 /// - Annotated variations, comments, NAGs, Chess960 / custom FEN start, and a rare singleton
 fn build_test_pgn() -> String {
     let mut out = String::new();
@@ -343,15 +343,15 @@ fn portfolio_profiles_exact_parity_mutations_and_transitions() {
 
     let profiles = [
         ("compact", ProfileOptions::COMPACT),
-        ("adaptive", ProfileOptions::ADAPTIVE),
+        ("balanced", ProfileOptions::BALANCED),
         (
-            "adaptive_mat",
-            ProfileOptions::ADAPTIVE.with_material_bounds(true),
+            "balanced_mat",
+            ProfileOptions::BALANCED.with_material_bounds(true),
         ),
-        ("extended", ProfileOptions::EXTENDED_ADAPTIVE),
+        ("extended", ProfileOptions::EXTENDED),
         (
             "extended_mat",
-            ProfileOptions::EXTENDED_ADAPTIVE.with_material_bounds(true),
+            ProfileOptions::EXTENDED.with_material_bounds(true),
         ),
     ];
 
@@ -363,10 +363,11 @@ fn portfolio_profiles_exact_parity_mutations_and_transitions() {
     ]));
 
     for (name, profile) in profiles {
-        let path = dir.0.join(format!("{name}.pb"));
-        let db = NativeDatabase::create_profile(&path, profile, opts()).unwrap();
+        let path = dir.0.join(format!("{name}.pbyte"));
+        let db = NativeDatabase::create(&path, profile, opts()).unwrap();
         let caps = db.capabilities(&c).unwrap();
-        assert_eq!(caps.format_revision, 9);
+        assert_eq!(caps.format_revision, FORMAT_REVISION);
+        assert_eq!(caps.index_version, INDEX_VERSION);
         assert_eq!(caps.profile, profile);
         let report = db.import_pgn(Input::new(&pgn), 16, &c).unwrap();
         assert_eq!(report.committed, 42);
@@ -377,7 +378,7 @@ fn portfolio_profiles_exact_parity_mutations_and_transitions() {
             assert_eq!(s.id(), sid);
             assert_eq!(s.profile()?, profile);
             assert_eq!(s.verify()?, 42);
-            if profile.profile == StorageProfile::ExtendedAdaptive {
+            if profile.profile == StorageProfile::Extended {
                 assert!(s.extended_occurrence_positions()? >= 2);
                 assert!(s.extended_covers_position(&e4_target)?);
                 assert!(!s.extended_covers_position(&singleton_target)?);
@@ -479,7 +480,7 @@ fn portfolio_profiles_exact_parity_mutations_and_transitions() {
         }
 
         // Compact copy & reopen preserve receipt, profile, verification, and canonical digest
-        let compacted = dir.0.join(format!("{name}-compacted.pb"));
+        let compacted = dir.0.join(format!("{name}-compacted.pbyte"));
         db.compact_copy(&compacted).unwrap();
         let reopened = NativeDatabase::open_read_only(&compacted, opts()).unwrap();
         reopened
@@ -501,12 +502,12 @@ fn portfolio_profiles_exact_parity_mutations_and_transitions() {
     // Profile conversions with original source preserved (`prepare_profile_copy`)
     let compact_db = &dbs[0].3;
     let src_sid = compact_db.snapshot_id().unwrap();
-    let converted_ext = dir.0.join("converted-extended.pb");
+    let converted_ext = dir.0.join("converted-extended.pbyte");
     let conv_sid = compact_db
         .prepare_profile_copy(
             src_sid,
             &converted_ext,
-            ProfileOptions::EXTENDED_ADAPTIVE.with_material_bounds(true),
+            ProfileOptions::EXTENDED.with_material_bounds(true),
             opts(),
             &c,
         )
@@ -522,7 +523,7 @@ fn portfolio_profiles_exact_parity_mutations_and_transitions() {
             assert_eq!(s.id(), conv_sid);
             assert_eq!(
                 s.profile()?,
-                ProfileOptions::EXTENDED_ADAPTIVE.with_material_bounds(true)
+                ProfileOptions::EXTENDED.with_material_bounds(true)
             );
             assert_eq!(s.verify()?, 42);
             Ok(())
@@ -532,9 +533,9 @@ fn portfolio_profiles_exact_parity_mutations_and_transitions() {
         canonical_snapshot_digest(&opened_conv),
         mutated_digest.as_ref().unwrap().as_str()
     );
-    // In-place downgrade ExtendedAdaptive -> Adaptive -> Compact
+    // In-place downgrade Extended -> Balanced -> Compact
     let s1 = opened_conv
-        .set_profile(conv_sid, ProfileOptions::ADAPTIVE, &c)
+        .set_profile(conv_sid, ProfileOptions::BALANCED, &c)
         .unwrap();
     assert_eq!(
         canonical_snapshot_digest(&opened_conv),
@@ -568,12 +569,12 @@ fn portfolio_rollback_cancel_map_full_and_pinned_concurrent_readers() {
     let dir = scratch("faults");
     let c = Cancel::default();
     let pgn = build_test_pgn();
-    let path = dir.0.join("ext.pb");
+    let path = dir.0.join("ext.pbyte");
 
     let db = Arc::new(
-        NativeDatabase::create_profile(
+        NativeDatabase::create(
             &path,
-            ProfileOptions::EXTENDED_ADAPTIVE.with_material_bounds(true),
+            ProfileOptions::EXTENDED.with_material_bounds(true),
             opts(),
         )
         .unwrap(),
@@ -597,8 +598,8 @@ fn portfolio_rollback_cancel_map_full_and_pinned_concurrent_readers() {
     assert_eq!(
         db.prepare_profile_copy(
             sid,
-            &dir.0.join("cancelled.pb"),
-            ProfileOptions::ADAPTIVE,
+            &dir.0.join("cancelled.pbyte"),
+            ProfileOptions::BALANCED,
             opts(),
             &cancelled,
         ),
@@ -686,10 +687,8 @@ fn portfolio_rollback_cancel_map_full_and_pinned_concurrent_readers() {
         map_bytes: 1024 * 1024,
         max_read_age: Duration::from_secs(60),
     };
-    let small_path = dir.0.join("tiny.pb");
-    let small =
-        NativeDatabase::create_profile(&small_path, ProfileOptions::EXTENDED_ADAPTIVE, tiny)
-            .unwrap();
+    let small_path = dir.0.join("tiny.pbyte");
+    let small = NativeDatabase::create(&small_path, ProfileOptions::EXTENDED, tiny).unwrap();
     let init_sid = small.snapshot_id().unwrap();
     let mut big_batch = Vec::new();
     pgn::read_pgn(Input::new(&pgn), &c, |g| {
@@ -716,7 +715,7 @@ fn portfolio_rollback_cancel_map_full_and_pinned_concurrent_readers() {
     recovered
         .read(&c, |s| {
             assert_eq!(s.id(), cur);
-            assert_eq!(s.profile()?, ProfileOptions::EXTENDED_ADAPTIVE);
+            assert_eq!(s.profile()?, ProfileOptions::EXTENDED);
             s.verify()?;
             Ok(())
         })
@@ -725,43 +724,37 @@ fn portfolio_rollback_cancel_map_full_and_pinned_concurrent_readers() {
 }
 
 #[test]
-fn legacy_database_compatibility_and_profile_upgrade() {
-    let dir = scratch("legacy-compat");
+fn clean_slate_format_identity_and_profile_inspection() {
+    let dir = scratch("identity");
     let c = Cancel::default();
     let pgn = build_test_pgn();
-    let path = dir.0.join("legacy.pb");
+    let path = dir.0.join("masters.pbyte");
 
-    // Create a legacy P0LAB06/P0LAB08 database via legacy IndexOptions::PERSONAL
-    let db = NativeDatabase::create(&path, IndexOptions::PERSONAL, opts()).unwrap();
+    let db = NativeDatabase::create(&path, ProfileOptions::BALANCED, opts()).unwrap();
     let r = db.import_pgn(Input::new(&pgn), 16, &c).unwrap();
     assert_eq!(r.committed, 42);
-    let legacy_caps = db.capabilities(&c).unwrap();
-    assert!(legacy_caps.format_revision <= 8);
-    assert_eq!(legacy_caps.profile, ProfileOptions::COMPACT);
-    let legacy_digest = canonical_snapshot_digest(&db);
+    let caps = db.capabilities(&c).unwrap();
+    assert_eq!(caps.format_revision, FORMAT_REVISION);
+    assert_eq!(caps.index_version, INDEX_VERSION);
+    assert_eq!(caps.profile, ProfileOptions::BALANCED);
 
-    // Upgrade cleanly to ExtendedAdaptive via prepare_profile_copy (legacy source untouched)
-    let upgraded_path = dir.0.join("upgraded.pb");
-    db.prepare_profile_copy(
-        r.snapshot,
-        &upgraded_path,
-        ProfileOptions::EXTENDED_ADAPTIVE,
-        opts(),
-        &c,
-    )
-    .unwrap();
-    assert!(db.capabilities(&c).unwrap().format_revision <= 8);
-    assert_eq!(db.read(&c, |s| s.verify()).unwrap(), 42);
+    let copy_path = dir.0.join("archive.pbyte");
+    let sid = db
+        .prepare_profile_copy(r.snapshot, &copy_path, ProfileOptions::COMPACT, opts(), &c)
+        .unwrap();
+    assert_eq!(db.snapshot_id().unwrap(), r.snapshot);
     db.close();
 
-    let upgraded = NativeDatabase::open(&upgraded_path, opts()).unwrap();
-    let up_caps = upgraded.capabilities(&c).unwrap();
-    assert_eq!(up_caps.format_revision, 9);
-    assert_eq!(up_caps.profile, ProfileOptions::EXTENDED_ADAPTIVE);
-    assert_eq!(up_caps.indexes, IndexOptions::COMPACT);
-    assert_eq!(upgraded.read(&c, |s| s.verify()).unwrap(), 42);
-    assert_eq!(canonical_snapshot_digest(&upgraded), legacy_digest);
-    upgraded.close();
+    let archived = NativeDatabase::open_read_only(&copy_path, opts()).unwrap();
+    archived
+        .read(&c, |s| {
+            assert_eq!(s.id(), sid);
+            assert_eq!(s.profile()?, ProfileOptions::COMPACT);
+            assert_eq!(s.verify()?, 42);
+            Ok(())
+        })
+        .unwrap();
+    archived.close();
 }
 
 #[cfg(feature = "research")]
@@ -770,9 +763,9 @@ fn research_seals_are_never_admitted_as_production_profile() {
     let dir = scratch("research-isolation");
     let c = Cancel::default();
     let pgn = build_test_pgn();
-    let path = dir.0.join("research-only.pb");
+    let path = dir.0.join("research-only.pbyte");
 
-    let db = NativeDatabase::create_profile(&path, ProfileOptions::COMPACT, opts()).unwrap();
+    let db = NativeDatabase::create(&path, ProfileOptions::COMPACT, opts()).unwrap();
     let r = db.import_pgn(Input::new(&pgn), 16, &c).unwrap();
     let sid = db
         .configure_research_hybrid_layout(r.snapshot, &[Start::Standard], 64, true, &c)
@@ -780,7 +773,7 @@ fn research_seals_are_never_admitted_as_production_profile() {
     let sid = db.configure_research_metadata(sid, &c).unwrap();
     db.read(&c, |s| {
         assert_eq!(s.id(), sid);
-        // Research seals must never promote a Compact database into Adaptive.
+        // Research seals must never promote a Compact database into Balanced.
         assert_eq!(s.profile()?, ProfileOptions::COMPACT);
         assert_eq!(s.extended_occurrence_positions()?, 0);
         assert_eq!(s.verify()?, 42);
@@ -788,4 +781,87 @@ fn research_seals_are_never_admitted_as_production_profile() {
     })
     .unwrap();
     db.close();
+}
+
+#[test]
+fn clean_slate_rejects_non_pbyte_extensions_and_distributes_compacted_copy_without_lock() {
+    let dir = scratch("extension-and-dist");
+    let c = Cancel::default();
+    let pgn = build_test_pgn();
+
+    // Non-.pbyte extensions are rejected on create, open, open_read_only, compact_copy, prepare_profile_copy
+    for bad_name in ["legacy.pb", "legacy.plybyte", "legacy.db", "noext"] {
+        let bad_path = dir.0.join(bad_name);
+        assert!(
+            matches!(
+                NativeDatabase::create(&bad_path, ProfileOptions::BALANCED, opts()),
+                Err(Error::Invalid(_))
+            ),
+            "create should reject {bad_name}"
+        );
+        assert!(
+            matches!(
+                NativeDatabase::open(&bad_path, opts()),
+                Err(Error::Invalid(_))
+            ),
+            "open should reject {bad_name}"
+        );
+        assert!(
+            matches!(
+                NativeDatabase::open_read_only(&bad_path, opts()),
+                Err(Error::Invalid(_))
+            ),
+            "open_read_only should reject {bad_name}"
+        );
+    }
+
+    // Invalid binary file with .pbyte extension fails explicitly on open
+    let garbage = dir.0.join("garbage.pbyte");
+    std::fs::write(&garbage, b"not a valid lmdb or pbyte file").unwrap();
+    assert!(NativeDatabase::open(&garbage, opts()).is_err());
+    assert!(NativeDatabase::open_read_only(&garbage, opts()).is_err());
+
+    // Create valid Balanced database, compact to a new path, then copy ONLY the .pbyte
+    // file (without any lock file) to an isolated distribution directory and reopen cleanly.
+    let live = dir.0.join("masters.pbyte");
+    let db = NativeDatabase::create(&live, ProfileOptions::BALANCED, opts()).unwrap();
+    let rep = db.import_pgn(Input::new(&pgn), 16, &c).unwrap();
+    let sid = db.rebuild_profile(rep.snapshot, &c).unwrap();
+    assert_eq!(db.profile().unwrap(), ProfileOptions::BALANCED);
+    let live_digest = canonical_snapshot_digest(&db);
+
+    assert!(matches!(
+        db.compact_copy(&dir.0.join("bad.pb")),
+        Err(Error::Invalid(_))
+    ));
+    assert!(matches!(
+        db.prepare_profile_copy(
+            sid,
+            &dir.0.join("bad.pb"),
+            ProfileOptions::COMPACT,
+            opts(),
+            &c
+        ),
+        Err(Error::Invalid(_))
+    ));
+
+    let compacted = dir.0.join("export-stage.pbyte");
+    db.compact_copy(&compacted).unwrap();
+    db.close();
+
+    let dist_dir = dir.0.join("dist-clean");
+    std::fs::create_dir(&dist_dir).unwrap();
+    let shipped = dist_dir.join("shipped.pbyte");
+    std::fs::copy(&compacted, &shipped).unwrap();
+    // Confirm no lock file exists alongside the distributed file before opening
+    assert!(!shipped.with_extension("pbyte-lock").exists());
+
+    let opened = NativeDatabase::open_read_only(&shipped, opts()).unwrap();
+    let caps = opened.capabilities(&c).unwrap();
+    assert_eq!(caps.format_revision, FORMAT_REVISION);
+    assert_eq!(caps.index_version, INDEX_VERSION);
+    assert_eq!(caps.profile, ProfileOptions::BALANCED);
+    assert_eq!(opened.read(&c, |s| s.verify()).unwrap(), 42);
+    assert_eq!(canonical_snapshot_digest(&opened), live_digest);
+    opened.close();
 }

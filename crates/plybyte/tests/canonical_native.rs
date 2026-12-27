@@ -45,8 +45,12 @@ fn canonical_session_identity_capabilities_and_scoped_cancellation() {
     use std::sync::atomic::{AtomicUsize, Ordering};
     let root = scratch();
     let c = Cancel::default();
-    let db =
-        NativeDatabase::create(&root.0.join("session"), IndexOptions::PERSONAL, opts()).unwrap();
+    let db = NativeDatabase::create(
+        &root.0.join("session.pbyte"),
+        ProfileOptions::BALANCED,
+        opts(),
+    )
+    .unwrap();
     db.import_pgn(Input::new(PGN), 2, &c).unwrap();
     db.read(&c, |s| {
         fn canonical_snapshot(session: &impl QuerySession) -> chessdb::query::Snapshot {
@@ -124,8 +128,8 @@ fn canonical_metadata_pairs_eco_and_stored_name_parts() {
     let root = scratch();
     let c = Cancel::default();
     let db = NativeDatabase::create(
-        &root.0.join("portable-metadata"),
-        IndexOptions::PERSONAL,
+        &root.0.join("portable-metadata.pbyte"),
+        ProfileOptions::BALANCED,
         opts(),
     )
     .unwrap();
@@ -256,8 +260,8 @@ fn shared_native_metadata_pages_and_borrowed_access() {
     use plybyte::query as q;
     let root = scratch();
     let db = NativeDatabase::create(
-        &root.0.join("shared-metadata"),
-        IndexOptions::PERSONAL,
+        &root.0.join("shared-metadata.pbyte"),
+        ProfileOptions::BALANCED,
         opts(),
     )
     .unwrap();
@@ -413,8 +417,8 @@ fn shared_query_native_mainline_independent_and_simultaneous() {
     use plybyte::query as q;
     let root = scratch();
     let db = NativeDatabase::create(
-        &root.0.join("shared-replay"),
-        IndexOptions::PERSONAL,
+        &root.0.join("shared-replay.pbyte"),
+        ProfileOptions::BALANCED,
         opts(),
     )
     .unwrap();
@@ -514,8 +518,8 @@ fn shared_query_native_variations_preserve_paths_and_persistence() {
     use plybyte::query as q;
     let root = scratch();
     let db = NativeDatabase::create(
-        &root.0.join("shared-variation"),
-        IndexOptions::PERSONAL,
+        &root.0.join("shared-variation.pbyte"),
+        ProfileOptions::BALANCED,
         opts(),
     )
     .unwrap();
@@ -586,8 +590,8 @@ fn shared_exact_and_terminal_native_replay() {
     use plybyte::query as q;
     let root = scratch();
     let db = NativeDatabase::create(
-        &root.0.join("shared-exact-terminal"),
-        IndexOptions::PERSONAL,
+        &root.0.join("shared-exact-terminal.pbyte"),
+        ProfileOptions::BALANCED,
         opts(),
     )
     .unwrap();
@@ -636,8 +640,8 @@ fn shared_measured_resume_and_header_decision() {
     use plybyte::query as q;
     let root = scratch();
     let db = NativeDatabase::create(
-        &root.0.join("shared-measured"),
-        IndexOptions::PERSONAL,
+        &root.0.join("shared-measured.pbyte"),
+        ProfileOptions::BALANCED,
         opts(),
     )
     .unwrap();
@@ -681,8 +685,8 @@ fn shared_opening_explorer_first_mainline_terminal_and_ranked_snapshot() {
     use plybyte::query as q;
     let root = scratch();
     let db = NativeDatabase::create(
-        &root.0.join("shared-explorer"),
-        IndexOptions::PERSONAL,
+        &root.0.join("shared-explorer.pbyte"),
+        ProfileOptions::BALANCED,
         opts(),
     )
     .unwrap();
@@ -847,8 +851,8 @@ fn shared_material_independent_and_simultaneous_native() {
     use plybyte::query as q;
     let root = scratch();
     let db = NativeDatabase::create(
-        &root.0.join("shared-material"),
-        IndexOptions::PERSONAL,
+        &root.0.join("shared-material.pbyte"),
+        ProfileOptions::BALANCED,
         opts(),
     )
     .unwrap();
@@ -919,8 +923,8 @@ fn shared_annotation_scope_absence_and_combined_queries() {
     };
     let root = scratch();
     let db = NativeDatabase::create(
-        &root.0.join("shared-annotations"),
-        IndexOptions::PERSONAL,
+        &root.0.join("shared-annotations.pbyte"),
+        ProfileOptions::BALANCED,
         opts(),
     )
     .unwrap();
@@ -1074,9 +1078,9 @@ fn universal_durable_writer_keeps_native_atomicity_and_idempotency() {
         db.commit_batch(expected, records, cancel)
     }
     let root = scratch();
-    let path = root.0.join("universal-writer");
+    let path = root.0.join("universal-writer.pbyte");
     let c = Cancel::default();
-    let db = NativeDatabase::create(&path, IndexOptions::PERSONAL, opts()).unwrap();
+    let db = NativeDatabase::create(&path, ProfileOptions::BALANCED, opts()).unwrap();
     let mut games = Vec::new();
     pgn::read_pgn(Input::new(PGN), &c, |game| {
         games.push(game);
@@ -1172,11 +1176,14 @@ fn universal_durable_writer_keeps_native_atomicity_and_idempotency() {
 fn extended_portable_metadata_survives_transactions_and_compaction() {
     use chessdb::{metadata::*, query as q};
     let root = scratch();
-    let path = root.0.join("extended-metadata");
+    let path = root.0.join("extended-metadata.pbyte");
     let c = Cancel::default();
-    let db = NativeDatabase::create(&path, IndexOptions::PERSONAL, opts()).unwrap();
+    let db = NativeDatabase::create(&path, ProfileOptions::BALANCED, opts()).unwrap();
     db.import_pgn(Input::new(PGN), 2, &c).unwrap();
-    assert_eq!(db.capabilities(&c).unwrap().format_revision, 6);
+    assert_eq!(
+        db.capabilities(&c).unwrap().format_revision,
+        FORMAT_REVISION
+    );
     let mut record = db.read(&c, |s| s.record(GameId(1))).unwrap();
     record.game.header.result = Fact::Value(Score::WhiteWin);
     record.attributes.eco = Fact::Value("B20z4".parse().unwrap());
@@ -1238,7 +1245,10 @@ fn extended_portable_metadata_survives_transactions_and_compaction() {
             &c,
         )
         .unwrap();
-    assert_eq!(db.capabilities(&c).unwrap().format_revision, 8);
+    assert_eq!(
+        db.capabilities(&c).unwrap().format_revision,
+        FORMAT_REVISION
+    );
     assert_eq!(
         db.commit_idempotent(
             expected,
@@ -1341,14 +1351,20 @@ fn extended_portable_metadata_survives_transactions_and_compaction() {
     .unwrap();
     // Maintenance and compaction must not downgrade the format marker.
     let next = db
-        .set_indexes(first.snapshot, IndexOptions::PERSONAL, &c)
+        .set_profile(first.snapshot, ProfileOptions::BALANCED, &c)
         .unwrap();
-    assert_eq!(db.capabilities(&c).unwrap().format_revision, 8);
-    let compact = root.0.join("compact-extended");
+    assert_eq!(
+        db.capabilities(&c).unwrap().format_revision,
+        FORMAT_REVISION
+    );
+    let compact = root.0.join("compact-extended.pbyte");
     db.compact_copy(&compact).unwrap();
     db.close();
     let reopened = NativeDatabase::open_read_only(&compact, opts()).unwrap();
-    assert_eq!(reopened.capabilities(&c).unwrap().format_revision, 8);
+    assert_eq!(
+        reopened.capabilities(&c).unwrap().format_revision,
+        FORMAT_REVISION
+    );
     reopened
         .read(&c, |s| {
             assert_eq!(s.id(), next);
@@ -1366,8 +1382,8 @@ fn supplemental_header_query_projection_preserves_fact_states() {
     let root = scratch();
     let c = Cancel::default();
     let db = NativeDatabase::create(
-        &root.0.join("supplemental-query"),
-        IndexOptions::PERSONAL,
+        &root.0.join("supplemental-query.pbyte"),
+        ProfileOptions::BALANCED,
         opts(),
     )
     .unwrap();
@@ -1462,8 +1478,8 @@ fn empty_native_text_is_missing_in_every_canonical_projection() {
     let root = scratch();
     let c = Cancel::default();
     let db = NativeDatabase::create(
-        &root.0.join("empty-native-text"),
-        IndexOptions::PERSONAL,
+        &root.0.join("empty-native-text.pbyte"),
+        ProfileOptions::BALANCED,
         opts(),
     )
     .unwrap();
@@ -1514,8 +1530,8 @@ fn exact_dictionary_count_is_transaction_local_and_matches_generic_control() {
     use plybyte::query as q;
     let root = scratch();
     let db = NativeDatabase::create(
-        &root.0.join("dictionary-count"),
-        IndexOptions::PERSONAL,
+        &root.0.join("dictionary-count.pbyte"),
+        ProfileOptions::BALANCED,
         opts(),
     )
     .unwrap();
@@ -1572,8 +1588,12 @@ fn canonical_wide_rating_native_storage_and_index_parity() {
     use chessdb::query as q;
     let root = scratch();
     let c = Cancel::default();
-    let db = NativeDatabase::create(&root.0.join("wide-ratings"), IndexOptions::PERSONAL, opts())
-        .unwrap();
+    let db = NativeDatabase::create(
+        &root.0.join("wide-ratings.pbyte"),
+        ProfileOptions::BALANCED,
+        opts(),
+    )
+    .unwrap();
     db.import_pgn(Input::new(PGN), 2, &c).unwrap();
     let (mut a, mut b) = db
         .read(&c, |s| Ok((s.record(GameId(1))?, s.record(GameId(2))?)))
@@ -1630,9 +1650,9 @@ fn native_indexed_pages_match_canonical_fallback_across_mutation_and_rebuild() {
     use chessdb::{query as q, MoveNumbering};
     use q::QueryPages;
     let root = scratch();
-    let path = root.0.join("native-indexed");
+    let path = root.0.join("native-indexed.pbyte");
     let c = Cancel::default();
-    let db = NativeDatabase::create(&path, IndexOptions::REFERENCE, opts()).unwrap();
+    let db = NativeDatabase::create(&path, ProfileOptions::EXTENDED, opts()).unwrap();
     let long = format!("{}é", "a".repeat(127));
     let mut pgn = String::new();
     for i in 0..64 {
@@ -1761,9 +1781,9 @@ fn native_indexed_pages_match_canonical_fallback_across_mutation_and_rebuild() {
     .unwrap();
     check(&db, 31).unwrap();
     let sid = db.snapshot_id().unwrap();
-    db.set_indexes(sid, IndexOptions::COMPACT, &c).unwrap();
+    db.set_profile(sid, ProfileOptions::COMPACT, &c).unwrap();
     check(&db, 31).unwrap();
-    db.set_indexes(db.snapshot_id().unwrap(), IndexOptions::REFERENCE, &c)
+    db.set_profile(db.snapshot_id().unwrap(), ProfileOptions::EXTENDED, &c)
         .unwrap();
     check(&db, 31).unwrap();
     db.close();
@@ -1776,9 +1796,9 @@ fn dense_native_counted_pages_preserve_deleted_ids_and_snapshot_boundaries() {
     use chessdb::query as q;
     use q::QueryPages;
     let root = scratch();
-    let path = root.0.join("dense-id");
+    let path = root.0.join("dense-id.pbyte");
     let c = Cancel::default();
-    let db = NativeDatabase::create(&path, IndexOptions::REFERENCE, opts()).unwrap();
+    let db = NativeDatabase::create(&path, ProfileOptions::EXTENDED, opts()).unwrap();
     db.import_pgn(Input::new(PGN.repeat(16)), 16, &c).unwrap();
     let query = q::Query::new(q::Expr::True);
     let control = q::Query::new(q::Expr::All(vec![q::Expr::True, q::Expr::True]));
@@ -1849,8 +1869,8 @@ fn shared_golden_annotation_query_pages_native() {
     };
     let root = scratch();
     let db = NativeDatabase::create(
-        &root.0.join("golden-annotation"),
-        IndexOptions::PERSONAL,
+        &root.0.join("golden-annotation.pbyte"),
+        ProfileOptions::BALANCED,
         opts(),
     )
     .unwrap();

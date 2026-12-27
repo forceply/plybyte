@@ -1,10 +1,10 @@
 //! Native application API. No selectable summary codec or engine.
-#[cfg(feature = "research")]
-use crate::unified_api::FragmentDiagnostics;
 use crate::unified_api::{
-    CommitReceipt, DictionaryMaintenance, IndexOptions, Mutation, MutationKey, Pinned,
+    validate_pbyte_path, CommitReceipt, DictionaryMaintenance, Mutation, MutationKey, Pinned,
     ProfileOptions, UnifiedLab,
 };
+#[cfg(feature = "research")]
+use crate::unified_api::{FragmentDiagnostics, IndexOptions};
 use plybyte_core::{records::PlayableRecord, *};
 use plybyte_index::Source;
 #[cfg(feature = "research")]
@@ -43,10 +43,12 @@ impl Default for NativeOptions {
 pub struct NativeCapabilities {
     pub snapshot: Snapshot,
     pub format_revision: u32,
+    pub index_version: u16,
     pub runtime: (i32, i32, i32),
     pub writable: bool,
     pub profile: ProfileOptions,
     pub extended_occurrence_positions: u64,
+    #[cfg(feature = "research")]
     pub indexes: IndexOptions,
     pub opening_cache_positions: usize,
     pub map_bytes: usize,
@@ -114,13 +116,15 @@ fn acquire_windows_owner(path: &Path) -> plybyte_core::Result<std::fs::File> {
         })
 }
 impl NativeDatabase {
-    /// Create a new native `.pb` database using a qualified production storage
-    /// profile (`StorageProfile::Compact`, `Adaptive` default, or `ExtendedAdaptive`).
-    pub fn create_profile(
+    /// Create a new native `.pbyte` database using a qualified storage profile
+    /// (`ProfileOptions::COMPACT`, `ProfileOptions::BALANCED` default, or
+    /// `ProfileOptions::EXTENDED`).
+    pub fn create(
         path: &Path,
         profile: ProfileOptions,
         options: NativeOptions,
     ) -> plybyte_core::Result<Self> {
+        validate_pbyte_path(path)?;
         #[cfg(windows)]
         let owner = acquire_windows_owner(path)?;
         let mut source = [0; 16];
@@ -138,11 +142,15 @@ impl NativeDatabase {
             _owner: owner,
         })
     }
-    pub fn create(
+    /// Research-only constructor for legacy Full / Reference comparison controls.
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn create_research_indexed(
         path: &Path,
         indexes: IndexOptions,
         options: NativeOptions,
     ) -> plybyte_core::Result<Self> {
+        validate_pbyte_path(path)?;
         #[cfg(windows)]
         let owner = acquire_windows_owner(path)?;
         let mut source = [0; 16];
@@ -161,6 +169,7 @@ impl NativeDatabase {
         })
     }
     pub fn open(path: &Path, options: NativeOptions) -> plybyte_core::Result<Self> {
+        validate_pbyte_path(path)?;
         #[cfg(windows)]
         let owner = acquire_windows_owner(path)?;
         Ok(Self {
@@ -176,6 +185,7 @@ impl NativeDatabase {
         })
     }
     pub fn open_read_only(path: &Path, options: NativeOptions) -> plybyte_core::Result<Self> {
+        validate_pbyte_path(path)?;
         #[cfg(windows)]
         let owner = acquire_windows_owner(path)?;
         Ok(Self {
@@ -209,6 +219,9 @@ impl NativeDatabase {
     pub fn snapshot_id(&self) -> plybyte_core::Result<Snapshot> {
         self.read(&Cancel::default(), |s| Ok(s.id()))
     }
+    pub fn profile(&self) -> plybyte_core::Result<ProfileOptions> {
+        self.read(&Cancel::default(), |s| s.profile())
+    }
     /// Inspect capabilities, actual format revision and active index
     /// coverage from the same snapshot. No changes to the database.
     pub fn capabilities(&self, c: &Cancel) -> plybyte_core::Result<NativeCapabilities> {
@@ -217,10 +230,12 @@ impl NativeDatabase {
             Ok(NativeCapabilities {
                 snapshot: s.id(),
                 format_revision: s.inner.format_revision()?,
+                index_version: s.inner.index_version()?,
                 runtime: Self::runtime_version(),
                 writable: !read_only,
                 profile: s.profile()?,
                 extended_occurrence_positions: s.extended_occurrence_positions()?,
+                #[cfg(feature = "research")]
                 indexes: s.indexes(),
                 opening_cache_positions: s.opening_cache_count()?,
                 map_bytes,
@@ -316,7 +331,7 @@ impl NativeDatabase {
         self.inner.configure_research_metadata(expected, c)
     }
     /// Atomically transition this database to a qualified production profile
-    /// (`Compact`, `Adaptive`, or `ExtendedAdaptive`) in one durable transaction.
+    /// (`Compact`, `Balanced`, or `Extended`) in one durable transaction.
     pub fn set_profile(
         &self,
         expected: Snapshot,
@@ -371,6 +386,8 @@ impl NativeDatabase {
         candidate.close();
         result
     }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
     pub fn set_indexes(
         &self,
         expected: Snapshot,
@@ -403,6 +420,8 @@ impl NativeDatabase {
         self.inner
             .update_opening_cache_selection(expected, starts, c)
     }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
     pub fn rebuild_indexes(
         &self,
         expected: Snapshot,
@@ -418,6 +437,7 @@ impl NativeDatabase {
         self.inner.reclaim_dictionary(expected, c)
     }
     pub fn compact_copy(&self, path: &Path) -> plybyte_core::Result<u64> {
+        validate_pbyte_path(path)?;
         #[cfg(windows)]
         let _destination_owner = acquire_windows_owner(path)?;
         self.inner.compact_copy(path)
@@ -429,6 +449,8 @@ impl NativeDatabase {
     /// before and after it and during index construction and verification.
     /// A caller must still compare the live source generation under its
     /// publication lock before adopting this candidate. Never replace a mapped file.
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
     pub fn prepare_indexed_copy(
         &self,
         expected: Snapshot,
@@ -694,7 +716,7 @@ impl ReadSnapshot<'_> {
     pub fn extended_occurrence_positions(&self) -> plybyte_core::Result<u64> {
         self.inner.extended_occurrence_positions()
     }
-    /// Return whether `target` is covered by the Extended Adaptive complete-occurrence
+    /// Return whether `target` is covered by the Extended Balanced complete-occurrence
     /// accelerator in this snapshot. Uncovered positions use exact fallback.
     pub fn extended_covers_position(
         &self,
@@ -703,6 +725,8 @@ impl ReadSnapshot<'_> {
         self.cancel.check()?;
         self.inner.extended_covers_position(target)
     }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
     pub fn indexes(&self) -> IndexOptions {
         self.inner.indexes()
     }
@@ -1081,7 +1105,7 @@ impl ReadSnapshot<'_> {
         self.inner.shared_record_witnesses(id, query, self.cancel)
     }
     /// Stream exact ordered occurrence witnesses across the snapshot using
-    /// Extended Adaptive complete-occurrence coverage when available and
+    /// Extended Balanced complete-occurrence coverage when available and
     /// exact fallback for every uncovered position.
     pub fn visit_exact_witnesses(
         &self,

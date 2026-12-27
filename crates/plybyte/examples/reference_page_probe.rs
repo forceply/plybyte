@@ -13,7 +13,7 @@ fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         if path.exists() {
             return Err("database already exists".into());
         }
-        let db = NativeDatabase::create(path, IndexOptions::COMPACT, options)?;
+        let db = NativeDatabase::create_research_indexed(path, IndexOptions::COMPACT, options)?;
         let input = BufReader::new(File::open(args.get(3).ok_or("PGN input")?)?);
         let report = db.import_pgn(input, 256, &c)?;
         db.set_indexes(report.snapshot, IndexOptions::REFERENCE, &c)?;

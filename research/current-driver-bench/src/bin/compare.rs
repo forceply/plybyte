@@ -145,8 +145,8 @@ fn main() {
 
     // Build PlyByte Compact
     let t = Instant::now();
-    let compact_path = root.join("compact.pb");
-    let compact = plybyte::NativeDatabase::create_profile(
+    let compact_path = root.join("compact.pbyte");
+    let compact = plybyte::NativeDatabase::create(
         &compact_path,
         plybyte::ProfileOptions::COMPACT,
         Default::default(),
@@ -164,13 +164,13 @@ fn main() {
     let compact_build = t.elapsed().as_nanos() as u64;
 
     // Build PlyByte Adaptive (V7 default) via prepare_profile_copy
-    let adaptive_path = root.join("adaptive.pb");
+    let adaptive_path = root.join("balanced.pbyte");
     let t = Instant::now();
     compact
         .prepare_profile_copy(
             report.snapshot,
             &adaptive_path,
-            plybyte::ProfileOptions::ADAPTIVE,
+            plybyte::ProfileOptions::BALANCED,
             Default::default(),
             &c,
         )
@@ -180,13 +180,13 @@ fn main() {
         plybyte::NativeDatabase::open_read_only(&adaptive_path, Default::default()).unwrap();
 
     // Build PlyByte ExtendedAdaptive via prepare_profile_copy
-    let extended_path = root.join("extended.pb");
+    let extended_path = root.join("extended.pbyte");
     let t = Instant::now();
     compact
         .prepare_profile_copy(
             report.snapshot,
             &extended_path,
-            plybyte::ProfileOptions::EXTENDED_ADAPTIVE,
+            plybyte::ProfileOptions::EXTENDED,
             Default::default(),
             &c,
         )
@@ -283,7 +283,7 @@ fn main() {
                 Box::new(|| page_query(&compact, &query, 0)),
             ),
             (
-                "plybyte-adaptive",
+                "plybyte-balanced",
                 Box::new(|| page_query(&adaptive, &query, 0)),
             ),
             (
@@ -315,7 +315,7 @@ fn main() {
                 Box::new(|| opening(&compact, &rootpos, prepared, 0)),
             ),
             (
-                "plybyte-adaptive",
+                "plybyte-balanced",
                 Box::new(|| opening(&adaptive, &rootpos, prepared, 0)),
             ),
             (
@@ -337,12 +337,12 @@ fn main() {
     println!(
         "{}",
         json!({
-            "corpus": "synthetic short mainlines; identical canonical games across CBVault 0.9.1, ScidVault 0.3.0 SI4, and PlyByte 0.3.0 Compact/Adaptive/ExtendedAdaptive; exact count + first 25 ordered IDs; continuation count parity",
+            "corpus": "synthetic short mainlines; identical canonical games across CBVault 0.9.1, ScidVault 0.3.0 SI4, and PlyByte 0.3.0 Compact/Balanced/Extended; exact count + first 25 ordered IDs; continuation count parity",
             "games": n,
             "samples": 30,
             "build_ns": {
                 "compact": compact_build,
-                "adaptive_index": adaptive_index,
+                "balanced_index": adaptive_index,
                 "extended_index": extended_index,
                 "scidvault_si4_export": scid_build
             },

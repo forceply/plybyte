@@ -13,18 +13,19 @@ pub mod research {
         Cursor, Field, Filter, Hit, Occurrences, OpeningStats, Page, PageRequest, PieceMask,
         Position, PositionQuery, Query, Row, Scope, Sort, TextMatch,
     };
-    pub use plybyte_native::{advanced, FragmentDiagnostics};
+    pub use plybyte_native::{advanced, FragmentDiagnostics, IndexOptions};
 }
 
 #[cfg(feature = "cbvault")]
 pub mod cbvault_bridge;
 
-/// Native developer-preview database. Experimental on-disk format.
+/// Native PlyByte `.pbyte` database. Pre-1.0 format.
 #[cfg(feature = "native")]
 pub use plybyte_native::{
     CommitReceipt, DatabaseFactory, DictionaryMaintenance, ImportFailure, ImportReport,
-    IndexOptions, MainlineView, Mutation, MutationKey, NativeCapabilities, NativeDatabase,
-    NativeOptions, OpenOptions, ProfileOptions, ReadSnapshot, StorageProfile, VariationView,
+    MainlineView, Mutation, MutationKey, NativeCapabilities, NativeDatabase, NativeOptions,
+    OpenOptions, ProfileOptions, ReadSnapshot, StorageProfile, VariationView, DATABASE_EXTENSION,
+    FORMAT_REVISION, INDEX_VERSION,
 };
 #[cfg(all(feature = "native", feature = "cbvault"))]
 pub mod native_import;

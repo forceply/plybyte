@@ -134,11 +134,11 @@ fn main() {
     let src = NativeDatabase::open_read_only(Path::new(&a[1]), opts).unwrap();
     let count = src.read(&c, |s| s.count()).unwrap();
     if a.get(3).is_some_and(|a| a == "--adaptive-plus-scale") {
-        let compact_path = dir.join("compact.pb");
+        let compact_path = dir.join("compact.pbyte");
         let t = Instant::now();
         let compact_bytes = src.compact_copy(&compact_path).unwrap();
         let compact_copy_ns = t.elapsed().as_nanos() as u64;
-        let adaptive_path = dir.join("adaptive.pb");
+        let adaptive_path = dir.join("adaptive.pbyte");
         let t = Instant::now();
         src.compact_copy(&adaptive_path).unwrap();
         let adaptive = NativeDatabase::open(&adaptive_path, opts).unwrap();
@@ -170,7 +170,7 @@ fn main() {
             .unwrap();
         let adaptive_ready_ns = t.elapsed().as_nanos() as u64;
         let adaptive_bytes = adaptive
-            .compact_copy(&dir.join("adaptive-compact.pb"))
+            .compact_copy(&dir.join("adaptive-compact.pbyte"))
             .unwrap();
         let all = q::VariationScope::AllVariations;
         let corpus = dense_evidence::corpus_counts_above(&src, 32, &c).unwrap();
@@ -462,11 +462,11 @@ fn main() {
             Ok(w)
         })
         .unwrap();
-    let compact_path = dir.join("compact.pb");
+    let compact_path = dir.join("compact.pbyte");
     let t = Instant::now();
     let compact_bytes = src.compact_copy(&compact_path).unwrap();
     let compact_copy_ns = t.elapsed().as_nanos() as u64;
-    let adaptive_path = dir.join("adaptive.pb");
+    let adaptive_path = dir.join("adaptive.pbyte");
     let t = Instant::now();
     src.compact_copy(&adaptive_path).unwrap();
     let adaptive = NativeDatabase::open(&adaptive_path, opts).unwrap();
@@ -498,9 +498,9 @@ fn main() {
         .unwrap();
     let adaptive_ready_ns = t.elapsed().as_nanos() as u64;
     let adaptive_bytes = adaptive
-        .compact_copy(&dir.join("adaptive-compact.pb"))
+        .compact_copy(&dir.join("adaptive-compact.pbyte"))
         .unwrap();
-    let full_path = dir.join("full.pb");
+    let full_path = dir.join("full.pbyte");
     let t = Instant::now();
     src.prepare_indexed_copy(
         src.snapshot_id().unwrap(),
@@ -512,7 +512,7 @@ fn main() {
     .unwrap();
     let full_ready_ns = t.elapsed().as_nanos() as u64;
     let full = NativeDatabase::open(&full_path, opts).unwrap();
-    let full_bytes = full.compact_copy(&dir.join("full-compact.pb")).unwrap();
+    let full_bytes = full.compact_copy(&dir.join("full-compact.pbyte")).unwrap();
     for db in [&adaptive, &full] {
         db.read(&c, |s| {
             assert_eq!(

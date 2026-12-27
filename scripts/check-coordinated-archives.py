@@ -68,7 +68,7 @@ def main():
         '[dependencies]\n'+deps+'\nplybyte={version="='+versions["plybyte"]+'",features=["cbvault"]}\n'+patches)
     (consumer / "src/main.rs").write_text(r"""
 use chessdb::query as q;
-use plybyte::{Cancel, IndexOptions, NativeDatabase, NativeOptions};
+use plybyte::{Cancel, ProfileOptions, NativeDatabase, NativeOptions};
 use std::io::Cursor as Input;
 fn main() {
     let fen="4k3/8/8/8/8/8/8/4K3 w - - 0 1";
@@ -84,7 +84,7 @@ fn main() {
     let _: &plybyte::native_query::Query=&query;
     let c=Cancel::default();
     let path=std::path::PathBuf::from(std::env::args_os().nth(1).unwrap());
-    let db=NativeDatabase::create(&path,IndexOptions::PERSONAL,NativeOptions{
+    let db=NativeDatabase::create(&path,ProfileOptions::BALANCED,NativeOptions{
         map_bytes:128*1024*1024,max_read_age:std::time::Duration::from_secs(30)
     }).unwrap();
     let pgn="[Result \"*\"]\n\n1. e4 {marker} *\n\n[Result \"*\"]\n\n1. d4 *\n";
@@ -106,7 +106,7 @@ fn main() {
         subprocess.run(list(map(str,args)), check=True)
     manifest = consumer / "Cargo.toml"
     run("cargo","metadata","--format-version","1","--manifest-path",manifest)
-    run("cargo","run","--locked","--manifest-path",manifest,"--",out/"test.plybyte")
+    run("cargo","run","--locked","--manifest-path",manifest,"--",out/"test.pbyte")
     result["external_archive_consumer_verified"]=True
     (out / "report.json").write_text(json.dumps(result,indent=2)+"\n")
     # Independently install both real binary packages from their normalized

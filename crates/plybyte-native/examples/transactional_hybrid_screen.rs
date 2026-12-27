@@ -129,9 +129,9 @@ fn main() {
         ..Default::default()
     };
     let source = NativeDatabase::open_read_only(src, options).unwrap();
-    let path = dir.join("mutable.pb");
+    let path = dir.join("mutable.pbyte");
     let compact_before = source.compact_copy(&path).unwrap();
-    let control_path = dir.join("control.pb");
+    let control_path = dir.join("control.pbyte");
     source.compact_copy(&control_path).unwrap();
     source.close();
     let db = NativeDatabase::open(&path, options).unwrap();
@@ -154,7 +154,9 @@ fn main() {
         )
         .unwrap();
     let build_ns = t.elapsed().as_nanos() as u64;
-    let positions_bytes = db.compact_copy(&dir.join("positions-before.pb")).unwrap();
+    let positions_bytes = db
+        .compact_copy(&dir.join("positions-before.pbyte"))
+        .unwrap();
     let sid = if metadata {
         db.configure_research_metadata(sid, &c).unwrap()
     } else {
@@ -162,7 +164,7 @@ fn main() {
     };
 
     let before_summary_bytes = if summary {
-        Some(db.compact_copy(&dir.join("before-summary.pb")).unwrap())
+        Some(db.compact_copy(&dir.join("before-summary.pbyte")).unwrap())
     } else {
         None
     };
@@ -172,7 +174,7 @@ fn main() {
         sid
     };
     assert_eq!(check(&db, &targets, &c, metadata, summary), expected);
-    let baseline = dir.join("hybrid-before.pb");
+    let baseline = dir.join("hybrid-before.pbyte");
     let compact_hybrid = db.compact_copy(&baseline).unwrap();
     let mut query_reports = Vec::new();
     for (target, ids) in targets.iter().zip(&expected) {
@@ -368,10 +370,12 @@ fn main() {
         .unwrap();
     assert_eq!(control_expected, changed);
     let control_allocated = control.allocated_bytes();
-    let control_compacted_after = control.compact_copy(&dir.join("control-after.pb")).unwrap();
+    let control_compacted_after = control
+        .compact_copy(&dir.join("control-after.pbyte"))
+        .unwrap();
     control.close();
     let allocated = db.allocated_bytes();
-    let copied = dir.join("hybrid-after.pb");
+    let copied = dir.join("hybrid-after.pbyte");
     let after = db.compact_copy(&copied).unwrap();
     db.close();
     let reopened = NativeDatabase::open(&path, options).unwrap();

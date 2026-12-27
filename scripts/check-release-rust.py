@@ -34,7 +34,7 @@ if version=="0.3.0":
 fn public_nominal_identity() {
     let query = chessdb::query::Query::new(chessdb::query::Expr::True);
     let _: &cbvault::query::contracts::Query = &query;
-    let _: &plybyte::native_query::Query = &query;
+    let _: &plybyte::query::Query = &query;
     let _ = chessdb::query::ExactPosition::from_board(&gigachess::Board::startpos());
 }
 """)

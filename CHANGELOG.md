@@ -1,22 +1,23 @@
 # Changelog
 
-## 0.3.0 — initial native release candidate
+## 0.3.0 — clean-slate native release candidate
 
-- **Qualified storage profile portfolio over one `.pb` LMDB 1.0.3 format:**
-  - `StorageProfile::Compact` for minimal storage, transfer, copying, archives, and bulk staging with exact replay fallback.
-  - `StorageProfile::Adaptive` (default): V7 routed cold-position fingerprints (conservative candidates verified by exact replay), learned exact hot rows, packed sharded canonical metadata postings, and prepared opening acceleration.
-  - `StorageProfile::ExtendedAdaptive`: Adaptive plus a transactionally maintained compact-span complete-occurrence accelerator (`density32`, `span 16,384`) for recurring positions with automatic exact fallback for every uncovered position.
-  - Optional `ProfileOptions::with_material_bounds(true)` (32 B/record) for selective material-predicate pruning.
-  - Legacy `Full` / `Reference` retained only under the non-default `research` feature as a benchmark/compatibility control.
-- **Versioned format safety (`P0LAB09`, `format_revision = 9`):**
-  - Dedicated `pb-*` production accelerator namespaces (`pb-profile-v1`, `pb-adaptive-v1-*`, `pb-meta-v1-*`, `pb-matbounds-v1-*`, `pb-occ-v1-*`), never reinterpreting historical `research-*` seals.
-  - Fail-closed rejection of unknown future profile/occurrence versions and safe exact fallback on stale generations.
-  - Backward read and upgrade compatibility (`prepare_profile_copy` / `set_profile`) for earlier `P0LAB05`–`P0LAB08` preview files.
-- **Current published ForcePly foundation:**
-  - `gigachess = 0.6.0`, `chessdb = 0.5.0`, `chessdb-exec = 0.5.0`, `chessdb-conformance = 0.5.0`, and optional direct ChessBase import via `cbvault = 0.9.1`.
-  - Shared `pgnvault-core = 0.2.0` evaluated and explicitly deferred pending `u16` NAG, null-move (`--`) read, and streaming move-indicator primitives; `plybyte-core::pgn` retains full strict contract parity.
-- **Native CLI & distribution:**
-  - Updated CLI commands for `create DB [adaptive|compact|extended] [--material-bounds]`, `profile`, `prepare-profile-copy`, `rebuild-indexes`, `verify`, `compact`, `import`, `export`, `search`, `fragment`, `opening`, and `stats`.
-  - Six Rust registry crates (`plybyte-core`, `plybyte-lmdb-sys`, `plybyte-heed3`, `plybyte-index`, `plybyte-native`, `plybyte`) plus six separately distributed native CLI binaries (Linux/macOS/Windows x64 & ARM64).
+- **Clean-slate `.pbyte` format identity (`PBYTE030`, `FORMAT_REVISION = 1`, `INDEX_VERSION = 1`):**
+  - Enforced `.pbyte` database file extension across `create`, `open`, `open_read_only`, `compact_copy`, and `prepare_profile_copy`.
+  - Mandatory persisted 17-byte `pbyte-profile-v1` descriptor storing descriptor version, format revision, profile code, flags, index version, and snapshot generation.
+  - Removed all backward compatibility with unpublished experimental `P0LAB05`–`P0LAB09` schemas, legacy profile/CLI aliases, and obsolete Cargo feature aliases (`transactional`, `immutable`, `indexes`). Unknown or obsolete formats fail explicitly with `Error::Unsupported`.
+- **Three canonical storage profiles over one `.pbyte` LMDB 1.0.3 environment:**
+  - `StorageProfile::Compact` (`ProfileOptions::COMPACT`): minimal authoritative storage with exact replay queries.
+  - `StorageProfile::Balanced` (`ProfileOptions::BALANCED`, default): V7 routed cold fingerprints (conservative candidates verified by exact replay), learned exact hot rows, packed metadata indexes, and prepared opening acceleration; optional `with_material_bounds(true)`.
+  - `StorageProfile::Extended` (`ProfileOptions::EXTENDED`): `Balanced` plus transactionally maintained compact-span complete-occurrence acceleration (`density32`, `span 16,384`, `max_selected 131,072`) with exact fallback on every uncovered position.
+  - Legacy `Full` / `Reference` controls are restricted strictly to the non-default `research` feature.
+- **Simple profile management API & CLI:**
+  - `NativeDatabase::create`, `profile`, `set_profile`, `rebuild_profile`, `prepare_profile_copy`, `compact_copy` (safe to distribute without copying a live lock file).
+  - CLI commands: `create DB.pbyte [compact|balanced|extended]`, `profile DB.pbyte [compact|balanced|extended]`, `rebuild-profile DB.pbyte`, `prepare-profile-copy DB.pbyte DEST.pbyte [compact|balanced|extended]`, `compact`, `verify`, `import`, `export`, `search`, `fragment`, `opening`, `stats`.
+- **Published ForcePly ecosystem alignment:**
+  - `gigachess = 0.6.0`, `chessdb = 0.5.0`, `chessdb-exec = 0.5.0`, `chessdb-conformance = 0.5.0`, and optional direct ChessBase (`CBH`/`2CBH`) import via `cbvault = 0.9.1`.
+  - Shared `pgnvault-core = 0.2.0` evaluated and explicitly deferred pending `u16` NAG, null-move (`--`) read, and streaming move-indicator primitives; `plybyte-core::pgn` retains strict contract parity.
+- **Distribution:**
+  - Six Rust registry crates (`plybyte-core`, `plybyte-lmdb-sys`, `plybyte-heed3`, `plybyte-index`, `plybyte-native`, `plybyte`) plus six separately distributed native CLI binaries (Linux/macOS/Windows x64 & ARM64). Python and npm bindings are deferred.
 
-The API and on-disk `.pb` format remain pre-1.0 without a physical-format stability promise. Keep canonical JSONL backups. Python and npm bindings are deferred.
+The API and on-disk `.pbyte` format remain pre-1.0 without a physical-format stability promise. Keep canonical JSONL backups.

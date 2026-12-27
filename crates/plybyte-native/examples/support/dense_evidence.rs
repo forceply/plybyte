@@ -292,7 +292,7 @@ impl Dense {
         c: &Cancel,
     ) -> Self {
         assert!(span > 0);
-        let path = dir.join(format!("{stem}.pb"));
+        let path = dir.join(format!("{stem}.pbyte"));
         let env = open(&path, false);
         let mut w = env.write_txn().unwrap();
         let table = env
@@ -358,7 +358,7 @@ impl Dense {
         .unwrap();
         w.commit().unwrap();
         let build_ns = t.elapsed().as_nanos() as u64;
-        let compact = dir.join(format!("{stem}-compact.pb"));
+        let compact = dir.join(format!("{stem}-compact.pbyte"));
         env.copy_to_path(&compact, CompactionOption::Enabled)
             .unwrap();
         let copy = open(&compact, true);

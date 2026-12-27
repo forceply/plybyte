@@ -267,7 +267,7 @@ fn main() {
     let args: Vec<_> = std::env::args().collect();
     assert!(
         args.len() >= 3 && args.len() <= 5,
-        "usage: final_profile_matrix <source.pb> <workdir> [--skip-full] [--blocks N]"
+        "usage: final_profile_matrix <source.pbyte> <workdir> [--skip-full] [--blocks N]"
     );
     let src_path = Path::new(&args[1]);
     let dir = Path::new(&args[2]);
@@ -288,7 +288,7 @@ fn main() {
     let count = src.read(&c, |s| s.count()).unwrap();
 
     // 1. Build Compact
-    let compact_path = dir.join("compact.pb");
+    let compact_path = dir.join("compact.pbyte");
     let t = Instant::now();
     let compact_bytes = src.compact_copy(&compact_path).unwrap();
     let compact_build_ns = t.elapsed().as_nanos() as u64;
@@ -308,8 +308,8 @@ fn main() {
         fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1".into(),
         chess960: false,
     };
-    let adaptive_work = dir.join("adaptive-work.pb");
-    let adaptive_path = dir.join("adaptive.pb");
+    let adaptive_work = dir.join("adaptive-work.pbyte");
+    let adaptive_path = dir.join("adaptive.pbyte");
     let t = Instant::now();
     src.compact_copy(&adaptive_work).unwrap();
     let adaptive_rw = NativeDatabase::open(&adaptive_work, opts).unwrap();
@@ -353,11 +353,11 @@ fn main() {
         })
         .unwrap();
     let summary_incremental_ns = t_sum.elapsed().as_nanos() as u64;
-    let adaptive_sum_path = dir.join("adaptive-summary.pb");
+    let adaptive_sum_path = dir.join("adaptive-summary.pbyte");
     let adaptive_summary_bytes = adaptive_rw.compact_copy(&adaptive_sum_path).unwrap();
     adaptive_rw.close();
     let _ = std::fs::remove_file(&adaptive_work);
-    let _ = std::fs::remove_file(adaptive_work.with_extension("pb-lock"));
+    let _ = std::fs::remove_file(adaptive_work.with_extension("pbyte-lock"));
     let adaptive = NativeDatabase::open_read_only(&adaptive_path, opts).unwrap();
     let adaptive_summary = NativeDatabase::open_read_only(&adaptive_sum_path, opts).unwrap();
     scratch_peak_bytes = scratch_peak_bytes.max(dir_bytes(dir));
@@ -366,8 +366,8 @@ fn main() {
     let (full_db, full_bytes, full_ready_ns) = if skip_full {
         (None, None, None)
     } else {
-        let full_work = dir.join("full-work.pb");
-        let full_path = dir.join("full.pb");
+        let full_work = dir.join("full-work.pbyte");
+        let full_path = dir.join("full.pbyte");
         let t = Instant::now();
         src.prepare_indexed_copy(
             src.snapshot_id().unwrap(),
@@ -382,7 +382,7 @@ fn main() {
         let fb = full_rw.compact_copy(&full_path).unwrap();
         full_rw.close();
         let _ = std::fs::remove_file(&full_work);
-        let _ = std::fs::remove_file(full_work.with_extension("pb-lock"));
+        let _ = std::fs::remove_file(full_work.with_extension("pbyte-lock"));
         scratch_peak_bytes = scratch_peak_bytes.max(dir_bytes(dir));
         (
             Some(NativeDatabase::open_read_only(&full_path, opts).unwrap()),
@@ -428,9 +428,9 @@ fn main() {
         let total_build_ns = t.elapsed().as_nanos() as u64;
         scratch_peak_bytes = scratch_peak_bytes.max(dir_bytes(dir));
         // Remove uncompacted working db file inside vdir to keep disk bounded while retaining compacted copy.
-        let uncompacted = vdir.join(format!("{name}.pb"));
+        let uncompacted = vdir.join(format!("{name}.pbyte"));
         let _ = std::fs::remove_file(&uncompacted);
-        let _ = std::fs::remove_file(uncompacted.with_extension("pb-lock"));
+        let _ = std::fs::remove_file(uncompacted.with_extension("pbyte-lock"));
         extended_arms.push(ExtendedArm {
             name,
             threshold,

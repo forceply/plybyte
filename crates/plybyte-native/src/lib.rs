@@ -186,6 +186,8 @@ pub mod advanced {
 pub mod database;
 pub use database::*;
 pub use unified_api::{
-    CommitReceipt, DictionaryMaintenance, FragmentDiagnostics, IndexOptions, Mutation, MutationKey,
-    ProfileOptions, StorageProfile,
+    CommitReceipt, DictionaryMaintenance, Mutation, MutationKey, ProfileOptions, StorageProfile,
+    DATABASE_EXTENSION, FORMAT_REVISION, INDEX_VERSION,
 };
+#[cfg(feature = "research")]
+pub use unified_api::{FragmentDiagnostics, IndexOptions};

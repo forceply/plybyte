@@ -159,12 +159,9 @@ fn main() {
     let c = Cancel::default();
     let oracle: Value = serde_json::from_reader(std::fs::File::open(&a[3]).unwrap()).unwrap();
     let t = Instant::now();
-    let db = plybyte::NativeDatabase::create_profile(
-        path,
-        plybyte::ProfileOptions::COMPACT,
-        Default::default(),
-    )
-    .unwrap();
+    let db =
+        plybyte::NativeDatabase::create(path, plybyte::ProfileOptions::COMPACT, Default::default())
+            .unwrap();
     let r = db
         .import_pgn(BufReader::new(std::fs::File::open(&a[4]).unwrap()), 256, &c)
         .unwrap();
@@ -173,18 +170,15 @@ fn main() {
     let t = Instant::now();
     match mode.as_str() {
         "compact" => {}
-        "adaptive" => {
-            db.set_profile(r.snapshot, plybyte::ProfileOptions::ADAPTIVE, &c)
+        "balanced" => {
+            db.set_profile(r.snapshot, plybyte::ProfileOptions::BALANCED, &c)
                 .unwrap();
         }
         "extended" => {
-            db.set_profile(r.snapshot, plybyte::ProfileOptions::EXTENDED_ADAPTIVE, &c)
+            db.set_profile(r.snapshot, plybyte::ProfileOptions::EXTENDED, &c)
                 .unwrap();
         }
-        "reference" => {
-            db.set_indexes(r.snapshot, plybyte::IndexOptions::REFERENCE, &c)
-                .unwrap();
-        }
+
         other => panic!("unknown pgn_compare mode: {other}"),
     }
     let index = t.elapsed().as_nanos() as u64;

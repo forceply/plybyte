@@ -197,7 +197,7 @@ fn route_fanout(path: &Path, dir: &Path) -> Value {
     let base_bytes = std::fs::metadata(path).unwrap().len();
     let mut arms = Vec::new();
     for bits in [9usize, 10, 11, 12] {
-        let dstpath = dir.join(format!("fanout-{bits}.pb"));
+        let dstpath = dir.join(format!("fanout-{bits}.pbyte"));
         let dst = env(&dstpath, false);
         let mut w = dst.write_txn().unwrap();
         let out = dst
@@ -231,7 +231,7 @@ fn route_fanout(path: &Path, dir: &Path) -> Value {
             out.put(&mut w, k, v).unwrap();
         }
         w.commit().unwrap();
-        let compact = dir.join(format!("fanout-{bits}-compact.pb"));
+        let compact = dir.join(format!("fanout-{bits}-compact.pbyte"));
         dst.copy_to_path(&compact, heed::CompactionOption::Enabled)
             .unwrap();
         let copy = env(&compact, true);
@@ -288,11 +288,11 @@ fn main() {
     };
     let c = Cancel::default();
     let src = NativeDatabase::open_read_only(Path::new(&args[1]), opts).unwrap();
-    let root = dir.join("compact.pb");
+    let root = dir.join("compact.pbyte");
     src.compact_copy(&root).unwrap();
     let mut result = BTreeMap::new();
     for (label, routed) in [("bloom", false), ("routed", true)] {
-        let path = dir.join(format!("{label}.pb"));
+        let path = dir.join(format!("{label}.pbyte"));
         src.compact_copy(&path).unwrap();
         let db = NativeDatabase::open(&path, opts).unwrap();
         let sid = db
@@ -310,25 +310,28 @@ fn main() {
                 &c,
             )
             .unwrap();
-        let before = dir.join(format!("{label}-positions.pb"));
+        let before = dir.join(format!("{label}-positions.pbyte"));
         db.compact_copy(&before).unwrap();
         db.configure_research_metadata(sid, &c).unwrap();
-        let after = dir.join(format!("{label}-complete.pb"));
+        let after = dir.join(format!("{label}-complete.pbyte"));
         db.compact_copy(&after).unwrap();
         db.close();
         result.insert(
             format!("{label}-positions"),
-            audit(&before, &dir.join(format!("{label}-positions-meta.pb"))),
+            audit(&before, &dir.join(format!("{label}-positions-meta.pbyte"))),
         );
         result.insert(
             format!("{label}-complete"),
-            audit(&after, &dir.join(format!("{label}-complete-meta.pb"))),
+            audit(&after, &dir.join(format!("{label}-complete-meta.pbyte"))),
         );
     }
     src.close();
-    result.insert("compact".into(), audit(&root, &dir.join("compact-meta.pb")));
+    result.insert(
+        "compact".into(),
+        audit(&root, &dir.join("compact-meta.pbyte")),
+    );
     println!(
         "{}",
-        json!({"files":result,"fanout":route_fanout(&dir.join("routed-complete.pb"),&dir),"scope":"actual compacted named-table pages; per-prefix logical payload only; isolated sorted meta repack is not an integrated format"})
+        json!({"files":result,"fanout":route_fanout(&dir.join("routed-complete.pbyte"),&dir),"scope":"actual compacted named-table pages; per-prefix logical payload only; isolated sorted meta repack is not an integrated format"})
     );
 }

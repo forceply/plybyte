@@ -57,61 +57,61 @@ enum AccelLane {
 impl AccelLane {
     pub(super) const fn hybrid_seal(self) -> &'static [u8] {
         match self {
-            Self::Prod => b"pb-adaptive-v1-state",
+            Self::Prod => b"pbyte-balanced-v1-state",
             Self::Research => b"research-hybrid-v7-state",
         }
     }
     pub(super) const fn hybrid_cold(self) -> &'static [u8] {
         match self {
-            Self::Prod => b"pb-adaptive-v1/c/",
+            Self::Prod => b"pbyte-balanced-v1/c/",
             Self::Research => b"research-hybrid-v7/c/",
         }
     }
     pub(super) const fn hybrid_hot(self) -> &'static [u8] {
         match self {
-            Self::Prod => b"pb-adaptive-v1/h/",
+            Self::Prod => b"pbyte-balanced-v1/h/",
             Self::Research => b"research-hybrid-v7/h/",
         }
     }
     pub(super) const fn hybrid_rows(self) -> &'static [u8] {
         match self {
-            Self::Prod => b"pb-adaptive-v1/r/",
+            Self::Prod => b"pbyte-balanced-v1/r/",
             Self::Research => b"research-hybrid-v7/r/",
         }
     }
     pub(super) const fn route_prefix(self) -> &'static [u8] {
         match self {
-            Self::Prod => b"pb-adaptive-v1/f/",
+            Self::Prod => b"pbyte-balanced-v1/f/",
             Self::Research => b"research-hybrid-v7/f/",
         }
     }
     pub(super) const fn route_delta(self) -> &'static [u8] {
         match self {
-            Self::Prod => b"pb-adaptive-v1/d/",
+            Self::Prod => b"pbyte-balanced-v1/d/",
             Self::Research => b"research-hybrid-v7/d/",
         }
     }
     pub(super) const fn meta_seal(self) -> &'static [u8] {
         match self {
-            Self::Prod => b"pb-meta-v1-state",
+            Self::Prod => b"pbyte-meta-v1-state",
             Self::Research => b"research-metadata-v1-state",
         }
     }
     pub(super) const fn meta_prefix(self) -> &'static [u8] {
         match self {
-            Self::Prod => b"pb-meta-v1/",
+            Self::Prod => b"pbyte-meta-v1/",
             Self::Research => b"research-metadata-v1/",
         }
     }
     pub(super) const fn summary_seal(self) -> &'static [u8] {
         match self {
-            Self::Prod => b"pb-matbounds-v1-state",
+            Self::Prod => b"pbyte-matbounds-v1-state",
             Self::Research => b"research-summary-v1-state",
         }
     }
     pub(super) const fn summary_prefix(self) -> &'static [u8] {
         match self {
-            Self::Prod => b"pb-matbounds-v1/",
+            Self::Prod => b"pbyte-matbounds-v1/",
             Self::Research => b"research-summary-v1/",
         }
     }
@@ -414,31 +414,45 @@ pub(crate) fn create_native_file(path: &Path, map_bytes: usize) -> Result<()> {
     }
     Ok(())
 }
-const LEGACY_SCHEMA: &[u8] = b"P0LAB05\x00checksum-off-4k-fp48-fragment1-compact1";
-const PREVIOUS_EXTENDED_SCHEMA: &[u8] = b"P0LAB07\x00checksum-off-4k-fp48-fragment1-compact1";
-const EXTENDED_SCHEMA: &[u8] = b"P0LAB08\x00checksum-off-4k-fp48-fragment1-compact1";
-const PORTFOLIO_SCHEMA: &[u8] = b"P0LAB09\x00checksum-off-4k-fp48-fragment1-compact1";
-const SCHEMA: &[u8] = b"P0LAB06\x00checksum-off-4k-fp48-fragment1-compact1";
-const PROFILE_DESCRIPTOR_KEY: &[u8] = b"pb-profile-v1";
+/// Canonical file extension for PlyByte 0.3.0 databases.
+pub const DATABASE_EXTENSION: &str = "pbyte";
+/// Clean-slate PlyByte 0.3.0 native format revision.
+pub const FORMAT_REVISION: u32 = 1;
+/// Clean-slate PlyByte 0.3.0 native index layout version.
+pub const INDEX_VERSION: u16 = 1;
+
+const SCHEMA: &[u8] = b"PBYTE030\x00checksum-off-4k-v1";
+const PROFILE_DESCRIPTOR_KEY: &[u8] = b"pbyte-profile-v1";
 const PROFILE_DESCRIPTOR_VERSION: u8 = 1;
 
+/// Validate that a database file path uses the canonical `.pbyte` extension.
+pub(crate) fn validate_pbyte_path(path: &Path) -> Result<()> {
+    let ok = path
+        .extension()
+        .and_then(|s| s.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case(DATABASE_EXTENSION));
+    if !ok {
+        return Err(Error::Invalid(
+            "database path must use the .pbyte extension".into(),
+        ));
+    }
+    Ok(())
+}
+
 /// Public native storage acceleration profile over the single authoritative
-/// `.pb` LMDB environment and logical record format.
+/// `.pbyte` LMDB 1.0.3 environment and logical record format.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum StorageProfile {
-    /// Minimal authoritative storage with exact native replay fallback and no
-    /// mandatory acceleration tables. Ideal for transfer, copying, archives
-    /// and bulk staging.
+    /// Minimal authoritative logical storage with exact native replay queries.
     Compact,
-    /// Default profile: V7 routed cold-position fingerprints (conservative
-    /// candidates verified by exact replay), selected exact hot position rows,
-    /// packed canonical metadata postings and prepared opening acceleration.
+    /// Default profile: V7 routed cold-position fingerprints, exact hot rows,
+    /// packed metadata indexes and prepared opening acceleration.
     #[default]
-    Adaptive,
-    /// Adaptive plus a transactionally maintained compact-span complete-occurrence
-    /// accelerator for recurring positions, with exact fallback for every
-    /// uncovered position.
-    ExtendedAdaptive,
+    Balanced,
+    /// Balanced plus transactionally maintained compact-span complete-occurrence
+    /// acceleration (`density32`, `span 16,384`) for selected recurring positions,
+    /// with exact fallback for uncovered positions.
+    Extended,
 }
 
 /// Configuration for a native PlyByte storage profile.
@@ -452,7 +466,7 @@ pub struct ProfileOptions {
 
 impl Default for ProfileOptions {
     fn default() -> Self {
-        Self::ADAPTIVE
+        Self::BALANCED
     }
 }
 
@@ -461,12 +475,12 @@ impl ProfileOptions {
         profile: StorageProfile::Compact,
         material_bounds: false,
     };
-    pub const ADAPTIVE: Self = Self {
-        profile: StorageProfile::Adaptive,
+    pub const BALANCED: Self = Self {
+        profile: StorageProfile::Balanced,
         material_bounds: false,
     };
-    pub const EXTENDED_ADAPTIVE: Self = Self {
-        profile: StorageProfile::ExtendedAdaptive,
+    pub const EXTENDED: Self = Self {
+        profile: StorageProfile::Extended,
         material_bounds: false,
     };
     pub const fn with_material_bounds(mut self, enabled: bool) -> Self {
@@ -475,40 +489,51 @@ impl ProfileOptions {
     }
 }
 
-fn encode_profile_descriptor(options: ProfileOptions, generation: u64) -> [u8; 12] {
+fn encode_profile_descriptor(options: ProfileOptions, generation: u64) -> [u8; 17] {
     let code = match options.profile {
         StorageProfile::Compact => 0u8,
-        StorageProfile::Adaptive => 1u8,
-        StorageProfile::ExtendedAdaptive => 2u8,
+        StorageProfile::Balanced => 1u8,
+        StorageProfile::Extended => 2u8,
     };
     let flags = u8::from(options.material_bounds);
-    let mut out = [0u8; 12];
+    let mut out = [0u8; 17];
     out[0] = PROFILE_DESCRIPTOR_VERSION;
-    out[1] = code;
-    out[2] = flags;
-    out[3] = 0;
-    out[4..12].copy_from_slice(&generation.to_le_bytes());
+    out[1..5].copy_from_slice(&FORMAT_REVISION.to_le_bytes());
+    out[5] = code;
+    out[6] = flags;
+    out[7..9].copy_from_slice(&INDEX_VERSION.to_le_bytes());
+    out[9..17].copy_from_slice(&generation.to_le_bytes());
     out
 }
 
 fn decode_profile_descriptor(bytes: &[u8]) -> Result<(ProfileOptions, u64)> {
-    if bytes.len() != 12 {
-        return Err(bad("storage profile descriptor shape"));
+    if bytes.len() != 17 {
+        return Err(Error::Unsupported("unsupported storage profile descriptor"));
     }
     if bytes[0] != PROFILE_DESCRIPTOR_VERSION {
-        return Err(Error::Unsupported("storage profile descriptor version"));
+        return Err(Error::Unsupported(
+            "unsupported storage profile descriptor version",
+        ));
     }
-    let profile = match bytes[1] {
+    let format_rev = u32::from_le_bytes(bytes[1..5].try_into().unwrap());
+    if format_rev != FORMAT_REVISION {
+        return Err(Error::Unsupported("unsupported database format revision"));
+    }
+    let profile = match bytes[5] {
         0 => StorageProfile::Compact,
-        1 => StorageProfile::Adaptive,
-        2 => StorageProfile::ExtendedAdaptive,
-        _ => return Err(Error::Unsupported("storage profile")),
+        1 => StorageProfile::Balanced,
+        2 => StorageProfile::Extended,
+        _ => return Err(Error::Unsupported("unsupported storage profile")),
     };
-    if bytes[2] & !1 != 0 || bytes[3] != 0 {
-        return Err(Error::Unsupported("storage profile flags"));
+    if bytes[6] & !1 != 0 {
+        return Err(Error::Unsupported("unsupported storage profile flags"));
     }
-    let material_bounds = bytes[2] & 1 != 0;
-    let generation = u64::from_le_bytes(bytes[4..12].try_into().unwrap());
+    let index_ver = u16::from_le_bytes(bytes[7..9].try_into().unwrap());
+    if index_ver != INDEX_VERSION {
+        return Err(Error::Unsupported("unsupported database index version"));
+    }
+    let material_bounds = bytes[6] & 1 != 0;
+    let generation = u64::from_le_bytes(bytes[9..17].try_into().unwrap());
     Ok((
         ProfileOptions {
             profile,
@@ -518,7 +543,7 @@ fn decode_profile_descriptor(bytes: &[u8]) -> Result<(ProfileOptions, u64)> {
     ))
 }
 
-fn default_adaptive_seeds() -> Vec<Start> {
+fn default_balanced_seeds() -> Vec<Start> {
     vec![
         Start::Standard,
         Start::Fen {
@@ -770,14 +795,10 @@ fn meta_bytes(sid: Snapshot, next: u64, digest: [u8; 32], index_digest: [u8; 32]
     b
 }
 fn parse_meta(b: &[u8]) -> Result<(Snapshot, u64, [u8; 32], [u8; 32])> {
-    if b.len() != SCHEMA.len() + 96
-        || !(b.starts_with(SCHEMA)
-            || b.starts_with(LEGACY_SCHEMA)
-            || b.starts_with(EXTENDED_SCHEMA)
-            || b.starts_with(PREVIOUS_EXTENDED_SCHEMA)
-            || b.starts_with(PORTFOLIO_SCHEMA))
-    {
-        return Err(bad("schema/integrity mode"));
+    if b.len() != SCHEMA.len() + 96 || !b.starts_with(SCHEMA) {
+        return Err(Error::Unsupported(
+            "unsupported database schema; expected PBYTE030",
+        ));
     }
     let b = &b[SCHEMA.len()..];
     let next = u64::from_le_bytes(b[24..32].try_into().unwrap());
@@ -872,23 +893,13 @@ impl Tables {
             _ => Err(bad("uncertain text marker")),
         }
     }
-    fn portfolio_schema(self, t: &RoTxn) -> Result<bool> {
-        let state = self
-            .meta
-            .get(t, b"state")
-            .map_err(io)?
-            .ok_or_else(|| bad("missing state"))?;
-        Ok(state.starts_with(PORTFOLIO_SCHEMA))
-    }
     fn extended(self, t: &RoTxn) -> Result<bool> {
         let state = self
             .meta
             .get(t, b"state")
             .map_err(io)?
             .ok_or_else(|| bad("missing state"))?;
-        Ok(state.starts_with(PORTFOLIO_SCHEMA)
-            || state.starts_with(EXTENDED_SCHEMA)
-            || state.starts_with(PREVIOUS_EXTENDED_SCHEMA))
+        Ok(state.starts_with(SCHEMA))
     }
     fn profile_descriptor(self, t: &RoTxn, sid: Snapshot) -> Result<Option<ProfileOptions>> {
         let Some(raw) = self.meta.get(t, PROFILE_DESCRIPTOR_KEY).map_err(io)? else {
@@ -919,15 +930,10 @@ impl Tables {
         next: u64,
         digest: [u8; 32],
         index_digest: [u8; 32],
-        extended: bool,
-        portfolio: bool,
+        _extended: bool,
+        _portfolio: bool,
     ) -> Result<()> {
-        let mut bytes = meta_bytes(sid, next, digest, index_digest);
-        if portfolio || self.portfolio_schema(t)? {
-            bytes[..PORTFOLIO_SCHEMA.len()].copy_from_slice(PORTFOLIO_SCHEMA);
-        } else if extended || self.extended(t)? {
-            bytes[..EXTENDED_SCHEMA.len()].copy_from_slice(EXTENDED_SCHEMA);
-        }
+        let bytes = meta_bytes(sid, next, digest, index_digest);
         self.meta.put(t, b"state", &bytes).map_err(io)
     }
     fn state(self, t: &RoTxn) -> Result<(Snapshot, u64, [u8; 32], [u8; 32])> {
@@ -939,14 +945,7 @@ impl Tables {
         )
     }
     fn coverage(self, t: &RoTxn) -> Result<(IndexOptions, SummaryMode)> {
-        // Older P0LAB05 files always have both exact and metadata tables.
-        let state = self
-            .meta
-            .get(t, b"state")
-            .map_err(io)?
-            .ok_or_else(|| bad("missing state"))?;
         let flags = match self.meta.get(t, b"index-coverage").map_err(io)? {
-            None if state.starts_with(LEGACY_SCHEMA) => 3,
             Some([v]) if *v <= 3 => *v,
             _ => return Err(bad("index coverage")),
         };
@@ -3549,19 +3548,25 @@ impl Pinned<'_> {
             .get(self.tx, b"state")
             .map_err(io)?
             .ok_or_else(|| bad("missing state"))?;
-        if state.starts_with(PORTFOLIO_SCHEMA) {
-            Ok(9)
-        } else if state.starts_with(EXTENDED_SCHEMA) {
-            Ok(8)
-        } else if state.starts_with(PREVIOUS_EXTENDED_SCHEMA) {
-            Ok(7)
-        } else if state.starts_with(SCHEMA) {
-            Ok(6)
-        } else if state.starts_with(LEGACY_SCHEMA) {
-            Ok(5)
+        if state.starts_with(SCHEMA) {
+            Ok(FORMAT_REVISION)
         } else {
-            Err(bad("schema/integrity mode"))
+            Err(Error::Unsupported(
+                "unsupported database format; expected PlyByte 0.3.0 (PBYTE030)",
+            ))
         }
+    }
+    pub(crate) fn index_version(&self) -> Result<u16> {
+        let raw = self
+            .tables
+            .meta
+            .get(self.tx, PROFILE_DESCRIPTOR_KEY)
+            .map_err(io)?
+            .ok_or(Error::Unsupported(
+                "missing PlyByte 0.3.0 format descriptor",
+            ))?;
+        decode_profile_descriptor(raw)?;
+        Ok(INDEX_VERSION)
     }
     pub fn indexes(&self) -> IndexOptions {
         self.coverage
@@ -5514,7 +5519,7 @@ impl Pinned<'_> {
         self.shared_record_witnesses_mode(id, query, c, true)
     }
     /// Stream exact ordered occurrence witnesses across the snapshot using
-    /// Extended Adaptive complete-occurrence coverage when available, Adaptive
+    /// Extended complete-occurrence coverage when available, Balanced
     /// prepared candidate replay otherwise, and exact canonical replay fallback
     /// for all other queries.
     pub fn shared_visit_exact_witnesses(
@@ -6352,20 +6357,20 @@ impl Pinned<'_> {
             if generation == self.sid.generation {
                 match profile.profile {
                     StorageProfile::Compact => {}
-                    StorageProfile::Adaptive => {
+                    StorageProfile::Balanced => {
                         if research_hybrid::verify(self, AccelLane::Prod, c)? != n {
-                            return Err(bad("adaptive hybrid count mismatch"));
+                            return Err(bad("balanced hybrid count mismatch"));
                         }
                         if research_metadata::verify(self, AccelLane::Prod, c)? != n {
-                            return Err(bad("adaptive metadata count mismatch"));
+                            return Err(bad("balanced metadata count mismatch"));
                         }
                     }
-                    StorageProfile::ExtendedAdaptive => {
+                    StorageProfile::Extended => {
                         if research_hybrid::verify(self, AccelLane::Prod, c)? != n {
-                            return Err(bad("extended adaptive hybrid count mismatch"));
+                            return Err(bad("extended balanced hybrid count mismatch"));
                         }
                         if research_metadata::verify(self, AccelLane::Prod, c)? != n {
-                            return Err(bad("extended adaptive metadata count mismatch"));
+                            return Err(bad("extended balanced metadata count mismatch"));
                         }
                         if occurrence_index::verify(self, c)? != n {
                             return Err(bad("extended occurrence count mismatch"));
@@ -6591,6 +6596,14 @@ impl UnifiedLab {
                     &[coverage_on_create.map_or(3, |coverage| coverage.flags())],
                 )
                 .map_err(io)?;
+            tables
+                .meta
+                .put(
+                    &mut t,
+                    PROFILE_DESCRIPTOR_KEY,
+                    &encode_profile_descriptor(ProfileOptions::COMPACT, sid.generation),
+                )
+                .map_err(io)?;
             t.commit().map_err(io)?;
             tables
         } else {
@@ -6606,9 +6619,14 @@ impl UnifiedLab {
             )?;
             let tables = Tables::open(&env, &t)?;
             tables.coverage(&t)?;
-            if let Some(raw) = tables.meta.get(&t, PROFILE_DESCRIPTOR_KEY).map_err(io)? {
-                decode_profile_descriptor(raw)?;
-            }
+            let raw = tables
+                .meta
+                .get(&t, PROFILE_DESCRIPTOR_KEY)
+                .map_err(io)?
+                .ok_or(Error::Unsupported(
+                    "missing PlyByte 0.3.0 format descriptor",
+                ))?;
+            decode_profile_descriptor(raw)?;
             occurrence_index::validate_on_open(tables, &t)?;
             t.commit().map_err(io)?;
             tables
@@ -7400,8 +7418,8 @@ impl UnifiedLab {
         let domain = NativeDomain::get(lab.tables, &t, sid)?;
         match profile.profile {
             StorageProfile::Compact => {}
-            StorageProfile::Adaptive => {
-                let seeds = default_adaptive_seeds();
+            StorageProfile::Balanced => {
+                let seeds = default_balanced_seeds();
                 research_hybrid::configure(
                     lab.tables,
                     &mut t,
@@ -7416,8 +7434,8 @@ impl UnifiedLab {
                 )?;
                 research_metadata::configure(lab.tables, &mut t, sid, AccelLane::Prod, &c)?;
             }
-            StorageProfile::ExtendedAdaptive => {
-                let seeds = default_adaptive_seeds();
+            StorageProfile::Extended => {
+                let seeds = default_balanced_seeds();
                 research_hybrid::configure(
                     lab.tables,
                     &mut t,
@@ -7459,7 +7477,7 @@ impl UnifiedLab {
     }
 
     /// Atomically transition to a qualified production storage profile
-    /// (`Compact`, `Adaptive`, or `ExtendedAdaptive`) inside one LMDB write
+    /// (`Compact`, `Balanced`, or `Extended`) inside one LMDB write
     /// transaction. Cancellation, conflict, or MapFull commits nothing.
     pub fn set_profile(
         &self,
@@ -7472,7 +7490,7 @@ impl UnifiedLab {
 
     /// Atomically rebuild the current production profile's accelerators from
     /// authoritative logical records (re-learning hot positions and Extended
-    /// Adaptive occurrence coverage).
+    /// occurrence coverage).
     pub fn rebuild_profile(&self, expected: Snapshot, c: &Cancel) -> Result<Snapshot> {
         let current = self.read(|p, _| p.profile())?;
         self.change_profile(expected, current, true, c)
@@ -7548,8 +7566,8 @@ impl UnifiedLab {
 
         match target.profile {
             StorageProfile::Compact => {}
-            StorageProfile::Adaptive => {
-                let seeds = default_adaptive_seeds();
+            StorageProfile::Balanced => {
+                let seeds = default_balanced_seeds();
                 research_hybrid::configure(
                     self.tables,
                     &mut t,
@@ -7564,8 +7582,8 @@ impl UnifiedLab {
                 )?;
                 research_metadata::configure(self.tables, &mut t, sid, AccelLane::Prod, c)?;
             }
-            StorageProfile::ExtendedAdaptive => {
-                let seeds = default_adaptive_seeds();
+            StorageProfile::Extended => {
+                let seeds = default_balanced_seeds();
                 research_hybrid::configure(
                     self.tables,
                     &mut t,
@@ -7774,22 +7792,18 @@ impl UnifiedLab {
             .meta
             .put(&mut t, b"summary-mode", &[summary as u8])
             .map_err(io)?;
-        if self
-            .tables
+        research_hybrid::clear(self.tables, &mut t, AccelLane::Prod, c)?;
+        research_metadata::clear(self.tables, &mut t, AccelLane::Prod, c)?;
+        research_summary::clear(self.tables, &mut t, AccelLane::Prod, c)?;
+        occurrence_index::clear(self.tables, &mut t, c)?;
+        self.tables
             .meta
-            .get(&t, PROFILE_DESCRIPTOR_KEY)
-            .map_err(io)?
-            .is_some()
-        {
-            research_hybrid::clear(self.tables, &mut t, AccelLane::Prod, c)?;
-            research_metadata::clear(self.tables, &mut t, AccelLane::Prod, c)?;
-            research_summary::clear(self.tables, &mut t, AccelLane::Prod, c)?;
-            occurrence_index::clear(self.tables, &mut t, c)?;
-            self.tables
-                .meta
-                .delete(&mut t, PROFILE_DESCRIPTOR_KEY)
-                .map_err(io)?;
-        }
+            .put(
+                &mut t,
+                PROFILE_DESCRIPTOR_KEY,
+                &encode_profile_descriptor(ProfileOptions::COMPACT, sid.generation),
+            )
+            .map_err(io)?;
         self.tables
             .write_state(&mut t, sid, next, digest, index_digest, false)?;
         native_domain.put(self.tables, &mut t, sid)?;
@@ -8485,7 +8499,7 @@ mod tests {
             }
         }
         let _cleanup = Cleanup(root.clone());
-        let path = root.join("fixture.pbtest");
+        let path = root.join("fixture.pbytetest");
         let db = UnifiedLab::open(&path, &root, Some([5; 16])).unwrap();
         let initial = db
             .read(|p, c| {
@@ -8570,7 +8584,7 @@ mod tests {
             .is_err());
         games[0] = changed;
         games.remove(1);
-        let copy = root.join("compacted.pbtest");
+        let copy = root.join("compacted.pbytetest");
         assert!(db.compact_copy(&copy).unwrap() > 0);
         assert!(db.compact_copy(&copy).is_err());
         let sealed = UnifiedLab::open_readonly(&copy, &root, MAP_BYTES).unwrap();
@@ -9841,12 +9855,12 @@ mod tests {
             }
         }
         let _cleanup = Cleanup(root.clone());
-        let db_path = root.join("db.pb");
+        let db_path = root.join("db.pbyte");
         create_native_file(&db_path, 64 * 1024 * 1024).unwrap();
         let db = UnifiedLab::initialize_profile(
             &db_path,
             [91; 16],
-            ProfileOptions::EXTENDED_ADAPTIVE.with_material_bounds(true),
+            ProfileOptions::EXTENDED.with_material_bounds(true),
             64 * 1024 * 1024,
             Duration::from_secs(60),
         )
@@ -9886,7 +9900,7 @@ mod tests {
             .read(|p, c| {
                 assert_eq!(
                     p.profile()?,
-                    ProfileOptions::EXTENDED_ADAPTIVE.with_material_bounds(true)
+                    ProfileOptions::EXTENDED.with_material_bounds(true)
                 );
                 assert_eq!(p.verify(c)?, 40);
                 let page = p.shared_query_page(&q_exact, &req, c)?;
@@ -9918,16 +9932,16 @@ mod tests {
             let mut occ_raw = db
                 .tables
                 .meta
-                .get(&w, b"pb-occ-v1-state")
+                .get(&w, b"pbyte-occ-v1-state")
                 .unwrap()
                 .unwrap()
                 .to_vec();
             occ_raw[1..9].copy_from_slice(&0u64.to_le_bytes());
             db.tables
                 .meta
-                .put(&mut w, b"pb-occ-v1-state", &occ_raw)
+                .put(&mut w, b"pbyte-occ-v1-state", &occ_raw)
                 .unwrap();
-            // Stale profile descriptor (generation at bytes 4..12)
+            // Stale profile descriptor (generation at bytes 9..17)
             let mut prof_raw = db
                 .tables
                 .meta
@@ -9935,7 +9949,7 @@ mod tests {
                 .unwrap()
                 .unwrap()
                 .to_vec();
-            prof_raw[4..12].copy_from_slice(&0u64.to_le_bytes());
+            prof_raw[9..17].copy_from_slice(&0u64.to_le_bytes());
             db.tables
                 .meta
                 .put(&mut w, PROFILE_DESCRIPTOR_KEY, &prof_raw)
@@ -9961,13 +9975,9 @@ mod tests {
         })
         .unwrap();
 
-        // Explicit set_profile restores full ExtendedAdaptive coverage & verification.
+        // Explicit set_profile restores full Extended coverage & verification.
         let sid = db
-            .set_profile(
-                sid,
-                ProfileOptions::EXTENDED_ADAPTIVE.with_material_bounds(true),
-                &c,
-            )
+            .set_profile(sid, ProfileOptions::EXTENDED.with_material_bounds(true), &c)
             .unwrap();
         db.read(|p, c| {
             assert_eq!(p.id(), sid);
@@ -10024,9 +10034,13 @@ mod tests {
                 .unwrap();
             meta.put(&mut w, PROFILE_DESCRIPTOR_KEY, &saved_prof)
                 .unwrap();
-            let mut occ = meta.get(&w, b"pb-occ-v1-state").unwrap().unwrap().to_vec();
+            let mut occ = meta
+                .get(&w, b"pbyte-occ-v1-state")
+                .unwrap()
+                .unwrap()
+                .to_vec();
             occ[0] = 99;
-            meta.put(&mut w, b"pb-occ-v1-state", &occ).unwrap();
+            meta.put(&mut w, b"pbyte-occ-v1-state", &occ).unwrap();
             w.commit().unwrap();
         }
         assert!(matches!(
@@ -10039,5 +10053,111 @@ mod tests {
             ),
             Err(Error::Unsupported(_))
         ));
+
+        // Corrupt descriptor format_revision, index_version, profile code, flags, or delete descriptor -> fail closed.
+        for mutate in [
+            |b: &mut Vec<u8>| b[1..5].copy_from_slice(&99u32.to_le_bytes()),
+            |b: &mut Vec<u8>| b[7..9].copy_from_slice(&99u16.to_le_bytes()),
+            |b: &mut Vec<u8>| b[5] = 7,
+            |b: &mut Vec<u8>| b[6] = 0x80,
+        ] {
+            let env = unsafe {
+                EnvOpenOptions::new()
+                    .map_size(64 * 1024 * 1024)
+                    .max_dbs(10)
+                    .flags(EnvFlags::NO_SUB_DIR)
+                    .open(&db_path)
+            }
+            .unwrap();
+            let mut w = env.write_txn().unwrap();
+            let meta = env
+                .open_database::<Bytes, Bytes>(&w, Some("meta"))
+                .unwrap()
+                .unwrap();
+            let mut bad_prof = saved_prof.clone();
+            mutate(&mut bad_prof);
+            meta.put(&mut w, PROFILE_DESCRIPTOR_KEY, &bad_prof).unwrap();
+            w.commit().unwrap();
+            drop(env);
+            assert!(matches!(
+                UnifiedLab::open_configured(
+                    &db_path,
+                    None,
+                    true,
+                    64 * 1024 * 1024,
+                    Duration::from_secs(60)
+                ),
+                Err(Error::Unsupported(_))
+            ));
+        }
+
+        // Delete profile descriptor completely -> fail closed.
+        {
+            let env = unsafe {
+                EnvOpenOptions::new()
+                    .map_size(64 * 1024 * 1024)
+                    .max_dbs(10)
+                    .flags(EnvFlags::NO_SUB_DIR)
+                    .open(&db_path)
+            }
+            .unwrap();
+            let mut w = env.write_txn().unwrap();
+            let meta = env
+                .open_database::<Bytes, Bytes>(&w, Some("meta"))
+                .unwrap()
+                .unwrap();
+            meta.delete(&mut w, PROFILE_DESCRIPTOR_KEY).unwrap();
+            w.commit().unwrap();
+        }
+        assert!(matches!(
+            UnifiedLab::open_configured(
+                &db_path,
+                None,
+                true,
+                64 * 1024 * 1024,
+                Duration::from_secs(60)
+            ),
+            Err(Error::Unsupported(_))
+        ));
+
+        // Legacy unpublished experimental schemas P0LAB05..P0LAB09 fail closed with Error::Unsupported.
+        for legacy_tag in [
+            b"P0LAB05\x00checksum-off-4k-fp48-fragment1-compact1",
+            b"P0LAB06\x00checksum-off-4k-fp48-fragment1-compact1",
+            b"P0LAB07\x00checksum-off-4k-fp48-fragment1-compact1",
+            b"P0LAB08\x00checksum-off-4k-fp48-fragment1-compact1",
+            b"P0LAB09\x00checksum-off-4k-fp48-fragment1-compact1",
+        ] {
+            let env = unsafe {
+                EnvOpenOptions::new()
+                    .map_size(64 * 1024 * 1024)
+                    .max_dbs(10)
+                    .flags(EnvFlags::NO_SUB_DIR)
+                    .open(&db_path)
+            }
+            .unwrap();
+            let mut w = env.write_txn().unwrap();
+            let meta = env
+                .open_database::<Bytes, Bytes>(&w, Some("meta"))
+                .unwrap()
+                .unwrap();
+            let mut st = legacy_tag.to_vec();
+            st.extend_from_slice(&[0u8; 96]);
+            meta.put(&mut w, b"state", &st).unwrap();
+            meta.put(&mut w, PROFILE_DESCRIPTOR_KEY, &saved_prof)
+                .unwrap();
+            w.commit().unwrap();
+            drop(env);
+            assert!(matches!(
+                UnifiedLab::open_configured(
+                    &db_path,
+                    None,
+                    true,
+                    64 * 1024 * 1024,
+                    Duration::from_secs(60)
+                ),
+                Err(Error::Unsupported(_))
+            ));
+        }
     }
 }

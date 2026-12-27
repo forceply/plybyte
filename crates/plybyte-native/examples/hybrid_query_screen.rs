@@ -197,7 +197,7 @@ fn main() {
     assert!((2..=512).contains(&hot_keys));
 
     let positions_bytes = db
-        .compact_copy(&dst.with_extension("positions.pb"))
+        .compact_copy(&dst.with_extension("positions.pbyte"))
         .unwrap();
     let metadata_build_ns = if metadata {
         let t = Instant::now();
@@ -209,7 +209,7 @@ fn main() {
 
     let before_summary_bytes = if summary {
         Some(
-            db.compact_copy(&dst.with_extension("before-summary.pb"))
+            db.compact_copy(&dst.with_extension("before-summary.pbyte"))
                 .unwrap(),
         )
     } else {
@@ -484,7 +484,7 @@ fn main() {
             explorer.push(row);
         }
     }
-    let compact = dst.with_extension("compact.pb");
+    let compact = dst.with_extension("compact.pbyte");
     let hybrid_bytes = db.compact_copy(&compact).unwrap();
     db.close();
     let reopened = NativeDatabase::open_read_only(&compact, opts).unwrap();
