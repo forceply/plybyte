@@ -1,3 +1,5 @@
 # PlyByte engineering rules
 
 Keep GigaChess as the sole chess computation implementation, Board96 and canonical moves2. No physical storage detail in the semantic API. No private source or data in this repository or CI. Do not pick a production engine before paired measurements and correctness gates. Keep experiments in separate crates/worktrees, with feature gates. Never weaken durability or silently sample exact results. Record license, provenance, fixture hash and exact revisions. Run public CI; report actual status. No package publishing or production migrations without owner approval. Follow OpenSpec change workflow and update tasks only after verification.
+
+Follow ForcePly's shared [ADR-001](https://github.com/forceply/.github/blob/main/docs/adr/001-single-pgn-implementation.md) and [ADR-006](https://github.com/forceply/.github/blob/main/docs/adr/006-native-upstream-first-and-versioning.md). Fix dependency-owned defects upstream, then use the qualified published dependency. PlyByte owns storage adaptation, not PGN syntax, serialization or collection framing.
