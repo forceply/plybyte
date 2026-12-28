@@ -27,6 +27,7 @@ for a, report in reports.items():
     r["game_count"], r["plies"], r["mainline_sha256"] = n, m["plies"], m["mainline_sha256"]
     if a in query_arms:
         r["query_median_ns"], r["query_p95_ns"] = {}, {}
+        r["query_preparation_ns"], r["query_retained_bytes"] = {}, {}
         assert set(m["queries"]) == set(ref["queries"])
         for k, cell in m["queries"].items():
             assert cell["output"] == ref["queries"][k]["output"], (a, k, cell["output"], ref["queries"][k]["output"])
@@ -34,6 +35,9 @@ for a, report in reports.items():
             assert len(samples) == 15 and all(isinstance(x, int) and x >= 0 for x in samples), (a, k)
             r["query_median_ns"][k] = statistics.median(samples)
             r["query_p95_ns"][k] = sorted(samples)[(len(samples) * 95 + 99) // 100 - 1]
+            if "preparation_ns" in cell:
+                r["query_preparation_ns"][k] = cell["preparation_ns"]
+                r["query_retained_bytes"][k] = cell["retained_bytes"]
         r["all_records_mainline_decode_ns"] = m["all_records_mainline_decode_ns"]
     else:
         r.update(m)
@@ -55,19 +59,30 @@ if mode == "portable":
         h = hashlib.sha256()
         count = 0
         elo_ids = []
+        elo_e4_ids = []
+        e4 = chess.Board()
+        e4.push_san("e4")
+        e4_key = (e4.board_fen(),e4.turn,e4.castling_rights,e4.has_legal_en_passant())
         with path.open(encoding="utf-8") as f:
             while (game := chess.pgn.read_game(f)) is not None:
                 assert not game.errors and game.board() == chess.Board(), path
                 count += 1
                 raw_elo = game.headers.get("WhiteElo", "")
-                if raw_elo.isascii() and raw_elo.isdigit() and int(raw_elo) >= 2500:
+                qualified_elo = raw_elo.isascii() and raw_elo.isdigit() and int(raw_elo) >= 2500
+                if qualified_elo:
                     elo_ids.append(count)
                 moves = list(game.mainline_moves())
+                board = game.board()
+                matched_e4 = False
                 h.update(len(moves).to_bytes(8, "little"))
                 for move in moves:
                     assert move != chess.Move.null(), path
                     h.update(move.uci().encode("ascii") + b"\0")
-        return count, h.hexdigest(), [len(elo_ids), elo_ids[:25]]
+                    board.push(move)
+                    matched_e4 |= (board.board_fen(),board.turn,board.castling_rights,board.has_legal_en_passant()) == e4_key
+                if qualified_elo and matched_e4:
+                    elo_e4_ids.append(count)
+        return count, h.hexdigest(), [len(elo_ids), elo_ids[:25]], [len(elo_e4_ids), elo_e4_ids[:25]]
 
     want = oracle(work / "common.pgn")
     assert want[0] == n
@@ -75,10 +90,11 @@ if mode == "portable":
     for k in ("all", "root", "e4"):
         assert ref["queries"][k]["output"] == independent[k], (k, ref["queries"][k]["output"], independent[k])
     assert ref["queries"]["white_elo_2500"]["output"] == want[2]
+    assert ref["queries"]["white_elo_2500_and_e4"]["output"] == want[3]
     for a in ("pgn-stream", "pgn-resident", "compact", "balanced", "extended"):
         got = oracle(work / a / "export.pgn")
         assert got == want, (a, got, want)
-    (evidence / "independent-pgn-reparse.json").write_text(json.dumps({"games": n, "all_moves_uci_sha256": want[1], "white_elo_2500": want[2], "independent_query_oracle": True, "passed": True}, indent=2) + "\n", encoding="utf-8")
+    (evidence / "independent-pgn-reparse.json").write_text(json.dumps({"games": n, "all_moves_uci_sha256": want[1], "white_elo_2500": want[2], "white_elo_2500_and_e4": want[3], "independent_query_oracle": True, "passed": True}, indent=2) + "\n", encoding="utf-8")
 
 summary = {
     "qualified": True,

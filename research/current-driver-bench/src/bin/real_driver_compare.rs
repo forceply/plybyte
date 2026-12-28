@@ -3,7 +3,10 @@
 use chessdb::{
     metadata::{PlayerSide, RatingKind},
     query::{self as q, QueryPages},
-    read::{Database, OpeningCount, OpeningRows, OpeningStatistics, RecordRead, SearchCount},
+    read::{
+        Database, OpeningCount, OpeningRows, OpeningStatistics, PreparedOpening,
+        PreparedOpeningExplorer, RecordRead, SearchCount,
+    },
     record::{records::PlayableRecord, Cancel, GameId, Start},
     MoveNumbering,
 };
@@ -111,11 +114,17 @@ fn sample<T: PartialEq + std::fmt::Debug>(
     }
     (expected, raw, first)
 }
-fn run<D>(db: &D, expected: u64, repeats: usize) -> Value
+fn run<D, P>(db: &D, expected: u64, repeats: usize) -> Value
 where
     D: Database,
-    for<'a> D::Session<'a>:
-        QueryPages + SearchCount + OpeningStatistics + OpeningRows + OpeningCount + RecordRead,
+    P: PreparedOpening + Send + Sync + 'static,
+    for<'a> D::Session<'a>: QueryPages
+        + SearchCount
+        + OpeningStatistics
+        + OpeningRows
+        + OpeningCount
+        + RecordRead
+        + PreparedOpeningExplorer<Prepared = P>,
 {
     let c = Cancel::default();
     let all = q::Query::new(q::Expr::True);
@@ -148,6 +157,15 @@ where
         ("white_elo_2500", elo()),
         ("root", position(ROOT)),
         ("e4", position(E4)),
+        (
+            "white_elo_2500_and_e4",
+            q::Query::new(
+                elo()
+                    .expression()
+                    .clone()
+                    .and(position(E4).expression().clone()),
+            ),
+        ),
     ] {
         let (out, samples, first) = sample(repeats, || {
             db.read(&c, |s| {
@@ -184,13 +202,51 @@ where
             })
             .unwrap()
         });
+        let ordinary = json!([
+            out.0,
+            out.1,
+            out.2.into_iter().map(ordinal).collect::<Vec<_>>()
+        ]);
         query_results.insert(
             label.into(),
-            json!({
-                "output":[out.0, out.1, out.2.into_iter().map(ordinal).collect::<Vec<_>>()],
-                "first_after_catalogue_ns":first,"samples_ns":samples
-            }),
+            json!({"output":ordinary,"first_after_catalogue_ns":first,"samples_ns":samples}),
         );
+        let t = Instant::now();
+        let prepared = db
+            .read(&c, |s| s.prepare_opening(&all, &target, Default::default()))
+            .unwrap();
+        let prep_ns = ns(t);
+        let (out, samples, first) = sample(repeats, || {
+            db.read(&c, |s| {
+                let n = s.prepared_opening_count(&prepared)?;
+                let stat = s.prepared_opening_statistics(&prepared)?;
+                let rows = s.prepared_opening_rows(&prepared, &all, &target, &req)?;
+                assert_eq!(n, stat.total);
+                assert_eq!(rows.page.exact_total, Some(n));
+                Ok((
+                    n,
+                    stat.continuations
+                        .into_iter()
+                        .map(|(m, a)| (m, a.count))
+                        .collect::<Vec<_>>(),
+                    rows.page.ids,
+                ))
+            })
+            .unwrap()
+        });
+        let prepared_output = json!([
+            out.0,
+            out.1,
+            out.2.into_iter().map(ordinal).collect::<Vec<_>>()
+        ]);
+        assert_eq!(
+            ordinary, prepared_output,
+            "ordinary/prepared opening mismatch"
+        );
+        query_results.insert(format!("{label}_prepared"),json!({
+            "output":prepared_output,"first_after_preparation_ns":first,
+            "preparation_ns":prep_ns,"retained_bytes":prepared.retained_bytes(),"samples_ns":samples
+        }));
     }
     // Full zero-sampling starting position + exact mainline moves digest.
     // This deliberately does NOT claim identical annotations or metadata
@@ -439,6 +495,11 @@ fn main() {
                 db.set_profile(snapshot, profile, &c).unwrap();
             }
             report["profile_build_ns"] = json!(ns(t));
+            let compact_copy = work.join("distribution.pbyte");
+            let t = Instant::now();
+            db.compact_copy(&compact_copy).unwrap();
+            report["distribution_compact_copy_ns"] = json!(ns(t));
+            report["distribution_compacted_bytes"] = json!(file_bytes(&compact_copy));
             db.close();
             let t = Instant::now();
             let db = plybyte::NativeDatabase::open_read_only(&dst, Default::default()).unwrap();

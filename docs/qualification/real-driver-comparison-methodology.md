@@ -12,8 +12,8 @@ must be generated and audited before making any performance claim.
   families with CBVault 0.9.1. Convert the identical 2CBH into each native
   PlyByte storage profile. Report create/import, profile preparation,
   verified reopen, source/derived stored bytes, complete owned record decode,
-  metadata and exact-position counted pages, and exact opening continuation
-  counts with ranked first pages. No claim that PlyByte supports all
+  metadata, exact-position and combined counted pages, and exact opening continuation
+  counts with ranked first pages. Prepared-opening cost, retained bytes and warm reuse are separate. PlyByte reports compacted distribution bytes separately from live storage. No claim that PlyByte supports all
   proprietary annotations or that CBVault supports edits.
 - **Portable orthodox intersection**: derive a legal, standard-start,
   mainline-only PGN from the public source using the explicit projection
@@ -42,7 +42,7 @@ starting Board96 and every mainline move word, with source-local identity
 mapped to ordinal. Opening rows compare exact total, continuation counts and
 ordered first 25 ordinals (not all annotations or every other metadata
 aggregate). Independent Python oracle checks orthodox all/root/e4 and
-WhiteElo>=2500 membership/count pages; cross-driver native group is
+WhiteElo>=2500 and Elo-plus-e4 membership/count pages; cross-driver native group is
 differential, not an independent implementation of the binary decoder.
 For portable PGN outputs an independent python-chess reparse must match
 every legal UCI mainline and record count, including multiple games (record
