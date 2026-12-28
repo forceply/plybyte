@@ -233,9 +233,12 @@ dependencies = [
  "cbvault-fixtures",
  "chessdb",
  "gigachess",
+ "pgnvault-core 0.3.0",
+ "pgnvault-driver",
  "plybyte",
  "scidvault",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]
