@@ -7,6 +7,8 @@ on:
       - 'scripts/qualify-pgn-*.py'
       - 'scripts/check-shared-pgn.py'
       - 'crates/plybyte-core/**'
+      - 'crates/plybyte-native/**'
+      - 'crates/plybyte/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
   workflow_dispatch:

@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/real-driver-comparisons.yml'
       - 'research/current-driver-bench/src/bin/real_driver_compare.rs'
+      - 'research/current-driver-bench/src/bin/prepared_cache_probe.rs'
+      - 'crates/plybyte-native/**'
       - 'research/current-driver-bench/external/verify-real-driver.py'
 permissions:
   contents: read
@@ -101,3 +103,85 @@ jobs:
         with:
           name: real-driver-${{ matrix.group }}-${{ matrix.tier }}
           path: evidence/
+  prepared-cache:
+    name: Prepared aggregate reuse (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: fat
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.89.0 --profile minimal
+      - name: Prepare exact public Lichess 100K corpus
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v zstd >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq zstd)
+          mkdir -p evidence
+          { git rev-parse HEAD; rustc +1.89.0 -vV; uname -a; lscpu; } > evidence/environment.txt
+          arc="$RUNNER_TEMP/lichess.zst"
+          pgn="$RUNNER_TEMP/lichess-100k.pgn"
+          curl -fsSL --retry 3 -o "$arc" https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst
+          echo "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635  $arc" | sha256sum -c -
+          python3 - "$arc" "$pgn" << 'PY'
+          import subprocess, sys
+          arc, pgn = sys.argv[1:]
+          proc = subprocess.Popen(["zstd", "-dc", arc], stdout=subprocess.PIPE)
+          count, record = 0, []
+          with open(pgn, "wb") as f:
+              for line in proc.stdout:
+                  if line.startswith(b"[Event ") and record:
+                      count += 1
+                      if count <= 100000:
+                          f.write(b"".join(record))
+                      record = []
+                  if not record and not line.strip():
+                      continue
+                  record.append(line)
+              if record:
+                  count += 1
+                  if count <= 100000:
+                      f.write(b"".join(record))
+          assert proc.wait() == 0 and count == 121332
+          PY
+          echo "ff6a03c8e83a3727babc5064979edbee395502b14347f37922e97dbf62f42e3a  $pgn" | sha256sum -c -
+          sha256sum "$pgn" > evidence/corpus.sha256
+      - name: Eight alternating pairs, exact aggregate parity and retained capacity
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/check-shared-pgn.py
+          cargo +1.89.0 build --locked --release --manifest-path research/current-driver-bench/Cargo.toml --bin prepared_cache_probe --target-dir "$RUNNER_TEMP/cache-build"
+          exe="$RUNNER_TEMP/cache-build/release/prepared_cache_probe"
+          sha256sum "$exe" > evidence/binary.sha256
+          "$exe" "$RUNNER_TEMP/verified.pbyte" "$RUNNER_TEMP/lichess-100k.pgn" | tee evidence/paired.csv
+          python3 - << 'PY'
+          import csv, json, statistics
+          rows = list(csv.DictReader(open("evidence/paired.csv")))
+          assert len(rows) == 16 and {int(r["total"]) for r in rows} == {59449}
+          result = {}
+          for mode in ["uncached", "cached"]:
+              arm = [r for r in rows if r["mode"] == mode]
+              assert sorted(int(r["round"]) for r in arm) == list(range(8))
+              result[mode] = {k: statistics.median(int(r[k]) for r in arm) for k in ["prep_ns", "first_ns", "median_warm_ns", "p95_warm_ns", "retained_before", "retained_after"]}
+          result["warm_speedup"] = result["uncached"]["median_warm_ns"] / result["cached"]["median_warm_ns"]
+          assert result["warm_speedup"] > 1
+          result["exact_full_aggregate_parity"] = True
+          open("evidence/summary.json", "w").write(json.dumps(result, indent=2) + "\n")
+          print(json.dumps(result, indent=2))
+          PY
+          sha256sum evidence/paired.csv evidence/summary.json evidence/environment.txt > evidence/RESULTS-SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: prepared-cache-${{ matrix.runner }}
+          path: evidence/
+          if-no-files-found: error
