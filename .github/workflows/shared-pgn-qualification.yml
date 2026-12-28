@@ -1,5 +1,14 @@
 name: Shared PgnVault interchange qualification
 on:
+  push:
+    branches: [feat/qualify-plybyte-030-portfolio-release]
+    paths:
+      - '.github/workflows/shared-pgn-qualification.yml'
+      - 'scripts/qualify-pgn-*.py'
+      - 'scripts/check-shared-pgn.py'
+      - 'crates/plybyte-core/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
   workflow_dispatch:
 permissions:
   contents: read
