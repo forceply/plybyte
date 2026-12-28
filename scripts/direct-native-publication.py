@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ORDER = ["plybyte-core", "plybyte-lmdb-sys", "plybyte-heed3", "plybyte-index",
          "plybyte-native", "plybyte"]
 CHESSDB_ORDER = ["chessdb", "chessdb-exec", "chessdb-conformance"]
+PGN_ORDER = ["pgnvault-core", "pgnvault-driver"]
 CB_ORDER = ["cbvault-format", "cbvault-chess", "cbvault", "cbvault-cli"]
 VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
 REGISTRY = "registry+https://github.com/rust-lang/crates.io-index"
@@ -142,7 +143,7 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("output",type=Path)
     ap.add_argument("--mode",choices=["coordinated","registry","staged"],required=True)
-    ap.add_argument("--msrv",default="1.88.0")
+    ap.add_argument("--msrv",default="1.89.0")
     ap.add_argument("--archive-only",action="store_true")
     ap.add_argument("--upstream-bundle",type=Path)
     a=ap.parse_args()
@@ -212,6 +213,14 @@ def main():
         # P0 owns final upstream version selection. Do not accept old public contracts.
         assert next(p["version"] for p in meta["packages"] if p["name"]=="chessdb") == "0.5.0"
         assert next(p["version"] for p in meta["packages"] if p["name"]=="gigachess") == "0.6.0"
+        for name in PGN_ORDER:
+            current = [p for p in meta["packages"] if p["name"] == name and p["version"] == "0.3.0"]
+            assert len(current) == 1 and current[0]["source"] == REGISTRY, (name, current)
+        # CBVault 0.9.1 can pull its older 0.2.0 core transitively when enabled;
+        # that is not PlyByte's PGN implementation or a second nominal Game.
+        sources.update({p["name"] + "@" + p["version"]: p["source"]
+                        for p in meta["packages"] if p["name"] in PGN_ORDER})
+        assert all(s == REGISTRY for s in sources.values()), sources
     if a.mode in ("registry","staged"):
         mirror_locked(lockfiles,registry)
     staged_upstream = None

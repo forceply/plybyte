@@ -31,13 +31,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.97.1
-      - run: rustup toolchain install 1.88.0 --profile minimal
+      - run: rustup toolchain install 1.89.0 --profile minimal
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Direct source packaging and native qualification
         shell: bash
-        run: python scripts/direct-native-publication.py "$RUNNER_TEMP/direct-publication" --mode registry --msrv 1.88.0
+        run: python scripts/direct-native-publication.py "$RUNNER_TEMP/direct-publication" --mode registry --msrv 1.89.0
       - uses: actions/upload-artifact@v4
         if: always()
         with:

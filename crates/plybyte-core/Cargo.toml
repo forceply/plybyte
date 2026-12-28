@@ -11,6 +11,12 @@ rust-version.workspace = true
 repository.workspace = true
 
 [dependencies]
+pgnvault-core.workspace = true
+pgnvault-driver.workspace = true
 chessdb.workspace = true
 gigachess.workspace = true
 serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+sha2 = "=0.10.9"

@@ -17,9 +17,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: rustup toolchain install 1.88.0 --profile minimal --component clippy
-      - run: cargo +1.88.0 clippy -p plybyte-core --all-targets --all-features --locked -- -D warnings
-      - run: cargo +1.88.0 test -p plybyte-core --all-features --locked
+      - run: rustup toolchain install 1.89.0 --profile minimal --component clippy
+      - run: cargo +1.89.0 clippy -p plybyte-core --all-targets --all-features --locked -- -D warnings
+      - run: cargo +1.89.0 test -p plybyte-core --all-features --locked
   index-contract:
     name: Independent index and reference contract
     runs-on: ubuntu-24.04
@@ -28,9 +28,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: rustup toolchain install 1.88.0 --profile minimal --component clippy
-      - run: cargo +1.88.0 clippy -p plybyte-index -p plybyte-conformance --all-targets --all-features --locked -- -D warnings
-      - run: cargo +1.88.0 test -p plybyte-index -p plybyte-conformance --all-features --locked
+      - run: rustup toolchain install 1.89.0 --profile minimal --component clippy
+      - run: cargo +1.89.0 clippy -p plybyte-index -p plybyte-conformance --all-targets --all-features --locked -- -D warnings
+      - run: cargo +1.89.0 test -p plybyte-index -p plybyte-conformance --all-features --locked
   correctness:
     strategy:
       fail-fast: false
@@ -52,20 +52,21 @@ jobs:
           git config --global core.longpaths true
           "CARGO_HOME=C:\c" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "CARGO_NET_GIT_FETCH_WITH_CLI=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-      - run: rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
-      - run: rustc +1.88.0 -vV
-      - run: cargo +1.88.0 fmt --all --check
+      - run: rustup toolchain install 1.89.0 --profile minimal --component rustfmt --component clippy
+      - run: rustc +1.89.0 -vV
+      - run: cargo +1.89.0 fmt --all --check
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: cargo +1.88.0 clippy -p plybyte -p plybyte-cli -p plybyte-core -p plybyte-native -p plybyte-index -p plybyte-conformance --all-targets --all-features --locked -- -D warnings
-      - run: cargo +1.88.0 test -p plybyte -p plybyte-cli -p plybyte-core -p plybyte-native -p plybyte-index -p plybyte-conformance --all-features --locked
+      - run: python scripts/check-shared-pgn.py
+      - run: cargo +1.89.0 clippy -p plybyte -p plybyte-cli -p plybyte-core -p plybyte-native -p plybyte-index -p plybyte-conformance --all-targets --all-features --locked -- -D warnings
+      - run: cargo +1.89.0 test -p plybyte -p plybyte-cli -p plybyte-core -p plybyte-native -p plybyte-index -p plybyte-conformance --all-features --locked
       - name: Strict rustdoc and default-feature clean API audit
         if: matrix.os == 'ubuntu-24.04'
         shell: bash
         run: |
-          RUSTDOCFLAGS="-D warnings" cargo +1.88.0 doc --no-deps --locked -p plybyte -p plybyte-core -p plybyte-native -p plybyte-index -p plybyte-conformance
-          python scripts/check-clean-api.py --workspace . --msrv 1.88.0
+          RUSTDOCFLAGS="-D warnings" cargo +1.89.0 doc --no-deps --locked -p plybyte -p plybyte-core -p plybyte-native -p plybyte-index -p plybyte-conformance
+          python scripts/check-clean-api.py --workspace . --msrv 1.89.0
           # Confirm default-feature generated docs do not expose UnifiedLab, IndexOptions, SummaryMode, or unified_api
           if grep -rlE "struct\.UnifiedLab|struct\.IndexOptions|enum\.SummaryMode|unified_api/index\.html" target/doc/plybyte target/doc/plybyte_native 2>/dev/null; then
             echo "ERROR: internal/legacy symbol leaked into default-feature rustdoc!" >&2
@@ -75,7 +76,7 @@ jobs:
         shell: bash
         run: |
           python scripts/check-lmdb-symbols.py --target-dir target
-          python scripts/check-dual-lmdb.py --workspace . --msrv 1.88.0
+          python scripts/check-dual-lmdb.py --workspace . --msrv 1.89.0
   feature-boundaries:
     runs-on: ubuntu-24.04
     strategy:
@@ -86,8 +87,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: rustup toolchain install 1.88.0 --profile minimal
-      - run: cargo +1.88.0 test -p plybyte --no-default-features --features ${{ matrix.feature }} --locked
+      - run: rustup toolchain install 1.89.0 --profile minimal
+      - run: cargo +1.89.0 test -p plybyte --no-default-features --features ${{ matrix.feature }} --locked
 
   canonical-pair:
     name: Canonical native cross-backend evidence
@@ -101,6 +102,6 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: rustup toolchain install 1.88.0 --profile minimal
-      - run: cargo +1.88.0 test --locked --manifest-path research/canonical-api-consumer/Cargo.toml --test annotation_pair --test direct_native
-      - run: cargo +1.88.0 test --locked -p plybyte --no-default-features --features native --test canonical_native
+      - run: rustup toolchain install 1.89.0 --profile minimal
+      - run: cargo +1.89.0 test --locked --manifest-path research/canonical-api-consumer/Cargo.toml --test annotation_pair --test direct_native
+      - run: cargo +1.89.0 test --locked -p plybyte --no-default-features --features native --test canonical_native

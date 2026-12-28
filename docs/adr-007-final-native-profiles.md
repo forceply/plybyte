@@ -75,3 +75,6 @@ Therefore, `plybyte-core::pgn` is retained unchanged for 0.3.0, and shared `pgnv
 - **Coexistence guarantee:** PlyByte coexists cleanly in one process with independent LMDB implementations—both those declaring `links = "lmdb"` and unprefixed crates omitting `links` (tested in both link orders against `lmdb-master-sys 0.2.6` / LMDB `0.9.70` across all 6 platforms).
 - **Clean default public API:** `plybyte-native` exposes only the canonical `.pbyte` `Compact`/`Balanced`/`Extended` API (plus `NativeHeaderRef` as required by `MetadataView`); `unified_api`, `runtime_guard`, `sequence_support`, `database`, `UnifiedLab`, `SummaryMode`, `IndexOptions`, and internal PBX2 helpers are private/`pub(crate)` or isolated behind `#[cfg(feature = "research")] #[doc(hidden)] pub mod research`. Enforced by `scripts/check-clean-api.py` (27 compile-fail checks) and default-feature rustdoc checks.
 - **Unchanged PGN scope:** `pgnvault-core 0.2.0` and `plybyte-core::pgn` remain untouched pending the qualified PgnVault 0.3.0 registry release.
+
+
+**PGN integration follow-up (0.3.0 release candidate, 2026-12-28):** The historical PgnVault 0.2.0 deferral above is superseded by the mandatory shared PgnVault 0.3.0 integration. PlyByte owns only bounded storage adaptation, not PGN syntax or serialization. See the active release OpenSpec.

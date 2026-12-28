@@ -109,3 +109,49 @@ fn canonical_rating_facts_preserve_width_and_reject_lossy_export() {
         assert!(write_pgn(&game, &mut Vec::new(), &Cancel::default()).is_err());
     }
 }
+
+#[test]
+fn pgnvault_bounded_adapter_preserves_ordinals_and_callback_error() {
+    let cancel = Cancel::default();
+    let mut ids = Vec::new();
+    let r = read_pgn("1. e4 * 1. d4 * 1. c4 *".as_bytes(), &cancel, |game| {
+        ids.push(game.header.id);
+        if ids.len() == 2 {
+            return Err(Error::Invalid("caller abort".into()));
+        }
+        Ok(())
+    });
+    assert_eq!(r, Err(Error::Invalid("caller abort".into())));
+    assert_eq!(ids, [GameId(1), GameId(2)]);
+}
+
+#[test]
+fn pgnvault_bounded_adapter_rejects_oversize_record_before_callback() {
+    let mut oversized = String::from("1. e4 ");
+    let body = "a".repeat(512 * 1024);
+    for _ in 0..65 {
+        oversized.push('{');
+        oversized.push_str(&body);
+        oversized.push_str("} ");
+    }
+    oversized.push('*');
+    assert!(oversized.len() > 32 * 1024 * 1024);
+    let mut calls = 0;
+    let result = read_pgn(oversized.as_bytes(), &Cancel::default(), |_| {
+        calls += 1;
+        Ok(())
+    });
+    assert_eq!(result, Err(Error::ResourceLimit));
+    assert_eq!(calls, 0);
+}
+
+#[test]
+fn missing_result_is_not_silently_replaced_by_unfinished() {
+    let mut games = parse("1. e4 *").unwrap();
+    let g = &mut games[0];
+    assert_eq!(g.header.result, Fact::Missing);
+    g.header.result = Fact::Value(Score::Unfinished);
+    let mut bytes = Vec::new();
+    assert!(write_pgn(g, &mut bytes, &Cancel::default()).is_err());
+    assert!(bytes.is_empty());
+}

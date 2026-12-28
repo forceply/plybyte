@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/forceply/plybyte/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT license"></a>
-  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-1.88%2B-orange?style=flat-square" alt="Rust 1.88 or newer"></a>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-1.89%2B-orange?style=flat-square" alt="Rust 1.89 or newer"></a>
   <img src="https://img.shields.io/badge/status-experimental-orange?style=flat-square" alt="Experimental; unreleased">
 </p>
 
@@ -42,7 +42,7 @@ Legacy `Full` / `Reference` (`4.90 GB` / `22.7 min` build at 1M) is retained str
 - **Transactional editing:** official LMDB 1.0.3 (`4 KiB` portable pages), snapshot-scoped MVCC reads, durable insert/replace/delete, idempotent commit receipts, explicit conflict handling, and lock-free distributable compacted `.pbyte` copies.
 - **Chess-aware search:** typed metadata, exact positions, fragments, material and pawn conditions, annotation membership, variations, move windows, persistence, exact counts, bounded cursor pagination, and streamed clause-attributed witnesses.
 - **Native opening exploration:** continuation statistics, ranked game pages, and snapshot-bound reusable preparation (`PreparedOpeningExplorer`).
-- **Direct interchange:** strict annotated PGN, canonical logical JSONL, and optional direct ChessBase (`CBH`/`2CBH`) import via published `cbvault 0.9.1` without intermediate PGN.
+- **Direct interchange:** strict annotated PGN via PgnVault 0.3.0, canonical logical JSONL, and optional direct ChessBase (`CBH`/`2CBH`) import via published `cbvault 0.9.1` without intermediate PGN.
 - **Shared ForcePly foundation:** `chessdb 0.5.0`, `chessdb-exec 0.5.0`, `gigachess 0.6.0`, `Board96` positions, and compact 16-bit `moves2`.
 
 ## Measured profile performance and honest trade-offs
@@ -132,7 +132,7 @@ The CLI (`plybyte-cli`) is distributed separately as six native executables (Lin
 - **GigaChess Rust** (`0.6.0`) — Native chess rules, `Board96`, and `moves2` (`forceply/gigachess-rs`).
 - **CBVault** (`0.9.1`) — Read ChessBase databases, opening books, and archives directly (`itshak/cbvault`).
 - **ScidVault** (`0.3.0`) — Read SCID v3/v4/v5 and export fresh SI4 databases (`forceply/scidvault`).
-- **PgnVault** (`0.2.0`) — Parse, validate, stream, and edit PGN (`forceply/pgnvault`; shared integration deferred pending strict PGN contract parity).
+- **PgnVault** (`0.3.0`) — Shared bounded PGN scanning, full annotated game parsing, legal replay and canonical emission. PlyByte uses it for all PGN import/export via its storage-independent adapter; no separate PGN lexer, parser or writer.
 
 See [ADR-007](docs/adr-007-final-native-profiles.md), [performance evidence](docs/performance-0.3.md), [CHANGELOG.md](CHANGELOG.md), and [release/README.md](release/README.md).
 

@@ -42,6 +42,9 @@ jobs:
           for n,(v,h) in expected.items():
               p=[r for r in lock if r["name"]==n]
               assert len(p)==1 and p[0]["version"]==v and p[0]["checksum"]==h and p[0]["source"].startswith("registry+"),(n,p)
+          for n,h in {"pgnvault-core":"8323022809ff23384a57f4171269a7ac4822d3fbbfa35068e4151606610dd03f","pgnvault-driver":"aaba9bdff1f6bb959e8bb8908a179b907623c9ded87270ba96e6538fe7006be4"}.items():
+              p=[r for r in lock if r["name"]==n and r["version"]=="0.3.0"]
+              assert len(p)==1 and p[0]["checksum"]==h and p[0]["source"].startswith("registry+"),(n,p)
           fixtures=[r for r in lock if r["name"]=="cbvault-fixtures"]
           assert len(fixtures)==1 and fixtures[0]["version"]=="0.9.1" and "08fa0cf8f1d7eaada9ae72ccc33d017c790daeac" in fixtures[0]["source"],fixtures
           PY

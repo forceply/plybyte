@@ -107,7 +107,7 @@ dependencies = [
  "chessdb",
  "chessdb-exec",
  "gigachess",
- "pgnvault-core",
+ "pgnvault-core 0.2.0",
  "rayon",
  "serde",
  "unicode-normalization",
@@ -677,6 +677,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "pgnvault-core"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8323022809ff23384a57f4171269a7ac4822d3fbbfa35068e4151606610dd03f"
+dependencies = [
+ "flate2",
+ "gigachess",
+ "ruzstd",
+]
+
+[[package]]
+name = "pgnvault-driver"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aaba9bdff1f6bb959e8bb8908a179b907623c9ded87270ba96e6538fe7006be4"
+dependencies = [
+ "chessdb",
+ "chessdb-exec",
+ "gigachess",
+ "pgnvault-core 0.3.0",
+]
+
+[[package]]
 name = "plybyte"
 version = "0.3.0"
 dependencies = [
@@ -716,7 +739,11 @@ version = "0.3.0"
 dependencies = [
  "chessdb",
  "gigachess",
+ "pgnvault-core 0.3.0",
+ "pgnvault-driver",
  "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

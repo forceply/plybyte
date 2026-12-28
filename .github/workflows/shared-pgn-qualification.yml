@@ -1,0 +1,118 @@
+name: Shared PgnVault interchange qualification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        corpus: [lichess-121k, lichess-1m, rich-100k]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: fat
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 278bbed31a7fa250784e4c4d940f2bb2fee6e274
+          path: baseline
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Build identical qualification harness against both implementations
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence "$RUNNER_TEMP/bins"
+          { git rev-parse HEAD; git -C baseline rev-parse HEAD; rustc +1.97.1 -vV; uname -a; lscpu; } > evidence/environment.txt
+          cp Cargo.lock evidence/candidate.Cargo.lock
+          python3 scripts/check-shared-pgn.py
+          # The baseline gets precisely the candidate benchmark example and
+          # existing registry dev-dependencies, never its production code.
+          cp crates/plybyte-core/examples/pgn_interchange_qualify.rs baseline/crates/plybyte-core/examples/
+          printf '\n[dev-dependencies]\nserde_json.workspace = true\nsha2 = "=0.10.9"\n' >> baseline/crates/plybyte-core/Cargo.toml
+          (cd baseline && cargo +1.97.1 build --release -p plybyte-core --example pgn_interchange_qualify --target-dir "$RUNNER_TEMP/base")
+          cp baseline/Cargo.lock evidence/baseline.Cargo.lock
+          git -C baseline diff -- Cargo.lock > evidence/baseline-lock-delta.diff
+          cargo +1.97.1 build --release --locked -p plybyte-core --example pgn_interchange_qualify --target-dir "$RUNNER_TEMP/new"
+          cp "$RUNNER_TEMP/base/release/examples/pgn_interchange_qualify" "$RUNNER_TEMP/bins/baseline"
+          cp "$RUNNER_TEMP/new/release/examples/pgn_interchange_qualify" "$RUNNER_TEMP/bins/candidate"
+      - name: Prepare immutable public or synthetic source
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v zstd >/dev/null && test -x /usr/bin/time || (sudo apt-get update -qq && sudo apt-get install -y -qq zstd time)
+          pgn="$RUNNER_TEMP/input.pgn"
+          case "${{ matrix.corpus }}" in
+            lichess-121k)
+              arc="$RUNNER_TEMP/input.zst"
+              curl -fsSL --retry 3 https://database.lichess.org/standard/lichess_db_standard_rated_2013-01.pgn.zst -o "$arc"
+              echo "aa40b3671fa3cf1072eb182892cd90b0e1e003a4a5943492f64b77e7f3fd1635  $arc" | sha256sum -c -
+              zstd -dc "$arc" > "$pgn"
+              rm "$arc"
+              count=121332; rounds=5 ;;
+            lichess-1m)
+              arc="$RUNNER_TEMP/input.zst"
+              curl -fsSL --retry 3 https://database.lichess.org/standard/lichess_db_standard_rated_2014-09.pgn.zst -o "$arc"
+              echo "238085acf009cff4d3c31a2e3bfd4f5a544edd8b1b5dd247a974943c0168176b  $arc" | sha256sum -c -
+              zstd -dc "$arc" > "$pgn"
+              rm "$arc"
+              count=1000056; rounds=3 ;;
+            rich-100k)
+              python3 - "$pgn" <<'PY'
+          import sys
+          with open(sys.argv[1],"w",encoding="utf-8",newline="\n") as f:
+              for i in range(100000):
+                  f.write(f'[Event "Synthetic annotated {i+1}"]\n[White "Åsa"]\n[Black "Player"]\n[Date "2026.??.??"]\n[Result "*"]\n\n{{initial}} 1. {{before}} e4!? $300 {{[%eval 0.25] עברית}} (1. d4 $14 d5 (1... Nf6 $42)) e5 2. Nf3 Nc6 3. Bb5 a6 *\n\n')
+          PY
+              count=100000; rounds=5 ;;
+            *) exit 1 ;;
+          esac
+          sha256sum "$pgn" > evidence/corpus.sha256
+          echo "CORPUS_SHA=$(sha256sum "$pgn" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          echo "CORPUS_COUNT=$count" >> "$GITHUB_ENV"
+          echo "ROUNDS=$rounds" >> "$GITHUB_ENV"
+      - name: Full semantic parity and rotated read/write measurements
+        run: |
+          python3 scripts/qualify-pgn-interchange.py \
+            --baseline "$RUNNER_TEMP/bins/baseline" \
+            --candidate "$RUNNER_TEMP/bins/candidate" \
+            --corpus "$RUNNER_TEMP/input.pgn" \
+            --corpus-sha256 "$CORPUS_SHA" --count "$CORPUS_COUNT" \
+            --rounds "$ROUNDS" --output evidence/report.json
+          sha256sum evidence/report.json evidence/*.Cargo.lock > evidence/RESULTS-SHA256SUMS
+      - name: Native database import, reopen, verify and export across three profiles
+        if: matrix.corpus == 'rich-100k'
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd baseline && cargo +1.97.1 build --release --locked -p plybyte-cli --no-default-features --target-dir "$RUNNER_TEMP/base")
+          cargo +1.97.1 build --release --locked -p plybyte-cli --no-default-features --target-dir "$RUNNER_TEMP/new"
+          # Independently deterministic complete records (25k). No competing
+          # parser or guessed boundaries used to select this smaller sample.
+          python3 - "$RUNNER_TEMP/native.pgn" <<'PY'
+          import sys
+          with open(sys.argv[1],"w",encoding="utf-8",newline="\n") as f:
+              for i in range(25000):
+                  f.write(f'[Event "Synthetic annotated {i+1}"]\n[White "Åsa"]\n[Black "Player"]\n[Date "2026.??.??"]\n[Result "*"]\n\n{{initial}} 1. {{before}} e4!? $300 {{[%eval 0.25] עברית}} (1. d4 $14 d5 (1... Nf6 $42)) e5 2. Nf3 Nc6 3. Bb5 a6 *\n\n')
+          PY
+          python3 scripts/qualify-pgn-native.py \
+            --baseline "$RUNNER_TEMP/base/release/plybyte" \
+            --candidate "$RUNNER_TEMP/new/release/plybyte" \
+            --parity "$RUNNER_TEMP/bins/candidate" \
+            --corpus "$RUNNER_TEMP/native.pgn" --count 25000 --rounds 3 \
+            --output evidence/native-25k-report.json
+          sha256sum evidence/native-25k-report.json >> evidence/RESULTS-SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shared-pgn-${{ matrix.runner }}-${{ matrix.corpus }}
+          path: evidence/

@@ -55,5 +55,5 @@ def main():
    subprocess.run(["cargo","+1.97.1","update","-p","serde","--precise","1.0.230"],cwd=ROOT,env=env,check=True)
   else:
    import sys
-   subprocess.run([sys.executable,str(ROOT/"scripts/direct-native-publication.py"),str(a.output.resolve()),"--mode","staged","--upstream-bundle",str(bundle),"--msrv","1.88.0"],cwd=ROOT,env=env,check=True)
+   subprocess.run([sys.executable,str(ROOT/"scripts/direct-native-publication.py"),str(a.output.resolve()),"--mode","staged","--upstream-bundle",str(bundle),"--msrv","1.89.0"],cwd=ROOT,env=env,check=True)
 if __name__=="__main__":main()

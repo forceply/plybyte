@@ -12,7 +12,8 @@
 
 ## 3. Current ecosystem and native interchange
 - [x] Pin exact published registry `gigachess = 0.6.0`, `chessdb` / `chessdb-exec` / `chessdb-conformance = 0.5.0`, optional `cbvault = 0.9.1`, and `scidvault = 0.3.0` (comparators); verify nominal identities/checksums and zero Git dependencies in root `Cargo.lock`.
-- [x] Keep `plybyte-core::pgn` untouched; defer shared PgnVault integration pending the qualified PgnVault 0.3.0 registry release closing the four documented contract gaps.
+- [x] Replace the legacy PGN lexer/parser/writer with the exact published PgnVault 0.3.0 core/driver, preserve the 32 MiB raw record bound, typed full-record parity and prior error/cancellation behavior; no local syntax implementation, Git/path overrides, or fallback. Verify Rust 1.89 MSRV and optional CBVault transitive dependency scope.
+- [ ] Run immutable old/new PGN CPU, RSS and exact full game-digest qualification on 100K+ / 1M public and rich synthetic corpora on x86-64 and ARM64, plus native import/export across all three storage profiles.
 - [x] Verify direct CBH/2CBH/PGN/JSONL import and export with exact coverage/loss receipts.
 
 ## 4. Final engineering qualification and distribution
