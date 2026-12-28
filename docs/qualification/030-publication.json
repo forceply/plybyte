@@ -1,0 +1,104 @@
+{
+  "source_revision": "da84f5590278d0792b5e335bf960f4269cb5936f",
+  "version": "0.3.0",
+  "tag": "v0.3.0",
+  "correctness_run": 52294401629,
+  "release_rehearsal_run": 52294399002,
+  "cargo_publish_run": 52315310913,
+  "github_publish_run": 52317094211,
+  "manifest_sha256": "d87e9fba5b9de7532f3b479939eec8dbdbdafba98a8c5fe53b00d8a613e3020a",
+  "registry_exact_bytes": true,
+  "github_assets_exact_bytes": true,
+  "files": [
+    {
+      "path": "cargo/plybyte-0.3.0.crate",
+      "sha256": "d9ab02abdd740e256c10124b88d76e1c3238512d78ca6e90666035a901bfa9d2",
+      "bytes": 32449
+    },
+    {
+      "path": "cargo/plybyte-core-0.3.0.crate",
+      "sha256": "fd6e3d366b4b952393b716bec66f1e7b94a3ebf0378d381afee9a66c3b38eeaa",
+      "bytes": 8610
+    },
+    {
+      "path": "cargo/plybyte-heed3-0.3.0.crate",
+      "sha256": "ae7b4ab105c9075c54c500272a893aafdb91eefef43cf5215e871cc254ad4185",
+      "bytes": 78135
+    },
+    {
+      "path": "cargo/plybyte-index-0.3.0.crate",
+      "sha256": "ed98bebf4152f5f20a40796a232f1f105ad6b7d6306fbfcea6f7df98e7f22c35",
+      "bytes": 92933
+    },
+    {
+      "path": "cargo/plybyte-lmdb-sys-0.3.0.crate",
+      "sha256": "ef0837c65d5e6cf3fa9d5131201638e56d71c160b52b2feb1d89639971e2b0ad",
+      "bytes": 159407
+    },
+    {
+      "path": "cargo/plybyte-native-0.3.0.crate",
+      "sha256": "9c952677f96a79be42fff6405e38c1a84c16b54dc4d7e63ddbaca9c3a1190910",
+      "bytes": 163775
+    },
+    {
+      "path": "github/plybyte-cli-0.3.0-linux-arm64.zip",
+      "sha256": "8363ee66ee95c25c28819ee21e5e8a1bfac281e710b22f8ad7f11208f481ce1a",
+      "bytes": 2188243
+    },
+    {
+      "path": "github/plybyte-cli-0.3.0-linux-x64.zip",
+      "sha256": "3d68fbc010be2eba4dd277507abca5837181b2a762c9146bc2bc43871fe6465b",
+      "bytes": 2337498
+    },
+    {
+      "path": "github/plybyte-cli-0.3.0-macos-arm64.zip",
+      "sha256": "fe11e51c220894decfa14c38a70fe738a4b615323e1a9b7bcc8f3fbc31efbafb",
+      "bytes": 2102921
+    },
+    {
+      "path": "github/plybyte-cli-0.3.0-macos-x64.zip",
+      "sha256": "3e1288daec86c4272d46c3fed437f8b7958968e8cdff42ebdca04a6810ddb84f",
+      "bytes": 2278369
+    },
+    {
+      "path": "github/plybyte-cli-0.3.0-windows-arm64.zip",
+      "sha256": "5124d0a88fba111910abd499439c76aefaa7eb1b872ee5a21a778d23dfec651b",
+      "bytes": 1954301
+    },
+    {
+      "path": "github/plybyte-cli-0.3.0-windows-x64.zip",
+      "sha256": "b7a87bedfb6877186bf5f1eae8dbbc3e19099e53989eca686af15d5ba44e5d29",
+      "bytes": 2127697
+    },
+    {
+      "path": "receipts/linux-arm64.json",
+      "sha256": "fff2edabaa2c5cc88ee9b227a9b8e61f132f3ce368affad5f8b791fcfa27312c",
+      "bytes": 2926
+    },
+    {
+      "path": "receipts/linux-x64.json",
+      "sha256": "e0f40b8442e9bd7995b1d4b7c5752cdb5824c29db1ab11cff53481aba09640f4",
+      "bytes": 2926
+    },
+    {
+      "path": "receipts/macos-arm64.json",
+      "sha256": "3c839d0de8612671e2ffe21e16259234142ed296d97185c93420a0a650fe1ccd",
+      "bytes": 2926
+    },
+    {
+      "path": "receipts/macos-x64.json",
+      "sha256": "ff2ac1f3f97945659c847f20bc5482dc21b320c47baebce119688682cdbf1d4a",
+      "bytes": 2926
+    },
+    {
+      "path": "receipts/windows-arm64.json",
+      "sha256": "1d8eae1fb47bbd2d05bc1b39898f69ba38637ea6d8c3c3f0a395da458d46000a",
+      "bytes": 3005
+    },
+    {
+      "path": "receipts/windows-x64.json",
+      "sha256": "2f9635dd9afd62f424d2927077cb798260f46cd58dd67f9e2854925cac18322c",
+      "bytes": 3005
+    }
+  ]
+}

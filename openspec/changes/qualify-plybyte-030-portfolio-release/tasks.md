@@ -22,5 +22,5 @@
 - [x] Baseline `1e89c178f63e205d043b3bcb08aad553f909118b` passed 30/30 hosted jobs across 6 workflows (`52111179472`, `52111178877`, `52111181824`, `52111184839`, `52111187738`, `52111190657`) and 18/18 release-bundle digests.
 - [x] Pass exact-candidate six-platform Correctness (`ci.yml`), dual-LMDB coexistence, symbol audits, clean-API compile-fail checks, and rustdoc leak audit on the remediated candidate SHA.
 - [x] Pass exact-candidate 100K rich / 1M standard durability (`prod-durability-scale`), targeted paired profile matrix (`prod-targeted-matrix`), current-driver (`current-driver-bench.yml`), and official SCID (`realistic-scid-retry`) comparisons with exact digest parity vs `1e89c178`.
-- [ ] Pass exact-candidate six-platform registry-only release rehearsal (`release-prepare.yml`) and verify all 18 `release-bundle` manifest hashes against the exact immutable candidate SHA.
-- [ ] Deliver final handoff without merging, tagging, publishing, or enabling the publication gate (pending PgnVault 0.3.2 integration and separate owner authorization).
+- [x] Pass exact-candidate six-platform registry-only release rehearsal (`release-prepare.yml`) and verify all 18 `release-bundle` manifest hashes against the exact immutable candidate SHA.
+- [x] Final handoff qualified on da84f55; owner approved publication on 2026-12-28. Exact tag v0.3.0 published, all registry and CLI checksums independently verified.
