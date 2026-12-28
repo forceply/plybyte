@@ -13,7 +13,7 @@ must be generated and audited before making any performance claim.
   PlyByte storage profile. Report create/import, profile preparation,
   verified reopen, source/derived stored bytes, complete owned record decode,
   metadata, exact-position and combined counted pages, and exact opening continuation
-  counts with ranked first pages. Prepared-opening cost, retained bytes and warm reuse are separate. PlyByte reports compacted distribution bytes separately from live storage. No claim that PlyByte supports all
+  counts with ranked first pages. Prepared-opening membership construction, first aggregate call, retained bytes and warmed repeats are separate. Successful PlyByte prepared statistics may be memoized in a bounded snapshot-owned cache; warmed timing is not first-query latency. Cache hits still validate snapshot and cancellation, and memory-constrained handles fall back to authoritative statistics. PlyByte reports compacted distribution bytes separately from live storage. No claim that PlyByte supports all
   proprietary annotations or that CBVault supports edits.
 - **Portable orthodox intersection**: derive a legal, standard-start,
   mainline-only PGN from the public source using the explicit projection
@@ -57,7 +57,7 @@ not disk-cold performance (OS page cache uncontrolled). Catalogue enumeration
 precedes the first-query measurement. Record decode, import, export, profile
 build and reopen durations are single observations, not statistically
 qualified general speedup claims. Warm query median and p95 use 15 same-arm
-repeats, exact repeat output validation, and recorded environment. Process
+repeats, exact repeat output validation, and recorded environment. Prepared vs ordinary full aggregate equality is also verified within every arm. Compare preparation plus first aggregate separately from memoized repeat latency. Process
 peak RSS includes build/open/catalogue and full decode; it is not steady
 state resident memory. Do not compare two different runs/runners directly.
 File bytes include actual source families/sidecar; the dual-family fixture's
@@ -80,3 +80,14 @@ First run and independently inspect the exact hosted matrix and raw files.
 Publish both wins and adverse cells, memory and storage costs, import and
 build differences, query coverage, exact corpus and package revisions, and
 the constraints of mainline-only comparisons. No universal fastest claim.
+
+## Focused prepared-cache replay
+
+The research-only `prepared_cache_probe` binary compares the default prepared
+handle against an identical exact-budget handle without room for caching.
+Use the SHA-256-pinned 100K Lichess corpus from the shared qualification and a
+new disposable database path, with the same Rust 1.89 release/LTO settings.
+The probe uses eight alternating pairs, 15 warmed observations per arm,
+complete ordinary/prepared equality, and retained-byte accounting. The first
+aggregate is measured before repeat measurements; no cached result is used
+for initial query claims.

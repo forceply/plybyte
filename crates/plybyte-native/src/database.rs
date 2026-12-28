@@ -19,6 +19,7 @@ use std::{
     collections::BTreeMap,
     io::{BufRead, Write},
     path::Path,
+    sync::OnceLock,
     time::Duration,
 };
 
@@ -913,14 +914,15 @@ impl ReadSnapshot<'_> {
         target: &chessdb::query::ExactPosition,
         limits: chessdb::read::OpeningPreparationLimits,
     ) -> plybyte_core::Result<PreparedOpening> {
-        Ok(PreparedOpening(self.inner.shared_prepare_opening_mode(
+        let rows = self.inner.shared_prepare_opening_mode(
             query,
             target,
-            limits,
+            PreparedOpening::row_limits(limits)?,
             self.cancel,
             true,
             false,
-        )?))
+        )?;
+        Ok(PreparedOpening::from_rows(rows, limits))
     }
     #[doc(hidden)]
     #[cfg(feature = "research")]
@@ -930,14 +932,15 @@ impl ReadSnapshot<'_> {
         target: &chessdb::query::ExactPosition,
         limits: chessdb::read::OpeningPreparationLimits,
     ) -> plybyte_core::Result<PreparedOpening> {
-        Ok(PreparedOpening(self.inner.shared_prepare_opening_mode(
+        let rows = self.inner.shared_prepare_opening_mode(
             query,
             target,
-            limits,
+            PreparedOpening::row_limits(limits)?,
             self.cancel,
             true,
             true,
-        )?))
+        )?;
+        Ok(PreparedOpening::from_rows(rows, limits))
     }
     #[doc(hidden)]
     #[cfg(feature = "research")]
@@ -1686,26 +1689,111 @@ impl chessdb::read::OpeningCount for ReadSnapshot<'_> {
     }
 }
 
+type PreparedContinuation = (Option<u16>, chessdb::query::ExplorerStats);
+
 /// Owned, transactional snapshot-bound prepared opening dataset for [`NativeDatabase`].
 ///
 /// Survives across [`chessdb::read::Database::read`] scopes on the same committed
 /// generation and fails closed with [`chessdb::query::QueryError::StaleCursor`]
-/// after any committing mutation advances the generation.
+/// after any committing mutation advances the generation. Successful continuation
+/// statistics may be memoized within the supplied retained/working byte limits.
 #[derive(Clone, Debug)]
-pub struct PreparedOpening(pub(crate) chessdb_exec::query::PreparedOpeningRows);
+pub struct PreparedOpening {
+    rows: chessdb_exec::query::PreparedOpeningRows,
+    // Optional memo of a successful authoritative aggregate for this exact
+    // immutable snapshot. Keep only continuation counters (no duplicated
+    // selection or metadata), and never cache errors or partial results.
+    cached_statistics: OnceLock<Vec<PreparedContinuation>>,
+    cache_budget: usize,
+}
+
+impl PreparedOpening {
+    const MAX_CACHE_BYTES: usize = 64 * 1024;
+
+    fn overhead() -> usize {
+        std::mem::size_of::<Self>()
+            .saturating_sub(std::mem::size_of::<chessdb_exec::query::PreparedOpeningRows>())
+    }
+
+    fn row_limits(
+        limits: chessdb::read::OpeningPreparationLimits,
+    ) -> plybyte_core::Result<chessdb::read::OpeningPreparationLimits> {
+        let overhead = Self::overhead();
+        Ok(chessdb::read::OpeningPreparationLimits {
+            max_retained_bytes: limits
+                .max_retained_bytes
+                .checked_sub(overhead)
+                .ok_or(Error::ResourceLimit)?,
+            max_working_bytes: limits
+                .max_working_bytes
+                .checked_sub(overhead)
+                .ok_or(Error::ResourceLimit)?,
+            max_matches: limits.max_matches,
+        })
+    }
+
+    fn from_rows(
+        rows: chessdb_exec::query::PreparedOpeningRows,
+        limits: chessdb::read::OpeningPreparationLimits,
+    ) -> Self {
+        use chessdb::read::PreparedOpening as _;
+        let owned = rows.retained_bytes() + Self::overhead();
+        let cache_budget = limits
+            .max_retained_bytes
+            .min(limits.max_working_bytes)
+            .saturating_sub(owned)
+            .min(Self::MAX_CACHE_BYTES);
+        Self {
+            rows,
+            cached_statistics: OnceLock::new(),
+            cache_budget,
+        }
+    }
+
+    fn cached_bytes(&self) -> usize {
+        self.cached_statistics.get().map_or(0, |cells| {
+            cells.capacity() * std::mem::size_of::<PreparedContinuation>()
+        })
+    }
+
+    fn maybe_cache(&self, stats: &chessdb::query::OpeningStatistics) {
+        if self.cached_statistics.get().is_some() {
+            return;
+        }
+        let len = stats.continuations.len();
+        let cell_size = std::mem::size_of::<PreparedContinuation>();
+        if len > self.cache_budget / cell_size {
+            return;
+        }
+        let mut cells = Vec::new();
+        if cells.try_reserve_exact(len).is_err() || cells.capacity() > self.cache_budget / cell_size
+        {
+            return;
+        }
+        cells.extend(
+            stats
+                .continuations
+                .iter()
+                .map(|(key, stats)| (*key, stats.clone())),
+        );
+        // Concurrent readers may compute the same immutable result. Only one
+        // bounded vector is retained; losing initializers discard their copy.
+        let _ = self.cached_statistics.set(cells);
+    }
+}
 
 impl chessdb::read::PreparedOpening for PreparedOpening {
     fn snapshot(&self) -> Snapshot {
-        self.0.snapshot()
+        self.rows.snapshot()
     }
     fn selection(&self) -> &chessdb::query::Query {
-        self.0.selection()
+        self.rows.selection()
     }
     fn target(&self) -> &chessdb::query::ExactPosition {
-        self.0.target()
+        self.rows.target()
     }
     fn retained_bytes(&self) -> usize {
-        self.0.retained_bytes()
+        self.rows.retained_bytes() + Self::overhead() + self.cached_bytes()
     }
 }
 
@@ -1718,18 +1806,19 @@ impl chessdb::read::PreparedOpeningExplorer for ReadSnapshot<'_> {
         target: &chessdb::query::ExactPosition,
         limits: chessdb::read::OpeningPreparationLimits,
     ) -> plybyte_core::Result<Self::Prepared> {
-        Ok(PreparedOpening(self.inner.shared_prepare_opening(
+        let rows = self.inner.shared_prepare_opening(
             query,
             target,
-            limits,
+            PreparedOpening::row_limits(limits)?,
             self.cancel,
-        )?))
+        )?;
+        Ok(PreparedOpening::from_rows(rows, limits))
     }
 
     fn prepared_opening_count(&self, prepared: &Self::Prepared) -> plybyte_core::Result<u64> {
         let stopped = || self.cancel.check().is_err();
         prepared
-            .0
+            .rows
             .count(self.id(), chessdb::query::Cancellation(Some(&stopped)))
             .map_err(crate::unified_api::shared_query_error)
     }
@@ -1738,8 +1827,30 @@ impl chessdb::read::PreparedOpeningExplorer for ReadSnapshot<'_> {
         &self,
         prepared: &Self::Prepared,
     ) -> plybyte_core::Result<chessdb::query::OpeningStatistics> {
-        self.inner
-            .shared_prepared_statistics(&prepared.0, self.cancel)
+        use chessdb::read::PreparedOpening as _;
+        self.cancel.check()?;
+        prepared
+            .rows
+            .validate_snapshot(self.id())
+            .map_err(crate::unified_api::shared_query_error)?;
+        if let Some(cells) = prepared.cached_statistics.get() {
+            let stats = chessdb::query::OpeningStatistics {
+                snapshot: self.id(),
+                selection: prepared.selection().clone(),
+                target: prepared.target().clone(),
+                continuations: cells.iter().cloned().collect(),
+                total: prepared.rows.rows_slice().len() as u64,
+            };
+            self.cancel.check()?;
+            return Ok(stats);
+        }
+        let stats = self
+            .inner
+            .shared_prepared_statistics(&prepared.rows, self.cancel)?;
+        self.cancel.check()?;
+        prepared.maybe_cache(&stats);
+        self.cancel.check()?;
+        Ok(stats)
     }
 
     fn prepared_opening_rows(
@@ -1750,7 +1861,7 @@ impl chessdb::read::PreparedOpeningExplorer for ReadSnapshot<'_> {
         request: &chessdb::query::PageRequest,
     ) -> plybyte_core::Result<chessdb::query::OpeningRows> {
         self.inner
-            .shared_prepared_rows(&prepared.0, query, target, request, self.cancel)
+            .shared_prepared_rows(&prepared.rows, query, target, request, self.cancel)
     }
 }
 

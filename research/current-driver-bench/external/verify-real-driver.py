@@ -28,6 +28,7 @@ for a, report in reports.items():
     if a in query_arms:
         r["query_median_ns"], r["query_p95_ns"] = {}, {}
         r["query_preparation_ns"], r["query_retained_bytes"] = {}, {}
+        r["query_first_ns"] = {}
         assert set(m["queries"]) == set(ref["queries"])
         for k, cell in m["queries"].items():
             assert cell["output"] == ref["queries"][k]["output"], (a, k, cell["output"], ref["queries"][k]["output"])
@@ -36,8 +37,13 @@ for a, report in reports.items():
             r["query_median_ns"][k] = statistics.median(samples)
             r["query_p95_ns"][k] = sorted(samples)[(len(samples) * 95 + 99) // 100 - 1]
             if "preparation_ns" in cell:
+                assert isinstance(cell["first_after_preparation_ns"], int) and cell["first_after_preparation_ns"] >= 0
+                r["query_first_ns"][k] = cell["first_after_preparation_ns"]
                 r["query_preparation_ns"][k] = cell["preparation_ns"]
                 r["query_retained_bytes"][k] = cell["retained_bytes"]
+            else:
+                assert isinstance(cell["first_after_catalogue_ns"], int) and cell["first_after_catalogue_ns"] >= 0
+                r["query_first_ns"][k] = cell["first_after_catalogue_ns"]
         r["all_records_mainline_decode_ns"] = m["all_records_mainline_decode_ns"]
     else:
         r.update(m)
@@ -101,7 +107,7 @@ summary = {
     "group": mode,
     "records": n,
     "equivalence": "All starting Board96 and mainline moves; exact counted first 25 stable ordinals and opening continuation counts. Not full annotation/metadata equivalence. Portable outputs independently PGN-reparsed.",
-    "measurement_notes": "Each arm is a separate process. Peak RSS includes build/open/catalogue/decode; it is not steady-state RSS. First query follows identity catalogue; OS caches are not flushed. Import/build/open/decode and written-file sync timings are distinct. Build/open are single observations; query medians/p95 are 15 repeats. Do not use cross-run raw timing ratios.",
+    "measurement_notes": "Each arm is a separate process. Peak RSS includes build/open/catalogue/decode; it is not steady-state RSS. First query follows identity catalogue; OS caches are not flushed. Import/build/open/decode and written-file sync timings are distinct. Build/open are single observations; query medians/p95 are 15 repeats after first query; prepared warm repeats can reuse memoized successful statistics. Compare preparation plus first query separately. Do not use cross-run raw timing ratios.",
     "arms": out,
 }
 (evidence / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")

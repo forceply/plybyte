@@ -191,21 +191,18 @@ where
                 let rows = s.opening_rows(&all, &target, &req)?;
                 assert_eq!(n, stat.total);
                 assert_eq!(rows.page.exact_total, Some(n));
-                Ok((
-                    n,
-                    stat.continuations
-                        .into_iter()
-                        .map(|(m, a)| (m, a.count))
-                        .collect::<Vec<_>>(),
-                    rows.page.ids,
-                ))
+                Ok((n, stat.continuations, rows.page.ids))
             })
             .unwrap()
         });
+        let (ordinary_count, ordinary_stats, ordinary_ids) = out;
         let ordinary = json!([
-            out.0,
-            out.1,
-            out.2.into_iter().map(ordinal).collect::<Vec<_>>()
+            ordinary_count,
+            ordinary_stats
+                .iter()
+                .map(|(m, a)| (*m, a.count))
+                .collect::<Vec<_>>(),
+            ordinary_ids.into_iter().map(ordinal).collect::<Vec<_>>()
         ]);
         query_results.insert(
             label.into(),
@@ -223,20 +220,17 @@ where
                 let rows = s.prepared_opening_rows(&prepared, &all, &target, &req)?;
                 assert_eq!(n, stat.total);
                 assert_eq!(rows.page.exact_total, Some(n));
-                Ok((
-                    n,
-                    stat.continuations
-                        .into_iter()
-                        .map(|(m, a)| (m, a.count))
-                        .collect::<Vec<_>>(),
-                    rows.page.ids,
-                ))
+                Ok((n, stat.continuations, rows.page.ids))
             })
             .unwrap()
         });
+        assert_eq!(
+            ordinary_stats, out.1,
+            "ordinary/prepared full aggregate mismatch"
+        );
         let prepared_output = json!([
             out.0,
-            out.1,
+            out.1.iter().map(|(m, a)| (*m, a.count)).collect::<Vec<_>>(),
             out.2.into_iter().map(ordinal).collect::<Vec<_>>()
         ]);
         assert_eq!(

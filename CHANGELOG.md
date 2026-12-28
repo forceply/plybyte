@@ -17,6 +17,7 @@
 - **Published ForcePly ecosystem alignment:**
   - `gigachess = 0.6.0`, `chessdb = 0.5.0`, `chessdb-exec = 0.5.0`, `chessdb-conformance = 0.5.0`, and optional direct ChessBase (`CBH`/`2CBH`) import via `cbvault = 0.9.1`.
   - Shared published PgnVault 0.3.2 core and driver now own PGN record scanning, parsing, legal replay, and emission. Removed PlyByte's local lexer, parser and writer; retain only resource and result adaptation. PgnVault supplies blank-line record separation for external readers, extended NAGs, analysis null moves and nested variations. Rust 1.89 minimum. Optional CBVault 0.9.1 still transitively depends on PgnVault Core 0.2.0 within its own independent format driver.
+- **Prepared opening reuse:** bounded, snapshot-owned memo of successful continuation aggregates. Full result parity; errors, stale snapshots and cancellation fail closed; handles without spare budget retain the original authoritative path. Separate initial and warmed measurements.
 - **Native LMDB symbol isolation (`pg_`):**
   - Deterministically namespaced all 93 audited non-static LMDB 1.0.3 symbols to `pg_mdb_*` (`links = "pg_mdb"`, `#[link_name = "pg_mdb_*"]`) with byte-unchanged upstream C sources, enabling safe coexistence with independent LMDB `0.9.70` / `links = "lmdb"` implementations in one binary.
   - Verified zero unprefixed LMDB exports and dual-LMDB coexistence in both dependency orders across Linux, macOS, and Windows (x64 & ARM64).

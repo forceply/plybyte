@@ -41,7 +41,7 @@ Only Compact, Balanced and Extended are supported public profiles. Experimental 
 
 - **Transactional editing:** official LMDB 1.0.3 (`4 KiB` portable pages), snapshot-scoped MVCC reads, durable insert/replace/delete, idempotent commit receipts, explicit conflict handling, and lock-free distributable compacted `.pbyte` copies.
 - **Chess-aware search:** typed metadata, exact positions, fragments, material and pawn conditions, annotation membership, variations, move windows, persistence, exact counts, bounded cursor pagination, and streamed clause-attributed witnesses.
-- **Native opening exploration:** continuation statistics, ranked game pages, and snapshot-bound reusable preparation (`PreparedOpeningExplorer`).
+- **Native opening exploration:** continuation statistics, ranked game pages, and snapshot-bound reusable preparation (`PreparedOpeningExplorer`), with optional budget-bounded memoization of successful continuation aggregates.
 - **Direct interchange:** strict annotated PGN via PgnVault 0.3.2, canonical logical JSONL, and optional direct ChessBase (`CBH`/`2CBH`) import via published `cbvault 0.9.1` without intermediate PGN.
 - **Shared ForcePly foundation:** `chessdb 0.5.0`, `chessdb-exec 0.5.0`, `gigachess 0.6.0`, `Board96` positions, and compact 16-bit `moves2`.
 
@@ -61,6 +61,8 @@ Measured on `ubuntu-24.04` over the verified public CC0 1,000,000-game standard 
 | 32-position game sweep (`540,840` wits) | `294,612.16` | `5,124.60` | **`54.27`** |
 | 16 deep-singleton witnesses (`1` hit) | `148,714.67` | `7.31–7.92` | **`6.82`** |
 | 1M durable single-record edit (median / p95) | `0.53 / 1.19` | `1.53 / 2.04` | `2.17 / 3.58` |
+
+**Prepared opening reuse:** on a controlled local 100K-game Balanced database, eight alternating pairs lowered repeated count/statistics/first-page latency for the same e4 selection from 19.41 ms to 2.90 µs with exact full aggregate parity and 1,920 extra retained bytes. First calculation remained approximately 19.46 ms; membership preparation approximately 4.25 ms. The memo is per prepared handle and immutable snapshot, never a persistent database cache. [Method and raw evidence](docs/qualification/prepared-cache-local-100k.md).
 
 **Scope & honest limitations:**
 - Warm indexed timings exclude import and initial profile construction (`1M`: `Compact` `12.9 s`, `Balanced` `145.5 s`, `Extended` `304.1 s` ready+verified) and are not universal speed claims across every workload.

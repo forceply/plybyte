@@ -17,6 +17,8 @@
 - [x] Verify direct CBH/2CBH/PGN/JSONL import and export with exact coverage/loss receipts.
 
 ## 4. Final engineering qualification and distribution
+- [x] Focused prepared-opening repeat optimization: snapshot-bound success-only continuation aggregate cache, retained/working budget charge, exact no-cache fallback, no change to public API or physical schema. Verify local paired 100K full aggregates before enabling.
+- [ ] Qualify prepared-cache regression tests and compare initial preparation, first aggregate, warmed repeat and retained bytes on the exact final hosted candidate; disclose first-query and storage tradeoffs.
 - [x] Baseline `1e89c178f63e205d043b3bcb08aad553f909118b` passed 30/30 hosted jobs across 6 workflows (`52111179472`, `52111178877`, `52111181824`, `52111184839`, `52111187738`, `52111190657`) and 18/18 release-bundle digests.
 - [ ] Pass exact-candidate six-platform Correctness (`ci.yml`), dual-LMDB coexistence, symbol audits, clean-API compile-fail checks, and rustdoc leak audit on the remediated candidate SHA.
 - [ ] Pass exact-candidate 100K rich / 1M standard durability (`prod-durability-scale`), targeted paired profile matrix (`prod-targeted-matrix`), current-driver (`current-driver-bench.yml`), and official SCID (`realistic-scid-retry`) comparisons with exact digest parity vs `1e89c178`.
