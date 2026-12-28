@@ -21,4 +21,4 @@ The native engine, publication rehearsal and comparative recovery exist, and the
 
 ## Impact
 
-Initial pre-1.0 native Rust library (six crates) and six native CLI binaries; no physical-format freeze promise before 1.0, no backward compatibility with unpublished experimental files, no Python/npm publication, no BlindBase migration, and no merge, tag, or publication without separate owner authorization.
+Initial pre-1.0 native Rust library (six crates) and six native CLI binaries; 0.3.x patch-compatible format/API baseline without a permanent physical-format freeze before 1.0, no backward compatibility with unpublished experimental files, no Python/npm publication, no BlindBase migration, and no merge, tag, or publication without separate owner authorization.

@@ -155,3 +155,16 @@ fn missing_result_is_not_silently_replaced_by_unfinished() {
     assert!(write_pgn(g, &mut bytes, &Cancel::default()).is_err());
     assert!(bytes.is_empty());
 }
+
+#[test]
+fn pgn_collection_uses_blank_line_record_framing() {
+    let games = parse("[Event \"One\"]\n\n1. e4 e5 *\n\n[Event \"Two\"]\n\n1. d4 d5 *").unwrap();
+    let mut out = Vec::new();
+    for g in &games {
+        write_pgn(g, &mut out, &Cancel::default()).unwrap();
+    }
+    let text = std::str::from_utf8(&out).unwrap();
+    assert!(text.contains("*\n\n[Event \"Two\"]"), "{text}");
+    assert!(text.ends_with("*\n\n"));
+    assert_eq!(games, parse(text).unwrap());
+}

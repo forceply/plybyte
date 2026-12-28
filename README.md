@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/forceply/plybyte/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT license"></a>
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-1.89%2B-orange?style=flat-square" alt="Rust 1.89 or newer"></a>
-  <img src="https://img.shields.io/badge/status-experimental-orange?style=flat-square" alt="Experimental; unreleased">
+  <a href="https://crates.io/crates/plybyte"><img src="https://img.shields.io/crates/v/plybyte?style=flat-square" alt="PlyByte crates.io version"></a>
 </p>
 
 <p align="center">
@@ -21,9 +21,9 @@
 
 ---
 
-## Pre-1.0 0.3.0 release candidate
+## Native chess storage, built for real applications
 
-PlyByte 0.3.0 is a pre-1.0 native Rust library and CLI release candidate (not yet published to crates.io until separate owner authorization). All databases use a single `.pbyte` LMDB 1.0.3 format (`PBYTE030`, format revision `1`, index version `1`) with no backward compatibility to unpublished experimental schemas. Pre-1.0 APIs and on-disk `.pbyte` layouts carry no physical-format freeze promise; keep canonical JSONL backups (`plybyte export masters.pbyte backup.jsonl`).
+PlyByte 0.3.0 introduces the first public native Rust library and CLI distribution. All three profiles share one `.pbyte` format (revision 1); the public 0.3.x contract is the baseline for compatible maintenance releases. Unpublished experimental schemas are not supported. Before 1.0 the physical layout may evolve in a future minor release: incompatible revisions are refused, never silently rewritten. Keep canonical JSONL backups for archival and migration.
 
 ### Storage profiles (one `.pbyte` format, identical semantics)
 
@@ -35,7 +35,7 @@ All three public profiles share one authoritative `.pbyte` file format, identica
 | **`Balanced`** *(default)* | Everyday search and opening exploration | `664.60 MB` (`1.63×`) | `203.71 MB` (`1.38×`) | V7 routed cold fingerprints (conservative candidates verified by exact replay), learned exact hot rows, packed metadata indexes, prepared opening acceleration; optional `--material-bounds` |
 | **`Extended`** | Fast dense occurrence and witness streaming | `879.62 MB` (`2.16×`) | `216.31 MB` (`1.47×`) | `Balanced` plus transactionally maintained compact-span complete-occurrence acceleration (`density32`, `span 16,384`); exact fallback on every uncovered position |
 
-Legacy `Full` / `Reference` (`4.90 GB` / `22.7 min` build at 1M) is retained strictly as a non-default `research` comparison control, not a supported public profile.
+Only Compact, Balanced and Extended are supported public profiles. Experimental controls belong to research evidence, not the consumer API.
 
 ### What PlyByte offers
 
@@ -81,7 +81,7 @@ Measured on `ubuntu-24.04` over the verified public CC0 1,000,000-game standard 
 
 ## Getting started
 
-Build from source with `cargo build --locked --release -p plybyte-cli` (or download the verified platform CLI archive once 0.3.0 is published):
+Download the verified native CLI archive from [GitHub Releases](https://github.com/forceply/plybyte/releases), or build from source with `cargo build --locked --release -p plybyte-cli`:
 
 ```sh
 plybyte create masters.pbyte
@@ -92,7 +92,11 @@ plybyte prepare-profile-copy masters.pbyte archive.pbyte compact
 plybyte export masters.pbyte backup.jsonl
 ```
 
-For Rust applications:
+For Rust applications, install the public facade:
+
+```sh
+cargo add plybyte@0.3.0
+```
 
 ```toml
 [dependencies]
@@ -102,16 +106,35 @@ plybyte = "0.3.0"
 ```
 
 ```rust,ignore
-use plybyte::{NativeDatabase, NativeOptions, ProfileOptions};
+use plybyte::{query::{self as q, QueryPages}, Cancel, NativeDatabase,
+    NativeOptions, ProfileOptions};
+use std::{io::Cursor, path::Path};
 
-let db = NativeDatabase::create(
-    std::path::Path::new("masters.pbyte"),
-    ProfileOptions::BALANCED,
-    NativeOptions::default(),
-)?;
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let db = NativeDatabase::create(Path::new("example.pbyte"),
+        ProfileOptions::BALANCED, NativeOptions::default())?;
+    let cancel = Cancel::default();
+    let input = b"[Event \"Example\"]\n\n1. e4 e5 *";
+    db.import_pgn(Cursor::new(input), 128, &cancel)?;
+    db.read(&cancel, |snapshot| {
+        let page = QueryPages::page(snapshot, &q::Query::new(q::Expr::True),
+            &q::PageRequest::new(25).expect("valid size").with_total(),
+            q::Cancellation::default())?;
+        assert_eq!(page.exact_total, Some(1));
+        Ok(())
+    })?;
+    db.close();
+    Ok(())
+}
 ```
 
 See [crates/plybyte/README.md](crates/plybyte/README.md), [crates/plybyte/tests/portfolio_profiles.rs](crates/plybyte/tests/portfolio_profiles.rs), and [crates/plybyte/tests/canonical_native.rs](crates/plybyte/tests/canonical_native.rs).
+
+## Operational boundaries
+
+- Native calls are synchronous; use a background worker for UI applications. Keep reads scoped to one snapshot, with cancellation and resource budgets.
+- Default address-space map limit is 16 GiB (not preallocated file size); size it for your workload. Online map resizing is not supported. Windows requires one owning handle per database path, even for read-only access; keep its directory and ownership sidecar writable. The OS releases ownership on exit. Linux/macOS allow qualified independent-process sharing. Consult `NativeCapabilities` rather than inferring a facility.
+- Use verified `compact_copy` or `prepare_profile_copy` to distribute a closed database; do not copy an active mapped file or delete/rename active lock or owner files. Canonical JSONL preserves complete logical records; PGN cannot represent every native record fact. Durability qualification covers tested crash/transaction behavior, not arbitrary filesystem, hardware or power-loss guarantees.
 
 ## Packages
 

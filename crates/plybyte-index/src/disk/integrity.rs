@@ -36,7 +36,7 @@ impl Seal {
         v.extend(hash);
     }
     pub fn from_manifest(v: &[u8]) -> Result<Self> {
-        if Sha256::digest(&v[..90]).as_slice() != &v[90..122] {
+        if Sha256::digest(&v[..90])[..] != v[90..122] {
             return Err(err("manifest checksum"));
         }
         Ok(Self {

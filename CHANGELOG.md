@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 — clean-slate native release candidate
+## 0.3.0 — first public native release
 
 - **Clean-slate `.pbyte` format identity (`PBYTE030`, `FORMAT_REVISION = 1`, `INDEX_VERSION = 1`):**
   - Enforced `.pbyte` database file extension across `create`, `open`, `open_read_only`, `compact_copy`, and `prepare_profile_copy`.
@@ -16,7 +16,7 @@
   - CLI commands: `create DB.pbyte [compact|balanced|extended]`, `profile DB.pbyte [compact|balanced|extended]`, `rebuild-profile DB.pbyte`, `prepare-profile-copy DB.pbyte DEST.pbyte [compact|balanced|extended]`, `compact`, `verify`, `import`, `export`, `search`, `fragment`, `opening`, `stats`.
 - **Published ForcePly ecosystem alignment:**
   - `gigachess = 0.6.0`, `chessdb = 0.5.0`, `chessdb-exec = 0.5.0`, `chessdb-conformance = 0.5.0`, and optional direct ChessBase (`CBH`/`2CBH`) import via `cbvault = 0.9.1`.
-  - Shared `pgnvault-core = 0.2.0` evaluated and explicitly deferred pending `u16` NAG, null-move (`--`) read, and streaming move-indicator primitives; `plybyte-core::pgn` retains strict contract parity.
+  - Shared published PgnVault 0.3.0 core and driver now own PGN record scanning, parsing, legal replay, and emission. Removed PlyByte's local lexer, parser and writer; retain only resource, result and collection-framing adaptation. Preserve blank-line record separation for external readers, extended NAGs, analysis null moves and nested variations. Rust 1.89 minimum. Optional CBVault 0.9.1 still transitively depends on PgnVault Core 0.2.0 within its own independent format driver.
 - **Native LMDB symbol isolation (`pg_`):**
   - Deterministically namespaced all 93 audited non-static LMDB 1.0.3 symbols to `pg_mdb_*` (`links = "pg_mdb"`, `#[link_name = "pg_mdb_*"]`) with byte-unchanged upstream C sources, enabling safe coexistence with independent LMDB `0.9.70` / `links = "lmdb"` implementations in one binary.
   - Verified zero unprefixed LMDB exports and dual-LMDB coexistence in both dependency orders across Linux, macOS, and Windows (x64 & ARM64).
@@ -26,4 +26,4 @@
 - **Distribution:**
   - Six Rust registry crates (`plybyte-core`, `plybyte-lmdb-sys`, `plybyte-heed3`, `plybyte-index`, `plybyte-native`, `plybyte`) plus six separately distributed native CLI binaries (Linux/macOS/Windows x64 & ARM64). Python and npm bindings are deferred.
 
-The API and on-disk `.pbyte` format remain pre-1.0 without a physical-format stability promise. Keep canonical JSONL backups.
+The 0.3.x public API and format revision 1 are the compatibility baseline for patch maintenance. Future minor releases may introduce explicit revised layouts before 1.0; keep canonical JSONL backups. Never silently reinterpret or rewrite unsupported layouts.

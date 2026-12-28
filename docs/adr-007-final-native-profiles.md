@@ -35,7 +35,7 @@ Before the first public 0.3.0 release, the owner approved the three-profile arch
 - **Fail-closed validation on open:** Any non-`PBYTE030` schema (including unpublished `P0LAB05`–`P0LAB09`), missing `pbyte-profile-v1` descriptor, or unknown/unsupported descriptor version, format revision, profile code, flags, index version, or occurrence version fails explicitly with `Error::Unsupported`. No silent upgrade or legacy decoder fallback exists.
 - **Research isolation:** Historical `research-*` seals are strictly isolated and are **never** admitted as production profiles.
 - **Compacted copy distribution:** `compact_copy` produces an exclusive, verified `.pbyte` file that reopens cleanly in another directory without copying any live lock file.
-- **Pre-1.0 format policy:** Physical `.pbyte` layouts are NOT frozen before 1.0. Keep canonical JSONL backups (`plybyte export masters.pbyte backup.jsonl`) for long-term archival and cross-version migration.
+- **Pre-1.0 format policy:** Maintain API and format revision 1 compatibility within 0.3.x patch releases. Schema magic PBYTE030 identifies format revision 1, not the Rust package version of a future patch. Before 1.0 a later minor release may introduce explicit new format/index revisions; unsupported formats must fail closed, with documented migration or canonical logical export/reimport. Keep canonical JSONL backups (`plybyte export masters.pbyte backup.jsonl`) for long-term archival and cross-version migration.
 
 ## Decisive Profile-Selection Evidence (`CI 52029302884`, commit `898f3e97`, Pre-Rename Equivalent Engines)
 

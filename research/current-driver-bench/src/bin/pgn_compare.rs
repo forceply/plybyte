@@ -159,6 +159,15 @@ fn main() {
     let c = Cancel::default();
     let oracle: Value = serde_json::from_reader(std::fs::File::open(&a[3]).unwrap()).unwrap();
     let t = Instant::now();
+    if mode == "scidvault" {
+        let db = scidvault::Database::open(path, Default::default(), &c).unwrap();
+        let open = t.elapsed().as_nanos() as u64;
+        println!(
+            "{}",
+            json!({"engine":"scidvault","engine_version":"0.3.0","open_ns":open,"results":run(&db,1,&oracle)})
+        );
+        return;
+    }
     let db =
         plybyte::NativeDatabase::create(path, plybyte::ProfileOptions::COMPACT, Default::default())
             .unwrap();

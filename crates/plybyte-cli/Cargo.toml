@@ -3,6 +3,7 @@ readme = "README.md"
 documentation = "https://docs.rs/plybyte-cli"
 include = ["src/**", "README.md", "LICENSE"]
 name = "plybyte-cli"
+publish = false
 version.workspace = true
 edition.workspace = true
 license.workspace = true

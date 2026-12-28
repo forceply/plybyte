@@ -8,11 +8,11 @@ on:
         options: [cargo, github]
         required: true
       run_id:
-        description: Successful manual release-prepare workflow run on this tag
+        description: Successful release-prepare workflow run on the exact tagged commit
         type: string
         required: true
       confirmation:
-        description: Type publish followed by the selected tag (e.g. publish v0.2.0)
+        description: Type publish followed by the selected tag (e.g. publish v0.3.0)
         type: string
         required: true
       cargo_auth:
@@ -82,11 +82,27 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: approved-input
           path: bundle
-      - name: Publish experimental GitHub prerelease
+      - name: Verify all six approved crates are published before the GitHub release
+        run: python scripts/verify-published-bundle.py bundle
+      - name: Publish GitHub release with CLI archives and changelog
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" bundle/github/*.zip bundle/manifest.json --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "PlyByte $GITHUB_REF_NAME" --notes "Experimental API and database format. Preserve canonical JSONL backups."
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os,pathlib
+          version=os.environ["GITHUB_REF_NAME"].removeprefix("v")
+          body=pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
+          sections=body.split("\n## ")
+          section=next(x for x in sections[1:] if x.startswith(version+" "))
+          pathlib.Path("release-notes.md").write_text("## "+section,encoding="utf-8")
+          PY
+          gh release create "$GITHUB_REF_NAME" bundle/github/*.zip bundle/manifest.json --repo "$GITHUB_REPOSITORY" --verify-tag --title "PlyByte $GITHUB_REF_NAME — native chess database" --notes-file release-notes.md

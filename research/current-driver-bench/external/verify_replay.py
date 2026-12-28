@@ -2,7 +2,7 @@
 import json, pathlib, statistics, sys
 p=pathlib.Path(sys.argv[1])
 oracle=json.loads((p/'oracle.json').read_text())
-arms={profile:json.loads((p/f'{profile}.replay.json').read_text()) for profile in ('compact','reference')}
+arms={profile:json.loads((p/f'{profile}.replay.json').read_text()) for profile in ('compact','balanced','extended')}
 expected=arms['compact']['results']['fast-mainline']['output']
 assert expected['records']==oracle['all'][0]
 assert expected['moves']==json.loads((p/'derivation.json').read_text())['mainline_plies']

@@ -26,6 +26,11 @@ with source.open(encoding="utf-8",errors="strict") as f,(out/"common.pgn").open(
         if g.errors or b.chess960 or b.fen()!=root.fen():
             skips["nonstandard_or_parse_error"]+=1;continue
         hits=[[],[]];moves=list(g.mainline_moves())
+        # Official SCID comparison is limited to ordinary legal mainlines;
+        # python-chess also accepts analysis null moves, which are not an
+        # equivalent input contract for all comparator engines.
+        if any(m == chess.Move.null() for m in moves):
+            skips["analysis_null_move"]+=1;continue
         for ply,m in enumerate([None]+moves):
             if m is not None:b.push(m)
             key=(b.board_fen(),b.turn)

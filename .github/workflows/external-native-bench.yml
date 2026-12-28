@@ -178,9 +178,9 @@ jobs:
           (cd "$RUNNER_TEMP/corpus"; "$RUNNER_TEMP/scid-build/plybyte_external_bench" import "$family" "official.$suffix") > evidence/scid-import.json
           python3 -c 'import json,os; assert json.load(open("evidence/scid-import.json"))["games"]==json.load(open("evidence/oracle.json"))["all"][0]'
           /usr/bin/time -v -o evidence/official-scid.resources.txt "$RUNNER_TEMP/scid-build/plybyte_external_bench" query "$family" "$RUNNER_TEMP/corpus/official.$suffix" > evidence/official-scid.result.json
-          cargo +1.97.1 build --release --locked --manifest-path research/scidvault-legacy-bench/Cargo.toml --bin scidvault_compare --target-dir "$RUNNER_TEMP/scidvault-build"
-          cp research/scidvault-legacy-bench/Cargo.lock evidence/scidvault-Cargo.lock
-          /usr/bin/time -v -o evidence/scidvault.resources.txt "$RUNNER_TEMP/scidvault-build/release/scidvault_compare" scidvault "$RUNNER_TEMP/corpus/official.$suffix" "$RUNNER_TEMP/corpus/oracle.json" > evidence/scidvault.result.json
+          # Use the currently published native driver, with the same typed query
+          # adapter and qualifier as the three PlyByte profiles.
+          /usr/bin/time -v -o evidence/scidvault.resources.txt "$RUNNER_TEMP/plybyte-build/release/pgn_compare" scidvault "$RUNNER_TEMP/corpus/official.$suffix" "$RUNNER_TEMP/corpus/oracle.json" > evidence/scidvault.result.json
       - name: Native move replay and compacted footprint attribution
         if: inputs.suite == 'realistic-replay'
         shell: bash
@@ -188,7 +188,7 @@ jobs:
           set -euo pipefail
           cmake --build "$RUNNER_TEMP/scid-build" --target plybyte_replay_probe --parallel 2
           cargo +1.97.1 build --release --locked --manifest-path research/current-driver-bench/Cargo.toml --bin replay_probe --target-dir "$RUNNER_TEMP/plybyte-build"
-          for profile in compact reference; do
+          for profile in compact balanced extended; do
             "$RUNNER_TEMP/plybyte-build/release/replay_probe" "$RUNNER_TEMP/corpus/$profile.pbyte" "$RUNNER_TEMP/corpus/$profile.compacted.pbyte" > "evidence/$profile.replay.json"
           done
           for mode in fast-mainline mainline; do
@@ -272,7 +272,7 @@ jobs:
         shell: bash
         run: |
           du -ab "$RUNNER_TEMP/corpus" > evidence/physical-file-bytes.txt
-          python3 research/current-driver-bench/external/verify.py evidence
+          python3 research/current-driver-bench/external/verify.py evidence --engine "$ENGINE"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
