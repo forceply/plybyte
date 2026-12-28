@@ -4,7 +4,7 @@
 
 # plybyte
 
-Public native chess database facade for transactional editing, configurable storage profiles (`Compact`, `Balanced` default, `Extended`), and exact chess-aware search over a single `.pbyte` LMDB 1.0.3 file (with `pg_` native symbol isolation so PlyByte coexists safely with independent LMDB implementations in the same binary). Optional `cbvault` feature enables direct ChessBase (`CBH`/`2CBH`) import via `cbvault 0.9.1`. PGN import/export uses PgnVault 0.3.0; use the native CLI for data-management tasks and keep canonical JSONL backups.
+Public native chess database facade for transactional editing, configurable storage profiles (`Compact`, `Balanced` default, `Extended`), and exact chess-aware search over a single `.pbyte` LMDB 1.0.3 file (with `pg_` native symbol isolation so PlyByte coexists safely with independent LMDB implementations in the same binary). Optional `cbvault` feature enables direct ChessBase (`CBH`/`2CBH`) import via `cbvault 0.9.1`. PGN import/export uses PgnVault 0.3.2; use the native CLI for data-management tasks and keep canonical JSONL backups.
 
 Pre-1.0 0.3.0 API and `.pbyte` format (`PBYTE030`, format revision `1`, index version `1`): compatible maintenance within the 0.3.x line; future minor physical format revisions are explicit and may require migration. No compatibility with unpublished experimental formats.
 

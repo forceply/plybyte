@@ -10,8 +10,8 @@ rust-version = "1.89"
 repository = "https://github.com/forceply/plybyte"
 
 [workspace.dependencies]
-pgnvault-core = "=0.3.0"
-pgnvault-driver = "=0.3.0"
+pgnvault-core = "=0.3.2"
+pgnvault-driver = "=0.3.2"
 gigachess = "=0.6.0"
 chessdb = { version = "=0.5.0", features = ["serde"] }
 plybyte-core = { path = "crates/plybyte-core", version = "=0.3.0" }

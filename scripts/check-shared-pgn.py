@@ -7,11 +7,12 @@ import tomllib
 root=Path(__file__).resolve().parents[1]
 manifest=tomllib.loads((root/"Cargo.toml").read_text(encoding="utf-8"))
 deps=manifest["workspace"]["dependencies"]
-assert deps["pgnvault-core"] == deps["pgnvault-driver"] == "=0.3.0"
+assert deps["pgnvault-core"] == deps["pgnvault-driver"] == "=0.3.2"
 assert not manifest.get("patch"), "no unpublished/path override"
 adapter=(root/"crates/plybyte-core/src/pgn.rs").read_text(encoding="utf-8")
 for symbol in ("scan_partition_reader_with_observer","read_pgn_games_bytes","write_pgn_game","strict_canonical_interchange"):
     assert symbol in adapter, symbol
+assert ".write_all(" not in adapter, "PGN byte framing is exclusively upstream (ADR-006)"
 # Direct production SAN parsing outside GigaChess/PgnVault is not allowed.
 # Test modules and examples are not production paths. Current production
 # implementation contains no such functions at all.
@@ -44,9 +45,9 @@ args=parser.parse_args()
 if not args.architecture_only:
     lock=tomllib.loads((root/"Cargo.lock").read_text(encoding="utf-8"))["package"]
     for n in ("pgnvault-core","pgnvault-driver"):
-        matches=[r for r in lock if r["name"]==n and r["version"]=="0.3.0"]
-        assert len(matches)==1 and matches[0]["source"].startswith("registry+") and len(matches[0]["checksum"])==64,(n,matches)
+        matches=[r for r in lock if r["name"]==n and r["version"]=="0.3.2"]
+        assert len(matches)==1 and matches[0]["source"].startswith("registry+") and matches[0]["checksum"]=={"pgnvault-core":"03a5abb4a65f0fa458ba6fabbd92ff537253dec852f04b4bc381a65c76b40b12","pgnvault-driver":"3bd16fd2b6d4f9109f395faf6330f6d28d47c6403d909477c21a0aa449a131fe"}[n],(n,matches)
     for r in lock:
-        if r["name"] in ("pgnvault-core","pgnvault-driver") and r["version"]!="0.3.0":
+        if r["name"] in ("pgnvault-core","pgnvault-driver") and r["version"]!="0.3.2":
             assert r["name"]=="pgnvault-core" and r["version"]=="0.2.0" and r["source"].startswith("registry+"),r
 print("Shared PGN architecture guard passed"+(" (prepublication only)" if args.architecture_only else " (registry lock verified)"))

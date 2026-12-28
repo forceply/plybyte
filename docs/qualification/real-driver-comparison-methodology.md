@@ -7,7 +7,7 @@ must be generated and audited before making any performance claim.
 ## Workloads
 
 - **Native family**: independently verified public CC0 Lichess + original
-  annotation fixture, 25,000 and 100,000 records from
+  annotation fixture, 25,000 and 100,000 rich samples plus 1,000,000 standard records from
   `benchmarks/upstream/native-manifest.json`. Read the actual CBH and 2CBH
   families with CBVault 0.9.1. Convert the identical 2CBH into each native
   PlyByte storage profile. Report create/import, profile preparation,

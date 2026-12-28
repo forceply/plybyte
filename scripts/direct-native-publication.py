@@ -214,7 +214,7 @@ def main():
         assert next(p["version"] for p in meta["packages"] if p["name"]=="chessdb") == "0.5.0"
         assert next(p["version"] for p in meta["packages"] if p["name"]=="gigachess") == "0.6.0"
         for name in PGN_ORDER:
-            current = [p for p in meta["packages"] if p["name"] == name and p["version"] == "0.3.0"]
+            current = [p for p in meta["packages"] if p["name"] == name and p["version"] == "0.3.2"]
             assert len(current) == 1 and current[0]["source"] == REGISTRY, (name, current)
         # CBVault 0.9.1 can pull its older 0.2.0 core transitively when enabled;
         # that is not PlyByte's PGN implementation or a second nominal Game.

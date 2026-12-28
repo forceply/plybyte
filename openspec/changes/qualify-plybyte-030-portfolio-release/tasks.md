@@ -12,7 +12,7 @@
 
 ## 3. Current ecosystem and native interchange
 - [x] Pin exact published registry `gigachess = 0.6.0`, `chessdb` / `chessdb-exec` / `chessdb-conformance = 0.5.0`, optional `cbvault = 0.9.1`, and `scidvault = 0.3.0` (comparators); verify nominal identities/checksums and zero Git dependencies in root `Cargo.lock`.
-- [x] Replace the legacy PGN lexer/parser/writer with the exact published PgnVault 0.3.0 core/driver, preserve the 32 MiB raw record bound, typed full-record parity and prior error/cancellation behavior; no local syntax implementation, Git/path overrides, or fallback. Verify Rust 1.89 MSRV and optional CBVault transitive dependency scope.
+- [ ] Replace the legacy PGN lexer/parser/writer with the exact published PgnVault 0.3.2 core/driver, preserve the 32 MiB raw record bound, typed full-record parity and prior error/cancellation behavior; no local syntax implementation, Git/path overrides, or fallback. Verify Rust 1.89 MSRV and optional CBVault transitive dependency scope.
 - [ ] Run immutable old/new PGN CPU, RSS and exact full game-digest qualification on 100K+ / 1M public and rich synthetic corpora on x86-64 and ARM64, plus native import/export across all three storage profiles.
 - [x] Verify direct CBH/2CBH/PGN/JSONL import and export with exact coverage/loss receipts.
 
@@ -21,4 +21,4 @@
 - [ ] Pass exact-candidate six-platform Correctness (`ci.yml`), dual-LMDB coexistence, symbol audits, clean-API compile-fail checks, and rustdoc leak audit on the remediated candidate SHA.
 - [ ] Pass exact-candidate 100K rich / 1M standard durability (`prod-durability-scale`), targeted paired profile matrix (`prod-targeted-matrix`), current-driver (`current-driver-bench.yml`), and official SCID (`realistic-scid-retry`) comparisons with exact digest parity vs `1e89c178`.
 - [ ] Pass exact-candidate six-platform registry-only release rehearsal (`release-prepare.yml`) and verify all 18 `release-bundle` manifest hashes against the exact immutable candidate SHA.
-- [ ] Deliver final handoff without merging, tagging, publishing, or enabling the publication gate (pending PgnVault 0.3.0 integration and separate owner authorization).
+- [ ] Deliver final handoff without merging, tagging, publishing, or enabling the publication gate (pending PgnVault 0.3.2 integration and separate owner authorization).

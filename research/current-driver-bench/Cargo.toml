@@ -13,6 +13,6 @@ plybyte = { path = "../../crates/plybyte", features = ["native", "cbvault"] }
 cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "08fa0cf8f1d7eaada9ae72ccc33d017c790daeac" }
 serde_json = "1"
 # Keep both exact pins aligned with the production PlyByte workspace's PGN dependency.
-pgnvault-core = "=0.3.0"
-pgnvault-driver = "=0.3.0"
+pgnvault-core = "=0.3.2"
+pgnvault-driver = "=0.3.2"
 sha2 = "=0.10.9"
