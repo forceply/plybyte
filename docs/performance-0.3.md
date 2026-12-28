@@ -1,4 +1,6 @@
-# PlyByte 0.3.0 — Qualification and Performance Evidence
+# PlyByte 0.3.0 — Historical Qualification and Performance Evidence
+
+**Current release candidate:** see [final runtime qualification](qualification/030-final-runtime.md). The earlier profile experiments below are retained as historical evidence, not current release numbers.
 
 All measurements below are tied to exact Git commits, workflow run IDs, and artifact SHA-256 digests. Indexed and warm query timings exclude initial import and profile construction and are not universal speed claims across every chess workload.
 
@@ -62,7 +64,7 @@ Warm counted-page medians (ms, 100% oracle parity, `100K` realistic `artifact 17
 
 ## Explicit Scope Deferrals
 
-- **Shared `pgnvault-core = 0.2.0` PGN integration:** Deferred pending upstream `u16` NAG, null-move (`--`) read, and streaming move-indicator primitives; `plybyte-core::pgn` retains full strict contract parity.
+- The earlier PgnVault 0.2.0 deferral is resolved by the published PgnVault 0.3.2 integration; see the final qualification above.
 - **Python and npm bindings:** Deferred / excluded from 0.3.0 distribution.
 - **Private BlindBase BBDB/BBRB & licensed ChessBase GUI comparisons:** Deferred (outside public CI).
 - **Physical `.pbyte` format freeze:** Deferred until 1.0; keep canonical JSONL backups.

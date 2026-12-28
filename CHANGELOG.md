@@ -24,6 +24,7 @@
 - **Clean default public API surface:**
   - Privatized internal modules (`unified_api`, `runtime_guard`, `sequence_support`, `database`), `UnifiedLab`, `SummaryMode`, and PBX2 helpers; isolated `FragmentDiagnostics`/`IndexOptions`/`advanced` strictly behind `#[cfg(feature = "research")] #[doc(hidden)]`.
   - Enforced by an external default-feature consumer test, 27 compile-fail checks, and rustdoc leak auditing.
+- **Verified performance:** real 1M native position pages, extended witness streaming, and 100K prepared aggregate reuse; measured PGN reads ~3.50× and emission 2.68–2.81× faster on the 1M paired interchange. See [final runtime results](docs/qualification/030-final-runtime.md) for explicit comparable workloads, parity, unfavorable cells, file size, build time and memory costs.
 - **Distribution:**
   - Six Rust registry crates (`plybyte-core`, `plybyte-lmdb-sys`, `plybyte-heed3`, `plybyte-index`, `plybyte-native`, `plybyte`) plus six separately distributed native CLI binaries (Linux/macOS/Windows x64 & ARM64). Python and npm bindings are deferred.
 

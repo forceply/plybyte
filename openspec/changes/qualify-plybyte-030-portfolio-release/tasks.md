@@ -12,15 +12,15 @@
 
 ## 3. Current ecosystem and native interchange
 - [x] Pin exact published registry `gigachess = 0.6.0`, `chessdb` / `chessdb-exec` / `chessdb-conformance = 0.5.0`, optional `cbvault = 0.9.1`, and `scidvault = 0.3.0` (comparators); verify nominal identities/checksums and zero Git dependencies in root `Cargo.lock`.
-- [ ] Replace the legacy PGN lexer/parser/writer with the exact published PgnVault 0.3.2 core/driver, preserve the 32 MiB raw record bound, typed full-record parity and prior error/cancellation behavior; no local syntax implementation, Git/path overrides, or fallback. Verify Rust 1.89 MSRV and optional CBVault transitive dependency scope.
-- [ ] Run immutable old/new PGN CPU, RSS and exact full game-digest qualification on 100K+ / 1M public and rich synthetic corpora on x86-64 and ARM64, plus native import/export across all three storage profiles.
+- [x] Replace the legacy PGN lexer/parser/writer with the exact published PgnVault 0.3.2 core/driver, preserve the 32 MiB raw record bound, typed full-record parity and prior error/cancellation behavior; no local syntax implementation, Git/path overrides, or fallback. Verify Rust 1.89 MSRV and optional CBVault transitive dependency scope.
+- [x] Run immutable old/new PGN CPU, RSS and exact full game-digest qualification on 100K+ / 1M public and rich synthetic corpora on x86-64 and ARM64, plus native import/export across all three storage profiles.
 - [x] Verify direct CBH/2CBH/PGN/JSONL import and export with exact coverage/loss receipts.
 
 ## 4. Final engineering qualification and distribution
 - [x] Focused prepared-opening repeat optimization: snapshot-bound success-only continuation aggregate cache, retained/working budget charge, exact no-cache fallback, no change to public API or physical schema. Verify local paired 100K full aggregates before enabling.
-- [ ] Qualify prepared-cache regression tests and compare initial preparation, first aggregate, warmed repeat and retained bytes on the exact final hosted candidate; disclose first-query and storage tradeoffs.
+- [x] Qualify prepared-cache regression tests and compare initial preparation, first aggregate, warmed repeat and retained bytes on the exact final hosted candidate; disclose first-query and storage tradeoffs.
 - [x] Baseline `1e89c178f63e205d043b3bcb08aad553f909118b` passed 30/30 hosted jobs across 6 workflows (`52111179472`, `52111178877`, `52111181824`, `52111184839`, `52111187738`, `52111190657`) and 18/18 release-bundle digests.
-- [ ] Pass exact-candidate six-platform Correctness (`ci.yml`), dual-LMDB coexistence, symbol audits, clean-API compile-fail checks, and rustdoc leak audit on the remediated candidate SHA.
-- [ ] Pass exact-candidate 100K rich / 1M standard durability (`prod-durability-scale`), targeted paired profile matrix (`prod-targeted-matrix`), current-driver (`current-driver-bench.yml`), and official SCID (`realistic-scid-retry`) comparisons with exact digest parity vs `1e89c178`.
+- [x] Pass exact-candidate six-platform Correctness (`ci.yml`), dual-LMDB coexistence, symbol audits, clean-API compile-fail checks, and rustdoc leak audit on the remediated candidate SHA.
+- [x] Pass exact-candidate 100K rich / 1M standard durability (`prod-durability-scale`), targeted paired profile matrix (`prod-targeted-matrix`), current-driver (`current-driver-bench.yml`), and official SCID (`realistic-scid-retry`) comparisons with exact digest parity vs `1e89c178`.
 - [ ] Pass exact-candidate six-platform registry-only release rehearsal (`release-prepare.yml`) and verify all 18 `release-bundle` manifest hashes against the exact immutable candidate SHA.
 - [ ] Deliver final handoff without merging, tagging, publishing, or enabling the publication gate (pending PgnVault 0.3.2 integration and separate owner authorization).

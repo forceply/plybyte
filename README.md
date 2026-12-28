@@ -32,8 +32,8 @@ All three public profiles share one authoritative `.pbyte` file format, identica
 | Profile | Role | Standard 1M size | Rich 100K size | Notes |
 |---|---|---:|---:|---|
 | **`Compact`** | Minimum footprint, transfer, archives, bulk staging | `407.19 MB` (`1.00×`) | `147.54 MB` (`1.00×`) | Exact native replay fallback; no mandatory acceleration tables |
-| **`Balanced`** *(default)* | Everyday search and opening exploration | `664.60 MB` (`1.63×`) | `203.71 MB` (`1.38×`) | Routed cold-position fingerprints (conservative candidates verified by exact replay), learned exact hot rows, packed metadata indexes, prepared opening acceleration; optional `--material-bounds` |
-| **`Extended`** | Fast dense occurrence and witness streaming | `879.62 MB` (`2.16×`) | `216.31 MB` (`1.47×`) | `Balanced` plus transactionally maintained compact-span complete-occurrence acceleration; exact fallback on every uncovered position |
+| **`Balanced`** *(default)* | Everyday search and opening exploration | `666.48 MB` (`1.64×`) | `203.84 MB` (`1.38×`) | Routed cold-position fingerprints (conservative candidates verified by exact replay), learned exact hot rows, packed metadata indexes, prepared opening acceleration; optional `--material-bounds` |
+| **`Extended`** | Fast dense occurrence and witness streaming | `890.15 MB` (`2.19×`) | `216.57 MB` (`1.47×`) | `Balanced` plus transactionally maintained compact-span complete-occurrence acceleration; exact fallback on every uncovered position |
 
 Only Compact, Balanced and Extended are supported public profiles. Experimental controls belong to research evidence, not the consumer API.
 
@@ -45,30 +45,45 @@ Only Compact, Balanced and Extended are supported public profiles. Experimental 
 - **Direct interchange:** strict annotated PGN via PgnVault 0.3.2, canonical logical JSONL, and optional direct ChessBase (`CBH`/`2CBH`) import via published `cbvault 0.9.1` without intermediate PGN.
 - **Shared ForcePly foundation:** `chessdb 0.5.0`, `chessdb-exec 0.5.0`, `gigachess 0.6.0`, `Board96` positions, and compact 16-bit `moves2`.
 
-## Measured profile performance and honest trade-offs
+## Performance, measured on real chess workloads
 
-Measured on `ubuntu-24.04` over the verified public CC0 1,000,000-game standard corpus (`70,687,702` position occurrences) and 100,000-game richly annotated corpus (`18,874,280` occurrences), with 100% canonical SHA-256 parity across all profiles (see [docs/performance-0.3.md](docs/performance-0.3.md) and [ADR-007](docs/adr-007-final-native-profiles.md) for raw run IDs, artifact hashes, and workload bounds):
+Designed for interactive chess search, analysis and durable editing rather than only sequential PGN reading. The qualified 0.3.0 runtime ([full methodology and results](docs/qualification/030-final-runtime.md)) provides three storage/performance choices. The following are warm counted-page or complete witness medians on the same 1M-game Linux runner; all profiles returned identical results.
 
-| Standard 1M workload (warm median ms) | `Compact` | `Balanced` *(default)* | `Extended` |
+| 1M-game workload (ms) | Compact | Balanced | Extended |
 |---|---:|---:|---:|
-| Exact dense `1.e4` page (`559,527` hits) | `999.75` | `0.07–0.16` | `0.07–0.16` |
-| Exact sparse recurring page (`2` hits) | `8,632.60` | `0.28–0.38` | `0.28–0.38` |
-| Exact deep singleton page (`1` hit) | `8,664.73` | `0.17–0.26` | `0.17–0.26` |
-| Material `3 white queens` (`389` hits) | `10,185.87` | `10,184.30` (`435.01` w/ bounds) | `10,184.30` (`435.01` w/ bounds) |
-| Opening `1.e4` combined (ordinary) | `3,078.18` | `531.55` | `531.55` |
-| Opening `1.e4` filtered event (prepared) | `2,411.94` | `764.70` | `764.70` |
-| Full witnesses `1.e4` (`563,400` wits) | `9,338.84` | `5,084.18` | **`49.80`** |
-| 32-position game sweep (`540,840` wits) | `294,612.16` | `5,124.60` | **`54.27`** |
-| 16 deep-singleton witnesses (`1` hit) | `148,714.67` | `7.31–7.92` | **`6.82`** |
-| 1M durable single-record edit (median / p95) | `0.53 / 1.19` | `1.53 / 2.04` | `2.17 / 3.58` |
+| Exact `1.e4` page (559,527 hits) | 748.308 | 0.080 | 0.062 |
+| Exact deep singleton | 6,797.154 | 0.343 | 0.323 |
+| Opening `1.e4`, ordinary | 7,224.413 | 986.499 | 990.860 |
+| Complete e4 witnesses | 7,143.353 | 4,038.639 | **63.313** |
+| 32-position witness sweep | Not run | 5,270.083 | **89.093** |
+| Durable single-record edit (median) | 0.522 | 1.531 | 1.938 |
 
-**Prepared opening reuse:** on a controlled local 100K-game Balanced database, eight alternating pairs lowered repeated count/statistics/first-page latency for the same e4 selection from 19.41 ms to 2.90 µs with exact full aggregate parity and 1,920 extra retained bytes. First calculation remained approximately 19.46 ms; membership preparation approximately 4.25 ms. The memo is per prepared handle and immutable snapshot, never a persistent database cache. [Method and raw evidence](docs/qualification/prepared-cache-local-100k.md).
+### Against other chess database engines
 
-**Scope & honest limitations:**
-- Warm indexed timings exclude import and initial profile construction (`1M`: `Compact` `12.9 s`, `Balanced` `145.5 s`, `Extended` `304.1 s` ready+verified) and are not universal speed claims across every workload.
-- `Extended` accelerates positions occurring `>= 32` times (`30,750` positions at 1M, `100%` of held-out plies 2 and 4). Uncovered deep singletons fall back cleanly to `Balanced` routed candidates + exact replay (about `0.43 ms/query` for the tested batch); indexes trade coverage and build cost for size. See the linked technical report for historical research controls.
-- Unindexed fragment and multi-ply persistence scans still replay records (`fragment_pawn_center` `~3.85 s` at 1M).
-- On unfiltered `all` counted pages, official SCID C++ (`0.00013 ms` at 100K) remains faster than PlyByte (`0.0011–0.0016 ms`), while `Balanced`/`Extended` are substantially faster on indexed event, root, and `1.e4` pages (`0.0035 / 0.0013 / 0.016 ms` vs SCID `1.089 / 0.188 / 1.866 ms`).
+Same-corpus 1M native comparison (CBH/2CBH via CBVault 0.9.1), all starting Board96 and every mainline move verified; exact totals and first 25 ordered records, and opening continuation counts matched. Warm medians in milliseconds; the 1M results below come from the native comparison, not the profile matrix above.
+
+| Workload | CBH | 2CBH | PlyByte Balanced |
+|---|---:|---:|---:|
+| Counted `1.e4` page | 238.099 | 290.614 | **0.041** |
+| White Elo ≥2500 (1,635 hits) | 12.049 | 13.802 | **0.075** |
+| Elo + e4 (611 hits) | 33.004 | 42.344 | **3.200** |
+| Ordinary opening after e4 | 6,334.954 | 6,199.756 | **1,190.419** |
+| Prepared e4 repeat | 20.062 | 42.213 | **0.0027** |
+
+The prepared e4 result is a **repeat on the same snapshot and selection**, not a first-query speedup: Balanced preparation + first aggregate took 40.3 + 463.0 ms, compared with CBH 2,135.2 + 19.9 ms. In a focused paired 100K test on Linux x64/ARM64, memoizing successful aggregates reduced repeated latency from 17.82/11.98 ms to 2.07/2.11 µs with exact full statistic parity and only 1,920 additional retained bytes. First calculation and preparation costs were essentially unchanged.
+
+The independent 100K portable comparisons also cover the official SCID engine, ScidVault, En Croissant's Aix backend, RuruChess and Brett. Balanced's warm `e4` page took 0.024 ms vs SCID 1.716 ms; on a separate identical-input Aix comparison, 0.014 ms vs 15.683 ms. Official SCID and Brett were faster at retrieving an unfiltered counted page; Brett also won the cached event lookup. Portable tests check the exact count and ordered first 25 ordinals, not all annotation facts. See the [complete tables](docs/qualification/030-final-runtime.md) for every arm and benchmark boundary.
+
+### PGN without duplicate parsers
+
+PgnVault 0.3.2 replaced PlyByte's private PGN pipeline. On a public 1,000,056-game stream, bounded full-record reads were **3.50×** faster and timed emission **2.68–2.81×** faster than the previous implementation on Linux x64/ARM64. The 100K richly annotated synthetic workload improved 2.19–2.27× for reads and 2.06–2.10× for emission. Full typed semantic digests matched; formatting bytes and memory usage differ. These are interchange timings, not database construction benchmarks.
+
+### Trade-offs to choose deliberately
+
+- A 1M-game compacted database measured 407 MB / 666 MB / 890 MB across Compact, Balanced and Extended. Building and verifying the profiles took 11.8 / 116.0 / 247.7 seconds; Extended uses substantially more build memory. The separate native 1M comparison recorded process peak RSS of about 1.24 GiB for Compact/Balanced and 5.31 GiB for Extended (including build/open/decode), not steady-state RSS.
+- Compact avoids mandatory acceleration indexes and may be slower than other engines for unindexed searches. The default Balanced is the best general-purpose choice. Extended accelerates recurring positions (30,750 covered in the 1M fixture) but falls back to exact replay for uncovered positions.
+- Unindexed material and fragments can still require full scans; a material-count query took about 8 seconds at 1M without optional material bounds. The first calculation of dense opening statistics is not free.
+- CBH/2CBH import reports unsupported proprietary annotations explicitly. Full starting positions and mainlines are verified, not universal proprietary annotation equivalence. No claim of superior performance on every workload or of GUI/VM responsiveness.
 
 ## Architecture
 
@@ -153,11 +168,11 @@ The CLI (`plybyte-cli`) is distributed separately as six native executables (Lin
 
 ## ForcePly ecosystem
 
-- **ChessDB** (`0.5.0`) — Shared typed query, record, and capability contracts (`forceply/chessdb`).
-- **GigaChess Rust** (`0.6.0`) — Native chess rules, `Board96`, and `moves2` (`forceply/gigachess-rs`).
-- **CBVault** (`0.9.1`) — Read ChessBase databases, opening books, and archives directly (`itshak/cbvault`).
-- **ScidVault** (`0.3.0`) — Read SCID v3/v4/v5 and export fresh SI4 databases (`forceply/scidvault`).
-- **PgnVault** (`0.3.2`) — Shared bounded PGN scanning, full annotated game parsing, legal replay and canonical emission. PlyByte uses it for all PGN import/export via its storage-independent adapter; no separate PGN lexer, parser or writer.
+- **ChessDB** (`0.5.0`) — Shared typed query, record, and capability contracts ([forceply/chessdb](https://github.com/forceply/chessdb)).
+- **GigaChess Rust** (`0.6.0`) — Native chess rules, `Board96`, and `moves2` ([forceply/gigachess-rs](https://github.com/forceply/gigachess-rs)).
+- **CBVault** (`0.9.1`) — Read ChessBase databases, opening books, and archives directly ([itshak/cbvault](https://github.com/itshak/cbvault)).
+- **ScidVault** (`0.3.0`) — Read SCID v3/v4/v5 and export fresh SI4 databases ([forceply/scidvault](https://github.com/forceply/scidvault)).
+- **[PgnVault](https://github.com/forceply/pgnvault)** (`0.3.2`) — Shared bounded PGN scanning, full annotated game parsing, legal replay and canonical emission. PlyByte uses it for all PGN import/export via its storage-independent adapter; no separate PGN lexer, parser or writer.
 
 See [ADR-007](docs/adr-007-final-native-profiles.md), [performance evidence](docs/performance-0.3.md), [CHANGELOG.md](CHANGELOG.md), and [release/README.md](release/README.md).
 
