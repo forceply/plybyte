@@ -1,0 +1,53 @@
+phase=begin arm=balanced exact_records=10000000
+phase=import
+phase=import durable_records=256000
+phase=import durable_records=512000
+phase=import durable_records=768000
+phase=import durable_records=1024000
+phase=import durable_records=1280000
+phase=import durable_records=1536000
+phase=import durable_records=1792000
+phase=import durable_records=2048000
+phase=import durable_records=2304000
+phase=import durable_records=2560000
+phase=import durable_records=2816000
+phase=import durable_records=3072000
+phase=import durable_records=3328000
+phase=import durable_records=3584000
+phase=import durable_records=3840000
+phase=import durable_records=4096000
+phase=import durable_records=4352000
+phase=import durable_records=4608000
+phase=import durable_records=4864000
+phase=import durable_records=5120000
+phase=import durable_records=5376000
+phase=import durable_records=5632000
+phase=import durable_records=5888000
+phase=import durable_records=6144000
+phase=import durable_records=6400000
+phase=import durable_records=6656000
+phase=import durable_records=6912000
+phase=import durable_records=7168000
+phase=import durable_records=7424000
+phase=import durable_records=7680000
+phase=import durable_records=7936000
+phase=import durable_records=8192000
+phase=import durable_records=8448000
+phase=import durable_records=8704000
+phase=import durable_records=8960000
+phase=import durable_records=9216000
+phase=import durable_records=9472000
+phase=import durable_records=9728000
+phase=import durable_records=9984000
+phase=profile-build records=10000000
+phase=reopen
+phase=query-catalogue records=10000000
+phase=opening-query
+phase=prepared-opening-resource-limit opening_root
+phase=prepared-opening-resource-limit opening_e4
+phase=complete-decode
+phase=canonical-export
+
+thread 'main' (4604) panicked at ../main.rs:715:56:
+called `Result::unwrap()` on an `Err` value: Cancelled
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

@@ -59,3 +59,21 @@ Original actual 10M run 52600451518 ended 1/7 successful. PGN disk sidecar built
 Original portable 1M run 52600657828 ended 5/6: three native sizes and two lower portable sizes succeed. In standard portable, PGN stream, resident, disk each completed and produced receipts; SI4 creation returned ResourceLimit immediately at export, preventing subsequent profile arms. Individual successful arm results are retained, not mislabeled as the completed paired benchmark.
 
 Actual 10M pinned corpus SI4 census: 524,288 unique simple Site URLs in first 524,288 games exceed SI4 maximum 524,287 distinct names. No normalization or data removal. Official SCID5 import independently succeeded with exactly 10,000,000 records in 120.952 seconds (HWM1,747,236 KiB), but ScidVault0.3.1 default read-only open immediately returned ResourceLimit; no logical parity yet. The published explicit diagnostic capacity policy is separately benchmarked with limits disclosed, never presented as ordinary default behavior. Reproducible followups preserve default rejection and do not change released runtime budgets. Lower 1M same-host native profiles and official SI5/published driver will be compared only on verified equal outputs.
+
+## Actual 10M Compact/Balanced ordinary and full replay success (partial run disposition)
+
+Both follow-up workflows 52613160637 (Balanced) and 52614305635 (Compact) have complete checksum-verified ordinary query and all-record read checkpoint receipts. Both exactly equal independent PgnVault streaming full starting Board96/mainline digest 831faca2e3c9165122c28c6e8e44c0e1da6e01795a4e640a87ab3a52ba09d513, 10,000,000 records and 672,654,509 plies. Every one of 13 ordinary query outputs between the two profiles matches exactly, including complete opening continuation counts, first 25 ordered IDs and 32 spread record digest. Both prepared root/e4 reject with documented default limits (64 MiB retained,128 MiB working,16M matches). The only subsequent ordinary-run failure was canonical export with typed Cancelled; no output file is qualified. Published PlyByte0.4.0 native default read lease 120 s is the likely cause, as a single-snapshot export is subject to the linked lease cancellation. This is not a correctness failure in the already completed read scope. An explicit bounded read-only export diagnostic is separate from the default policy.
+
+| Actual 10M real Lichess games (separate hosted runners, median of 3) | Compact | Balanced |
+| --- | ---: | ---: |
+| Stored bytes | 7,702,728,704 | 11,794,092,032 |
+| Import (s) | 1037.637 | 1036.581 |
+| Profile build (s) | ~0 | 643.703 |
+| Full owned mainline decode + digest (s) | 62.374 | 47.103 |
+| Counted first 25 IDs (ms) | 0.001232 | 0.001713 |
+| e4 exact position (ms), 5,964,634 hits | 7326.298 | 0.482816 |
+| Elo≥2500 + e4 (ms), 6704 hits | 1657.365 | 48.772 |
+| Ordinary e4 opening (s) | 72.590 | 5.779 |
+| Existing-name substring (s) | 17.557 | 14.057 |
+
+No cross-host paired speed ratio or completed full export claim. Peak entire-process RSS: Compact 7,646,712 KiB, Balanced 11,679,364 KiB. 10M PGN disk and independently admitted SI5 remain in qualification. The current receipts have only three warm repetitions: pilot evidence, not robust p95.
