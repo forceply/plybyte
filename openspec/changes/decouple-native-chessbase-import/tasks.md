@@ -3,3 +3,5 @@
 - [x] Verify published same-graph paired real CBH/2CBH and independent fixture fidelity, allocation/RSS/time (52569168646).
 - [x] Prove independent core registry resolver with actual published Giga/PgnVault packages.
 - [ ] Migrate CLI, benchmark and packaging workflows, public API migration documentation and final qualification after architecture disposition.
+- [x] Replace obsolete removed pre-release .pb test invocation with independent published 0.3.0 → candidate 0.4.0 current-format reader/writer harness; require exact per-profile substantive success markers.
+- [ ] Qualify all six platforms for actual current-format receipt/cursor/annotation/mutation/cancellation/compact-reopen parity and run filesystem exhaustion with nonzero test assertion.

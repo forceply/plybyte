@@ -1,0 +1,12 @@
+[package]
+name = "plybyte-030-format-writer"
+version = "0.0.0"
+edition = "2021"
+publish = false
+[workspace]
+[[bin]]
+name = "plybyte-030-format-writer"
+path = "../main.rs"
+[dependencies]
+plybyte = { version = "=0.3.0", features = ["research"] }
+serde_json = "1"

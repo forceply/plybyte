@@ -1,12 +1,13 @@
-name: Native receipt legacy and filesystem qualification
+name: Published .pbyte format and filesystem qualification
 on:
   push:
-    branches: [research/p0-remaining-durability, integration/plybyte-030-final-closure]
+    branches: [feat/decouple-plybyte-040-release]
+    paths: ['.github/workflows/p0-remaining-durability.yml', 'research/published-format-compat/**']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  legacy:
+  published-format:
     strategy:
       fail-fast: false
       matrix:
@@ -27,28 +28,39 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          ref: f3b60721e205c79c06a03563a09ba67d297d1cfd
-          path: old-preview
-          persist-credentials: false
       - run: rustup toolchain install 1.97.1 --profile minimal
-      - name: Sequential legacy writer and new receipt reader
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Published 0.3 writer and independent 0.4 reader
         shell: bash
         run: |
           set -euo pipefail
           mkdir evidence
           git rev-parse HEAD > evidence/candidate.txt
-          git -C old-preview rev-parse HEAD > evidence/legacy.txt
-          cargo build --locked --release --manifest-path old-preview/Cargo.toml -p plybyte-cli
-          exe="$PWD/old-preview/target/release/plybyte"
-          if [ -f "$exe.exe" ]; then exe="$exe.exe"; fi
-          if [ "$RUNNER_OS" = Windows ]; then exe=$(cygpath -w "$exe"); fi
-          PLYBYTE_OLD_PREVIEW_CLI="$exe" cargo test --locked -p plybyte --features research --test native_preview qualify_old_writer_preserves_native_receipts -- --exact --nocapture 2>&1 | tee evidence/test.txt
+          root=research/published-format-compat
+          cp "$root/writer/Cargo.lock" evidence/writer.Cargo.lock
+          cp "$root/reader/Cargo.lock" evidence/reader.Cargo.lock
+          python "$root/verify-locks.py"
+          cargo build --locked --manifest-path "$root/writer/Cargo.toml"
+          cargo build --locked --manifest-path "$root/reader/Cargo.toml"
+          writer="$PWD/$root/writer/target/debug/plybyte-030-format-writer"
+          reader="$PWD/$root/reader/target/debug/plybyte-040-format-reader"
+          if [ "$RUNNER_OS" = Windows ]; then writer="$writer.exe"; reader="$reader.exe"; fi
+          for profile in compact balanced extended; do
+            dir="$RUNNER_TEMP/published-format-$profile"
+            mkdir "$dir"
+            "$writer" "write-$profile" "$dir" | tee "evidence/$profile-writer.txt"
+            grep -x 'PUBLISHED_WRITER_OK records=3 format=1' "evidence/$profile-writer.txt"
+            "$reader" read "$dir" | tee "evidence/$profile-reader.txt"
+            grep -x 'CURRENT_READER_OK records=3 old_receipt=true cursor=true new_receipt=true atomic_cancel=true compact_reopen=true' "evidence/$profile-reader.txt"
+            cp "$dir/expected.json" "evidence/$profile-expected.json"
+          done
+          sha256sum evidence/* > evidence/RESULTS-SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: legacy-receipts-${{ matrix.id }}
+          name: published-format-${{ matrix.id }}
           path: evidence/
   filesystem:
     runs-on: ubuntu-24.04
@@ -73,6 +85,8 @@ jobs:
           trap 'sudo umount "$volume"; rmdir "$volume"' EXIT
           df -h "$volume" > evidence/volume.txt
           PLYBYTE_FAULT_VOLUME="$volume" cargo test --locked -p plybyte --features research --test native_preview qualify_filesystem_exhaustion_preserves_durable_prefix -- --exact --nocapture 2>&1 | tee evidence/test.txt
+          grep -Fx "running 1 test" evidence/test.txt
+          grep -F "test qualify_filesystem_exhaustion_preserves_durable_prefix ... ok" evidence/test.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
