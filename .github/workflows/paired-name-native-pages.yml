@@ -2,7 +2,7 @@ name: Paired player-name contains pages
 on:
   workflow_dispatch:
   push:
-    branches: [feat/accelerate-native-paired-name-contains]
+    branches: [feat/accelerate-native-paired-name-contains, feat/consolidate-native-page-accelerations]
     paths: ['.github/workflows/paired-name-native-pages.yml', 'crates/plybyte-native/**', 'research/current-driver-bench/src/bin/paired_name_pages.rs', 'research/current-driver-bench/external/verify-paired-name-pages.py']
 permissions:
   contents: read

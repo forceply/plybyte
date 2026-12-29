@@ -2,7 +2,7 @@ name: Counted combined-scope native pages
 on:
   workflow_dispatch:
   push:
-    branches: [feat/accelerate-native-all-record-pages]
+    branches: [feat/accelerate-native-all-record-pages, feat/consolidate-native-page-accelerations]
     paths: ['.github/workflows/combined-scope-native-pages.yml', 'crates/plybyte-native/**', 'research/current-driver-bench/src/bin/combined_scope_pages.rs', 'research/current-driver-bench/external/verify-combined-scope-pages.py']
 permissions:
   contents: read
