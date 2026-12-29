@@ -1,0 +1,79 @@
+name: Actual 10M offline canonical export explicit lease
+on:
+  push:
+    branches: [research/plybyte-040-cross-format]
+    paths: ['.github/workflows/published-driver-lab-10m-export.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scale:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [compact-export-capacity]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 210
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: fat
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+      LC_ALL: C.UTF-8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Same actual pinned 10M source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          { git rev-parse HEAD; rustc +1.97.1 -vV; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          test "$(df -Pk "$RUNNER_TEMP" | awk 'NR==2{print $4}')" -ge 41943040
+          command -v zstd >/dev/null || (sudo apt-get update && sudo apt-get install -y zstd)
+          curl -fL --retry 3 -o "$RUNNER_TEMP/lichess.zst" https://database.lichess.org/standard/lichess_db_standard_rated_2017-02.pgn.zst
+          python3 research/published-driver-lab/prepare-lichess.py "$RUNNER_TEMP/lichess.zst" "$RUNNER_TEMP/common.pgn" 10000000 evidence/corpus.json
+          echo "08889f4ab9d2e0067d4587b6c6307aa3d51b079ca417583857cde988e55788de  $RUNNER_TEMP/common.pgn" | sha256sum -c -
+          rm "$RUNNER_TEMP/lichess.zst"
+          python3 research/published-driver-lab/verify-locks.py
+          cp research/published-driver-lab/current/Cargo.lock evidence/consumer.Cargo.lock
+          cargo +1.97.1 build --locked --release --manifest-path research/published-driver-lab/current/Cargo.toml --bin published-driver-lab-current --target-dir "$RUNNER_TEMP/build"
+          sha256sum "$RUNNER_TEMP/build/release/published-driver-lab-current" > evidence/binary.sha256
+      - name: Explicit bounded offline export, no ordinary query rerun
+        shell: bash
+        run: |
+          set -euo pipefail
+          /usr/bin/time -v -o evidence/resources.txt "$RUNNER_TEMP/build/release/published-driver-lab-current" "${{ matrix.arm }}" "$RUNNER_TEMP/common.pgn" "$RUNNER_TEMP/db" 10000000 3 > evidence/report.json 2> evidence/phases.txt
+      - name: Exact normal logical output gate
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          report=json.load(open('evidence/report.json'))
+          assert report['durable_records']==10000000 and report['export_read_policy']['effective_seconds']==900
+          r=report['canonical_file_export']
+          assert r['game_count']==10000000 and r['plies']==672654509
+          assert r['mainline_sha256']=='831faca2e3c9165122c28c6e8e44c0e1da6e01795a4e640a87ab3a52ba09d513'
+          PY
+          sha256sum "$RUNNER_TEMP/db/export.pgn" > evidence/canonical.sha256
+          python3 - <<'PY'
+          import json
+          h=open('evidence/canonical.sha256').read().split()[0]
+          expected='761d5c927177c1102d54123f4f4221dec985d991bf74aac91c961b2c99a1357a'
+          r=json.load(open('evidence/report.json'))['canonical_file_export']
+          json.dump({'pgn_stream_canonical_sha256':expected,'export_canonical_sha256':h,'exact_byte_parity':h==expected,'bytes':r['bytes']},open('evidence/canonical-byte-parity.json','w'))
+          PY
+      - name: Preserve partial evidence always
+        if: always()
+        shell: bash
+        run: |
+          if test -f "$RUNNER_TEMP/db/checkpoint.json"; then cp "$RUNNER_TEMP/db/checkpoint.json" evidence/checkpoint.json; fi
+          if test -d evidence; then find evidence -type f ! -name RESULTS-SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > evidence/RESULTS-SHA256SUMS; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: actual-10m-offline-export
+          path: evidence/
+          if-no-files-found: error

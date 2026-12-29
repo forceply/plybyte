@@ -723,9 +723,9 @@ fn main() {
             .unwrap();
         }
         #[cfg(feature = "current")]
-        "compact" | "balanced" | "extended" => {
+        "compact" | "balanced" | "extended" | "compact-export-capacity" => {
             let profile = match mode.as_str() {
-                "compact" => plybyte::ProfileOptions::COMPACT,
+                "compact" | "compact-export-capacity" => plybyte::ProfileOptions::COMPACT,
                 "balanced" => plybyte::ProfileOptions::BALANCED,
                 "extended" => plybyte::ProfileOptions::EXTENDED,
                 _ => panic!("unknown mode {mode}"),
@@ -809,10 +809,16 @@ fn main() {
             eprintln!("phase=reopen");
             db.close();
             let t = Instant::now();
-            let db = plybyte::NativeDatabase::open_read_only(&dst, native_options).unwrap();
+            let export_only = mode == "compact-export-capacity";
+            let open_options = if export_only {
+                assert_eq!(n, 10_000_000);
+                report["export_read_policy"] = json!({"mode":"explicit offline read-only snapshot lease","default_seconds":native_options.max_read_age.as_secs(),"effective_seconds":900});
+                plybyte::NativeOptions { max_read_age: std::time::Duration::from_secs(900), ..native_options }
+            } else { native_options };
+            let db = plybyte::NativeDatabase::open_read_only(&dst, open_options).unwrap();
             report["open_ns"] = json!(ns(t));
             report["stored_bytes"] = json!(file_bytes(&dst));
-            report["measurements"] = run(&db, n, repeats);
+            if !export_only { report["measurements"] = run(&db, n, repeats); }
             fs::write(
                 work.join("checkpoint.json"),
                 serde_json::to_vec(&report).unwrap(),
