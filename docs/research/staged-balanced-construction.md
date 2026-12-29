@@ -32,3 +32,19 @@ Hosted immutable campaign: [52499578397](https://github.com/forceply/plybyte/act
 ## Deferred: existing-live batch index coalescing
 
 Fresh construction uses existing APIs and removes the bulk loading bottleneck without changing the acknowledged durable-prefix behavior for existing databases. A distinct future incremental append experiment may benefit from transaction-local coalescing: `crates/plybyte-native/src/research_hybrid.rs:651` (`update`) reads/decodes/edits/re-encodes hot occurrence row groups and hot postings per changed record; `research_metadata.rs:230` (`update`) edits/writes packed metadata posting shards per record. Bulk `research_metadata.rs:262` (`configure`) groups by shard and writes once, and the routed cold side already queues transaction-local changes. Any future coalescer must preserve sequential insert/delete/replace/reinsert semantics within the same transaction, bounded pending storage with deterministic flush, validated old membership and exact digest transitions, untouched indexes and full ordered query parity. It must prove cancellation, stale snapshot rejection, actual MapFull rollback, reopen/durability and same-corpus paired batch latency/peak RSS, not merely count writes. This is deferred, not part of the current fresh-construction or read fixes.
+
+## Interim hosted scale receipt (exact 432d2da)
+
+All four 25k/100k paired cells, and one 1M x64 pair, succeeded and their raw artifact manifests were independently reconciled. Each arm has identical complete logical SHA and selected typed query output, not identical physical indexes.
+
+| Corpus / host | Direct create/import/index seconds | Staged seconds | Direct verified compact seconds | Staged seconds | Ready ratio (direct/staged) |
+|---|---:|---:|---:|---:|---:|
+| 25k x64 | 4.142 | 1.649 | 5.367 | 3.026 | 1.77x |
+| 25k ARM64 | 10.544 | 1.940 | 12.067 | 3.599 | 3.35x |
+| 100k x64 | 52.081 | 17.007 | 65.675 | 31.317 | 2.10x |
+| 100k ARM64 | 99.729 | 20.478 | 117.100 | 38.548 | 3.04x |
+| 1M x64 (one pair) | 586.713 | 61.189 | 632.694 | 112.896 | 5.60x |
+
+The 1M pair is descriptive only, not a statistical claim. Logical SHA `a10ff8bd8fcfeac426e6c2939a0e836fca08b21369cc937b9af4e2d8c54b3aac`; typed query SHA `0381505accc91373ef33447555c1cac8134dc268dfe5c3631d2663486d213cd0`. Direct versus staged compact bytes 541,931,648 versus 538,962,048, peak scratch 1,152,323,840 versus 1,077,989,632. Maximum RSS **719,712 versus 807,684 KiB (+12.2%)**: faster bulk construction has a real measured memory tradeoff here. ARM64 1M remains pending. No linear extrapolation to 10M or 12M is justified.
+
+A future large-scale validation must first verify an authorized public corpus, realistic legal-input distribution, runner disk and memory headroom for source archive/extracted PGN, simultaneous Compact/Balanced/compacted originals and cancellation/rollback cases, explicit timeout, and bounded RSS budget. Use a dedicated hosted or owner-approved scratch volume rather than aiserver root and never upload user Mega Database. Establish actual 10M/12M count, semantic/ordered-query parity, selected native position/opening checks, reopened profile and resource measurements; any failure or insufficient disk is a qualification result rather than evidence of performance. Do not run an automatic campaign before smaller gates and owner scope are settled.
