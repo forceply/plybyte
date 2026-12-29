@@ -1,0 +1,8 @@
+cargo	Publish in dependency order (no implicit skips)	2026-12-29T19:42:34.5306046Z Verified published plybyte-core 0.4.0: cebf4e0fde5480bb7f9bbcd20878092465272e261d6f157bddde67f83a73759c
+cargo	Publish in dependency order (no implicit skips)	2026-12-29T19:42:37.5485747Z Verified published plybyte-lmdb-sys 0.4.0: 80144004e3223ce8cb2cb5739ac7a9a3dccce77a67271c099c6dbea8ae35570a
+cargo	Publish in dependency order (no implicit skips)	2026-12-29T19:42:40.6281136Z Verified published plybyte-heed3 0.4.0: 3e90a896505c5fd2063196b845cc3a94a55844c78ee8ffe69e295e314b95be37
+cargo	Publish in dependency order (no implicit skips)	2026-12-29T19:42:43.7003761Z Verified published plybyte-index 0.4.0: 4d8095978c2bd7c8d053c481b14e768da78b0b8adfb2c1c85cad030699f5eb31
+cargo	Publish in dependency order (no implicit skips)	2026-12-29T19:42:46.6453621Z Verified published plybyte-native 0.4.0: 91a60920eeba1f8bcf9adbf3eae88c7f96c63f0dfa95eeea88cae807fabeab87
+cargo	Publish in dependency order (no implicit skips)	2026-12-29T19:42:50.4945652Z Verified published plybyte 0.4.0: 99fb876273ea228b00828321196e2934b68c154739ba5c3e9c02adfe61f6b0c7
+cargo	Publish in dependency order (no implicit skips)	2026-12-29T19:43:05.6813265Z     Finished `dev` profile [unoptimized + debuginfo] target(s) in 15.17s
+cargo	Publish in dependency order (no implicit skips)	2026-12-29T19:43:05.6931304Z      Running `target/debug/registry-check`
