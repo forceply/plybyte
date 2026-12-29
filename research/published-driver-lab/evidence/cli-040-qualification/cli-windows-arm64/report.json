@@ -1,0 +1,11 @@
+{
+  "platform": "windows-arm64",
+  "version": "0.4.0",
+  "source_revision": "2de8a9d1ba993e15b3a4c4efbc4b42c5cde5abea",
+  "scope": "standalone-cli-only",
+  "archive": "plybyte-cli-0.4.0-windows-arm64.zip",
+  "archive_sha256": "7b63748ee785be02e7ecd9644df8b19d5e606b83a5cb3281a9b64ad9d4c05ae3",
+  "binary_sha256": "fb247e0da91096ba7dd51039510b1b80047d23e8586afc3342130fbdee16b167",
+  "contract": "PlyByte 0.4.0; semantic contract v1; format revision 1; index version 1; native LMDB 1.0.3",
+  "actual_extracted_cli_smoke": true
+}

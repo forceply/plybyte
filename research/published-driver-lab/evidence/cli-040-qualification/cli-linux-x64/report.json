@@ -1,0 +1,11 @@
+{
+  "platform": "linux-x64",
+  "version": "0.4.0",
+  "source_revision": "2de8a9d1ba993e15b3a4c4efbc4b42c5cde5abea",
+  "scope": "standalone-cli-only",
+  "archive": "plybyte-cli-0.4.0-linux-x64.zip",
+  "archive_sha256": "beb613fc2f8bc10bcd79d49775592d61c01e91584512fda9698b4170f8b73a40",
+  "binary_sha256": "48fb09077b2bfa5f6fb71b0169b5e15b78ba03e1f43876a710b8c7c97b5cfdfb",
+  "contract": "PlyByte 0.4.0; semantic contract v1; format revision 1; index version 1; native LMDB 1.0.3",
+  "actual_extracted_cli_smoke": true
+}

@@ -1,0 +1,9 @@
+    Finished `test` profile [unoptimized] target(s) in 0.02s
+     Running tests/current_native.rs (crates/plybyte-cli/target/debug/deps/current_native-862cfc5c400517eb)
+
+running 1 test
+CURRENT_CBV_DIRECT_OK records=25000
+test current_cbvault_cli_direct_import ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.51s
+

@@ -1,0 +1,11 @@
+{
+  "platform": "macos-x64",
+  "version": "0.4.0",
+  "source_revision": "2de8a9d1ba993e15b3a4c4efbc4b42c5cde5abea",
+  "scope": "standalone-cli-only",
+  "archive": "plybyte-cli-0.4.0-macos-x64.zip",
+  "archive_sha256": "5f11257e18cb716fefaeddfefecbaa4da12f2339cb91aaa9368b511f94049ead",
+  "binary_sha256": "31b3383c5aaaf56ab124aef53a68823c8c8c4e12412d7755c2e596e692f419bd",
+  "contract": "PlyByte 0.4.0; semantic contract v1; format revision 1; index version 1; native LMDB 1.0.3",
+  "actual_extracted_cli_smoke": true
+}

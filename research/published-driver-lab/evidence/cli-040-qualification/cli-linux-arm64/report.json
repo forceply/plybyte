@@ -1,0 +1,11 @@
+{
+  "platform": "linux-arm64",
+  "version": "0.4.0",
+  "source_revision": "2de8a9d1ba993e15b3a4c4efbc4b42c5cde5abea",
+  "scope": "standalone-cli-only",
+  "archive": "plybyte-cli-0.4.0-linux-arm64.zip",
+  "archive_sha256": "11a3e9a947ef7e8499bfab54cc6fcf924830393eba282c3b57f0705501acd686",
+  "binary_sha256": "fe26f8e4bf3b0f5a239dd5c65f42d7c3e62d89e4e328bba41d855295825b9e0d",
+  "contract": "PlyByte 0.4.0; semantic contract v1; format revision 1; index version 1; native LMDB 1.0.3",
+  "actual_extracted_cli_smoke": true
+}
