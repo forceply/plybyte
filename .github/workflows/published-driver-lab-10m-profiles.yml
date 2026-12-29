@@ -1,5 +1,8 @@
 name: Actual 10M ordinary profile follow-up
 on:
+  push:
+    branches: [research/plybyte-040-cross-format]
+    paths: ['.github/workflows/published-driver-lab-10m-profiles.yml']
   workflow_dispatch:
     inputs:
       arm:
@@ -13,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arm: ["${{ inputs.arm }}"]
+        arm: ["${{ inputs.arm || 'compact' }}"]
     runs-on: ubuntu-24.04
     timeout-minutes: 210
     env:
