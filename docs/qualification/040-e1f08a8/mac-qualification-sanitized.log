@@ -1,0 +1,840 @@
+
+>>> ['rustup', 'toolchain', 'install', '1.89.0', '--profile', 'minimal', '--component', 'rustfmt', '--component', 'clippy'] free=12375080960
+info: syncing channel updates for 1.89.0-aarch64-apple-darwin
+info: latest update on 2025-08-07 for version 1.89.0 (29483883e 2025-08-04)
+info: downloading 5 components
+
+  1.89.0-aarch64-apple-darwin installed - rustc 1.89.0 (29483883e 2025-08-04)
+
+info: default toolchain set to 1.89.0-aarch64-apple-darwin
+info: checking for self-update (current version: 1.29.3)
+info: downloading self-update (new version: 1.29.4)
+EXIT 0 free=12146511872
+
+>>> ['rustc', '+1.89.0', '-vV'] free=12146507776
+rustc 1.89.0 (29483883e 2025-08-04)
+binary: rustc
+commit-hash: 29483883eed69d5fb4db01964cdf2af4d86e9cb2
+commit-date: 2025-08-04
+host: aarch64-apple-darwin
+release: 1.89.0
+LLVM version: 20.1.7
+EXIT 0 free=12157300736
+
+>>> ['cargo', '+1.89.0', 'fmt', '--all', '--check'] free=12157296640
+Warning: can't set `ignore = IgnoreList { path_set: {"src/bindings.rs"}, rustfmt_toml_path: "" }`, unstable features are only available in nightly channel.
+Warning: can't set `ignore = IgnoreList { path_set: {"src/bindings.rs"}, rustfmt_toml_path: "" }`, unstable features are only available in nightly channel.
+EXIT 0 free=12086419456
+
+>>> ['python3', 'scripts/check-shared-pgn.py'] free=12086403072
+Shared PGN architecture guard passed (registry lock verified)
+EXIT 0 free=12019523584
+
+>>> ['cargo', '+1.89.0', 'clippy', '-p', 'plybyte', '-p', 'plybyte-core', '-p', 'plybyte-native', '-p', 'plybyte-index', '-p', 'plybyte-conformance', '--all-targets', '--all-features', '--locked', '--', '-D', 'warnings'] free=12019519488
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded pgnvault-driver v0.4.1
+   Compiling proc-macro2 v1.0.107
+   Compiling serde_core v1.0.230
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling syn v3.0.10
+   Compiling serde v1.0.230
+   Compiling serde_derive v1.0.230
+   Compiling gigachess v0.6.1
+    Checking arrayvec v0.7.8
+    Checking cfg-if v1.0.5
+   Compiling crc32fast v1.5.6
+    Checking adler2 v2.0.1
+    Checking tinyvec v1.13.3
+    Checking unicode-normalization v0.1.26
+    Checking simd-adler32 v0.3.10
+    Checking miniz_oxide v0.9.1
+    Checking chessdb v0.5.0
+    Checking twox-hash v2.1.5
+    Checking ruzstd v0.9.1
+    Checking flate2 v1.1.11
+   Compiling zmij v1.0.23
+    Checking pgnvault-core v0.4.1
+    Checking chessdb-exec v0.5.0
+   Compiling serde_json v1.0.154
+    Checking pgnvault-driver v0.4.1
+    Checking memchr v2.8.3
+    Checking itoa v1.0.19
+   Compiling version_check v0.9.5
+   Compiling generic-array v0.14.7
+   Compiling libc v0.2.191
+    Checking plybyte-core v0.4.0 (<scratch>/src/crates/plybyte-core)
+    Checking typenum v1.20.1
+    Checking crypto-common v0.1.7
+    Checking block-buffer v0.10.4
+   Compiling find-msvc-tools v0.1.16
+   Compiling shlex v2.0.1
+   Compiling cc v1.12.0
+    Checking digest v0.10.7
+    Checking cpufeatures v0.2.17
+   Compiling crossbeam-utils v0.8.23
+    Checking sha2 v0.10.9
+   Compiling plybyte-lmdb-sys v0.4.0 (<scratch>/src/vendor/lmdb-master3-sys)
+    Checking byteorder v1.5.1
+    Checking crossbeam-queue v0.3.14
+    Checking heed-traits v0.20.0
+   Compiling plybyte-heed3 v0.4.0 (<scratch>/src/vendor/heed3)
+    Checking heed-types v0.21.0
+    Checking synchronoise v1.0.1
+    Checking aead v0.5.2
+    Checking page_size v0.6.0
+    Checking bitflags v2.13.2
+    Checking once_cell v1.21.4
+    Checking bytemuck v1.25.2
+    Checking roaring v0.10.12
+    Checking miniz_oxide v0.8.9
+    Checking plybyte-index v0.4.0 (<scratch>/src/crates/plybyte-index)
+   Compiling getrandom v0.3.4
+    Checking plybyte-conformance v0.4.0 (<scratch>/src/crates/plybyte-conformance)
+    Checking bincode v1.3.3
+    Checking plybyte-native v0.4.0 (<scratch>/src/crates/plybyte-native)
+    Checking chessdb-conformance v0.5.0
+    Checking plybyte v0.4.0 (<scratch>/src/crates/plybyte)
+    Finished `dev` profile [unoptimized] target(s) in 53.23s
+EXIT 0 free=11920719872
+
+>>> ['cargo', '+1.89.0', 'test', '-p', 'plybyte', '-p', 'plybyte-core', '-p', 'plybyte-native', '-p', 'plybyte-index', '-p', 'plybyte-conformance', '--all-features', '--locked'] free=11920719872
+   Compiling serde_core v1.0.230
+   Compiling serde v1.0.230
+   Compiling cfg-if v1.0.5
+   Compiling arrayvec v0.7.8
+   Compiling gigachess v0.6.1
+   Compiling adler2 v2.0.1
+   Compiling tinyvec v1.13.3
+   Compiling unicode-normalization v0.1.26
+   Compiling simd-adler32 v0.3.10
+   Compiling miniz_oxide v0.9.1
+   Compiling chessdb v0.5.0
+   Compiling crc32fast v1.5.6
+   Compiling twox-hash v2.1.5
+   Compiling ruzstd v0.9.1
+   Compiling flate2 v1.1.11
+   Compiling pgnvault-core v0.4.1
+   Compiling chessdb-exec v0.5.0
+   Compiling pgnvault-driver v0.4.1
+   Compiling zmij v1.0.23
+   Compiling memchr v2.8.3
+   Compiling itoa v1.0.19
+   Compiling serde_json v1.0.154
+   Compiling plybyte-core v0.4.0 (<scratch>/src/crates/plybyte-core)
+   Compiling typenum v1.20.1
+   Compiling generic-array v0.14.7
+   Compiling libc v0.2.191
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling digest v0.10.7
+   Compiling cpufeatures v0.2.17
+   Compiling sha2 v0.10.9
+   Compiling plybyte-lmdb-sys v0.4.0 (<scratch>/src/vendor/lmdb-master3-sys)
+   Compiling crossbeam-utils v0.8.23
+   Compiling byteorder v1.5.1
+   Compiling crossbeam-queue v0.3.14
+   Compiling plybyte-heed3 v0.4.0 (<scratch>/src/vendor/heed3)
+   Compiling heed-traits v0.20.0
+   Compiling heed-types v0.21.0
+   Compiling synchronoise v1.0.1
+   Compiling aead v0.5.2
+   Compiling page_size v0.6.0
+   Compiling bitflags v2.13.2
+   Compiling once_cell v1.21.4
+   Compiling bytemuck v1.25.2
+   Compiling roaring v0.10.12
+   Compiling miniz_oxide v0.8.9
+   Compiling plybyte-index v0.4.0 (<scratch>/src/crates/plybyte-index)
+   Compiling plybyte-conformance v0.4.0 (<scratch>/src/crates/plybyte-conformance)
+   Compiling getrandom v0.3.4
+   Compiling bincode v1.3.3
+   Compiling plybyte-native v0.4.0 (<scratch>/src/crates/plybyte-native)
+   Compiling chessdb-conformance v0.5.0
+   Compiling plybyte v0.4.0 (<scratch>/src/crates/plybyte)
+    Finished `test` profile [unoptimized] target(s) in 57.08s
+     Running unittests src/lib.rs (target/debug/deps/plybyte-e7030c4a79ebd5d4)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/canonical_native.rs (target/debug/deps/canonical_native-a74f71d2b6d41aba)
+
+running 19 tests
+test shared_exact_and_terminal_native_replay ... ok
+test empty_native_text_is_missing_in_every_canonical_projection ... ok
+test canonical_wide_rating_native_storage_and_index_parity ... ok
+test canonical_session_identity_capabilities_and_scoped_cancellation ... ok
+test canonical_metadata_pairs_eco_and_stored_name_parts ... ok
+test shared_annotation_scope_absence_and_combined_queries ... ok
+test exact_dictionary_count_is_transaction_local_and_matches_generic_control ... ok
+test dense_native_counted_pages_preserve_deleted_ids_and_snapshot_boundaries ... ok
+test shared_opening_explorer_first_mainline_terminal_and_ranked_snapshot ... ok
+test shared_material_independent_and_simultaneous_native ... ok
+test shared_measured_resume_and_header_decision ... ok
+test shared_golden_annotation_query_pages_native ... ok
+test shared_query_native_mainline_independent_and_simultaneous ... ok
+test shared_native_metadata_pages_and_borrowed_access ... ok
+test extended_portable_metadata_survives_transactions_and_compaction ... ok
+test shared_query_native_variations_preserve_paths_and_persistence ... ok
+test supplemental_header_query_projection_preserves_fact_states ... ok
+test universal_durable_writer_keeps_native_atomicity_and_idempotency ... ok
+test native_indexed_pages_match_canonical_fallback_across_mutation_and_rebuild ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.86s
+
+     Running tests/native_preview.rs (target/debug/deps/native_preview-d1fe08bf47f35556)
+
+running 24 tests
+test borrowed_variations_match_owned_tree_and_stop_on_cancel ... ok
+test canonical_query_uses_public_pinned_reader ... ok
+
+running 1 test
+test durable_receipt_visibility_follows_pinned_snapshot ... ok
+test borrowed_opening_aggregation_matches_complete_occurrences ... ok
+test durable_receipt_survives_process_death_before_acknowledgment ... ok
+test adaptive_opening_selection_preserves_exact_fallback_and_mutations ... ok
+test native_capabilities_distinguish_mode_and_coverage ... ok
+test durable_mutation_receipts_recover_original_outcome ... ok
+test receipt_crash_worker ... ok
+test partial_import_reports_durable_prefix ... ok
+test durable_map_full_rolls_back_mutations_and_receipt ... ok
+test independent_opening_cache_is_transactional_and_optional ... ok
+test practical_progress_batch_and_borrowed_mainline ... ok
+test projected_variation_search_keeps_branch_identity_and_scope ... ok
+test advanced_count_free_pages_seek_and_preserve_counted_results ... ok
+test scope_only_projection_keeps_imported_and_authored_record_eligibility ... ok
+test reference_id_pages_match_unindexed_rows_and_preserve_old_offset_cursors ... ok
+test shared_explorer_selective_postings_equal_native_replay ... ok
+test shared_root_fast_path_respects_custom_starts_and_wire_cursor ... ok
+test reference_opening_planner_preserves_rare_postings_and_common_root_replay ... ok
+test staged_index_generation_preserves_source_and_rejects_staleness ... ok
+test preview_workflow_all_index_combinations ... ok
+test mixed_reads_imports_edits_and_cancellation ... ok
+test shared_explorer_adaptive_metadata_first_preserves_exact_results ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.53s
+
+     Running tests/portfolio_profiles.rs (target/debug/deps/portfolio_profiles-3cd97d109c62b882)
+
+running 5 tests
+test clean_slate_format_identity_and_profile_inspection ... ok
+test research_seals_are_never_admitted_as_production_profile ... ok
+test clean_slate_rejects_non_pbyte_extensions_and_distributes_compacted_copy_without_lock ... ok
+test portfolio_profiles_exact_parity_mutations_and_transitions ... ok
+test portfolio_rollback_cancel_map_full_and_pinned_concurrent_readers ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.98s
+
+     Running unittests src/lib.rs (target/debug/deps/plybyte_conformance-5eca41ec08502316)
+
+running 6 tests
+test tests::unknown_rating_and_unicode ... ok
+test tests::board96 ... ok
+test tests::deterministic_json ... ok
+test tests::promotions_and_ep ... ok
+test tests::repeated_and_variation ... ok
+test tests::invalid_move_and_cancel ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/lifecycle.rs (target/debug/deps/lifecycle-f26fdf3164167461)
+
+running 5 tests
+test chess960_castling_and_board96 ... ok
+test logical_recovery_and_conflict ... ok
+test malformed_import_does_not_publish_prefix ... ok
+test pinned_ep_and_clocks ... ok
+test lifecycle_oracle_self_test ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/semantic_fixture.rs (target/debug/deps/semantic_fixture-0205e54d01d93460)
+
+running 1 test
+test rich_shared_semantic_fixture ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/suite.rs (target/debug/deps/suite-d0d6e291f1b76c47)
+
+running 3 tests
+test explicit_chess960_without_castling ... ok
+test canonical_transport_order ... ok
+test shared_suite_memory_and_pgn ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (target/debug/deps/plybyte_core-84ca5799f0b5a1ac)
+
+running 1 test
+test explicit_variant_tests::explicit_variant_roundtrips_without_castling_rights ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/pgn.rs (target/debug/deps/pgn-66f1776911463330)
+
+running 10 tests
+test annotated_nested_roundtrip ... ok
+test canonical_rating_facts_preserve_width_and_reject_lossy_export ... ok
+test malformed_input_and_cancel ... ok
+test missing_result_is_not_silently_replaced_by_unfinished ... ok
+test multiple_records_and_unknown_values ... ok
+test pgn_collection_uses_blank_line_record_framing ... ok
+test pgnvault_bounded_adapter_preserves_ordinals_and_callback_error ... ok
+test explicit_move_indicators_are_branch_local_and_validated ... ok
+test setup_promotion_and_chess960 ... ok
+test pgnvault_bounded_adapter_rejects_oversize_record_before_callback ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.21s
+
+     Running unittests src/lib.rs (target/debug/deps/plybyte_index-dcbcb2332723a22f)
+
+running 19 tests
+test advanced::records::tests::numeric_missing_and_exact_average ... ok
+test advanced::records::tests::record_scope_swapped_wins_and_text ... ok
+test advanced::tests::null_moves_and_mirror_union ... ok
+test advanced::tests::exact_window_initial_final_and_custom_black ... ok
+test advanced::records::tests::dates_eco_and_missing_facts ... ok
+test advanced::tests::qualifying_endpoints_and_summary_roundtrip ... ok
+test advanced::records::tests::ending_classification_uses_final_mainline ... ok
+test advanced::tests::branch_local_persistence_and_window ... ok
+test advanced::tests::disjunction_jokers_exclusion_and_validation ... ok
+test disk::mutable::tests::ordered_page_consumes_only_needed_ids_and_propagates_cursor_errors ... ok
+test disk::sidecar::rating_tests::legacy_projection_rejects_wide_ratings_without_partial_write ... ok
+test shared_exact_identity_tests::shared_exact_key_matches_existing_native_key ... ok
+test disk::integrity::tests::seal_detects_mutation_removal_insertion_and_manifest_damage ... ok
+test disk::mutable::tests::ordered_scan_stops_after_one_lookahead_and_preserves_cursor ... ok
+test disk::mutable::tests::filtered_first_block_matches_full_decoder ... ok
+test disk::discovery::discovered_build_rejects_mismatch_before_manifest ... ok
+test disk::discovery::tests::bounded_discovery_guarantees_and_determinism ... ok
+test disk::mutable::tests::deliberately_colliding_singletons_survive_mutation ... ok
+test disk::singleton::tests::singleton_pages_cover_all_fingerprints_and_large_collision_groups ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.04s
+
+     Running tests/advanced_prefix.rs (target/debug/deps/advanced_prefix-32fe2cdcf1b35129)
+
+running 9 tests
+test prefix_catalog_invalid_inputs_and_cancel ... ok
+test terminal_codes_follow_actual_board_not_result_tags ... ok
+test borrowed_material_and_pawn_patterns_preserve_exact_hits ... ok
+test validated_mainline_reuses_predicates_and_prunes_false_suffixes ... ok
+test compact_roundtrip_and_early_window_are_conservative ... ok
+test borrowed_moves_match_canonical_occurrences_and_lazy_early_masks ... ok
+test validated_variations_and_branchless_replay_match_checked_tree ... ok
+test prefix_proofs_match_exact_replay_and_capped_catalog_is_conservative ... ok
+test bounded_early_subsets_and_first_hit_agree_with_canonical_tree ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/conformance.rs (target/debug/deps/conformance-a2c6f31a3f78cf94)
+
+running 9 tests
+test full_width_rating_projection_preserves_rank_and_aggregate ... ok
+test immutable_generations_preserve_edits_deletes_and_old_readers ... ok
+test reachability_is_conservative_for_material_pawns_and_variations ... ok
+test forced_fingerprint_collisions_verify_exact_board_and_variation ... ok
+test partitioned_hybrid_matches_oracle_and_cleans_scratch ... ok
+test shared_rich_semantic_fixture_all_index_modes ... ok
+test all_modes_against_oracle ... ok
+test streaming_pages_cross_checkpoints_and_validate_cursor ... ok
+test metadata_bitmap_counts_and_boolean_semantics ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+
+     Running tests/practical_opening.rs (target/debug/deps/practical_opening-91f55c5620863f11)
+
+running 1 test
+test borrowed_exact_matches_existing_key_visitor ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (target/debug/deps/plybyte_native-2774a3939f8e7911)
+
+running 49 tests
+test runtime_guard::tests::dropping_pending_writer_does_not_block_queue ... ok
+test runtime_guard::tests::admission_pressure_and_renewal ... ok
+test stored_metadata::historical_extended_tests::legacy_extended_row_projects_and_reencodes_without_losing_facts ... ok
+test stored_metadata::tests::old_wire_and_canonical_projection_are_byte_identical ... ok
+test legacy_header::rating_wire_tests::old_rating_bytes_and_full_width_facts ... ok
+test stored_metadata::tests::unsupported_source_evidence_is_not_silently_discarded ... ok
+test runtime_guard::tests::large_writer_cannot_acquire_new_pin ... ok
+test sequence_support::tests::shared_window_witnesses_and_branch_exclusion ... ok
+test stored_metadata::tests::legacy_eco_columns_roundtrip_independently ... ok
+test supplement_wire::tests::compact_golden_and_truncation ... ok
+test unified_api::research_hybrid::routing::tests::delta_roundtrip_and_merge ... ok
+test unified_api::research_hybrid::routing::tests::merged_candidate_stream ... ok
+test unified_api::opening_cache::tests::cache_value_roundtrip_rejects_bad_values ... ok
+test unified_api::research_hybrid::tests::first_row_codec ... ok
+test unified_api::research_hybrid::routing::tests::collision_dedup_before_mutation ... ok
+test unified_api::research_hybrid::routing::tests::codec_sparse_and_wide ... ok
+test unified_api::research_hybrid::tests::first_mainline_observation_not_variation_or_later_occurrence ... ok
+test supplement_wire::tests::rich_facts_keep_every_state_and_source_context ... ok
+test unified_api::research_hybrid::routing::tests::spool_partition_and_cleanup ... ok
+test unified_api::research_summary::tests::edits_and_sparse_lanes ... ok
+test unified_api::research_summary::tests::saturated_counts_are_conservative ... ok
+test unified_api::research_metadata::tests::dense_edits_and_threshold ... ok
+test unified_api::research_metadata::tests::posting_roundtrip ... ok
+test unified_api::compact_record::prefix_tests::common_prefix_matches_authoritative_serde_for_values_and_malformed_bytes ... ok
+test unified_api::research_hybrid::routing::tests::transactional_overlay_threshold_and_rollback ... ok
+test unified_api::compact_record::prefix_tests::owned_tail_matches_full_serde_and_never_accepts_trailing_or_truncated_frame ... ok
+test unified_api::research_hybrid::tests::lane_edits ... ok
+test unified_api::tests::legacy_idempotent_request_digest_is_unchanged ... ok
+test unified_api::tests::canonical_query_accepts_borrowed_position ... ok
+test unified_api::tests::automatic_plans_preserve_occurrences ... ok
+test unified_api::tests::annotation_fanout_and_early_replay_match_control ... ok
+test unified_api::tests::native_header_identity_projection ... ok
+test unified_api::tests::opening_projection_preserves_every_filter_field_and_boolean_semantics ... ok
+test sequence_support::tests::distinct_against_exhaustive_subset_oracle ... ok
+test unified_api::tests::record_kind_projection_matches_full_attributes ... ok
+test unified_api::tests::shared_numeric_projection_matches_full_header_facts ... ok
+test unified_api::tests::certified_union_counted_id_pages_match_canonical_after_mutations ... ok
+test unified_api::tests::compact_columns_dictionary_and_sparse_text ... ok
+test unified_api::tests::opening_empty_facts_fast_path_retains_scope_after_mutations ... ok
+test unified_api::tests::shared_typed_metadata_native_facts ... ok
+test unified_api::tests::native_atomic_split_records_and_pinned_scope ... ok
+test unified_api::tests::unexpected_runtime_version_fails_before_file_creation_or_mutation ... ok
+test unified_api::tests::typed_analysis_scope_and_atomic_record_facts ... ok
+test unified_api::tests::paired_name_contains_borrowed_exact_scope_and_corruption_parity ... ok
+test unified_api::tests::dictionary_reclaim_preserves_associations_and_snapshot ... ok
+test unified_api::tests::stale_production_seals_fall_back_safely_and_future_versions_fail_closed ... ok
+test unified_api::tests::indexed_numeric_screen_preserves_exceptional_fact_errors ... ok
+test unified_api::tests::native_fragment_summary_transaction_and_direct_scan ... ok
+test unified_api::tests::incremental_mutations_and_common_position_transitions ... ok
+
+test result: ok. 49 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.48s
+
+     Running tests/prepared_opening_040.rs (target/debug/deps/prepared_opening_040-4a22f74364573ef1)
+
+running 2 tests
+test prepared_aggregate_errors_are_not_cached ... ok
+test plybyte_prepared_opening_conformance_and_generation_invalidation ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+   Doc-tests plybyte
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests plybyte_conformance
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests plybyte_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests plybyte_index
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests plybyte_native
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+EXIT 0 free=11536969728
+
+>>> ['python3', 'scripts/check-lmdb-symbols.py', '--target-dir', 'target'] free=11536969728
+SYMBOL AUDIT (/usr/bin/nm -g): target/debug/build/plybyte-lmdb-sys-04f4755ead6f4ad8/out/libpg_mdb.a
+  total_defined_global_symbols=88 pg_mdb_symbols=88 unprefixed_lmdb_symbols=0
+PASS: zero unprefixed LMDB symbols; 88 pg_mdb_* exports verified.
+  sample_pg_mdb: pg_mdb_cmp, pg_mdb_cursor_close, pg_mdb_cursor_count, pg_mdb_cursor_dbi, pg_mdb_cursor_del, pg_mdb_cursor_get, pg_mdb_cursor_is_db, pg_mdb_cursor_open
+EXIT 0 free=11536650240
+
+>>> ['python3', 'scripts/check-dual-lmdb.py', '--workspace', '.', '--msrv', '1.89.0'] free=11536646144
++ cargo run -- plybyte-first
+    Updating crates.io index
+     Locking 105 packages to latest compatible versions
+      Adding crypto-common v0.1.6 (available: v0.1.7)
+      Adding flate2 v1.1.11 (available: v1.2.0)
+      Adding sha2 v0.10.9 (available: v0.11.3)
+ Downloading crates ...
+  Downloaded proc-macro2 v1.0.113
+  Downloaded siphasher v1.0.6
+  Downloaded bitflags v2.13.3
+  Downloaded cc v1.16.0
+  Downloaded syn v3.0.12
+   Compiling proc-macro2 v1.0.113
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling serde_core v1.0.230
+   Compiling syn v3.0.12
+   Compiling serde v1.0.230
+   Compiling serde_derive v1.0.230
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling version_check v0.9.5
+   Compiling find-msvc-tools v0.1.18
+   Compiling cc v1.16.0
+   Compiling generic-array v0.14.9
+   Compiling gigachess v0.6.1
+   Compiling typenum v1.20.1
+   Compiling cfg-if v1.0.5
+   Compiling crc32fast v1.5.6
+   Compiling arrayvec v0.7.9
+   Compiling adler2 v2.0.1
+   Compiling crossbeam-utils v0.8.23
+   Compiling siphasher v1.0.6
+   Compiling rand_core v0.6.4
+   Compiling simd-adler32 v0.3.10
+   Compiling tinyvec v1.13.3
+   Compiling unicode-normalization v0.1.26
+   Compiling miniz_oxide v0.9.1
+   Compiling rand v0.8.8
+   Compiling phf_shared v0.11.3
+   Compiling crypto-common v0.1.6
+   Compiling plybyte-lmdb-sys v0.4.0 (<scratch>/src/vendor/lmdb-master3-sys)
+   Compiling twox-hash v2.1.5
+   Compiling ruzstd v0.9.1
+   Compiling flate2 v1.1.11
+   Compiling phf_generator v0.11.3
+   Compiling chessdb v0.5.0
+   Compiling syn v2.0.119
+   Compiling byteorder v1.5.1
+   Compiling zmij v1.0.23
+   Compiling phf_macros v0.11.3
+   Compiling chessdb-exec v0.5.0
+   Compiling crossbeam-queue v0.3.14
+   Compiling pgnvault-core v0.4.1
+   Compiling block-buffer v0.10.4
+   Compiling heed-traits v0.20.0
+   Compiling serde_json v1.0.157
+   Compiling plybyte-heed3 v0.4.0 (<scratch>/src/vendor/heed3)
+   Compiling heed-types v0.21.0
+   Compiling digest v0.10.7
+   Compiling pgnvault-driver v0.4.1
+   Compiling synchronoise v1.0.1
+   Compiling phf v0.11.3
+   Compiling aead v0.5.2
+   Compiling cpufeatures v0.2.17
+   Compiling page_size v0.6.0
+   Compiling bitflags v2.13.3
+   Compiling getrandom v0.3.4
+   Compiling once_cell v1.21.4
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling bytemuck v1.25.2
+   Compiling roaring v0.10.12
+   Compiling sha2 v0.10.9
+   Compiling doxygen-rs v0.4.2
+   Compiling plybyte-core v0.4.0 (<scratch>/src/crates/plybyte-core)
+   Compiling miniz_oxide v0.8.9
+   Compiling plybyte-index v0.4.0 (<scratch>/src/crates/plybyte-index)
+   Compiling lmdb-master-sys v0.2.6
+   Compiling bincode v1.3.3
+   Compiling plybyte-native v0.4.0 (<scratch>/src/crates/plybyte-native)
+   Compiling plybyte v0.4.0 (<scratch>/src/crates/plybyte)
+   Compiling dual-lmdb-plybyte-first v0.0.0 (<temporary>/plybyte-dual-lmdb-mccwkb9c/plybyte-first)
+    Finished `dev` profile [unoptimized] target(s) in 39.91s
+     Running `target/debug/dual-lmdb-plybyte-first plybyte-first`
+PlyByte expected 1.0.3 actual 1.0.3
+Other expected 0.9.70 actual 0.9.70
+DUAL_LMDB_COEXISTENCE_OK order=plybyte-first plybyte_ver=1.0.3 other_ver=0.9.70 pb_games=2 other_keys=2
+
++ /opt/homebrew/opt/python@3.14/bin/python3.14 <scratch>/src/scripts/check-lmdb-symbols.py --target-dir <temporary>/plybyte-dual-lmdb-mccwkb9c/plybyte-first/target
+SYMBOL AUDIT (/usr/bin/nm -g): <temporary>/plybyte-dual-lmdb-mccwkb9c/plybyte-first/target/debug/build/plybyte-lmdb-sys-ee5f9b35295b46a0/out/libpg_mdb.a
+  total_defined_global_symbols=88 pg_mdb_symbols=88 unprefixed_lmdb_symbols=0
+PASS: zero unprefixed LMDB symbols; 88 pg_mdb_* exports verified.
+  sample_pg_mdb: pg_mdb_cmp, pg_mdb_cursor_close, pg_mdb_cursor_count, pg_mdb_cursor_dbi, pg_mdb_cursor_del, pg_mdb_cursor_get, pg_mdb_cursor_is_db, pg_mdb_cursor_open
+
++ cargo run -- other-first
+    Updating crates.io index
+     Locking 105 packages to latest compatible versions
+      Adding crypto-common v0.1.6 (available: v0.1.7)
+      Adding flate2 v1.1.11 (available: v1.2.0)
+      Adding sha2 v0.10.9 (available: v0.11.3)
+   Compiling proc-macro2 v1.0.113
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.230
+   Compiling syn v3.0.12
+   Compiling serde v1.0.230
+   Compiling serde_derive v1.0.230
+   Compiling shlex v2.0.1
+   Compiling libc v0.2.192
+   Compiling find-msvc-tools v0.1.18
+   Compiling version_check v0.9.5
+   Compiling generic-array v0.14.9
+   Compiling cc v1.16.0
+   Compiling typenum v1.20.1
+   Compiling cfg-if v1.0.5
+   Compiling gigachess v0.6.1
+   Compiling arrayvec v0.7.9
+   Compiling adler2 v2.0.1
+   Compiling crc32fast v1.5.6
+   Compiling simd-adler32 v0.3.10
+   Compiling rand_core v0.6.4
+   Compiling siphasher v1.0.6
+   Compiling crossbeam-utils v0.8.23
+   Compiling tinyvec v1.13.3
+   Compiling unicode-normalization v0.1.26
+   Compiling phf_shared v0.11.3
+   Compiling rand v0.8.8
+   Compiling miniz_oxide v0.9.1
+   Compiling crypto-common v0.1.6
+   Compiling plybyte-lmdb-sys v0.4.0 (<scratch>/src/vendor/lmdb-master3-sys)
+   Compiling twox-hash v2.1.5
+   Compiling ruzstd v0.9.1
+   Compiling flate2 v1.1.11
+   Compiling phf_generator v0.11.3
+   Compiling chessdb v0.5.0
+   Compiling syn v2.0.119
+   Compiling byteorder v1.5.1
+   Compiling zmij v1.0.23
+   Compiling phf_macros v0.11.3
+   Compiling chessdb-exec v0.5.0
+   Compiling crossbeam-queue v0.3.14
+   Compiling pgnvault-core v0.4.1
+   Compiling block-buffer v0.10.4
+   Compiling serde_json v1.0.157
+   Compiling plybyte-heed3 v0.4.0 (<scratch>/src/vendor/heed3)
+   Compiling heed-traits v0.20.0
+   Compiling heed-types v0.21.0
+   Compiling digest v0.10.7
+   Compiling pgnvault-driver v0.4.1
+   Compiling synchronoise v1.0.1
+   Compiling phf v0.11.3
+   Compiling aead v0.5.2
+   Compiling page_size v0.6.0
+   Compiling cpufeatures v0.2.17
+   Compiling bitflags v2.13.3
+   Compiling getrandom v0.3.4
+   Compiling memchr v2.8.4
+   Compiling bytemuck v1.25.2
+   Compiling itoa v1.0.19
+   Compiling once_cell v1.21.4
+   Compiling roaring v0.10.12
+   Compiling sha2 v0.10.9
+   Compiling doxygen-rs v0.4.2
+   Compiling plybyte-core v0.4.0 (<scratch>/src/crates/plybyte-core)
+   Compiling miniz_oxide v0.8.9
+   Compiling plybyte-index v0.4.0 (<scratch>/src/crates/plybyte-index)
+   Compiling lmdb-master-sys v0.2.6
+   Compiling bincode v1.3.3
+   Compiling lmdb-links-dummy v0.0.0 (<temporary>/plybyte-dual-lmdb-mccwkb9c/other-first/lmdb-links-dummy)
+   Compiling plybyte-native v0.4.0 (<scratch>/src/crates/plybyte-native)
+   Compiling plybyte v0.4.0 (<scratch>/src/crates/plybyte)
+   Compiling dual-lmdb-other-first v0.0.0 (<temporary>/plybyte-dual-lmdb-mccwkb9c/other-first)
+    Finished `dev` profile [unoptimized] target(s) in 39.34s
+     Running `target/debug/dual-lmdb-other-first other-first`
+PlyByte expected 1.0.3 actual 1.0.3
+Other expected 0.9.70 actual 0.9.70
+DUAL_LMDB_COEXISTENCE_OK order=other-first plybyte_ver=1.0.3 other_ver=0.9.70 pb_games=2 other_keys=2
+
++ /opt/homebrew/opt/python@3.14/bin/python3.14 <scratch>/src/scripts/check-lmdb-symbols.py --target-dir <temporary>/plybyte-dual-lmdb-mccwkb9c/other-first/target
+SYMBOL AUDIT (/usr/bin/nm -g): <temporary>/plybyte-dual-lmdb-mccwkb9c/other-first/target/debug/build/plybyte-lmdb-sys-ee5f9b35295b46a0/out/libpg_mdb.a
+  total_defined_global_symbols=88 pg_mdb_symbols=88 unprefixed_lmdb_symbols=0
+PASS: zero unprefixed LMDB symbols; 88 pg_mdb_* exports verified.
+  sample_pg_mdb: pg_mdb_cmp, pg_mdb_cursor_close, pg_mdb_cursor_count, pg_mdb_cursor_dbi, pg_mdb_cursor_del, pg_mdb_cursor_get, pg_mdb_cursor_is_db, pg_mdb_cursor_open
+
+ALL_DUAL_LMDB_CHECKS_PASSED
+EXIT 0 free=11526971392
+CORRECTNESS_PASS
+
+>>> ['git', 'fetch', '--depth', '1', 'origin', 'f3b60721e205c79c06a03563a09ba67d297d1cfd'] free=12519497728
+From https://github.com/forceply/plybyte
+ * branch            f3b60721e205c79c06a03563a09ba67d297d1cfd -> FETCH_HEAD
+EXIT 0 free=12518871040
+
+>>> ['git', 'worktree', 'add', '--detach', '<scratch>/legacy', 'f3b60721e205c79c06a03563a09ba67d297d1cfd'] free=12518866944
+Preparing worktree (detached HEAD f3b6072)
+HEAD is now at f3b6072 Pin preview package dependencies and qualify opening-only storage profile
+EXIT 0 free=12467183616
+
+>>> ['rustc', '-vV'] free=12467179520
+rustc 1.97.1 (8bab26f4f 2026-07-14)
+binary: rustc
+commit-hash: 8bab26f4f68e0e26f0bb7960be334d5b520ea452
+commit-date: 2026-07-14
+host: aarch64-apple-darwin
+release: 1.97.1
+LLVM version: 22.1.6
+EXIT 0 free=12464484352
+
+>>> ['git', 'rev-parse', 'HEAD'] free=12464480256
+f3b60721e205c79c06a03563a09ba67d297d1cfd
+EXIT 0 free=12463398912
+
+>>> ['cargo', 'build', '--locked', '--release', '-p', 'plybyte-cli'] free=12463398912
+    Updating crates.io index
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.229
+   Compiling crossbeam-utils v0.8.23
+   Compiling libc v0.2.191
+   Compiling syn v3.0.10
+   Compiling serde v1.0.229
+   Compiling serde_derive v1.0.229
+   Compiling crossbeam-epoch v0.9.21
+   Compiling rand_core v0.6.4
+   Compiling version_check v0.9.5
+   Compiling glob v0.3.4
+   Compiling siphasher v1.0.4
+   Compiling phf_shared v0.11.3
+   Compiling clang-sys v1.9.1
+   Compiling generic-array v0.14.7
+   Compiling rand v0.8.8
+   Compiling syn v2.0.119
+   Compiling crossbeam-deque v0.8.8
+   Compiling phf_generator v0.11.3
+   Compiling memchr v2.8.3
+   Compiling minimal-lexical v0.2.1
+   Compiling cfg-if v1.0.5
+   Compiling regex-syntax v0.8.12
+   Compiling typenum v1.20.1
+   Compiling rayon-core v1.13.0
+   Compiling regex-automata v0.4.19
+   Compiling libloading v0.8.9
+   Compiling nom v7.1.3
+   Compiling phf_macros v0.11.3
+   Compiling either v1.19.0
+   Compiling bindgen v0.71.1
+   Compiling itertools v0.13.0
+   Compiling phf v0.11.3
+   Compiling cexpr v0.6.0
+   Compiling regex v1.13.2
+   Compiling shlex v2.0.1
+   Compiling bitflags v2.13.2
+   Compiling shlex v1.3.0
+   Compiling gigachess v0.3.1
+   Compiling rustc-hash v2.1.3
+   Compiling find-msvc-tools v0.1.16
+   Compiling rayon v1.12.0
+   Compiling cc v1.12.0
+   Compiling doxygen-rs v0.4.2
+   Compiling crypto-common v0.1.7
+   Compiling arrayvec v0.7.8
+   Compiling lmdb-master3-sys v0.2.6 (<scratch>/legacy/vendor/lmdb-master3-sys)
+   Compiling byteorder v1.5.1
+   Compiling zmij v1.0.23
+warning: lmdb-master3-sys@0.2.6: <scratch>/legacy/vendor/lmdb-master3-sys/lmdb/libraries/liblmdb/mdb.c:2673:6: warning: variable 'rc' set but not used [-Wunused-but-set-variable]
+warning: lmdb-master3-sys@0.2.6:  2673 |         int rc;
+warning: lmdb-master3-sys@0.2.6:       |             ^
+warning: lmdb-master3-sys@0.2.6: <scratch>/legacy/vendor/lmdb-master3-sys/lmdb/libraries/liblmdb/mdb.c:3846:7: warning: unused variable 'count' [-Wunused-variable]
+warning: lmdb-master3-sys@0.2.6:  3846 |                 int count = txn->mt_rdonly_child_count;
+warning: lmdb-master3-sys@0.2.6:       |                     ^~~~~
+warning: lmdb-master3-sys@0.2.6: 2 warnings generated.
+   Compiling block-buffer v0.10.4
+   Compiling crossbeam-queue v0.3.14
+   Compiling tinyvec v1.13.3
+   Compiling heed3 v0.22.1 (<scratch>/legacy/vendor/heed3)
+   Compiling heed-traits v0.20.0
+   Compiling serde_json v1.0.154
+   Compiling heed-types v0.21.0
+   Compiling unicode-normalization v0.1.26
+   Compiling synchronoise v1.0.1
+   Compiling digest v0.10.7
+   Compiling aead v0.5.2
+   Compiling memmap2 v0.9.12
+   Compiling page_size v0.6.0
+   Compiling cpufeatures v0.2.17
+   Compiling getrandom v0.3.4
+   Compiling bytemuck v1.25.2
+   Compiling itoa v1.0.19
+   Compiling adler2 v2.0.1
+   Compiling once_cell v1.21.4
+   Compiling miniz_oxide v0.8.9
+   Compiling roaring v0.10.12
+   Compiling sha2 v0.10.9
+   Compiling cbvault-format v0.4.0
+   Compiling plybyte-core v0.1.0 (<scratch>/legacy/crates/plybyte-core)
+   Compiling plybyte-index-lab v0.1.0 (<scratch>/legacy/crates/plybyte-index-lab)
+   Compiling cbvault-chess v0.4.0
+   Compiling bincode v1.3.3
+   Compiling plybyte-native v0.1.0 (<scratch>/legacy/crates/plybyte-native)
+   Compiling cbvault v0.4.0
+   Compiling plybyte v0.1.0 (<scratch>/legacy/crates/plybyte)
+   Compiling plybyte-cli v0.1.0 (<scratch>/legacy/crates/plybyte-cli)
+    Finished `release` profile [optimized] target(s) in 1m 44s
+EXIT 0 free=12228714496
+
+>>> ['cargo', 'test', '--locked', '-p', 'plybyte', '--features', 'research', '--test', 'native_preview', 'qualify_old_writer_preserves_native_receipts', '--', '--exact', '--nocapture'] free=12460220416
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.230
+   Compiling unicode-ident v1.0.27
+   Compiling syn v3.0.10
+   Compiling serde v1.0.230
+   Compiling serde_derive v1.0.230
+   Compiling version_check v0.9.5
+   Compiling generic-array v0.14.7
+   Compiling libc v0.2.191
+   Compiling gigachess v0.6.1
+   Compiling typenum v1.20.1
+   Compiling arrayvec v0.7.8
+   Compiling cfg-if v1.0.5
+   Compiling crc32fast v1.5.6
+   Compiling adler2 v2.0.1
+   Compiling find-msvc-tools v0.1.16
+   Compiling tinyvec v1.13.3
+   Compiling shlex v2.0.1
+   Compiling cc v1.12.0
+   Compiling unicode-normalization v0.1.26
+   Compiling simd-adler32 v0.3.10
+   Compiling crossbeam-utils v0.8.23
+   Compiling miniz_oxide v0.9.1
+   Compiling chessdb v0.5.0
+   Compiling plybyte-lmdb-sys v0.4.0 (<scratch>/src/vendor/lmdb-master3-sys)
+   Compiling crypto-common v0.1.7
+   Compiling twox-hash v2.1.5
+   Compiling ruzstd v0.9.1
+   Compiling flate2 v1.1.11
+   Compiling zmij v1.0.23
+   Compiling byteorder v1.5.1
+   Compiling crossbeam-queue v0.3.14
+   Compiling pgnvault-core v0.4.1
+   Compiling chessdb-exec v0.5.0
+   Compiling block-buffer v0.10.4
+   Compiling plybyte-heed3 v0.4.0 (<scratch>/src/vendor/heed3)
+   Compiling heed-traits v0.20.0
+   Compiling serde_json v1.0.154
+   Compiling heed-types v0.21.0
+   Compiling digest v0.10.7
+   Compiling pgnvault-driver v0.4.1
+   Compiling synchronoise v1.0.1
+   Compiling aead v0.5.2
+   Compiling cpufeatures v0.2.17
+   Compiling page_size v0.6.0
+   Compiling bitflags v2.13.2
+   Compiling bytemuck v1.25.2
+   Compiling getrandom v0.3.4
+   Compiling itoa v1.0.19
+   Compiling once_cell v1.21.4
+   Compiling memchr v2.8.3
+   Compiling roaring v0.10.12
+   Compiling sha2 v0.10.9
+   Compiling plybyte-core v0.4.0 (<scratch>/src/crates/plybyte-core)
+   Compiling miniz_oxide v0.8.9
+   Compiling plybyte-index v0.4.0 (<scratch>/src/crates/plybyte-index)
+   Compiling bincode v1.3.3
+   Compiling plybyte-native v0.4.0 (<scratch>/src/crates/plybyte-native)
+   Compiling plybyte v0.4.0 (<scratch>/src/crates/plybyte)
+   Compiling chessdb-conformance v0.5.0
+    Finished `test` profile [unoptimized] target(s) in 36.01s
+     Running tests/native_preview.rs (target/debug/deps/native_preview-9ccdce2bde3f7b48)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.00s
+
+EXIT 0 free=12294959104
+
+>>> ['git', 'status', '--short'] free=12294959104
+EXIT 0 free=12294864896
+LEGACY_COMMAND_EXIT_ZERO_NOT_TEST_PASS
+
+Audit: obsolete preview legacy exact-name test was removed in historical clean-slate file format change; 0 tests executed, not a pass. Candidate e1f08a8135f4f011e482694c32b269e162acc695. Actual source correctness 163 tests, strict Clippy, format, registry and both dual LMDB orders passed. Local paths redacted.
