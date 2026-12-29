@@ -1,0 +1,13 @@
+2176	/home/runner/work/_temp/corpus/compact.pbyte-lock
+1152	/home/runner/work/_temp/corpus/oracle.json
+2176	/home/runner/work/_temp/corpus/balanced.pbyte-lock
+39303	/home/runner/work/_temp/corpus/official.sn5
+5600000	/home/runner/work/_temp/corpus/official.si5
+7426812	/home/runner/work/_temp/corpus/official.sg5
+2176	/home/runner/work/_temp/corpus/extended.pbyte-lock
+47693824	/home/runner/work/_temp/corpus/balanced.pbyte
+57103890	/home/runner/work/_temp/corpus/common.pgn
+309	/home/runner/work/_temp/corpus/derivation.json
+24756224	/home/runner/work/_temp/corpus/compact.pbyte
+55058432	/home/runner/work/_temp/corpus/extended.pbyte
+197686474	/home/runner/work/_temp/corpus

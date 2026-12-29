@@ -1,0 +1,3913 @@
+{
+  "reference": "cbh",
+  "arms": {
+    "cbh": {
+      "engine": "cbvault",
+      "open_ns": 184027,
+      "stored_bytes": 90232735,
+      "all_records_mainline_decode_ns": 3946575235,
+      "catalogue_ns": 8168159,
+      "first_open_counted_page_ns": 1387624,
+      "game_count": 100000,
+      "mainline_sha256": "29e24eb5f2edc337a8a397580a5a46bd54198a5cfbf9a0103bc16ca0da59a7f6",
+      "plies": 6717385,
+      "scope": "All starting Board96 plus exact mainline moves, no sampling; query totals, first 25 IDs mapped to canonical ordinal, opening totals/continuation counts/first 25 IDs. No full annotation/metadata equivalence implied.",
+      "queries": {
+        "all": {
+          "first_after_catalogue_ns": 1167323,
+          "output": [
+            100000,
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "parity": true,
+          "median_ns": 1163537,
+          "p95_ns": 1326603,
+          "observations": 15,
+          "speedup_vs_reference": 1.0
+        },
+        "all_count_only": {
+          "first_after_catalogue_ns": 764068,
+          "output": 100000,
+          "parity": true,
+          "median_ns": 754293,
+          "p95_ns": 761995,
+          "observations": 15,
+          "speedup_vs_reference": 1.0
+        },
+        "all_free_page": {
+          "first_after_catalogue_ns": 6790,
+          "output": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25
+          ],
+          "parity": true,
+          "median_ns": 1342,
+          "p95_ns": 1923,
+          "observations": 15,
+          "speedup_vs_reference": 1.0
+        },
+        "all_second_counted": {
+          "first_after_catalogue_ns": 1265861,
+          "output": [
+            100000,
+            [
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50
+            ]
+          ],
+          "parity": true,
+          "median_ns": 1266692,
+          "p95_ns": 1377679,
+          "observations": 15,
+          "speedup_vs_reference": 1.0
+        },
+        "e4": {
+          "first_after_catalogue_ns": 20906062,
+          "output": [
+            59449,
+            [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              11,
+              12,
+              13,
+              14,
+              15,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              25,
+              27,
+              29,
+              30,
+              32,
+              33
+            ]
+          ],
+          "parity": true,
+          "median_ns": 20892973,
+          "p95_ns": 21372683,
+          "observations": 15,
+          "speedup_vs_reference": 1.0
+        },
+        "named_absent_contains": {
+          "first_after_catalogue_ns": 2339694,
+          "output": [
+            0,
+            []
+          ],
+          "parity": true,
+          "median_ns": 2334577,
+          "p95_ns": 2350370,
+          "observations": 15,
+          "speedup_vs_reference": 1.0
+        },
+        "named_known_contains": {
+          "first_after_catalogue_ns": 2885014,
+          "output": [
+            28,
+            [
+              5844,
+              5903,
+              5969,
+              18171,
+              18264,
+              18283,
+              18299,
+              61370,
+              67517,
+              67549,
+              67618,
+              67645,
+              67683,
+              67695,
+              67728,
+              67743,
+              71395,
+              71456,
+              71699,
+              79785,
+              79847,
+              83556,
+              83649,
+              83668,
+              83709
+            ]
+          ],
+          "parity": true,
+          "median_ns": 2444512,
+          "p95_ns": 2478643,
+          "observations": 15,
+          "speedup_vs_reference": 1.0
+        },
+        "opening_e4": {
+          "first_after_catalogue_ns": 515333378,
+          "output": [
+            59449,
+            [
+              [
+                2096,
+                45
+              ],
+              [
+                2161,
+                28
+              ],
+              [
+                2226,
+                9421
+              ],
+              [
+                2291,
+                4935
+              ],
+              [
+                2356,
+                26799
+              ],
+              [
+                2421,
+                69
+              ],
+              [
+                2486,
+                30
+              ],
+              [
+                2551,
+                71
+              ],
+              [
+                2608,
+                231
+              ],
+              [
+                2617,
+                8
+              ],
+              [
+                2673,
+                2749
+              ],
+              [
+                2738,
+                2498
+              ],
+              [
+                2745,
+                1384
+              ],
+              [
+                2803,
+                1907
+              ],
+              [
+                2868,
+                6496
+              ],
+              [
+                2933,
+                71
+              ],
+              [
+                2942,
+                1017
+              ],
+              [
+                2998,
+                1645
+              ],
+              [
+                3063,
+                37
+              ],
+              [
+                3070,
+                8
+              ]
+            ],
+            [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              11,
+              12,
+              13,
+              14,
+              15,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              25,
+              27,
+              29,
+              30,
+              32,
+              33
+            ]
+          ],
+          "parity": true,
+          "median_ns": 524587098,
+          "p95_ns": 528795255,
+          "observations": 15,
+          "speedup_vs_reference": 1.0
+        },
+        "opening_e4_prepared": {
+          "first_after_preparation_ns": 1700283,
+          "output": [
+            59449,
+            [
+              [
+                2096,
+                45
+              ],
+              [
+                2161,
+                28
+              ],
+              [
+                2226,
+                9421
+              ],
+              [
+                2291,
+                4935
+              ],
+              [
+                2356,
+                26799
+              ],
+              [
+                2421,
+                69
+              ],
+              [
+                2486,
+                30
+              ],
+              [
+                2551,
+                71
+              ],
+              [
+                2608,
+                231
+              ],
+              [
+                2617,
+                8
+              ],
+              [
+                2673,
+                2749
+              ],
+              [
+                2738,
+                2498
+              ],
+              [
+                2745,
+                1384
+              ],
+              [
+                2803,
+                1907
+              ],
+              [
+                2868,
+                6496
+              ],
+              [
+                2933,
+                71
+              ],
+              [
+                2942,
+                1017
+              ],
+              [
+                2998,
+                1645
+              ],
+              [
+                3063,
+                37
+              ],
+              [
+                3070,
+                8
+              ]
+            ],
+            [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              11,
+              12,
+              13,
+              14,
+              15,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              25,
+              27,
+              29,
+              30,
+              32,
+              33
+            ]
+          ],
+          "preparation_ns": 175327187,
+          "retained_bytes": 1048856,
+          "parity": true,
+          "median_ns": 1671170,
+          "p95_ns": 1711231,
+          "observations": 15,
+          "speedup_vs_reference": 1.0
+        },
+        "opening_root": {
+          "first_after_catalogue_ns": 60398303,
+          "output": [
+            100000,
+            [
+              [
+                1025,
+                3
+              ],
+              [
+                1032,
+                78
+              ],
+              [
+                1097,
+                1055
+              ],
+              [
+                1153,
+                341
+              ],
+              [
+                1162,
+                536
+              ],
+              [
+                1227,
+                718
+              ],
+              [
+                1292,
+                3785
+              ],
+              [
+                1350,
+                2573
+              ],
+              [
+                1357,
+                133
+              ],
+              [
+                1422,
+                2289
+              ],
+              [
+                1478,
+                14
+              ],
+              [
+                1487,
+                30
+              ],
+              [
+                1544,
+                36
+              ],
+              [
+                1609,
+                350
+              ],
+              [
+                1674,
+                3232
+              ],
+              [
+                1739,
+                24119
+              ],
+              [
+                1804,
+                59449
+              ],
+              [
+                1869,
+                958
+              ],
+              [
+                1934,
+                135
+              ],
+              [
+                1999,
+                166
+              ]
+            ],
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "parity": true,
+          "median_ns": 59892223,
+          "p95_ns": 60774357,
+          "observations": 15,
+          "speedup_vs_reference": 1.0
+        },
+        "opening_root_prepared": {
+          "first_after_preparation_ns": 2700737,
+          "output": [
+            100000,
+            [
+              [
+                1025,
+                3
+              ],
+              [
+                1032,
+                78
+              ],
+              [
+                1097,
+                1055
+              ],
+              [
+                1153,
+                341
+              ],
+              [
+                1162,
+                536
+              ],
+              [
+                1227,
+                718
+              ],
+              [
+                1292,
+                3785
+              ],
+              [
+                1350,
+                2573
+              ],
+              [
+                1357,
+                133
+              ],
+              [
+                1422,
+                2289
+              ],
+              [
+                1478,
+                14
+              ],
+              [
+                1487,
+                30
+              ],
+              [
+                1544,
+                36
+              ],
+              [
+                1609,
+                350
+              ],
+              [
+                1674,
+                3232
+              ],
+              [
+                1739,
+                24119
+              ],
+              [
+                1804,
+                59449
+              ],
+              [
+                1869,
+                958
+              ],
+              [
+                1934,
+                135
+              ],
+              [
+                1999,
+                166
+              ]
+            ],
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "preparation_ns": 20788536,
+          "retained_bytes": 2097432,
+          "parity": true,
+          "median_ns": 2642299,
+          "p95_ns": 2709760,
+          "observations": 15,
+          "speedup_vs_reference": 1.0
+        },
+        "random_game_read_32_spread": {
+          "first_after_catalogue_ns": 1863199,
+          "output": "e493528003acf1676cbdbd1eef9884c28a66a341a864d34c0e7c2322cdba2b5d",
+          "parity": true,
+          "median_ns": 1191700,
+          "p95_ns": 1211740,
+          "observations": 15,
+          "speedup_vs_reference": 1.0
+        },
+        "root": {
+          "first_after_catalogue_ns": 13958858,
+          "output": [
+            100000,
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "parity": true,
+          "median_ns": 12990633,
+          "p95_ns": 13293638,
+          "observations": 15,
+          "speedup_vs_reference": 1.0
+        },
+        "white_elo_2500": {
+          "first_after_catalogue_ns": 936988,
+          "output": [
+            0,
+            []
+          ],
+          "parity": true,
+          "median_ns": 940773,
+          "p95_ns": 968044,
+          "observations": 15,
+          "speedup_vs_reference": 1.0
+        },
+        "white_elo_2500_and_e4": {
+          "first_after_catalogue_ns": 2718843,
+          "output": [
+            0,
+            []
+          ],
+          "parity": true,
+          "median_ns": 2670341,
+          "p95_ns": 2721107,
+          "observations": 15,
+          "speedup_vs_reference": 1.0
+        }
+      },
+      "peak_process_rss_kib": 92064,
+      "logical_parity": true
+    },
+    "2cbh": {
+      "engine": "cbvault",
+      "open_ns": 95324,
+      "stored_bytes": 181130239,
+      "all_records_mainline_decode_ns": 3904101184,
+      "catalogue_ns": 8566867,
+      "first_open_counted_page_ns": 2239464,
+      "game_count": 100000,
+      "mainline_sha256": "29e24eb5f2edc337a8a397580a5a46bd54198a5cfbf9a0103bc16ca0da59a7f6",
+      "plies": 6717385,
+      "scope": "All starting Board96 plus exact mainline moves, no sampling; query totals, first 25 IDs mapped to canonical ordinal, opening totals/continuation counts/first 25 IDs. No full annotation/metadata equivalence implied.",
+      "queries": {
+        "all": {
+          "first_after_catalogue_ns": 1727575,
+          "output": [
+            100000,
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "parity": true,
+          "median_ns": 1714225,
+          "p95_ns": 1743889,
+          "observations": 15,
+          "speedup_vs_reference": 0.6787539558692703
+        },
+        "all_count_only": {
+          "first_after_catalogue_ns": 798309,
+          "output": 100000,
+          "parity": true,
+          "median_ns": 748244,
+          "p95_ns": 761785,
+          "observations": 15,
+          "speedup_vs_reference": 1.0080842612837524
+        },
+        "all_free_page": {
+          "first_after_catalogue_ns": 4827,
+          "output": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25
+          ],
+          "parity": true,
+          "median_ns": 1442,
+          "p95_ns": 1762,
+          "observations": 15,
+          "speedup_vs_reference": 0.9306518723994452
+        },
+        "all_second_counted": {
+          "first_after_catalogue_ns": 1796479,
+          "output": [
+            100000,
+            [
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50
+            ]
+          ],
+          "parity": true,
+          "median_ns": 1796318,
+          "p95_ns": 1813384,
+          "observations": 15,
+          "speedup_vs_reference": 0.7051602221878309
+        },
+        "e4": {
+          "first_after_catalogue_ns": 27597160,
+          "output": [
+            59449,
+            [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              11,
+              12,
+              13,
+              14,
+              15,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              25,
+              27,
+              29,
+              30,
+              32,
+              33
+            ]
+          ],
+          "parity": true,
+          "median_ns": 27513013,
+          "p95_ns": 27675127,
+          "observations": 15,
+          "speedup_vs_reference": 0.7593851316829604
+        },
+        "named_absent_contains": {
+          "first_after_catalogue_ns": 2290691,
+          "output": [
+            0,
+            []
+          ],
+          "parity": true,
+          "median_ns": 2274225,
+          "p95_ns": 2296840,
+          "observations": 15,
+          "speedup_vs_reference": 1.026537391858765
+        },
+        "named_known_contains": {
+          "first_after_catalogue_ns": 3664755,
+          "output": [
+            28,
+            [
+              5844,
+              5903,
+              5969,
+              18171,
+              18264,
+              18283,
+              18299,
+              61370,
+              67517,
+              67549,
+              67618,
+              67645,
+              67683,
+              67695,
+              67728,
+              67743,
+              71395,
+              71456,
+              71699,
+              79785,
+              79847,
+              83556,
+              83649,
+              83668,
+              83709
+            ]
+          ],
+          "parity": true,
+          "median_ns": 2395968,
+          "p95_ns": 2484332,
+          "observations": 15,
+          "speedup_vs_reference": 1.0202607046504795
+        },
+        "opening_e4": {
+          "first_after_catalogue_ns": 497933919,
+          "output": [
+            59449,
+            [
+              [
+                2096,
+                45
+              ],
+              [
+                2161,
+                28
+              ],
+              [
+                2226,
+                9421
+              ],
+              [
+                2291,
+                4935
+              ],
+              [
+                2356,
+                26799
+              ],
+              [
+                2421,
+                69
+              ],
+              [
+                2486,
+                30
+              ],
+              [
+                2551,
+                71
+              ],
+              [
+                2608,
+                231
+              ],
+              [
+                2617,
+                8
+              ],
+              [
+                2673,
+                2749
+              ],
+              [
+                2738,
+                2498
+              ],
+              [
+                2745,
+                1384
+              ],
+              [
+                2803,
+                1907
+              ],
+              [
+                2868,
+                6496
+              ],
+              [
+                2933,
+                71
+              ],
+              [
+                2942,
+                1017
+              ],
+              [
+                2998,
+                1645
+              ],
+              [
+                3063,
+                37
+              ],
+              [
+                3070,
+                8
+              ]
+            ],
+            [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              11,
+              12,
+              13,
+              14,
+              15,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              25,
+              27,
+              29,
+              30,
+              32,
+              33
+            ]
+          ],
+          "parity": true,
+          "median_ns": 500522487,
+          "p95_ns": 513851128,
+          "observations": 15,
+          "speedup_vs_reference": 1.048078980715206
+        },
+        "opening_e4_prepared": {
+          "first_after_preparation_ns": 4827350,
+          "output": [
+            59449,
+            [
+              [
+                2096,
+                45
+              ],
+              [
+                2161,
+                28
+              ],
+              [
+                2226,
+                9421
+              ],
+              [
+                2291,
+                4935
+              ],
+              [
+                2356,
+                26799
+              ],
+              [
+                2421,
+                69
+              ],
+              [
+                2486,
+                30
+              ],
+              [
+                2551,
+                71
+              ],
+              [
+                2608,
+                231
+              ],
+              [
+                2617,
+                8
+              ],
+              [
+                2673,
+                2749
+              ],
+              [
+                2738,
+                2498
+              ],
+              [
+                2745,
+                1384
+              ],
+              [
+                2803,
+                1907
+              ],
+              [
+                2868,
+                6496
+              ],
+              [
+                2933,
+                71
+              ],
+              [
+                2942,
+                1017
+              ],
+              [
+                2998,
+                1645
+              ],
+              [
+                3063,
+                37
+              ],
+              [
+                3070,
+                8
+              ]
+            ],
+            [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              11,
+              12,
+              13,
+              14,
+              15,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              25,
+              27,
+              29,
+              30,
+              32,
+              33
+            ]
+          ],
+          "preparation_ns": 164039946,
+          "retained_bytes": 1048856,
+          "parity": true,
+          "median_ns": 4965277,
+          "p95_ns": 5414713,
+          "observations": 15,
+          "speedup_vs_reference": 0.3365713534209672
+        },
+        "opening_root": {
+          "first_after_catalogue_ns": 76439789,
+          "output": [
+            100000,
+            [
+              [
+                1025,
+                3
+              ],
+              [
+                1032,
+                78
+              ],
+              [
+                1097,
+                1055
+              ],
+              [
+                1153,
+                341
+              ],
+              [
+                1162,
+                536
+              ],
+              [
+                1227,
+                718
+              ],
+              [
+                1292,
+                3785
+              ],
+              [
+                1350,
+                2573
+              ],
+              [
+                1357,
+                133
+              ],
+              [
+                1422,
+                2289
+              ],
+              [
+                1478,
+                14
+              ],
+              [
+                1487,
+                30
+              ],
+              [
+                1544,
+                36
+              ],
+              [
+                1609,
+                350
+              ],
+              [
+                1674,
+                3232
+              ],
+              [
+                1739,
+                24119
+              ],
+              [
+                1804,
+                59449
+              ],
+              [
+                1869,
+                958
+              ],
+              [
+                1934,
+                135
+              ],
+              [
+                1999,
+                166
+              ]
+            ],
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "parity": true,
+          "median_ns": 76282933,
+          "p95_ns": 76419588,
+          "observations": 15,
+          "speedup_vs_reference": 0.7851326718127107
+        },
+        "opening_root_prepared": {
+          "first_after_preparation_ns": 6583598,
+          "output": [
+            100000,
+            [
+              [
+                1025,
+                3
+              ],
+              [
+                1032,
+                78
+              ],
+              [
+                1097,
+                1055
+              ],
+              [
+                1153,
+                341
+              ],
+              [
+                1162,
+                536
+              ],
+              [
+                1227,
+                718
+              ],
+              [
+                1292,
+                3785
+              ],
+              [
+                1350,
+                2573
+              ],
+              [
+                1357,
+                133
+              ],
+              [
+                1422,
+                2289
+              ],
+              [
+                1478,
+                14
+              ],
+              [
+                1487,
+                30
+              ],
+              [
+                1544,
+                36
+              ],
+              [
+                1609,
+                350
+              ],
+              [
+                1674,
+                3232
+              ],
+              [
+                1739,
+                24119
+              ],
+              [
+                1804,
+                59449
+              ],
+              [
+                1869,
+                958
+              ],
+              [
+                1934,
+                135
+              ],
+              [
+                1999,
+                166
+              ]
+            ],
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "preparation_ns": 24828341,
+          "retained_bytes": 2097432,
+          "parity": true,
+          "median_ns": 6962097,
+          "p95_ns": 7239263,
+          "observations": 15,
+          "speedup_vs_reference": 0.3795263122590794
+        },
+        "random_game_read_32_spread": {
+          "first_after_catalogue_ns": 1986003,
+          "output": "e493528003acf1676cbdbd1eef9884c28a66a341a864d34c0e7c2322cdba2b5d",
+          "parity": true,
+          "median_ns": 1147874,
+          "p95_ns": 1182086,
+          "observations": 15,
+          "speedup_vs_reference": 1.0381801486922781
+        },
+        "root": {
+          "first_after_catalogue_ns": 23884753,
+          "output": [
+            100000,
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "parity": true,
+          "median_ns": 21419281,
+          "p95_ns": 21671069,
+          "observations": 15,
+          "speedup_vs_reference": 0.6064924868393108
+        },
+        "white_elo_2500": {
+          "first_after_catalogue_ns": 912761,
+          "output": [
+            0,
+            []
+          ],
+          "parity": true,
+          "median_ns": 894403,
+          "p95_ns": 910217,
+          "observations": 15,
+          "speedup_vs_reference": 1.0518446382670898
+        },
+        "white_elo_2500_and_e4": {
+          "first_after_catalogue_ns": 4074860,
+          "output": [
+            0,
+            []
+          ],
+          "parity": true,
+          "median_ns": 3992647,
+          "p95_ns": 4031045,
+          "observations": 15,
+          "speedup_vs_reference": 0.6688146986197377
+        }
+      },
+      "peak_process_rss_kib": 177140,
+      "logical_parity": true
+    },
+    "compact": {
+      "create_and_import_ns": 13637754265,
+      "distribution_compact_copy_ns": 880781727,
+      "distribution_compacted_bytes": 147664896,
+      "engine": "compact",
+      "open_ns": 121101,
+      "profile_build_ns": 160,
+      "stored_bytes": 147906560,
+      "all_records_mainline_decode_ns": 837303486,
+      "catalogue_ns": 44079742,
+      "first_open_counted_page_ns": 13410,
+      "game_count": 100000,
+      "mainline_sha256": "29e24eb5f2edc337a8a397580a5a46bd54198a5cfbf9a0103bc16ca0da59a7f6",
+      "plies": 6717385,
+      "scope": "All starting Board96 plus exact mainline moves, no sampling; query totals, first 25 IDs mapped to canonical ordinal, opening totals/continuation counts/first 25 IDs. No full annotation/metadata equivalence implied.",
+      "queries": {
+        "all": {
+          "first_after_catalogue_ns": 2444,
+          "output": [
+            100000,
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "parity": true,
+          "median_ns": 941,
+          "p95_ns": 1172,
+          "observations": 15,
+          "speedup_vs_reference": 1236.489904357067
+        },
+        "all_count_only": {
+          "first_after_catalogue_ns": 11928,
+          "output": 100000,
+          "parity": true,
+          "median_ns": 901,
+          "p95_ns": 1102,
+          "observations": 15,
+          "speedup_vs_reference": 837.173140954495
+        },
+        "all_free_page": {
+          "first_after_catalogue_ns": 16024,
+          "output": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25
+          ],
+          "parity": true,
+          "median_ns": 8763,
+          "p95_ns": 10406,
+          "observations": 15,
+          "speedup_vs_reference": 0.15314390049069954
+        },
+        "all_second_counted": {
+          "first_after_catalogue_ns": 1442,
+          "output": [
+            100000,
+            [
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50
+            ]
+          ],
+          "parity": true,
+          "median_ns": 1001,
+          "p95_ns": 1142,
+          "observations": 15,
+          "speedup_vs_reference": 1265.4265734265734
+        },
+        "e4": {
+          "first_after_catalogue_ns": 73836634,
+          "output": [
+            59449,
+            [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              11,
+              12,
+              13,
+              14,
+              15,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              25,
+              27,
+              29,
+              30,
+              32,
+              33
+            ]
+          ],
+          "parity": true,
+          "median_ns": 73943734,
+          "p95_ns": 81417249,
+          "observations": 15,
+          "speedup_vs_reference": 0.2825523120052336
+        },
+        "named_absent_contains": {
+          "first_after_catalogue_ns": 61515549,
+          "output": [
+            0,
+            []
+          ],
+          "parity": true,
+          "median_ns": 61552915,
+          "p95_ns": 62038394,
+          "observations": 15,
+          "speedup_vs_reference": 0.03792796815552927
+        },
+        "named_known_contains": {
+          "first_after_catalogue_ns": 63249393,
+          "output": [
+            28,
+            [
+              5844,
+              5903,
+              5969,
+              18171,
+              18264,
+              18283,
+              18299,
+              61370,
+              67517,
+              67549,
+              67618,
+              67645,
+              67683,
+              67695,
+              67728,
+              67743,
+              71395,
+              71456,
+              71699,
+              79785,
+              79847,
+              83556,
+              83649,
+              83668,
+              83709
+            ]
+          ],
+          "parity": true,
+          "median_ns": 63247230,
+          "p95_ns": 64227482,
+          "observations": 15,
+          "speedup_vs_reference": 0.038650103727862865
+        },
+        "opening_e4": {
+          "first_after_catalogue_ns": 692331563,
+          "output": [
+            59449,
+            [
+              [
+                2096,
+                45
+              ],
+              [
+                2161,
+                28
+              ],
+              [
+                2226,
+                9421
+              ],
+              [
+                2291,
+                4935
+              ],
+              [
+                2356,
+                26799
+              ],
+              [
+                2421,
+                69
+              ],
+              [
+                2486,
+                30
+              ],
+              [
+                2551,
+                71
+              ],
+              [
+                2608,
+                231
+              ],
+              [
+                2617,
+                8
+              ],
+              [
+                2673,
+                2749
+              ],
+              [
+                2738,
+                2498
+              ],
+              [
+                2745,
+                1384
+              ],
+              [
+                2803,
+                1907
+              ],
+              [
+                2868,
+                6496
+              ],
+              [
+                2933,
+                71
+              ],
+              [
+                2942,
+                1017
+              ],
+              [
+                2998,
+                1645
+              ],
+              [
+                3063,
+                37
+              ],
+              [
+                3070,
+                8
+              ]
+            ],
+            [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              11,
+              12,
+              13,
+              14,
+              15,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              25,
+              27,
+              29,
+              30,
+              32,
+              33
+            ]
+          ],
+          "parity": true,
+          "median_ns": 680276264,
+          "p95_ns": 702132177,
+          "observations": 15,
+          "speedup_vs_reference": 0.7711383238854267
+        },
+        "opening_e4_prepared": {
+          "first_after_preparation_ns": 39113150,
+          "output": [
+            59449,
+            [
+              [
+                2096,
+                45
+              ],
+              [
+                2161,
+                28
+              ],
+              [
+                2226,
+                9421
+              ],
+              [
+                2291,
+                4935
+              ],
+              [
+                2356,
+                26799
+              ],
+              [
+                2421,
+                69
+              ],
+              [
+                2486,
+                30
+              ],
+              [
+                2551,
+                71
+              ],
+              [
+                2608,
+                231
+              ],
+              [
+                2617,
+                8
+              ],
+              [
+                2673,
+                2749
+              ],
+              [
+                2738,
+                2498
+              ],
+              [
+                2745,
+                1384
+              ],
+              [
+                2803,
+                1907
+              ],
+              [
+                2868,
+                6496
+              ],
+              [
+                2933,
+                71
+              ],
+              [
+                2942,
+                1017
+              ],
+              [
+                2998,
+                1645
+              ],
+              [
+                3063,
+                37
+              ],
+              [
+                3070,
+                8
+              ]
+            ],
+            [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              11,
+              12,
+              13,
+              14,
+              15,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              25,
+              27,
+              29,
+              30,
+              32,
+              33
+            ]
+          ],
+          "preparation_ns": 199129120,
+          "retained_bytes": 1050816,
+          "parity": true,
+          "median_ns": 1893,
+          "p95_ns": 9915,
+          "observations": 15,
+          "speedup_vs_reference": 882.8156365557317
+        },
+        "opening_root": {
+          "first_after_catalogue_ns": 37026,
+          "output": [
+            100000,
+            [
+              [
+                1025,
+                3
+              ],
+              [
+                1032,
+                78
+              ],
+              [
+                1097,
+                1055
+              ],
+              [
+                1153,
+                341
+              ],
+              [
+                1162,
+                536
+              ],
+              [
+                1227,
+                718
+              ],
+              [
+                1292,
+                3785
+              ],
+              [
+                1350,
+                2573
+              ],
+              [
+                1357,
+                133
+              ],
+              [
+                1422,
+                2289
+              ],
+              [
+                1478,
+                14
+              ],
+              [
+                1487,
+                30
+              ],
+              [
+                1544,
+                36
+              ],
+              [
+                1609,
+                350
+              ],
+              [
+                1674,
+                3232
+              ],
+              [
+                1739,
+                24119
+              ],
+              [
+                1804,
+                59449
+              ],
+              [
+                1869,
+                958
+              ],
+              [
+                1934,
+                135
+              ],
+              [
+                1999,
+                166
+              ]
+            ],
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "parity": true,
+          "median_ns": 7211,
+          "p95_ns": 10416,
+          "observations": 15,
+          "speedup_vs_reference": 8305.675079739287
+        },
+        "opening_root_prepared": {
+          "first_after_preparation_ns": 18548,
+          "output": [
+            100000,
+            [
+              [
+                1025,
+                3
+              ],
+              [
+                1032,
+                78
+              ],
+              [
+                1097,
+                1055
+              ],
+              [
+                1153,
+                341
+              ],
+              [
+                1162,
+                536
+              ],
+              [
+                1227,
+                718
+              ],
+              [
+                1292,
+                3785
+              ],
+              [
+                1350,
+                2573
+              ],
+              [
+                1357,
+                133
+              ],
+              [
+                1422,
+                2289
+              ],
+              [
+                1478,
+                14
+              ],
+              [
+                1487,
+                30
+              ],
+              [
+                1544,
+                36
+              ],
+              [
+                1609,
+                350
+              ],
+              [
+                1674,
+                3232
+              ],
+              [
+                1739,
+                24119
+              ],
+              [
+                1804,
+                59449
+              ],
+              [
+                1869,
+                958
+              ],
+              [
+                1934,
+                135
+              ],
+              [
+                1999,
+                166
+              ]
+            ],
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "preparation_ns": 11813282,
+          "retained_bytes": 2099392,
+          "parity": true,
+          "median_ns": 1563,
+          "p95_ns": 3305,
+          "observations": 15,
+          "speedup_vs_reference": 1690.530390275112
+        },
+        "random_game_read_32_spread": {
+          "first_after_catalogue_ns": 564237,
+          "output": "e493528003acf1676cbdbd1eef9884c28a66a341a864d34c0e7c2322cdba2b5d",
+          "parity": true,
+          "median_ns": 271118,
+          "p95_ns": 306561,
+          "observations": 15,
+          "speedup_vs_reference": 4.395503065086051
+        },
+        "root": {
+          "first_after_catalogue_ns": 12449,
+          "output": [
+            100000,
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "parity": true,
+          "median_ns": 1051,
+          "p95_ns": 1552,
+          "observations": 15,
+          "speedup_vs_reference": 12360.259752616555
+        },
+        "white_elo_2500": {
+          "first_after_catalogue_ns": 29831894,
+          "output": [
+            0,
+            []
+          ],
+          "parity": true,
+          "median_ns": 30008609,
+          "p95_ns": 30306166,
+          "observations": 15,
+          "speedup_vs_reference": 0.031350103565280216
+        },
+        "white_elo_2500_and_e4": {
+          "first_after_catalogue_ns": 29947407,
+          "output": [
+            0,
+            []
+          ],
+          "parity": true,
+          "median_ns": 29674327,
+          "p95_ns": 31098334,
+          "observations": 15,
+          "speedup_vs_reference": 0.08998825820043029
+        }
+      },
+      "peak_process_rss_kib": 165024,
+      "logical_parity": true
+    },
+    "balanced": {
+      "create_and_import_ns": 14256507408,
+      "distribution_compact_copy_ns": 1234638949,
+      "distribution_compacted_bytes": 203960320,
+      "engine": "balanced",
+      "open_ns": 167792,
+      "profile_build_ns": 12246345605,
+      "stored_bytes": 204095488,
+      "all_records_mainline_decode_ns": 844456760,
+      "catalogue_ns": 43800300,
+      "first_open_counted_page_ns": 14762,
+      "game_count": 100000,
+      "mainline_sha256": "29e24eb5f2edc337a8a397580a5a46bd54198a5cfbf9a0103bc16ca0da59a7f6",
+      "plies": 6717385,
+      "scope": "All starting Board96 plus exact mainline moves, no sampling; query totals, first 25 IDs mapped to canonical ordinal, opening totals/continuation counts/first 25 IDs. No full annotation/metadata equivalence implied.",
+      "queries": {
+        "all": {
+          "first_after_catalogue_ns": 3756,
+          "output": [
+            100000,
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "parity": true,
+          "median_ns": 1372,
+          "p95_ns": 1673,
+          "observations": 15,
+          "speedup_vs_reference": 848.0590379008746
+        },
+        "all_count_only": {
+          "first_after_catalogue_ns": 13100,
+          "output": 100000,
+          "parity": true,
+          "median_ns": 1292,
+          "p95_ns": 1643,
+          "observations": 15,
+          "speedup_vs_reference": 583.8181114551084
+        },
+        "all_free_page": {
+          "first_after_catalogue_ns": 16074,
+          "output": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25
+          ],
+          "parity": true,
+          "median_ns": 9223,
+          "p95_ns": 10546,
+          "observations": 15,
+          "speedup_vs_reference": 0.1455058007156023
+        },
+        "all_second_counted": {
+          "first_after_catalogue_ns": 1843,
+          "output": [
+            100000,
+            [
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50
+            ]
+          ],
+          "parity": true,
+          "median_ns": 1362,
+          "p95_ns": 1492,
+          "observations": 15,
+          "speedup_vs_reference": 930.0234948604992
+        },
+        "e4": {
+          "first_after_catalogue_ns": 61853,
+          "output": [
+            59449,
+            [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              11,
+              12,
+              13,
+              14,
+              15,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              25,
+              27,
+              29,
+              30,
+              32,
+              33
+            ]
+          ],
+          "parity": true,
+          "median_ns": 23816,
+          "p95_ns": 26130,
+          "observations": 15,
+          "speedup_vs_reference": 877.2662495801142
+        },
+        "named_absent_contains": {
+          "first_after_catalogue_ns": 61882781,
+          "output": [
+            0,
+            []
+          ],
+          "parity": true,
+          "median_ns": 62247759,
+          "p95_ns": 63833351,
+          "observations": 15,
+          "speedup_vs_reference": 0.03750459514534491
+        },
+        "named_known_contains": {
+          "first_after_catalogue_ns": 63782534,
+          "output": [
+            28,
+            [
+              5844,
+              5903,
+              5969,
+              18171,
+              18264,
+              18283,
+              18299,
+              61370,
+              67517,
+              67549,
+              67618,
+              67645,
+              67683,
+              67695,
+              67728,
+              67743,
+              71395,
+              71456,
+              71699,
+              79785,
+              79847,
+              83556,
+              83649,
+              83668,
+              83709
+            ]
+          ],
+          "parity": true,
+          "median_ns": 63840060,
+          "p95_ns": 64102474,
+          "observations": 15,
+          "speedup_vs_reference": 0.03829119208221295
+        },
+        "opening_e4": {
+          "first_after_catalogue_ns": 101704465,
+          "output": [
+            59449,
+            [
+              [
+                2096,
+                45
+              ],
+              [
+                2161,
+                28
+              ],
+              [
+                2226,
+                9421
+              ],
+              [
+                2291,
+                4935
+              ],
+              [
+                2356,
+                26799
+              ],
+              [
+                2421,
+                69
+              ],
+              [
+                2486,
+                30
+              ],
+              [
+                2551,
+                71
+              ],
+              [
+                2608,
+                231
+              ],
+              [
+                2617,
+                8
+              ],
+              [
+                2673,
+                2749
+              ],
+              [
+                2738,
+                2498
+              ],
+              [
+                2745,
+                1384
+              ],
+              [
+                2803,
+                1907
+              ],
+              [
+                2868,
+                6496
+              ],
+              [
+                2933,
+                71
+              ],
+              [
+                2942,
+                1017
+              ],
+              [
+                2998,
+                1645
+              ],
+              [
+                3063,
+                37
+              ],
+              [
+                3070,
+                8
+              ]
+            ],
+            [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              11,
+              12,
+              13,
+              14,
+              15,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              25,
+              27,
+              29,
+              30,
+              32,
+              33
+            ]
+          ],
+          "parity": true,
+          "median_ns": 102296283,
+          "p95_ns": 102937437,
+          "observations": 15,
+          "speedup_vs_reference": 5.128114948223486
+        },
+        "opening_e4_prepared": {
+          "first_after_preparation_ns": 41148958,
+          "output": [
+            59449,
+            [
+              [
+                2096,
+                45
+              ],
+              [
+                2161,
+                28
+              ],
+              [
+                2226,
+                9421
+              ],
+              [
+                2291,
+                4935
+              ],
+              [
+                2356,
+                26799
+              ],
+              [
+                2421,
+                69
+              ],
+              [
+                2486,
+                30
+              ],
+              [
+                2551,
+                71
+              ],
+              [
+                2608,
+                231
+              ],
+              [
+                2617,
+                8
+              ],
+              [
+                2673,
+                2749
+              ],
+              [
+                2738,
+                2498
+              ],
+              [
+                2745,
+                1384
+              ],
+              [
+                2803,
+                1907
+              ],
+              [
+                2868,
+                6496
+              ],
+              [
+                2933,
+                71
+              ],
+              [
+                2942,
+                1017
+              ],
+              [
+                2998,
+                1645
+              ],
+              [
+                3063,
+                37
+              ],
+              [
+                3070,
+                8
+              ]
+            ],
+            [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              11,
+              12,
+              13,
+              14,
+              15,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              25,
+              27,
+              29,
+              30,
+              32,
+              33
+            ]
+          ],
+          "preparation_ns": 3569131,
+          "retained_bytes": 1050816,
+          "parity": true,
+          "median_ns": 1933,
+          "p95_ns": 11027,
+          "observations": 15,
+          "speedup_vs_reference": 864.5473357475427
+        },
+        "opening_root": {
+          "first_after_catalogue_ns": 24277,
+          "output": [
+            100000,
+            [
+              [
+                1025,
+                3
+              ],
+              [
+                1032,
+                78
+              ],
+              [
+                1097,
+                1055
+              ],
+              [
+                1153,
+                341
+              ],
+              [
+                1162,
+                536
+              ],
+              [
+                1227,
+                718
+              ],
+              [
+                1292,
+                3785
+              ],
+              [
+                1350,
+                2573
+              ],
+              [
+                1357,
+                133
+              ],
+              [
+                1422,
+                2289
+              ],
+              [
+                1478,
+                14
+              ],
+              [
+                1487,
+                30
+              ],
+              [
+                1544,
+                36
+              ],
+              [
+                1609,
+                350
+              ],
+              [
+                1674,
+                3232
+              ],
+              [
+                1739,
+                24119
+              ],
+              [
+                1804,
+                59449
+              ],
+              [
+                1869,
+                958
+              ],
+              [
+                1934,
+                135
+              ],
+              [
+                1999,
+                166
+              ]
+            ],
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "parity": true,
+          "median_ns": 7842,
+          "p95_ns": 11036,
+          "observations": 15,
+          "speedup_vs_reference": 7637.36585054833
+        },
+        "opening_root_prepared": {
+          "first_after_preparation_ns": 19680,
+          "output": [
+            100000,
+            [
+              [
+                1025,
+                3
+              ],
+              [
+                1032,
+                78
+              ],
+              [
+                1097,
+                1055
+              ],
+              [
+                1153,
+                341
+              ],
+              [
+                1162,
+                536
+              ],
+              [
+                1227,
+                718
+              ],
+              [
+                1292,
+                3785
+              ],
+              [
+                1350,
+                2573
+              ],
+              [
+                1357,
+                133
+              ],
+              [
+                1422,
+                2289
+              ],
+              [
+                1478,
+                14
+              ],
+              [
+                1487,
+                30
+              ],
+              [
+                1544,
+                36
+              ],
+              [
+                1609,
+                350
+              ],
+              [
+                1674,
+                3232
+              ],
+              [
+                1739,
+                24119
+              ],
+              [
+                1804,
+                59449
+              ],
+              [
+                1869,
+                958
+              ],
+              [
+                1934,
+                135
+              ],
+              [
+                1999,
+                166
+              ]
+            ],
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "preparation_ns": 11861496,
+          "retained_bytes": 2099392,
+          "parity": true,
+          "median_ns": 1903,
+          "p95_ns": 3946,
+          "observations": 15,
+          "speedup_vs_reference": 1388.4913294797689
+        },
+        "random_game_read_32_spread": {
+          "first_after_catalogue_ns": 541223,
+          "output": "e493528003acf1676cbdbd1eef9884c28a66a341a864d34c0e7c2322cdba2b5d",
+          "parity": true,
+          "median_ns": 270276,
+          "p95_ns": 328363,
+          "observations": 15,
+          "speedup_vs_reference": 4.4091965250336695
+        },
+        "root": {
+          "first_after_catalogue_ns": 2474,
+          "output": [
+            100000,
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "parity": true,
+          "median_ns": 1452,
+          "p95_ns": 1522,
+          "observations": 15,
+          "speedup_vs_reference": 8946.71694214876
+        },
+        "white_elo_2500": {
+          "first_after_catalogue_ns": 13420,
+          "output": [
+            0,
+            []
+          ],
+          "parity": true,
+          "median_ns": 1753,
+          "p95_ns": 2173,
+          "observations": 15,
+          "speedup_vs_reference": 536.6645750142612
+        },
+        "white_elo_2500_and_e4": {
+          "first_after_catalogue_ns": 317668,
+          "output": [
+            0,
+            []
+          ],
+          "parity": true,
+          "median_ns": 224698,
+          "p95_ns": 259710,
+          "observations": 15,
+          "speedup_vs_reference": 11.884133370123454
+        }
+      },
+      "peak_process_rss_kib": 277024,
+      "logical_parity": true
+    },
+    "extended": {
+      "create_and_import_ns": 13155215621,
+      "distribution_compact_copy_ns": 1199038363,
+      "distribution_compacted_bytes": 216694784,
+      "engine": "extended",
+      "open_ns": 194272,
+      "profile_build_ns": 32473198539,
+      "stored_bytes": 216829952,
+      "all_records_mainline_decode_ns": 851819565,
+      "catalogue_ns": 44459681,
+      "first_open_counted_page_ns": 11658,
+      "game_count": 100000,
+      "mainline_sha256": "29e24eb5f2edc337a8a397580a5a46bd54198a5cfbf9a0103bc16ca0da59a7f6",
+      "plies": 6717385,
+      "scope": "All starting Board96 plus exact mainline moves, no sampling; query totals, first 25 IDs mapped to canonical ordinal, opening totals/continuation counts/first 25 IDs. No full annotation/metadata equivalence implied.",
+      "queries": {
+        "all": {
+          "first_after_catalogue_ns": 3635,
+          "output": [
+            100000,
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "parity": true,
+          "median_ns": 1492,
+          "p95_ns": 1702,
+          "observations": 15,
+          "speedup_vs_reference": 779.8505361930295
+        },
+        "all_count_only": {
+          "first_after_catalogue_ns": 15553,
+          "output": 100000,
+          "parity": true,
+          "median_ns": 1482,
+          "p95_ns": 1893,
+          "observations": 15,
+          "speedup_vs_reference": 508.96963562753035
+        },
+        "all_free_page": {
+          "first_after_catalogue_ns": 25298,
+          "output": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25
+          ],
+          "parity": true,
+          "median_ns": 9455,
+          "p95_ns": 10916,
+          "observations": 15,
+          "speedup_vs_reference": 0.14193548387096774
+        },
+        "all_second_counted": {
+          "first_after_catalogue_ns": 1883,
+          "output": [
+            100000,
+            [
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35,
+              36,
+              37,
+              38,
+              39,
+              40,
+              41,
+              42,
+              43,
+              44,
+              45,
+              46,
+              47,
+              48,
+              49,
+              50
+            ]
+          ],
+          "parity": true,
+          "median_ns": 1532,
+          "p95_ns": 1652,
+          "observations": 15,
+          "speedup_vs_reference": 826.8224543080939
+        },
+        "e4": {
+          "first_after_catalogue_ns": 63205,
+          "output": [
+            59449,
+            [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              11,
+              12,
+              13,
+              14,
+              15,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              25,
+              27,
+              29,
+              30,
+              32,
+              33
+            ]
+          ],
+          "parity": true,
+          "median_ns": 24126,
+          "p95_ns": 26110,
+          "observations": 15,
+          "speedup_vs_reference": 865.9940727845478
+        },
+        "named_absent_contains": {
+          "first_after_catalogue_ns": 62184688,
+          "output": [
+            0,
+            []
+          ],
+          "parity": true,
+          "median_ns": 62102414,
+          "p95_ns": 64208477,
+          "observations": 15,
+          "speedup_vs_reference": 0.03759237120798557
+        },
+        "named_known_contains": {
+          "first_after_catalogue_ns": 63982887,
+          "output": [
+            28,
+            [
+              5844,
+              5903,
+              5969,
+              18171,
+              18264,
+              18283,
+              18299,
+              61370,
+              67517,
+              67549,
+              67618,
+              67645,
+              67683,
+              67695,
+              67728,
+              67743,
+              71395,
+              71456,
+              71699,
+              79785,
+              79847,
+              83556,
+              83649,
+              83668,
+              83709
+            ]
+          ],
+          "parity": true,
+          "median_ns": 63832031,
+          "p95_ns": 66046357,
+          "observations": 15,
+          "speedup_vs_reference": 0.0382960084726115
+        },
+        "opening_e4": {
+          "first_after_catalogue_ns": 103206767,
+          "output": [
+            59449,
+            [
+              [
+                2096,
+                45
+              ],
+              [
+                2161,
+                28
+              ],
+              [
+                2226,
+                9421
+              ],
+              [
+                2291,
+                4935
+              ],
+              [
+                2356,
+                26799
+              ],
+              [
+                2421,
+                69
+              ],
+              [
+                2486,
+                30
+              ],
+              [
+                2551,
+                71
+              ],
+              [
+                2608,
+                231
+              ],
+              [
+                2617,
+                8
+              ],
+              [
+                2673,
+                2749
+              ],
+              [
+                2738,
+                2498
+              ],
+              [
+                2745,
+                1384
+              ],
+              [
+                2803,
+                1907
+              ],
+              [
+                2868,
+                6496
+              ],
+              [
+                2933,
+                71
+              ],
+              [
+                2942,
+                1017
+              ],
+              [
+                2998,
+                1645
+              ],
+              [
+                3063,
+                37
+              ],
+              [
+                3070,
+                8
+              ]
+            ],
+            [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              11,
+              12,
+              13,
+              14,
+              15,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              25,
+              27,
+              29,
+              30,
+              32,
+              33
+            ]
+          ],
+          "parity": true,
+          "median_ns": 102716652,
+          "p95_ns": 105586511,
+          "observations": 15,
+          "speedup_vs_reference": 5.107128082796157
+        },
+        "opening_e4_prepared": {
+          "first_after_preparation_ns": 40685574,
+          "output": [
+            59449,
+            [
+              [
+                2096,
+                45
+              ],
+              [
+                2161,
+                28
+              ],
+              [
+                2226,
+                9421
+              ],
+              [
+                2291,
+                4935
+              ],
+              [
+                2356,
+                26799
+              ],
+              [
+                2421,
+                69
+              ],
+              [
+                2486,
+                30
+              ],
+              [
+                2551,
+                71
+              ],
+              [
+                2608,
+                231
+              ],
+              [
+                2617,
+                8
+              ],
+              [
+                2673,
+                2749
+              ],
+              [
+                2738,
+                2498
+              ],
+              [
+                2745,
+                1384
+              ],
+              [
+                2803,
+                1907
+              ],
+              [
+                2868,
+                6496
+              ],
+              [
+                2933,
+                71
+              ],
+              [
+                2942,
+                1017
+              ],
+              [
+                2998,
+                1645
+              ],
+              [
+                3063,
+                37
+              ],
+              [
+                3070,
+                8
+              ]
+            ],
+            [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              11,
+              12,
+              13,
+              14,
+              15,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              25,
+              27,
+              29,
+              30,
+              32,
+              33
+            ]
+          ],
+          "preparation_ns": 3643251,
+          "retained_bytes": 1050816,
+          "parity": true,
+          "median_ns": 2013,
+          "p95_ns": 12539,
+          "observations": 15,
+          "speedup_vs_reference": 830.1887729756583
+        },
+        "opening_root": {
+          "first_after_catalogue_ns": 23655,
+          "output": [
+            100000,
+            [
+              [
+                1025,
+                3
+              ],
+              [
+                1032,
+                78
+              ],
+              [
+                1097,
+                1055
+              ],
+              [
+                1153,
+                341
+              ],
+              [
+                1162,
+                536
+              ],
+              [
+                1227,
+                718
+              ],
+              [
+                1292,
+                3785
+              ],
+              [
+                1350,
+                2573
+              ],
+              [
+                1357,
+                133
+              ],
+              [
+                1422,
+                2289
+              ],
+              [
+                1478,
+                14
+              ],
+              [
+                1487,
+                30
+              ],
+              [
+                1544,
+                36
+              ],
+              [
+                1609,
+                350
+              ],
+              [
+                1674,
+                3232
+              ],
+              [
+                1739,
+                24119
+              ],
+              [
+                1804,
+                59449
+              ],
+              [
+                1869,
+                958
+              ],
+              [
+                1934,
+                135
+              ],
+              [
+                1999,
+                166
+              ]
+            ],
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "parity": true,
+          "median_ns": 7872,
+          "p95_ns": 10987,
+          "observations": 15,
+          "speedup_vs_reference": 7608.260035569106
+        },
+        "opening_root_prepared": {
+          "first_after_preparation_ns": 25379,
+          "output": [
+            100000,
+            [
+              [
+                1025,
+                3
+              ],
+              [
+                1032,
+                78
+              ],
+              [
+                1097,
+                1055
+              ],
+              [
+                1153,
+                341
+              ],
+              [
+                1162,
+                536
+              ],
+              [
+                1227,
+                718
+              ],
+              [
+                1292,
+                3785
+              ],
+              [
+                1350,
+                2573
+              ],
+              [
+                1357,
+                133
+              ],
+              [
+                1422,
+                2289
+              ],
+              [
+                1478,
+                14
+              ],
+              [
+                1487,
+                30
+              ],
+              [
+                1544,
+                36
+              ],
+              [
+                1609,
+                350
+              ],
+              [
+                1674,
+                3232
+              ],
+              [
+                1739,
+                24119
+              ],
+              [
+                1804,
+                59449
+              ],
+              [
+                1869,
+                958
+              ],
+              [
+                1934,
+                135
+              ],
+              [
+                1999,
+                166
+              ]
+            ],
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "preparation_ns": 11340689,
+          "retained_bytes": 2099392,
+          "parity": true,
+          "median_ns": 2053,
+          "p95_ns": 4066,
+          "observations": 15,
+          "speedup_vs_reference": 1287.0428641013152
+        },
+        "random_game_read_32_spread": {
+          "first_after_catalogue_ns": 584287,
+          "output": "e493528003acf1676cbdbd1eef9884c28a66a341a864d34c0e7c2322cdba2b5d",
+          "parity": true,
+          "median_ns": 283416,
+          "p95_ns": 320561,
+          "observations": 15,
+          "speedup_vs_reference": 4.204773195585288
+        },
+        "root": {
+          "first_after_catalogue_ns": 2875,
+          "output": [
+            100000,
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24,
+              25
+            ]
+          ],
+          "parity": true,
+          "median_ns": 1543,
+          "p95_ns": 1663,
+          "observations": 15,
+          "speedup_vs_reference": 8419.075178224239
+        },
+        "white_elo_2500": {
+          "first_after_catalogue_ns": 11878,
+          "output": [
+            0,
+            []
+          ],
+          "parity": true,
+          "median_ns": 1943,
+          "p95_ns": 2724,
+          "observations": 15,
+          "speedup_vs_reference": 484.1857951621204
+        },
+        "white_elo_2500_and_e4": {
+          "first_after_catalogue_ns": 310336,
+          "output": [
+            0,
+            []
+          ],
+          "parity": true,
+          "median_ns": 226560,
+          "p95_ns": 337898,
+          "observations": 15,
+          "speedup_vs_reference": 11.786462747175142
+        }
+      },
+      "peak_process_rss_kib": 1491948,
+      "logical_parity": true
+    }
+  },
+  "mismatches": []
+}

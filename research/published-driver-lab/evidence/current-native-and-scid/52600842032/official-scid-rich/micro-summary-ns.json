@@ -1,0 +1,27 @@
+{
+  "balanced": {
+    "fresh_scope_native_count": 1177.5537109375,
+    "fresh_scope_page": 1649.23779296875,
+    "scoped_canonical_count": 217.91064453125,
+    "scoped_native_count": 2.67431640625,
+    "scoped_page": 252.16552734375
+  },
+  "compact": {
+    "fresh_scope_native_count": 772.267578125,
+    "fresh_scope_page": 1126.62548828125,
+    "scoped_canonical_count": 206.33056640625,
+    "scoped_native_count": 2.64208984375,
+    "scoped_page": 254.33740234375
+  },
+  "extended": {
+    "fresh_scope_native_count": 1168.76611328125,
+    "fresh_scope_page": 1629.15087890625,
+    "scoped_canonical_count": 202.833984375,
+    "scoped_native_count": 2.5830078125,
+    "scoped_page": 257.39990234375
+  },
+  "official-scid": {
+    "scoped_native_count": 0.41259765625,
+    "scoped_page": 144.888671875
+  }
+}

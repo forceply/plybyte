@@ -1,0 +1,20 @@
+{
+  "qualified": true,
+  "expected_engines": [
+    "balanced",
+    "compact",
+    "extended",
+    "official-scid",
+    "scidvault"
+  ],
+  "completed_engines": [
+    "balanced",
+    "compact",
+    "extended",
+    "official-scid",
+    "scidvault"
+  ],
+  "errors": [],
+  "output_contract": "exact game count and first 25 ordered fixture ordinals",
+  "limitations": "does not prove full membership or annotated record equivalence"
+}
