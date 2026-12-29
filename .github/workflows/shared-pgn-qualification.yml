@@ -1,7 +1,7 @@
 name: Shared PgnVault interchange qualification
 on:
   push:
-    branches: [feat/qualify-plybyte-030-portfolio-release]
+    branches: [feat/decouple-plybyte-040-release]
     paths:
       - '.github/workflows/shared-pgn-qualification.yml'
       - 'scripts/qualify-pgn-*.py'
@@ -34,7 +34,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 278bbed31a7fa250784e4c4d940f2bb2fee6e274
+          ref: da84f5590278d0792b5e335bf960f4269cb5936f
           path: baseline
           persist-credentials: false
       - run: rustup toolchain install 1.97.1 --profile minimal
@@ -49,8 +49,7 @@ jobs:
           # The baseline gets precisely the candidate benchmark example and
           # existing registry dev-dependencies, never its production code.
           cp crates/plybyte-core/examples/pgn_interchange_qualify.rs baseline/crates/plybyte-core/examples/
-          printf '\n[dev-dependencies]\nserde_json.workspace = true\nsha2 = "=0.10.9"\n' >> baseline/crates/plybyte-core/Cargo.toml
-          (cd baseline && cargo +1.97.1 build --release -p plybyte-core --example pgn_interchange_qualify --target-dir "$RUNNER_TEMP/base")
+          (cd baseline && cargo +1.97.1 build --release --locked -p plybyte-core --example pgn_interchange_qualify --target-dir "$RUNNER_TEMP/base")
           cp baseline/Cargo.lock evidence/baseline.Cargo.lock
           git -C baseline diff -- Cargo.lock > evidence/baseline-lock-delta.diff
           cargo +1.97.1 build --release --locked -p plybyte-core --example pgn_interchange_qualify --target-dir "$RUNNER_TEMP/new"
@@ -106,7 +105,7 @@ jobs:
         run: |
           set -euo pipefail
           (cd baseline && cargo +1.97.1 build --release --locked -p plybyte-cli --no-default-features --target-dir "$RUNNER_TEMP/base")
-          cargo +1.97.1 build --release --locked -p plybyte-cli --no-default-features --target-dir "$RUNNER_TEMP/new"
+          cargo +1.97.1 build --release --locked --manifest-path research/core-cli-bench/Cargo.toml --no-default-features --target-dir "$RUNNER_TEMP/new"
           # Independently deterministic complete records (25k). No competing
           # parser or guessed boundaries used to select this smaller sample.
           python3 - "$RUNNER_TEMP/native.pgn" <<'PY'

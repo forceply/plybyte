@@ -2,7 +2,7 @@ name: Paired player-name contains pages
 on:
   workflow_dispatch:
   push:
-    branches: [feat/accelerate-native-paired-name-contains, feat/consolidate-native-page-accelerations]
+    branches: [feat/decouple-plybyte-040-release]
     paths: ['.github/workflows/paired-name-native-pages.yml', 'crates/plybyte-native/**', 'research/current-driver-bench/src/bin/paired_name_pages.rs', 'research/current-driver-bench/external/verify-paired-name-pages.py']
 permissions:
   contents: read
@@ -36,7 +36,8 @@ jobs:
           harness=research/current-driver-bench/src/bin/paired_name_pages.rs
           cp "$harness" "$RUNNER_TEMP/base/$harness"
           { echo "candidate=$(git rev-parse HEAD)"; echo "base=$BASE"; rustc +1.97.1 -vV; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
-          sha256sum "$harness" > evidence/harness.sha256
+          sha256sum "$harness" "research/core-query-bench/src/bin/paired_name_pages.rs" > evidence/harness.sha256
+          cp research/core-query-bench/Cargo.lock evidence/candidate-reader.Cargo.lock
           python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/public"
           cp "$RUNNER_TEMP/public/verified.json" evidence/source-members.json
           stem=$(python3 -c 'import json,sys; print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["stem"])' "${{ matrix.tier }}")
@@ -46,9 +47,9 @@ jobs:
           echo "STEM=$stem" >> "$GITHUB_ENV"
           echo "GAMES=$n" >> "$GITHUB_ENV"
           for arm in baseline candidate; do
-            src=.
-            if test "$arm" = baseline; then src="$RUNNER_TEMP/base"; fi
-            cargo +1.97.1 build --release --locked --manifest-path "$src/research/current-driver-bench/Cargo.toml" --bin paired_name_pages --target-dir "$RUNNER_TEMP/build-$arm"
+            manifest=research/core-query-bench/Cargo.toml
+            if test "$arm" = baseline; then manifest="$RUNNER_TEMP/base/research/current-driver-bench/Cargo.toml"; fi
+            cargo +1.97.1 build --release --locked --manifest-path "$manifest" --bin paired_name_pages --target-dir "$RUNNER_TEMP/build-$arm"
             cp "$RUNNER_TEMP/build-$arm/release/paired_name_pages" "$RUNNER_TEMP/bin/$arm"
           done
           sha256sum "$RUNNER_TEMP/bin/"* > evidence/binaries.sha256

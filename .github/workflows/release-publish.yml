@@ -12,7 +12,7 @@ on:
         type: string
         required: true
       confirmation:
-        description: Type publish followed by the selected tag (e.g. publish v0.3.0)
+        description: Type publish followed by the selected tag (e.g. publish v0.4.0)
         type: string
         required: true
       cargo_auth:
@@ -91,7 +91,7 @@ jobs:
           path: bundle
       - name: Verify all six approved crates are published before the GitHub release
         run: python scripts/verify-published-bundle.py bundle
-      - name: Publish GitHub release with CLI archives and changelog
+      - name: Publish GitHub release with core archive manifest and changelog
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -105,4 +105,4 @@ jobs:
           section=next(x for x in sections[1:] if x.startswith(version+" "))
           pathlib.Path("release-notes.md").write_text("## "+section,encoding="utf-8")
           PY
-          gh release create "$GITHUB_REF_NAME" bundle/github/*.zip bundle/manifest.json --repo "$GITHUB_REPOSITORY" --verify-tag --title "PlyByte $GITHUB_REF_NAME — native chess database" --notes-file release-notes.md
+          gh release create "$GITHUB_REF_NAME" bundle/manifest.json --repo "$GITHUB_REPOSITORY" --verify-tag --title "PlyByte $GITHUB_REF_NAME — native chess database" --notes-file release-notes.md

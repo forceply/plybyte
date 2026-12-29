@@ -556,6 +556,8 @@ dependencies = [
 [[package]]
 name = "plybyte"
 version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d9ab02abdd740e256c10124b88d76e1c3238512d78ca6e90666035a901bfa9d2"
 dependencies = [
  "cbvault",
  "cbvault-format 0.9.1 (registry+https://github.com/rust-lang/crates.io-index)",
@@ -569,6 +571,8 @@ dependencies = [
 [[package]]
 name = "plybyte-core"
 version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd6e3d366b4b952393b716bec66f1e7b94a3ebf0378d381afee9a66c3b38eeaa"
 dependencies = [
  "chessdb",
  "gigachess",
@@ -580,6 +584,8 @@ dependencies = [
 [[package]]
 name = "plybyte-heed3"
 version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ae7b4ab105c9075c54c500272a893aafdb91eefef43cf5215e871cc254ad4185"
 dependencies = [
  "aead",
  "bitflags",
@@ -598,6 +604,8 @@ dependencies = [
 [[package]]
 name = "plybyte-index"
 version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ed98bebf4152f5f20a40796a232f1f105ad6b7d6306fbfcea6f7df98e7f22c35"
 dependencies = [
  "chessdb",
  "chessdb-exec",
@@ -614,6 +622,8 @@ dependencies = [
 [[package]]
 name = "plybyte-lmdb-sys"
 version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ef0837c65d5e6cf3fa9d5131201638e56d71c160b52b2feb1d89639971e2b0ad"
 dependencies = [
  "cc",
  "libc",
@@ -622,6 +632,8 @@ dependencies = [
 [[package]]
 name = "plybyte-native"
 version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9c952677f96a79be42fff6405e38c1a84c16b54dc4d7e63ddbaca9c3a1190910"
 dependencies = [
  "bincode",
  "chessdb",

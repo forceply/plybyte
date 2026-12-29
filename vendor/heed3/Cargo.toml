@@ -89,7 +89,7 @@ default-features = false
 version = "0.2.169"
 
 [dependencies.plybyte-lmdb-sys]
-version = "=0.3.0"
+version = "=0.4.0"
 path = "../lmdb-master3-sys"
 
 [dependencies.once_cell]

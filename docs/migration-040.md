@@ -1,0 +1,7 @@
+# Migration to PlyByte 0.4.0
+
+The format and indexes remain revision 1; only the public format-specific source feature was removed. Remove cbvault from PlyByte's Cargo features and upgrade the independent source driver separately when compatible. Ordinary storage and PGN users need only PlyByte 0.4.0.
+
+For native CBH/2CBH conversion, a caller already owning CBVault can move its typed record directly into PlyByte's public NativeDatabase::import_batches_with_progress or import_batches. Its authoritative CBVault source coverage must be reported for committed batches; the application or standalone CLI owns that policy. Do not serialize to PGN as an intermediate, reconstruct proprietary source facts, or copy an entire source tree unnecessarily. Unsupported native metadata remains explicit in the source coverage. The standalone CLI implementation is the full committed-prefix example, under crates/plybyte-cli/src/cbvault_import.rs. That workspace has its own lock until actual CBVault0.10 and PlyByte0.4.0 are both published and a new CLI is qualified. Existing released 0.3.0 CLI distributions remain supported for their advertised scope. The 0.4 library bundle contains no stale or artificially downgraded CLI binary.
+
+Qualification evidence: [source-only native pages and Extended](qualification/consolidated-031-source-only/RECEIPT.md), [equivalent external native import](qualification/native-import-decoupling-52569168646/RECEIPT.md). The former timing evidence is explicitly previous pinned runtime, not substituted for final 0.4 release qualification.

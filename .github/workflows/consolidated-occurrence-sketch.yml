@@ -1,7 +1,7 @@
 name: Consolidated production occurrence sketch
 on:
   push:
-    branches: [feat/qualify-plybyte-031-registry-convergence]
+    branches: [feat/decouple-plybyte-040-release]
     paths: ['.github/workflows/consolidated-occurrence-sketch.yml','crates/**']
   workflow_dispatch:
 permissions:

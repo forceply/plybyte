@@ -23,7 +23,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--unpacked", type=pathlib.Path, help="Directory of unpacked <crate>-<version> archives")
     ap.add_argument("--workspace", type=pathlib.Path, help="Workspace root directory (defaults to repository root)")
-    ap.add_argument("--version", default="0.3.0")
+    ap.add_argument("--version", default="0.4.0")
     ap.add_argument("--msrv", default=None)
     args = ap.parse_args()
 

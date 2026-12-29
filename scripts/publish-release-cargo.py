@@ -7,7 +7,7 @@ root=pathlib.Path(__file__).resolve().parents[1]
 bundle=pathlib.Path(sys.argv[1]).resolve()
 m=json.loads((bundle/"manifest.json").read_text())
 version=m["version"]
-assert m["scope"]=="rust-cli-only"
+assert m["scope"]=="rust-core-only"
 assert subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip()==m["source_revision"]
 assert not tomllib.loads((root/"Cargo.toml").read_text()).get("patch")
 assert not any(p.get("source","").startswith("git+") for p in tomllib.loads((root/"Cargo.lock").read_text())["package"])
@@ -54,6 +54,6 @@ for name in names:
     verify_registry(name,archive,checksum)
 with tempfile.TemporaryDirectory() as tmp:
     c=pathlib.Path(tmp);(c/"src").mkdir()
-    (c/"Cargo.toml").write_text('[package]\nname="registry-check"\nversion="0.0.0"\nedition="2021"\n[dependencies]\nplybyte={version="='+version+'",features=["cbvault"]}\n')
+    (c/"Cargo.toml").write_text('[package]\nname="registry-check"\nversion="0.0.0"\nedition="2021"\n[dependencies]\nplybyte="='+version+'"\n')
     (c/"src/main.rs").write_text('fn main(){assert_eq!(plybyte::NativeDatabase::runtime_version(),(1,0,3));}')
     subprocess.run(["cargo","run"],cwd=c,check=True)

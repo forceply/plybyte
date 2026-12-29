@@ -1,6 +1,6 @@
 # plybyte-cli
 
-Native command-line executable (`plybyte`) distributed as six platform archives (Linux, macOS, Windows on x64 and ARM64) or built from source with `cargo build --locked --release -p plybyte-cli`. Direct ChessBase (`CBH`/`2CBH`) import via `cbvault 0.9.1` is enabled by default.
+Native command-line executable (`plybyte`) distributed as six platform archives (Linux, macOS, Windows on x64 and ARM64) or built from source with `cargo build --locked --release --manifest-path crates/plybyte-cli/Cargo.toml`. This standalone workspace remains on the qualified 0.3.0 graph until the new CBVault version is qualified. Direct ChessBase (`CBH`/`2CBH`) import via `cbvault 0.9.1` is enabled by default.
 
 Pre-1.0 0.3.0 `.pbyte` format (`PBYTE030`, format revision `1`, index version `1`): no physical-format stability promise before 1.0. Keep canonical JSONL backups (`plybyte export masters.pbyte backup.jsonl`).
 

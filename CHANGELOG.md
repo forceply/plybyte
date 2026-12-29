@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 — independent native storage and typed interchange
+
+- **Breaking pre-1.0 API cleanup:** removed the facade's optional CBVault feature and format-specific helper modules. Source format drivers deliver canonical typed ChessDB records; PlyByte owns transactional storage, not external format parsing. Existing direct native conversion moves the owned record into the existing batch mutation sink. The separate CLI keeps command UX and committed-prefix source coverage; its next binary release is coordinated separately with CBVault's compatible publication. No 0.4 CLI binary falsely advertised.
+- **Independent registry foundation:** actual published GigaChess 0.6.1, PgnVault-core/driver 0.4.1, ChessDB 0.5.0. One nominal chess identity, no optional CBVault packages or registry overrides in the core dependency graph. All PGN grammar and writing remain upstream.
+- **Query performance:** exact unfiltered all-record counted pages and counts use an existing proven native path; common white-or-black same-term matching borrows both authoritative names without materializing full headers. Exact existing result/order/cursor/coverage semantics preserved. See measured source-only qualification and final release qualification.
+- **Extended construction:** reuse identical frequency-sketch observations during native hybrid all-variation traversal; exact second-pass verification unchanged. Balanced remains default; no changed profile selection threshold/cap, format, storage codec, live mutation or default. Previous source-only 1M builds improved on both tested architectures, with measured micro-lane tradeoffs transparently disclosed.
+- **Distribution:** six Rust registry crates, independent package and external-consumer qualification. Existing supported revision-1 .pbyte storage stays the same; keep canonical logical backups.
+
 ## 0.3.0 — first public native release
 
 - **Clean-slate `.pbyte` format identity (`PBYTE030`, `FORMAT_REVISION = 1`, `INDEX_VERSION = 1`):**

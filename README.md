@@ -23,7 +23,7 @@
 
 ## Native chess storage, built for real applications
 
-PlyByte 0.3.0 introduces the first public native Rust library and CLI distribution. All three profiles share one `.pbyte` format (revision 1); the public 0.3.x contract is the baseline for compatible maintenance releases. Unpublished experimental schemas are not supported. Before 1.0 the physical layout may evolve in a future minor release: incompatible revisions are refused, never silently rewritten. Keep canonical JSONL backups for archival and migration.
+PlyByte 0.4.0 separates native storage from source-specific drivers while retaining storage format revision 1. All three profiles share one `.pbyte` format (revision 1); the 0.4.x library contract removes the old format-specific feature; existing supported revision-1 files remain readable. Unpublished experimental schemas are not supported. Before 1.0 the physical layout may evolve in a future minor release: incompatible revisions are refused, never silently rewritten. Keep canonical JSONL backups for archival and migration.
 
 ### Storage profiles (one `.pbyte` format, identical semantics)
 
@@ -42,8 +42,8 @@ Only Compact, Balanced and Extended are supported public profiles. Experimental 
 - **Transactional editing:** official LMDB 1.0.3 (`4 KiB` portable pages), snapshot-scoped MVCC reads, durable insert/replace/delete, idempotent commit receipts, explicit conflict handling, and lock-free distributable compacted `.pbyte` copies.
 - **Chess-aware search:** typed metadata, exact positions, fragments, material and pawn conditions, annotation membership, variations, move windows, persistence, exact counts, bounded cursor pagination, and streamed clause-attributed witnesses.
 - **Native opening exploration:** continuation statistics, ranked game pages, and snapshot-bound reusable preparation (`PreparedOpeningExplorer`), with optional budget-bounded memoization of successful continuation aggregates.
-- **Direct interchange:** strict annotated PGN via PgnVault 0.3.2, canonical logical JSONL, and optional direct ChessBase (`CBH`/`2CBH`) import via published `cbvault 0.9.1` without intermediate PGN.
-- **Shared ForcePly foundation:** `chessdb 0.5.0`, `chessdb-exec 0.5.0`, `gigachess 0.6.0`, `Board96` positions, and compact 16-bit `moves2`.
+- **Direct interchange:** strict annotated PGN via PgnVault 0.4.1, canonical logical JSONL, and binary source conversion through shared typed ChessDB records. CBVault is an independent source driver, not a PlyByte dependency.
+- **Shared ForcePly foundation:** ChessDB 0.5.0, ChessDB-exec 0.5.0, GigaChess 0.6.1, Board96 positions and compact 16-bit moves2.
 
 ## Performance, measured on real chess workloads
 
@@ -76,7 +76,7 @@ The independent 100K portable comparisons also cover the official SCID engine, S
 
 ### PGN without duplicate parsers
 
-PgnVault 0.3.2 replaced PlyByte's private PGN pipeline. On a public 1,000,056-game stream, bounded full-record reads were **3.50×** faster and timed emission **2.68–2.81×** faster than the previous implementation on Linux x64/ARM64. The 100K richly annotated synthetic workload improved 2.19–2.27× for reads and 2.06–2.10× for emission. Full typed semantic digests matched; formatting bytes and memory usage differ. These are interchange timings, not database construction benchmarks.
+In the 0.3.0 qualification, PgnVault 0.3.2 replaced PlyByte's private PGN pipeline. On a public 1,000,056-game stream, bounded full-record reads were **3.50×** faster and timed emission **2.68–2.81×** faster than the previous implementation on Linux x64/ARM64. The 100K richly annotated synthetic workload improved 2.19–2.27× for reads and 2.06–2.10× for emission. Full typed semantic digests matched; formatting bytes and memory usage differ. These are interchange timings, not database construction benchmarks.
 
 ### Trade-offs to choose deliberately
 
@@ -98,7 +98,7 @@ PgnVault 0.3.2 replaced PlyByte's private PGN pipeline. On a public 1,000,056-ga
 
 ## Getting started
 
-Download the verified native CLI archive from [GitHub Releases](https://github.com/forceply/plybyte/releases), or build from source with `cargo build --locked --release -p plybyte-cli`:
+The 0.4.0 release is the library-only distribution. The last qualified standalone CLI binaries remain available under [v0.3.0 Releases](https://github.com/forceply/plybyte/releases/tag/v0.3.0). The standalone CLI retains the same command interface and direct CBH/2CBH typed conversion; its next artifact release follows a coherent published CBVault dependency. Build that independently with cargo build --locked --release --manifest-path crates/plybyte-cli/Cargo.toml.
 
 ```sh
 plybyte create masters.pbyte
@@ -112,14 +112,14 @@ plybyte export masters.pbyte backup.jsonl
 For Rust applications, install the public facade:
 
 ```sh
-cargo add plybyte@0.3.0
+cargo add plybyte@0.4.0
 ```
 
 ```toml
 [dependencies]
-plybyte = "0.3.0"
+plybyte = "0.4.0"
 # Optional direct ChessBase (CBH/2CBH) import:
-# plybyte = { version = "0.3.0", features = ["cbvault"] }
+# Import other binary formats through independent ChessDB typed source drivers.
 ```
 
 ```rust,ignore
@@ -164,7 +164,7 @@ See [crates/plybyte/README.md](crates/plybyte/README.md), [crates/plybyte/tests/
 | `plybyte-heed3` | Native LMDB wrapper integration |
 | `plybyte-lmdb-sys` | Qualified native LMDB 1.0.3 bindings with `pg_` symbol isolation (`links = "pg_mdb"`, pre-generated; no default `libclang`) |
 
-The CLI (`plybyte-cli`) is distributed separately as six native executables (Linux, macOS, Windows on x64 and ARM64), not a seventh crates.io package. Python and npm bindings are deferred and outside 0.3.0 scope.
+The historical 0.3.0 CLI (`plybyte-cli`) is distributed separately as six native executables (Linux, macOS, Windows on x64 and ARM64), not a seventh crates.io package. The 0.4 library release is independently qualified; updated CLI artifacts and Python/npm bindings are outside this release scope.
 
 ## ForcePly ecosystem
 

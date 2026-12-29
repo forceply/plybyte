@@ -59,8 +59,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python scripts/check-shared-pgn.py
-      - run: cargo +1.89.0 clippy -p plybyte -p plybyte-cli -p plybyte-core -p plybyte-native -p plybyte-index -p plybyte-conformance --all-targets --all-features --locked -- -D warnings
-      - run: cargo +1.89.0 test -p plybyte -p plybyte-cli -p plybyte-core -p plybyte-native -p plybyte-index -p plybyte-conformance --all-features --locked
+      - run: cargo +1.89.0 clippy -p plybyte -p plybyte-core -p plybyte-native -p plybyte-index -p plybyte-conformance --all-targets --all-features --locked -- -D warnings
+      - run: cargo +1.89.0 test -p plybyte -p plybyte-core -p plybyte-native -p plybyte-index -p plybyte-conformance --all-features --locked
       - name: Strict rustdoc and default-feature clean API audit
         if: matrix.os == 'ubuntu-24.04'
         shell: bash
@@ -82,16 +82,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        feature: [native, cbvault, "native,cbvault", research]
+        feature: [native, research, core-only]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.89.0 --profile minimal
-      - run: cargo +1.89.0 test -p plybyte --no-default-features --features ${{ matrix.feature }} --locked
+      - shell: bash
+        run: |
+          if [ "${{ matrix.feature }}" = core-only ]; then
+            cargo +1.89.0 test -p plybyte --no-default-features --locked
+          else
+            cargo +1.89.0 test -p plybyte --no-default-features --features ${{ matrix.feature }} --locked
+          fi
 
   canonical-pair:
-    name: Canonical native cross-backend evidence
+    name: Core canonical and independent old-graph converter contracts
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -103,5 +109,6 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.89.0 --profile minimal
-      - run: cargo +1.89.0 test --locked --manifest-path research/canonical-api-consumer/Cargo.toml --test annotation_pair --test direct_native
+      - run: cargo +1.89.0 test --locked --manifest-path research/standalone-native-import/Cargo.toml --test annotation_pair --test direct_native
+      - run: cargo +1.89.0 check --all-features --locked --manifest-path crates/plybyte-cli/Cargo.toml
       - run: cargo +1.89.0 test --locked -p plybyte --no-default-features --features native --test canonical_native

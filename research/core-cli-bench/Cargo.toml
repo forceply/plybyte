@@ -1,0 +1,17 @@
+[package]
+name = "core-cli-bench"
+version = "0.0.0"
+edition = "2021"
+publish = false
+[workspace]
+[[bin]]
+name = "plybyte"
+path = "../../crates/plybyte-cli/src/main.rs"
+[dependencies]
+plybyte = { path = "../../crates/plybyte" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Qualification-only shared command source. Never enable the native CBVault
+# converter here; the externally distributed full CLI has its own lock.
+[features]
+cbvault = []

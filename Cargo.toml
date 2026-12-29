@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/plybyte-core", "crates/plybyte", "crates/plybyte-conformance", "crates/plybyte-index", "crates/plybyte-native", "vendor/heed3", "vendor/lmdb-master3-sys"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 license = "MIT"
 rust-version = "1.89"
@@ -14,8 +14,8 @@ pgnvault-core = "=0.4.1"
 pgnvault-driver = "=0.4.1"
 gigachess = "=0.6.1"
 chessdb = { version = "=0.5.0", features = ["serde"] }
-plybyte-core = { path = "crates/plybyte-core", version = "=0.3.0" }
-plybyte = { path = "crates/plybyte", version = "=0.3.0" }
+plybyte-core = { path = "crates/plybyte-core", version = "=0.4.0" }
+plybyte = { path = "crates/plybyte", version = "=0.4.0" }
 plybyte-conformance = { path = "crates/plybyte-conformance" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

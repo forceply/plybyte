@@ -1,0 +1,11 @@
+[package]
+name = "core-query-bench"
+version = "0.0.0"
+edition = "2021"
+publish = false
+[workspace]
+[dependencies]
+plybyte = { path = "../../crates/plybyte" }
+chessdb = "=0.5.0"
+serde_json = "1"
+sha2 = "=0.10.9"

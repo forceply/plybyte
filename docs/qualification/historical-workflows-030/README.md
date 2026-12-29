@@ -1,0 +1,5 @@
+# Historical qualification workflows
+
+These retained definitions belong to the earlier CBVault-coupled source, unpublished research profile/schema, or 0.3.0 published comparative graph. They are not current 0.4 release gates. Their immutable evidence and prior revisions remain available; reproducing a receipt requires checking out the named revision, not running old interface paths against the new façade.
+
+Active 0.4 qualification: independent native/core correct­ness and feature boundaries, standalone typed-import evidence, counted/paired name native readers via the isolated core query benchmark, same-work PgnVault interchange and PGN native storage through the qualification-only core CLI, Extended shared construction, native legacy/failure durability and registry-only package/external-consumer checks. Old external cross-driver comparisons remain historically reproducible; new cross-driver native comparisons must await compatible published CBVault/ScidVault drivers or use isolated processes with explicit equivalent source and output contracts.

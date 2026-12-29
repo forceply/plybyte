@@ -80,6 +80,8 @@ COMPILE_FAIL_CASES = [
     ("native_advanced_hidden", "use plybyte_native::advanced;"),
     ("native_research_hidden", "use plybyte_native::research;"),
     ("native_caps_no_indexes", "fn f(c: plybyte_native::NativeCapabilities) { let _ = c.indexes; }"),
+    ("facade_cbvault_bridge_removed", "use plybyte::cbvault_bridge;"),
+    ("facade_native_import_removed", "use plybyte::native_import;"),
     ("facade_research_hidden", "use plybyte::research;"),
     ("facade_index_options_hidden", "use plybyte::IndexOptions;"),
     ("facade_unified_lab_hidden", "use plybyte::UnifiedLab;"),
@@ -100,7 +102,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--config", type=pathlib.Path, help="Cargo config for local-registry unpacked archive check")
     ap.add_argument("--workspace", type=pathlib.Path, help="Workspace root for direct check")
-    ap.add_argument("--version", default="0.3.0")
+    ap.add_argument("--version", default="0.4.0")
     ap.add_argument("--msrv", default=None)
     args = ap.parse_args()
 

@@ -24,7 +24,7 @@ for f in m["files"]:
     expected.add(str(p))
 assert expected=={p.relative_to(d).as_posix() for p in d.rglob("*") if p.is_file() and p.name!="manifest.json"}
 assert {p.name for p in (d/"cargo").glob("*.crate")}=={f"{n}-{version}.crate" for n in ("plybyte-core","plybyte-lmdb-sys","plybyte-heed3","plybyte-index","plybyte-native","plybyte")}
-assert m["scope"]=="rust-cli-only" and not (d/"pypi").exists() and not (d/"npm").exists()
-assert len(list((d/"github").glob("*.zip")))==6
+assert m["scope"]=="rust-core-only" and not (d/"pypi").exists() and not (d/"npm").exists()
+assert not (d/"github").exists()
 assert len(list((d/"receipts").glob("*.json")))==6
 print("Qualified bundle verified",version,sha,rid)

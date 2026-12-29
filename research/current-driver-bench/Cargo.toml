@@ -9,7 +9,7 @@ chessdb = "=0.5.0"
 gigachess = "=0.6.0"
 cbvault = "=0.9.1"
 scidvault = "=0.3.0"
-plybyte = { path = "../../crates/plybyte", features = ["native", "cbvault"] }
+plybyte = { version = "=0.3.0", features = ["native", "cbvault"] }
 cbvault-fixtures = { git = "https://github.com/itshak/cbvault.git", rev = "08fa0cf8f1d7eaada9ae72ccc33d017c790daeac" }
 serde_json = "1"
 # Keep both exact pins aligned with the production PlyByte workspace's PGN dependency.
