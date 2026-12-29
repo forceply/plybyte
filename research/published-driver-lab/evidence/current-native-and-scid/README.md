@@ -30,3 +30,24 @@ Raw receipts and exact versions in the associated directories.
 - 52600842032: all three official SCID native runs passed. The 1M input projected 994,676 standard games, excluding 3,840 empty and 1,484 incompatible position-occurrence cases to enforce equal semantics. Exact count and first 25 ordinal IDs for all four filtered queries and every engine. Balanced warm medians: all 0.001300 ms versus official SCID 0.000120 ms; event 0.004630 versus 11.179545 ms; root 0.001337 versus 1.875268 ms; e4 0.028864 versus 24.519512 ms. No claim of complete annotated-record equivalence. SCID5 physical 129,752,757 bytes, Balanced 492,568,576 bytes; import (11.936 s versus 17.109 s + 42.047 s separate Balanced index build) is not a win. Scoped native count microbenchmark also favors official SCID.
 - 52600657828 portable smoke/rich: exact output parity. At 100K games, Balanced wins many indexed queries and owned full-read; PgnVault resident wins ordinary e4 opening aggregation and name substring; ScidVault also wins name substring, and SI4 storage/import is smaller/faster. Full raw receipt and explicit alternatives retained.
 - 52600451518 actual 10M pinned Lichess: PgnVault streaming admitted and replayed 10,000,000 games/672,654,509 plies, canonical write+readback exact mainline SHA256 831faca2e3c9165122c28c6e8e44c0e1da6e01795a4e640a87ab3a52ba09d513. Read+digest 72.116 s, canonical hash sink 50.990 s, file write+flush 126.991 s + fsync 2.072 s, HWM 5,932 KiB. Balanced and Compact durable imports/profile/reopen completed 10M but default prepared opening query hit typed ResourceLimit; these are not full benchmark passes. SI4 creation rejected this real input with ResourceLimit; a separate exact site-name-capacity census and official SI5 read lane are in progress. Resident PGN attempt failed with no final artifacts; cause not yet verified. No comparative 10M victory claim until matching successful outputs.
+
+## Current CBVault 0.10.0, direct native imports (52614099992, all 3 green)
+
+All locked registry crates match their published hashes. Both native CBH/2CBH source families read by CBVault0.10.0 and all three actual published PlyByte0.4.0 profiles imported directly from 2CBH via the qualified standalone CLI typed sink. No intermediate PGN/JSONL. Across 25K/100K/1M: 225 query-arm cells exact outputs, 3,375 observations, exact start+mainline digest; all 15 canonical PGN projections complete, byte-identical across each corpus's five arms. This proves the common typed Game projection, not every native supplemental attribute. 12/15 Balanced median wins vs each format at every size, with three losses for all count-free first-page and two name-contains cases.
+
+1M same runner (ms except specified):
+| Lane | CBH | 2CBH | PlyByte Balanced |
+| --- | ---: | ---: | ---: |
+| Counted first 25 IDs | 15.218337 | 20.275487 | 0.002044 |
+| Exact e4 position | 213.031755 | 285.373656 | 0.042860 |
+| White Elo≥2500 and e4 | 32.218132 | 42.281721 | 3.203361 |
+| Ordinary e4 opening aggregate | 6583.784360 | 6072.301063 | 1205.245479 |
+| Prepared e4 page | 20.099088 | 42.932777 | 0.002735 |
+| Full owned game mainline decode+digest (s) | 11.137 | 13.054 | 4.132 |
+| 32 spread owned-game reads | 0.283170 | 0.384069 | 0.125815 |
+| Canonical projected PGN write+flush (s) | 18.983 | 21.233 | 11.682 |
+| Name contains, existing | 36.627125 | 32.987363 | 995.249839 |
+| Name contains, absent | 34.539848 | 33.622753 | 970.856813 |
+| Count-free first page | 0.001914 | 0.001984 | 0.013264 |
+
+Stored physical bytes 338,907,016 / 981,575,968 / 667,357,184 respectively (Compact 408,195,072; Extended 891,027,456). Whole-process HWM includes all measured phases (CBH 625,588 KiB, 2CBH 1,803,484 KiB, Balanced incl source import/profile/export 1,296,372 KiB). Conversion investment Balanced 31.864 s direct import + 64.766 s profile build. These are one-run same-host practical metrics, not guarantees for all data. The 0.9.1 staged matrix remains historical and separate; do not compare timing across hosted runs as an upgrade claim.

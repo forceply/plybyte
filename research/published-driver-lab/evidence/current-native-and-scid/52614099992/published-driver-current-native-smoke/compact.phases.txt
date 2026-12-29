@@ -1,0 +1,7 @@
+phase=begin arm=compact exact_records=25000
+phase=import
+phase=profile-build records=25000
+phase=reopen
+phase=query-catalogue records=25000
+phase=opening-query
+phase=complete-decode
