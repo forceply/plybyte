@@ -1,0 +1,91 @@
+name: Published chess database lab — matched real sources
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/plybyte-040-cross-format]
+    paths: ['.github/workflows/published-driver-lab-real.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich, standard]
+        family: [native, portable]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: fat
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+      LC_ALL: C.UTF-8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Exact published registry and build comparators
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence "$RUNNER_TEMP/work"
+          { git rev-parse HEAD; rustc +1.97.1 -vV; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          python3 research/published-driver-lab/verify-locks.py
+          lab=research/published-driver-lab
+          cp "$lab/current/Cargo.lock" evidence/current.Cargo.lock
+          cp "$lab/legacy-cbvault/Cargo.lock" evidence/legacy-cbvault.Cargo.lock
+          cargo +1.97.1 build --locked --release --manifest-path "$lab/current/Cargo.toml" --target-dir "$RUNNER_TEMP/current"
+          sha256sum "$RUNNER_TEMP/current/release/published-driver-lab-current" > evidence/current.sha256
+          if [ "${{ matrix.family }}" = native ]; then
+            cargo +1.97.1 build --locked --release --manifest-path "$lab/legacy-cbvault/Cargo.toml" --target-dir "$RUNNER_TEMP/legacy"
+            sha256sum "$RUNNER_TEMP/legacy/release/published-driver-lab-cbvault" > evidence/cbvault.sha256
+          fi
+      - name: Native same-content CBH / 2CBH and typed staging
+        if: matrix.family == 'native'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/public"
+          cp "$RUNNER_TEMP/public/verified.json" evidence/source-members.json
+          stem=$(python3 -c 'import json,sys; print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["stem"])' "${{ matrix.tier }}")
+          n=$(python3 -c 'import json,sys; print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["games"])' "${{ matrix.tier }}")
+          work="$RUNNER_TEMP/work"
+          legacy="$RUNNER_TEMP/legacy/release/published-driver-lab-cbvault"
+          current="$RUNNER_TEMP/current/release/published-driver-lab-current"
+          for f in cbh 2cbh; do
+            /usr/bin/time -v -o "evidence/$f.time.txt" "$legacy" cbvault "$RUNNER_TEMP/public/native/$stem.$f" "$work/$f" "$n" 15 > "evidence/$f.json" 2> "evidence/$f.phases.txt"
+          done
+          /usr/bin/time -v -o evidence/typed-stage.time.txt "$legacy" cbvault-stage "$RUNNER_TEMP/public/native/$stem.2cbh" "$work/stage" "$n" 15 > evidence/typed-stage.json
+          sha256sum "$work/stage/source.jsonl" > evidence/typed-stage.sha256
+          for arm in compact balanced extended; do
+            /usr/bin/time -v -o "evidence/$arm.time.txt" "$current" "$arm" "$work/stage/source.jsonl" "$work/$arm" "$n" 15 > "evidence/$arm.json" 2> "evidence/$arm.phases.txt"
+          done
+          python3 research/published-driver-lab/reconcile.py evidence cbh 2cbh compact balanced extended
+      - name: Exact Lichess real game prefixes
+        if: matrix.family == 'portable'
+        shell: bash
+        run: |
+          set -euo pipefail
+          n=$(python3 -c 'import json,sys; print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["games"])' "${{ matrix.tier }}")
+          command -v zstd >/dev/null || (sudo apt-get update && sudo apt-get install -y zstd)
+          curl -fL --retry 3 -o "$RUNNER_TEMP/lichess-2017-02.pgn.zst" https://database.lichess.org/standard/lichess_db_standard_rated_2017-02.pgn.zst
+          python3 research/published-driver-lab/prepare-lichess.py "$RUNNER_TEMP/lichess-2017-02.pgn.zst" "$RUNNER_TEMP/common.pgn" "$n" evidence/corpus.json
+          rm "$RUNNER_TEMP/lichess-2017-02.pgn.zst"
+          current="$RUNNER_TEMP/current/release/published-driver-lab-current"
+          work="$RUNNER_TEMP/work"
+          for arm in pgn-stream pgn-resident pgn-disk scidvault compact balanced extended; do
+            /usr/bin/time -v -o "evidence/$arm.time.txt" "$current" "$arm" "$RUNNER_TEMP/common.pgn" "$work/$arm" "$n" 15 > "evidence/$arm.json" 2> "evidence/$arm.phases.txt"
+          done
+          python3 research/published-driver-lab/reconcile.py evidence pgn-disk pgn-resident scidvault compact balanced extended pgn-stream
+      - name: Hash all raw receipts
+        if: always()
+        run: |
+          if test -d evidence; then find evidence -type f ! -name RESULTS-SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > evidence/RESULTS-SHA256SUMS; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: published-driver-${{ matrix.family }}-${{ matrix.tier }}
+          path: evidence/
+          if-no-files-found: error
