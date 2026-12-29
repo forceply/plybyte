@@ -25,7 +25,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: rustup toolchain install 1.97.1 --profile minimal --component rustfmt --component clippy
+      - run: rustup toolchain install 1.97.1 --profile minimal --component rustfmt
+      - run: rustup toolchain install 1.89.0 --profile minimal --component clippy
       - name: Exact builds and strict checks
         run: |
           set -euo pipefail
@@ -37,7 +38,7 @@ jobs:
           { git rev-parse HEAD; git -C "$RUNNER_TEMP/base" rev-parse HEAD; rustc +1.97.1 -vV; lscpu; free -m; } > evidence/environment.txt
           cargo +1.97.1 fmt --all --check
           cargo +1.97.1 test --locked -p plybyte-index record_decode_preserves_complete_validation --target-dir "$RUNNER_TEMP/check"
-          cargo +1.97.1 clippy --locked -p plybyte-index -p plybyte-native -p plybyte --all-targets --all-features --target-dir "$RUNNER_TEMP/check" -- -D warnings
+          cargo +1.89.0 clippy --locked -p plybyte-index -p plybyte-native -p plybyte --all-targets --all-features --target-dir "$RUNNER_TEMP/check" -- -D warnings
           for arm in base candidate; do
             root="$GITHUB_WORKSPACE"
             if [ "$arm" = base ]; then root="$RUNNER_TEMP/base"; fi
