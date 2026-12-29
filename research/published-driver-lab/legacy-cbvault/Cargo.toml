@@ -1,0 +1,21 @@
+[package]
+name = "published-driver-lab-cbvault"
+version = "0.0.0"
+edition = "2021"
+publish = false
+[workspace]
+[[bin]]
+name = "published-driver-lab-cbvault"
+path = "../main.rs"
+[features]
+default = ["legacy-cbvault"]
+current = []
+legacy-cbvault = []
+[dependencies]
+chessdb = "=0.5.0"
+gigachess = "=0.6.0"
+cbvault = "=0.9.1"
+pgnvault-core = "=0.3.2"
+pgnvault-driver = "=0.3.2"
+serde_json = "1"
+sha2 = "=0.10.9"

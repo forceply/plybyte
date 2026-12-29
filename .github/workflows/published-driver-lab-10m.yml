@@ -1,0 +1,72 @@
+name: Published chess database lab — actual 10M
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scale:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [pgn-stream, pgn-disk, pgn-resident, scidvault, compact, balanced, extended]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 210
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: fat
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+      LC_ALL: C.UTF-8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Prepare checksum-pinned exact 10M genuine games
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          { git rev-parse HEAD; rustc +1.97.1 -vV; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          # Each arm receives its own disposable runner. Never attempt a large
+          # local-host fallback or run multiple database engines concurrently.
+          free_kib=$(df -Pk "$RUNNER_TEMP" | awk 'NR==2{print $4}')
+          test "$free_kib" -ge 29360128
+          command -v zstd >/dev/null || (sudo apt-get update && sudo apt-get install -y zstd)
+          curl -fL --retry 3 -o "$RUNNER_TEMP/lichess-2017-02.pgn.zst" https://database.lichess.org/standard/lichess_db_standard_rated_2017-02.pgn.zst
+          python3 research/published-driver-lab/prepare-lichess.py "$RUNNER_TEMP/lichess-2017-02.pgn.zst" "$RUNNER_TEMP/common.pgn" 10000000 evidence/corpus.json
+          sha256sum "$RUNNER_TEMP/common.pgn" > evidence/corpus.sha256
+          rm "$RUNNER_TEMP/lichess-2017-02.pgn.zst"
+      - name: Build strictly published isolated comparator
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 research/published-driver-lab/verify-locks.py
+          cp research/published-driver-lab/current/Cargo.lock evidence/consumer.Cargo.lock
+          cargo +1.97.1 build --locked --release --manifest-path research/published-driver-lab/current/Cargo.toml --target-dir "$RUNNER_TEMP/build"
+          sha256sum "$RUNNER_TEMP/build/release/published-driver-lab-current" > evidence/binary.sha256
+      - name: Actual 10M build/open/query/read/write attempt
+        shell: bash
+        run: |
+          set -euo pipefail
+          exe="$RUNNER_TEMP/build/release/published-driver-lab-current"
+          # Keep process peak RSS and explicit phase logging even on OOM/resource
+          # or unsupported capability. Three warm repeats at scale are a pilot;
+          # do not market p95 or across-host ratios as matched paired timings.
+          /usr/bin/time -v -o evidence/resources.txt "$exe" "${{ matrix.arm }}" "$RUNNER_TEMP/common.pgn" "$RUNNER_TEMP/db" 10000000 3 > evidence/report.json 2> evidence/phases.txt
+          du -ab "$RUNNER_TEMP/db" "$RUNNER_TEMP/common.pgn" > evidence/physical-bytes.txt
+          python3 - <<'PY'
+          import json
+          r=json.load(open('evidence/report.json'))
+          assert r['measurements']['game_count']==10_000_000
+          PY
+      - name: Preserve receipt hashes even on failed attempt
+        if: always()
+        run: |
+          if test -d evidence; then find evidence -type f ! -name RESULTS-SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > evidence/RESULTS-SHA256SUMS; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: actual-10m-${{ matrix.arm }}
+          path: evidence/
+          if-no-files-found: error
