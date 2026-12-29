@@ -13,7 +13,7 @@
 use super::*;
 use chessdb::query as q;
 use plybyte_index::{
-    disk::{decode_occurrences, encode_occurrences, exact_position_key},
+    disk::{decode_occurrences, decode_record_occurrences, encode_occurrences, exact_position_key},
     Index,
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -256,6 +256,29 @@ fn anchor_seed_keys() -> Result<BTreeSet<Key>> {
     Ok(keys)
 }
 
+/// Saturating frequency sketch used by the existing selector, optionally
+/// filled during the same exact all-variation hybrid observation traversal.
+pub(super) struct FrequencySketch(Vec<u8>);
+impl FrequencySketch {
+    const SLOTS: usize = 1 << 26;
+    fn slot(k: &Key) -> usize {
+        let a = u64::from_le_bytes(k[0..8].try_into().unwrap());
+        let b = u64::from_le_bytes(k[8..16].try_into().unwrap());
+        let h = a.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ b.rotate_left(29);
+        (h as usize) & (Self::SLOTS - 1)
+    }
+    pub(super) fn for_profile(records: usize, policy: Policy) -> Option<Self> {
+        (records > 30_000 && policy.threshold >= 4).then(|| Self(vec![0; Self::SLOTS]))
+    }
+    pub(super) fn observe(&mut self, k: &Key) {
+        let idx = Self::slot(k);
+        self.0[idx] = self.0[idx].saturating_add(1);
+    }
+    fn admits(&self, k: &Key, need: u8) -> bool {
+        self.0[Self::slot(k)] >= need
+    }
+}
+
 /// Select recurring positions with occurrences >= `policy.threshold` (up to `policy.max_selected`)
 /// using bounded memory (direct exact map for small corpora; zero-false-negative sketch +
 /// exact pass-2 verification for larger corpora).
@@ -264,6 +287,7 @@ fn select_positions(
     t: &RoTxn,
     ids: &[GameId],
     policy: Policy,
+    precomputed: Option<FrequencySketch>,
     c: &Cancel,
 ) -> Result<BTreeSet<Key>> {
     if ids.is_empty() {
@@ -341,31 +365,29 @@ fn select_positions(
         map
     } else {
         // 64 MiB saturating byte sketch for thresholds >= 4, zero false negatives.
-        const SLOTS: usize = 1 << 26;
-        const MASK: usize = SLOTS - 1;
-        let slot = |k: &Key| -> usize {
-            let a = u64::from_le_bytes(k[0..8].try_into().unwrap());
-            let b = u64::from_le_bytes(k[8..16].try_into().unwrap());
-            let h = a.wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ b.rotate_left(29);
-            (h as usize) & MASK
+        // The optional sketch is built from the identical observations in the
+        // same immutable logical record set inside this write transaction.
+        let sketch = if let Some(sketch) = precomputed {
+            sketch
+        } else {
+            let mut sketch = FrequencySketch::for_profile(ids.len(), policy).unwrap();
+            for &id in ids {
+                c.check()?;
+                let g = tables.game(t, id)?;
+                Index::visit_game_positions(&g, Scope::AllVariations, c, |k, _| {
+                    sketch.observe(&k);
+                    Ok(())
+                })?;
+            }
+            sketch
         };
-        let mut sketch = vec![0u8; SLOTS];
-        for &id in ids {
-            c.check()?;
-            let g = tables.game(t, id)?;
-            Index::visit_game_positions(&g, Scope::AllVariations, c, |k, _| {
-                let idx = slot(&k);
-                sketch[idx] = sketch[idx].saturating_add(1);
-                Ok(())
-            })?;
-        }
         let need = policy.threshold.min(u32::from(u8::MAX)) as u8;
         let mut map = HashMap::<Key, u64>::new();
         for &id in ids {
             c.check()?;
             let g = tables.game(t, id)?;
             Index::visit_game_positions(&g, Scope::AllVariations, c, |k, _| {
-                if sketch[slot(&k)] >= need {
+                if sketch.admits(&k, need) {
                     *map.entry(k).or_insert(0) += 1;
                 }
                 Ok(())
@@ -399,10 +421,20 @@ pub(super) fn configure(
     policy: Policy,
     c: &Cancel,
 ) -> Result<Seal> {
+    configure_with_sketch(tables, t, sid, policy, None, c)
+}
+pub(super) fn configure_with_sketch(
+    tables: Tables,
+    t: &mut RwTxn,
+    sid: Snapshot,
+    policy: Policy,
+    sketch: Option<FrequencySketch>,
+    c: &Cancel,
+) -> Result<Seal> {
     policy.validate()?;
     clear(tables, t, c)?;
     let ids = tables.ids(t)?;
-    let selected = select_positions(tables, t, &ids, policy, c)?;
+    let selected = select_positions(tables, t, &ids, policy, sketch, c)?;
     let mut s = Seal {
         generation: sid.generation,
         digest: [0; 32],
@@ -685,21 +717,12 @@ pub(super) fn try_record_witnesses(
     };
     c.check()?;
     let fallback_cancel = Cancel::default();
-    let hits = decode_occurrences(raw, c.native().unwrap_or(&fallback_cancel))?;
-    let start_idx = hits.partition_point(|h| h.game < id);
-    let end_idx = hits[start_idx..].partition_point(|h| h.game == id) + start_idx;
-    if start_idx == end_idx {
+    let hits = decode_record_occurrences(raw, id, c.native().unwrap_or(&fallback_cancel))?;
+    if hits.is_empty() {
         return Ok(Some(None));
     }
     let first_only = query.projection() == q::Projection::FirstWitnessPerClause;
-    let ws = build_witnesses_for_game(
-        id,
-        &hits[start_idx..end_idx],
-        &search.window,
-        &labels,
-        first_only,
-        c,
-    )?;
+    let ws = build_witnesses_for_game(id, &hits, &search.window, &labels, first_only, c)?;
     Ok(Some((!ws.is_empty()).then_some(ws)))
 }
 

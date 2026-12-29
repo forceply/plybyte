@@ -725,6 +725,12 @@ impl ReadSnapshot<'_> {
     pub fn profile(&self) -> plybyte_core::Result<ProfileOptions> {
         self.inner.profile()
     }
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn research_occurrence_digest(&self) -> plybyte_core::Result<[u8; 32]> {
+        self.cancel.check()?;
+        self.inner.research_occurrence_digest()
+    }
     pub fn extended_occurrence_positions(&self) -> plybyte_core::Result<u64> {
         self.inner.extended_occurrence_positions()
     }

@@ -293,43 +293,53 @@ fn pack(hits: &[Hit]) -> Vec<u8> {
     }
     bytes
 }
+/// Decode one hit into reusable path storage. Shared by complete and
+/// selective readers so corruption checks cannot diverge.
+fn unpack_hit(bytes: &[u8], at: &mut usize, id: &mut u64, h: &mut Hit) -> Result<()> {
+    *id = id
+        .checked_add(get(bytes, at)?)
+        .ok_or_else(|| Error::Corrupt("id overflow".into()))?;
+    h.game = GameId(*id);
+    h.ply = u32::try_from(get(bytes, at)?).map_err(|_| Error::Corrupt("ply overflow".into()))?;
+    let len = get(bytes, at)?;
+    if len > 256 || len % 2 != 0 {
+        return Err(Error::Corrupt("path length".into()));
+    }
+    h.variation.clear();
+    for _ in 0..len {
+        h.variation.push(
+            u32::try_from(get(bytes, at)?).map_err(|_| Error::Corrupt("path overflow".into()))?,
+        );
+    }
+    let m = get(bytes, at)?;
+    h.next = if m == 0 {
+        None
+    } else {
+        Some(u16::try_from(m - 1).map_err(|_| Error::Corrupt("move overflow".into()))?)
+    };
+    Ok(())
+}
+fn empty_hit() -> Hit {
+    Hit {
+        game: GameId(0),
+        variation: Vec::new(),
+        ply: 0,
+        next: None,
+    }
+}
 fn unpack(bytes: &[u8], cancel: &Cancel) -> Result<Vec<Hit>> {
     let mut out = Vec::new();
     let mut at = 0;
     let mut id = 0u64;
     while at < bytes.len() {
         cancel.check()?;
-        id = id
-            .checked_add(get(bytes, &mut at)?)
-            .ok_or_else(|| Error::Corrupt("id overflow".into()))?;
-        let ply = u32::try_from(get(bytes, &mut at)?)
-            .map_err(|_| Error::Corrupt("ply overflow".into()))?;
-        let len = get(bytes, &mut at)?;
-        if len > 256 || len % 2 != 0 {
-            return Err(Error::Corrupt("path length".into()));
-        }
-        let mut variation = Vec::new();
-        for _ in 0..len {
-            variation.push(
-                u32::try_from(get(bytes, &mut at)?)
-                    .map_err(|_| Error::Corrupt("path overflow".into()))?,
-            );
-        }
-        let m = get(bytes, &mut at)?;
-        let next = if m == 0 {
-            None
-        } else {
-            Some(u16::try_from(m - 1).map_err(|_| Error::Corrupt("move overflow".into()))?)
-        };
-        out.push(Hit {
-            game: GameId(id),
-            variation,
-            ply,
-            next,
-        });
+        let mut h = empty_hit();
+        unpack_hit(bytes, &mut at, &mut id, &mut h)?;
+        out.push(h);
     }
     Ok(out)
 }
+
 fn play(b: &mut Board, word: u16) -> Result<()> {
     let m = Move::from_word(word);
     if m.is_null() {

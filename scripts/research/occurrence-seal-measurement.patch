@@ -1,0 +1,30 @@
+--- a/crates/plybyte-native/src/unified_api.rs
++++ b/crates/plybyte-native/src/unified_api.rs
+@@ -3616,6 +3616,12 @@
+             .tables
+             .profile_descriptor(self.tx, self.sid)?
+             .unwrap_or(ProfileOptions::COMPACT))
++    }
++    #[cfg(feature = "research")]
++    pub fn research_occurrence_digest(&self) -> Result<[u8; 32]> {
++        occurrence_index::seal(self.tables, self.tx, self.sid)?
++            .map(|s| s.digest)
++            .ok_or_else(|| bad("missing occurrence seal"))
+     }
+     pub fn extended_occurrence_positions(&self) -> Result<u64> {
+         occurrence_index::selected_count(self.tables, self.tx, self.sid)
+--- a/crates/plybyte-native/src/database.rs
++++ b/crates/plybyte-native/src/database.rs
+@@ -724,6 +724,12 @@
+     }
+     pub fn profile(&self) -> plybyte_core::Result<ProfileOptions> {
+         self.inner.profile()
++    }
++    #[doc(hidden)]
++    #[cfg(feature = "research")]
++    pub fn research_occurrence_digest(&self) -> plybyte_core::Result<[u8; 32]> {
++        self.cancel.check()?;
++        self.inner.research_occurrence_digest()
+     }
+     pub fn extended_occurrence_positions(&self) -> plybyte_core::Result<u64> {
+         self.inner.extended_occurrence_positions()

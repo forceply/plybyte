@@ -399,8 +399,12 @@ fn compare<T: std::fmt::Debug + PartialEq + Clone>(
     // Avoid repeating minute-long million-game rare scans; timed profiles all
     // receive identical rotating blocks. Compact first observed value retained.
     for round in 0..blocks {
-        for j in 0..arms.len() - 1 {
-            let idx = 1 + (j + round) % (arms.len() - 1);
+        for j in 0..(arms.len() - 1).max(1) {
+            let idx = if arms.len() == 1 {
+                0
+            } else {
+                1 + (j + round) % (arms.len() - 1)
+            };
             let start = Instant::now();
             let got = workload(&arms[idx].db);
             let ns = start.elapsed().as_nanos() as u64;
@@ -623,6 +627,109 @@ fn edit_probe(
         "cancel_atomic":true,"reopen_verify":true,"mutations":records.len()})
 }
 
+fn followup(
+    src: &NativeDatabase,
+    sid: Snapshot,
+    dir: &Path,
+    opts: NativeOptions,
+    c: &Cancel,
+    n: u64,
+) {
+    let arm = build_arm(
+        src,
+        sid,
+        dir,
+        "extended",
+        ProfileOptions::EXTENDED,
+        None,
+        opts,
+        c,
+    );
+    let e4_board = played(&["e4"]);
+    let targets = [
+        Target {
+            label: "root".into(),
+            board: Board::startpos(),
+            id: GameId(1),
+            ply: 0,
+            games: n,
+        },
+        Target {
+            label: "e4".into(),
+            board: e4_board,
+            id: GameId(1),
+            ply: 1,
+            games: 0,
+        },
+    ];
+    let e4 = &targets[1];
+    let qy = exact_q(&e4.board, q::VariationScope::AllVariations, 1, u16::MAX);
+    let wq = qy.clone().with_projection(q::Projection::AllWitnesses);
+    let req = q::PageRequest::new(100).unwrap().with_total();
+    let oq = q::Query::new(q::Expr::True).with_sort(q::Sort::StrongestDescending);
+    let oq_req = q::PageRequest::new(25).unwrap().with_total();
+    let exact = q::ExactPosition::from_board(&e4.board);
+    let logical = logical_digest(src, c);
+    let records = src
+        .read(c, |s| {
+            (0..8u64)
+                .map(|i| s.record(GameId(1 + (i * 997) % n)))
+                .collect::<Result<Vec<_>>>()
+        })
+        .unwrap();
+    let arms = [arm];
+    let mut workloads = vec![
+        compare(&arms, "record-witness/e4-32", 7, |db| {
+            per_record(db, e4, n, c)
+        }),
+        compare(&arms, "witness/e4", 7, |db| {
+            witness_batch_digest(db, std::slice::from_ref(&wq), c)
+        }),
+        compare(&arms, "page/e4", 7, |db| page_digest(db, &qy, &req, c)),
+        compare(&arms, "opening/e4-ordinary", 7, |db| {
+            opening_digest(db, &oq, &exact, &oq_req, false, c)
+        }),
+        compare(&arms, "long-page/e4-5x1000", 7, |db| long_page(db, &qy, c)),
+    ];
+    let finite = exact_q(&e4.board, q::VariationScope::Mainline, 1, 2)
+        .with_projection(q::Projection::FirstWitnessPerClause);
+    workloads.push(compare(&arms, "record-witness/e4-finite-first", 7, |db| {
+        db.read(c, |s| {
+            let mut out = Vec::new();
+            for i in 0..32u64 {
+                let id = GameId(1 + (137 + i * 7919) % n);
+                out.push(s.shared_record_witnesses(id, &finite)?);
+            }
+            Ok(hash_debug(&out))
+        })
+        .unwrap()
+    }));
+    let probes: Vec<_> = targets
+        .iter()
+        .map(|t| {
+            let k = q::ExactPosition::from_board(&t.board);
+            (
+                t.label.clone(),
+                arms[0]
+                    .db
+                    .read(c, |s| s.extended_covers_position(&k))
+                    .unwrap(),
+            )
+        })
+        .collect();
+    let a = &arms[0];
+    let bytes = a.compacted_bytes;
+    let ready = a.ready_verified_ns;
+    let covered = a.covered;
+    let seal = a.db.read(c, |s| s.research_occurrence_digest()).unwrap();
+    let edit = edit_probe(arms.into_iter().next().unwrap(), opts, &records, e4, c);
+    assert_eq!(edit["logical_sha256"].as_str().unwrap(), logical);
+    println!(
+        "{}",
+        json!({"records":n,"logical_sha256":logical,"bytes":bytes,"ready_verified_ns":ready,"covered":covered,"occurrence_sha256":seal,"coverage":probes,"workloads":workloads,"edits":edit,"process_hwm_kib":proc_hwm_kib()})
+    );
+}
+
 fn main() {
     let args: Vec<_> = std::env::args().collect();
     assert_eq!(args.len(), 3, "source.pbyte workdir");
@@ -636,6 +743,10 @@ fn main() {
     let src = NativeDatabase::open_read_only(Path::new(&args[1]), opts).unwrap();
     let n = src.read(&c, |s| s.count()).unwrap();
     let source_sid = src.snapshot_id().unwrap();
+    if std::env::var_os("PLYBYTE_OCCURRENCE_FOLLOWUP").is_some() {
+        followup(&src, source_sid, dir, opts, &c, n);
+        return;
+    }
     let mut arms = vec![];
     for (name, profile, cap) in [
         ("compact", ProfileOptions::COMPACT, None),

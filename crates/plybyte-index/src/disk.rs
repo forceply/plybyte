@@ -147,6 +147,38 @@ pub fn decode_occurrences(bytes: &[u8], c: &Cancel) -> Result<Vec<Hit>> {
     }
     Ok(hits)
 }
+/// Validate every hit and retain only one record's hits. In particular,
+/// malformed or out-of-order unrelated rows still cause an error, including
+/// rows after the requested record. Reuse only two bounded path buffers.
+#[doc(hidden)]
+pub fn decode_record_occurrences(bytes: &[u8], target: GameId, c: &Cancel) -> Result<Vec<Hit>> {
+    if bytes.is_empty() || bytes.len() > MAX_BLOCK {
+        return Err(err("occurrence block"));
+    }
+    let mut out = Vec::new();
+    let mut at = 0;
+    let mut id = 0;
+    let mut prior = empty_hit();
+    let mut hit = empty_hit();
+    let mut have_prior = false;
+    let mut ordered = true;
+    while at < bytes.len() {
+        c.check()?;
+        unpack_hit(bytes, &mut at, &mut id, &mut hit)?;
+        // Match full decoder's precedence: finish validating bytes before
+        // reporting an order error.
+        ordered &= !have_prior || prior <= hit;
+        if hit.game == target {
+            out.push(hit.clone());
+        }
+        std::mem::swap(&mut prior, &mut hit);
+        have_prior = true;
+    }
+    if !ordered {
+        return Err(err("occurrence order"));
+    }
+    Ok(out)
+}
 pub fn exact_position_key(p: &chessdb::query::ExactPosition) -> [u8; 40] {
     Key::from_shared_position(p).0
 }
@@ -1191,5 +1223,54 @@ impl<'a, R: DiskRead> DiskIndex<'a, R> {
             next,
             exact_total: p.exact_total.then_some(hint.unwrap_or(total)),
         })
+    }
+}
+
+#[cfg(test)]
+mod selective_occurrence_tests {
+    use super::*;
+    #[test]
+    fn record_decode_preserves_complete_validation() {
+        let mut hits = vec![];
+        for game in 1..=256 {
+            for variation in [vec![], vec![1, 0], vec![1, 2, 3, 4]] {
+                for ply in 1..4 {
+                    hits.push(Hit {
+                        game: GameId(game),
+                        variation: variation.clone(),
+                        ply,
+                        next: Some((game + u64::from(ply)) as u16),
+                    });
+                }
+            }
+        }
+        hits.sort_unstable();
+        let c = Cancel::default();
+        let bytes = encode_occurrences(&hits).unwrap();
+        let compare = |raw: &[u8], target: GameId| {
+            let all = decode_occurrences(raw, &c).map(|hits| {
+                hits.into_iter()
+                    .filter(|h| h.game == target)
+                    .collect::<Vec<_>>()
+            });
+            let one = decode_record_occurrences(raw, target, &c);
+            assert_eq!(format!("{all:?}"), format!("{one:?}"));
+        };
+        for game in 0..=257 {
+            compare(&bytes, GameId(game));
+        }
+        // Later corrupted payload, malformed varints/path/next, order,
+        // missing rows, and empty block all retain complete validation.
+        for end in (0..bytes.len()).step_by(67) {
+            compare(&bytes[..end], GameId(1));
+        }
+        for pos in (0..bytes.len()).step_by(37) {
+            let mut corrupt = bytes.clone();
+            corrupt[pos] = 255;
+            compare(&corrupt, GameId(1));
+        }
+        let c = Cancel::default();
+        c.cancel();
+        assert!(decode_record_occurrences(&bytes, GameId(1), &c).is_err());
     }
 }
