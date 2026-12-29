@@ -1,0 +1,96 @@
+name: Published driver lab — official SCID reference
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/plybyte-040-cross-format]
+    paths: ['.github/workflows/published-driver-lab-official-scid.yml']
+permissions:
+  contents: read
+jobs:
+  scid:
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich, standard]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: fat
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+      LC_ALL: C.UTF-8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Verified actual native source and independent projected oracle
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          { git rev-parse HEAD; rustc +1.97.1 -vV; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          python3 research/published-driver-lab/verify-locks.py
+          cp research/published-driver-lab/current/Cargo.lock evidence/current.Cargo.lock
+          cp research/published-driver-lab/legacy-cbvault/Cargo.lock evidence/cbvault.Cargo.lock
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/public"
+          cp "$RUNNER_TEMP/public/verified.json" evidence/source-members.json
+          stem=$(python3 -c 'import json,sys; print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["stem"])' "${{ matrix.tier }}")
+          n=$(python3 -c 'import json,sys; print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["games"])' "${{ matrix.tier }}")
+          lab=research/published-driver-lab
+          cargo +1.97.1 build --release --locked --manifest-path "$lab/legacy-cbvault/Cargo.toml" --target-dir "$RUNNER_TEMP/legacy"
+          cargo +1.97.1 build --release --locked --manifest-path "$lab/current/Cargo.toml" --bin published-official-reference --bin published-project-mainlines --target-dir "$RUNNER_TEMP/current"
+          "$RUNNER_TEMP/legacy/release/published-driver-lab-cbvault" cbvault-stage "$RUNNER_TEMP/public/native/$stem.cbh" "$RUNNER_TEMP/stage" "$n" 15 > evidence/stage.json
+          "$RUNNER_TEMP/current/release/published-project-mainlines" "$RUNNER_TEMP/stage/source.jsonl" "$RUNNER_TEMP/projected.pgn" > evidence/mainline-projection.json
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install 'chess==1.11.2'
+          "$RUNNER_TEMP/venv/bin/python" research/current-driver-bench/external/realistic.py "$RUNNER_TEMP/projected.pgn" "$RUNNER_TEMP/corpus"
+          cp "$RUNNER_TEMP/corpus/"{oracle,derivation}.json evidence/
+          sha256sum "$RUNNER_TEMP/corpus/common.pgn" > evidence/corpus.sha256
+      - name: Official native SCID pinned current HEAD only in isolated upstream checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update -qq
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- install -y tcl-dev tk-dev
+          rev=4a0d935680980ef135db089d7292bac18f76b1ca
+          s="$RUNNER_TEMP/upstream-scid"
+          git init -q "$s"; git -C "$s" fetch --depth=1 https://github.com/benini/scid.git "$rev"; git -C "$s" checkout --detach FETCH_HEAD
+          test "$(git -C "$s" rev-parse HEAD)" = "$rev"
+          printf 'Official SCID default-branch exact %s\n' "$rev" > evidence/references.txt
+          cp research/current-driver-bench/external/scid.cpp "$s/plybyte_external_bench.cpp"
+          cat >> "$s/CMakeLists.txt" <<'CMAKE'
+          add_executable(plybyte_external_bench ${SCID_SRC} plybyte_external_bench.cpp)
+          target_compile_definitions(plybyte_external_bench PRIVATE main=scid_application_main)
+          target_include_directories(plybyte_external_bench PRIVATE ${TCL_INCLUDE_PATH} "${CMAKE_CURRENT_SOURCE_DIR}/src")
+          target_link_libraries(plybyte_external_bench PRIVATE polyglot ${CMAKE_THREAD_LIBS_INIT} ${TCL_LIBRARY})
+          set_property(TARGET plybyte_external_bench PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE True)
+          CMAKE
+          cmake -S "$s" -B "$RUNNER_TEMP/scid-build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/scid-build" --target plybyte_external_bench --parallel 2
+          (cd "$RUNNER_TEMP/corpus"; /usr/bin/time -v -o "$GITHUB_WORKSPACE/evidence/scid-import.resources.txt" "$RUNNER_TEMP/scid-build/plybyte_external_bench" import SCID5 official.si5) > evidence/scid-import.json
+          /usr/bin/time -v -o evidence/official-scid.resources.txt "$RUNNER_TEMP/scid-build/plybyte_external_bench" query SCID5 "$RUNNER_TEMP/corpus/official.si5" > evidence/official-scid.result.json
+          python3 -c 'import json; assert json.load(open("evidence/scid-import.json"))["games"]==json.load(open("evidence/oracle.json"))["all"][0]'
+      - name: Same-host actual published PlyByte and ScidVault
+        shell: bash
+        run: |
+          set -euo pipefail
+          exe="$RUNNER_TEMP/current/release/published-official-reference"
+          work="$RUNNER_TEMP/corpus"
+          /usr/bin/time -v -o evidence/scidvault.resources.txt "$exe" scidvault "$work/official.si5" "$work/oracle.json" > evidence/scidvault.result.json
+          for profile in compact balanced extended; do
+            /usr/bin/time -v -o "evidence/$profile.resources.txt" "$exe" "$profile" "$work/$profile.pbyte" "$work/oracle.json" "$work/common.pgn" > "evidence/$profile.result.json"
+          done
+          du -ab "$work" > evidence/physical-bytes.txt
+          python3 research/current-driver-bench/external/verify.py evidence --engine scid
+      - name: Hash all raw receipts
+        if: always()
+        run: |
+          if test -d evidence; then find evidence -type f ! -name RESULTS-SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > evidence/RESULTS-SHA256SUMS; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: official-scid-${{ matrix.tier }}
+          path: evidence/
+          if-no-files-found: error

@@ -20,3 +20,9 @@ pgnvault-core = "=0.4.1"
 pgnvault-driver = "=0.4.1"
 serde_json = "1"
 sha2 = "=0.10.9"
+[[bin]]
+name = "published-official-reference"
+path = "../official_reference.rs"
+[[bin]]
+name = "published-project-mainlines"
+path = "../project_mainlines.rs"
