@@ -13,6 +13,6 @@ with p.open("rb") as f:
    m=re.fullmatch(rb'\[Site "(https://lichess\.org/[A-Za-z0-9]+)"\]\r?\n',line)
    if m is None:continue
    seen+=1;names.add(m.group(1))
-   if len(names)==524287:break
-assert len(names)==524287
-out.write_text(json.dumps({"source_record_at_threshold":n,"recognized_simple_unique_site_urls":len(names),"recognized_site_tags":seen,"si4_site_maximum_distinct_entries":524286,"capacity_exceeded":True,"note":"SI4 writer NameBuilder rejects new table ID+1 >= 2^19; no metadata removed."},indent=2)+"\n")
+   if len(names)==524288:break
+assert len(names)==524288
+out.write_text(json.dumps({"source_record_at_threshold":n,"recognized_simple_unique_site_urls":len(names),"recognized_site_tags":seen,"si4_site_maximum_distinct_entries":524287,"capacity_exceeded":True,"note":"SI4 writer NameBuilder rejects new table ID+1 >= 2^19; no metadata removed."},indent=2)+"\n")

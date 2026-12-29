@@ -25,7 +25,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.97.1 --profile minimal
-      - name: Same actual pinned 10M source
+      - name: Same actual pinned 10M source (verified site-cap census)
         shell: bash
         run: |
           set -euo pipefail
