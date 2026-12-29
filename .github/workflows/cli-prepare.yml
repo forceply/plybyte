@@ -1,0 +1,88 @@
+name: Standalone CLI 0.4.0 qualification
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/qualify-plybyte-cli-040]
+    paths: ['crates/plybyte-cli/**','.github/workflows/cli-prepare.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, id: linux-x64}
+          - {os: ubuntu-24.04-arm, id: linux-arm64}
+          - {os: macos-15, id: macos-arm64}
+          - {os: macos-15-intel, id: macos-x64}
+          - {os: windows-2025, id: windows-x64}
+          - {os: windows-11-arm, id: windows-arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.89.0 --profile minimal --component clippy
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact registry graph, strict CLI checks and actual feature contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python crates/plybyte-cli/tools/verify-lock.py
+          manifest=crates/plybyte-cli/Cargo.toml
+          cargo +1.89.0 clippy --locked --all-targets --all-features --manifest-path "$manifest" -- -D warnings
+          cargo +1.89.0 test --locked --all-features --manifest-path "$manifest" --test cli_contract
+          cargo +1.89.0 test --locked --no-default-features --manifest-path "$manifest" --test cli_contract
+      - name: Build and smoke exact released binary archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo +1.89.0 build --locked --release --all-features --manifest-path crates/plybyte-cli/Cargo.toml
+          exe=crates/plybyte-cli/target/release/plybyte
+          if [ "$RUNNER_OS" = Windows ]; then exe="$exe.exe"; fi
+          python crates/plybyte-cli/tools/package.py "$exe" "${{ matrix.id }}" out
+          cp crates/plybyte-cli/Cargo.lock out/Cargo.lock
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cli-${{ matrix.id }}
+          path: out/
+          if-no-files-found: error
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: rustup toolchain install 1.89.0 --profile minimal
+      - name: Actual public CBH and 2CBH current typed import parity
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          python3 scripts/verify-corpus.py smoke "$RUNNER_TEMP/public"
+          cp "$RUNNER_TEMP/public/verified.json" evidence/source-members.json
+          for ext in cbh 2cbh; do
+            PLYBYTE_NATIVE_SOURCE="$RUNNER_TEMP/public/native/realistic-25000.$ext" PLYBYTE_NATIVE_COUNT=25000 cargo +1.89.0 test --locked --manifest-path crates/plybyte-cli/Cargo.toml --test current_native current_cbvault_cli_direct_import -- --ignored --exact --nocapture 2>&1 | tee "evidence/$ext.txt"
+            grep -Fx 'CURRENT_CBV_DIRECT_OK records=25000' "evidence/$ext.txt"
+            grep -F 'test result: ok. 1 passed; 0 failed' "evidence/$ext.txt"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: cli-native-${{ matrix.os }}
+          path: evidence/
+          if-no-files-found: error
