@@ -1,0 +1,1 @@
+CURRENT_READER_OK records=3 old_receipt=true cursor=true new_receipt=true atomic_cancel=true compact_reopen=true
