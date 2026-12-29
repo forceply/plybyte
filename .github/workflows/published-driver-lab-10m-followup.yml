@@ -1,0 +1,98 @@
+name: Actual 10M ordinary query and SI5 follow-up
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/plybyte-040-cross-format]
+    paths: ['.github/workflows/published-driver-lab-10m-followup.yml']
+permissions:
+  contents: read
+jobs:
+  scale:
+    strategy:
+      fail-fast: false
+      matrix:
+        arm: [balanced, scid5]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 210
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: fat
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+      LC_ALL: C.UTF-8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Same actual pinned 10M source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          { git rev-parse HEAD; rustc +1.97.1 -vV; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          test "$(df -Pk "$RUNNER_TEMP" | awk 'NR==2{print $4}')" -ge 29360128
+          command -v zstd >/dev/null || (sudo apt-get update && sudo apt-get install -y zstd)
+          curl -fL --retry 3 -o "$RUNNER_TEMP/lichess.zst" https://database.lichess.org/standard/lichess_db_standard_rated_2017-02.pgn.zst
+          python3 research/published-driver-lab/prepare-lichess.py "$RUNNER_TEMP/lichess.zst" "$RUNNER_TEMP/common.pgn" 10000000 evidence/corpus.json
+          echo "08889f4ab9d2e0067d4587b6c6307aa3d51b079ca417583857cde988e55788de  $RUNNER_TEMP/common.pgn" | sha256sum -c -
+          rm "$RUNNER_TEMP/lichess.zst"
+          python3 research/published-driver-lab/verify-locks.py
+          cp research/published-driver-lab/current/Cargo.lock evidence/consumer.Cargo.lock
+          cargo +1.97.1 build --locked --release --manifest-path research/published-driver-lab/current/Cargo.toml --bin published-driver-lab-current --target-dir "$RUNNER_TEMP/build"
+          sha256sum "$RUNNER_TEMP/build/release/published-driver-lab-current" > evidence/binary.sha256
+      - name: Native Balanced actual 10M, preserve default prepared-limit disposition
+        if: matrix.arm == 'balanced'
+        shell: bash
+        run: |
+          set -euo pipefail
+          /usr/bin/time -v -o evidence/resources.txt "$RUNNER_TEMP/build/release/published-driver-lab-current" balanced "$RUNNER_TEMP/common.pgn" "$RUNNER_TEMP/db" 10000000 3 > evidence/report.json 2> evidence/phases.txt
+      - name: Official SCID5 import and native ScidVault read-only actual 10M
+        if: matrix.arm == 'scid5'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 research/published-driver-lab/si4-name-census.py "$RUNNER_TEMP/common.pgn" evidence/si4-name-census.json
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update -qq
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- install -y tcl-dev tk-dev
+          rev=4a0d935680980ef135db089d7292bac18f76b1ca
+          s="$RUNNER_TEMP/upstream-scid"
+          git init -q "$s"; git -C "$s" fetch --depth=1 https://github.com/benini/scid.git "$rev"; git -C "$s" checkout --detach FETCH_HEAD
+          test "$(git -C "$s" rev-parse HEAD)" = "$rev"
+          echo "$rev" > evidence/official-scid-revision.txt
+          cp research/current-driver-bench/external/scid.cpp "$s/plybyte_external_bench.cpp"
+          cat >> "$s/CMakeLists.txt" <<'CMAKE'
+          add_executable(plybyte_external_bench ${SCID_SRC} plybyte_external_bench.cpp)
+          target_compile_definitions(plybyte_external_bench PRIVATE main=scid_application_main)
+          target_include_directories(plybyte_external_bench PRIVATE ${TCL_INCLUDE_PATH} "${CMAKE_CURRENT_SOURCE_DIR}/src")
+          target_link_libraries(plybyte_external_bench PRIVATE polyglot ${CMAKE_THREAD_LIBS_INIT} ${TCL_LIBRARY})
+          set_property(TARGET plybyte_external_bench PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE True)
+          CMAKE
+          cmake -S "$s" -B "$RUNNER_TEMP/scid-build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/scid-build" --target plybyte_external_bench --parallel 2
+          mkdir "$RUNNER_TEMP/scid-db"
+          (cd "$RUNNER_TEMP"; /usr/bin/time -v -o "$GITHUB_WORKSPACE/evidence/scid5-import.resources.txt" "$RUNNER_TEMP/scid-build/plybyte_external_bench" import SCID5 "$RUNNER_TEMP/scid-db/official.si5") > evidence/scid5-import.json
+          python3 -c 'import json; assert json.load(open("evidence/scid5-import.json"))["games"]==10000000'
+          /usr/bin/time -v -o evidence/resources.txt "$RUNNER_TEMP/build/release/published-driver-lab-current" scidvault-existing "$RUNNER_TEMP/scid-db/official.si5" "$RUNNER_TEMP/db" 10000000 3 > evidence/report.json 2> evidence/phases.txt
+          du -ab "$RUNNER_TEMP/scid-db" > evidence/scid5-physical-bytes.txt
+      - name: Exact normal logical output gate
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          r=json.load(open('evidence/report.json'))['measurements']
+          assert r['game_count']==10000000 and r['plies']==672654509
+          assert r['mainline_sha256']=='831faca2e3c9165122c28c6e8e44c0e1da6e01795a4e640a87ab3a52ba09d513'
+          PY
+      - name: Preserve partial evidence always
+        if: always()
+        shell: bash
+        run: |
+          if test -f "$RUNNER_TEMP/db/checkpoint.json"; then cp "$RUNNER_TEMP/db/checkpoint.json" evidence/checkpoint.json; fi
+          if test -d evidence; then find evidence -type f ! -name RESULTS-SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > evidence/RESULTS-SHA256SUMS; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: actual-10m-followup-${{ matrix.arm }}
+          path: evidence/
+          if-no-files-found: error

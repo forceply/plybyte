@@ -299,9 +299,18 @@ where
             json!({"output":ordinary,"first_after_catalogue_ns":first,"samples_ns":samples}),
         );
         let t = Instant::now();
-        let prepared = db
-            .read(&c, |s| s.prepare_opening(&all, &target, Default::default()))
-            .unwrap();
+        let prepared = match db.read(&c, |s| s.prepare_opening(&all, &target, Default::default())) {
+            Ok(p) => p,
+            Err(e)
+                if chessdb::read::ClassifiedError::kind(&e)
+                    == chessdb::read::ErrorKind::ResourceLimit =>
+            {
+                eprintln!("phase=prepared-opening-resource-limit {label}");
+                query_results.insert(format!("{label}_prepared"),json!({"status":"resource-limit","preparation_ns":ns(t),"limits":{"retained_bytes":64*1024*1024,"working_bytes":128*1024*1024,"matches":16_000_000}}));
+                continue;
+            }
+            Err(e) => panic!("unexpected prepared opening error {label}: {e:?}"),
+        };
         let prep_ns = ns(t);
         let (out, samples, first) = sample(repeats, || {
             db.read(&c, |s| {
@@ -485,6 +494,11 @@ fn main() {
             report["open_and_ingest_ns"] = json!(ns(t));
             report["stored_bytes"] = json!(file_bytes(source));
             report["measurements"] = run(&db, n, repeats);
+            fs::write(
+                work.join("checkpoint.json"),
+                serde_json::to_vec(&report).unwrap(),
+            )
+            .unwrap();
             report["canonical_file_export"] = file_export(&work.join("export.pgn"), n, |out| {
                 db.export_canonical_to_writer(db.snapshot(), CanonicalWriterConfig::default(), out)
                     .unwrap();
@@ -506,6 +520,11 @@ fn main() {
             report["index_bytes"] = json!(stats.index_bytes);
             report["peak_scratch_bytes"] = json!(stats.peak_scratch_bytes);
             report["measurements"] = run(&db, n, repeats);
+            fs::write(
+                work.join("checkpoint.json"),
+                serde_json::to_vec(&report).unwrap(),
+            )
+            .unwrap();
         }
         #[cfg(feature = "legacy-cbvault")]
         "cbvault" => {
@@ -514,6 +533,11 @@ fn main() {
             report["open_ns"] = json!(ns(t));
             report["stored_bytes"] = json!(cs_family_bytes(source));
             report["measurements"] = run(&db, n, repeats);
+            fs::write(
+                work.join("checkpoint.json"),
+                serde_json::to_vec(&report).unwrap(),
+            )
+            .unwrap();
         }
         #[cfg(feature = "legacy-cbvault")]
         "cbvault-stage" => {
@@ -553,6 +577,14 @@ fn main() {
             report["stage"] = json!({"records":count,"mainline_sha256":format!("{:x}",digest.finalize()),"bytes":file_bytes(&out_path),"decode_serialize_flush_ns":elapsed,"fsync_ns":ns(t),"coverage":coverage,"catalogue":catalogue});
         }
         #[cfg(feature = "current")]
+        "scidvault-existing" => {
+            let t = Instant::now();
+            let db = scidvault::Database::open(source, Default::default(), &c).unwrap();
+            report["open_ns"] = json!(ns(t));
+            report["stored_bytes"] = json!(file_bytes(source.parent().unwrap()));
+            report["measurements"] = run(&db, n, repeats);
+        }
+        #[cfg(feature = "current")]
         "scidvault" => {
             // Same PGN corpus projected into authored records for separate
             // fresh SI4 export. Keep this preparation and export costs visible.
@@ -590,6 +622,11 @@ fn main() {
             report["open_ns"] = json!(ns(t));
             report["stored_bytes"] = json!(file_bytes(&dst));
             report["measurements"] = run(&db, n, repeats);
+            fs::write(
+                work.join("checkpoint.json"),
+                serde_json::to_vec(&report).unwrap(),
+            )
+            .unwrap();
         }
         #[cfg(feature = "current")]
         "compact" | "balanced" | "extended" => {
@@ -636,12 +673,23 @@ fn main() {
                 _ => panic!("unsupported source"),
             };
             report["create_and_import_ns"] = json!(ns(t));
+            report["durable_records"] = json!(n);
+            fs::write(
+                work.join("checkpoint.json"),
+                serde_json::to_vec(&report).unwrap(),
+            )
+            .unwrap();
             eprintln!("phase=profile-build records={n}");
             let t = Instant::now();
             if profile != plybyte::ProfileOptions::COMPACT {
                 db.set_profile(snapshot, profile, &c).unwrap();
             }
             report["profile_build_ns"] = json!(ns(t));
+            fs::write(
+                work.join("checkpoint.json"),
+                serde_json::to_vec(&report).unwrap(),
+            )
+            .unwrap();
             if n <= 1_000_000 {
                 let compact_copy = work.join("distribution.pbyte");
                 let t = Instant::now();
@@ -656,6 +704,11 @@ fn main() {
             report["open_ns"] = json!(ns(t));
             report["stored_bytes"] = json!(file_bytes(&dst));
             report["measurements"] = run(&db, n, repeats);
+            fs::write(
+                work.join("checkpoint.json"),
+                serde_json::to_vec(&report).unwrap(),
+            )
+            .unwrap();
             if source.extension().and_then(|v| v.to_str()) == Some("pgn") {
                 eprintln!("phase=canonical-export");
                 report["canonical_file_export"] = file_export(&work.join("export.pgn"), n, |out| {
