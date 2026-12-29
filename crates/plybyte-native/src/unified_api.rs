@@ -7507,7 +7507,13 @@ impl UnifiedLab {
         target: ProfileOptions,
         c: &Cancel,
     ) -> Result<Snapshot> {
-        self.change_profile(expected, target, false, c)
+        self.change_profile(
+            expected,
+            target,
+            false,
+            occurrence_index::Policy::default(),
+            c,
+        )
     }
 
     /// Atomically rebuild the current production profile's accelerators from
@@ -7515,7 +7521,33 @@ impl UnifiedLab {
     /// occurrence coverage).
     pub fn rebuild_profile(&self, expected: Snapshot, c: &Cancel) -> Result<Snapshot> {
         let current = self.read(|p, _| p.profile())?;
-        self.change_profile(expected, current, true, c)
+        self.change_profile(
+            expected,
+            current,
+            true,
+            occurrence_index::Policy::default(),
+            c,
+        )
+    }
+
+    /// Research-only isolated candidate construction. Keep the exact
+    /// production occurrence codec, ranking threshold and span, changing
+    /// only the cap. Never distribute these experimental profile copies.
+    #[cfg(feature = "research")]
+    pub(crate) fn research_extended_cap(
+        &self,
+        expected: Snapshot,
+        cap: u32,
+        c: &Cancel,
+    ) -> Result<Snapshot> {
+        if !matches!(cap, 128 | 1024) {
+            return Err(Error::Invalid("unsupported research cap".into()));
+        }
+        let policy = occurrence_index::Policy {
+            max_selected: cap,
+            ..occurrence_index::Policy::default()
+        };
+        self.change_profile(expected, ProfileOptions::EXTENDED, true, policy, c)
     }
 
     fn change_profile(
@@ -7523,6 +7555,7 @@ impl UnifiedLab {
         expected: Snapshot,
         target: ProfileOptions,
         rebuild: bool,
+        occurrence_policy: occurrence_index::Policy,
         c: &Cancel,
     ) -> Result<Snapshot> {
         if self.read_only {
@@ -7619,13 +7652,7 @@ impl UnifiedLab {
                     c,
                 )?;
                 research_metadata::configure(self.tables, &mut t, sid, AccelLane::Prod, c)?;
-                occurrence_index::configure(
-                    self.tables,
-                    &mut t,
-                    sid,
-                    occurrence_index::Policy::default(),
-                    c,
-                )?;
+                occurrence_index::configure(self.tables, &mut t, sid, occurrence_policy, c)?;
             }
         }
         if target.material_bounds {

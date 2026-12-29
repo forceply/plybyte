@@ -93,3 +93,7 @@ required-features = ["native"]
 [[example]]
 name = "prod_profile_matrix"
 required-features = ["native"]
+
+[[example]]
+name = "occurrence_profile_pareto"
+required-features = ["native", "research"]

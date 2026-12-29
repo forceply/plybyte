@@ -341,6 +341,17 @@ impl NativeDatabase {
     ) -> plybyte_core::Result<Snapshot> {
         self.inner.set_profile(expected, profile, c)
     }
+    /// Isolated research-only cap experiment. Not a supported storage profile.
+    #[doc(hidden)]
+    #[cfg(feature = "research")]
+    pub fn research_extended_cap(
+        &self,
+        expected: Snapshot,
+        cap: u32,
+        c: &Cancel,
+    ) -> plybyte_core::Result<Snapshot> {
+        self.inner.research_extended_cap(expected, cap, c)
+    }
     /// Atomically rebuild all accelerators for the active production profile
     /// from authoritative logical records.
     pub fn rebuild_profile(

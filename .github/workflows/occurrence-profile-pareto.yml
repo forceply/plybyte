@@ -1,0 +1,60 @@
+name: Research occurrence profile Pareto
+on:
+  push:
+    branches: [research/occurrence-profile-pareto]
+    paths:
+      - 'crates/plybyte/examples/occurrence_profile_pareto.rs'
+      - 'crates/plybyte-native/src/**'
+      - '.github/workflows/occurrence-profile-pareto.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screen:
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [rich, standard]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: fat
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+      TIER: ${{ matrix.tier }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal --component rustfmt
+      - name: Verify exact public input, compile and stage Compact source
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          { git rev-parse HEAD; rustc +1.97.1 -vV; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          cp Cargo.lock evidence/Cargo.lock
+          python3 scripts/verify-corpus.py "$TIER" "$RUNNER_TEMP/public-native"
+          cp "$RUNNER_TEMP/public-native/verified.json" evidence/source-members.json
+          stem=$(python3 -c 'import json,sys;print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["stem"])' "$TIER")
+          cargo +1.97.1 fmt --all --check
+          cargo +1.97.1 build --release --locked -p plybyte-cli --target-dir "$RUNNER_TEMP/plybyte-build"
+          cargo +1.97.1 build --release --locked -p plybyte --features research --example occurrence_profile_pareto --target-dir "$RUNNER_TEMP/plybyte-build"
+          cli="$RUNNER_TEMP/plybyte-build/release/plybyte"
+          exe="$RUNNER_TEMP/plybyte-build/release/examples/occurrence_profile_pareto"
+          sha256sum "$cli" "$exe" > evidence/binaries.sha256
+          "$cli" create "$RUNNER_TEMP/source.pbyte" compact > evidence/source-create.json
+          /usr/bin/time -v -o evidence/import.resources.txt "$cli" import "$RUNNER_TEMP/source.pbyte" "$RUNNER_TEMP/public-native/native/$stem.cbh" > evidence/source-import.json
+          df -h "$RUNNER_TEMP" > evidence/disk-before.txt
+      - name: Current profiles and bounded selective cap research
+        run: |
+          set -euo pipefail
+          exe="$RUNNER_TEMP/plybyte-build/release/examples/occurrence_profile_pareto"
+          /usr/bin/time -v -o evidence/pareto.resources.txt "$exe" "$RUNNER_TEMP/source.pbyte" "$RUNNER_TEMP/pareto-work" > evidence/pareto.json 2> evidence/pareto.stderr
+          df -h "$RUNNER_TEMP" > evidence/disk-after.txt
+          sha256sum evidence/pareto.json evidence/pareto.resources.txt evidence/source-members.json > evidence/RESULTS-SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: occurrence-profile-pareto-${{ matrix.tier }}
+          path: evidence
