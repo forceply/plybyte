@@ -1,0 +1,68 @@
+{
+  "source_revision": "e1f08a8135f4f011e482694c32b269e162acc695",
+  "version": "0.4.0",
+  "run_id": "52571391594",
+  "scope": "rust-core-only",
+  "files": [
+    {
+      "path": "cargo/plybyte-0.4.0.crate",
+      "sha256": "65dbed50ee86f0d35b7fb776afb5397c1beaf073e229c0fc618a25b2c8cdbceb",
+      "bytes": 23763
+    },
+    {
+      "path": "cargo/plybyte-core-0.4.0.crate",
+      "sha256": "7034d1dd35733c614c211149b85c405c34a30cd77dc286f0066a8d7c2d3ab59f",
+      "bytes": 8613
+    },
+    {
+      "path": "cargo/plybyte-heed3-0.4.0.crate",
+      "sha256": "067a04ea944510496c11de912b6aa8ab7f18f79b455d4a98b7fd1fbedb539654",
+      "bytes": 78132
+    },
+    {
+      "path": "cargo/plybyte-index-0.4.0.crate",
+      "sha256": "ef1beab5b4d0dbbaab969747607a2c51ef9d3982a7f25d786cd4762f80754fd4",
+      "bytes": 92940
+    },
+    {
+      "path": "cargo/plybyte-lmdb-sys-0.4.0.crate",
+      "sha256": "715504a1aa1b43421241e896b1abc9a271109a678801b06f3cd38809be3a3f29",
+      "bytes": 159410
+    },
+    {
+      "path": "cargo/plybyte-native-0.4.0.crate",
+      "sha256": "a65c6a5cf3d2d8eed69c0eadf8c0a580932c30cf10a7f71e4b3b4865c6e660e1",
+      "bytes": 168254
+    },
+    {
+      "path": "receipts/linux-arm64.json",
+      "sha256": "cdc14cad4b95f99856cd6f21a9ad7e5b7817b996de0b2fabcb2055708bcfcde7",
+      "bytes": 2445
+    },
+    {
+      "path": "receipts/linux-x64.json",
+      "sha256": "cdc14cad4b95f99856cd6f21a9ad7e5b7817b996de0b2fabcb2055708bcfcde7",
+      "bytes": 2445
+    },
+    {
+      "path": "receipts/macos-arm64.json",
+      "sha256": "cdc14cad4b95f99856cd6f21a9ad7e5b7817b996de0b2fabcb2055708bcfcde7",
+      "bytes": 2445
+    },
+    {
+      "path": "receipts/macos-x64.json",
+      "sha256": "cdc14cad4b95f99856cd6f21a9ad7e5b7817b996de0b2fabcb2055708bcfcde7",
+      "bytes": 2445
+    },
+    {
+      "path": "receipts/windows-arm64.json",
+      "sha256": "cad2a506426279f4dd6cf0fee95f69f38d6cfb44ffde0616e4efdf40fac4ead7",
+      "bytes": 2519
+    },
+    {
+      "path": "receipts/windows-x64.json",
+      "sha256": "cad2a506426279f4dd6cf0fee95f69f38d6cfb44ffde0616e4efdf40fac4ead7",
+      "bytes": 2519
+    }
+  ]
+}

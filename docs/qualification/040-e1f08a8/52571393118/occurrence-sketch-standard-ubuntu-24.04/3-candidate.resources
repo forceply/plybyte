@@ -1,0 +1,23 @@
+	Command being timed: "/home/runner/work/_temp/candidate-build/release/examples/occurrence_sketch_qualification /home/runner/work/_temp/source.pbyte /home/runner/work/_temp/3-candidate-db"
+	User time (seconds): 590.30
+	System time (seconds): 12.24
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 10:12.82
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 5962208
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 2
+	Minor (reclaiming a frame) page faults: 1797588
+	Voluntary context switches: 27597
+	Involuntary context switches: 4163
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 9982856
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

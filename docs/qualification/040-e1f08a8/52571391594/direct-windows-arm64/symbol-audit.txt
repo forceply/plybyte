@@ -1,0 +1,4 @@
+SYMBOL AUDIT (C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\bin\Hostx86\x86\dumpbin.exe /symbols): D:\a\_temp\direct-publication\consumer-target\debug\build\plybyte-lmdb-sys-cc6ac69eac0c5a6a\out\libpg_mdb.a
+  total_defined_global_symbols=95 pg_mdb_symbols=89 unprefixed_lmdb_symbols=0
+PASS: zero unprefixed LMDB symbols; 89 pg_mdb_* exports verified.
+  sample_pg_mdb: pg_mdb_cmp, pg_mdb_cursor_close, pg_mdb_cursor_count, pg_mdb_cursor_dbi, pg_mdb_cursor_del, pg_mdb_cursor_get, pg_mdb_cursor_is_db, pg_mdb_cursor_open

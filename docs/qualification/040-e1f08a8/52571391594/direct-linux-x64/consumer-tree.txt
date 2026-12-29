@@ -1,0 +1,119 @@
+plybyte-direct-consumer v0.0.0 (/home/runner/work/_temp/direct-publication/consumer)
+[2m├──[0m chessdb v0.5.0
+[2m│[0m   [2m├──[0m gigachess v0.6.1
+[2m│[0m   [2m│[0m   [2m└──[0m arrayvec v0.7.8
+[2m│[0m   [2m├──[0m serde v1.0.230
+[2m│[0m   [2m│[0m   [2m├──[0m serde_core v1.0.230
+[2m│[0m   [2m│[0m   [2m└──[0m serde_derive v1.0.230 (proc-macro)
+[2m│[0m   [2m│[0m   [2m [0m   [2m├──[0m proc-macro2 v1.0.107
+[2m│[0m   [2m│[0m   [2m [0m   [2m│[0m   [2m└──[0m unicode-ident v1.0.27
+[2m│[0m   [2m│[0m   [2m [0m   [2m├──[0m quote v1.0.47
+[2m│[0m   [2m│[0m   [2m [0m   [2m│[0m   [2m└──[0m proc-macro2 v1.0.107 [33m[2m(*)[39m[22m
+[2m│[0m   [2m│[0m   [2m [0m   [2m└──[0m syn v3.0.10
+[2m│[0m   [2m│[0m   [2m [0m   [2m [0m   [2m├──[0m proc-macro2 v1.0.107 [33m[2m(*)[39m[22m
+[2m│[0m   [2m│[0m   [2m [0m   [2m [0m   [2m├──[0m quote v1.0.47 [33m[2m(*)[39m[22m
+[2m│[0m   [2m│[0m   [2m [0m   [2m [0m   [2m└──[0m unicode-ident v1.0.27
+[2m│[0m   [2m└──[0m unicode-normalization v0.1.26
+[2m│[0m   [2m [0m   [2m└──[0m tinyvec v1.13.3
+[2m├──[0m gigachess v0.6.1 [33m[2m(*)[39m[22m
+[2m├──[0m plybyte v0.4.0
+[2m│[0m   [2m├──[0m chessdb v0.5.0 [33m[2m(*)[39m[22m
+[2m│[0m   [2m├──[0m plybyte-core v0.4.0
+[2m│[0m   [2m│[0m   [2m├──[0m chessdb v0.5.0 [33m[2m(*)[39m[22m
+[2m│[0m   [2m│[0m   [2m├──[0m gigachess v0.6.1 [33m[2m(*)[39m[22m
+[2m│[0m   [2m│[0m   [2m├──[0m pgnvault-core v0.4.1
+[2m│[0m   [2m│[0m   [2m│[0m   [2m├──[0m flate2 v1.1.11
+[2m│[0m   [2m│[0m   [2m│[0m   [2m│[0m   [2m├──[0m crc32fast v1.5.6
+[2m│[0m   [2m│[0m   [2m│[0m   [2m│[0m   [2m│[0m   [2m└──[0m cfg-if v1.0.5
+[2m│[0m   [2m│[0m   [2m│[0m   [2m│[0m   [2m└──[0m miniz_oxide v0.9.1
+[2m│[0m   [2m│[0m   [2m│[0m   [2m│[0m   [2m [0m   [2m├──[0m adler2 v2.0.1
+[2m│[0m   [2m│[0m   [2m│[0m   [2m│[0m   [2m [0m   [2m└──[0m simd-adler32 v0.3.10
+[2m│[0m   [2m│[0m   [2m│[0m   [2m├──[0m gigachess v0.6.1 [33m[2m(*)[39m[22m
+[2m│[0m   [2m│[0m   [2m│[0m   [2m└──[0m ruzstd v0.9.1
+[2m│[0m   [2m│[0m   [2m│[0m   [2m [0m   [2m└──[0m twox-hash v2.1.5
+[2m│[0m   [2m│[0m   [2m├──[0m pgnvault-driver v0.4.1
+[2m│[0m   [2m│[0m   [2m│[0m   [2m├──[0m chessdb v0.5.0 [33m[2m(*)[39m[22m
+[2m│[0m   [2m│[0m   [2m│[0m   [2m├──[0m chessdb-exec v0.5.0
+[2m│[0m   [2m│[0m   [2m│[0m   [2m│[0m   [2m├──[0m chessdb v0.5.0 [33m[2m(*)[39m[22m
+[2m│[0m   [2m│[0m   [2m│[0m   [2m│[0m   [2m└──[0m gigachess v0.6.1 [33m[2m(*)[39m[22m
+[2m│[0m   [2m│[0m   [2m│[0m   [2m├──[0m gigachess v0.6.1 [33m[2m(*)[39m[22m
+[2m│[0m   [2m│[0m   [2m│[0m   [2m└──[0m pgnvault-core v0.4.1 [33m[2m(*)[39m[22m
+[2m│[0m   [2m│[0m   [2m└──[0m serde v1.0.230 [33m[2m(*)[39m[22m
+[2m│[0m   [2m└──[0m plybyte-native v0.4.0
+[2m│[0m   [2m [0m   [2m├──[0m bincode v1.3.3
+[2m│[0m   [2m [0m   [2m│[0m   [2m└──[0m serde v1.0.230 [33m[2m(*)[39m[22m
+[2m│[0m   [2m [0m   [2m├──[0m chessdb v0.5.0 [33m[2m(*)[39m[22m
+[2m│[0m   [2m [0m   [2m├──[0m chessdb-exec v0.5.0 [33m[2m(*)[39m[22m
+[2m│[0m   [2m [0m   [2m├──[0m getrandom v0.3.4
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m cfg-if v1.0.5
+[2m│[0m   [2m [0m   [2m│[0m   [2m└──[0m libc v0.2.191
+[2m│[0m   [2m [0m   [2m├──[0m gigachess v0.6.1 [33m[2m(*)[39m[22m
+[2m│[0m   [2m [0m   [2m├──[0m plybyte-core v0.4.0 [33m[2m(*)[39m[22m
+[2m│[0m   [2m [0m   [2m├──[0m plybyte-heed3 v0.4.0
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m aead v0.5.2
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m├──[0m crypto-common v0.1.7
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m│[0m   [2m├──[0m generic-array v0.14.7
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m│[0m   [2m│[0m   [2m├──[0m serde v1.0.230 [33m[2m(*)[39m[22m
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m│[0m   [2m│[0m   [2m└──[0m typenum v1.20.1
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m│[0m   [2m│[0m   [34m[1m[build-dependencies][39m[22m
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m│[0m   [2m│[0m   [1m[34m└──[0m version_check v0.9.5
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m│[0m   [2m└──[0m typenum v1.20.1
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m└──[0m generic-array v0.14.7 [33m[2m(*)[39m[22m
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m bitflags v2.13.2
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m└──[0m serde_core v1.0.230
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m byteorder v1.5.1
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m generic-array v0.14.7 [33m[2m(*)[39m[22m
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m heed-traits v0.20.0
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m heed-types v0.21.0
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m├──[0m byteorder v1.5.1
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m└──[0m heed-traits v0.20.0
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m libc v0.2.191
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m once_cell v1.21.4
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m page_size v0.6.0
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m└──[0m libc v0.2.191
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m plybyte-lmdb-sys v0.4.0
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m└──[0m libc v0.2.191
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [34m[1m[build-dependencies][39m[22m
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [1m[34m└──[0m cc v1.12.0
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [1m[34m [0m   [2m├──[0m find-msvc-tools v0.1.16
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [1m[34m [0m   [2m└──[0m shlex v2.0.1
+[2m│[0m   [2m [0m   [2m│[0m   [2m└──[0m synchronoise v1.0.1
+[2m│[0m   [2m [0m   [2m│[0m   [2m [0m   [2m└──[0m crossbeam-queue v0.3.14
+[2m│[0m   [2m [0m   [2m│[0m   [2m [0m   [2m [0m   [2m└──[0m crossbeam-utils v0.8.23
+[2m│[0m   [2m [0m   [2m├──[0m plybyte-index v0.4.0
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m chessdb v0.5.0 [33m[2m(*)[39m[22m
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m chessdb-exec v0.5.0 [33m[2m(*)[39m[22m
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m gigachess v0.6.1 [33m[2m(*)[39m[22m
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m miniz_oxide v0.8.9
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m└──[0m adler2 v2.0.1
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m plybyte-core v0.4.0 [33m[2m(*)[39m[22m
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m plybyte-heed3 v0.4.0 [33m[2m(*)[39m[22m
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m roaring v0.10.12
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m├──[0m bytemuck v1.25.2
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m└──[0m byteorder v1.5.1
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m serde_json v1.0.154
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m├──[0m itoa v1.0.19
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m├──[0m memchr v2.8.3
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m├──[0m serde_core v1.0.230
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m└──[0m zmij v1.0.23
+[2m│[0m   [2m [0m   [2m│[0m   [2m├──[0m sha2 v0.10.9
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m├──[0m cfg-if v1.0.5
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m├──[0m cpufeatures v0.2.17
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m└──[0m digest v0.10.7
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m [0m   [2m├──[0m block-buffer v0.10.4
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m [0m   [2m│[0m   [2m└──[0m generic-array v0.14.7 [33m[2m(*)[39m[22m
+[2m│[0m   [2m [0m   [2m│[0m   [2m│[0m   [2m [0m   [2m└──[0m crypto-common v0.1.7 [33m[2m(*)[39m[22m
+[2m│[0m   [2m [0m   [2m│[0m   [2m└──[0m unicode-normalization v0.1.26 [33m[2m(*)[39m[22m
+[2m│[0m   [2m [0m   [2m├──[0m plybyte-lmdb-sys v0.4.0 [33m[2m(*)[39m[22m
+[2m│[0m   [2m [0m   [2m├──[0m serde v1.0.230 [33m[2m(*)[39m[22m
+[2m│[0m   [2m [0m   [2m├──[0m serde_json v1.0.154 [33m[2m(*)[39m[22m
+[2m│[0m   [2m [0m   [2m└──[0m sha2 v0.10.9 [33m[2m(*)[39m[22m
+[2m├──[0m plybyte-core v0.4.0 [33m[2m(*)[39m[22m
+[2m├──[0m plybyte-lmdb-sys v0.4.0 [33m[2m(*)[39m[22m
+[2m├──[0m serde_json v1.0.154 [33m[2m(*)[39m[22m
+[2m└──[0m sha2 v0.10.9 [33m[2m(*)[39m[22m
+[34m[1m[build-dependencies][39m[22m
+[1m[34m└──[0m cc v1.12.0 [33m[2m(*)[39m[22m
+[36m[1m[dev-dependencies][39m[22m
+[1m[36m└──[0m chessdb-conformance v0.5.0
+[1m[36m [0m   [2m└──[0m chessdb v0.5.0 [33m[2m(*)[39m[22m

@@ -1,0 +1,37 @@
+
+running 1 test
+test default_public_api_contract ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+POSITIVE DEFAULT-FEATURE CONSUMER TEST PASSED
+  REJECTED OK: native_unified_api_private (E0603)
+  REJECTED OK: native_runtime_guard_private (E0603)
+  REJECTED OK: native_sequence_support_private (E0603)
+  REJECTED OK: native_database_private (E0603)
+  REJECTED OK: native_encode_private (E0603)
+  REJECTED OK: native_decode_private (E0603)
+  REJECTED OK: native_decode_header_private (E0603)
+  REJECTED OK: native_index_options_hidden (E0432)
+  REJECTED OK: native_summary_mode_hidden (E0432)
+  REJECTED OK: native_unified_lab_hidden (E0432)
+  REJECTED OK: native_fragment_diag_hidden (E0432)
+  REJECTED OK: native_advanced_hidden (E0432)
+  REJECTED OK: native_research_hidden (E0432)
+  REJECTED OK: native_caps_no_indexes (E0609)
+  REJECTED OK: facade_cbvault_bridge_removed (E0432)
+  REJECTED OK: facade_native_import_removed (E0432)
+  REJECTED OK: facade_research_hidden (E0432)
+  REJECTED OK: facade_index_options_hidden (E0432)
+  REJECTED OK: facade_unified_lab_hidden (E0432)
+  REJECTED OK: facade_summary_mode_hidden (E0432)
+  REJECTED OK: facade_create_research_indexed (E0599)
+  REJECTED OK: facade_set_indexes (E0609)
+  REJECTED OK: facade_rebuild_indexes (E0609)
+  REJECTED OK: facade_prepare_indexed_copy (E0609)
+  REJECTED OK: facade_storage_adaptive_removed (E0599)
+  REJECTED OK: facade_storage_ext_adaptive_removed (E0599)
+  REJECTED OK: facade_profile_adaptive_removed (E0599)
+  REJECTED OK: facade_profile_ext_adaptive_removed (E0599)
+  REJECTED OK: sys_unprefixed_mdb_version_removed (E0425)
+CLEAN_API_AUDIT_PASSED: 1 positive + 29 compile-fail checks

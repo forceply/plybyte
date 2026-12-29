@@ -1,0 +1,85 @@
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded chessdb-conformance v0.5.0
+  Downloaded serde v1.0.230
+  Downloaded simd-adler32 v0.3.10
+  Downloaded chessdb v0.5.0
+  Downloaded serde_core v1.0.230
+  Downloaded serde_derive v1.0.230
+  Downloaded twox-hash v2.1.5
+  Downloaded crc32fast v1.5.6
+  Downloaded miniz_oxide v0.9.1
+  Downloaded chessdb-exec v0.5.0
+  Downloaded flate2 v1.1.11
+  Downloaded pgnvault-driver v0.4.1
+  Downloaded ruzstd v0.9.1
+  Downloaded pgnvault-core v0.4.1
+  Downloaded gigachess v0.6.1
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling serde_core v1.0.230
+   Compiling quote v1.0.47
+   Compiling syn v3.0.10
+   Compiling serde v1.0.230
+   Compiling version_check v0.9.5
+   Compiling generic-array v0.14.7
+   Compiling serde_derive v1.0.230
+   Compiling gigachess v0.6.1
+   Compiling cfg-if v1.0.5
+   Compiling arrayvec v0.7.8
+   Compiling typenum v1.20.1
+   Compiling adler2 v2.0.1
+   Compiling shlex v2.0.1
+   Compiling tinyvec v1.13.3
+   Compiling crc32fast v1.5.6
+   Compiling libc v0.2.191
+   Compiling find-msvc-tools v0.1.16
+   Compiling cc v1.12.0
+   Compiling unicode-normalization v0.1.26
+   Compiling crossbeam-utils v0.8.23
+   Compiling simd-adler32 v0.3.10
+   Compiling miniz_oxide v0.9.1
+   Compiling chessdb v0.5.0
+   Compiling plybyte-lmdb-sys v0.4.0 (/Users/runner/work/plybyte/plybyte/vendor/lmdb-master3-sys)
+   Compiling crypto-common v0.1.7
+   Compiling twox-hash v2.1.5
+   Compiling ruzstd v0.9.1
+   Compiling flate2 v1.1.11
+   Compiling byteorder v1.5.1
+   Compiling zmij v1.0.23
+   Compiling crossbeam-queue v0.3.14
+   Compiling pgnvault-core v0.4.1
+   Compiling chessdb-exec v0.5.0
+   Compiling block-buffer v0.10.4
+   Compiling plybyte-heed3 v0.4.0 (/Users/runner/work/plybyte/plybyte/vendor/heed3)
+   Compiling heed-traits v0.20.0
+   Compiling serde_json v1.0.154
+   Compiling heed-types v0.21.0
+   Compiling digest v0.10.7
+   Compiling pgnvault-driver v0.4.1
+   Compiling synchronoise v1.0.1
+   Compiling aead v0.5.2
+   Compiling page_size v0.6.0
+   Compiling bitflags v2.13.2
+   Compiling cpufeatures v0.2.17
+   Compiling bytemuck v1.25.2
+   Compiling once_cell v1.21.4
+   Compiling getrandom v0.3.4
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.3
+   Compiling roaring v0.10.12
+   Compiling sha2 v0.10.9
+   Compiling plybyte-core v0.4.0 (/Users/runner/work/plybyte/plybyte/crates/plybyte-core)
+   Compiling miniz_oxide v0.8.9
+   Compiling bincode v1.3.3
+   Compiling plybyte-index v0.4.0 (/Users/runner/work/plybyte/plybyte/crates/plybyte-index)
+   Compiling chessdb-conformance v0.5.0
+   Compiling plybyte-native v0.4.0 (/Users/runner/work/plybyte/plybyte/crates/plybyte-native)
+   Compiling plybyte v0.4.0 (/Users/runner/work/plybyte/plybyte/crates/plybyte)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 34s
+     Running tests/native_preview.rs (target/debug/deps/native_preview-8900c664ec6345d2)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.00s
+

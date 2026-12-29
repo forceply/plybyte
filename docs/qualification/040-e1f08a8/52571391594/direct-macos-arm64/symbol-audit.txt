@@ -1,0 +1,4 @@
+SYMBOL AUDIT (/usr/bin/nm -g): /Users/runner/work/_temp/direct-publication/consumer-target/debug/build/plybyte-lmdb-sys-d332a02d13d897c3/out/libpg_mdb.a
+  total_defined_global_symbols=88 pg_mdb_symbols=88 unprefixed_lmdb_symbols=0
+PASS: zero unprefixed LMDB symbols; 88 pg_mdb_* exports verified.
+  sample_pg_mdb: pg_mdb_cmp, pg_mdb_cursor_close, pg_mdb_cursor_count, pg_mdb_cursor_dbi, pg_mdb_cursor_del, pg_mdb_cursor_get, pg_mdb_cursor_is_db, pg_mdb_cursor_open
