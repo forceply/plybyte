@@ -1,0 +1,7 @@
+phase=begin arm=pgn-disk exact_records=10000000
+phase=query-catalogue records=10000000
+phase=opening-query
+
+thread 'main' (3534) panicked at ../main.rs:304:14:
+called `Result::unwrap()` on an `Err` value: ResourceLimit
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

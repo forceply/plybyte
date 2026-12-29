@@ -1,0 +1,22 @@
+scale (extended)	Actual 10M build/open/query/read/write attempt	﻿2026-12-29T20:38:24.8542373Z ##[group]Run set -euo pipefail
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8542681Z [36;1mset -euo pipefail[0m
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8542969Z [36;1mexe="$RUNNER_TEMP/build/release/published-driver-lab-current"[0m
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8543369Z [36;1m# Keep process peak RSS and explicit phase logging even on OOM/resource[0m
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8543776Z [36;1m# or unsupported capability. Three warm repeats at scale are a pilot;[0m
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8544201Z [36;1m# do not market p95 or across-host ratios as matched paired timings.[0m
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8544805Z [36;1m/usr/bin/time -v -o evidence/resources.txt "$exe" "extended" "$RUNNER_TEMP/common.pgn" "$RUNNER_TEMP/db" 10000000 3 > evidence/report.json 2> evidence/phases.txt[0m
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8545426Z [36;1mdu -ab "$RUNNER_TEMP/db" "$RUNNER_TEMP/common.pgn" > evidence/physical-bytes.txt[0m
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8545758Z [36;1mpython3 - <<'PY'[0m
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8545952Z [36;1mimport json[0m
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8546168Z [36;1mr=json.load(open('evidence/report.json'))[0m
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8546510Z [36;1massert r['measurements']['game_count']==10_000_000[0m
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8546767Z [36;1mPY[0m
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8584608Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8584917Z env:
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8585089Z   CARGO_BUILD_JOBS: 2
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8585280Z   CARGO_INCREMENTAL: 0
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8585661Z   CARGO_PROFILE_RELEASE_LTO: fat
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8585886Z   CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8586106Z   LC_ALL: C.UTF-8
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T20:38:24.8586281Z ##[endgroup]
+scale (extended)	Actual 10M build/open/query/read/write attempt	2026-12-29T21:16:38.5722489Z ##[error]Process completed with exit code 143.
