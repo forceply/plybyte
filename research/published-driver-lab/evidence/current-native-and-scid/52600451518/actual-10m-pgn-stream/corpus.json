@@ -1,0 +1,9 @@
+{
+  "source": "https://database.lichess.org/standard/lichess_db_standard_rated_2017-02.pgn.zst",
+  "source_sha256": "0d85d1c1ca6782fa3fae4aa2016835c0b60d51162aa84e6bfff8e4cb4af6285b",
+  "official_month_games": 10194939,
+  "selected_first_games": 10000000,
+  "selected_bytes": 9111409989,
+  "selected_sha256": "08889f4ab9d2e0067d4587b6c6307aa3d51b079ca417583857cde988e55788de",
+  "license": "CC0; unfiltered exact first N records; one Event tag at beginning of each source game"
+}

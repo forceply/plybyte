@@ -1,3 +1,5 @@
-18179528220	published-driver-native-standard	sha256:115405483accd1dcb33903e6e6834b98201a29783a42ddfa62746db7ca37e1a8
-18179066902	published-driver-native-rich	sha256:6ed85a2d36c3110810d0ab226b7c14071bb76e4fe7311a32ee172a97e7195b46
-18178674791	published-driver-native-smoke	sha256:6f8e80cdfaa4b51b0a67393e76d00cbdfd8c6d5e5df863442e20fe4ee978a455
+18183025002	published-driver-portable-rich	39465
+18182311916	published-driver-portable-smoke	38935
+18179528220	published-driver-native-standard	35987
+18179066902	published-driver-native-rich	34360
+18178674791	published-driver-native-smoke	34669

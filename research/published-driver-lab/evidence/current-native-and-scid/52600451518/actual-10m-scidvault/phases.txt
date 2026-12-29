@@ -1,0 +1,5 @@
+phase=begin arm=scidvault exact_records=10000000
+
+thread 'main' (3641) panicked at ../main.rs:582:84:
+called `Result::unwrap()` on an `Err` value: ResourceLimit
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

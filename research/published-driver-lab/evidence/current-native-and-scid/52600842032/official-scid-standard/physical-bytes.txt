@@ -1,0 +1,13 @@
+492568576	/home/runner/work/_temp/corpus/balanced.pbyte
+418381	/home/runner/work/_temp/corpus/official.sn5
+73632520	/home/runner/work/_temp/corpus/official.sg5
+2176	/home/runner/work/_temp/corpus/extended.pbyte-lock
+568434364	/home/runner/work/_temp/corpus/common.pgn
+381	/home/runner/work/_temp/corpus/derivation.json
+2176	/home/runner/work/_temp/corpus/compact.pbyte-lock
+55701856	/home/runner/work/_temp/corpus/official.si5
+713031680	/home/runner/work/_temp/corpus/extended.pbyte
+2176	/home/runner/work/_temp/corpus/balanced.pbyte-lock
+243646464	/home/runner/work/_temp/corpus/compact.pbyte
+1157	/home/runner/work/_temp/corpus/oracle.json
+2147441907	/home/runner/work/_temp/corpus

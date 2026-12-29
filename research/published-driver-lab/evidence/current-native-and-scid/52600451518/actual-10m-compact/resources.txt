@@ -1,0 +1,24 @@
+Command exited with non-zero status 101
+	Command being timed: "/home/runner/work/_temp/build/release/published-driver-lab-current compact /home/runner/work/_temp/common.pgn /home/runner/work/_temp/db 10000000 3"
+	User time (seconds): 496.73
+	System time (seconds): 171.08
+	Percent of CPU this job got: 44%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 25:07.74
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7646916
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 1
+	Minor (reclaiming a frame) page faults: 264655
+	Voluntary context switches: 331609
+	Involuntary context switches: 4241
+	Swaps: 0
+	File system inputs: 8
+	File system outputs: 2785237904
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 101
