@@ -1,0 +1,5 @@
+- [x] Identify full owned-header decode for the common same-term OR query; preserve existing single-field path.
+- [x] Add narrow borrowed two-name lane with canonical typed matcher.
+- [x] Test Unicode/missing, mixed scope, cursor/count/free, cancellation, corrupt required fields, supplemental uncertain fallback, mutations and reopen.
+- [ ] Qualify paired release source and exact page/header results on public 25k/100k/1M, broad unchanged guard and full hosted CI.
+- [ ] Record evidence and owner decision; no release until dependencies and independent gates are satisfied.
