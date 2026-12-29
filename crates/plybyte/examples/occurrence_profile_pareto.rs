@@ -186,6 +186,8 @@ struct Arm {
     ready_verified_ns: u64,
     covered: u64,
 }
+// Keep the independent source, policy and resource arguments explicit in this research harness.
+#[allow(clippy::too_many_arguments)]
 fn build_arm(
     src: &NativeDatabase,
     source_sid: Snapshot,
