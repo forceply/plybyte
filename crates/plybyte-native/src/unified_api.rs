@@ -7692,7 +7692,9 @@ impl UnifiedLab {
         let mut native_domain = NativeDomain::get(self.tables, &t, sid)?;
         native_domain.begin_rescan();
         let mut narrow = true;
-        for id in self.tables.ids(&t)? {
+        let ids = self.tables.ids(&t)?;
+        let records = ids.len();
+        for id in ids {
             c.check()?;
             let g = self.tables.game(&t, id)?;
             native_domain.observe(&g, self.tables.record_kind(&t, id)?);
@@ -7728,7 +7730,10 @@ impl UnifiedLab {
             }
             StorageProfile::Extended => {
                 let seeds = default_balanced_seeds();
-                research_hybrid::configure(
+                let occurrence_policy = occurrence_index::Policy::default();
+                let mut sketch =
+                    occurrence_index::FrequencySketch::for_profile(records, occurrence_policy);
+                research_hybrid::configure_with_observer(
                     self.tables,
                     &mut t,
                     sid,
@@ -7739,13 +7744,19 @@ impl UnifiedLab {
                         routed: true,
                     },
                     c,
+                    |k| {
+                        if let Some(sketch) = &mut sketch {
+                            sketch.observe(k);
+                        }
+                    },
                 )?;
                 research_metadata::configure(self.tables, &mut t, sid, AccelLane::Prod, c)?;
-                occurrence_index::configure(
+                occurrence_index::configure_with_sketch(
                     self.tables,
                     &mut t,
                     sid,
-                    occurrence_index::Policy::default(),
+                    occurrence_policy,
+                    sketch,
                     c,
                 )?;
             }

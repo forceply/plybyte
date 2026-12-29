@@ -191,9 +191,18 @@ fn observations(
     selected: &BTreeSet<Key>,
     c: &Cancel,
 ) -> Result<(BTreeSet<Key>, BTreeMap<Key, First>)> {
+    observations_with(g, selected, c, |_| {})
+}
+fn observations_with(
+    g: &Game,
+    selected: &BTreeSet<Key>,
+    c: &Cancel,
+    mut observe: impl FnMut(&Key),
+) -> Result<(BTreeSet<Key>, BTreeMap<Key, First>)> {
     let mut all = BTreeSet::new();
     let mut first = BTreeMap::new();
     Index::visit_game_positions(g, Scope::AllVariations, c, |k, h| {
+        observe(&k);
         all.insert(k);
         if all.len() > MAX_POS {
             return Err(Error::Invalid("research hybrid position limit".into()));
@@ -755,6 +764,16 @@ pub(super) fn configure(
     cfg: HybridConfig<'_>,
     c: &Cancel,
 ) -> Result<()> {
+    configure_with_observer(tables, t, sid, cfg, c, |_| {})
+}
+pub(super) fn configure_with_observer(
+    tables: Tables,
+    t: &mut RwTxn,
+    sid: Snapshot,
+    cfg: HybridConfig<'_>,
+    c: &Cancel,
+    mut observe: impl FnMut(&Key),
+) -> Result<()> {
     let HybridConfig {
         lane,
         starts,
@@ -896,7 +915,8 @@ pub(super) fn configure(
         }
         group = Some(g);
         hot_group = Some(hg);
-        let (positions, rows) = observations(&tables.game(t, id)?, &s.row_keys, c)?;
+        let (positions, rows) =
+            observations_with(&tables.game(t, id)?, &s.row_keys, c, &mut observe)?;
         for (k, first) in rows {
             first_rows
                 .entry(row_key(lane, &k, id))

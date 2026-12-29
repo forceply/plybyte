@@ -1,0 +1,89 @@
+name: Consolidated production occurrence sketch
+on:
+  push:
+    branches: [feat/qualify-plybyte-031-registry-convergence]
+    paths: ['.github/workflows/consolidated-occurrence-sketch.yml','crates/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paired-standard:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: fat
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+      BASE: a711f4780449ca15ce96dfe3a58a33650c8b57d5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal --component rustfmt
+      - run: rustup toolchain install 1.89.0 --profile minimal --component clippy
+      - name: Exact builds and strict checks
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          git fetch --no-tags origin "$BASE"
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE"
+          git worktree add --detach "$RUNNER_TEMP/candidate" HEAD
+          for arm in base candidate; do
+            git -C "$RUNNER_TEMP/$arm" apply "$GITHUB_WORKSPACE/scripts/research/occurrence-seal-measurement.patch"
+            cp scripts/research/occurrence-sketch-qualification.rs "$RUNNER_TEMP/$arm/crates/plybyte/examples/occurrence_sketch_qualification.rs"
+          done
+          sha256sum scripts/research/occurrence-sketch-qualification.rs scripts/research/occurrence-seal-measurement.patch > evidence/instrumentation.sha256
+          { git rev-parse HEAD; git -C "$RUNNER_TEMP/base" rev-parse HEAD; rustc +1.97.1 -vV; lscpu; free -m; } > evidence/environment.txt
+          cargo +1.97.1 fmt --all --check
+          cargo +1.97.1 test --locked -p plybyte-index --target-dir "$RUNNER_TEMP/check"
+          cargo +1.89.0 clippy --locked -p plybyte-index -p plybyte-native -p plybyte --all-targets --all-features --target-dir "$RUNNER_TEMP/check" -- -D warnings
+          for arm in base candidate; do
+            root="$RUNNER_TEMP/$arm"
+            cargo +1.97.1 build --manifest-path "$root/Cargo.toml" --release --locked -p plybyte --features research --example occurrence_sketch_qualification --target-dir "$RUNNER_TEMP/$arm-build"
+          done
+          cargo +1.97.1 build --manifest-path "$RUNNER_TEMP/base/Cargo.toml" --release --locked -p plybyte-cli --target-dir "$RUNNER_TEMP/base-build"
+          sha256sum "$RUNNER_TEMP/"{base,candidate}-build/release/examples/occurrence_sketch_qualification > evidence/binaries.sha256
+          python3 scripts/verify-corpus.py standard "$RUNNER_TEMP/public-native"
+          cp "$RUNNER_TEMP/public-native/verified.json" evidence/source-members.json
+          stem=$(python3 -c 'import json;print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"]["standard"]["stem"])')
+          cli="$RUNNER_TEMP/base-build/release/plybyte"
+          "$cli" create "$RUNNER_TEMP/source.pbyte" compact > evidence/source-create.json
+          "$cli" import "$RUNNER_TEMP/source.pbyte" "$RUNNER_TEMP/public-native/native/$stem.cbh" > evidence/source-import.json
+      - name: Three interleaved complete verified builds and actual query blocks
+        run: |
+          set -euo pipefail
+          for block in 1 2 3; do
+            order="base candidate"
+            if [ "$block" = 2 ]; then order="candidate base"; fi
+            for arm in $order; do
+              tag="$block-$arm"
+              /usr/bin/time -v -o "evidence/$tag.resources" "$RUNNER_TEMP/$arm-build/release/examples/occurrence_sketch_qualification" "$RUNNER_TEMP/source.pbyte" "$RUNNER_TEMP/$tag-db" > "evidence/$tag.json" 2> "evidence/$tag.log"
+              rm -rf "$RUNNER_TEMP/$tag-db"
+            done
+          done
+          python3 - <<'PY'
+          import json, pathlib
+          files=sorted(pathlib.Path("evidence").glob("[123]-*.json"))
+          rows=[json.loads(p.read_text()) for p in files]
+          assert len(rows)==6
+          ref=rows[0]
+          for row in rows:
+              for k in ["records","logical_sha256","covered","occurrence_sha256","coverage","bytes"]:
+                  assert row[k]==ref[k],k
+              assert [(w["workload"],w["result"]) for w in row["workloads"]]==[(w["workload"],w["result"]) for w in ref["workloads"]]
+              assert row["edits"]["logical_sha256"]==ref["edits"]["logical_sha256"]
+              assert row["edits"]["witness_restored"]==ref["edits"]["witness_restored"]
+              assert row["edits"]["cancel_atomic"] and row["edits"]["reopen_verify"]
+          print("six complete exact logical/workload/edit outputs match")
+          PY
+          sha256sum evidence/*.json evidence/*.resources > evidence/RESULTS-SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: occurrence-sketch-standard-${{ matrix.runner }}
+          path: evidence

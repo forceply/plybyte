@@ -1,0 +1,8 @@
+- [x] Audit exact previously qualified source and identify shared-sketch hunks.
+- [x] Merge only unchanged-policy observation fusion; retain counted/name lanes and default.
+- [x] Audit current exact dependency graph and identify all prerequisite publications.
+- [ ] Source-only strict correctness, counted/name paired output guards and 1M shared-sketch construction parity.
+- [ ] Verify actual registry releases, exact checksums and single GigaChess identity; no prospective pins.
+- [ ] Audit migrated PGN reader/writer/dialect tests and native interoperability.
+- [ ] Requalify final version, six platform CI, public scale/real paired outputs, native durability and clean archives/consumers.
+- [ ] Record immutable receipts and request final release authorization.
