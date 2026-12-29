@@ -1,5 +1,11 @@
 # Changelog
 
+## CLI 0.4.0 — standalone platform release
+
+- Published six separately qualified native executable archives in [cli-v0.4.0](https://github.com/forceply/plybyte/releases/tag/cli-v0.4.0) for Linux, macOS and Windows, x64 and ARM64.
+- Direct CBH/2CBH import through published CBVault 0.10.0, without intermediate PGN. Full typed record and coverage checks on real 25K datasets on Linux x64 and ARM64.
+- All eight [qualification jobs](https://github.com/forceply/plybyte/actions/runs/52612931864) passed. Original core v0.4.0 release and registry packages are unchanged.
+
 ## 0.4.0 — independent native storage and typed interchange
 
 - **Breaking pre-1.0 API cleanup:** removed the facade's optional CBVault feature and format-specific helper modules. Source format drivers deliver canonical typed ChessDB records; PlyByte owns transactional storage, not external format parsing. Existing direct native conversion moves the owned record into the existing batch mutation sink. The separate CLI keeps command UX and committed-prefix source coverage; its next binary release is coordinated separately with CBVault's compatible publication. No 0.4 CLI binary falsely advertised.

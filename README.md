@@ -60,17 +60,20 @@ Designed for interactive chess search, analysis and durable editing rather than 
 
 ### Against other chess database engines
 
-Same-corpus 1M native comparison (CBH/2CBH via CBVault 0.9.1), all starting Board96 and every mainline move verified; exact totals and first 25 ordered records, and opening continuation counts matched. Warm medians in milliseconds; the 1M results below come from the native comparison, not the profile matrix above.
+Same-corpus **1M native comparison** using published CBVault 0.10.0 for CBH/2CBH and PlyByte 0.4.0. Balanced had lower median latency in **12 of 15 query workloads against each source format**, on all three tested sizes (25K, 100K, 1M). Starting Board96, all mainline moves, query totals, first 25 ordered IDs and opening continuation counts matched exactly. Warm medians in milliseconds unless indicated; [full raw results and scope](https://github.com/forceply/plybyte/tree/1915c6d3abf4a2452f0c1fb43c7980deea3ab9c0/research/published-driver-lab/evidence/current-native-and-scid/52614099992).
 
 | Workload | CBH | 2CBH | PlyByte Balanced |
 |---|---:|---:|---:|
-| Counted `1.e4` page | 238.099 | 290.614 | **0.041** |
-| White Elo ≥2500 (1,635 hits) | 12.049 | 13.802 | **0.075** |
-| Elo + e4 (611 hits) | 33.004 | 42.344 | **3.200** |
-| Ordinary opening after e4 | 6,334.954 | 6,199.756 | **1,190.419** |
-| Prepared e4 repeat | 20.062 | 42.213 | **0.0027** |
+| Counted first 25 IDs | 15.218 | 20.275 | **0.002** |
+| Counted `1.e4` position page | 213.032 | 285.374 | **0.043** |
+| White Elo ≥2500 | 10.940 | 13.784 | **0.079** |
+| Elo + e4 | 32.218 | 42.282 | **3.203** |
+| Ordinary opening after e4 | 6,583.784 | 6,072.301 | **1,205.245** |
+| Prepared e4 repeat | 20.099 | 42.933 | **0.0027** |
+| Full owned mainline decode + digest (s) | 11.137 | 13.054 | **4.132** |
+| Canonical PGN write + flush (s) | 18.983 | 21.233 | **11.682** |
 
-The prepared e4 result is a **repeat on the same snapshot and selection**, not a first-query speedup: Balanced preparation + first aggregate took 40.3 + 463.0 ms, compared with CBH 2,135.2 + 19.9 ms. In a focused paired 100K test on Linux x64/ARM64, memoizing successful aggregates reduced repeated latency from 17.82/11.98 ms to 2.07/2.11 µs with exact full statistic parity and only 1,920 additional retained bytes. First calculation and preparation costs were essentially unchanged.
+Canonical PGN export from all five engines was byte-identical for each tested corpus, including the 1M file of 614,493,134 bytes; this establishes exact common typed Game projection, not every proprietary supplementary attribute. The prepared e4 repeat uses the same snapshot and selection. Balanced preparation plus first aggregate took 41.2 + 463.7 ms versus CBH 2,199.1 + 20.2 ms. The up-front direct native conversion and profile build for Balanced cost 31.864 + 64.766 seconds. Unindexed name-contains queries and count-free first pages remained faster in CBVault; see the full evidence.
 
 The independent 100K portable comparisons also cover the official SCID engine, ScidVault, En Croissant's Aix backend, RuruChess and Brett. Balanced's warm `e4` page took 0.024 ms vs SCID 1.716 ms; on a separate identical-input Aix comparison, 0.014 ms vs 15.683 ms. Official SCID and Brett were faster at retrieving an unfiltered counted page; Brett also won the cached event lookup. Portable tests check the exact count and ordered first 25 ordinals, not all annotation facts. See the [complete tables](docs/qualification/030-final-runtime.md) for every arm and benchmark boundary.
 
@@ -98,11 +101,13 @@ In the 0.3.0 qualification, PgnVault 0.3.2 replaced PlyByte's private PGN pipeli
 
 ## Getting started
 
-The 0.4.0 release is the library-only distribution. The last qualified standalone CLI binaries remain available under [v0.3.0 Releases](https://github.com/forceply/plybyte/releases/tag/v0.3.0). The standalone CLI retains the same command interface and direct CBH/2CBH typed conversion; its next artifact release follows a coherent published CBVault dependency. Build that independently with cargo build --locked --release --manifest-path crates/plybyte-cli/Cargo.toml.
+**Download [PlyByte CLI 0.4.0](https://github.com/forceply/plybyte/releases/tag/cli-v0.4.0)** for Linux, macOS or Windows (x64/ARM64). All six archives are separately qualified, with checksum files provided. Extract the executable and run `plybyte --version`. The CLI supports direct CBH/2CBH typed conversion through CBVault 0.10.0 by default; the Rust library itself has no CBVault dependency. To build independently from source: `cargo build --locked --release --manifest-path crates/plybyte-cli/Cargo.toml`.
 
 ```sh
 plybyte create masters.pbyte
 plybyte import masters.pbyte masters.pgn
+# Or directly import a ChessBase database:
+plybyte import masters.pbyte masters.2cbh
 plybyte profile masters.pbyte
 plybyte profile masters.pbyte extended
 plybyte prepare-profile-copy masters.pbyte archive.pbyte compact
@@ -118,7 +123,6 @@ cargo add plybyte@0.4.0
 ```toml
 [dependencies]
 plybyte = "0.4.0"
-# Optional direct ChessBase (CBH/2CBH) import:
 # Import other binary formats through independent ChessDB typed source drivers.
 ```
 
@@ -164,15 +168,15 @@ See [crates/plybyte/README.md](crates/plybyte/README.md), [crates/plybyte/tests/
 | `plybyte-heed3` | Native LMDB wrapper integration |
 | `plybyte-lmdb-sys` | Qualified native LMDB 1.0.3 bindings with `pg_` symbol isolation (`links = "pg_mdb"`, pre-generated; no default `libclang`) |
 
-The historical 0.3.0 CLI (`plybyte-cli`) is distributed separately as six native executables (Linux, macOS, Windows on x64 and ARM64), not a seventh crates.io package. The 0.4 library release is independently qualified; updated CLI artifacts and Python/npm bindings are outside this release scope.
+The [standalone 0.4.0 CLI](https://github.com/forceply/plybyte/releases/tag/cli-v0.4.0) is distributed separately as six native executable archives (Linux, macOS, Windows on x64 and ARM64), not a seventh crates.io package. The original 0.4.0 library release is independently qualified and unchanged. Python/npm bindings remain deferred.
 
 ## ForcePly ecosystem
 
 - **ChessDB** (`0.5.0`) — Shared typed query, record, and capability contracts ([forceply/chessdb](https://github.com/forceply/chessdb)).
-- **GigaChess Rust** (`0.6.0`) — Native chess rules, `Board96`, and `moves2` ([forceply/gigachess-rs](https://github.com/forceply/gigachess-rs)).
-- **CBVault** (`0.9.1`) — Read ChessBase databases, opening books, and archives directly ([itshak/cbvault](https://github.com/itshak/cbvault)).
-- **ScidVault** (`0.3.0`) — Read SCID v3/v4/v5 and export fresh SI4 databases ([forceply/scidvault](https://github.com/forceply/scidvault)).
-- **[PgnVault](https://github.com/forceply/pgnvault)** (`0.3.2`) — Shared bounded PGN scanning, full annotated game parsing, legal replay and canonical emission. PlyByte uses it for all PGN import/export via its storage-independent adapter; no separate PGN lexer, parser or writer.
+- **GigaChess Rust** (`0.6.1`) — Native chess rules, `Board96`, and `moves2` ([forceply/gigachess-rs](https://github.com/forceply/gigachess-rs)).
+- **CBVault** (`0.10.0`) — Read ChessBase databases, opening books, and archives directly ([forceply/cbvault](https://github.com/forceply/cbvault)).
+- **ScidVault** (`0.3.1`) — Read SCID v3/v4/v5 and export fresh SI4 databases ([forceply/scidvault](https://github.com/forceply/scidvault)).
+- **[PgnVault](https://github.com/forceply/pgnvault)** (`0.4.1`) — Shared bounded PGN scanning, full annotated game parsing, legal replay and canonical emission. PlyByte uses it for all PGN import/export via its storage-independent adapter; no separate PGN lexer, parser or writer.
 
 See [ADR-007](docs/adr-007-final-native-profiles.md), [performance evidence](docs/performance-0.3.md), [CHANGELOG.md](CHANGELOG.md), and [release/README.md](release/README.md).
 
