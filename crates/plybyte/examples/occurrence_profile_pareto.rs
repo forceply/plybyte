@@ -184,6 +184,7 @@ struct Arm {
     db: NativeDatabase,
     compacted_bytes: u64,
     ready_verified_ns: u64,
+    phases_ns: Option<[u64; 3]>,
     covered: u64,
 }
 // Keep the independent source, policy and resource arguments explicit in this research harness.
@@ -201,6 +202,7 @@ fn build_arm(
     let work = dir.join(format!("{name}-work.pbyte"));
     let path = dir.join(format!("{name}.pbyte"));
     let start = Instant::now();
+    let mut phases_ns = None;
     if let Some(cap) = cap {
         // Same source copy and same atomic production profile builder and
         // verifier, changing only the complete-occurrence max_selected cap.
@@ -218,6 +220,30 @@ fn build_arm(
             })
             .unwrap();
         candidate.close();
+    } else if std::env::var_os("PLYBYTE_OCCURRENCE_FOLLOWUP").is_some() {
+        // Identical sequence to prepare_profile_copy, with timers only
+        // between public API boundaries. Same harness compiled in both arms.
+        c.check().unwrap();
+        assert_eq!(src.snapshot_id().unwrap(), source_sid);
+        src.compact_copy(&work).unwrap();
+        c.check().unwrap();
+        let candidate = NativeDatabase::open(&work, opts).unwrap();
+        assert_eq!(candidate.snapshot_id().unwrap(), source_sid);
+        let copied = start.elapsed().as_nanos() as u64;
+        let sid = candidate.set_profile(source_sid, profile, c).unwrap();
+        let built = start.elapsed().as_nanos() as u64;
+        candidate
+            .read(c, |s| {
+                assert_eq!(s.id(), sid);
+                assert_eq!(s.profile()?, profile);
+                s.verify()?;
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(src.snapshot_id().unwrap(), source_sid);
+        candidate.close();
+        let verified = start.elapsed().as_nanos() as u64;
+        phases_ns = Some([copied, built - copied, verified - built]);
     } else {
         src.prepare_profile_copy(source_sid, &work, profile, opts, c)
             .unwrap();
@@ -245,6 +271,7 @@ fn build_arm(
         db,
         compacted_bytes,
         ready_verified_ns,
+        phases_ns,
         covered,
     }
 }
@@ -721,12 +748,13 @@ fn followup(
     let bytes = a.compacted_bytes;
     let ready = a.ready_verified_ns;
     let covered = a.covered;
+    let phases = a.phases_ns.unwrap();
     let seal = a.db.read(c, |s| s.research_occurrence_digest()).unwrap();
     let edit = edit_probe(arms.into_iter().next().unwrap(), opts, &records, e4, c);
     assert_eq!(edit["logical_sha256"].as_str().unwrap(), logical);
     println!(
         "{}",
-        json!({"records":n,"logical_sha256":logical,"bytes":bytes,"ready_verified_ns":ready,"covered":covered,"occurrence_sha256":seal,"coverage":probes,"workloads":workloads,"edits":edit,"process_hwm_kib":proc_hwm_kib()})
+        json!({"records":n,"logical_sha256":logical,"bytes":bytes,"ready_verified_ns":ready,"phase_ns":{"copy_open":phases[0],"profile_build":phases[1],"verify_close":phases[2]},"covered":covered,"occurrence_sha256":seal,"coverage":probes,"workloads":workloads,"edits":edit,"process_hwm_kib":proc_hwm_kib()})
     );
 }
 

@@ -13,7 +13,7 @@
 use super::*;
 use chessdb::query as q;
 use plybyte_index::{
-    disk::{decode_occurrences, decode_record_occurrences, encode_occurrences, exact_position_key},
+    disk::{decode_occurrences, encode_occurrences, exact_position_key},
     Index,
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -717,12 +717,21 @@ pub(super) fn try_record_witnesses(
     };
     c.check()?;
     let fallback_cancel = Cancel::default();
-    let hits = decode_record_occurrences(raw, id, c.native().unwrap_or(&fallback_cancel))?;
-    if hits.is_empty() {
+    let hits = decode_occurrences(raw, c.native().unwrap_or(&fallback_cancel))?;
+    let start_idx = hits.partition_point(|h| h.game < id);
+    let end_idx = hits[start_idx..].partition_point(|h| h.game == id) + start_idx;
+    if start_idx == end_idx {
         return Ok(Some(None));
     }
     let first_only = query.projection() == q::Projection::FirstWitnessPerClause;
-    let ws = build_witnesses_for_game(id, &hits, &search.window, &labels, first_only, c)?;
+    let ws = build_witnesses_for_game(
+        id,
+        &hits[start_idx..end_idx],
+        &search.window,
+        &labels,
+        first_only,
+        c,
+    )?;
     Ok(Some((!ws.is_empty()).then_some(ws)))
 }
 
