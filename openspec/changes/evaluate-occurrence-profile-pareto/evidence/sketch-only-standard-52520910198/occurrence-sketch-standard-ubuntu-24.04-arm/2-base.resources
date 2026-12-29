@@ -1,0 +1,23 @@
+	Command being timed: "/home/runner/work/_temp/base-build/release/examples/occurrence_profile_pareto /home/runner/work/_temp/source.pbyte /home/runner/work/_temp/2-base-db"
+	User time (seconds): 570.90
+	System time (seconds): 16.57
+	Percent of CPU this job got: 98%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 9:53.61
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 5961704
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 2
+	Minor (reclaiming a frame) page faults: 1797582
+	Voluntary context switches: 28968
+	Involuntary context switches: 4100
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 9987168
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
