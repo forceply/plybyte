@@ -9496,6 +9496,126 @@ mod tests {
     }
 
     #[test]
+    fn certified_union_counted_id_pages_match_canonical_after_mutations() {
+        use chessdb::query as q;
+        let root =
+            plybyte_index::create_scratch_dir(&std::env::temp_dir(), "union-counted-id").unwrap();
+        struct Cleanup(PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(root.clone());
+        let db = UnifiedLab::open(&root.join("db"), &root, Some([42; 16])).unwrap();
+        let c = Cancel::default();
+        let query = q::Query::new(q::Expr::True).with_eligibility(q::Eligibility::GamesAndAnalysis);
+        let games = q::Query::new(q::Expr::True).with_eligibility(q::Eligibility::Games);
+        let req = q::PageRequest::new(2).unwrap().with_total();
+        let check = |want: &[GameId], accelerated: bool| {
+            db.read(|p, cancel| {
+                let counted = p.shared_query_page_measured(&query, &req, cancel)?;
+                let control = p.shared_query_page_replay_control(&query, &req, cancel)?;
+                assert_eq!(counted.page, control.page);
+                assert_eq!(counted.page.exact_total, Some(want.len() as u64));
+                let cnt =
+                    p.shared_query_page_measured(&query, &q::PageRequest::count_only(), cancel)?;
+                assert_eq!(cnt.page.exact_total, Some(want.len() as u64));
+                assert!(cnt.page.ids.is_empty());
+                if accelerated {
+                    assert_eq!(cnt.diagnostics.eligible_headers, 0);
+                }
+                let mut ids = counted.page.ids;
+                let mut next = counted.page.next;
+                if let Some(cursor) = next.as_ref() {
+                    assert!(p
+                        .shared_query_page(&games, &req.clone().after(cursor.clone()), cancel)
+                        .is_err());
+                }
+                while let Some(cursor) = next {
+                    let page_req = req.clone().after(cursor);
+                    let page = p.shared_query_page(&query, &page_req, cancel)?;
+                    assert_eq!(
+                        page,
+                        p.shared_query_page_replay_control(&query, &page_req, cancel)?
+                            .page
+                    );
+                    assert_eq!(page.exact_total, Some(want.len() as u64));
+                    ids.extend(page.ids);
+                    next = page.next;
+                }
+                assert_eq!(ids, want);
+                let free = p.shared_query_page(&query, &q::PageRequest::new(2).unwrap(), cancel)?;
+                assert_eq!(free.ids, &want[..want.len().min(2)]);
+                assert_eq!(free.exact_total, None);
+                Ok(())
+            })
+            .unwrap();
+        };
+        check(&[], true);
+        let game = plybyte_conformance::sample_game();
+        let attrs = RecordAttributes::authored(&game).unwrap();
+        let mut changes = vec![Mutation::InsertRecord(PlayableRecord {
+            game: game.clone(),
+            attributes: attrs,
+        })];
+        changes.extend((0..6).map(|_| Mutation::Insert(game.clone())));
+        let s0 = db.read(|p, _| Ok(p.id())).unwrap();
+        let (s1, ids) = db.apply(s0, changes, &c).unwrap();
+        check(&ids, true);
+        let stale = db
+            .read(|p, cancel| Ok(p.shared_query_page(&query, &req, cancel)?.next.unwrap()))
+            .unwrap();
+        let (s2, _) = db.apply(s1, vec![Mutation::Delete(ids[2])], &c).unwrap();
+        let mut expected = ids.clone();
+        expected.remove(2);
+        check(&expected, true);
+        db.read(|p, cancel| {
+            assert!(p
+                .shared_query_page(&query, &req.clone().after(stale), cancel)
+                .is_err());
+            let gone = Cancel::default();
+            gone.cancel();
+            assert!(matches!(
+                p.shared_query_page(&query, &req, &gone),
+                Err(Error::Cancelled)
+            ));
+            Ok(())
+        })
+        .unwrap();
+        let mut analysis = game;
+        analysis.header.result = Fact::Value(Score::Unfinished);
+        let mut attrs = RecordAttributes::authored(&analysis).unwrap();
+        attrs.kind = RecordKind::Analysis;
+        let (s3, inserted) = db
+            .apply(
+                s2,
+                vec![Mutation::InsertRecord(PlayableRecord {
+                    game: analysis,
+                    attributes: attrs,
+                })],
+                &c,
+            )
+            .unwrap();
+        expected.push(inserted[0]);
+        check(&expected, false);
+        db.read(|p, cancel| {
+            let count = p.shared_query_page(&games, &q::PageRequest::count_only(), cancel)?;
+            assert_eq!(count.exact_total, Some((expected.len() - 1) as u64));
+            assert_eq!(p.verify(cancel)?, expected.len());
+            Ok(())
+        })
+        .unwrap();
+        db.apply(s3, vec![Mutation::Delete(inserted[0])], &c)
+            .unwrap();
+        expected.pop();
+        // A typed game still has facts, so the old conservative marker stays
+        // uncertified. The ordinary evaluation must remain exact.
+        check(&expected, false);
+        db.close();
+    }
+
+    #[test]
     fn typed_analysis_scope_and_atomic_record_facts() {
         use plybyte_index::advanced::{
             parse_fragment,

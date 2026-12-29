@@ -369,7 +369,17 @@ impl Pinned<'_> {
         c: &impl QueryCancel,
         full_next: bool,
     ) -> Result<Option<chessdb_exec::query::MeasuredPage>> {
-        if query.sort() != q::Sort::Id || query.eligibility() != q::Eligibility::Games {
+        // A transactionally certified all-game domain has identical membership
+        // for the Games and GamesAndAnalysis scopes. The latter is the normal
+        // database-listing scope for applications which also support analysis.
+        // Admit only its unfiltered counted ID page here; mixed/uncertified
+        // domains and all other union predicates keep canonical evaluation.
+        let union_counted_all = query.eligibility() == q::Eligibility::GamesAndAnalysis
+            && matches!(query.expression(), q::Expr::True)
+            && request.wants_total();
+        if query.sort() != q::Sort::Id
+            || (query.eligibility() != q::Eligibility::Games && !union_counted_all)
+        {
             return Ok(None);
         }
         let domain = self.native_domain()?;

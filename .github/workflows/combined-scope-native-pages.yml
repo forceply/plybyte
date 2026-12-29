@@ -1,0 +1,77 @@
+name: Counted combined-scope native pages
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paired:
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich, standard]
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: fat
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+      BASE: da84f5590278d0792b5e335bf960f4269cb5936f
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Verify source, build both immutable runtime arms
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence "$RUNNER_TEMP/base" "$RUNNER_TEMP/bin"
+          git fetch --depth=1 origin "$BASE"
+          git archive "$BASE" | tar -x -C "$RUNNER_TEMP/base"
+          harness=research/current-driver-bench/src/bin/combined_scope_pages.rs
+          cp "$harness" "$RUNNER_TEMP/base/$harness"
+          { echo "candidate=$(git rev-parse HEAD)"; echo "base=$BASE"; rustc +1.97.1 -vV; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          sha256sum "$harness" > evidence/harness.sha256
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/public"
+          cp "$RUNNER_TEMP/public/verified.json" evidence/source-members.json
+          stem=$(python3 -c 'import json,sys; print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["stem"])' "${{ matrix.tier }}")
+          n=$(python3 -c 'import json,sys; print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["games"])' "${{ matrix.tier }}")
+          echo "STEM=$stem" >> "$GITHUB_ENV"
+          echo "GAMES=$n" >> "$GITHUB_ENV"
+          for arm in baseline candidate; do
+            src=.
+            if test "$arm" = baseline; then src="$RUNNER_TEMP/base"; fi
+            cargo +1.97.1 build --release --locked --manifest-path "$src/research/current-driver-bench/Cargo.toml" --bin combined_scope_pages --target-dir "$RUNNER_TEMP/build-$arm"
+            cp "$RUNNER_TEMP/build-$arm/release/combined_scope_pages" "$RUNNER_TEMP/bin/$arm"
+          done
+          sha256sum "$RUNNER_TEMP/bin/"* > evidence/binaries.sha256
+      - name: Build one verified database per profile and alternate both readers
+        shell: bash
+        run: |
+          set -euo pipefail
+          profiles=balanced
+          if test "${{ matrix.tier }}" = smoke; then profiles='compact balanced extended'; fi
+          for profile in $profiles; do
+            db="$RUNNER_TEMP/$profile.pbyte"
+            /usr/bin/time -v -o "evidence/$profile-build.resources" "$RUNNER_TEMP/bin/baseline" build "$db" "$RUNNER_TEMP/public/native/$STEM.cbh" "$profile" "$GAMES" > "evidence/$profile-build.json"
+            sha256sum "$db" | cut -d' ' -f1 > "evidence/$profile-db.sha256"
+            for block in 1 2 3 4; do
+              order='baseline candidate'
+              if (( block % 2 == 0 )); then order='candidate baseline'; fi
+              for arm in $order; do
+                /usr/bin/time -v -o "evidence/$profile-$block-$arm.resources" "$RUNNER_TEMP/bin/$arm" measure "$db" "$GAMES" 7 > "evidence/$profile-$block-$arm.json"
+              done
+            done
+            test "$(sha256sum "$db" | cut -d' ' -f1)" = "$(cat "evidence/$profile-db.sha256")"
+            rm "$db" "${db}-lock"
+          done
+          python3 research/current-driver-bench/external/verify-combined-scope-pages.py evidence
+          sha256sum evidence/*.json > evidence/RESULTS-SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: combined-pages-${{ matrix.tier }}-${{ matrix.runner }}
+          path: evidence/
+          if-no-files-found: error
