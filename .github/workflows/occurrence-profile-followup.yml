@@ -1,19 +1,19 @@
-name: Research occurrence sketch-only followup
+name: Research occurrence sketch-only standard million
 on:
   push:
-    branches: [research/occurrence-profile-sketch-only]
+    branches: [research/occurrence-profile-sketch-standard]
     paths: ['.github/workflows/occurrence-profile-followup.yml','crates/**']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  paired-rich:
+  paired-standard:
     strategy:
       fail-fast: false
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 100
+    timeout-minutes: 150
     env:
       CARGO_BUILD_JOBS: 2
       CARGO_INCREMENTAL: 0
@@ -46,9 +46,9 @@ jobs:
           done
           cargo +1.97.1 build --manifest-path "$RUNNER_TEMP/base/Cargo.toml" --release --locked -p plybyte-cli --target-dir "$RUNNER_TEMP/base-build"
           sha256sum "$RUNNER_TEMP/"{base,candidate}-build/release/examples/occurrence_profile_pareto > evidence/binaries.sha256
-          python3 scripts/verify-corpus.py rich "$RUNNER_TEMP/public-native"
+          python3 scripts/verify-corpus.py standard "$RUNNER_TEMP/public-native"
           cp "$RUNNER_TEMP/public-native/verified.json" evidence/source-members.json
-          stem=$(python3 -c 'import json;print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"]["rich"]["stem"])')
+          stem=$(python3 -c 'import json;print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"]["standard"]["stem"])')
           cli="$RUNNER_TEMP/base-build/release/plybyte"
           "$cli" create "$RUNNER_TEMP/source.pbyte" compact > evidence/source-create.json
           "$cli" import "$RUNNER_TEMP/source.pbyte" "$RUNNER_TEMP/public-native/native/$stem.cbh" > evidence/source-import.json
@@ -83,5 +83,5 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: occurrence-followup-${{ matrix.runner }}
+          name: occurrence-sketch-standard-${{ matrix.runner }}
           path: evidence
