@@ -1,6 +1,9 @@
 name: Published chess database lab — actual 10M
 on:
   workflow_dispatch:
+  push:
+    branches: [research/plybyte-040-cross-format]
+    paths: ['.github/workflows/published-driver-lab-10m.yml']
 permissions:
   contents: read
 jobs:
