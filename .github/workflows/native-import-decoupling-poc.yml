@@ -1,0 +1,77 @@
+name: Standalone native import decoupling proof
+on:
+  push:
+    branches: [research/decouple-cbvault-import-bridge]
+    paths: [research/standalone-native-import/**, .github/workflows/native-import-decoupling-poc.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_BUILD_JOBS: 2
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Build exact published graph and run independent fixture contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifest=research/standalone-native-import/Cargo.toml
+          mkdir evidence
+          cargo +1.97.1 test --locked --manifest-path "$manifest" --target-dir "$RUNNER_TEMP/target"
+          cargo +1.97.1 build --release --locked --manifest-path "$manifest" --target-dir "$RUNNER_TEMP/target"
+          cargo +1.97.1 tree --locked --manifest-path "$manifest" > evidence/dependencies.txt
+          { git rev-parse HEAD; rustc +1.97.1 -vV; uname -a; lscpu; free -m; } > evidence/environment.txt
+          sha256sum "$RUNNER_TEMP/target/release/standalone-native-import-evaluation" "$manifest" research/standalone-native-import/Cargo.lock > evidence/inputs.sha256
+          python3 scripts/verify-corpus.py smoke "$RUNNER_TEMP/public"
+          cp "$RUNNER_TEMP/public/verified.json" evidence/source-members.json
+      - name: Paired complete native imports, isolated allocation screen
+        shell: bash
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/target/release/standalone-native-import-evaluation"
+          for ext in cbh 2cbh; do
+            src="$RUNNER_TEMP/public/native/realistic-25000.$ext"
+            for b in 1 2 3 4; do
+              order="old external"; if (( b%2==0 )); then order="external old"; fi
+              for arm in $order; do
+                tag="$ext-$b-$arm"
+                dest="$RUNNER_TEMP/$tag.pbyte"
+                /usr/bin/time -v -o "evidence/$tag.resources" "$bin" "$arm" "$src" "$dest" 25000 timing > "evidence/$tag.json"
+                rm "$dest" "$dest-lock"
+              done
+            done
+            for arm in old external; do
+              tag="$ext-alloc-$arm"
+              dest="$RUNNER_TEMP/$tag.pbyte"
+              /usr/bin/time -v -o "evidence/$tag.resources" "$bin" "$arm" "$src" "$dest" 25000 alloc > "evidence/$tag.json"
+              rm "$dest" "$dest-lock"
+            done
+          done
+          python3 - <<'PY'
+          import pathlib,json
+          for ext in ['cbh','2cbh']:
+              rs=[json.loads(p.read_text()) for p in pathlib.Path('evidence').glob(ext+'-*.json')]
+              assert len(rs)==10
+              for r in rs:
+                  for k in ['committed','generation','coverage','catalogue','ordered_full_record_sha256','allocated_storage_bytes']:
+                      assert r[k]==rs[0][k],(ext,k)
+              alloc=[r for r in rs if r['mode']=='alloc']
+              assert len(alloc)==2
+              for k in ['allocations','reallocations','allocated_request_bytes']:
+                  assert alloc[0][k]==alloc[1][k],(ext,k)
+          print('both formats exact full record/order/coverage/catalogue and allocation-request counts')
+          PY
+          sha256sum evidence/*.json evidence/*.resources > evidence/RESULTS-SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: standalone-import-comparison
+          path: evidence/
+          if-no-files-found: error
