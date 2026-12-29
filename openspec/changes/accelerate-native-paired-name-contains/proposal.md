@@ -1,0 +1,3 @@
+# Borrow both names for the exact either-player contains query
+
+The common typed `Any(White contains X, Black contains X)` query currently decodes the complete owned header and all dictionary fields for every eligible row. Reuse the existing native borrowed name projection and canonical ChessDB compiled text matcher for exactly this same-term ID-ordered expression, preserving Unicode folding, missing facts, eligibility, exact counts and query-bound pages. Uncertain source text, other predicates, other sorts and unsupported projections retain canonical fallback. No file/index/profile/dependency change.

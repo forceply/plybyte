@@ -2037,6 +2037,45 @@ impl chessdb::query::MetadataView for SelectedName<'_> {
         }
     }
 }
+/// The common either-player contains query can use the same typed metadata
+/// evaluator with two authoritative borrowed dictionary names. The other
+/// fields are deliberately unavailable to this narrowly admitted query.
+struct SelectedPlayers<'a>([Option<&'a str>; 2]);
+impl chessdb::query::MetadataView for SelectedPlayers<'_> {
+    fn number(&self, _: chessdb::query::NumberField) -> Fact<u32> {
+        Fact::Unsupported
+    }
+
+    fn text(&self, field: chessdb::query::TextField) -> Fact<&str> {
+        use chessdb::query::TextField as F;
+        let name = match field {
+            F::White => self.0[0],
+            F::Black => self.0[1],
+            _ => return Fact::Unsupported,
+        };
+        name.filter(|s| !s.is_empty())
+            .map_or(Fact::Missing, Fact::Value)
+    }
+}
+fn paired_name_contains(query: &chessdb::query::Query) -> bool {
+    use chessdb::query::{Expr, MetadataAtom, RecordAtom, TextField as F};
+    let Expr::Any(children) = query.expression() else {
+        return false;
+    };
+    let [Expr::Atom(RecordAtom::Metadata(MetadataAtom::Text {
+        field: a,
+        mode: chessdb::text::TextMatch::Contains,
+        value: x,
+    })), Expr::Atom(RecordAtom::Metadata(MetadataAtom::Text {
+        field: b,
+        mode: chessdb::text::TextMatch::Contains,
+        value: y,
+    }))] = children.as_slice()
+    else {
+        return false;
+    };
+    matches!((a, b), (F::White, F::Black) | (F::Black, F::White)) && x == y
+}
 /// Only a necessary record-level annotation conjunct warrants an eager
 /// pre-replay read. Board OR annotation can resolve without touching notes.
 fn required_annotation_gate(e: &chessdb::query::Expr<chessdb::query::RecordAtom>) -> bool {
@@ -3811,6 +3850,77 @@ impl Pinned<'_> {
             diagnostics,
         })
     }
+    fn selected_players_page(
+        &self,
+        query: &chessdb::query::Query,
+        request: &chessdb::query::PageRequest,
+        c: &impl QueryCancel,
+    ) -> Result<chessdb_exec::query::MeasuredPage> {
+        use chessdb::query as q;
+        let matcher =
+            chessdb_exec::query::CompiledMetadata::new(query, &NativeQueryCapabilities::page())
+                .map_err(shared_query_error)?;
+        let snap = q::Snapshot {
+            source: self.sid.source,
+            generation: self.sid.generation,
+        };
+        let mut page = chessdb_exec::query::PageCollector::new(snap, query, request)
+            .map_err(shared_query_error)?;
+        let resume = page.ordered_resume_after().map(|id| key(GameId(id.0)));
+        let bounds = (
+            resume.as_ref().map_or(std::ops::Bound::Unbounded, |k| {
+                std::ops::Bound::Excluded(k.as_slice())
+            }),
+            std::ops::Bound::Unbounded,
+        );
+        let mut scratch = String::new();
+        let mut diagnostics = chessdb_exec::query::ExecutionDiagnostics::default();
+        diagnostics.header_only = true;
+        diagnostics.resumed_id_scan = resume.is_some();
+        for row in self.tables.header.range(self.tx, &bounds).map_err(io)? {
+            c.check()?;
+            let (k, bytes) = row.map_err(io)?;
+            let id = GameId(u64::from_be_bytes(k.try_into().map_err(bad)?));
+            if !query
+                .eligibility()
+                .accepts(self.tables.record_kind(self.tx, id)?)
+            {
+                continue;
+            }
+            if compact_record::header_identity(bytes)?.0 != id {
+                return Err(bad("shared header identity"));
+            }
+            let mut names = [None; 2];
+            for (slot, name) in names.iter_mut().enumerate() {
+                let at = 12 + slot * 4;
+                let name_id = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
+                if name_id != 0 {
+                    *name = Some(self.tables.borrowed_name(self.tx, name_id)?);
+                }
+            }
+            let view = SelectedPlayers(names);
+            diagnostics.eligible_headers += 1;
+            if matcher
+                .evaluate(&view, &mut scratch)
+                .map_err(shared_query_error)?
+                == q::Truth::Yes
+            {
+                diagnostics.header_accepted += 1;
+                diagnostics.matches += 1;
+                page.push(id, &view).map_err(shared_query_error)?;
+                if page.ordered_id_complete() {
+                    break;
+                }
+            } else {
+                diagnostics.header_rejected += 1;
+            }
+        }
+        c.check()?;
+        Ok(chessdb_exec::query::MeasuredPage {
+            page: page.finish().map_err(shared_query_error)?,
+            diagnostics,
+        })
+    }
     pub(crate) fn execute_query_page(
         &self,
         query: &chessdb::query::Query,
@@ -4011,6 +4121,18 @@ impl Pinned<'_> {
             if let Some(page) = occurrence_index::try_exact_page(self, query, request, c)? {
                 return Ok((page, Default::default()));
             }
+        }
+        // Only the exact either-player contains shape is admitted. Other
+        // expressions and uncertain source text keep canonical evaluation.
+        if optimize
+            && !self.uncertain_text
+            && query.sort() == q::Sort::Id
+            && paired_name_contains(query)
+        {
+            return Ok((
+                self.selected_players_page(query, request, c)?,
+                Default::default(),
+            ));
         }
         // A selected-field scan is eligible only when no supplemental
         // uncertainty can override the native dictionary facts.
@@ -9492,6 +9614,316 @@ mod tests {
         db.apply(sid, vec![Mutation::Delete(extra[0])], &cancel)
             .unwrap();
         check(&ids, &[], 0);
+        db.close();
+    }
+
+    #[test]
+    fn paired_name_contains_borrowed_exact_scope_and_corruption_parity() {
+        use chessdb::query as q;
+        use chessdb::query::TextField as F;
+        let root = plybyte_index::create_scratch_dir(&std::env::temp_dir(), "paired-name-contains")
+            .unwrap();
+        struct Cleanup(PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _cleanup = Cleanup(root.clone());
+        let db = UnifiedLab::open(&root.join("db"), &root, Some([43; 16])).unwrap();
+        let c = Cancel::default();
+        let game = |white: Option<&str>, black: Option<&str>| {
+            let mut g = plybyte_conformance::sample_game();
+            g.header.white.name = white.map(str::to_owned);
+            g.header.black.name = black.map(str::to_owned);
+            g.header.event.name = Some("González tournament, not a player".into());
+            g
+        };
+        let mut rows = vec![
+            Mutation::Insert(game(Some("González"), Some("Other"))),
+            Mutation::Insert(game(None, Some("GONZA\u{301}LEZ"))),
+            Mutation::Insert(game(Some("GONZALEZ"), Some("González"))),
+            Mutation::Insert(game(Some("Other"), None)),
+            Mutation::Insert(game(None, None)),
+            Mutation::Insert(game(Some("Σίσυφος"), Some("Йван"))),
+            Mutation::Insert(game(Some("Саша"), Some("Other"))),
+            Mutation::Insert(game(Some("Straße"), Some("Other"))),
+        ];
+        let mut analysis = game(Some("Other"), Some("González"));
+        analysis.header.result = Fact::Value(Score::Unfinished);
+        let mut attrs = RecordAttributes::authored(&analysis).unwrap();
+        attrs.kind = RecordKind::Analysis;
+        rows.push(Mutation::InsertRecord(PlayableRecord {
+            game: analysis,
+            attributes: attrs,
+        }));
+        let sid = db.read(|p, _| Ok(p.id())).unwrap();
+        let (sid, ids) = db.apply(sid, rows, &c).unwrap();
+        let make = |value: &str, scope, reverse| {
+            let leaf = |field| {
+                q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Text {
+                    field,
+                    mode: chessdb::text::TextMatch::Contains,
+                    value: value.to_owned(),
+                }))
+            };
+            q::Query::new(if reverse {
+                leaf(F::Black).or(leaf(F::White))
+            } else {
+                leaf(F::White).or(leaf(F::Black))
+            })
+            .with_eligibility(scope)
+        };
+        let check = |db: &UnifiedLab, want: &[GameId]| {
+            db.read(|p, c| {
+                for (scope, wanted) in [
+                    (q::Eligibility::Games, &want[..want.len() - 1]),
+                    (q::Eligibility::GamesAndAnalysis, want),
+                    (q::Eligibility::Analysis, &want[want.len() - 1..]),
+                ] {
+                    for reversed in [false, true] {
+                        let q = make("gonzalez", scope, reversed);
+                        assert!(paired_name_contains(&q));
+                        let mut req = q::PageRequest::new(1).unwrap().with_total();
+                        let mut out = Vec::new();
+                        loop {
+                            let page = p.shared_query_page(&q, &req, c)?;
+                            assert_eq!(page, p.shared_query_page_replay_control(&q, &req, c)?.page);
+                            assert_eq!(page.exact_total, Some(wanted.len() as u64));
+                            out.extend(page.ids);
+                            if let Some(next) = page.next {
+                                req = req.after(next);
+                            } else {
+                                break;
+                            }
+                        }
+                        assert_eq!(out, wanted);
+                        let count = q::PageRequest::count_only();
+                        assert_eq!(
+                            p.shared_query_page(&q, &count, c)?,
+                            p.shared_query_page_replay_control(&q, &count, c)?.page
+                        );
+                        let free = q::PageRequest::new(1).unwrap();
+                        assert_eq!(
+                            p.shared_query_page(&q, &free, c)?,
+                            p.shared_query_page_replay_control(&q, &free, c)?.page
+                        );
+                    }
+                }
+                for (needle, expected) in [
+                    ("ΣΊΣΥΦΟΣ", vec![ids[5]]),
+                    ("САША", vec![ids[6]]),
+                    ("STRASSE", vec![ids[7]]),
+                    ("absent", vec![]),
+                ] {
+                    let q = make(needle, q::Eligibility::Games, false);
+                    let req = q::PageRequest::new(20).unwrap().with_total();
+                    let p1 = p.shared_query_page(&q, &req, c)?;
+                    assert_eq!(p1.ids, expected);
+                    assert_eq!(p1, p.shared_query_page_replay_control(&q, &req, c)?.page);
+                }
+                let bad = make(" ", q::Eligibility::Games, false);
+                assert!(p
+                    .shared_query_page(&bad, &q::PageRequest::count_only(), c)
+                    .is_err());
+                let wrong = make("gonzalez", q::Eligibility::Games, false)
+                    .with_sort(q::Sort::YearDescending);
+                let req = q::PageRequest::new(10).unwrap().with_total();
+                assert_eq!(
+                    p.shared_query_page(&wrong, &req, c)?,
+                    p.shared_query_page_replay_control(&wrong, &req, c)?.page
+                );
+                let stop = Cancel::default();
+                stop.cancel();
+                assert!(matches!(
+                    p.shared_query_page(
+                        &make("gonzalez", q::Eligibility::Games, false),
+                        &req,
+                        &stop
+                    ),
+                    Err(Error::Cancelled)
+                ));
+                Ok(())
+            })
+            .unwrap();
+        };
+        let wanted = vec![ids[0], ids[1], ids[2], ids[8]];
+        check(&db, &wanted);
+        // A query on another scope or needle cannot reuse a cursor.
+        let first = make("gonzalez", q::Eligibility::GamesAndAnalysis, false);
+        let req = q::PageRequest::new(1).unwrap().with_total();
+        let cursor = db
+            .read(|p, c| {
+                let page = p.shared_query_page(&first, &req, c)?;
+                let cur = page.next.unwrap();
+                assert!(p
+                    .shared_query_page(
+                        &make("other", q::Eligibility::GamesAndAnalysis, false),
+                        &req.clone().after(cur.clone()),
+                        c
+                    )
+                    .is_err());
+                Ok(cur)
+            })
+            .unwrap();
+        let (sid, _) = db.apply(sid, vec![Mutation::Delete(ids[1])], &c).unwrap();
+        db.read(|p, c| {
+            assert!(p
+                .shared_query_page(&first, &req.clone().after(cursor), c)
+                .is_err());
+            Ok(())
+        })
+        .unwrap();
+        let wanted = vec![ids[0], ids[2], ids[8]];
+        check(&db, &wanted);
+        db.read(|p, c| {
+            assert_eq!(p.verify(c)?, 8);
+            Ok(())
+        })
+        .unwrap();
+        db.close();
+        let db = UnifiedLab::open(&root.join("db"), &root, None).unwrap();
+        check(&db, &wanted);
+        // Distinct terms, different modes, or a nested expression cannot use
+        // this narrow path even when all its fields are otherwise supported.
+        let leaf = |field, mode, value: &str| {
+            q::Expr::atom(q::RecordAtom::Metadata(q::MetadataAtom::Text {
+                field,
+                mode,
+                value: value.into(),
+            }))
+        };
+        let different = q::Query::new(
+            leaf(F::White, chessdb::text::TextMatch::Contains, "gonzalez").or(leaf(
+                F::Black,
+                chessdb::text::TextMatch::Contains,
+                "other",
+            )),
+        );
+        let prefix = q::Query::new(
+            leaf(F::White, chessdb::text::TextMatch::Prefix, "gonzalez").or(leaf(
+                F::Black,
+                chessdb::text::TextMatch::Prefix,
+                "gonzalez",
+            )),
+        );
+        db.read(|p, c| {
+            for q in [different, prefix] {
+                assert!(!paired_name_contains(&q));
+                let req = q::PageRequest::new(20).unwrap().with_total();
+                assert_eq!(
+                    p.shared_query_page(&q, &req, c)?,
+                    p.shared_query_page_replay_control(&q, &req, c)?.page
+                );
+            }
+            Ok(())
+        })
+        .unwrap();
+        // Supplemental uncertainty must preserve the original error instead of
+        // silently treating the dictionary text as a known value.
+        let g = game(Some("Other"), Some("González"));
+        let mut attrs = RecordAttributes::authored(&g).unwrap();
+        let mut details = chessdb::metadata::AdditionalMetadata::default();
+        details.details_mut().undecodable_text.push(F::White);
+        attrs.additional = Some(Box::new(details));
+        let (_, uncertain) = db
+            .apply(
+                sid,
+                vec![Mutation::InsertRecord(PlayableRecord {
+                    game: g,
+                    attributes: attrs,
+                })],
+                &c,
+            )
+            .unwrap();
+        db.read(|p, c| {
+            assert!(p.uncertain_text);
+            let q = make("gonzalez", q::Eligibility::GamesAndAnalysis, false);
+            let req = q::PageRequest::count_only();
+            let a = p.shared_query_page(&q, &req, c);
+            let b = p.shared_query_page_replay_control(&q, &req, c);
+            assert!(a.is_err() && b.is_err());
+            assert_eq!(format!("{:?}", a.err()), format!("{:?}", b.err()));
+            let reversed = make("gonzalez", q::Eligibility::GamesAndAnalysis, true);
+            assert_eq!(
+                p.shared_query_page(&reversed, &req, c)?,
+                p.shared_query_page_replay_control(&reversed, &req, c)?.page
+            );
+            Ok(())
+        })
+        .unwrap();
+        // A fresh DB with no uncertain marker exercises malformed requested
+        // dictionary reference on the borrowed lane itself, not fallback.
+        let second = UnifiedLab::open(&root.join("corrupt"), &root, Some([44; 16])).unwrap();
+        let sid = second.read(|p, _| Ok(p.id())).unwrap();
+        let (_, ids) = second
+            .apply(
+                sid,
+                vec![Mutation::Insert(game(Some("González"), Some("Other")))],
+                &c,
+            )
+            .unwrap();
+        let mut t = second.env.write_txn().unwrap();
+        let header = second.tables.header.get(&t, &key(ids[0])).unwrap().unwrap();
+        let name = u32::from_le_bytes(header[12..16].try_into().unwrap());
+        let mut key = [0; 5];
+        key[0] = b'i';
+        key[1..].copy_from_slice(&name.to_be_bytes());
+        second.tables.dictionary.delete(&mut t, &key).unwrap();
+        t.commit().unwrap();
+        second
+            .read(|p, c| {
+                let q = make("gonzalez", q::Eligibility::Games, false);
+                let req = q::PageRequest::count_only();
+                assert!(matches!(
+                    p.shared_query_page(&q, &req, c),
+                    Err(Error::Corrupt(_))
+                ));
+                assert!(matches!(
+                    p.shared_query_page_replay_control(&q, &req, c),
+                    Err(Error::Corrupt(_))
+                ));
+                Ok(())
+            })
+            .unwrap();
+        // Restore the requested name, then corrupt the physical header identity.
+        let mut tx = second.env.write_txn().unwrap();
+        second
+            .tables
+            .dictionary
+            .put(&mut tx, &key, "González".as_bytes())
+            .unwrap();
+        let mut bytes = second
+            .tables
+            .header
+            .get(&tx, &super::key(ids[0]))
+            .unwrap()
+            .unwrap()
+            .to_vec();
+        bytes[..8].copy_from_slice(&999u64.to_le_bytes());
+        second
+            .tables
+            .header
+            .put(&mut tx, &super::key(ids[0]), &bytes)
+            .unwrap();
+        tx.commit().unwrap();
+        second
+            .read(|p, c| {
+                let q = make("gonzalez", q::Eligibility::Games, false);
+                let req = q::PageRequest::count_only();
+                assert!(matches!(
+                    p.shared_query_page(&q, &req, c),
+                    Err(Error::Corrupt(_))
+                ));
+                assert!(matches!(
+                    p.shared_query_page_replay_control(&q, &req, c),
+                    Err(Error::Corrupt(_))
+                ));
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(uncertain.len(), 1);
+        second.close();
         db.close();
     }
 
