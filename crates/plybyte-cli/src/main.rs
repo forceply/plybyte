@@ -1,3 +1,5 @@
+#[cfg(feature = "cbvault")]
+mod cbvault_import;
 use plybyte::*;
 use std::{
     io::{BufReader, BufWriter, Write},
@@ -445,15 +447,13 @@ fn run() -> R<()> {
 }
 #[cfg(feature = "cbvault")]
 fn import_cb(db: &NativeDatabase, p: &Path, c: &Cancel) -> R<serde_json::Value> {
-    Ok(serde_json::to_value(
-        plybyte::native_import::import_chessbase(
-            db,
-            p,
-            records::Eligibility::GamesAndAnalysis,
-            128,
-            c,
-        )?,
-    )?)
+    Ok(serde_json::to_value(cbvault_import::import_chessbase(
+        db,
+        p,
+        records::Eligibility::GamesAndAnalysis,
+        128,
+        c,
+    )?)?)
 }
 #[cfg(not(feature = "cbvault"))]
 fn import_cb(_: &NativeDatabase, _: &Path, _: &Cancel) -> R<serde_json::Value> {
@@ -461,11 +461,8 @@ fn import_cb(_: &NativeDatabase, _: &Path, _: &Cancel) -> R<serde_json::Value> {
 }
 #[cfg(feature = "cbvault")]
 fn native_summary(path: &Path) -> R<()> {
-    let r = plybyte::cbvault_bridge::stream_mainlines(path, false, &Cancel::default(), |_| Ok(()))?;
-    println!(
-        "games={} plies={} skipped_non_games={}",
-        r.games, r.plies, r.skipped_non_games
-    );
+    let r = cbvault_import::native_summary(path, &Cancel::default())?;
+    println!("games={} plies={} skipped_non_games={}", r.0, r.1, r.2);
     Ok(())
 }
 #[cfg(not(feature = "cbvault"))]

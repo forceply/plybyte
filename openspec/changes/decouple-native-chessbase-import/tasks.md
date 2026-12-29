@@ -1,5 +1,5 @@
 - [x] Audit native typed importer, CLI, direct consumers and dependency resolution.
 - [x] Extract unchanged native import orchestration into independent comparison workspace, no production change.
 - [ ] Verify published same-graph paired real CBH/2CBH and independent fixture fidelity, allocation/RSS/time.
-- [ ] Prove independent core registry resolver with actual published Giga/PgnVault packages.
+- [x] Prove independent core registry resolver with actual published Giga/PgnVault packages.
 - [ ] Migrate CLI, benchmark and packaging workflows, public API migration documentation and final qualification after architecture disposition.

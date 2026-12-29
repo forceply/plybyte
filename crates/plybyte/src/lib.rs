@@ -17,9 +17,6 @@ pub mod research {
     pub use plybyte_native::research::{FragmentDiagnostics, IndexOptions};
 }
 
-#[cfg(feature = "cbvault")]
-pub mod cbvault_bridge;
-
 /// Native PlyByte `.pbyte` database. Pre-1.0 format.
 #[cfg(feature = "native")]
 pub use plybyte_native::{
@@ -28,8 +25,6 @@ pub use plybyte_native::{
     OpenOptions, ProfileOptions, ReadSnapshot, StorageProfile, VariationView, DATABASE_EXTENSION,
     FORMAT_REVISION, INDEX_VERSION,
 };
-#[cfg(all(feature = "native", feature = "cbvault"))]
-pub mod native_import;
 
 /// Canonical storage-independent query and borrowed evidence contracts.
 pub use chessdb::{
