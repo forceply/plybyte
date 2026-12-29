@@ -1,0 +1,261 @@
++ cargo run -- plybyte-first
+[1m[32m    Updating[0m crates.io index
+[1m[32m     Locking[0m 105 packages to latest compatible versions
+[1m[36m      Adding[0m crypto-common v0.1.6 [1m[33m(available: v0.1.7)[0m
+[1m[36m      Adding[0m flate2 v1.1.11 [1m[33m(available: v1.2.0)[0m
+[1m[36m      Adding[0m sha2 v0.10.9 [1m[33m(available: v0.11.3)[0m
+[1m[32m Downloading[0m crates ...
+[1m[32m  Downloaded[0m arrayvec v0.7.9
+[1m[32m  Downloaded[0m phf_generator v0.11.3
+[1m[32m  Downloaded[0m phf_shared v0.11.3
+[1m[32m  Downloaded[0m siphasher v1.0.6
+[1m[32m  Downloaded[0m smallvec v1.16.7
+[1m[32m  Downloaded[0m phf_macros v0.11.3
+[1m[32m  Downloaded[0m proc-macro2 v1.0.113
+[1m[32m  Downloaded[0m find-msvc-tools v0.1.18
+[1m[32m  Downloaded[0m rand v0.8.8
+[1m[32m  Downloaded[0m memchr v2.8.4
+[1m[32m  Downloaded[0m lmdb-master-sys v0.2.6
+[1m[32m  Downloaded[0m serde_json v1.0.157
+[1m[32m  Downloaded[0m cc v1.16.0
+[1m[32m  Downloaded[0m bitflags v2.13.3
+[1m[32m  Downloaded[0m phf v0.11.3
+[1m[32m  Downloaded[0m generic-array v0.14.9
+[1m[32m  Downloaded[0m crypto-common v0.1.6
+[1m[32m  Downloaded[0m doxygen-rs v0.4.2
+[1m[32m  Downloaded[0m syn v3.0.12
+[1m[32m  Downloaded[0m libc v0.2.192
+[1m[32m   Compiling[0m proc-macro2 v1.0.113
+[1m[32m   Compiling[0m unicode-ident v1.0.27
+[1m[32m   Compiling[0m quote v1.0.47
+[1m[32m   Compiling[0m serde_core v1.0.230
+[1m[32m   Compiling[0m syn v3.0.12
+[1m[32m   Compiling[0m serde v1.0.230
+[1m[32m   Compiling[0m stable_deref_trait v1.2.1
+[1m[32m   Compiling[0m version_check v0.9.5
+[1m[32m   Compiling[0m find-msvc-tools v0.1.18
+[1m[32m   Compiling[0m synstructure v0.14.0
+[1m[32m   Compiling[0m shlex v2.0.1
+[1m[32m   Compiling[0m zerofrom-derive v0.1.8
+[1m[32m   Compiling[0m yoke-derive v0.8.4
+[1m[32m   Compiling[0m zerofrom v0.1.8
+[1m[32m   Compiling[0m serde_derive v1.0.230
+[1m[32m   Compiling[0m yoke v0.8.4
+[1m[32m   Compiling[0m zerovec-derive v0.11.7
+[1m[32m   Compiling[0m zerovec v0.11.9
+[1m[32m   Compiling[0m displaydoc v0.2.7
+[1m[32m   Compiling[0m tinystr v0.8.5
+[1m[32m   Compiling[0m cc v1.16.0
+[1m[32m   Compiling[0m generic-array v0.14.9
+[1m[32m   Compiling[0m writeable v0.6.4
+[1m[32m   Compiling[0m litemap v0.8.3
+[1m[32m   Compiling[0m utf_types v1.0.0
+[1m[32m   Compiling[0m utf8_iter v1.1.0
+[1m[32m   Compiling[0m icu_locale_core v2.4.0
+[1m[32m   Compiling[0m zerotrie v0.2.5
+[1m[32m   Compiling[0m potential_utf v0.1.6
+[1m[32m   Compiling[0m cfg-if v1.0.5
+[1m[32m   Compiling[0m icu_properties_data v2.4.0
+[1m[32m   Compiling[0m gigachess v0.6.1
+[1m[32m   Compiling[0m icu_normalizer_data v2.4.0
+[1m[32m   Compiling[0m typenum v1.20.1
+[1m[32m   Compiling[0m icu_provider v2.4.0
+[1m[32m   Compiling[0m icu_collections v2.4.0
+[1m[32m   Compiling[0m arrayvec v0.7.9
+[1m[32m   Compiling[0m crc32fast v1.5.6
+[1m[32m   Compiling[0m adler2 v2.0.1
+[1m[32m   Compiling[0m simd-adler32 v0.3.10
+[1m[32m   Compiling[0m siphasher v1.0.6
+[1m[32m   Compiling[0m rand_core v0.6.4
+[1m[32m   Compiling[0m tinyvec v1.13.3
+[1m[32m   Compiling[0m libc v0.2.192
+[1m[32m   Compiling[0m crossbeam-utils v0.8.23
+[1m[32m   Compiling[0m smallvec v1.16.7
+[1m[32m   Compiling[0m icu_normalizer v2.4.0
+[1m[32m   Compiling[0m unicode-normalization v0.1.26
+[1m[32m   Compiling[0m rand v0.8.8
+[1m[32m   Compiling[0m phf_shared v0.11.3
+[1m[32m   Compiling[0m miniz_oxide v0.9.1
+[1m[32m   Compiling[0m icu_properties v2.4.0
+[1m[32m   Compiling[0m crypto-common v0.1.6
+[1m[32m   Compiling[0m plybyte-lmdb-sys v0.4.0 (D:\a\_temp\direct-publication\unpacked\plybyte-lmdb-sys-0.4.0)
+[1m[32m   Compiling[0m twox-hash v2.1.5
+[1m[32m   Compiling[0m winapi v0.3.9
+[1m[32m   Compiling[0m ruzstd v0.9.1
+[1m[32m   Compiling[0m idna_adapter v1.2.2
+[1m[32m   Compiling[0m flate2 v1.1.11
+[1m[32m   Compiling[0m phf_generator v0.11.3
+[1m[32m   Compiling[0m chessdb v0.5.0
+[1m[32m   Compiling[0m syn v2.0.119
+[1m[32m   Compiling[0m zmij v1.0.23
+[1m[32m   Compiling[0m percent-encoding v2.3.2
+[1m[32m   Compiling[0m byteorder v1.5.1
+[1m[32m   Compiling[0m form_urlencoded v1.2.3
+[1m[32m   Compiling[0m chessdb-exec v0.5.0
+[1m[32m   Compiling[0m crossbeam-queue v0.3.14
+[1m[32m   Compiling[0m pgnvault-core v0.4.1
+[1m[32m   Compiling[0m phf_macros v0.11.3
+[1m[32m   Compiling[0m idna v1.1.0
+[1m[32m   Compiling[0m block-buffer v0.10.4
+[1m[32m   Compiling[0m heed-traits v0.20.0
+[1m[32m   Compiling[0m serde_json v1.0.157
+[1m[32m   Compiling[0m plybyte-heed3 v0.4.0 (D:\a\_temp\direct-publication\unpacked\plybyte-heed3-0.4.0)
+[1m[32m   Compiling[0m heed-types v0.21.0
+[1m[32m   Compiling[0m digest v0.10.7
+[1m[32m   Compiling[0m page_size v0.6.0
+[1m[32m   Compiling[0m pgnvault-driver v0.4.1
+[1m[32m   Compiling[0m url v2.5.9
+[1m[32m   Compiling[0m phf v0.11.3
+[1m[32m   Compiling[0m synchronoise v1.0.1
+[1m[32m   Compiling[0m aead v0.5.2
+[1m[32m   Compiling[0m bitflags v2.13.3
+[1m[32m   Compiling[0m getrandom v0.3.4
+[1m[32m   Compiling[0m cpufeatures v0.2.17
+[1m[32m   Compiling[0m bytemuck v1.25.2
+[1m[32m   Compiling[0m memchr v2.8.4
+[1m[32m   Compiling[0m once_cell v1.21.4
+[1m[32m   Compiling[0m itoa v1.0.19
+[1m[32m   Compiling[0m roaring v0.10.12
+[1m[32m   Compiling[0m sha2 v0.10.9
+[1m[32m   Compiling[0m doxygen-rs v0.4.2
+[1m[32m   Compiling[0m plybyte-core v0.4.0 (D:\a\_temp\direct-publication\unpacked\plybyte-core-0.4.0)
+[1m[32m   Compiling[0m miniz_oxide v0.8.9
+[1m[32m   Compiling[0m plybyte-index v0.4.0 (D:\a\_temp\direct-publication\unpacked\plybyte-index-0.4.0)
+[1m[32m   Compiling[0m lmdb-master-sys v0.2.6
+[1m[32m   Compiling[0m bincode v1.3.3
+[1m[32m   Compiling[0m plybyte-native v0.4.0 (D:\a\_temp\direct-publication\unpacked\plybyte-native-0.4.0)
+[1m[32m   Compiling[0m plybyte v0.4.0 (D:\a\_temp\direct-publication\unpacked\plybyte-0.4.0)
+[1m[32m   Compiling[0m dual-lmdb-plybyte-first v0.0.0 (C:\Users\RUNNER~1\AppData\Local\Temp\plybyte-dual-lmdb-z4dtkz79\plybyte-first)
+[1m[32m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 1m 11s
+[1m[32m     Running[0m `target\debug\dual-lmdb-plybyte-first.exe plybyte-first`
+PlyByte expected 1.0.3 actual 1.0.3
+Other expected 0.9.70 actual 0.9.70
+DUAL_LMDB_COEXISTENCE_OK order=plybyte-first plybyte_ver=1.0.3 other_ver=0.9.70 pb_games=2 other_keys=2
+
++ C:\hostedtoolcache\windows\Python\3.12.10\arm64\python.exe D:\a\plybyte\plybyte\scripts\check-lmdb-symbols.py --target-dir C:\Users\RUNNER~1\AppData\Local\Temp\plybyte-dual-lmdb-z4dtkz79\plybyte-first\target
+SYMBOL AUDIT (C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\bin\Hostx86\x86\dumpbin.exe /symbols): C:\Users\RUNNER~1\AppData\Local\Temp\plybyte-dual-lmdb-z4dtkz79\plybyte-first\target\debug\build\plybyte-lmdb-sys-e3cde04729be30f7\out\libpg_mdb.a
+  total_defined_global_symbols=95 pg_mdb_symbols=89 unprefixed_lmdb_symbols=0
+PASS: zero unprefixed LMDB symbols; 89 pg_mdb_* exports verified.
+  sample_pg_mdb: pg_mdb_cmp, pg_mdb_cursor_close, pg_mdb_cursor_count, pg_mdb_cursor_dbi, pg_mdb_cursor_del, pg_mdb_cursor_get, pg_mdb_cursor_is_db, pg_mdb_cursor_open
+
++ cargo run -- other-first
+[1m[32m    Updating[0m crates.io index
+[1m[32m     Locking[0m 105 packages to latest compatible versions
+[1m[36m      Adding[0m crypto-common v0.1.6 [1m[33m(available: v0.1.7)[0m
+[1m[36m      Adding[0m flate2 v1.1.11 [1m[33m(available: v1.2.0)[0m
+[1m[36m      Adding[0m sha2 v0.10.9 [1m[33m(available: v0.11.3)[0m
+[1m[32m   Compiling[0m proc-macro2 v1.0.113
+[1m[32m   Compiling[0m quote v1.0.47
+[1m[32m   Compiling[0m unicode-ident v1.0.27
+[1m[32m   Compiling[0m serde_core v1.0.230
+[1m[32m   Compiling[0m syn v3.0.12
+[1m[32m   Compiling[0m serde v1.0.230
+[1m[32m   Compiling[0m stable_deref_trait v1.2.1
+[1m[32m   Compiling[0m version_check v0.9.5
+[1m[32m   Compiling[0m shlex v2.0.1
+[1m[32m   Compiling[0m synstructure v0.14.0
+[1m[32m   Compiling[0m find-msvc-tools v0.1.18
+[1m[32m   Compiling[0m zerofrom-derive v0.1.8
+[1m[32m   Compiling[0m yoke-derive v0.8.4
+[1m[32m   Compiling[0m serde_derive v1.0.230
+[1m[32m   Compiling[0m zerofrom v0.1.8
+[1m[32m   Compiling[0m yoke v0.8.4
+[1m[32m   Compiling[0m zerovec-derive v0.11.7
+[1m[32m   Compiling[0m zerovec v0.11.9
+[1m[32m   Compiling[0m displaydoc v0.2.7
+[1m[32m   Compiling[0m tinystr v0.8.5
+[1m[32m   Compiling[0m cc v1.16.0
+[1m[32m   Compiling[0m generic-array v0.14.9
+[1m[32m   Compiling[0m writeable v0.6.4
+[1m[32m   Compiling[0m litemap v0.8.3
+[1m[32m   Compiling[0m utf_types v1.0.0
+[1m[32m   Compiling[0m utf8_iter v1.1.0
+[1m[32m   Compiling[0m icu_locale_core v2.4.0
+[1m[32m   Compiling[0m zerotrie v0.2.5
+[1m[32m   Compiling[0m potential_utf v0.1.6
+[1m[32m   Compiling[0m cfg-if v1.0.5
+[1m[32m   Compiling[0m icu_normalizer_data v2.4.0
+[1m[32m   Compiling[0m gigachess v0.6.1
+[1m[32m   Compiling[0m typenum v1.20.1
+[1m[32m   Compiling[0m icu_properties_data v2.4.0
+[1m[32m   Compiling[0m icu_collections v2.4.0
+[1m[32m   Compiling[0m icu_provider v2.4.0
+[1m[32m   Compiling[0m adler2 v2.0.1
+[1m[32m   Compiling[0m crc32fast v1.5.6
+[1m[32m   Compiling[0m arrayvec v0.7.9
+[1m[32m   Compiling[0m smallvec v1.16.7
+[1m[32m   Compiling[0m tinyvec v1.13.3
+[1m[32m   Compiling[0m crossbeam-utils v0.8.23
+[1m[32m   Compiling[0m siphasher v1.0.6
+[1m[32m   Compiling[0m rand_core v0.6.4
+[1m[32m   Compiling[0m simd-adler32 v0.3.10
+[1m[32m   Compiling[0m libc v0.2.192
+[1m[32m   Compiling[0m miniz_oxide v0.9.1
+[1m[32m   Compiling[0m rand v0.8.8
+[1m[32m   Compiling[0m phf_shared v0.11.3
+[1m[32m   Compiling[0m unicode-normalization v0.1.26
+[1m[32m   Compiling[0m icu_normalizer v2.4.0
+[1m[32m   Compiling[0m icu_properties v2.4.0
+[1m[32m   Compiling[0m crypto-common v0.1.6
+[1m[32m   Compiling[0m plybyte-lmdb-sys v0.4.0 (D:\a\_temp\direct-publication\unpacked\plybyte-lmdb-sys-0.4.0)
+[1m[32m   Compiling[0m twox-hash v2.1.5
+[1m[32m   Compiling[0m winapi v0.3.9
+[1m[32m   Compiling[0m ruzstd v0.9.1
+[1m[32m   Compiling[0m flate2 v1.1.11
+[1m[32m   Compiling[0m idna_adapter v1.2.2
+[1m[32m   Compiling[0m chessdb v0.5.0
+[1m[32m   Compiling[0m phf_generator v0.11.3
+[1m[32m   Compiling[0m syn v2.0.119
+[1m[32m   Compiling[0m zmij v1.0.23
+[1m[32m   Compiling[0m byteorder v1.5.1
+[1m[32m   Compiling[0m percent-encoding v2.3.2
+[1m[32m   Compiling[0m form_urlencoded v1.2.3
+[1m[32m   Compiling[0m chessdb-exec v0.5.0
+[1m[32m   Compiling[0m crossbeam-queue v0.3.14
+[1m[32m   Compiling[0m idna v1.1.0
+[1m[32m   Compiling[0m phf_macros v0.11.3
+[1m[32m   Compiling[0m pgnvault-core v0.4.1
+[1m[32m   Compiling[0m block-buffer v0.10.4
+[1m[32m   Compiling[0m serde_json v1.0.157
+[1m[32m   Compiling[0m heed-traits v0.20.0
+[1m[32m   Compiling[0m plybyte-heed3 v0.4.0 (D:\a\_temp\direct-publication\unpacked\plybyte-heed3-0.4.0)
+[1m[32m   Compiling[0m heed-types v0.21.0
+[1m[32m   Compiling[0m pgnvault-driver v0.4.1
+[1m[32m   Compiling[0m digest v0.10.7
+[1m[32m   Compiling[0m page_size v0.6.0
+[1m[32m   Compiling[0m phf v0.11.3
+[1m[32m   Compiling[0m url v2.5.9
+[1m[32m   Compiling[0m synchronoise v1.0.1
+[1m[32m   Compiling[0m aead v0.5.2
+[1m[32m   Compiling[0m bitflags v2.13.3
+[1m[32m   Compiling[0m once_cell v1.21.4
+[1m[32m   Compiling[0m getrandom v0.3.4
+[1m[32m   Compiling[0m itoa v1.0.19
+[1m[32m   Compiling[0m bytemuck v1.25.2
+[1m[32m   Compiling[0m cpufeatures v0.2.17
+[1m[32m   Compiling[0m memchr v2.8.4
+[1m[32m   Compiling[0m sha2 v0.10.9
+[1m[32m   Compiling[0m roaring v0.10.12
+[1m[32m   Compiling[0m doxygen-rs v0.4.2
+[1m[32m   Compiling[0m plybyte-core v0.4.0 (D:\a\_temp\direct-publication\unpacked\plybyte-core-0.4.0)
+[1m[32m   Compiling[0m miniz_oxide v0.8.9
+[1m[32m   Compiling[0m lmdb-master-sys v0.2.6
+[1m[32m   Compiling[0m plybyte-index v0.4.0 (D:\a\_temp\direct-publication\unpacked\plybyte-index-0.4.0)
+[1m[32m   Compiling[0m bincode v1.3.3
+[1m[32m   Compiling[0m lmdb-links-dummy v0.0.0 (C:\Users\RUNNER~1\AppData\Local\Temp\plybyte-dual-lmdb-z4dtkz79\other-first\lmdb-links-dummy)
+[1m[32m   Compiling[0m plybyte-native v0.4.0 (D:\a\_temp\direct-publication\unpacked\plybyte-native-0.4.0)
+[1m[32m   Compiling[0m plybyte v0.4.0 (D:\a\_temp\direct-publication\unpacked\plybyte-0.4.0)
+[1m[32m   Compiling[0m dual-lmdb-other-first v0.0.0 (C:\Users\RUNNER~1\AppData\Local\Temp\plybyte-dual-lmdb-z4dtkz79\other-first)
+[1m[32m    Finished[0m `dev` profile [unoptimized + debuginfo] target(s) in 1m 09s
+[1m[32m     Running[0m `target\debug\dual-lmdb-other-first.exe other-first`
+PlyByte expected 1.0.3 actual 1.0.3
+Other expected 0.9.70 actual 0.9.70
+DUAL_LMDB_COEXISTENCE_OK order=other-first plybyte_ver=1.0.3 other_ver=0.9.70 pb_games=2 other_keys=2
+
++ C:\hostedtoolcache\windows\Python\3.12.10\arm64\python.exe D:\a\plybyte\plybyte\scripts\check-lmdb-symbols.py --target-dir C:\Users\RUNNER~1\AppData\Local\Temp\plybyte-dual-lmdb-z4dtkz79\other-first\target
+SYMBOL AUDIT (C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC\14.52.37025\bin\Hostx86\x86\dumpbin.exe /symbols): C:\Users\RUNNER~1\AppData\Local\Temp\plybyte-dual-lmdb-z4dtkz79\other-first\target\debug\build\plybyte-lmdb-sys-e3cde04729be30f7\out\libpg_mdb.a
+  total_defined_global_symbols=95 pg_mdb_symbols=89 unprefixed_lmdb_symbols=0
+PASS: zero unprefixed LMDB symbols; 89 pg_mdb_* exports verified.
+  sample_pg_mdb: pg_mdb_cmp, pg_mdb_cursor_close, pg_mdb_cursor_count, pg_mdb_cursor_dbi, pg_mdb_cursor_del, pg_mdb_cursor_get, pg_mdb_cursor_is_db, pg_mdb_cursor_open
+
+ALL_DUAL_LMDB_CHECKS_PASSED

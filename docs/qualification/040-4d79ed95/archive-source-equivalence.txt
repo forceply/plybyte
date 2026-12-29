@@ -1,0 +1,29 @@
+plybyte-0.4.0.crate
+  plybyte-0.4.0/.cargo_vcs_info.json
+  plybyte-0.4.0/Cargo.lock
+    internal transitive checksum only: plybyte-core
+    internal transitive checksum only: plybyte-heed3
+    internal transitive checksum only: plybyte-index
+    internal transitive checksum only: plybyte-lmdb-sys
+    internal transitive checksum only: plybyte-native
+plybyte-core-0.4.0.crate
+  plybyte-core-0.4.0/.cargo_vcs_info.json
+plybyte-heed3-0.4.0.crate
+  plybyte-heed3-0.4.0/.cargo_vcs_info.json
+  plybyte-heed3-0.4.0/Cargo.lock
+    internal transitive checksum only: plybyte-lmdb-sys
+plybyte-index-0.4.0.crate
+  plybyte-index-0.4.0/.cargo_vcs_info.json
+  plybyte-index-0.4.0/Cargo.lock
+    internal transitive checksum only: plybyte-core
+    internal transitive checksum only: plybyte-heed3
+    internal transitive checksum only: plybyte-lmdb-sys
+plybyte-lmdb-sys-0.4.0.crate
+  plybyte-lmdb-sys-0.4.0/.cargo_vcs_info.json
+plybyte-native-0.4.0.crate
+  plybyte-native-0.4.0/.cargo_vcs_info.json
+  plybyte-native-0.4.0/Cargo.lock
+    internal transitive checksum only: plybyte-core
+    internal transitive checksum only: plybyte-heed3
+    internal transitive checksum only: plybyte-index
+    internal transitive checksum only: plybyte-lmdb-sys

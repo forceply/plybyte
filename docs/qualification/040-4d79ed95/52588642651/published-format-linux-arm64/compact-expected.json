@@ -1,0 +1,658 @@
+{
+  "first": {
+    "exact_total": 3,
+    "next": {
+      "opaque": [
+        77,
+        85,
+        84,
+        80,
+        65,
+        71,
+        69,
+        49,
+        226,
+        37,
+        214,
+        206,
+        57,
+        144,
+        127,
+        252,
+        227,
+        105,
+        94,
+        187,
+        181,
+        244,
+        36,
+        26,
+        144,
+        224,
+        140,
+        83,
+        219,
+        169,
+        81,
+        121,
+        119,
+        129,
+        72,
+        170,
+        44,
+        49,
+        69,
+        88,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "snapshot": {
+        "generation": 4,
+        "source": [
+          164,
+          103,
+          69,
+          46,
+          40,
+          18,
+          166,
+          63,
+          92,
+          100,
+          19,
+          31,
+          109,
+          103,
+          234,
+          169
+        ]
+      }
+    },
+    "rows": [
+      {
+        "header": {
+          "black": {
+            "id": null,
+            "name": "Beta"
+          },
+          "black_elo": "Missing",
+          "date": {
+            "day": null,
+            "month": 1,
+            "year": 2024
+          },
+          "eco": null,
+          "event": {
+            "id": null,
+            "name": "Receipt fixture alpha"
+          },
+          "id": 1,
+          "mainline_plies": 4,
+          "result": "Missing",
+          "round": null,
+          "site": {
+            "id": null,
+            "name": "Synthetic"
+          },
+          "tags": {},
+          "white": {
+            "id": null,
+            "name": "Alpha"
+          },
+          "white_elo": "Missing"
+        },
+        "hits": []
+      }
+    ]
+  },
+  "initial": {
+    "generation": 1,
+    "source": [
+      164,
+      103,
+      69,
+      46,
+      40,
+      18,
+      166,
+      63,
+      92,
+      100,
+      19,
+      31,
+      109,
+      103,
+      234,
+      169
+    ]
+  },
+  "receipt": {
+    "inserted": [
+      3,
+      4
+    ],
+    "snapshot": {
+      "generation": 2,
+      "source": [
+        164,
+        103,
+        69,
+        46,
+        40,
+        18,
+        166,
+        63,
+        92,
+        100,
+        19,
+        31,
+        109,
+        103,
+        234,
+        169
+      ]
+    }
+  },
+  "second": {
+    "exact_total": 3,
+    "next": {
+      "opaque": [
+        77,
+        85,
+        84,
+        80,
+        65,
+        71,
+        69,
+        49,
+        226,
+        37,
+        214,
+        206,
+        57,
+        144,
+        127,
+        252,
+        227,
+        105,
+        94,
+        187,
+        181,
+        244,
+        36,
+        26,
+        144,
+        224,
+        140,
+        83,
+        219,
+        169,
+        81,
+        121,
+        119,
+        129,
+        72,
+        170,
+        44,
+        49,
+        69,
+        88,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "snapshot": {
+        "generation": 4,
+        "source": [
+          164,
+          103,
+          69,
+          46,
+          40,
+          18,
+          166,
+          63,
+          92,
+          100,
+          19,
+          31,
+          109,
+          103,
+          234,
+          169
+        ]
+      }
+    },
+    "rows": [
+      {
+        "header": {
+          "black": {
+            "id": null,
+            "name": "Beta"
+          },
+          "black_elo": "Missing",
+          "date": {
+            "day": null,
+            "month": null,
+            "year": null
+          },
+          "eco": null,
+          "event": {
+            "id": null,
+            "name": "Receipt fixture beta"
+          },
+          "id": 2,
+          "mainline_plies": 3,
+          "result": "Missing",
+          "round": null,
+          "site": {
+            "id": null,
+            "name": null
+          },
+          "tags": {},
+          "white": {
+            "id": null,
+            "name": "Gamma"
+          },
+          "white_elo": "Missing"
+        },
+        "hits": []
+      }
+    ]
+  },
+  "state": {
+    "cache": 1,
+    "extended_positions": 0,
+    "format": 1,
+    "ids": [
+      1,
+      2,
+      4
+    ],
+    "index": 1,
+    "profile": "ProfileOptions { profile: Compact, material_bounds: false }",
+    "records": [
+      {
+        "attributes": {
+          "additional": null,
+          "annotator": null,
+          "author": null,
+          "chess960": false,
+          "eco": "Missing",
+          "kind": "Game",
+          "names": [
+            {
+              "first": null,
+              "last": null
+            },
+            {
+              "first": null,
+              "last": null
+            }
+          ],
+          "provenance": null,
+          "round": null,
+          "source": null,
+          "subround": null,
+          "time_controls": "Missing"
+        },
+        "game": {
+          "header": {
+            "black": {
+              "id": null,
+              "name": "Beta"
+            },
+            "black_elo": "Missing",
+            "date": {
+              "day": null,
+              "month": 1,
+              "year": 2024
+            },
+            "eco": null,
+            "event": {
+              "id": null,
+              "name": "Receipt fixture alpha"
+            },
+            "id": 1,
+            "mainline_plies": 4,
+            "result": "Missing",
+            "round": null,
+            "site": {
+              "id": null,
+              "name": "Synthetic"
+            },
+            "tags": {},
+            "white": {
+              "id": null,
+              "name": "Alpha"
+            },
+            "white_elo": "Missing"
+          },
+          "line": {
+            "initial_comments": [],
+            "moves": [
+              {
+                "alternatives": [
+                  {
+                    "initial_comments": [],
+                    "moves": [
+                      {
+                        "alternatives": [],
+                        "annotation": {
+                          "after": [],
+                          "before": [],
+                          "nags": []
+                        },
+                        "word": 1739
+                      },
+                      {
+                        "alternatives": [],
+                        "annotation": {
+                          "after": [
+                            "variation comment"
+                          ],
+                          "before": [],
+                          "nags": []
+                        },
+                        "word": 2291
+                      }
+                    ]
+                  }
+                ],
+                "annotation": {
+                  "after": [
+                    "main comment"
+                  ],
+                  "before": [],
+                  "nags": []
+                },
+                "word": 1804
+              },
+              {
+                "alternatives": [],
+                "annotation": {
+                  "after": [],
+                  "before": [],
+                  "nags": []
+                },
+                "word": 2356
+              },
+              {
+                "alternatives": [],
+                "annotation": {
+                  "after": [],
+                  "before": [],
+                  "nags": []
+                },
+                "word": 1350
+              },
+              {
+                "alternatives": [],
+                "annotation": {
+                  "after": [],
+                  "before": [],
+                  "nags": []
+                },
+                "word": 2745
+              }
+            ]
+          },
+          "start": "Standard"
+        }
+      },
+      {
+        "attributes": {
+          "additional": null,
+          "annotator": null,
+          "author": null,
+          "chess960": false,
+          "eco": "Missing",
+          "kind": "Game",
+          "names": [
+            {
+              "first": null,
+              "last": null
+            },
+            {
+              "first": null,
+              "last": null
+            }
+          ],
+          "provenance": null,
+          "round": null,
+          "source": null,
+          "subround": null,
+          "time_controls": "Missing"
+        },
+        "game": {
+          "header": {
+            "black": {
+              "id": null,
+              "name": "Beta"
+            },
+            "black_elo": "Missing",
+            "date": {
+              "day": null,
+              "month": null,
+              "year": null
+            },
+            "eco": null,
+            "event": {
+              "id": null,
+              "name": "Receipt fixture beta"
+            },
+            "id": 2,
+            "mainline_plies": 3,
+            "result": "Missing",
+            "round": null,
+            "site": {
+              "id": null,
+              "name": null
+            },
+            "tags": {},
+            "white": {
+              "id": null,
+              "name": "Gamma"
+            },
+            "white_elo": "Missing"
+          },
+          "line": {
+            "initial_comments": [],
+            "moves": [
+              {
+                "alternatives": [],
+                "annotation": {
+                  "after": [],
+                  "before": [],
+                  "nags": []
+                },
+                "word": 1739
+              },
+              {
+                "alternatives": [],
+                "annotation": {
+                  "after": [],
+                  "before": [],
+                  "nags": []
+                },
+                "word": 2291
+              },
+              {
+                "alternatives": [],
+                "annotation": {
+                  "after": [],
+                  "before": [],
+                  "nags": [
+                    1
+                  ]
+                },
+                "word": 1674
+              }
+            ]
+          },
+          "start": "Standard"
+        }
+      },
+      {
+        "attributes": {
+          "additional": null,
+          "annotator": null,
+          "author": null,
+          "chess960": false,
+          "eco": "Missing",
+          "kind": "Game",
+          "names": [
+            {
+              "first": null,
+              "last": null
+            },
+            {
+              "first": null,
+              "last": null
+            }
+          ],
+          "provenance": null,
+          "round": null,
+          "source": null,
+          "subround": null,
+          "time_controls": "Missing"
+        },
+        "game": {
+          "header": {
+            "black": {
+              "id": null,
+              "name": "Beta"
+            },
+            "black_elo": "Missing",
+            "date": {
+              "day": null,
+              "month": 1,
+              "year": 2024
+            },
+            "eco": null,
+            "event": {
+              "id": null,
+              "name": "Receipt fixture alpha"
+            },
+            "id": 4,
+            "mainline_plies": 4,
+            "result": "Missing",
+            "round": null,
+            "site": {
+              "id": null,
+              "name": "Synthetic"
+            },
+            "tags": {},
+            "white": {
+              "id": null,
+              "name": "Alpha"
+            },
+            "white_elo": "Missing"
+          },
+          "line": {
+            "initial_comments": [],
+            "moves": [
+              {
+                "alternatives": [
+                  {
+                    "initial_comments": [],
+                    "moves": [
+                      {
+                        "alternatives": [],
+                        "annotation": {
+                          "after": [],
+                          "before": [],
+                          "nags": []
+                        },
+                        "word": 1739
+                      },
+                      {
+                        "alternatives": [],
+                        "annotation": {
+                          "after": [
+                            "variation comment"
+                          ],
+                          "before": [],
+                          "nags": []
+                        },
+                        "word": 2291
+                      }
+                    ]
+                  }
+                ],
+                "annotation": {
+                  "after": [
+                    "main comment"
+                  ],
+                  "before": [],
+                  "nags": []
+                },
+                "word": 1804
+              },
+              {
+                "alternatives": [],
+                "annotation": {
+                  "after": [],
+                  "before": [],
+                  "nags": []
+                },
+                "word": 2356
+              },
+              {
+                "alternatives": [],
+                "annotation": {
+                  "after": [],
+                  "before": [],
+                  "nags": []
+                },
+                "word": 1350
+              },
+              {
+                "alternatives": [],
+                "annotation": {
+                  "after": [],
+                  "before": [],
+                  "nags": []
+                },
+                "word": 2745
+              }
+            ]
+          },
+          "start": "Standard"
+        }
+      }
+    ],
+    "snapshot": {
+      "generation": 4,
+      "source": [
+        164,
+        103,
+        69,
+        46,
+        40,
+        18,
+        166,
+        63,
+        92,
+        100,
+        19,
+        31,
+        109,
+        103,
+        234,
+        169
+      ]
+    }
+  }
+}

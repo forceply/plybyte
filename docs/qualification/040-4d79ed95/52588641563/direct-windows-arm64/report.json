@@ -1,0 +1,74 @@
+{
+  "mode": "registry",
+  "source_revision": "4d79ed95ff89a68152bd6f15c86bfa960a24eab1",
+  "upstream_sources": {
+    "chessdb": "registry+https://github.com/rust-lang/crates.io-index",
+    "chessdb-conformance": "registry+https://github.com/rust-lang/crates.io-index",
+    "chessdb-exec": "registry+https://github.com/rust-lang/crates.io-index",
+    "gigachess": "registry+https://github.com/rust-lang/crates.io-index",
+    "pgnvault-core": "registry+https://github.com/rust-lang/crates.io-index",
+    "pgnvault-driver": "registry+https://github.com/rust-lang/crates.io-index"
+  },
+  "version": "0.4.0",
+  "packages": [
+    {
+      "name": "plybyte-core",
+      "sha256": "cebf4e0fde5480bb7f9bbcd20878092465272e261d6f157bddde67f83a73759c",
+      "bytes": 8614,
+      "license": "MIT",
+      "rust_version": "1.89"
+    },
+    {
+      "name": "plybyte-lmdb-sys",
+      "sha256": "80144004e3223ce8cb2cb5739ac7a9a3dccce77a67271c099c6dbea8ae35570a",
+      "bytes": 159406,
+      "license": "Apache-2.0 AND OLDAP-2.8",
+      "rust_version": "1.89"
+    },
+    {
+      "name": "plybyte-heed3",
+      "sha256": "3e90a896505c5fd2063196b845cc3a94a55844c78ee8ffe69e295e314b95be37",
+      "bytes": 78132,
+      "license": "MIT",
+      "rust_version": "1.89"
+    },
+    {
+      "name": "plybyte-index",
+      "sha256": "4d8095978c2bd7c8d053c481b14e768da78b0b8adfb2c1c85cad030699f5eb31",
+      "bytes": 92941,
+      "license": "MIT",
+      "rust_version": "1.89"
+    },
+    {
+      "name": "plybyte-native",
+      "sha256": "91a60920eeba1f8bcf9adbf3eae88c7f96c63f0dfa95eeea88cae807fabeab87",
+      "bytes": 168251,
+      "license": "MIT",
+      "rust_version": "1.89"
+    },
+    {
+      "name": "plybyte",
+      "sha256": "99fb876273ea228b00828321196e2934b68c154739ba5c3e9c02adfe61f6b0c7",
+      "bytes": 23767,
+      "license": "MIT",
+      "rust_version": "1.89"
+    }
+  ],
+  "archive_builds": true,
+  "publication": false,
+  "distribution_scope": "rust-core-only",
+  "cli_deferred": true,
+  "abi": {
+    "layout_and_constants": 157,
+    "function_declarations": 69
+  },
+  "abi_verified": true,
+  "symbol_audit_verified": true,
+  "clean_api_verified": true,
+  "msrv": "1.89.0",
+  "external_archive_consumer_verified": true,
+  "cargo_link_conflict_verified": true,
+  "cargo_lmdb_coexistence_verified": true,
+  "dual_lmdb_orders_verified": true,
+  "real_link_probe": "isolated pg_mdb (1.0.3) + lmdb-master-sys (0.9.70) coexisted cleanly in both link orders"
+}
