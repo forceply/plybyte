@@ -656,12 +656,27 @@ fn main() {
             report["stage"] = json!({"records":count,"mainline_sha256":format!("{:x}",digest.finalize()),"bytes":file_bytes(&out_path),"decode_serialize_flush_ns":elapsed,"fsync_ns":ns(t),"coverage":coverage,"catalogue":catalogue});
         }
         #[cfg(feature = "current")]
-        "scidvault-existing" => {
+        "scidvault-existing" | "scidvault-existing-capacity" => {
+            let mut options = scidvault::Options::default();
+            if mode == "scidvault-existing-capacity" {
+                assert_eq!(source.extension().and_then(|v| v.to_str()), Some("si5"));
+                let t = Instant::now();
+                let default_open = match scidvault::Database::open(source, options, &c) {
+                    Ok(_) => "admitted",
+                    Err(e) if chessdb::read::ClassifiedError::kind(&e) == chessdb::read::ErrorKind::ResourceLimit => "resource-limit",
+                    Err(e) => panic!("unexpected default SI5 open error: {e:?}"),
+                };
+                report["default_open"] = json!({"status":default_open,"elapsed_ns":ns(t)});
+                options.si5 = scidvault::Si5Limits::capacity();
+                report["capacity_policy"] = json!({"index_bytes":options.si5.index_bytes,"raw_name_bytes":options.si5.raw_name_bytes,"name_spans":options.si5.name_spans,"span_bytes":options.si5.span_bytes,"body_bytes":options.si5.body_bytes});
+            }
             let t = Instant::now();
-            let db = scidvault::Database::open(source, Default::default(), &c).unwrap();
+            let db = scidvault::Database::open(source, options, &c).unwrap();
             report["open_ns"] = json!(ns(t));
             report["stored_bytes"] = json!(file_bytes(source.parent().unwrap()));
+            fs::write(work.join("checkpoint.json"), serde_json::to_vec(&report).unwrap()).unwrap();
             report["measurements"] = run(&db, n, repeats);
+            fs::write(work.join("checkpoint.json"), serde_json::to_vec(&report).unwrap()).unwrap();
         }
         #[cfg(feature = "current")]
         "scidvault" => {

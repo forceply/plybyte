@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arm: ["${{ inputs.arm || 'compact' }}"]
+        arm: ["${{ inputs.arm || 'pgn-disk' }}"]
     runs-on: ubuntu-24.04
     timeout-minutes: 210
     env:
