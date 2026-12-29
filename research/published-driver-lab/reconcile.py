@@ -40,6 +40,17 @@ for a, report in reports.items():
     cell["peak_process_rss_kib"] = int(re.search(r"Maximum resident set size \(kbytes\):\s+(\d+)", time).group(1))
     cell["logical_parity"] = not mismatch
     results["arms"][a] = cell
+# Typed canonical projection is a separately qualified export scope.
+projected = {a: r["canonical_projected_game_export"] for a, r in reports.items()
+             if "canonical_projected_game_export" in r}
+if projected:
+    complete = {a: e for a, e in projected.items() if e.get("status") == "complete"}
+    all_complete = len(complete) == len(reports)
+    exact = all_complete and len({e["pgn_sha256"] for e in complete.values()}) == 1
+    for a,e in complete.items():
+        if e["mainline_sha256"] != ref["mainline_sha256"] or e["game_count"] != ref["game_count"]:
+            results["mismatches"].append({"arm": a, "export": "canonical_projected_game_export"})
+    results["projected_export"] = {"complete_all": all_complete, "exact_byte_parity": exact, "arms": projected}
 (root / "summary.json").write_text(json.dumps(results, indent=2) + "\n")
 print("reports",len(reports),"mismatches",len(results["mismatches"]))
 # Whole run must explicitly fail for a logical or shared query mismatch.

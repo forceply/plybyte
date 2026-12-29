@@ -25,6 +25,9 @@ use std::{
     path::Path,
     time::Instant,
 };
+#[cfg(feature = "cbvault-current")]
+#[path = "../../crates/plybyte-cli/src/cbvault_import.rs"]
+mod cbvault_import;
 const ROOT: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const E4: &str = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
 fn ns(t: Instant) -> u64 {
@@ -85,7 +88,7 @@ fn file_bytes(path: &Path) -> u64 {
         .map(|e| file_bytes(&e.unwrap().path()))
         .sum()
 }
-#[cfg(feature = "legacy-cbvault")]
+#[cfg(any(feature = "legacy-cbvault", feature = "cbvault-current"))]
 fn cs_family_bytes(path: &Path) -> u64 {
     // All source family files in its directory, including annotations and
     // auxiliary indexes; no package overhead or unrelated files.
@@ -414,6 +417,57 @@ fn file_export(path: &Path, expected: u64, write: impl FnOnce(&mut BufWriter<Fil
        "bytes":file_bytes(path),"mainline_sha256":format!("{:x}",h.finalize()),"plies":plies,
        "game_count":count})
 }
+#[cfg(feature = "cbvault-current")]
+fn projected_file_export(
+    path: &Path,
+    expected: u64,
+    write: impl FnOnce(&mut BufWriter<File>) -> Result<(), chessdb::record::Error>,
+) -> Value {
+    let t = Instant::now();
+    let mut out = BufWriter::new(
+        File::options()
+            .create_new(true)
+            .write(true)
+            .open(path)
+            .unwrap(),
+    );
+    if let Err(e) = write(&mut out) {
+        return json!({"status":"unsupported-or-error","error":format!("{e:?}"),"scope":"canonical typed Game projection, not full native supplemental attributes"});
+    }
+    out.flush().unwrap();
+    let wall = ns(t);
+    let t = Instant::now();
+    out.get_ref().sync_all().unwrap();
+    let sync = ns(t);
+    drop(out);
+    let mut digest = Sha256::new();
+    let mut bytes = 0u64;
+    let mut f = BufReader::new(File::open(path).unwrap());
+    let mut b = vec![0u8; 1024 * 1024];
+    loop {
+        let n = std::io::Read::read(&mut f, &mut b).unwrap();
+        if n == 0 {
+            break;
+        }
+        digest.update(&b[..n]);
+        bytes += n as u64;
+    }
+    let mut h = Sha256::new();
+    let mut plies = 0u64;
+    let count = read_pgn_games(
+        BufReader::new(File::open(path).unwrap()),
+        &PgnInterchangeConfig::strict_canonical_interchange(),
+        &Cancel::default(),
+        |g| {
+            mainline_hash(&mut h, &g);
+            plies += g.line.moves.len() as u64;
+            Ok(())
+        },
+    )
+    .unwrap();
+    assert_eq!(count, expected);
+    json!({"status":"complete","scope":"canonical typed Game projection, not full native supplemental attributes","write_flush_ns":wall,"fsync_ns":sync,"bytes":bytes,"pgn_sha256":format!("{:x}",digest.finalize()),"mainline_sha256":format!("{:x}",h.finalize()),"plies":plies,"game_count":count})
+}
 fn main() {
     let a: Vec<_> = std::env::args().collect();
     assert_eq!(a.len(), 6, "MODE SOURCE WORKDIR EXACT_GAME_COUNT REPEATS");
@@ -526,7 +580,7 @@ fn main() {
             )
             .unwrap();
         }
-        #[cfg(feature = "legacy-cbvault")]
+        #[cfg(any(feature = "legacy-cbvault", feature = "cbvault-current"))]
         "cbvault" => {
             let t = Instant::now();
             let db = cbvault::bridge::Database::open(source).unwrap();
@@ -538,8 +592,33 @@ fn main() {
                 serde_json::to_vec(&report).unwrap(),
             )
             .unwrap();
+            #[cfg(feature = "cbvault-current")]
+            {
+                report["canonical_projected_game_export"] =
+                    projected_file_export(&work.join("export.pgn"), n, |out| {
+                        let mut count = 0u64;
+                        cbvault::logical::stream_playable_records(
+                            source,
+                            chessdb::record::records::Eligibility::Games,
+                            &c,
+                            |r| {
+                                write_pgn_game(
+                                    &r.record.game,
+                                    &mut *out,
+                                    &CanonicalWriterConfig::default(),
+                                    NullMovePolicy::AllowAnalysis,
+                                    &c,
+                                )?;
+                                count += 1;
+                                Ok(())
+                            },
+                        )?;
+                        assert_eq!(count, n);
+                        Ok(())
+                    });
+            }
         }
-        #[cfg(feature = "legacy-cbvault")]
+        #[cfg(any(feature = "legacy-cbvault", feature = "cbvault-current"))]
         "cbvault-stage" => {
             let out_path = work.join("source.jsonl");
             let mut out = BufWriter::new(
@@ -646,6 +725,21 @@ fn main() {
             .unwrap();
             eprintln!("phase=import");
             let snapshot = match source.extension().and_then(|v| v.to_str()) {
+                #[cfg(feature = "cbvault-current")]
+                Some("cbh" | "2cbh") => {
+                    let r = cbvault_import::import_chessbase(
+                        &db,
+                        source,
+                        plybyte::records::Eligibility::Games,
+                        256,
+                        &c,
+                    )
+                    .unwrap();
+                    assert_eq!(r.committed, n);
+                    report["coverage"] = json!(r.coverage);
+                    report["catalogue"] = json!(r.catalogue);
+                    r.snapshot
+                }
                 Some("jsonl") => {
                     let r = db
                         .import_records(BufReader::new(File::open(source).unwrap()), 256, &c)
@@ -709,6 +803,26 @@ fn main() {
                 serde_json::to_vec(&report).unwrap(),
             )
             .unwrap();
+            #[cfg(feature = "cbvault-current")]
+            if matches!(
+                source.extension().and_then(|v| v.to_str()),
+                Some("cbh" | "2cbh")
+            ) {
+                report["canonical_projected_game_export"] =
+                    projected_file_export(&work.join("export.pgn"), n, |out| {
+                        db.read(&c, |s| {
+                            s.visit(|r| {
+                                write_pgn_game(
+                                    &r.game,
+                                    &mut *out,
+                                    &CanonicalWriterConfig::default(),
+                                    NullMovePolicy::AllowAnalysis,
+                                    &c,
+                                )
+                            })
+                        })
+                    });
+            }
             if source.extension().and_then(|v| v.to_str()) == Some("pgn") {
                 eprintln!("phase=canonical-export");
                 report["canonical_file_export"] = file_export(&work.join("export.pgn"), n, |out| {

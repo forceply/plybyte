@@ -1,0 +1,74 @@
+name: Published chess database lab — current native matched sources
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/plybyte-040-cross-format]
+    paths: ['.github/workflows/published-driver-lab-current-native.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [smoke, rich, standard]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_RELEASE_LTO: fat
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+      LC_ALL: C.UTF-8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.97.1 --profile minimal
+      - name: Build current coherent published registry comparator
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence "$RUNNER_TEMP/work"
+          { git rev-parse HEAD; rustc +1.97.1 -vV; uname -a; lscpu; free -m; df -h "$RUNNER_TEMP"; } > evidence/environment.txt
+          lab=research/published-driver-lab
+          cp "$lab/current-native/Cargo.lock" evidence/current-native.Cargo.lock
+          cargo +1.97.1 build --locked --release --manifest-path "$lab/current-native/Cargo.toml" --target-dir "$RUNNER_TEMP/current"
+          sha256sum "$RUNNER_TEMP/current/release/published-driver-lab-current-native" > evidence/current.sha256
+      - name: Current CBVault 0.10 and PlyByte 0.4 native same corpus
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/verify-corpus.py "${{ matrix.tier }}" "$RUNNER_TEMP/public"
+          cp "$RUNNER_TEMP/public/verified.json" evidence/source-members.json
+          stem=$(python3 -c 'import json,sys; print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["stem"])' "${{ matrix.tier }}")
+          n=$(python3 -c 'import json,sys; print(json.load(open("benchmarks/upstream/native-manifest.json"))["tiers"][sys.argv[1]]["games"])' "${{ matrix.tier }}")
+          work="$RUNNER_TEMP/work"
+          exe="$RUNNER_TEMP/current/release/published-driver-lab-current-native"
+          for f in cbh 2cbh; do
+            /usr/bin/time -v -o "evidence/$f.time.txt" "$exe" cbvault "$RUNNER_TEMP/public/native/$stem.$f" "$work/$f" "$n" 15 > "evidence/$f.json" 2> "evidence/$f.phases.txt"
+            rm -f "$work/$f/export.pgn"
+          done
+          for arm in compact balanced extended; do
+            /usr/bin/time -v -o "evidence/$arm.time.txt" "$exe" "$arm" "$RUNNER_TEMP/public/native/$stem.2cbh" "$work/$arm" "$n" 15 > "evidence/$arm.json" 2> "evidence/$arm.phases.txt"
+            rm -f "$work/$arm/export.pgn"
+          done
+          python3 research/published-driver-lab/reconcile.py evidence cbh 2cbh compact balanced extended
+      - name: Preserve partial checkpoints
+        if: always()
+        run: |
+          if test -d "$RUNNER_TEMP/work"; then
+            for d in "$RUNNER_TEMP/work/"*; do
+              if test -f "$d/checkpoint.json"; then cp "$d/checkpoint.json" "evidence/$(basename "$d").checkpoint.json"; fi
+            done
+          fi
+      - name: Hash all raw receipts
+        if: always()
+        run: |
+          if test -d evidence; then find evidence -type f ! -name RESULTS-SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > evidence/RESULTS-SHA256SUMS; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: published-driver-current-native-${{ matrix.tier }}
+          path: evidence/
+          if-no-files-found: error
