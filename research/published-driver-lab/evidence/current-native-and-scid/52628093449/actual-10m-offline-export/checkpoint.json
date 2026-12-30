@@ -1,0 +1,1 @@
+{"create_and_import_ns":606123659350,"durable_records":10000000,"engine":"compact-export-capacity","export_read_policy":{"default_seconds":120,"effective_seconds":900,"mode":"explicit offline read-only snapshot lease"},"open_ns":113210,"profile_build_ns":328,"stored_bytes":7702728704}

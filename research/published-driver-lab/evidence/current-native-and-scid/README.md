@@ -77,3 +77,21 @@ Both follow-up workflows 52613160637 (Balanced) and 52614305635 (Compact) have c
 | Existing-name substring (s) | 17.557 | 14.057 |
 
 No cross-host paired speed ratio or completed full export claim. Peak entire-process RSS: Compact 7,646,712 KiB, Balanced 11,679,364 KiB. 10M PGN disk and independently admitted SI5 remain in qualification. The current receipts have only three warm repetitions: pilot evidence, not robust p95.
+
+## Verified final 10M ordinary and offline export, plus matched 1M SI5
+
+Runs 52621914395, 52621914154, 52628093449 all passed. Independently verified the four actual 10M ordinary engines' entire start/mainline digest and 13 outputs per engine (52 cells, no mismatch). PgnVault streaming is a separate independent digest oracle and exact canonical writer comparator. Three repetitions, separate hosted runners; no paired ratio claim.
+
+| 10M real actual | Compact | Balanced | ScidVault SI5 capacity | PgnVault disk |
+| --- | ---: | ---: | ---: | ---: |
+| stored GB (decimal) | 7.703 | 11.794 | 4.096 | 11.878 |
+| complete owned mainline decode+digest (s) | 62.374 | 47.103 | 97.255 | 160.389 |
+| all counted first25 page (ms) | .001232 | .001713 | 314.519 | 212.452 |
+| exact e4 (ms) | 7326.298 | .482816 | 35131.834 | 108517.334 |
+| Elo≥2500 + e4 (ms) | 1657.365 | 48.772 | 723.323 | 1034.013 |
+| ordinary e4 opening (s) | 72.590 | 5.779 | 120.671 | 267.719 |
+| name contains (s) | 17.557 | 14.057 | 2.740 | 92.252 |
+
+All four default prepared-opening lanes hit documented resource bounds. SCID5 official import succeeded; ScidVault default open rejects 10M, the explicitly published capacity policy admits it (1 GiB individual index/name/span bounds, 32M name spans). Exact SI4 source cannot store its distinct Site strings. Extended and resident PGN at 10M unqualified. No 10M CBH/2CBH result (no matching authorized public corpus). Full Compact strict canonical export under explicit 900-second offline read-only lease: 141.888s write+flush, .746s fsync, 9,137,271,702 bytes SHA256 761d5c927177c1102d54123f4f4221dec985d991bf74aac91c961b2c99a1357a **byte-identical** to independent PgnVault streaming. Full readback digest equal. Default 120-second lease previously canceled; not changed.
+
+Independent matched 1M actual Lichess same-host SI5 capacity-policy lane with all three PlyByte profiles, 15 query repetitions each, exact all 60 query-arm cells and complete mainline digest. Balanced lower median on 13/15 versus ScidVault, two name-contains losses. Exact e4 .0235 vs 2251.579ms, ordinary e4 opening 587.567 vs7474.341ms, full owned decode 3.972 vs6.109s. ScidVault actual default 1M admission decision recorded in raw receipt. SI5 412,025,349 physical bytes versus Balanced1,177,567,232. Do not conflate these ScidVault driver metrics with earlier official SCID native C++ query results.

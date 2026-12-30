@@ -1,0 +1,4 @@
+302621591	/home/runner/work/_temp/scid-db/official.sn5
+560000000	/home/runner/work/_temp/scid-db/official.si5
+3233531520	/home/runner/work/_temp/scid-db/official.sg5
+4096153111	/home/runner/work/_temp/scid-db

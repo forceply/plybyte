@@ -1,0 +1,11 @@
+phase=begin arm=extended exact_records=1000000
+phase=import
+phase=import durable_records=256000
+phase=import durable_records=512000
+phase=import durable_records=768000
+phase=profile-build records=1000000
+phase=reopen
+phase=query-catalogue records=1000000
+phase=opening-query
+phase=complete-decode
+phase=canonical-export

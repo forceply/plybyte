@@ -1,0 +1,4 @@
+phase=begin arm=scidvault-existing-capacity exact_records=1000000
+phase=query-catalogue records=1000000
+phase=opening-query
+phase=complete-decode

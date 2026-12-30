@@ -1,0 +1,8 @@
+{
+  "source_record_at_threshold": 524288,
+  "recognized_simple_unique_site_urls": 524288,
+  "recognized_site_tags": 524288,
+  "si4_site_maximum_distinct_entries": 524287,
+  "capacity_exceeded": true,
+  "note": "SI4 writer NameBuilder rejects new table ID+1 >= 2^19; no metadata removed."
+}
