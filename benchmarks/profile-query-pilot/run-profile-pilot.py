@@ -10,6 +10,7 @@ PBRIDGE_SHA = "fc46c3f9d64df7194482c7c59b625e8751ec284a5018e413cc69b973c03b438d"
 PBYTE_SHA = "48fb09077b2bfa5f6fb71b0169b5e15b78ba03e1f43876a710b8c7c97b5cfdfb"
 FLOOR = 2 * (1 << 30)
 BUDGET = 1 << 30
+LOG_LIMIT = 16 * (1 << 20)
 CASES = json.loads((HERE / "expected.json").read_text())["corpora"]
 PROFILES = {"compact": ("compact", False), "balanced": ("balanced", False),
             "extended": ("extended", False), "balanced-material": ("balanced", True)}
@@ -20,13 +21,18 @@ def sha(path):
     return h.hexdigest()
 def tree_bytes(root):
     return sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
-def guard(scratch):
-    if shutil.disk_usage(scratch).free < FLOOR: return "free space below 2 GiB guard"
-    if tree_bytes(scratch) > BUDGET: return "owned DB exceeds 1 GiB pilot cap"
+def guard(scratch, outdir, stdout, stderr, *, log_limit=LOG_LIMIT, disk_usage=shutil.disk_usage,
+          measure_tree=tree_bytes):
+    # Check both paths even when they happen to share one volume; a distinct
+    # evidence destination must not escape the free-space reserve.
+    if disk_usage(scratch).free < FLOOR: return "scratch free space below 2 GiB guard"
+    if disk_usage(outdir).free < FLOOR: return "output free space below 2 GiB guard"
+    if measure_tree(scratch) > BUDGET: return "owned DB exceeds 1 GiB pilot cap"
+    if stdout.stat().st_size + stderr.stat().st_size > log_limit: return "log limit"
     return None
 def save(path, data):
     with path.open("x") as f: json.dump(data, f, indent=2); f.write("\n")
-def run(outdir, name, args, scratch, *, max_seconds=600):
+def run(outdir, name, args, scratch, *, max_seconds=600, log_limit=LOG_LIMIT):
     stdout = outdir / (name+".json")
     stderr = outdir / (name+".stderr")
     start = time.monotonic()
@@ -37,10 +43,14 @@ def run(outdir, name, args, scratch, *, max_seconds=600):
             while True:
                 pid, status, usage = os.wait4(p.pid, os.WNOHANG)
                 if pid:
-                    p.returncode = os.waitstatus_to_exitcode(status); break
-                fault = guard(scratch)
+                    p.returncode = os.waitstatus_to_exitcode(status)
+                    # The child can exceed a budget and exit between polls.
+                    # A successful exit alone is never evidence admission.
+                    fault = guard(scratch, outdir, stdout, stderr, log_limit=log_limit)
+                    if time.monotonic() - start > max_seconds: fault = "deadline"
+                    break
+                fault = guard(scratch, outdir, stdout, stderr, log_limit=log_limit)
                 if time.monotonic() - start > max_seconds: fault = "deadline"
-                if stdout.stat().st_size + stderr.stat().st_size > 16*(1<<20): fault = "log limit"
                 if fault:
                     os.killpg(p.pid, signal.SIGTERM)
                     try:
