@@ -1,0 +1,8 @@
+- [x] Validate exact 100K/50K PlyBridge receipt scopes, published/current source and profile configuration; identify concrete dispatch gap.
+- [ ] Reproduce paired Compact/Balanced/Extended (plus material bounds) baseline with per-route diagnostics, source/readback/query digests, build/storage/RSS; verify explicit profile reporting in consumer.
+- [ ] Explore smallest feature-gated guarded packed posting union for exact same-name either-colour OR, plus independent Compact borrowed pair control if warranted.
+- [ ] Gate bounded necessary player union in AND only when semantically safe, preserving canonical residual evaluation and error behavior.
+- [ ] Diagnose scalar Year, material, exact position and explorer with profile/predicate-specific evidence; implement only demonstrated independent improvements.
+- [ ] Unit/adversarial/mutation/reopen/corruption/cursor/cancel tests and independently streamed full memberships/aggregate, exact same snapshot controls.
+- [ ] Optimize/repeat seeded paired pilot and medium real/authored runs; broaden unchanged guards and hosted qualification across OS/MSRV. Larger scales only if resource-safe.
+- [ ] Record full evidence and recommend exact candidate or retain existing behavior; no release until owner approval.
