@@ -1,4 +1,5 @@
 - [x] Validate exact 100K/50K PlyBridge receipt scopes, published/current source and profile configuration; identify concrete dispatch gap.
+- [x] Complete bounded unpaired released-binary profile screen (12/100K/50K; four profiles, 12/12 correctness-admitted arms) and preserve public-safe reproducible evidence; see [profile pilot](../../../benchmarks/profile-query-pilot/README.md).
 - [ ] Reproduce paired Compact/Balanced/Extended (plus material bounds) baseline with per-route diagnostics, source/readback/query digests, build/storage/RSS; verify explicit profile reporting in consumer.
 - [ ] Explore smallest feature-gated guarded packed posting union for exact same-name either-colour OR, plus independent Compact borrowed pair control if warranted.
 - [ ] Gate bounded necessary player union in AND only when semantically safe, preserving canonical residual evaluation and error behavior.

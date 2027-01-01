@@ -1,0 +1,200 @@
+{
+  "schema_version": 1,
+  "corpora": {
+    "smoke": {
+      "source_sha256": "6b9030edac3a7dd67e157e636b50dac4bd2d7993f10096f50f4feeed0003b1f6",
+      "source_bytes": 2768,
+      "logical_sha256": "a04c94fb66c7085c050c15b9826bf87867b8608a2bdf0935c0546168e0a3d574",
+      "records": 12,
+      "source_receipt_sha256": "c3da90f694198aee480c3968641ff1e950475105d606c9a336164332f5a15327",
+      "query_config": {
+        "player": "Player000",
+        "since_year": 2000,
+        "position_fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+        "page_size": 50,
+        "membership_limit": 12,
+        "runs": 1
+      },
+      "cases": [
+        {
+          "operation": "Player (either colour, folded exact name)",
+          "observed_count": 1,
+          "expected_count": 1,
+          "verified_sequence_membership_sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+          "expected_explorer_sha256": null,
+          "observed_explorer_sha256": null
+        },
+        {
+          "operation": "Year at or after given year",
+          "observed_count": 11,
+          "expected_count": 11,
+          "verified_sequence_membership_sha256": "1d97575b32dcc0fbf7588bf039326fb339d5d1548a106b8158afadf40147e094",
+          "expected_explorer_sha256": null,
+          "observed_explorer_sha256": null
+        },
+        {
+          "operation": "Exact position (mainline)",
+          "observed_count": 6,
+          "expected_count": 6,
+          "verified_sequence_membership_sha256": "703c29993150b657ba6f62d4f72fd7eb895c8fa70981d04a412e7ef341a2c4c7",
+          "expected_explorer_sha256": null,
+          "observed_explorer_sha256": null
+        },
+        {
+          "operation": "Queenless material (both sides, mainline)",
+          "observed_count": 2,
+          "expected_count": 2,
+          "verified_sequence_membership_sha256": "6b2e10cb2111114ce942174c38e7ea38864cc364a8fe95c66869c85888d812da",
+          "expected_explorer_sha256": null,
+          "observed_explorer_sha256": null
+        },
+        {
+          "operation": "Player AND exact position",
+          "observed_count": 1,
+          "expected_count": 1,
+          "verified_sequence_membership_sha256": "af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc",
+          "expected_explorer_sha256": null,
+          "observed_explorer_sha256": null
+        },
+        {
+          "operation": "Opening explorer (first mainline occurrence)",
+          "observed_count": 6,
+          "expected_count": 6,
+          "verified_sequence_membership_sha256": "f76fc4765901f9e624ee2fabdf3f55266f0df0d8027be08fae19e85335390a2d",
+          "expected_explorer_sha256": "d795d752ac2e409fe14181896ab3b2ca06540b57799b713ced7660d4ed9578da",
+          "observed_explorer_sha256": "d795d752ac2e409fe14181896ab3b2ca06540b57799b713ced7660d4ed9578da"
+        }
+      ]
+    },
+    "authored": {
+      "source_sha256": "4ffae8ec1a0a07ff7e81b3919c363bf6de0a7cc5f0ca7eb41540d2d46a16da45",
+      "source_bytes": 23106592,
+      "logical_sha256": "d6760f400ba4571f6619f215df87c8919d470d76b2a9d955ba96ae4edfcf9974",
+      "records": 100000,
+      "source_receipt_sha256": "5315e4d7ca667d0160e00c035f07519df926dad899306ea7b572f1314a403350",
+      "query_config": {
+        "player": "Player000",
+        "since_year": 2000,
+        "position_fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+        "page_size": 50,
+        "membership_limit": 100000,
+        "runs": 3
+      },
+      "cases": [
+        {
+          "operation": "Player (either colour, folded exact name)",
+          "observed_count": 1563,
+          "expected_count": 1563,
+          "verified_sequence_membership_sha256": "05858167d48f10f5bf88064267c2c9300d8e739763116a0fab267b4475207349",
+          "expected_explorer_sha256": null,
+          "observed_explorer_sha256": null
+        },
+        {
+          "operation": "Year at or after given year",
+          "observed_count": 93103,
+          "expected_count": 93103,
+          "verified_sequence_membership_sha256": "681c42d22d58c953b78e7b8524187682982240446137701e947b7bbfe436ade4",
+          "expected_explorer_sha256": null,
+          "observed_explorer_sha256": null
+        },
+        {
+          "operation": "Exact position (mainline)",
+          "observed_count": 49999,
+          "expected_count": 49999,
+          "verified_sequence_membership_sha256": "f14d6730ad2f5d5012f3f976b031ff9151d1bd061bce0e4a05fcdf64d3c005b3",
+          "expected_explorer_sha256": null,
+          "observed_explorer_sha256": null
+        },
+        {
+          "operation": "Queenless material (both sides, mainline)",
+          "observed_count": 16666,
+          "expected_count": 16666,
+          "verified_sequence_membership_sha256": "dad31c5e49fbc72a101d9982ccbdee105199a27942cbd6dd203e6f87cb43a08b",
+          "expected_explorer_sha256": null,
+          "observed_explorer_sha256": null
+        },
+        {
+          "operation": "Player AND exact position",
+          "observed_count": 1168,
+          "expected_count": 1168,
+          "verified_sequence_membership_sha256": "e927c049d36e7af11f774b14b35162dbcbefe704b334fbb1b304b894fe6aaf94",
+          "expected_explorer_sha256": null,
+          "observed_explorer_sha256": null
+        },
+        {
+          "operation": "Opening explorer (first mainline occurrence)",
+          "observed_count": 49999,
+          "expected_count": 49999,
+          "verified_sequence_membership_sha256": "75db269a5c9cc5af0cd1de3cd1a2bd3e488e78953f9f0c047e0cde3cef583184",
+          "expected_explorer_sha256": "11d0901fad802d7d7ed9121ce5802fd2448a7e2e7a83b8addf1db4d0858ee1b8",
+          "observed_explorer_sha256": "11d0901fad802d7d7ed9121ce5802fd2448a7e2e7a83b8addf1db4d0858ee1b8"
+        }
+      ]
+    },
+    "real": {
+      "source_sha256": "406a41e5f17b597f2cbc0b87d445bcd7de4097514ab490541adffaebd79a6b58",
+      "source_bytes": 37857747,
+      "logical_sha256": "88c2b7ce151e50098eab72c707587849ba9951cdd5f92202cce2c9e7a9f16166",
+      "records": 50000,
+      "source_receipt_sha256": "fc28b858cccad563613eef4283ff726c45b4986f55006bf6297404c5c2597433",
+      "query_config": {
+        "player": "BFG9k",
+        "since_year": 2013,
+        "position_fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+        "page_size": 50,
+        "membership_limit": 50000,
+        "runs": 3
+      },
+      "cases": [
+        {
+          "operation": "Player (either colour, folded exact name)",
+          "observed_count": 78,
+          "expected_count": 78,
+          "verified_sequence_membership_sha256": "fbf9fb1c366a2676e63cf00f240d3aee704b14a959c33997a7eeee6210de872d",
+          "expected_explorer_sha256": null,
+          "observed_explorer_sha256": null
+        },
+        {
+          "operation": "Year at or after given year",
+          "observed_count": 0,
+          "expected_count": 0,
+          "verified_sequence_membership_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "expected_explorer_sha256": null,
+          "observed_explorer_sha256": null
+        },
+        {
+          "operation": "Exact position (mainline)",
+          "observed_count": 29505,
+          "expected_count": 29505,
+          "verified_sequence_membership_sha256": "7648ca0c9e3701c804b33a2cc0b97180e6b5e9b5d82ed69995d35c3a4d1c0cd5",
+          "expected_explorer_sha256": null,
+          "observed_explorer_sha256": null
+        },
+        {
+          "operation": "Queenless material (both sides, mainline)",
+          "observed_count": 21387,
+          "expected_count": 21387,
+          "verified_sequence_membership_sha256": "70c9011ee30591a6136a4e6ad1f449945cfab89af88618393bd9cfb8d2b658b5",
+          "expected_explorer_sha256": null,
+          "observed_explorer_sha256": null
+        },
+        {
+          "operation": "Player AND exact position",
+          "observed_count": 75,
+          "expected_count": 75,
+          "verified_sequence_membership_sha256": "1a9fd1d6db006689893de7ffd170acadb85648d0a30d42e971f773253b488828",
+          "expected_explorer_sha256": null,
+          "observed_explorer_sha256": null
+        },
+        {
+          "operation": "Opening explorer (first mainline occurrence)",
+          "observed_count": 29505,
+          "expected_count": 29505,
+          "verified_sequence_membership_sha256": "fae62f7ab1336ae34e396b651a25d32c1910635890faea9bfa4f537fe2977ff5",
+          "expected_explorer_sha256": "6e5744e48b782d6a0ff26e3d4b77b583a2748f2689e03bae395ba66e04b6e49b",
+          "observed_explorer_sha256": "6e5744e48b782d6a0ff26e3d4b77b583a2748f2689e03bae395ba66e04b6e49b"
+        }
+      ]
+    }
+  }
+}
